@@ -64,7 +64,10 @@ fn checkpoint(state: State) -> String {
 fn without(d: &Document, names: &[&str]) -> String {
     let mut s = state(d);
     s.capabilities.retain(|c| {
-        !names.contains(&c.as_str()) && c != "quad_modeling_v1" && c != "solid_tools_v1"
+        !names.contains(&c.as_str())
+            && c != "quad_modeling_v1"
+            && c != "solid_tools_v1"
+            && c != "composable_solids_v1"
     });
     checkpoint(s)
 }

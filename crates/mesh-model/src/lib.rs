@@ -6,6 +6,7 @@ pub mod bevel_profile;
 pub mod boolean;
 pub mod loft;
 pub mod repetition;
+mod solid_orientation;
 pub mod subdivision;
 pub use boolean::BooleanKind;
 pub use loft::LoftSection;
@@ -30,6 +31,11 @@ macro_rules! id {
             Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
         )]
         pub struct $n(pub u64);
+        impl From<u64> for $n {
+            fn from(value: u64) -> Self {
+                Self(value)
+            }
+        }
     };
 }
 id!(VertexId);
@@ -112,10 +118,34 @@ pub struct PolyEdge {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PolyMesh {
+    #[serde(deserialize_with = "deserialize_id_map")]
     pub vertices: BTreeMap<VertexId, [f32; 3]>,
+    #[serde(deserialize_with = "deserialize_id_map")]
     pub faces: BTreeMap<FaceId, PolyFace>,
+    #[serde(deserialize_with = "deserialize_id_map")]
     pub edges: BTreeMap<EdgeId, PolyEdge>,
     pub next_id: u64,
+}
+// Tagged command/operation enums buffer map keys as strings. Decode mesh maps
+// explicitly so nested Boolean operands round-trip without relaxing scalar ID types.
+fn deserialize_id_map<'de, D, K, V>(d: D) -> Result<BTreeMap<K, V>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    K: From<u64> + Ord,
+    V: Deserialize<'de>,
+{
+    let entries = BTreeMap::<String, V>::deserialize(d)?;
+    let mut result = BTreeMap::new();
+    for (key, value) in entries {
+        let id = key.parse::<u64>().map_err(serde::de::Error::custom)?;
+        if key != id.to_string() {
+            return Err(serde::de::Error::custom(
+                "mesh ID map keys must be canonical unsigned decimals",
+            ));
+        }
+        result.insert(K::from(id), value);
+    }
+    Ok(result)
 }
 impl Default for PolyMesh {
     fn default() -> Self {
@@ -204,6 +234,12 @@ pub enum Operation {
     Loft {
         sections: Vec<LoftSection>,
         material: u32,
+    },
+    BooleanSolid {
+        kind: BooleanKind,
+        operand: Box<PolyMesh>,
+        #[serde(default)]
+        operand_roles: BTreeMap<String, Vec<FaceId>>,
     },
     Boolean {
         kind: BooleanKind,
@@ -969,6 +1005,23 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             )?;
             roles.extend(result.roles);
             revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::BooleanSolid {
+            kind,
+            operand,
+            operand_roles,
+        } => {
+            let result = boolean::apply_solid(
+                source,
+                &mut m,
+                *kind,
+                operand,
+                operand_roles,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            named_edge_pairs = result.edge_roles;
         }
         Operation::Boolean { kind, operand } => {
             let result = boolean::apply(
@@ -1907,6 +1960,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         provenance,
     };
     let evaluated = evaluate_reference(&result)?;
+    if matches!(operation, Operation::BooleanSolid { .. }) {
+        solid_orientation::certify(&evaluated)?;
+    }
     if let Operation::EdgeCollapse { edge } = operation {
         let endpoints = source.edges[edge].vertices;
         for (&face, old) in &source.faces {

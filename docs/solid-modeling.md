@@ -55,7 +55,11 @@ Roles: `faces` includes retained originals, `copies` only new faces, and `instan
 through `instance_15` identify generated copies (the original is instance zero).
 Program edits and named-selection operations expose the same fields except `faces`.
 
-## Exact clipping for bounded convex Boolean inputs
+## Original convex-input Boolean contract
+
+The newer [composable-solid operation](composable-solids.md) accepts validated concave
+sources with convex cutters and introduces named edited-body program operands. The
+legacy `Boolean` operation described here retains its original strict convex contract.
 
 `Operation::Boolean { kind, operand }` replaces the current source mesh with union,
 difference or intersection against a separately supplied operand mesh. Each input

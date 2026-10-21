@@ -8,8 +8,8 @@ Blender and external geometry kernels are not runtime dependencies.
 **Current focus: core modeling capabilities. Optimization is paused.** The architecture
 is GPU-first, but the modeling path currently plans topology on the CPU, constructs
 geometry through GPU recipes, then reads back and validates before publication.
-Boolean clipping and program operand preparation also run on the CPU. There is no
-silent CPU execution fallback and no established general GPU scaling advantage.
+Boolean clipping and operand placement also run on the CPU; named-body construction
+steps use the configured executor. There is no silent CPU execution fallback and no established general GPU scaling advantage.
 
 ## What works
 
@@ -20,10 +20,13 @@ silent CPU execution fallback and no established general GPU scaling advantage.
 | Local modeling | Extrude, inset, bridge, split, flip, collapse, delete, bounded bevels | Operation-specific topology and geometric preconditions |
 | Quads and shading | Loop/ring queries, cuts, slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
 | Repetition | Mirror, linear and radial arrays | Complete components, no implicit welding, at most 16 array instances |
-| Solid operations | Union, difference, intersection using exact rational clipping | Closed outward convex inputs; concave/cavity outputs cannot be chained as inputs |
+| Solid operations | Repeated union, difference, intersection; named edited-body operands | Valid closed concave sources, convex operands; bounded f32 conversion |
 | Subdivision | Catmull–Clark refinement, support-loop workflows, hard creases | One pass per operation; binary creases; no limit-surface evaluation |
 | Documents | Parameters, named outputs, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
 | Inspection | JSONL commands, queries, ray/nearest hits, OBJ import/export, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
+
+The newest [composable-solid workflow](docs/composable-solids.md) builds a mounting
+bracket with a pocket, four bolt holes and an edited reinforcing boss.
 
 See the [documentation index](docs/README.md) for exact contracts and examples.
 “AI-first” describes the explicit command and recovery interface; this project does
@@ -72,11 +75,14 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
-The October 21, 2026 modeling checkpoint recorded **259 passed, 0 failed, 1 ignored**
-(the pre-existing manual Metal diagnostic). Strict Clippy, formatting, release build,
-three recorded GPU workflow drivers, and fixed-view visual review passed.
-[Verification report](artifacts/solid-modeling-verification/report.json) ·
-[Test log](artifacts/solid-modeling-verification/workspace-tests.log).
+The latest October 21, 2026 checkpoint recorded **270 passed, 0 failed, 1 ignored**
+(the pre-existing manual Metal diagnostic). Strict Clippy, formatting and the release
+build passed. The recorded GPU bracket workflow completed 70 requests with four
+intentional rejections and no unexpected failures; isometric and top views were reviewed.
+[Verification report](artifacts/composable-bracket/verification.md) ·
+[Test log](artifacts/composable-bracket/validation/workspace-tests.log).
+The [earlier 259-test checkpoint](artifacts/solid-modeling-verification/report.json)
+retains the preceding loft, Boolean, repetition and subdivision workflow evidence.
 
 Examples include a [hollow tapered duct](artifacts/loft-duct/report.json),
 [mirror/arrays and subdivision](artifacts/repetition-subdivision/report.json),

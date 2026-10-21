@@ -22,3 +22,8 @@ The no-fallback contract concerns the selected executor. CPU planning/preflight 
 intentional; Boolean program operands are also constructed and transformed with the
 reference evaluator in a private scratch mesh. The configured executor constructs
 the published result. Save/load validates persisted data without invoking that executor.
+
+Named `body` program steps now evaluate isolated edited operands through the configured
+executor. `boolean_body` references an earlier body and transfers its named face groups
+into the result. Repeated `BooleanSolid` operations transfer existing source face and
+exact edge-descendant names. See [composable solids](../../docs/composable-solids.md).

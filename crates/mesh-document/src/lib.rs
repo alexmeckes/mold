@@ -392,10 +392,37 @@ fn pre_solid_capabilities() -> Vec<String> {
     caps.push("quad_modeling_v1".into());
     caps
 }
-fn capabilities() -> Vec<String> {
+fn pre_composable_capabilities() -> Vec<String> {
     let mut caps = pre_solid_capabilities();
     caps.push("solid_tools_v1".into());
     caps
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_composable_capabilities();
+    c.push("composable_solids_v1".into());
+    c
+}
+fn program_uses_composable(p: &program::Program) -> bool {
+    p.steps.iter().any(|s| {
+        matches!(
+            s.action,
+            program::Action::Body { .. } | program::Action::BooleanBody { .. }
+        )
+    })
+}
+fn content_uses_composable(c: &Content) -> bool {
+    c.program
+        .as_ref()
+        .is_some_and(|p| program_uses_composable(&p.definition))
+}
+fn command_uses_composable(c: &Command) -> bool {
+    match c {
+        Command::DefineProgram { program } | Command::ReplaceProgram { program } => {
+            program_uses_composable(program)
+        }
+        Command::Operation { operation, .. } => matches!(operation, Operation::BooleanSolid { .. }),
+        _ => false,
+    }
 }
 fn program_uses_solid_tools(p: &program::Program) -> bool {
     p.steps.iter().any(|s| {
@@ -965,6 +992,59 @@ impl Document {
                 let old = refs(&candidate.mesh);
                 let new = refs(&output);
                 let mut roles = BTreeMap::new();
+                if matches!(operation, Operation::BooleanSolid { .. }) {
+                    let edges = candidate
+                        .outputs
+                        .values()
+                        .chain(candidate.selections.values())
+                        .flat_map(|s| s.entities.iter())
+                        .filter_map(|r| {
+                            if let EntityRef::Edge(id) = r {
+                                Some(*id)
+                            } else {
+                                None
+                            }
+                        })
+                        .collect();
+                    let edge_map = model(mesh_model::boolean::edge_descendants(
+                        &candidate.mesh,
+                        &output,
+                        &edges,
+                    ))?;
+                    let mut face_map = BTreeMap::<FaceId, Vec<FaceId>>::new();
+                    for (child, parents) in &plan.provenance {
+                        for parent in parents {
+                            face_map.entry(*parent).or_default().push(*child);
+                        }
+                    }
+                    for selection in candidate
+                        .outputs
+                        .values_mut()
+                        .chain(candidate.selections.values_mut())
+                    {
+                        selection.entities = selection
+                            .entities
+                            .iter()
+                            .flat_map(|r| match r {
+                                EntityRef::Face(id) => face_map
+                                    .get(id)
+                                    .into_iter()
+                                    .flatten()
+                                    .copied()
+                                    .map(EntityRef::Face)
+                                    .collect::<Vec<_>>(),
+                                EntityRef::Edge(id) => edge_map
+                                    .get(id)
+                                    .into_iter()
+                                    .flatten()
+                                    .copied()
+                                    .map(EntityRef::Edge)
+                                    .collect(),
+                                EntityRef::Vertex(_) => vec![],
+                            })
+                            .collect();
+                    }
+                }
                 candidate.mesh = output;
                 prune(candidate);
                 for (role, faces) in &plan.output_roles {
@@ -1105,10 +1185,45 @@ impl Document {
             output_roles: BTreeMap::new(),
             face_ancestry: BTreeMap::new(),
         });
+        let mut bodies = BTreeMap::new();
         for step in &state.definition.steps {
+            if let program::Action::Body { steps, outputs } = &step.action {
+                let mut body = Document::new(PolyMesh::default())?;
+                body.apply_commands(
+                    "body",
+                    vec![Command::DefineProgram {
+                        program: program::Program {
+                            version: state.definition.version,
+                            parameters: state.definition.parameters.clone(),
+                            steps: steps.clone(),
+                        },
+                    }],
+                    executor,
+                )
+                .map_err(|source| DocumentError::Program {
+                    step: Some(step.name.clone()),
+                    condition: "body_step_failed".into(),
+                    candidates: vec![],
+                    candidate_count: 0,
+                    source: Some(Box::new(source)),
+                })?;
+                if body.mesh().vertices.len() > 256 || body.mesh().faces.len() > 256 {
+                    return Err(program::failure(
+                        Some(&step.name),
+                        "named body exceeds convex operand capacity256",
+                    ));
+                }
+                let mut body_content = body.content().clone();
+                for (name, target) in outputs {
+                    let selection = target.resolve(&body_content, &step.name)?;
+                    body_content.outputs.insert(name.clone(), selection);
+                }
+                bodies.insert(step.name.clone(), body_content);
+                continue;
+            }
             let start = provenance.len();
             let command = step
-                .compile(&state.definition, candidate)
+                .compile(&state.definition, candidate, &bodies)
                 .map_err(|e| program::step_failure(&step.name, e))?;
             self.execute_command(
                 candidate,
@@ -1381,6 +1496,24 @@ impl Document {
             if used {
                 return Err(DocumentError::Invalid(
                     "solid tool data requires solid_tools_v1 capability".into(),
+                ));
+            }
+            state.capabilities = pre_composable_capabilities();
+        }
+        if state.capabilities == pre_composable_capabilities() {
+            let used = content_uses_composable(&state.content)
+                || state.history.iter().any(|e| {
+                    content_uses_composable(&e.before)
+                        || content_uses_composable(&e.after)
+                        || e.commands.iter().any(command_uses_composable)
+                })
+                || state
+                    .requests
+                    .values()
+                    .any(|r| r.commands.iter().any(command_uses_composable));
+            if used {
+                return Err(DocumentError::Invalid(
+                    "composable solid data requires composable_solids_v1 capability".into(),
                 ));
             }
             state.capabilities = capabilities();

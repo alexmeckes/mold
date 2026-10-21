@@ -63,7 +63,8 @@ constraint solver. The public parameter setter also leaves its definition unchan
 on invalid patches.
 
 Steps have unique names of at most 64 ASCII letters, digits or underscores. Actions
-include the primitive constructors, `profile`, `loft`, `boolean`, and `edit`.
+include the primitive constructors, `profile`, `loft`, legacy `boolean`, `body`,
+`boolean_body`, and `edit`.
 Parameterized edits include extrusion/revolve/sweep, inset and bevels, transforms,
 loop cuts/slides, mirror/arrays, subdivision and attribute changes. Material IDs,
 segment/instance counts, UV arrays, seam flags and query descriptions are literals.
@@ -75,6 +76,8 @@ A Boolean action takes a primitive-constructor operand, affine matrix/offset and
 material. It prepares that operand on the CPU; the selected executor constructs the
 published result. Nested Boolean, loft and edit operands are unsupported. This is
 separate from the low-level Boolean operation accepting an eligible supplied mesh.
+The newer [body/boolean_body actions](composable-solids.md) construct edited named
+operands through the configured executor and support repeated cuts on concave sources.
 
 Each edit declares `source`, `entity_kind`, `min_count`, and `max_count`. Counts obey
 `1 <= min_count <= max_count <= 100000`. An unambiguous face dependency looks like:

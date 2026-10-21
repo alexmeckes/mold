@@ -52,7 +52,9 @@ general inside/outside classification of disconnected shells.
 Booleans additionally require closed outward convex inputs, use owned exact rational
 BSP clipping, and validate reconstructed f32 output. Their outputs may be concave or
 contain cavities, but such meshes are not eligible as subsequent Boolean inputs.
-General concave-input CSG is not implemented. The numerical libraries provide integer
+The additional `BooleanSolid` operation accepts validated concave sources with convex
+operands, including repeated cavity edits, under the [composable-solid contract](../../docs/composable-solids.md).
+General concave-operand CSG is not implemented. The numerical libraries provide integer
 and rational arithmetic; they do not supply geometry algorithms.
 
 Face output roles include `cap`/`top` and `side_faces`/`sides` for extrusion,

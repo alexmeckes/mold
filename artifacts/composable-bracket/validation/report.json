@@ -1,0 +1,44 @@
+{
+  "verified_at": "2026-10-21T14:18:56.823636+00:00",
+  "scope": "Core modeling only; optimization paused; no performance or scaling claim",
+  "workspace_tests": {
+    "command": "cargo test --release --workspace --no-fail-fast",
+    "passed": 270,
+    "failed": 0,
+    "ignored": 1,
+    "ignored_reason": "pre-existing manual Metal timestamp diagnostic"
+  },
+  "strict_clippy": "passed",
+  "format_check": "passed",
+  "release_build": "passed",
+  "workflow": {
+    "report": "../report.json",
+    "backend": "Apple M5 Pro / Metal",
+    "requests": 70,
+    "intentional_rejections": 4,
+    "unexpected_failures": 0,
+    "recorded_attempts": 2,
+    "both_workflow_attempts_passed": true
+  },
+  "visual_review": [
+    "isometric: recessed pocket, raised boss, conforming partitions",
+    "top: four open octagonal bores and rectangular pocket"
+  ],
+  "limitations": [
+    "Convex operands only; bounded closed concave sources",
+    "Exact Boolean clipping, body placement and validation run on CPU; configured executor constructs body steps and final recipes",
+    "Full program replay; scratch bodies are not assembly objects",
+    "Checked f32 conversion may reject; no arbitrary exact-output representation",
+    "Boolean output is not guaranteed to preserve quads"
+  ],
+  "build_sha256": "c725b360eea382d6b1c4ab2d5eafb3187ba90aa60d9965153c2f6d5fa7be15e5",
+  "source_manifest": "source-sha256.json",
+  "retained_failures": [
+    "development-1-rounding-rejection.log",
+    "development-2-rounding-rejection.log",
+    "development-3-budget-and-serde.log",
+    "development-serde-isolated.log",
+    "development-executor-attribution.log",
+    "workspace-attempt-1.log"
+  ]
+}

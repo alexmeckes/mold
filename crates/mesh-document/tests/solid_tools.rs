@@ -47,7 +47,8 @@ fn without_solid_capability(d: &Document) -> String {
             .clone(),
     )
     .unwrap();
-    s.capabilities.retain(|c| c != "solid_tools_v1");
+    s.capabilities
+        .retain(|c| c != "solid_tools_v1" && c != "composable_solids_v1");
     let hash = serde_json::to_vec(&s)
         .unwrap()
         .iter()

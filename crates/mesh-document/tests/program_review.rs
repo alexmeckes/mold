@@ -312,6 +312,7 @@ fn legacy_checkpoints_migrate_only_when_entire_history_is_program_free() {
             && v != "sweep_v1"
             && v != "quad_modeling_v1"
             && v != "solid_tools_v1"
+            && v != "composable_solids_v1"
     });
     let loaded = Document::from_json(&checkpoint(legacy)).unwrap();
     assert_eq!(loaded.content(), d.content());
@@ -331,6 +332,7 @@ fn legacy_checkpoints_migrate_only_when_entire_history_is_program_free() {
             && v != "sweep_v1"
             && v != "quad_modeling_v1"
             && v != "solid_tools_v1"
+            && v != "composable_solids_v1"
     });
     assert!(Document::from_json(&checkpoint(invalid)).is_err());
     d.apply_commands("bake", vec![Command::BakeProgram {}], &mut r)
@@ -353,6 +355,7 @@ fn legacy_checkpoints_migrate_only_when_entire_history_is_program_free() {
             && v != "sweep_v1"
             && v != "quad_modeling_v1"
             && v != "solid_tools_v1"
+            && v != "composable_solids_v1"
     });
     assert!(
         Document::from_json(&checkpoint(invalid)).is_err(),
@@ -422,6 +425,7 @@ fn profile_capability_cannot_be_removed_from_current_or_abandoned_history() {
             && c != "sweep_v1"
             && c != "quad_modeling_v1"
             && c != "solid_tools_v1"
+            && c != "composable_solids_v1"
     });
     assert!(Document::from_json(&checkpoint(current)).is_err());
     d.undo().unwrap();
@@ -439,6 +443,7 @@ fn profile_capability_cannot_be_removed_from_current_or_abandoned_history() {
             && c != "sweep_v1"
             && c != "quad_modeling_v1"
             && c != "solid_tools_v1"
+            && c != "composable_solids_v1"
     });
     assert!(Document::from_json(&checkpoint(abandoned)).is_err());
     // A genuine pre-profile program checkpoint upgrades without replay.
@@ -451,6 +456,7 @@ fn profile_capability_cannot_be_removed_from_current_or_abandoned_history() {
             && c != "sweep_v1"
             && c != "quad_modeling_v1"
             && c != "solid_tools_v1"
+            && c != "composable_solids_v1"
     });
     let restored = Document::from_json(&checkpoint(old)).unwrap();
     assert_eq!(restored.content(), plain.content());

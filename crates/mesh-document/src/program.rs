@@ -57,6 +57,19 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    Body {
+        steps: Vec<Step>,
+        #[serde(default)]
+        outputs: BTreeMap<String, Target>,
+    },
+    BooleanBody {
+        mode: BooleanKind,
+        body: String,
+        matrix: Box<[[Scalar; 3]; 3]>,
+        offset: [Scalar; 3],
+        #[serde(default)]
+        material: Option<u32>,
+    },
     Loft {
         sections: Vec<LoftSection>,
         material: u32,
@@ -560,6 +573,22 @@ impl Program {
                 ));
             }
         }
+        let total_steps = self.steps.len()
+            + self
+                .steps
+                .iter()
+                .map(|s| match &s.action {
+                    Action::Body { steps, .. } => steps.len(),
+                    _ => 0,
+                })
+                .sum::<usize>();
+        if total_steps > MAX_STEPS {
+            return Err(failure(
+                None,
+                "program including body steps exceeds128 steps",
+            ));
+        }
+        let mut body_names = BTreeSet::new();
         let mut names = BTreeSet::new();
         for step in &self.steps {
             let result = (|| {
@@ -567,8 +596,58 @@ impl Program {
                     return Err(failure(Some(&step.name), "duplicate or invalid step name"));
                 }
                 match &step.action {
+                    Action::Body { steps, outputs } => {
+                        if steps.iter().any(|s| {
+                            matches!(s.action, Action::Body { .. } | Action::BooleanBody { .. })
+                        }) {
+                            return Err(failure(
+                                None,
+                                "body definitions cannot nest bodies or reference outer bodies",
+                            ));
+                        }
+                        Program {
+                            version: self.version,
+                            parameters: self.parameters.clone(),
+                            steps: steps.clone(),
+                        }
+                        .validate()?;
+                        if outputs.len() > 32 {
+                            return Err(failure(None, "body exceeds32 named face groups"));
+                        }
+                        let local_names = steps.iter().map(|s| s.name.clone()).collect();
+                        for (name, target) in outputs {
+                            if !name_valid(name) || target.entity_kind != EntityKind::Face {
+                                return Err(failure(
+                                    None,
+                                    "body groups require valid names and face targets",
+                                ));
+                            }
+                            target.validate(&local_names)?;
+                        }
+                        if body_names.len() >= 16 {
+                            return Err(failure(None, "program exceeds16 named bodies"));
+                        }
+                        body_names.insert(step.name.clone());
+                    }
+                    Action::BooleanBody {
+                        body,
+                        matrix,
+                        offset,
+                        ..
+                    } => {
+                        if !body_names.contains(body) {
+                            return Err(failure(
+                                None,
+                                "Boolean body must name an earlier body definition",
+                            ));
+                        }
+                        for row in matrix.iter() {
+                            values(row, self)?;
+                        }
+                        values(offset, self)?;
+                    }
                     Action::Edit { target, operation } => {
-                        target.validate(&names)?;
+                        target.validate(&names.difference(&body_names).cloned().collect())?;
                         operation.compile(self)?;
                     }
                     _ => {
@@ -650,7 +729,7 @@ impl Target {
         }
         Ok(())
     }
-    fn resolve(&self, c: &Content, step: &str) -> Result<Selection> {
+    pub(super) fn resolve(&self, c: &Content, step: &str) -> Result<Selection> {
         let mut entities = match &self.source {
             Source::Output {
                 step: producer,
@@ -880,13 +959,86 @@ impl Step {
                 height: height.evaluate(p)?,
                 segments: *segments,
             },
-            Action::Edit { .. } | Action::Loft { .. } | Action::Boolean { .. } => {
+            Action::Body { .. }
+            | Action::BooleanBody { .. }
+            | Action::Edit { .. }
+            | Action::Loft { .. }
+            | Action::Boolean { .. } => {
                 return Err(failure(Some(&self.name), "expected primitive step"));
             }
         })
     }
-    pub(super) fn compile(&self, p: &Program, c: &mut Content) -> Result<Command> {
+    pub(super) fn compile(
+        &self,
+        p: &Program,
+        c: &mut Content,
+        bodies: &BTreeMap<String, Content>,
+    ) -> Result<Command> {
         let operation = match &self.action {
+            Action::Body { .. } => {
+                return Err(failure(
+                    Some(&self.name),
+                    "body definition must execute in an isolated document",
+                ));
+            }
+            Action::BooleanBody {
+                mode,
+                body,
+                matrix,
+                offset,
+                material,
+            } => {
+                let content = bodies
+                    .get(body)
+                    .ok_or_else(|| failure(Some(&self.name), "missing named body"))?;
+                let mut operand = content.mesh.clone();
+                // An isolated body's own steps use the configured executor. Operand placement
+                // is explicit CPU preflight, matching the legacy Boolean operand contract.
+                operand = model(mesh_model::evaluate_reference(&model(mesh_model::plan(
+                    &operand,
+                    &Operation::Transform {
+                        vertices: operand.vertices.keys().copied().collect(),
+                        matrix: [
+                            values(&matrix[0], p)?,
+                            values(&matrix[1], p)?,
+                            values(&matrix[2], p)?,
+                        ],
+                        offset: values(offset, p)?,
+                    },
+                ))?))?;
+                if let Some(material) = material {
+                    for f in operand.faces.values_mut() {
+                        f.material = *material;
+                    }
+                }
+                let operand_roles = content
+                    .outputs
+                    .iter()
+                    .filter_map(|(name, s)| {
+                        let faces = s
+                            .entities
+                            .iter()
+                            .filter_map(|e| {
+                                if let EntityRef::Face(f) = e {
+                                    Some(*f)
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect::<Vec<_>>();
+                        if faces.is_empty() {
+                            None
+                        } else {
+                            Some((name.clone(), faces))
+                        }
+                    })
+                    .collect();
+                Operation::BooleanSolid {
+                    kind: *mode,
+                    operand: Box::new(operand),
+                    operand_roles,
+                }
+            }
             Action::Edit { target, operation } => {
                 let selection = target
                     .resolve(c, &self.name)

@@ -1,0 +1,15 @@
+
+running 1 test
+
+thread 'capability_guard_includes_raw_requests_after_undo_and_branch' (60973464) panicked at crates/mesh-document/tests/composable.rs:88:138:
+called `Result::unwrap()` on an `Err` value: Error("invalid type: string \"15\", expected u64", line: 0, column: 0)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test capability_guard_includes_raw_requests_after_undo_and_branch ... FAILED
+
+failures:
+
+failures:
+    capability_guard_includes_raw_requests_after_undo_and_branch
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.13s
+

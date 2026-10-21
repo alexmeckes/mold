@@ -21,8 +21,9 @@ validation, snapshot history and one tested GPU backend remain explicit limits.
 The final device storage layout has not been selected. Milestones M2–M8 have bounded
 vertical slices; that does not make their full acceptance gates complete.
 
-Remaining modeling work includes general concave-input/repeated Booleans, broader
-bevel junctions, closed sweeps, additional correspondence policies, semi-sharp or
+[Composable solids](composable-solids.md) now support repeated Booleans on validated
+concave sources with convex named operands. Remaining modeling work includes
+concave operands, broader bevel junctions, closed sweeps, additional correspondence policies, semi-sharp or
 limit-surface subdivision, and stronger assembly/edit composition. These need their
 own contracts and adversarial fixtures. No new optimization work is scheduled here.
 

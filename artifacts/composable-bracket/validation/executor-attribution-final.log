@@ -1,0 +1,10 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 1m 00s
+     Running tests/composable.rs (target/release/deps/composable-ee0a4a6a418dec60)
+
+running 1 test
+test named_body_uses_the_configured_executor_and_failure_is_atomic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.01s
+

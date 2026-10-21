@@ -1,0 +1,20 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 21.78s
+     Running unittests src/lib.rs (target/release/deps/mesh_model-97b2957efd5f705c)
+
+running 2 tests
+test boolean::rounding_tests::rounding_quotient_removes_only_a_collapsed_edge_subdivision ... ok
+test boolean::rounding_tests::rounding_quotient_rejects_nonlocal_collisions_and_shell_collapse ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/composable.rs (target/release/deps/composable-3cf9c0d42a98bbc8)
+
+running 4 tests
+test boolean_operand_meshes_roundtrip_inside_tagged_operations ... ok
+test operand_roles_and_intersection_edges_have_explicit_origins ... ok
+test inward_and_incorrectly_nested_sources_reject_and_legacy_stays_convex_only ... ok
+test concave_and_nested_cavity_sources_compose_with_independent_volumes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+

@@ -136,6 +136,7 @@ fn downgrade(d: &Document) -> String {
             && c != "sweep_v1"
             && c != "quad_modeling_v1"
             && c != "solid_tools_v1"
+            && c != "composable_solids_v1"
     });
     checkpoint(s)
 }

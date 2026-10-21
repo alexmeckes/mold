@@ -19,6 +19,7 @@ retain the conclusions and test counts from their recorded revisions.
 - [Primitive constructors and sweep](sweep-and-constructors.md)
 - [Quad editing, bevels and shading](quad-and-hard-surface-modeling.md)
 - [Loft, repetition, Booleans and subdivision](solid-modeling.md)
+- [Composable solids and named bodies](composable-solids.md)
 
 The [model crate](../crates/mesh-model/README.md) explains identity, recipes and
 validation; the [document crate](../crates/mesh-document/README.md) explains atomicity

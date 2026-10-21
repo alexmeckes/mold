@@ -1,0 +1,183 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+   Compiling mesh-prototype v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-prototype)
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `release` profile [optimized] target(s) in 3m 23s
+     Running unittests src/main.rs (target/release/deps/mesh_cli-8a4f7e3acf1ae797)
+
+running 5 tests
+test tests::strict_request_schema ... ok
+test tests::oversized_request_is_drained ... ok
+test inspect::tests::analytic_measurements_and_boundary_loops ... ok
+test inspect::tests::export_preserves_large_ids_and_escapes_embedded_json ... ok
+test inspect::shading_export_tests::obj_and_viewer_use_derived_normals_and_declared_diagonal ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/boolean_workflow.rs (target/release/deps/boolean_workflow-a2b41d8b8bac4747)
+
+running 1 test
+test gpu_boolean_pocket_cavity_union_intersection_native_obj_and_viewer ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.71s
+
+     Running tests/cli.rs (target/release/deps/cli-7dab5394334896d4)
+
+running 6 tests
+test malformed_usage_exits_two ... ok
+test obj_import_is_atomic_and_preserves_polygon_uvs_and_material_groups ... ok
+test private_previews_publish_once_and_reject_stale_candidates ... ok
+test reference_protocol_revision_guards_replay_persistence_and_recovery ... ok
+test spatial_queries_report_intersection_targets_and_recover_atomically ... ok
+test actual_gpu_demo_creates_validated_artifacts ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/composable_workflow.rs (target/release/deps/composable_workflow-d8a71893d300e013)
+
+running 1 test
+test gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports has been running for over 60 seconds
+test gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 132.11s
+
+     Running tests/loft_workflow.rs (target/release/deps/loft_workflow-d9640ecd522300ba)
+
+running 2 tests
+test reference_hollow_loft_parameters_rejection_history_native_and_obj ... ok
+test gpu_hollow_loft_parameters_rejection_history_native_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.03s
+
+     Running tests/profile_consumers.rs (target/release/deps/profile_consumers-832b0e2b9718abfc)
+
+running 2 tests
+test rotated_profile_extrudes_along_normal_and_query_void_stays_open ... ok
+test queries_and_bevel_follow_boundaries_and_preserve_hole_attributes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/profile_workflow.rs (target/release/deps/profile_workflow-17fa2a003f754b19)
+
+running 2 tests
+test actual_gpu_mounting_plate_keeps_holes_after_resize ... ok
+test reference_mounting_plate_regenerates_rejects_unsafe_holes_and_reopens has been running for over 60 seconds
+test reference_mounting_plate_regenerates_rejects_unsafe_holes_and_reopens ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 121.00s
+
+     Running tests/program.rs (target/release/deps/program-ce18a83cff89eaf5)
+
+running 2 tests
+test actual_gpu_program_regeneration_preserves_named_intent ... ok
+test reference_program_edits_atomic_failure_preview_save_and_second_shape ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.44s
+
+     Running tests/program_gpu.rs (target/release/deps/program_gpu-a4e92dcb52cda55d)
+
+running 1 test
+test device_regeneration_matches_reference_on_cylinder_and_imported_plane ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+
+     Running tests/quad_workflow.rs (target/release/deps/quad_workflow-ee69c632402c38d7)
+
+running 3 tests
+test explicit_nonplanar_quad_requires_diagonal_and_exports_two_triangles ... ok
+test reference_quad_enclosure_loop_slide_inset_chamfer_recovery ... ok
+test gpu_quad_enclosure_loop_slide_inset_chamfer_recovery ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.95s
+
+     Running tests/repetition_subdivision_workflow.rs (target/release/deps/repetition_subdivision_workflow-1d912fb8c6997918)
+
+running 2 tests
+test reference_repetition_subdivision_programs ... ok
+test gpu_repetition_subdivision_programs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.81s
+
+     Running tests/revolve_workflow.rs (target/release/deps/revolve_workflow-7961d2b93b26600d)
+
+running 2 tests
+test actual_gpu_full_and_capped_partial_revolve ... ok
+test reference_bushing_parameter_recovery_persistence_partial_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.72s
+
+     Running tests/sweep_workflow.rs (target/release/deps/sweep_workflow-5ca3640631a31ec4)
+
+running 2 tests
+test reference_straight_bent_twisted_recovery_persistence_and_obj ... ok
+test gpu_straight_bent_twisted_recovery_persistence_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.98s
+
+     Running unittests src/lib.rs (target/release/deps/mesh_core-edb58d6631702d2f)
+
+running 11 tests
+test scoring::tests::radial_objective_has_analytical_audit_and_target_zero ... ok
+test scoring::tests::reduction_order_and_padding_are_explicit ... ok
+test predicates::tests::certifies_clear_sign_and_falls_back_for_nonzero_cancellation_and_zero ... ok
+test changed_region::tests::actual_output_discovery_and_conservative_fallback ... ok
+test profile_tests::profiled_and_normal_validation_preserve_acceptance_and_errors ... ok
+test changed_region::tests::complete_fans_and_disconnected_components ... ok
+test predicates::tests::adversarial_subnormal_translated_and_near_collinear_inputs ... ok
+test validation::tests::domain_topology_and_high_valence_match_oracle ... ok
+test validation::tests::deterministic_mutations_and_coordinate_extremes_match_oracle ... ok
+test changed_region::tests::arbitrary_corruption_matches_independent_full_oracle ... ok
+test predicates::tests::random_finite_bit_patterns_match_independent_bigint_oracle ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/changed_region_review.rs (target/release/deps/changed_region_review-d1cf8f7ce53b677b)
+
+running 3 tests
+test changed_region_checks_unmodified_neighbors_and_owns_its_base ... ok
+test large_edits_fall_back_but_high_valence_fans_remain_complete ... ok
+test arbitrary_materialized_output_matches_full_validation ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/validation_review.rs (target/release/deps/validation_review-6e238110a19b136f)
+
+running 2 tests
+test globally_connected_surface_can_have_disconnected_vertex_fans ... ok
+test disconnected_surfaces_are_valid_and_face_order_does_not_matter ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/release/deps/mesh_document-0b5bc96b5648bc04)
+
+running 2 tests
+test persistence_tests::equal_revision_foreign_prepared_owner_is_rejected ... ok
+test persistence_tests::semantic_history_and_allocator_corruption_rejected_even_with_recomputed_checksum ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/composable.rs (target/release/deps/composable-839fd5f361b5a956)
+
+running 4 tests
+test named_body_validation_rejects_forward_nested_and_wrong_kind_dependencies ... ok
+test named_body_uses_the_configured_executor_and_failure_is_atomic ... FAILED
+test capability_guard_includes_raw_requests_after_undo_and_branch ... ok
+test mounting_bracket_repeated_cuts_and_reusable_edited_bodies has been running for over 60 seconds
+test mounting_bracket_repeated_cuts_and_reusable_edited_bodies ... ok
+
+failures:
+
+---- named_body_uses_the_configured_executor_and_failure_is_atomic stdout ----
+
+thread 'named_body_uses_the_configured_executor_and_failure_is_atomic' (61076085) panicked at crates/mesh-document/tests/composable.rs:319:5:
+assertion failed: matches!(err,DocumentError::Program {step:Some(ref s),..} if s=="pocket_tool")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    named_body_uses_the_configured_executor_and_failure_is_atomic
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 87.25s
+
+error: test failed, to rerun pass `-p mesh-document --test composable`

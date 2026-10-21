@@ -8,7 +8,8 @@ from its longer-term target architecture. The [README](../README.md) and
 
 The logical polygon path (`mesh-model`, `mesh-document`, `mesh-cli`) supports primitives,
 profiles with named holes, extrusion/revolve/sweep/loft, bounded local and quad edits,
-bevels, mirror/arrays, convex-input Booleans and Catmull–Clark refinement. It includes
+bevels, mirror/arrays, convex-input Booleans, composable Booleans with concave sources
+and convex named operands, and Catmull–Clark refinement. It includes
 parameterized programs, semantic outputs, atomic previews/publication, history, native
 checkpoints, OBJ interchange and an HTML snapshot viewer.
 
@@ -295,7 +296,7 @@ Generate capability listings and transport schemas from this registry. Advertise
 | Profiles | Named holes, straight extrusion, revolve, open sweep, matched section loft | Closed-path transport, automatic correspondence |
 | Repetition | Complete-component mirror and linear/radial arrays | Explicit seam joining and broader assembly semantics |
 | Surface processing | One-pass Catmull–Clark, boundary and binary crease masks | Limit surfaces, semi-sharp creases, remeshing |
-| Booleans | Exact rational clipping of convex inputs; validated f32 output | Arbitrary concave input, robust repeated composition |
+| Booleans | Exact rational clipping; repeated edits with concave sources and convex named operands; checked f32 conversion | Arbitrary concave operands and broader exact output representations |
 
 Current names and exact variants are defined by the code and feature guides; future variants require their own experiments. “Supported” always means supported by a stated contract, not whatever happened to work on a demo.
 

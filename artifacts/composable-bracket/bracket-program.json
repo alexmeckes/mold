@@ -1,0 +1,548 @@
+{
+  "version": 1,
+  "parameters": {
+    "width": {
+      "value": 10,
+      "min": 8,
+      "max": 14
+    },
+    "thickness": {
+      "value": 2,
+      "min": 1,
+      "max": 3
+    },
+    "depth": {
+      "value": 1,
+      "min": 0,
+      "max": 2
+    },
+    "radius": {
+      "value": 0.375,
+      "min": 0,
+      "max": 1
+    },
+    "spacing": {
+      "value": 6,
+      "min": 0,
+      "max": 10
+    }
+  },
+  "steps": [
+    {
+      "name": "pocket_tool",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "blank",
+            "action": {
+              "kind": "box",
+              "size": [
+                4,
+                2,
+                {
+                  "parameter": "depth",
+                  "scale": 2,
+                  "offset": 0
+                }
+              ]
+            }
+          },
+          {
+            "name": "finish",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "normal",
+                    "direction": [
+                      0,
+                      0,
+                      -1
+                    ],
+                    "min_dot": 0.99
+                  }
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "operation": {
+                "kind": "set_material",
+                "material": 2
+              }
+            }
+          }
+        ],
+        "outputs": {
+          "floor": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "normal",
+                "direction": [
+                  0,
+                  0,
+                  -1
+                ],
+                "min_dot": 0.99
+              }
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "wall_x": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "normal",
+                "direction": [
+                  1,
+                  0,
+                  0
+                ],
+                "min_dot": 0.99
+              }
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "wall_y": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "normal",
+                "direction": [
+                  0,
+                  1,
+                  0
+                ],
+                "min_dot": 0.99
+              }
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "drill",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "shaft",
+            "action": {
+              "kind": "cylinder",
+              "radius": {
+                "parameter": "radius",
+                "scale": 1,
+                "offset": 0
+              },
+              "height": {
+                "parameter": "thickness",
+                "scale": 3,
+                "offset": 0
+              },
+              "segments": 8
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "boss_tool",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "blank",
+            "action": {
+              "kind": "box",
+              "size": [
+                1,
+                2,
+                2
+              ]
+            }
+          },
+          {
+            "name": "stretch",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "blank",
+                  "role": "vertices.created"
+                },
+                "entity_kind": "vertex",
+                "min_count": 8,
+                "max_count": 8
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  0,
+                  0,
+                  0.25
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "plate",
+      "action": {
+        "kind": "box",
+        "size": [
+          {
+            "parameter": "width",
+            "scale": 1,
+            "offset": 0
+          },
+          6,
+          {
+            "parameter": "thickness",
+            "scale": 1,
+            "offset": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "pocket",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "difference",
+        "body": "pocket_tool",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          0,
+          0,
+          {
+            "parameter": "thickness",
+            "scale": 0.5,
+            "offset": 0
+          }
+        ]
+      }
+    },
+    {
+      "name": "hole_1",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "difference",
+        "body": "drill",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          {
+            "parameter": "spacing",
+            "scale": -0.5,
+            "offset": 0
+          },
+          -2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "hole_1_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "hole_1",
+            "role": "cut_surfaces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 2048
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 3
+        }
+      }
+    },
+    {
+      "name": "hole_2",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "difference",
+        "body": "drill",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          {
+            "parameter": "spacing",
+            "scale": 0.5,
+            "offset": 0
+          },
+          -2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "hole_2_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "hole_2",
+            "role": "cut_surfaces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 2048
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 3
+        }
+      }
+    },
+    {
+      "name": "hole_3",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "difference",
+        "body": "drill",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          {
+            "parameter": "spacing",
+            "scale": -0.5,
+            "offset": 0
+          },
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "hole_3_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "hole_3",
+            "role": "cut_surfaces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 2048
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 3
+        }
+      }
+    },
+    {
+      "name": "hole_4",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "difference",
+        "body": "drill",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          {
+            "parameter": "spacing",
+            "scale": 0.5,
+            "offset": 0
+          },
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "name": "hole_4_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "hole_4",
+            "role": "cut_surfaces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 2048
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 3
+        }
+      }
+    },
+    {
+      "name": "boss",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "union",
+        "body": "boss_tool",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          {
+            "parameter": "width",
+            "scale": 0.5,
+            "offset": -1
+          },
+          0,
+          {
+            "parameter": "thickness",
+            "scale": 0.5,
+            "offset": 0.25
+          }
+        ],
+        "material": 4
+      }
+    },
+    {
+      "name": "floor_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "pocket",
+            "role": "operand.floor"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 2048
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 2
+        }
+      }
+    }
+  ]
+}
