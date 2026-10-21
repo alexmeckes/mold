@@ -1,4 +1,4 @@
-//! Exact rational BSP for bounded solids with convex operands. Clipping/connectivity
+//! Exact rational BSP for bounded, orientation-certified solids. Clipping/connectivity
 //! are host work; final rounded constants are GPU construction recipes.
 use super::*;
 use num_bigint::BigInt;
@@ -316,7 +316,7 @@ fn input(
     let limit = if require_convex { 256 } else { 2048 };
     if m.vertices.len() > limit || m.faces.len() > limit {
         return Err(unsupported(
-            "Boolean exceeds 256 input vertices/faces for convex operands or 2048 for source solids",
+            "Boolean exceeds 256 input vertices/faces for convex operands or 2048 for general solids",
         ));
     }
     validate(m)?;
@@ -360,7 +360,7 @@ fn input(
             }
         {
             return Err(unsupported(
-                "Boolean exceeds input triangle budget (256 convex, 2048 source)",
+                "Boolean exceeds input triangle budget (256 convex, 2048 general)",
             ));
         }
         let plane_for = |t: [usize; 3]| {
@@ -862,7 +862,7 @@ fn apply_impl(
                 || !name
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'.')
-                || ids.len() > 256
+                || ids.len() > MAX_SOURCE_TRIANGLES
                 || ids.iter().any(|id| !operand.faces.contains_key(id))
         })
     {
@@ -884,7 +884,10 @@ fn apply_impl(
         &mut budget,
     )?;
     let mut b = Node::default();
-    b.build(input(operand, false, true, !convex_source)?, &mut budget)?;
+    b.build(
+        input(operand, false, convex_source, !convex_source)?,
+        &mut budget,
+    )?;
     match kind {
         BooleanKind::Union => {
             a.clip_to(&b, &mut budget)?;
@@ -1351,4 +1354,272 @@ mod rounding_tests {
         assert_eq!(kept[0].v.len(), 5);
         assert_eq!(simplified[0].v.len(), 4);
     }
+}
+
+/// Side of an oriented plane. Both publishes separated components in one mesh.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CutSide {
+    Positive,
+    Negative,
+    Both,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn cut(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    origin: [f32; 3],
+    normal: [f32; 3],
+    keep: CutSide,
+    cap: bool,
+    material: u32,
+    separation: f32,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<BTreeMap<String, Vec<FaceId>>, ModelError> {
+    if origin.iter().chain(&normal).any(|x| !x.is_finite())
+        || normal == [0.; 3]
+        || !separation.is_finite()
+        || separation < 0.
+        || (keep == CutSide::Both && separation == 0.)
+        || (keep != CutSide::Both && separation != 0.)
+    {
+        return Err(invalid(
+            "plane cut requires finite origin, nonzero normal, and positive separation only when retaining both sides",
+        ));
+    }
+    let n = normal.map(integer);
+    let p = origin.map(integer);
+    let plane = Plane {
+        w: (0..3).map(|k| &n[k] * &p[k]).sum(),
+        n,
+    };
+    let mut budget = Budget {
+        limit: MAX_SOLID_WORK,
+        depth_limit: 192,
+        work: 0,
+        fragments: 0,
+    };
+    let mut positive = vec![];
+    let mut negative = vec![];
+    for polygon in input(source, true, false, true)? {
+        let mut cf = vec![];
+        let mut cb = vec![];
+        plane.split(
+            polygon,
+            &mut cf,
+            &mut cb,
+            &mut positive,
+            &mut negative,
+            &mut budget,
+        )?;
+        // A coplanar outward face bounds material on its inward side.
+        negative.extend(cf);
+        positive.extend(cb);
+    }
+    out.vertices.clear();
+    out.faces.clear();
+    out.edges.clear();
+    recipes.clear();
+    provenance.clear();
+    let mut roles = BTreeMap::from([
+        ("faces".into(), vec![]),
+        ("positive".into(), vec![]),
+        ("negative".into(), vec![]),
+        ("caps".into(), vec![]),
+    ]);
+    let len = dot(normal.map(f64::from), normal.map(f64::from)).sqrt();
+    let unit = normal.map(|x| f64::from(x) / len);
+    for (side, mut polygons) in [(CutSide::Positive, positive), (CutSide::Negative, negative)] {
+        if keep != CutSide::Both && keep != side {
+            continue;
+        }
+        conform(&mut polygons, &mut budget)?;
+        let mut half = PolyMesh {
+            next_id: out.next_id,
+            ..PolyMesh::default()
+        };
+        let mut pr = BTreeMap::new();
+        let mut pv = BTreeMap::new();
+        materialize(
+            source,
+            &mut half,
+            BooleanKind::Intersection,
+            &PolyMesh::default(),
+            &BTreeMap::new(),
+            polygons,
+            &mut budget,
+            &mut pr,
+            &mut pv,
+        )?;
+        let sign = if side == CutSide::Positive { 1. } else { -1. };
+        if cap {
+            let caps = cap_boundaries(&mut half, unit.map(|x| -sign * x), material)?;
+            roles.get_mut("caps").unwrap().extend(&caps);
+            for id in caps {
+                pv.insert(id, vec![]);
+            }
+        }
+        if separation > 0. {
+            for (&v, p) in &mut half.vertices {
+                *p = std::array::from_fn(|k| {
+                    (f64::from(p[k]) + sign * unit[k] * f64::from(separation) * 0.5) as f32
+                });
+                pr.get_mut(&v).unwrap().offset = *p;
+            }
+        }
+        rebuild_edges(&mut half)?;
+        validate(&half)?;
+        if cap {
+            super::solid_orientation::certify(&half)?;
+        }
+        let name = if side == CutSide::Positive {
+            "positive"
+        } else {
+            "negative"
+        };
+        roles.get_mut(name).unwrap().extend(half.faces.keys());
+        roles.get_mut("faces").unwrap().extend(half.faces.keys());
+        out.next_id = half.next_id;
+        out.vertices.extend(half.vertices);
+        out.faces.extend(half.faces);
+        out.edges.extend(half.edges);
+        recipes.extend(pr);
+        provenance.extend(pv);
+    }
+    Ok(roles)
+}
+
+// Cap every boundary cycle, grouping holes by exact projected containment. The
+// source was closed, so every newly open boundary belongs to the cutting plane.
+fn cap_boundaries(
+    m: &mut PolyMesh,
+    normal: [f64; 3],
+    material: u32,
+) -> Result<Vec<FaceId>, ModelError> {
+    let mut incidence = BTreeMap::<[VertexId; 2], Vec<[VertexId; 2]>>::new();
+    for f in m.faces.values() {
+        for (i, j) in f.boundary_corner_pairs()? {
+            let e = [f.vertices[i], f.vertices[j]];
+            incidence.entry(key(e)).or_default().push(e);
+        }
+    }
+    let mut next = BTreeMap::new();
+    for es in incidence.values().filter(|es| es.len() == 1) {
+        if next.insert(es[0][1], es[0][0]).is_some() {
+            return Err(unsupported("cut boundary branches"));
+        }
+    }
+    let mut rings = vec![];
+    while let Some((&start, _)) = next.first_key_value() {
+        let mut ring = vec![];
+        let mut v = start;
+        loop {
+            ring.push(v);
+            v = next
+                .remove(&v)
+                .ok_or_else(|| unsupported("cut boundary is open or pinched"))?;
+            if v == start {
+                break;
+            }
+        }
+        if !(3..=64).contains(&ring.len()) || rings.len() >= 64 {
+            return Err(unsupported(
+                "cut cap exceeds 64 rings or 3..64 corners per ring",
+            ));
+        }
+        rings.push(ring);
+    }
+    let axis = (0..3)
+        .max_by(|&a, &b| normal[a].abs().total_cmp(&normal[b].abs()))
+        .unwrap();
+    let u = (axis + 1) % 3;
+    let v = (axis + 2) % 3;
+    let point = |id: VertexId| [rational(m.vertices[&id][u]), rational(m.vertices[&id][v])];
+    let projected = rings
+        .iter()
+        .map(|r| r.iter().map(|&id| point(id)).collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    let zero = R::from_integer(BigInt::from(0));
+    let outer = projected
+        .iter()
+        .map(|r| {
+            let area = (0..r.len())
+                .map(|i| &r[i][0] * &r[(i + 1) % r.len()][1] - &r[i][1] * &r[(i + 1) % r.len()][0])
+                .sum::<R>();
+            if area == zero {
+                return Err(unsupported("cut cap has zero projected area"));
+            }
+            Ok((area > zero) == (normal[axis] > 0.))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let contains = |r: &Vec<[R; 2]>, p: &[R; 2]| {
+        let mut inside = false;
+        for i in 0..r.len() {
+            let a = &r[i];
+            let b = &r[(i + 1) % r.len()];
+            if (a[1] > p[1]) != (b[1] > p[1]) {
+                let x = &a[0] + (&p[1] - &a[1]) * (&b[0] - &a[0]) / (&b[1] - &a[1]);
+                if p[0] < x {
+                    inside = !inside;
+                }
+            }
+        }
+        inside
+    };
+    let mut holes = BTreeMap::<usize, Vec<usize>>::new();
+    for i in 0..rings.len() {
+        if outer[i] {
+            continue;
+        }
+        // Choose the innermost containing outer loop (nested solid islands allowed).
+        let candidates = (0..rings.len())
+            .filter(|&j| outer[j] && contains(&projected[j], &projected[i][0]))
+            .collect::<Vec<_>>();
+        let owner = candidates
+            .iter()
+            .copied()
+            .find(|&j| {
+                !candidates
+                    .iter()
+                    .any(|&k| k != j && contains(&projected[j], &projected[k][0]))
+            })
+            .ok_or_else(|| unsupported("cut hole has no unambiguous containing cap"))?;
+        holes.entry(owner).or_default().push(i);
+    }
+    let mut caps = vec![];
+    for i in 0..rings.len() {
+        if !outer[i] {
+            continue;
+        }
+        let mut vertices = rings[i].clone();
+        let mut starts = vec![];
+        for &h in holes.get(&i).into_iter().flatten() {
+            starts.push(vertices.len() as u32);
+            vertices.extend(&rings[h]);
+        }
+        if starts.len() > 16 {
+            return Err(unsupported("cut cap exceeds 16 holes"));
+        }
+        let uv = vertices
+            .iter()
+            .map(|id| [m.vertices[id][u], m.vertices[id][v]])
+            .collect();
+        let id = add_face(m, vertices, uv, material)?;
+        let f = m.faces.get_mut(&id).unwrap();
+        f.hole_names = (0..starts.len()).map(|i| format!("cut_hole_{i}")).collect();
+        f.hole_starts = starts;
+        caps.push(id);
+    }
+    rebuild_edges(m)?;
+    for e in m.edges.values_mut() {
+        if incidence
+            .get(&key(e.vertices))
+            .is_some_and(|es| es.len() == 1)
+        {
+            e.seam = true;
+        }
+    }
+    Ok(caps)
 }

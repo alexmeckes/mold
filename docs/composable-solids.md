@@ -1,7 +1,7 @@
 # Composable solids and named bodies
 
 This slice adds repeated union/difference/intersection on a closed, possibly concave
-source with a convex operand. It also adds isolated named-body definitions to programs,
+source with a concave or convex operand. It also adds isolated named-body definitions to programs,
 operand face groups and selection transfer across subsequent Boolean edits. Optimization
 remains paused. Exact clipping, topology planning and placement preflight run on the CPU;
 the configured executor constructs body steps and the published result.
@@ -30,8 +30,8 @@ f32 coordinates. Containment tries at most 64 deterministic ray directions and r
 if no unambiguous direction is found. Empty results are supported; subsequent calls
 still require a nonempty source and operand.
 
-The operand must remain a closed outward convex polyhedron. Arbitrary concave cutters
-are not supported. Ordinary planar faces are required; declared quad surfaces reject.
+The operand follows the same closed, oriented and nested-shell contract as the source.
+Concave cutters are supported by the [angled modeling extension](angled-modeling.md). Ordinary planar faces are required; declared quad surfaces reject.
 Imported or constructed bodies can be used if they meet these same conditions. This
 is finite polygonal geometry, not an exact curved CAD representation.
 
@@ -108,7 +108,7 @@ Matrix and offset entries accept bounded program scalars. Placement is a CPU pre
 transform; the final result is evaluated by the configured executor. Optional `material`
 overrides all operand materials; omission preserves the edited body's materials.
 Only earlier `body` definitions can be referenced. Forward references, nested definitions,
-invalid groups, and ineligible convex operands reject without publishing any main-document
+invalid groups, and ineligible solid operands reject without publishing any main-document
 changes. Body execution errors identify the outer body step and retain the inner
 step and backend/geometry failure as a nested cause. Full-program replay remains the evaluation strategy; this is not an incremental
 assembly cache.
@@ -136,14 +136,14 @@ Regeneration still allocates fresh main-document IDs; use semantic output names,
 ## Bounds and persistence
 
 - Source: at most 2048 vertices, faces and derived triangles; at most 32 shells.
-- Convex operand: at most 256 vertices, faces and derived triangles.
+- Operand: at most 2048 vertices, faces and derived triangles; at most 32 shells.
 - BSP depth: 192; intermediate fragments: 8192; output polygons/vertices: 4096;
   boundary corners: 64; rational size: 4096 bits.
 - Clipping/conformity/attribute work: 4,000,000 counted steps. Shell containment has
   a separate 1,000,000 triangle/ray-test budget. Named-edge transfer has a 4,000,000 pair budget.
 - Program: 16 bodies, 32 explicit face groups per body, 128 total outer plus body steps.
-  Final body storage also obeys the convex operand capacity. Low-level operand roles
-  are limited to 128 groups with 80-byte restricted names and 256 face IDs each.
+  Final body storage also obeys the 2048 vertex/face operand capacity. Low-level operand roles
+  are limited to 128 groups with 80-byte restricted names and 2048 face IDs each.
 
 Other model, spatial and checkpoint bounds still apply. These are functional bounds,
 not latency guarantees. Full replay and exact host processing can take seconds for a

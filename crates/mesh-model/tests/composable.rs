@@ -115,7 +115,7 @@ fn inward_and_incorrectly_nested_sources_reject_and_legacy_stays_convex_only() {
                 operand_roles: Default::default()
             }
         )
-        .is_err()
+        .is_ok()
     );
 }
 #[test]

@@ -52,6 +52,7 @@ fn without_solid_capability(d: &Document) -> String {
             && c != "composable_solids_v1"
             && c != "modeling_primitives_v1"
             && c != "mechanical_modeling_v1"
+            && c != "angled_modeling_v1"
     });
     let hash = serde_json::to_vec(&s)
         .unwrap()

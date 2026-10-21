@@ -845,14 +845,15 @@
   "boolean_solid": {
     "selection": "whole closed outward source and operand",
     "constraints": [
-      "convex operand <=256 vertices/faces/triangles",
+      "orientation-certified concave or convex operand <=2048 vertices/faces/triangles",
       "concave source <=2048 vertices/faces/triangles",
       "4000000 clipping work",
       "exact same-origin same-plane fragment reconstruction",
       "exact rational BSP",
       "4096 output polygons",
       "identical-coordinate audited f32 quotient, no epsilon weld",
-      "retain valid original fragment representation; one exact reconstruction attempt on validation rejection, sharing the same work budget"
+      "retain valid original fragment representation; one exact reconstruction attempt on validation rejection, sharing the same work budget",
+      "Both inputs allow concavity and nested closed shells; 2048 vertices/faces/triangles each. Legacy boolean remains convex-only. Shared exact clipping budget and output checks unchanged."
     ],
     "face_roles": [
       "faces",
@@ -1788,5 +1789,128 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "plane_cut": {
+    "selection": "whole closed oriented solid",
+    "constraints": [
+      "finite nonzero plane normal; exact rational classification and splitting",
+      "positive or negative keeps one side; both requires finite separation > 0 and publishes separated components",
+      "single-side separation must be zero",
+      "optional planar caps group holes by exact projected containment",
+      "2048 input vertices/faces/triangles; shared 4000000 exact work budget; 64 cap rings, 3..64 corners per ring, 16 holes per cap",
+      "ordinary planar input faces; output f32 geometry receives full validation; unsafe rounding rejects"
+    ],
+    "face_roles": [
+      "faces",
+      "positive",
+      "negative",
+      "caps"
+    ],
+    "example": {
+      "kind": "plane_cut",
+      "parameters": {
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "keep": "negative",
+        "cap": true,
+        "cap_material": 0,
+        "separation": 0
+      }
+    },
+    "example_context": "Illustrative IDs require a compatible current mesh; planning checks geometry and budgets."
+  },
+  "face_feature": {
+    "selection": "exactly one ordinary planar face",
+    "constraints": [
+      "project world anchor onto face plane; project and normalize tangent as local X; local Y = outward normal cross X",
+      "offset coordinates use local X,Y,outward normal; offsets may lie outside selected face",
+      "holes enter along inward normal; bosses grow outward; explicit depths; no auto attachment or overshoot",
+      "reject parallel/near parallel tangent; same feature parameter and precision bounds as mechanical_feature",
+      "UVs and material roles follow mechanical_feature; resulting solid fully validated",
+      "Selection/program targets may contain 1..1024 coplanar consistently oriented fragments; the low-level operation uses one resolved face.",
+      "Bores use one connected head/shaft cutter; no artificial internal cap surfaces. Bosses retain staged union/subtraction.",
+      "Requires a closed oriented source solid; projected tangent length must exceed 1e-6 of the original tangent length."
+    ],
+    "face_roles": [
+      "faces",
+      "shaft.wall",
+      "shaft.bottom",
+      "shaft.top",
+      "head.wall",
+      "head.bottom",
+      "head.top",
+      "boss.wall",
+      "boss.bottom",
+      "boss.top",
+      "bore.wall",
+      "bore.bottom",
+      "bore.top"
+    ],
+    "example": {
+      "kind": "face_feature",
+      "parameters": {
+        "face": 1,
+        "feature": {
+          "kind": "countersink",
+          "bore_radius": 0.25,
+          "head_radius": 0.5,
+          "depth": 2,
+          "sink_depth": 0.5,
+          "segments": 8
+        },
+        "anchor": [
+          0,
+          0,
+          1
+        ],
+        "tangent": [
+          1,
+          0,
+          0
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "material": 0
+      }
+    },
+    "example_context": "Illustrative IDs require a compatible current mesh; planning checks geometry and budgets."
+  },
+  "fillet_edges": {
+    "selection": "connected convex orthogonal edge chain or cycle",
+    "constraints": [
+      "1..256 unique edges; selected degree 1 or 2, incident mesh degree 3",
+      "ordinary unholed incident faces; orthogonal incident directions; no protected seam/crease neighborhood",
+      "positive radius below half incident offset edge lengths; 1..16 circular segments",
+      "degree-one planar end treatments; degree-two shared cylindrical miters; no branch/spherical junctions",
+      "radius-relative coordinate bound 1e8; f32 error <= 2e-6 * radius; full output validation"
+    ],
+    "face_roles": [
+      "fillet_faces",
+      "modified_faces",
+      "end_faces"
+    ],
+    "example": {
+      "kind": "fillet_edges",
+      "parameters": {
+        "edges": [
+          1,
+          2
+        ],
+        "radius": 0.25,
+        "segments": 4
+      }
+    },
+    "example_context": "Illustrative IDs require a compatible current mesh; planning checks geometry and budgets."
   }
 }

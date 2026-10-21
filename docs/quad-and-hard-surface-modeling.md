@@ -90,7 +90,8 @@ connected multi-edge profile bevels reject. Existing `bevel` and `bevel_edges`
 retain their separate orthogonal single-segment contracts, including shared miters
 and three-edge corner patches. The separate [fillet network](mechanical-modeling.md)
 now supports complete orthogonal convex trivalent networks with spherical corners.
-General partial/nonorthogonal rounded junctions are not implemented.
+The [partial fillet extension](angled-modeling.md) adds orthogonal chains/cycles
+with planar ends and cylindrical miters; nonorthogonal rounded junctions remain unsupported.
 
 ## Shading and export
 
@@ -98,7 +99,8 @@ General partial/nonorthogonal rounded junctions are not implemented.
 triangle-corner normals. Smooth normals join only through adjacent smooth faces;
 flat faces, boundaries and edges with `crease > 0` split smoothing. Crease magnitude
 is currently a binary shading barrier, not subdivision sharpness. UV seams alone
-do not force a normal split. Authored arbitrary normals and subdivision are absent.
+do not force a normal split. Authored arbitrary normals are absent. The later [solid tools](solid-modeling.md)
+provide bounded Catmull–Clark refinement.
 
 The snapshot viewer uses these normals. OBJ export writes `vn` and indexed
 `v/vt/vn` corners, retains ordinary planar polygon faces, and triangulates explicit

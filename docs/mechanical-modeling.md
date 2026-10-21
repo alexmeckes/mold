@@ -48,8 +48,9 @@ All use an explicit `origin`, a signed coordinate `axis` (`positive_x` through
 For a cut, origin is the entry plane; for a boss it is the base plane. Depth is
 literal: there is no inferred through-all, overshoot, attachment, or thread geometry.
 Outer/head radius must exceed positive bore radius. Depth/height must exceed the
-nonnegative secondary depth; recess depth must be positive. Arbitrary axes and
-nonconvex operands remain unsupported. Exact convexity, Boolean budgets, shell
+nonnegative secondary depth; recess depth must be positive. The later
+[angled modeling extension](angled-modeling.md) adds face-local placement and general
+concave operands. Boolean budgets, shell
 checks and dimension-relative f32 conversion can reject otherwise plausible inputs.
 
 Roles include `shaft.wall`, `head.wall`, `boss.wall`, `bore.wall`, and each stage's
@@ -156,3 +157,10 @@ python3 artifacts/mechanical-modeling/driver.py /tmp/mechanical-acceptance-new
 examples using Python `jsonschema==4.25.1`. Core tests independently check concave and
 holed region volumes, mechanical cut volumes, fillet convergence and shared topology;
 GPU tests exercise all six tool axes and compare actual output with recipe oracles.
+
+## Later angled-modeling extension
+
+[Angled modeling](angled-modeling.md) adds `face_feature` for placement on arbitrary
+planar face frames and `fillet_edges` for partial orthogonal chains and cycles. The
+six-axis `mechanical_feature` and complete-network `fillet_network` contracts above
+remain available unchanged. Concave operands are now accepted by `boolean_solid`.

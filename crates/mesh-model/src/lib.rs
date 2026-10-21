@@ -246,6 +246,28 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    PlaneCut {
+        origin: [f32; 3],
+        normal: [f32; 3],
+        keep: boolean::CutSide,
+        cap: bool,
+        cap_material: u32,
+        #[serde(default)]
+        separation: f32,
+    },
+    FilletEdges {
+        edges: Vec<EdgeId>,
+        radius: f32,
+        segments: u32,
+    },
+    FaceFeature {
+        face: FaceId,
+        feature: mechanical::MechanicalFeature,
+        anchor: [f32; 3],
+        tangent: [f32; 3],
+        offset: [f32; 3],
+        material: u32,
+    },
     FilletNetwork {
         edges: Vec<EdgeId>,
         radius: f32,
@@ -1052,6 +1074,63 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         recipes.insert(v, copy_recipe(v));
     }
     match operation {
+        Operation::PlaneCut {
+            origin,
+            normal,
+            keep,
+            cap,
+            cap_material,
+            separation,
+        } => {
+            roles.extend(boolean::cut(
+                source,
+                &mut m,
+                *origin,
+                *normal,
+                *keep,
+                *cap,
+                *cap_material,
+                *separation,
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
+        Operation::FilletEdges {
+            edges,
+            radius,
+            segments,
+        } => {
+            roles.extend(fillet::partial(
+                source,
+                &mut m,
+                edges,
+                *radius,
+                *segments,
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
+        Operation::FaceFeature {
+            face,
+            feature,
+            anchor,
+            tangent,
+            offset,
+            material,
+        } => {
+            roles.extend(mechanical::on_face(
+                source,
+                &mut m,
+                *face,
+                feature,
+                *anchor,
+                *tangent,
+                *offset,
+                *material,
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
         Operation::FilletNetwork {
             edges,
             radius,
@@ -1945,6 +2024,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             | Operation::InsetRegion { .. }
             | Operation::ExtrudeRegion { .. }
             | Operation::FilletNetwork { .. }
+            | Operation::FilletEdges { .. }
     ) {
         let mut charts = BTreeMap::new();
         let mut seams = BTreeSet::new();

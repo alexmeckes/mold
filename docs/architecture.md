@@ -10,7 +10,7 @@ The logical polygon path (`mesh-model`, `mesh-document`, `mesh-cli`) supports pr
 profiles with named holes, extrusion/revolve/sweep/loft, bounded local and quad edits,
 bevels, mirror/arrays, convex-input Booleans, composable Booleans with concave sources
 and convex named operands, convex profile offsets/hollow extrusion, closed sweeps,
-oblique connected chamfers, complete orthogonal rounded fillets, holed/concave region
+oblique connected chamfers, complete and partial orthogonal rounded fillets, holed/concave region
 edits, axial mechanical features, bend/taper/twist, and Catmull–Clark refinement. It includes
 parameterized programs, semantic outputs, atomic previews/publication, history, native
 checkpoints, generated input schemas, OBJ interchange and an HTML snapshot viewer.
@@ -301,7 +301,7 @@ Generate capability listings and transport schemas from this registry. Advertise
 | Deformation | Sampled complete-component bend/taper/twist around local Z | Automatic resampling and broader local deformations |
 | Repetition | Complete-component mirror and linear/radial arrays | Explicit seam joining and broader assembly semantics |
 | Surface processing | One-pass Catmull–Clark, boundary and binary crease masks | Limit surfaces, semi-sharp creases, remeshing |
-| Booleans | Exact rational clipping; repeated edits with concave sources and convex named operands; checked f32 conversion | Arbitrary concave operands and broader exact output representations |
+| Booleans | Exact rational clipping; repeated edits with concave sources and concave/convex named operands; checked f32 conversion | Broader exact output representations and higher-budget compositions |
 
 Current names and exact variants are defined by the code and feature guides; future variants require their own experiments. “Supported” always means supported by a stated contract, not whatever happened to work on a demo.
 

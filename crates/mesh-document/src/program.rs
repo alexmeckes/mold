@@ -57,6 +57,14 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    PlaneCut {
+        origin: [Scalar; 3],
+        normal: [Scalar; 3],
+        keep: mesh_model::boolean::CutSide,
+        cap: bool,
+        cap_material: u32,
+        separation: Scalar,
+    },
     MechanicalFeature {
         feature: MechanicalFeature,
         origin: [Scalar; 3],
@@ -138,6 +146,17 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    FaceFeature {
+        feature: Box<MechanicalFeature>,
+        anchor: [Scalar; 3],
+        tangent: [Scalar; 3],
+        offset: [Scalar; 3],
+        material: u32,
+    },
+    FilletEdges {
+        radius: Scalar,
+        segments: u32,
+    },
     InsetRegion {
         distance: Scalar,
     },
@@ -650,6 +669,23 @@ fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f32; N]> {
 impl Edit {
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::FaceFeature {
+                feature,
+                anchor,
+                tangent,
+                offset,
+                material,
+            } => SelectionOperation::FaceFeature {
+                feature: feature.compile(p)?,
+                anchor: values(anchor, p)?,
+                tangent: values(tangent, p)?,
+                offset: values(offset, p)?,
+                material: *material,
+            },
+            Self::FilletEdges { radius, segments } => SelectionOperation::FilletEdges {
+                radius: radius.evaluate(p)?,
+                segments: *segments,
+            },
             Self::ProfileOffset { distance } => SelectionOperation::ProfileOffset {
                 distance: distance.evaluate(p)?,
             },
@@ -1087,6 +1123,21 @@ impl Target {
 impl Step {
     fn constructor(&self, p: &Program) -> Result<Constructor> {
         match &self.action {
+            Action::PlaneCut {
+                origin,
+                normal,
+                keep,
+                cap,
+                cap_material,
+                separation,
+            } => Ok(Constructor::Mechanical(Operation::PlaneCut {
+                origin: values(origin, p)?,
+                normal: values(normal, p)?,
+                keep: *keep,
+                cap: *cap,
+                cap_material: *cap_material,
+                separation: separation.evaluate(p)?,
+            })),
             Action::MechanicalFeature {
                 feature,
                 origin,
@@ -1225,7 +1276,8 @@ impl Step {
                 height: height.evaluate(p)?,
                 segments: *segments,
             },
-            Action::MechanicalFeature { .. }
+            Action::PlaneCut { .. }
+            | Action::MechanicalFeature { .. }
             | Action::Body { .. }
             | Action::BooleanBody { .. }
             | Action::Edit { .. }

@@ -78,3 +78,8 @@ fillets. Exact Boolean reconstruction retains valid original fragments and prese
 Public types derive input schemas; `mesh_document::schema::bundle()` exposes the schemas
 and semantic catalogue. New operations are gated by `mechanical_modeling_v1` in native
 program/history/request data. Final publication still uses the configured executor.
+
+The [angled modeling extension](../../docs/angled-modeling.md) adds concave operands,
+plane cut/cap/bisect, face-local features and partial fillet chains. These operations
+are exposed in Rust/JSONL, generated schemas and parameterized programs. Native data
+for the new operations requires `angled_modeling_v1`.

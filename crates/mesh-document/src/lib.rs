@@ -152,6 +152,17 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    FaceFeature {
+        feature: mesh_model::mechanical::MechanicalFeature,
+        anchor: [f32; 3],
+        tangent: [f32; 3],
+        offset: [f32; 3],
+        material: u32,
+    },
+    FilletEdges {
+        radius: f32,
+        segments: u32,
+    },
     InsetRegion {
         distance: f32,
     },
@@ -439,10 +450,30 @@ fn pre_mechanical_capabilities() -> Vec<String> {
     c.push("modeling_primitives_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_angled_capabilities() -> Vec<String> {
     let mut c = pre_mechanical_capabilities();
     c.push("mechanical_modeling_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_angled_capabilities();
+    c.push("angled_modeling_v1".into());
+    c
+}
+fn uses_angled<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(m) => {
+                m.get("kind")
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|k| matches!(k, "plane_cut" | "face_feature" | "fillet_edges"))
+                    || m.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed angled data serializes"))
 }
 fn uses_mechanical<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -1089,6 +1120,8 @@ impl Document {
                     operation,
                     Operation::BooleanSolid { .. }
                         | Operation::MechanicalFeature { .. }
+                        | Operation::FaceFeature { .. }
+                        | Operation::PlaneCut { .. }
                         | Operation::InsetRegion { .. }
                 ) {
                     let edges = candidate
@@ -1311,10 +1344,10 @@ impl Document {
                     candidate_count: 0,
                     source: Some(Box::new(source)),
                 })?;
-                if body.mesh().vertices.len() > 256 || body.mesh().faces.len() > 256 {
+                if body.mesh().vertices.len() > 2048 || body.mesh().faces.len() > 2048 {
                     return Err(program::failure(
                         Some(&step.name),
-                        "named body exceeds convex operand capacity256",
+                        "named body exceeds solid operand capacity2048",
                     ));
                 }
                 let mut body_content = body.content().clone();
@@ -1654,6 +1687,17 @@ impl Document {
             {
                 return Err(DocumentError::Invalid(
                     "mechanical data requires mechanical_modeling_v1 capability".into(),
+                ));
+            }
+            state.capabilities = pre_angled_capabilities();
+        }
+        if state.capabilities == pre_angled_capabilities() {
+            if uses_angled(&state.content)
+                || state.history.iter().any(uses_angled)
+                || state.requests.values().any(uses_angled)
+            {
+                return Err(DocumentError::Invalid(
+                    "angled modeling data requires angled_modeling_v1 capability".into(),
                 ));
             }
             state.capabilities = capabilities();
@@ -2037,6 +2081,29 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
         SelectionOperation::ExtrudeRegion { distance } => Operation::ExtrudeRegion {
             faces: faces()?,
             distance: *distance,
+        },
+        SelectionOperation::FaceFeature {
+            feature,
+            anchor,
+            tangent,
+            offset,
+            material,
+        } => {
+            let f = faces()?;
+            let face = model(mesh_model::mechanical::coplanar_frame_face(&c.mesh, &f))?;
+            Operation::FaceFeature {
+                face,
+                feature: feature.clone(),
+                anchor: *anchor,
+                tangent: *tangent,
+                offset: *offset,
+                material: *material,
+            }
+        }
+        SelectionOperation::FilletEdges { radius, segments } => Operation::FilletEdges {
+            edges: edges()?,
+            radius: *radius,
+            segments: *segments,
         },
         SelectionOperation::FilletNetwork { radius, segments } => Operation::FilletNetwork {
             edges: edges()?,
@@ -2443,6 +2510,59 @@ mod persistence_tests {
                 .to_string()
                 .contains("mechanical_modeling_v1")
         );
+    }
+    #[test]
+    fn angled_capability_guards_active_history_and_abandoned_requests() {
+        let mut old = checkpoint();
+        old.capabilities = pre_angled_capabilities();
+        assert!(Document::from_json(&with_valid_checksum(old)).is_ok());
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply(
+            "box",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        d.apply(
+            "cut",
+            vec![Operation::PlaneCut {
+                origin: [0.; 3],
+                normal: [0., 0., 1.],
+                keep: mesh_model::boolean::CutSide::Negative,
+                cap: true,
+                cap_material: 0,
+                separation: 0.,
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        for abandoned in [false, true] {
+            if abandoned {
+                d.undo().unwrap();
+                d.apply(
+                    "branch",
+                    vec![Operation::SetMaterial {
+                        faces: d.mesh().faces.keys().copied().collect(),
+                        material: 3,
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+                assert!(!d.state.history.iter().any(uses_angled));
+            }
+            let mut state: Checkpoint =
+                serde_json::from_slice(&serde_json::to_vec(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_angled_capabilities();
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("angled_modeling_v1")
+            );
+        }
     }
     #[test]
     fn equal_revision_foreign_prepared_owner_is_rejected() {

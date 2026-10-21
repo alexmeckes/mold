@@ -165,8 +165,9 @@ fn without_new(d: &Document) -> String {
             .clone(),
     )
     .unwrap();
-    s.capabilities
-        .retain(|c| c != "modeling_primitives_v1" && c != "mechanical_modeling_v1");
+    s.capabilities.retain(|c| {
+        c != "modeling_primitives_v1" && c != "mechanical_modeling_v1" && c != "angled_modeling_v1"
+    });
     let hash = serde_json::to_vec(&s)
         .unwrap()
         .iter()

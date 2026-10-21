@@ -14,6 +14,8 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Angled cuts, concave operands, face-local features and partial fillets](angled-modeling.md)
+
 - [Mechanical features, region edits, connected fillets and API schemas](mechanical-modeling.md)
 
 - [Profiles, holes and extrusion](profiles-and-holes.md)

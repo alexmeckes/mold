@@ -1,0 +1,11 @@
+{
+  "vertices": 350,
+  "faces": 353,
+  "triangles": 708,
+  "boundary_edges": 0,
+  "components": 1,
+  "euler_characteristic": -4,
+  "signed_volume": 3102.5765455581513,
+  "backend": "explicit-reference",
+  "program_sha256": "708b501972b780d0ec1552f42685771b17a2db9c56fd74a8727b0fb49b5ef6f8"
+}

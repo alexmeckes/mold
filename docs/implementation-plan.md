@@ -16,6 +16,11 @@ capabilities. The [modeling primitives](modeling-primitives.md) add rounded/slot
 profiles, convex offsets, hollow extrusion, connected oblique chamfers, closed sweeps
 and bend/taper/twist. See the root README for current verification evidence.
 
+The [angled modeling milestone](angled-modeling.md) adds orientation-certified concave
+Boolean operands, plane cut/bisect with holed caps, face-local features and bounded
+partial orthogonal fillet chains. Exact clipping and f32 representability remain
+explicit bounds; the combined acceptance fixture uses coarse polygonal features.
+
 The [mechanical modeling milestone](mechanical-modeling.md) adds holed/concave region
 inset/extrusion, counterbores/countersinks/hollow bosses, complete orthogonal rounded
 fillets, exact same-face Boolean reconstruction and generated API input schemas.
@@ -27,9 +32,9 @@ The final device storage layout has not been selected. Milestones M2–M8 have b
 vertical slices; that does not make their full acceptance gates complete.
 
 [Composable solids](composable-solids.md) now support repeated Booleans on validated
-concave sources with convex named operands. Remaining modeling work includes
-concave operands, arbitrary rounded fillet junctions beyond the implemented complete
-orthogonal networks, topology-changing profile offsets,
+concave sources with concave or convex named operands. Remaining modeling work includes
+nonorthogonal/concave rounded junctions beyond the implemented orthogonal
+chains and complete networks, topology-changing profile offsets,
 additional correspondence policies, semi-sharp or
 limit-surface subdivision, and stronger assembly/edit composition. These need their
 own contracts and adversarial fixtures. No new optimization work is scheduled here.
