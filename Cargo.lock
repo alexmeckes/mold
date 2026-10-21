@@ -217,6 +217,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "glam"
+version = "0.15.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3abb554f8ee44336b72d522e0a7fe86a29e09f839a36022fa869a7dfe941a54b"
+
+[[package]]
 name = "glow"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -456,6 +462,7 @@ name = "mesh-model"
 version = "0.1.0"
 dependencies = [
  "mesh-core",
+ "mikktspace",
  "num-bigint",
  "num-rational",
  "schemars",
@@ -480,6 +487,15 @@ name = "mesh-reference"
 version = "0.1.0"
 dependencies = [
  "mesh-core",
+]
+
+[[package]]
+name = "mikktspace"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d0b56b403871a8f992ca626d52cc0a690d4841baea8955dc4af6304ac62f8b0"
+dependencies = [
+ "glam",
 ]
 
 [[package]]

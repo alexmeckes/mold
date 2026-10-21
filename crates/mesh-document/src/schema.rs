@@ -13,14 +13,23 @@ pub fn bundle() -> Value {
             "program": schemars::schema_for!(crate::program::Program),
             "query": schemars::schema_for!(mesh_model::queries::Query),
             "mesh": schemars::schema_for!(mesh_model::PolyMesh),
-            "revision_ref": schemars::schema_for!(crate::RevisionRef)
+            "revision_ref": schemars::schema_for!(crate::RevisionRef),
+            "assembly": schemars::schema_for!(crate::assembly::Spec),
+            "assembly_output": schemars::schema_for!(mesh_model::assembly::Output),
+            "collision": schemars::schema_for!(mesh_model::collision::Spec),
+            "collision_output": schemars::schema_for!(mesh_model::collision::Output),
+            "glb_options": schemars::schema_for!(mesh_model::game::export::Options)
         },
         "contracts": contracts(),
         "game_contracts": game_contracts(),
         "derived_asset_contracts": {
             "generate_lods": "CPU midpoint collapse; <=2048 vertices/4096 source polygons, <=4096 candidate attempts, 1..8 decreasing targets. Pins boundaries, seams, creases, material/shading and UV/color discontinuities. Interpolates continuous corner attributes. Reports actual counts and target_reached. max_error bounds original cluster vertices relative to their representative, not Hausdorff surface distance.",
+            "assemble": "Separate portable manifest resolves named document face selections at current revision. Rigid proper frames, local pivots and local sockets, ordered socket snapping, reusable instances. Assembly instances may overlap; no implicit union or document mutation.",
+            "export_assembly_glb": "Reusable named meshes, instance and socket nodes, one Z-up to Y-up root conversion. Local part pivots; global options pivot must be zero. External textures remain URI references.",
+            "build_collision": "Explicit named compound boxes, tessellated spheres/capsules and owned convex hulls (4..64 input points), <=64 parts, proper rigid frames. No automatic decomposition or fitting; curved tessellation is inscribed, not guaranteed conservative.",
+            "collision_ray_cast": "Validates compound convex output and ray; returns nearest triangle surface hit with part name. Read-only CPU query.",
             "collision_proxies": "CPU per-component axis-aligned enclosing boxes, <=256 components, explicit positive minimum thickness; no convex decomposition.",
-            "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. No texture embedding, skinning or MikkTSpace compatibility claim."
+            "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. External URI textures and explicit alpha modes; MikkTSpace tangents for valid UV0, normal mapping requires nondegenerate UV0. No texture embedding or skinning."
         },
         "semantics": {
             "validation": "Schema validity is necessary, not sufficient. Planning checks geometry, parameter relationships, precision and work budgets; configured execution and full mesh validation precede atomic publication.",

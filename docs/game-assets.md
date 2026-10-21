@@ -6,12 +6,17 @@ optimization remains paused. Open surfaces are valid meshes: a leaf card or wall
 panel does not need to enclose a solid. Full topology and geometric contact
 validation still runs before a modeling result is published.
 
+The newer [modular game asset contracts](modular-game-assets.md) extend these tools
+with quad bridges/grid fill, cubic variable sweeps, connected planar charts,
+MikkTSpace/textures, explicit attribute transfer, reusable parts/sockets and
+compound convex collision. The legacy contracts below remain identified explicitly.
+
 ## Public API
 
 The model entry point is `Operation::Game(GameOperation)`. It has `create`, `edit`,
-`stitch_mesh` and `bridge_loops` variants. `SelectionOperation::Game` applies a typed edit to a
+`stitch_mesh`, `bridge_loops`, `quad_bridge` and `grid_fill` variants. `SelectionOperation::Game` applies a typed edit to a
 named face selection. Construction programs use `game_surface` actions and
-`game` edits; every continuous surface/edit control accepts the existing bounded
+`game` edits, plus `game_connect` for semantic boundary construction; every continuous surface/edit control accepts the existing bounded
 `Scalar` parameter reference. Sampling counts remain literal integers.
 
 `schema` returns the input schemas, `game_contracts` and `derived_asset_contracts`.
@@ -42,6 +47,7 @@ never detach those vertices silently.
 | Ring | XY quad annulus, `0 < inner_radius < outer_radius`, 3–128 segments. |
 | Wedge | Closed triangular ramp rising toward +Y, positive XYZ size. |
 | Icosphere | Owned icosahedron refinement, positive radius, 0–3 passes; smooth shading. Initial UVs are a continuous XY projection, not a spherical unwrap. |
+| Bezier sweep | Single cubic span with sampled parallel-transport ellipse sections, variable endpoint radius/width/roll and optional caps; see [curve bounds](modular-game-assets.md#cubic-curves-and-variable-sweeps). |
 | Ribbon | Quad strip along 2–128 explicit points, positive width, fixed up vector; endpoint/centered tangents must not be parallel to up. Stored diagonals define warped strips. No implicit path resampling or miter-width correction. |
 
 All constructors expose `faces`, `vertices.created`, `vertices.border` and
@@ -72,7 +78,9 @@ All constructors expose `faces`, `vertices.created`, `vertices.border` and
   vertices each, including unequal counts. A deterministic normalized-index zipper
   produces triangles. The caller supplies correspondence and orientation; twisted
   or overlapping results reject. This low-level operation uses current IDs; unlike
-  face edits, it has no semantic construction-program wrapper yet.
+  face edits, it has no semantic construction-program wrapper. `quad_bridge` is
+  a separate equal-loop segmented quad operation with semantic selectors;
+  `grid_fill` interpolates bounded rectangular boundaries.
 - `solidify`: copies complete open surfaces inward along averaged vertex normals
   and stitches the boundary. Positive thickness, unholed logical faces, at most
   512 corners per boundary. Annuli made of quads are supported. Outputs are `front`,
@@ -116,6 +124,11 @@ nonfinite values and colors outside 0–1 reject.
   isotropic scale. Padding is in normalized atlas units, must be below .25 and
   must leave room in each cell. This deliberately favors predictable results over
   few seams or atlas efficiency; no conformal or organic unwrap claim.
+- `unwrap_charts` separately provides connected coplanar charts split by marked
+  seams and noncoplanarity; each logical face must be planar. Warped quads need
+  `project_uv` instead. It preserves the legacy `unwrap_pack` behavior above.
+  `texel_density` scales selected UVs to aggregate pixel-area density; see the
+  [finishing bounds](modular-game-assets.md#uv-tangent-and-material-finishing).
 - `pack_uv` groups selected faces across unmarked edges with matching endpoint
   UVs, then translates/scales whole islands into cells. It preserves relative
   chart scale and existing intrachart shape; it does not repair overlaps already
@@ -125,15 +138,18 @@ nonfinite values and colors outside 0–1 reject.
   rectangle. It can change aspect ratio. `set_colors` assigns RGBA to all selected
   corners; native meshes can also contain independently authored corner values.
 - Existing flat/smooth shading and area-weighted split normals remain available.
-  Tangents are derived per triangle and orthogonalized against those normals,
-  including handedness. Degenerate UV triangles use a deterministic orthogonal
-  fallback. No MikkTSpace or normal-map baking compatibility claim is made.
+  MikkTSpace tangents use the reference implementation with UV0 and split normals.
+  Diagnostic frames can fall back on degenerate UVs; normal-textured GLB export
+  requires valid MikkTSpace frames. See [finishing](modular-game-assets.md#uv-tangent-and-material-finishing).
 
-Legacy operations without an extended-attribute transfer policy reject meshes
-with UV1/colors. Transforms, shading, materials, UV0 assignment, edge flags and the
-supported game edits preserve them. Boolean operands with extended attributes
-also reject. Geometry remains editable: perform unsupported topology work before
-final attribute authoring, or regenerate the parameterized program.
+Legacy operations without an extended-attribute transfer policy still reject
+UV1/colors. Extrude, subdivision, bounded bevel/chamfer and Boolean/BooleanSolid
+now have explicit policies, including rejection of ambiguous bevel junctions and
+nonconstant surviving Boolean charts. Both Boolean origins are covered. See the
+[transfer table](modular-game-assets.md#attribute-transfer) for exact exceptions.
+Transforms, shading, materials, UV0 assignment, edge flags and supported game shape
+edits retain channels. Mirror-weld, solidify and the triangular bridge still require
+optional channel authoring afterward.
 
 ## Export and derived meshes
 
@@ -148,8 +164,10 @@ primitives, split corner positions/normals/tangents, UV0/UV1 and colors. A root
 rotation converts kernel Z-up to glTF Y-up. Coordinates are rebased around the
 explicit pivot; one coordinate unit exports as one meter. PBR base color,
 metallic, roughness and double-sided flags are configurable by material ID. Vertex
-or material alpha below one selects blending. No textures, skinning, animation or
-instancing are exported. Logical quads remain in the native document and are
+or material alpha below one selects blending unless an explicit alpha mode overrides
+it. External URI textures, explicit OPAQUE/MASK/BLEND and UV0 normal maps are supported;
+images are not embedded or copied. The separate assembly exporter reuses named part
+meshes across instance nodes. Skinning and animation are not exported. Logical quads remain in the native document and are
 triangulated in GLB. OBJ rejects UV1/colors rather than silently dropping them.
 
 `generate_lods` is an explicitly CPU-derived, read-only operation. It triangulates
@@ -168,6 +186,9 @@ The input document is unchanged.
 with explicit minimum thickness and a 256-component limit. It is conservative and
 can fill doorways or concavities; it is not a tight collider or convex decomposition.
 Returned meshes can be used through the Rust API or saved as derived assets.
+The newer [explicit compound collision API](modular-game-assets.md#explicit-compound-collision)
+supports boxes, tessellated spheres/capsules and bounded convex hulls, retaining
+intentional door apertures without automatic decomposition.
 
 ## Execution and acceptance
 

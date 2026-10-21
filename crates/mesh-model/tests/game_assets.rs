@@ -351,15 +351,21 @@ fn uv_attributes_pack_trim_export_and_reject_loss() {
     ] {
         assert!(attrs[name].is_number());
     }
-    assert!(
-        plan(
+    let subdivided = evaluate_reference(
+        &plan(
             &m,
             &Operation::Subdivide {
-                faces: m.faces.keys().copied().collect()
-            }
+                faces: m.faces.keys().copied().collect(),
+            },
         )
-        .is_err()
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        subdivided.game_attributes.colors.len(),
+        subdivided.faces.len()
     );
+    assert_eq!(subdivided.game_attributes.uv1.len(), subdivided.faces.len());
     assert_eq!(
         serde_json::from_str::<PolyMesh>(&serde_json::to_string(&m).unwrap()).unwrap(),
         m

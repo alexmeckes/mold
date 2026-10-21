@@ -1,9 +1,12 @@
 //! Bounded game-asset operations. Open surfaces are valid modeling inputs.
 use super::*;
+pub mod assembly_export;
 mod build;
+mod curves;
 pub mod derived;
 mod edit;
 pub mod export;
+mod quad;
 mod uv;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -59,6 +62,16 @@ impl Attributes {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Surface {
+    BezierSweep {
+        control_points: [[f32; 3]; 4],
+        segments: u32,
+        sides: u32,
+        radius: [f32; 2],
+        width: [f32; 2],
+        roll: [f32; 2],
+        up: [f32; 3],
+        capped: bool,
+    },
     Grid {
         size: [f32; 2],
         divisions: [u32; 2],
@@ -109,6 +122,15 @@ pub enum Projection {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    UnwrapCharts {
+        padding: f32,
+        channel: u32,
+    },
+    TexelDensity {
+        channel: u32,
+        pixels_per_unit: f32,
+        texture_size: [u32; 2],
+    },
     Weld {
         tolerance: f32,
     },
@@ -169,6 +191,19 @@ pub enum Edit {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum GameOperation {
+    QuadBridge {
+        first: BoundarySelector,
+        second: BoundarySelector,
+        segments: u32,
+        twist: u32,
+        material: u32,
+    },
+    GridFill {
+        boundary: BoundarySelector,
+        columns: u32,
+        rows: u32,
+        material: u32,
+    },
     StitchMesh {
         operand: Box<PolyMesh>,
         tolerance: f32,
@@ -187,6 +222,13 @@ pub enum GameOperation {
         second: Vec<VertexId>,
         material: u32,
     },
+}
+/// Select the boundary whose centroid is nearest this point. Ties use topology order.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BoundarySelector {
+    pub near: [f32; 3],
+    pub max_distance: f32,
 }
 fn unit(v: [f64; 3]) -> Result<[f64; 3], ModelError> {
     let n = dot(v, v).sqrt();
@@ -286,6 +328,29 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
     let mut m = source.clone();
     let mut roles = BTreeMap::new();
     match op {
+        GameOperation::QuadBridge {
+            first,
+            second,
+            segments,
+            twist,
+            material,
+        } => {
+            roles.insert(
+                "bridge".into(),
+                quad::bridge(&mut m, first, second, *segments, *twist, *material)?,
+            );
+        }
+        GameOperation::GridFill {
+            boundary,
+            columns,
+            rows,
+            material,
+        } => {
+            roles.insert(
+                "fill".into(),
+                quad::fill(&mut m, boundary, *columns, *rows, *material)?,
+            );
+        }
         GameOperation::StitchMesh { operand, tolerance } => {
             let joined = edit::stitch(&mut m, operand, *tolerance)?;
             roles.insert("joined".into(), joined);

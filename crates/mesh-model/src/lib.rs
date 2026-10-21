@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 //! Logical polygon modeling and bounded GPU construction recipes.
+pub mod assembly;
+mod attribute_transfer;
+pub mod collision;
 use serde::{Deserialize, Serialize};
 pub mod bevel;
 pub mod bevel_profile;
@@ -1002,20 +1005,20 @@ fn disk_boundary(
 /// requires GPU recipe evaluation and validation of its actual returned mesh.
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     validate(source)?;
-    if let Operation::BooleanSolid { operand, .. } | Operation::Boolean { operand, .. } = operation
-        && !operand.game_attributes.is_empty()
-    {
-        return Err(unsupported(
-            "Boolean operand game attribute transfer is unsupported",
-        ));
-    }
     if let Operation::Game(op) = operation {
         return game::plan(source, op);
     }
     if !source.game_attributes.is_empty()
         && !matches!(
             operation,
-            Operation::Transform { .. }
+            Operation::Extrude { .. }
+                | Operation::Subdivide { .. }
+                | Operation::Bevel { .. }
+                | Operation::BevelEdges { .. }
+                | Operation::ChamferNetwork { .. }
+                | Operation::Boolean { .. }
+                | Operation::BooleanSolid { .. }
+                | Operation::Transform { .. }
                 | Operation::SetMaterial { .. }
                 | Operation::SetFaceShading { .. }
                 | Operation::SetEdgeAttributes { .. }
@@ -1649,6 +1652,14 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                     },
                 );
                 provenance.insert(id, vec![f]);
+                let j = (k + 1) % sf.vertices.len();
+                attribute_transfer::corners(
+                    source,
+                    &mut m,
+                    f,
+                    id,
+                    &[vec![(k, 1.)], vec![(j, 1.)], vec![(j, 1.)], vec![(k, 1.)]],
+                );
                 sides.push(id);
             }
             roles.insert("top".into(), faces.clone());
@@ -2040,6 +2051,12 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 face.shading = policy;
             }
         }
+    }
+    if matches!(
+        operation,
+        Operation::Bevel { .. } | Operation::BevelEdges { .. } | Operation::ChamferNetwork { .. }
+    ) {
+        attribute_transfer::bevel(source, &mut m, &recipes, &provenance)?;
     }
     rebuild_edges(&mut m)?;
     for edge in m.edges.values_mut() {

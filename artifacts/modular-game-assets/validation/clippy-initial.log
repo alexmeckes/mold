@@ -1,0 +1,67 @@
+    Checking mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Checking mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+    Checking mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Checking mesh-prototype v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-prototype)
+error: large size difference between variants
+   --> crates/mesh-document/src/program.rs:59:1
+    |
+ 59 | /   pub enum Action {
+ 60 | |       GameConnect {
+ 61 | |           connect: crate::program_game::Connect,
+ 62 | |       },
+ 63 | | /     GameSurface {
+ 64 | | |         surface: crate::program_game::Surface,
+ 65 | | |         origin: [Scalar; 3],
+ 66 | | |         material: u32,
+ 67 | | |     },
+    | | |_____- the largest variant contains at least 980 bytes
+...   |
+149 | | /     Edit {
+150 | | |         target: Target,
+151 | | |         operation: Edit,
+152 | | |     },
+    | | |_____- the second-largest variant contains at least 464 bytes
+153 | |   }
+    | |___^ the entire enum is at least 984 bytes
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#large_enum_variant
+    = note: `-D clippy::large-enum-variant` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::large_enum_variant)]`
+help: consider boxing the large fields or introducing indirection in some other way to reduce the total size of the enum
+    |
+ 64 -         surface: crate::program_game::Surface,
+ 64 +         surface: Box<crate::program_game::Surface>,
+    |
+
+error: large size difference between variants
+  --> crates/mesh-document/src/program_game.rs:9:1
+   |
+ 9 | /   pub enum Surface {
+10 | | /     BezierSweep {
+11 | | |         control_points: [[Scalar; 3]; 4],
+12 | | |         segments: u32,
+13 | | |         sides: u32,
+...  | |
+18 | | |         capped: bool,
+19 | | |     },
+   | | |_____- the largest variant contains at least 849 bytes
+...  |
+44 | | /     Ribbon {
+45 | | |         points: Vec<[Scalar; 3]>,
+46 | | |         width: Scalar,
+47 | | |         up: [Scalar; 3],
+48 | | |     },
+   | | |_____- the second-largest variant contains at least 184 bytes
+49 | |   }
+   | |___^ the entire enum is at least 856 bytes
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#large_enum_variant
+help: consider boxing the large fields or introducing indirection in some other way to reduce the total size of the enum
+   |
+11 -         control_points: [[Scalar; 3]; 4],
+11 +         control_points: Box<[[Scalar; 3]; 4]>,
+   |
+
+error: could not compile `mesh-document` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `mesh-document` (lib test) due to 2 previous errors

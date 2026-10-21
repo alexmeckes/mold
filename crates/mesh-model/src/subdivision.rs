@@ -236,10 +236,19 @@ pub(crate) fn apply(
             let face = out.faces.get_mut(&id).unwrap();
             face.shading = f.shading;
             face.quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+            let weights = vec![
+                vec![(i, 1.)],
+                vec![(i, 0.5), (next, 0.5)],
+                (0..n).map(|j| (j, 1. / n as f32)).collect(),
+                vec![(previous, 0.5), (i, 0.5)],
+            ];
+            attribute_transfer::corners(source, out, fid, id, &weights);
             provenance.insert(id, vec![fid]);
             generated.push(id);
         }
         out.faces.remove(&fid);
+        out.game_attributes.uv1.remove(&fid);
+        out.game_attributes.colors.remove(&fid);
     }
     Ok(RepeatOutput {
         roles: BTreeMap::from([

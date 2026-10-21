@@ -11,3 +11,4 @@ num-rational = "0.4"
 serde.workspace = true
 thiserror.workspace = true
 serde_json.workspace = true
+mikktspace = { version = "0.3.0", default-features = false, features = ["glam"] }

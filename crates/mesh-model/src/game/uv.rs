@@ -142,28 +142,27 @@ pub(super) fn pack(
     c: u32,
     unwrap: bool,
 ) -> Result<(), ModelError> {
+    pack_impl(m, fs, padding, c, unwrap, false)
+}
+pub(super) fn unwrap_charts(
+    m: &mut PolyMesh,
+    fs: &[FaceId],
+    padding: f32,
+    c: u32,
+) -> Result<(), ModelError> {
+    pack_impl(m, fs, padding, c, true, true)
+}
+fn pack_impl(
+    m: &mut PolyMesh,
+    fs: &[FaceId],
+    padding: f32,
+    c: u32,
+    unwrap: bool,
+    connected: bool,
+) -> Result<(), ModelError> {
     channel(c)?;
     if !padding.is_finite() || !(0.0..0.25).contains(&padding) {
         return Err(invalid("UV padding must be in 0..0.25"));
-    }
-    if unwrap {
-        for &id in fs {
-            let f = &m.faces[&id];
-            face_projection(m, f)?; // Face-chart unwrap is intentionally planar.
-            let n = normal(m, f)?;
-            let origin = m.vertices[&f.vertices[0]];
-            let u = unit(sub(m.vertices[&f.vertices[1]], origin))?;
-            let v = unit(cross(n, u))?;
-            let uv = f
-                .vertices
-                .iter()
-                .map(|p| {
-                    let d = sub(m.vertices[p], origin);
-                    [dot(d, u) as f32, dot(d, v) as f32]
-                })
-                .collect();
-            set(m, id, c, uv);
-        }
     }
     let mut adjacency = BTreeMap::<FaceId, Vec<FaceId>>::new();
     let mut edges = BTreeMap::<[VertexId; 2], (FaceId, [[f32; 2]; 2])>::new();
@@ -175,7 +174,11 @@ pub(super) fn pack(
         .collect::<BTreeSet<_>>();
     for &id in fs {
         let f = &m.faces[&id];
-        let uv = get(m, id, c)?;
+        let uv = if unwrap {
+            vec![[0.; 2]; f.vertices.len()]
+        } else {
+            get(m, id, c)?
+        };
         for (i, j) in f.boundary_corner_pairs()? {
             let pair = key([f.vertices[i], f.vertices[j]]);
             let ends = if pair[0] == f.vertices[i] {
@@ -184,9 +187,9 @@ pub(super) fn pack(
                 [uv[j], uv[i]]
             };
             if let Some((other, old)) = edges.insert(pair, (id, ends))
-                && !unwrap
                 && !seams.contains(&pair)
-                && old == ends
+                && (unwrap || old == ends)
+                && (!unwrap || connected && coplanar(m, id, other)?)
             {
                 adjacency.entry(id).or_default().push(other);
                 adjacency.entry(other).or_default().push(id);
@@ -202,13 +205,34 @@ pub(super) fn pack(
             island.push(f);
             if let Some(neighbors) = adjacency.get(&f) {
                 for n in neighbors {
-                    if pending.remove(n) {
+                    if (!unwrap || coplanar(m, start, *n)?) && pending.remove(n) {
                         todo.push(*n);
                     }
                 }
             }
         }
         islands.push(island);
+    }
+    if unwrap {
+        for island in &islands {
+            let f = &m.faces[&island[0]];
+            let n = normal(m, f)?;
+            let origin = m.vertices[&f.vertices[0]];
+            let u = unit(sub(m.vertices[&f.vertices[1]], origin))?;
+            let v = unit(cross(n, u))?;
+            for &id in island {
+                face_projection(m, &m.faces[&id])?;
+                let uv = m.faces[&id]
+                    .vertices
+                    .iter()
+                    .map(|p| {
+                        let d = sub(m.vertices[p], origin);
+                        [dot(d, u) as f32, dot(d, v) as f32]
+                    })
+                    .collect();
+                set(m, id, c, uv);
+            }
+        }
     }
     let n = (islands.len() as f64).sqrt().ceil() as usize;
     let cell = 1. / n as f32;
@@ -245,6 +269,11 @@ pub(super) fn pack(
         }
     }
     if unwrap {
+        let chart_of = islands
+            .iter()
+            .enumerate()
+            .flat_map(|(i, fs)| fs.iter().map(move |&f| (f, i)))
+            .collect::<BTreeMap<_, _>>();
         let selected = fs.iter().copied().collect::<BTreeSet<_>>();
         let pairs = m
             .faces
@@ -257,9 +286,20 @@ pub(super) fn pack(
                     .map(|(i, j)| key([f.vertices[i], f.vertices[j]]))
             })
             .collect::<BTreeSet<_>>();
+        let mut incident = BTreeMap::<[VertexId; 2], Vec<Option<usize>>>::new();
+        for (&id, f) in &m.faces {
+            for (i, j) in f.boundary_corner_pairs()? {
+                incident
+                    .entry(key([f.vertices[i], f.vertices[j]]))
+                    .or_default()
+                    .push(chart_of.get(&id).copied());
+            }
+        }
         for e in m.edges.values_mut() {
-            if pairs.contains(&key(e.vertices)) {
-                e.seam = true;
+            let pair = key(e.vertices);
+            if pairs.contains(&pair) {
+                let faces = &incident[&pair];
+                e.seam = faces.len() != 2 || faces[0] != faces[1];
             }
         }
     }
@@ -294,6 +334,81 @@ pub(super) fn trim(
                 })
             })
             .collect();
+        set(m, id, c, uv);
+    }
+    Ok(())
+}
+
+// Connected charts deliberately split at bends; this is not a conformal unwrap.
+fn coplanar(m: &PolyMesh, a: FaceId, b: FaceId) -> Result<bool, ModelError> {
+    let fa = &m.faces[&a];
+    let fb = &m.faces[&b];
+    let n = normal(m, fa)?;
+    if dot(n, normal(m, fb)?) < 1.0 - 1e-8 {
+        return Ok(false);
+    }
+    let o = m.vertices[&fa.vertices[0]];
+    Ok(fb.vertices.iter().all(|v| {
+        let d = sub(m.vertices[v], o);
+        dot(d, n).abs() <= 1e-6 * (1.0 + dot(d, d).sqrt())
+    }))
+}
+/// Uniform scaling about the selection UV origin; no packing follows density assignment.
+pub(super) fn texel_density(
+    m: &mut PolyMesh,
+    fs: &[FaceId],
+    c: u32,
+    pixels_per_unit: f32,
+    texture_size: [u32; 2],
+) -> Result<(), ModelError> {
+    channel(c)?;
+    if !pixels_per_unit.is_finite()
+        || pixels_per_unit <= 0.
+        || texture_size.contains(&0)
+        || texture_size.iter().any(|&s| s > 65536)
+    {
+        return Err(invalid(
+            "positive texel density and texture dimensions 1..65536 required",
+        ));
+    }
+    let (mut world, mut pixels) = (0f64, 0f64);
+    for &id in fs {
+        let f = &m.faces[&id];
+        let uv = get(m, id, c)?;
+        for t in face_triangles(m, f)? {
+            let p = t.map(|i| m.vertices[&f.vertices[i]]);
+            let n = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+            world += dot(n, n).sqrt() * 0.5;
+            let q = t.map(|i| {
+                [
+                    uv[i][0] as f64 * texture_size[0] as f64,
+                    uv[i][1] as f64 * texture_size[1] as f64,
+                ]
+            });
+            pixels += ((q[1][0] - q[0][0]) * (q[2][1] - q[0][1])
+                - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]))
+                .abs()
+                * 0.5;
+        }
+    }
+    if world <= 0. || pixels <= 0. {
+        return Err(invalid(
+            "texel density requires nondegenerate geometry and UV area",
+        ));
+    }
+    let scale = (world / pixels).sqrt() * pixels_per_unit as f64;
+    let mut updates = vec![];
+    for &id in fs {
+        let uv = get(m, id, c)?
+            .into_iter()
+            .map(|p| p.map(|v| (v as f64 * scale) as f32))
+            .collect::<Vec<_>>();
+        if uv.iter().flatten().any(|v| !v.is_finite()) {
+            return Err(invalid("texel density overflow"));
+        }
+        updates.push((id, uv));
+    }
+    for (id, uv) in updates {
         set(m, id, c, uv);
     }
     Ok(())

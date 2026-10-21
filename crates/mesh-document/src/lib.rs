@@ -11,6 +11,7 @@ use std::{
     path::Path,
     sync::atomic::{AtomicU64, Ordering},
 };
+pub mod assembly;
 pub mod program;
 pub mod program_game;
 pub mod schema;
@@ -464,10 +465,38 @@ fn pre_game_capabilities() -> Vec<String> {
     c.push("angled_modeling_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_modular_capabilities() -> Vec<String> {
     let mut c = pre_game_capabilities();
     c.push("game_assets_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_modular_capabilities();
+    c.push("modular_game_assets_v1".into());
+    c
+}
+fn uses_modular<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "game_connect"
+                            | "quad_bridge"
+                            | "grid_fill"
+                            | "bezier_sweep"
+                            | "connected_unwrap"
+                            | "unwrap_charts"
+                            | "texel_density"
+                    )
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed modular data serializes"))
 }
 fn uses_game<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -476,7 +505,7 @@ fn uses_game<T: Serialize>(data: &T) -> bool {
                 o.contains_key("game_attributes")
                     || o.get("kind")
                         .and_then(|v| v.as_str())
-                        .is_some_and(|s| matches!(s, "game" | "game_surface"))
+                        .is_some_and(|s| matches!(s, "game" | "game_surface" | "game_connect"))
                     || o.values().any(visit)
             }
             serde_json::Value::Array(a) => a.iter().any(visit),
@@ -1737,6 +1766,17 @@ impl Document {
                     "game asset data requires game_assets_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_modular_capabilities();
+        }
+        if state.capabilities == pre_modular_capabilities() {
+            if uses_modular(&state.content)
+                || state.history.iter().any(uses_modular)
+                || state.requests.values().any(uses_modular)
+            {
+                return Err(DocumentError::Invalid(
+                    "modular data requires modular_game_assets_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2641,6 +2681,54 @@ mod persistence_tests {
                 .unwrap()
                 .to_string()
                 .contains("game_assets_v1")
+        );
+    }
+    #[test]
+    fn modular_capability_checks_abandoned_history_and_upgrades_old_game_documents() {
+        let mut state = checkpoint();
+        state.capabilities = pre_modular_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .unwrap()
+                .capabilities()
+                .contains(&"modular_game_assets_v1".into())
+        );
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply(
+            "grid",
+            vec![Operation::Game(mesh_model::game::GameOperation::Create {
+                surface: mesh_model::game::Surface::Grid {
+                    size: [2.; 2],
+                    divisions: [2; 2],
+                },
+                origin: [0.; 3],
+                material: 0,
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        d.apply(
+            "charts",
+            vec![Operation::Game(mesh_model::game::GameOperation::Edit {
+                faces: d.mesh().faces.keys().copied().collect(),
+                edit: mesh_model::game::Edit::UnwrapCharts {
+                    padding: 0.01,
+                    channel: 0,
+                },
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        d.undo().unwrap();
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = pre_modular_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("modular_game_assets_v1")
         );
     }
     #[test]

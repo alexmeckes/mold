@@ -37,6 +37,29 @@ pub(super) fn create(
     }
     let start = m.next_id;
     match s {
+        Surface::BezierSweep {
+            control_points,
+            segments,
+            sides,
+            radius,
+            width,
+            roll,
+            up,
+            capped,
+        } => {
+            curves::sweep(
+                m,
+                *control_points,
+                *segments,
+                *sides,
+                *radius,
+                *width,
+                *roll,
+                *up,
+                *capped,
+                mat,
+            )?;
+        }
         Surface::Grid { size, divisions } => {
             for &x in size {
                 positive(x)?;

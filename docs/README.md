@@ -14,6 +14,8 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Modular game assets: quads, cables, finishing, transfer, parts/sockets and compound collision](modular-game-assets.md)
+
 - [Game surfaces, joining, UVs, colors, GLB, LODs and collision proxies](game-assets.md)
 
 - [Angled cuts, concave operands, face-local features and partial fillets](angled-modeling.md)

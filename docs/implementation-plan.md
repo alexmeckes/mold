@@ -45,6 +45,25 @@ additional correspondence policies, semi-sharp or
 limit-surface subdivision, and stronger assembly/edit composition. These need their
 own contracts and adversarial fixtures. No new optimization work is scheduled here.
 
+## Modular game asset status
+
+The [modular game asset tools](modular-game-assets.md) add segmented quad bridges,
+rectangular Coons fills, sampled cubic elliptic cables, connected coplanar UV
+charts, density controls, MikkTSpace/external texture export and explicit bounded
+UV1/color transfer through extrusion, subdivision, bevel and Boolean descendants.
+Separate assembly manifests resolve named document selections at the current
+revision into reusable local-pivot parts, proper rigid sockets and ordered snapped
+instances. Assembly resolution/export is read-only and is not document history.
+Explicit convex collision compounds preserve user-authored apertures; automatic
+fitting/decomposition and physics simulation are outside this milestone.
+
+Topology, curve/frame sampling and attribute planning remain on the CPU; modeling
+publication uses GPU recipes and full readback validation. Assembly, collision and
+export remain CPU utilities. Curve checks certify the represented sampled mesh,
+not unsampled curve behavior. Optimization remains paused. The
+[modular verification record](../artifacts/modular-game-assets/verification.md)
+contains final execution evidence; no performance gate is claimed here.
+
 ## Prior experiments and release gates
 
 This section records the sequence of completed experiments. Test counts and “next”

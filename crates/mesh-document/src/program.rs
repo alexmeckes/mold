@@ -57,6 +57,9 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    GameConnect {
+        connect: crate::program_game::Connect,
+    },
     GameSurface {
         surface: crate::program_game::Surface,
         origin: [Scalar; 3],
@@ -1134,6 +1137,9 @@ impl Target {
 impl Step {
     fn constructor(&self, p: &Program) -> Result<Constructor> {
         match &self.action {
+            Action::GameConnect { connect } => Ok(Constructor::Mechanical(Operation::Game(
+                connect.compile(p)?,
+            ))),
             Action::GameSurface {
                 surface,
                 origin,
@@ -1298,7 +1304,8 @@ impl Step {
                 height: height.evaluate(p)?,
                 segments: *segments,
             },
-            Action::GameSurface { .. }
+            Action::GameConnect { .. }
+            | Action::GameSurface { .. }
             | Action::PlaneCut { .. }
             | Action::MechanicalFeature { .. }
             | Action::Body { .. }

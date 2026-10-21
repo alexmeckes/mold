@@ -7,6 +7,16 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Surface {
+    BezierSweep {
+        control_points: Box<[[Scalar; 3]; 4]>,
+        segments: u32,
+        sides: u32,
+        radius: [Scalar; 2],
+        width: [Scalar; 2],
+        roll: [Scalar; 2],
+        up: [Scalar; 3],
+        capped: bool,
+    },
     Grid {
         size: [Scalar; 2],
         divisions: [u32; 2],
@@ -40,6 +50,30 @@ pub enum Surface {
 impl Surface {
     pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::game::Surface> {
         Ok(match self {
+            Self::BezierSweep {
+                control_points,
+                segments,
+                sides,
+                radius,
+                width,
+                roll,
+                up,
+                capped,
+            } => mesh_model::game::Surface::BezierSweep {
+                control_points: [
+                    values(&control_points[0], p)?,
+                    values(&control_points[1], p)?,
+                    values(&control_points[2], p)?,
+                    values(&control_points[3], p)?,
+                ],
+                segments: *segments,
+                sides: *sides,
+                radius: values(radius, p)?,
+                width: values(width, p)?,
+                roll: values(roll, p)?,
+                up: values(up, p)?,
+                capped: *capped,
+            },
             Self::Grid { size, divisions } => mesh_model::game::Surface::Grid {
                 size: values(size, p)?,
                 divisions: *divisions,
@@ -125,6 +159,15 @@ impl Projection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    UnwrapCharts {
+        padding: Scalar,
+        channel: u32,
+    },
+    TexelDensity {
+        channel: u32,
+        pixels_per_unit: Scalar,
+        texture_size: [u32; 2],
+    },
     Weld {
         tolerance: Scalar,
     },
@@ -185,6 +228,19 @@ pub enum Edit {
 impl Edit {
     pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::game::Edit> {
         Ok(match self {
+            Self::UnwrapCharts { padding, channel } => mesh_model::game::Edit::UnwrapCharts {
+                padding: padding.evaluate(p)?,
+                channel: *channel,
+            },
+            Self::TexelDensity {
+                channel,
+                pixels_per_unit,
+                texture_size,
+            } => mesh_model::game::Edit::TexelDensity {
+                channel: *channel,
+                pixels_per_unit: pixels_per_unit.evaluate(p)?,
+                texture_size: *texture_size,
+            },
             Self::Weld { tolerance } => mesh_model::game::Edit::Weld {
                 tolerance: tolerance.evaluate(p)?,
             },
@@ -272,6 +328,68 @@ impl Edit {
             },
             Self::SetColors { rgba } => mesh_model::game::Edit::SetColors {
                 rgba: values(rgba, p)?,
+            },
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BoundarySelector {
+    pub near: [Scalar; 3],
+    pub max_distance: Scalar,
+}
+impl BoundarySelector {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::game::BoundarySelector> {
+        Ok(mesh_model::game::BoundarySelector {
+            near: values(&self.near, p)?,
+            max_distance: self.max_distance.evaluate(p)?,
+        })
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Connect {
+    QuadBridge {
+        first: BoundarySelector,
+        second: BoundarySelector,
+        segments: u32,
+        twist: u32,
+        material: u32,
+    },
+    GridFill {
+        boundary: BoundarySelector,
+        columns: u32,
+        rows: u32,
+        material: u32,
+    },
+}
+impl Connect {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::game::GameOperation> {
+        Ok(match self {
+            Self::QuadBridge {
+                first,
+                second,
+                segments,
+                twist,
+                material,
+            } => mesh_model::game::GameOperation::QuadBridge {
+                first: first.compile(p)?,
+                second: second.compile(p)?,
+                segments: *segments,
+                twist: *twist,
+                material: *material,
+            },
+            Self::GridFill {
+                boundary,
+                columns,
+                rows,
+                material,
+            } => mesh_model::game::GameOperation::GridFill {
+                boundary: boundary.compile(p)?,
+                columns: *columns,
+                rows: *rows,
+                material: *material,
             },
         })
     }

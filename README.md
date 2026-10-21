@@ -15,19 +15,23 @@ steps use the configured executor. There is no silent CPU execution fallback and
 
 | Area | Implemented capabilities | Main limits |
 | --- | --- | --- |
-| Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; quad grids, segmented boxes, discs/rings, wedges, icospheres, ribbons | Explicit polygonal sampling and per-constructor budgets |
+| Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; quad grids, segmented boxes, discs/rings, wedges, icospheres, ribbons, cubic variable sweeps | Explicit polygonal sampling and per-constructor budgets |
 | Profiles and surfaces | Rounded/slot/polygon profiles, named holes, offsets, hollow extrusion, revolve, open/closed sweep, loft | Convex offsets; explicit path sampling; matched loft boundaries |
 | Local modeling | Holed/concave coplanar region inset/extrusion, bridge, split, flip, collapse, delete, connected chamfers, full/partial orthogonal rounded fillets, bend/taper/twist | Operation-specific topology and geometric preconditions |
 | Quads and shading | Loop/ring queries, cuts, slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
 | Repetition and joining | Mirror, welded mirror, linear/radial arrays, boundary weld, atomic mesh stitch, unequal-loop bridge, boundary caps, solidify | Explicit tolerances and topology contracts; arrays do not weld implicitly |
 | Solid operations | Concave-input CSG, plane cut/cap/bisect, named bodies; axial and face-local screw features | Closed oriented inputs; bounded clipping and f32 conversion |
-| Game shape/attributes | Falloff transforms, flatten, relax, seeded displacement, UV projection/packing/trim alignment, UV1, corner colors, tangent frames | Planar face-chart unwrap; operation-specific attribute transfer |
-| Derived game assets | Seam-aware LODs, component collision boxes, GLB export with PBR factors | CPU derivation; target counts can be protected; AABBs are coarse colliders |
+| Game shape/attributes | Falloff transforms, flatten, relax, seeded displacement, UV projection/packing/trim alignment, UV1, corner colors, tangent frames | Planar connected charts; operation-specific attribute transfer |
+| Derived game assets | Seam-aware LODs, compound collision, GLB PBR/textures, named reusable assemblies | CPU derivation; target counts can be protected; explicit proxies do not fit themselves |
 | Subdivision | Catmull–Clark refinement, support-loop workflows, hard creases | One pass per operation; binary creases; no limit-surface evaluation |
 | Documents | Parameters, named outputs, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
 | Inspection | JSONL commands and generated schemas, queries, ray/nearest hits, OBJ import/export, GLB export, complete mesh/shading reads, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
 
-The newest [game asset tools](docs/game-assets.md) cover surface construction,
+The newest [modular game asset tools](docs/modular-game-assets.md) add segmented quad
+bridges/grid fill, variable cubic cables, connected planar UV charts, MikkTSpace and
+external textures, explicit attribute transfer, named part/socket assemblies and
+compound convex collision. Assembly manifests resolve current named selections
+read-only and remain separate from document history. The [game asset tools](docs/game-assets.md) cover surface construction,
 joining/thickness, local shape edits, texture coordinates, colors and game export.
 The [angled modeling tools](docs/angled-modeling.md) and
 [mechanical modeling tools](docs/mechanical-modeling.md) remain available for solid
@@ -83,7 +87,15 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
-The latest October 21, 2026 checkpoint recorded **334 passed, 0 failed, 1 ignored**
+The modular game-asset milestone passes **362 tests**, with one existing ignored
+manual diagnostic, plus strict workspace Clippy and formatting. The doorway
+matches GPU/CPU meshes and GLB bytes, preserves attributes through parameter
+regeneration and save/reopen, and keeps its collision aperture open. Khronos
+validation reports zero errors/warnings. Thirteen schemas and 27 game contracts
+are discoverable. See [modular verification](artifacts/modular-game-assets/verification.md)
+for evidence, bounded contracts and final follow-up checks.
+
+The previous game asset checkpoint recorded **334 passed, 0 failed, 1 ignored**
 (the pre-existing manual Metal diagnostic). Game-specific model, document, CLI and
 GPU tests were rerun after review. Strict Clippy and formatting pass. The game kit
 matches the explicit CPU mesh exactly, including attributes, and survives parameter

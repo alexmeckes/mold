@@ -1015,6 +1015,7 @@ fn materialize(
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<BooleanOutput, ModelError> {
+    out.game_attributes = game::Attributes::default();
     out.vertices.clear();
     out.faces.clear();
     out.edges.clear();
@@ -1066,10 +1067,12 @@ fn materialize(
         face_origin.insert(face, matches!(polygon.origin, Origin::Source(_)));
         match polygon.origin {
             Origin::Source(id) => {
+                attribute_transfer::boolean_face(source, out, id, face)?;
                 provenance.insert(face, vec![id]);
                 roles.get_mut("source_surfaces").unwrap().push(face);
             }
             Origin::Operand(parent) => {
+                attribute_transfer::boolean_face(operand, out, parent, face)?;
                 for (name, parents) in operand_roles {
                     if parents.contains(&parent) {
                         roles

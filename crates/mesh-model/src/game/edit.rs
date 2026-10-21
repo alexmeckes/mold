@@ -18,7 +18,10 @@ fn complete(m: &PolyMesh, fs: &[FaceId], vs: &BTreeSet<VertexId>) -> Result<(), 
         Ok(())
     }
 }
-fn boundary_loops(m: &PolyMesh, fs: &[FaceId]) -> Result<Vec<Vec<VertexId>>, ModelError> {
+pub(super) fn boundary_loops(
+    m: &PolyMesh,
+    fs: &[FaceId],
+) -> Result<Vec<Vec<VertexId>>, ModelError> {
     let count = counts(m)?;
     let mut next = BTreeMap::new();
     for id in fs {
@@ -152,6 +155,12 @@ pub(super) fn apply(
     let vs = vertices(m, fs)?;
     let mut roles = BTreeMap::from([("faces".into(), fs.to_vec())]);
     match edit {
+        Edit::UnwrapCharts { padding, channel } => uv::unwrap_charts(m, fs, *padding, *channel)?,
+        Edit::TexelDensity {
+            channel,
+            pixels_per_unit,
+            texture_size,
+        } => uv::texel_density(m, fs, *channel, *pixels_per_unit, *texture_size)?,
         Edit::Weld { tolerance } => weld(m, &vs, *tolerance)?,
         Edit::MirrorWeld {
             origin,

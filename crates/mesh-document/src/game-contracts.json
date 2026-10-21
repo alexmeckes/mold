@@ -158,5 +158,40 @@
       "faces",
       "joined"
     ]
+  },
+  "bezier_sweep": {
+    "category": "create",
+    "constraints": "One cubic Bezier span; segments 1..256, sides 3..64, <=8192 sampled vertices; positive linearly interpolated ellipse semiaxes width/radius, roll radians; explicit up projected at first tangent, parallel transported frames; optional planar ngon caps. Zero/reversed sampled tangents and invalid represented geometry reject.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "quad_bridge": {
+    "category": "connect",
+    "constraints": "Two disjoint equal-count boundary loops; centroid selectors require finite near and positive max_distance, tied closest loops reject. segments 1..64, <=8192 faces, twist integer corner offset < loop length. Existing channels retained; new quad faces get UV0, no inferred UV1/colors.",
+    "face_roles": [
+      "bridge"
+    ]
+  },
+  "grid_fill": {
+    "category": "connect",
+    "constraints": "Boundary centroid selector, columns/rows 1..64, perimeter 2*(columns+rows); strongest-corner anchored Coons patch, explicit quad diagonals, full geometric validation; new faces UV0 only.",
+    "face_roles": [
+      "fill"
+    ]
+  },
+  "unwrap_charts": {
+    "category": "edit",
+    "constraints": "Connected coplanar charts constrained to seed plane and edge seams, split at bends, deterministic square-grid atlas packing and common world scale. channel 0/1 and padding [0,.25), must leave room per cell. Not conformal organic unwrapping.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "texel_density": {
+    "category": "edit",
+    "constraints": "Existing channel0/1 with nonzero UV and represented world triangle area, positive pixels_per_unit and texture dimensions 1..65536. Uniform selected UV scaling about UV origin to match area-based pixel density; may exceed 0..1, no packing or stretch correction.",
+    "face_roles": [
+      "faces"
+    ]
   }
 }

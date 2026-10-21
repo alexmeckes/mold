@@ -1,0 +1,2267 @@
+[
+  {
+    "request": {
+      "command": "capabilities"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "schema"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "doorway",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "command": "define_program",
+          "program": {
+            "version": 1,
+            "parameters": {
+              "door_height": {
+                "value": 3,
+                "min": 2.8,
+                "max": 4
+              },
+              "panel_width": {
+                "value": 0.6,
+                "min": 0.5,
+                "max": 0.8
+              },
+              "cable_radius": {
+                "value": 0.04,
+                "min": 0.03,
+                "max": 0.05
+              }
+            },
+            "steps": [
+              {
+                "name": "door_outline",
+                "action": {
+                  "kind": "profile",
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        -1.5,
+                        0
+                      ],
+                      [
+                        -0.9,
+                        0
+                      ],
+                      [
+                        -0.9,
+                        {
+                          "parameter": "door_height",
+                          "offset": -0.5
+                        }
+                      ],
+                      [
+                        0.9,
+                        {
+                          "parameter": "door_height",
+                          "offset": -0.5
+                        }
+                      ],
+                      [
+                        0.9,
+                        0
+                      ],
+                      [
+                        1.5,
+                        0
+                      ],
+                      [
+                        1.5,
+                        {
+                          "parameter": "door_height"
+                        }
+                      ],
+                      [
+                        -1.5,
+                        {
+                          "parameter": "door_height"
+                        }
+                      ]
+                    ]
+                  },
+                  "holes": []
+                }
+              },
+              {
+                "name": "door",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "extrude_profile",
+                    "height": 0.2
+                  }
+                }
+              },
+              {
+                "name": "door_position",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "transform",
+                    "matrix": [
+                      [
+                        1,
+                        0,
+                        0
+                      ],
+                      [
+                        0,
+                        0,
+                        -1
+                      ],
+                      [
+                        0,
+                        1,
+                        0
+                      ]
+                    ],
+                    "offset": [
+                      0,
+                      0,
+                      0
+                    ]
+                  }
+                }
+              },
+              {
+                "name": "panel",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "segmented_box",
+                    "size": [
+                      {
+                        "parameter": "panel_width"
+                      },
+                      0.12,
+                      0.9
+                    ],
+                    "divisions": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "origin": [
+                    1.25,
+                    -0.35,
+                    1.35
+                  ],
+                  "material": 1
+                }
+              },
+              {
+                "name": "cable",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "bezier_sweep",
+                    "control_points": [
+                      [
+                        1.25,
+                        -0.45,
+                        2.7
+                      ],
+                      [
+                        1.85,
+                        -0.8,
+                        2.5
+                      ],
+                      [
+                        1.8,
+                        -0.65,
+                        1.85
+                      ],
+                      [
+                        1.25,
+                        -0.45,
+                        1.85
+                      ]
+                    ],
+                    "segments": 16,
+                    "sides": 8,
+                    "radius": [
+                      {
+                        "parameter": "cable_radius"
+                      },
+                      {
+                        "parameter": "cable_radius",
+                        "scale": 1.5
+                      }
+                    ],
+                    "width": [
+                      {
+                        "parameter": "cable_radius"
+                      },
+                      {
+                        "parameter": "cable_radius",
+                        "scale": 1.5
+                      }
+                    ],
+                    "roll": [
+                      0,
+                      0.4
+                    ],
+                    "up": [
+                      0,
+                      0,
+                      1
+                    ],
+                    "capped": true
+                  },
+                  "origin": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "material": 2
+                }
+              },
+              {
+                "name": "uv0_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_charts",
+                      "padding": 0.01,
+                      "channel": 0
+                    }
+                  }
+                }
+              },
+              {
+                "name": "density_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "texel_density",
+                      "channel": 0,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        512,
+                        512
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv0_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_charts",
+                      "padding": 0.01,
+                      "channel": 0
+                    }
+                  }
+                }
+              },
+              {
+                "name": "density_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "texel_density",
+                      "channel": 0,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        512,
+                        512
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv1_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_charts",
+                      "padding": 0.005,
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "frame_part",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        1,
+                        1,
+                        1,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv1_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_charts",
+                      "padding": 0.005,
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "panel_part",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        1,
+                        1,
+                        1,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv1_2",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "project_uv",
+                      "projection": {
+                        "kind": "box",
+                        "scale": 1
+                      },
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "cable_part",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        1,
+                        1,
+                        1,
+                        1
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "intersections"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "ray_cast",
+      "origin": [
+        0,
+        -2,
+        1.5
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ]
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "collision_ray_cast",
+      "spec": {
+        "parts": [
+          {
+            "name": "left_post",
+            "shape": {
+              "kind": "box",
+              "size": [
+                0.6,
+                0.2,
+                3
+              ]
+            },
+            "frame": {
+              "translation": [
+                -1.2,
+                -0.1,
+                1.5
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "right_post",
+            "shape": {
+              "kind": "box",
+              "size": [
+                0.6,
+                0.2,
+                3
+              ]
+            },
+            "frame": {
+              "translation": [
+                1.2,
+                -0.1,
+                1.5
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "header",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.8,
+                0.2,
+                0.5
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                2.75
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "origin": [
+        0,
+        -2,
+        1.5
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ]
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "ray_cast",
+      "origin": [
+        0,
+        -2,
+        2.75
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ]
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "collision_ray_cast",
+      "spec": {
+        "parts": [
+          {
+            "name": "left_post",
+            "shape": {
+              "kind": "box",
+              "size": [
+                0.6,
+                0.2,
+                3
+              ]
+            },
+            "frame": {
+              "translation": [
+                -1.2,
+                -0.1,
+                1.5
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "right_post",
+            "shape": {
+              "kind": "box",
+              "size": [
+                0.6,
+                0.2,
+                3
+              ]
+            },
+            "frame": {
+              "translation": [
+                1.2,
+                -0.1,
+                1.5
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "header",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.8,
+                0.2,
+                0.5
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                2.75
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "origin": [
+        0,
+        -2,
+        2.75
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ]
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "ray_cast",
+      "origin": [
+        1.2,
+        -2,
+        1
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ]
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "collision_ray_cast",
+      "spec": {
+        "parts": [
+          {
+            "name": "left_post",
+            "shape": {
+              "kind": "box",
+              "size": [
+                0.6,
+                0.2,
+                3
+              ]
+            },
+            "frame": {
+              "translation": [
+                -1.2,
+                -0.1,
+                1.5
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "right_post",
+            "shape": {
+              "kind": "box",
+              "size": [
+                0.6,
+                0.2,
+                3
+              ]
+            },
+            "frame": {
+              "translation": [
+                1.2,
+                -0.1,
+                1.5
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "header",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.8,
+                0.2,
+                0.5
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                2.75
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "origin": [
+        1.2,
+        -2,
+        1
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ]
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "assemble",
+      "assembly": {
+        "parts": [
+          {
+            "name": "door_frame",
+            "selection": "frame_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {
+              "panel_mount": {
+                "translation": [
+                  1.25,
+                  -0.35,
+                  1.35
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "control_panel",
+            "selection": "panel_part.faces",
+            "pivot": [
+              1.25,
+              -0.35,
+              1.35
+            ],
+            "sockets": {
+              "mount": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "power_cable",
+            "selection": "cable_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "frame",
+            "part": "door_frame",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "mounted_panel",
+            "part": "control_panel",
+            "placement": {
+              "kind": "snap",
+              "target_instance": "frame",
+              "target_socket": "panel_mount",
+              "source_socket": "mount"
+            }
+          },
+          {
+            "name": "cable",
+            "part": "power_cable",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "spare_panel",
+            "part": "control_panel",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  2.8,
+                  -0.35,
+                  1.35
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "assemble",
+      "assembly": {
+        "parts": [
+          {
+            "name": "door_frame",
+            "selection": "frame_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {
+              "panel_mount": {
+                "translation": [
+                  1.25,
+                  -0.35,
+                  1.35
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "control_panel",
+            "selection": "panel_part.faces",
+            "pivot": [
+              1.25,
+              -0.35,
+              1.35
+            ],
+            "sockets": {
+              "mount": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "power_cable",
+            "selection": "cable_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "frame",
+            "part": "door_frame",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "mounted_panel",
+            "part": "control_panel",
+            "placement": {
+              "kind": "snap",
+              "target_instance": "frame",
+              "target_socket": "missing",
+              "source_socket": "mount"
+            }
+          },
+          {
+            "name": "cable",
+            "part": "power_cable",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "spare_panel",
+            "part": "control_panel",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  2.8,
+                  -0.35,
+                  1.35
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "ok": false
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "resize",
+      "expected_revision": 1,
+      "commands": [
+        {
+          "command": "set_parameters",
+          "values": {
+            "door_height": 3.5,
+            "panel_width": 0.7
+          }
+        }
+      ]
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "assemble",
+      "assembly": {
+        "parts": [
+          {
+            "name": "door_frame",
+            "selection": "frame_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {
+              "panel_mount": {
+                "translation": [
+                  1.25,
+                  -0.35,
+                  1.35
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "control_panel",
+            "selection": "panel_part.faces",
+            "pivot": [
+              1.25,
+              -0.35,
+              1.35
+            ],
+            "sockets": {
+              "mount": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "power_cable",
+            "selection": "cable_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "frame",
+            "part": "door_frame",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "mounted_panel",
+            "part": "control_panel",
+            "placement": {
+              "kind": "snap",
+              "target_instance": "frame",
+              "target_socket": "panel_mount",
+              "source_socket": "mount"
+            }
+          },
+          {
+            "name": "cable",
+            "part": "power_cable",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "spare_panel",
+            "part": "control_panel",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  2.8,
+                  -0.35,
+                  1.35
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "invalid",
+      "expected_revision": 2,
+      "commands": [
+        {
+          "command": "set_parameters",
+          "values": {
+            "door_height": -1
+          }
+        }
+      ]
+    },
+    "ok": false
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "undo",
+      "expected_revision": 2
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "redo",
+      "expected_revision": 3
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "save",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modular-game-assets/verified/document.json"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "assemble",
+      "assembly": {
+        "parts": [
+          {
+            "name": "door_frame",
+            "selection": "frame_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {
+              "panel_mount": {
+                "translation": [
+                  1.25,
+                  -0.35,
+                  1.35
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "control_panel",
+            "selection": "panel_part.faces",
+            "pivot": [
+              1.25,
+              -0.35,
+              1.35
+            ],
+            "sockets": {
+              "mount": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "power_cable",
+            "selection": "cable_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "frame",
+            "part": "door_frame",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "mounted_panel",
+            "part": "control_panel",
+            "placement": {
+              "kind": "snap",
+              "target_instance": "frame",
+              "target_socket": "panel_mount",
+              "source_socket": "mount"
+            }
+          },
+          {
+            "name": "cable",
+            "part": "power_cable",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "spare_panel",
+            "part": "control_panel",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  2.8,
+                  -0.35,
+                  1.35
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "baseline",
+      "expected_revision": 4,
+      "commands": [
+        {
+          "command": "set_parameters",
+          "values": {
+            "door_height": 3,
+            "panel_width": 0.6
+          }
+        }
+      ]
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "export_assembly_glb",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modular-game-assets/verified/doorway.glb",
+      "assembly": {
+        "parts": [
+          {
+            "name": "door_frame",
+            "selection": "frame_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {
+              "panel_mount": {
+                "translation": [
+                  1.25,
+                  -0.35,
+                  1.35
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "control_panel",
+            "selection": "panel_part.faces",
+            "pivot": [
+              1.25,
+              -0.35,
+              1.35
+            ],
+            "sockets": {
+              "mount": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "power_cable",
+            "selection": "cable_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "frame",
+            "part": "door_frame",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "mounted_panel",
+            "part": "control_panel",
+            "placement": {
+              "kind": "snap",
+              "target_instance": "frame",
+              "target_socket": "panel_mount",
+              "source_socket": "mount"
+            }
+          },
+          {
+            "name": "cable",
+            "part": "power_cable",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "spare_panel",
+            "part": "control_panel",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  2.8,
+                  -0.35,
+                  1.35
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "options": {
+        "materials": {
+          "0": {
+            "base_color": [
+              0.45,
+              0.52,
+              0.6,
+              1
+            ],
+            "metallic": 0.35,
+            "roughness": 0.55,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE",
+            "base_color_texture": {
+              "uri": "panel.png",
+              "tex_coord": 0
+            },
+            "normal_texture": {
+              "uri": "normal.png",
+              "tex_coord": 0
+            }
+          },
+          "1": {
+            "base_color": [
+              0.3,
+              0.8,
+              0.9,
+              1
+            ],
+            "metallic": 0.35,
+            "roughness": 0.55,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE",
+            "base_color_texture": {
+              "uri": "panel.png",
+              "tex_coord": 0
+            },
+            "normal_texture": {
+              "uri": "normal.png",
+              "tex_coord": 0
+            }
+          },
+          "2": {
+            "base_color": [
+              0.85,
+              0.35,
+              0.08,
+              1
+            ],
+            "metallic": 0.35,
+            "roughness": 0.55,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE",
+            "base_color_texture": {
+              "uri": "panel.png",
+              "tex_coord": 0
+            },
+            "normal_texture": {
+              "uri": "normal.png",
+              "tex_coord": 0
+            }
+          }
+        },
+        "pivot": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "view",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modular-game-assets/verified/viewer.html"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "save",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/modular-game-assets/verified/document.json"
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "build_collision",
+      "spec": {
+        "parts": [
+          {
+            "name": "left_post",
+            "shape": {
+              "kind": "box",
+              "size": [
+                0.6,
+                0.2,
+                3
+              ]
+            },
+            "frame": {
+              "translation": [
+                -1.2,
+                -0.1,
+                1.5
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "right_post",
+            "shape": {
+              "kind": "box",
+              "size": [
+                0.6,
+                0.2,
+                3
+              ]
+            },
+            "frame": {
+              "translation": [
+                1.2,
+                -0.1,
+                1.5
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "header",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.8,
+                0.2,
+                0.5
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                2.75
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ok": true
+  },
+  {
+    "request": {
+      "command": "inspect"
+    },
+    "ok": true
+  }
+]
