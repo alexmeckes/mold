@@ -1,0 +1,34 @@
+{
+  "reviewed_on": "2026-10-21",
+  "scope": "README, feature docs, architecture/roadmap, crate guides, repository onboarding",
+  "changes": [
+    "Replaced stale README with capability table, executable quickstart, workspace map and measured limitations",
+    "Separated implemented polygon engine from proposed architecture and historical triangle experiments",
+    "Removed stale loft/sweep/subdivision status and corrected GPU crate scope",
+    "Documented CPU Boolean scratch operands, convex-input limits, and current program vocabulary",
+    "Added documentation index, contributing/evidence conventions and ignored disposable outputs"
+  ],
+  "checks": {
+    "markdown_files": 36,
+    "relative_links_checked": 303,
+    "broken_local_links": [],
+    "jsonl_example": {
+      "responses": 8,
+      "all_ok": true,
+      "backend": "wgpu recipe construction + CPU logical planning/validation"
+    },
+    "demo": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "expected_volume": 12,
+      "observed_volume": 11.999999999999996
+    },
+    "staged_whitespace": "passed; raw test-log trailing blank lines explicitly retained",
+    "credential_pattern_scan": "no matching credential/private-key patterns in repository files"
+  },
+  "prior_engine_verification": "../solid-modeling-verification/report.json",
+  "notes": [
+    "Docs-only review; full engine suite was not redundantly rerun. Quickstart and JSONL example ran on actual GPU.",
+    "Historical evidence and compile-time test fixtures remain versioned. Local demo and target outputs are ignored.",
+    "Initial report-generator assertion used exact equality to analytic volume12 and was corrected to tolerance1e-9 for the measured11.999999999999996; the engine demo already passed its numerical check."
+  ]
+}
