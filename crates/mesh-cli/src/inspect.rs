@@ -134,7 +134,7 @@ pub fn mesh(m: &PolyMesh) -> Result<Value> {
     };
     let faces = m.faces.iter().map(|(&id,f)| -> Result<Value> { Ok(json!({"id":id,"vertices":f.vertices,"hole_starts":f.hole_starts,"hole_names":f.hole_names,"quad_diagonal":f.quad_diagonal,"shading":f.shading,"normal":normal(m,id)?,"material":f.material,"corner_uvs":f.corner_uvs,"neighbors":neighbors[&id]})) }).collect::<Result<Vec<_>>>()?;
     Ok(
-        json!({"vertices":m.vertices.len(),"edges":m.edges.len(),"faces":m.faces.len(),"triangles":t.mesh.triangles.len(),"boundary_edges":boundary_edges,"boundary_loops":boundary_loops,"components":components,"euler_characteristic":m.vertices.len() as i64-m.edges.len() as i64+m.faces.values().map(|f|1-f.hole_starts.len() as i64).sum::<i64>(),"bounds":bounds,"surface_area":area,"signed_volume":if boundary_edges==0 {Some(volume)} else {None},"face_details":faces,"edge_details":m.edges,"vertex_details":m.vertices}),
+        json!({"vertices":m.vertices.len(),"edges":m.edges.len(),"faces":m.faces.len(),"triangles":t.mesh.triangles.len(),"boundary_edges":boundary_edges,"boundary_loops":boundary_loops,"components":components,"euler_characteristic":m.vertices.len() as i64-m.edges.len() as i64+m.faces.values().map(|f|1-f.hole_starts.len() as i64).sum::<i64>(),"bounds":bounds,"surface_area":area,"signed_volume":if boundary_edges==0 {Some(volume)} else {None},"face_details":faces,"edge_details":m.edges,"vertex_details":m.vertices,"game_attributes":m.game_attributes}),
     )
 }
 pub fn document(d: &Document) -> Result<Value> {
@@ -143,6 +143,9 @@ pub fn document(d: &Document) -> Result<Value> {
     )
 }
 pub fn write_obj(m: &PolyMesh, path: &Path) -> Result<()> {
+    if !m.game_attributes.is_empty() {
+        return Err("OBJ cannot preserve UV1/colors; use export_glb or native save".into());
+    }
     mesh_model::validate(m)?;
     let slots = m
         .vertices

@@ -1912,5 +1912,45 @@
       }
     },
     "example_context": "Illustrative IDs require a compatible current mesh; planning checks geometry and budgets."
+  },
+  "game": {
+    "selection": "Typed surface constructor, face selection edit, or two ordered boundary loops.",
+    "constraints": [
+      "See docs/game-assets.md for per-operation sampling, topology, attribute and numeric limits.",
+      "Open surfaces are valid. Complete full validation before atomic publication.",
+      "Colors and UV1 are preserved by supported edits; unsupported transfer rejects."
+    ],
+    "face_roles": [
+      "faces",
+      "front",
+      "back",
+      "rim",
+      "caps",
+      "mirrored",
+      "bridge"
+    ],
+    "example": {
+      "kind": "game",
+      "parameters": {
+        "kind": "create",
+        "surface": {
+          "kind": "grid",
+          "size": [
+            2,
+            2
+          ],
+          "divisions": [
+            2,
+            2
+          ]
+        },
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "material": 0
+      }
+    }
   }
 }

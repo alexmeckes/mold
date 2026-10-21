@@ -1,0 +1,74 @@
+    Checking mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+error: the loop variable `k` is used to index `pair`
+   --> crates/mesh-model/src/game/build.rs:314:26
+    |
+314 |                 for k in 0..2 {
+    |                          ^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_range_loop
+    = note: `-D clippy::needless-range-loop` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::needless_range_loop)]`
+help: consider using an iterator and enumerate()
+    |
+314 -                 for k in 0..2 {
+314 +                 for (k, <item>) in pair.iter_mut().enumerate() {
+    |
+
+error: the borrowed expression implements the required traits
+   --> crates/mesh-model/src/game/export.rs:242:66
+    |
+242 |     let mut json = serde_json::to_vec(&root).map_err(|e| invalid(&e.to_string()))?;
+    |                                                                  ^^^^^^^^^^^^^^ help: change this to: `e.to_string()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_borrows_for_generic_args
+    = note: `-D clippy::needless-borrows-for-generic-args` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::needless_borrows_for_generic_args)]`
+
+error: this `if` statement can be collapsed
+   --> crates/mesh-model/src/game/uv.rs:186:13
+    |
+186 | /             if let Some((other, old)) = edges.insert(pair, (id, ends)) {
+187 | |                 if !unwrap && !seams.contains(&pair) && old == ends {
+188 | |                     adjacency.entry(id).or_default().push(other);
+189 | |                     adjacency.entry(other).or_default().push(id);
+190 | |                 }
+191 | |             }
+    | |_____________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+    = note: `-D clippy::collapsible-if` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::collapsible_if)]`
+help: collapse nested if block
+    |
+186 ~             if let Some((other, old)) = edges.insert(pair, (id, ends))
+187 ~                 && !unwrap && !seams.contains(&pair) && old == ends {
+188 |                     adjacency.entry(id).or_default().push(other);
+189 |                     adjacency.entry(other).or_default().push(id);
+190 ~                 }
+    |
+
+error: this `if` statement can be collapsed
+    --> crates/mesh-model/src/lib.rs:1005:5
+     |
+1005 | /     if let Operation::BooleanSolid { operand, .. } | Operation::Boolean { operand, .. } = operation
+1006 | |     {
+1007 | |         if !operand.game_attributes.is_empty() {
+1008 | |             return Err(unsupported(
+...    |
+1012 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+help: collapse nested if block
+     |
+1005 ~     if let Operation::BooleanSolid { operand, .. } | Operation::Boolean { operand, .. } = operation
+1006 ~         && !operand.game_attributes.is_empty() {
+1007 |             return Err(unsupported(
+1008 |                 "Boolean operand game attribute transfer is unsupported",
+1009 |             ));
+1010 ~         }
+     |
+
+error: could not compile `mesh-model` (lib test) due to 4 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `mesh-model` (lib) due to 4 previous errors

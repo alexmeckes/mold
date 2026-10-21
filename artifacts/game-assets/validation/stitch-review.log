@@ -1,0 +1,20 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 10.33s
+     Running tests/game_assets.rs (target/release/deps/game_assets-f3c2d942906ad7c8)
+
+running 12 tests
+test atomic_stitch_accepts_coincident_boundaries_without_attribute_loss ... ok
+test mirror_and_weld_join_only_boundaries ... ok
+test invalid_inputs_reject_without_mutating_source ... ok
+test packing_preserves_continuous_island_and_untouched_geometry ... ok
+test deformations_use_falloff_and_preserve_open_boundaries ... ok
+test fills_open_box_and_bridges_unequal_loops ... ok
+test uv_attributes_pack_trim_export_and_reject_loss ... ok
+test thickness_closes_grid_and_ring_with_roles ... ok
+test cylinders_projection_and_solidify_metadata_are_explicit ... ok
+test constructors_are_manifold_and_deterministic ... ok
+test simplification_and_colliders_are_measurable ... ok
+test lod_preserves_secondary_uvs_colors_and_pins_seams ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+

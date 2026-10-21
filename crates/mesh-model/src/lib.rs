@@ -6,6 +6,7 @@ pub mod bevel_profile;
 pub mod boolean;
 pub mod deform;
 mod fillet;
+pub mod game;
 pub mod loft;
 pub mod mechanical;
 mod profile_tools;
@@ -133,6 +134,8 @@ pub struct PolyEdge {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PolyMesh {
+    #[serde(default, skip_serializing_if = "game::Attributes::is_empty")]
+    pub game_attributes: game::Attributes,
     #[serde(deserialize_with = "deserialize_id_map")]
     pub vertices: BTreeMap<VertexId, [f32; 3]>,
     #[serde(deserialize_with = "deserialize_id_map")]
@@ -169,6 +172,7 @@ impl Default for PolyMesh {
             faces: BTreeMap::new(),
             edges: BTreeMap::new(),
             next_id: 1,
+            game_attributes: Default::default(),
         }
     }
 }
@@ -246,6 +250,7 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    Game(game::GameOperation),
     PlaneCut {
         origin: [f32; 3],
         normal: [f32; 3],
@@ -760,6 +765,7 @@ pub fn triangulate(m: &PolyMesh) -> Result<Triangulation, ModelError> {
     Ok(result)
 }
 pub fn validate_topology(m: &PolyMesh) -> Result<(), ModelError> {
+    m.game_attributes.validate(m)?;
     if m.next_id == 0 {
         return Err(invalid("persistent ID high-water mark must be nonzero"));
     }
@@ -810,6 +816,7 @@ pub fn validate_topology(m: &PolyMesh) -> Result<(), ModelError> {
     mesh_core::validate_mesh(&t.mesh).map_err(|e| invalid(e.to_string()))
 }
 pub fn validate(m: &PolyMesh) -> Result<(), ModelError> {
+    m.game_attributes.validate(m)?;
     // SpatialIndex checks its derived-triangle budget before structural
     // validation/triangulation, and then checks every geometric contact.
     spatial::reject_intersections(m)
@@ -995,6 +1002,30 @@ fn disk_boundary(
 /// requires GPU recipe evaluation and validation of its actual returned mesh.
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     validate(source)?;
+    if let Operation::BooleanSolid { operand, .. } | Operation::Boolean { operand, .. } = operation
+        && !operand.game_attributes.is_empty()
+    {
+        return Err(unsupported(
+            "Boolean operand game attribute transfer is unsupported",
+        ));
+    }
+    if let Operation::Game(op) = operation {
+        return game::plan(source, op);
+    }
+    if !source.game_attributes.is_empty()
+        && !matches!(
+            operation,
+            Operation::Transform { .. }
+                | Operation::SetMaterial { .. }
+                | Operation::SetFaceShading { .. }
+                | Operation::SetEdgeAttributes { .. }
+                | Operation::SetCornerUvs { .. }
+        )
+    {
+        return Err(unsupported(
+            "operation has no game attribute transfer policy; apply topology edits before authoring colors/UV1",
+        ));
+    }
     // Legacy topology tools have planar-polygon contracts. An explicit quad
     // diagonal is a surface definition, and must not be silently discarded or
     // reinterpreted by an operation that changes its boundary ordering.
@@ -1074,6 +1105,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         recipes.insert(v, copy_recipe(v));
     }
     match operation {
+        Operation::Game(_) => unreachable!("handled above"),
         Operation::PlaneCut {
             origin,
             normal,

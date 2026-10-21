@@ -144,6 +144,12 @@ Assign persistent IDs from recorded node/evaluation allocation namespaces and de
 
 Attributes have explicit domains: vertex, edge, face, and corner. UV coordinates and discontinuous normals belong to corners. Material assignment belongs to faces; crease and seam flags belong to edges. Position is a required vertex attribute.
 
+The implemented game-asset layer adds optional per-face corner arrays for UV1 and
+linear RGBA (`PolyMesh::game_attributes`). Native persistence retains these arrays;
+GPU results retain them as validated host metadata. GLB export emits split corner
+attributes and an explicit Z-up to Y-up node rotation. Operations without a supported
+transfer policy reject enriched meshes; see [game contracts](game-assets.md).
+
 Each operation declares how it transfers attributes: copy, interpolate, recompute, assign, or reject. Unknown required attributes prevent an operation that cannot transfer them. Material IDs and categorical labels are not numerically averaged. Reusing a position does not imply merging UV seams.
 
 Documents declare units and use a right-handed Z-up coordinate system. Meshes have local coordinates and parts have explicit transforms. Commands identify local or document space. The first release supports rigid part transforms and explicitly baked scale; general affine instances can follow once reflection, normal transformation, and tolerance behavior are tested. Export converts units and axes explicitly.

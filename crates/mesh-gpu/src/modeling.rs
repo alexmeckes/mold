@@ -175,7 +175,8 @@ impl GpuModelExecutor {
         if source.owner != ctx.id {
             return Err(invalid("snapshot belongs to another GPU context"));
         }
-        if source.mesh.edges != plan.source.edges
+        if source.mesh.game_attributes != plan.source.game_attributes
+            || source.mesh.edges != plan.source.edges
             || source.mesh.faces != plan.source.faces
             || source.mesh.next_id != plan.source.next_id
             || pack_source(&source.mesh)? != pack_source(&plan.source)?

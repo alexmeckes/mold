@@ -15,21 +15,25 @@ steps use the configured executor. There is no silent CPU execution fallback and
 
 | Area | Implemented capabilities | Main limits |
 | --- | --- | --- |
-| Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule | Explicit polygonal sampling |
+| Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; quad grids, segmented boxes, discs/rings, wedges, icospheres, ribbons | Explicit polygonal sampling and per-constructor budgets |
 | Profiles and surfaces | Rounded/slot/polygon profiles, named holes, offsets, hollow extrusion, revolve, open/closed sweep, loft | Convex offsets; explicit path sampling; matched loft boundaries |
 | Local modeling | Holed/concave coplanar region inset/extrusion, bridge, split, flip, collapse, delete, connected chamfers, full/partial orthogonal rounded fillets, bend/taper/twist | Operation-specific topology and geometric preconditions |
 | Quads and shading | Loop/ring queries, cuts, slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
-| Repetition | Mirror, linear and radial arrays | Complete components, no implicit welding, at most 16 array instances |
+| Repetition and joining | Mirror, welded mirror, linear/radial arrays, boundary weld, atomic mesh stitch, unequal-loop bridge, boundary caps, solidify | Explicit tolerances and topology contracts; arrays do not weld implicitly |
 | Solid operations | Concave-input CSG, plane cut/cap/bisect, named bodies; axial and face-local screw features | Closed oriented inputs; bounded clipping and f32 conversion |
+| Game shape/attributes | Falloff transforms, flatten, relax, seeded displacement, UV projection/packing/trim alignment, UV1, corner colors, tangent frames | Planar face-chart unwrap; operation-specific attribute transfer |
+| Derived game assets | Seam-aware LODs, component collision boxes, GLB export with PBR factors | CPU derivation; target counts can be protected; AABBs are coarse colliders |
 | Subdivision | Catmull–Clark refinement, support-loop workflows, hard creases | One pass per operation; binary creases; no limit-surface evaluation |
 | Documents | Parameters, named outputs, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
-| Inspection | JSONL commands and generated schemas, queries, ray/nearest hits, OBJ import/export, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
+| Inspection | JSONL commands and generated schemas, queries, ray/nearest hits, OBJ import/export, GLB export, complete mesh/shading reads, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
 
-The newest [angled modeling tools](docs/angled-modeling.md) add concave Boolean
-operands, plane cutting with holed caps, face-local features and partial rounded edge
-chains. The [mechanical modeling tools](docs/mechanical-modeling.md) remain available
-for region edits, reusable screw features and complete rounded networks. Input schemas,
-selection contracts, limits and output roles are discoverable through the API.
+The newest [game asset tools](docs/game-assets.md) cover surface construction,
+joining/thickness, local shape edits, texture coordinates, colors and game export.
+The [angled modeling tools](docs/angled-modeling.md) and
+[mechanical modeling tools](docs/mechanical-modeling.md) remain available for solid
+features and rounded edges. Input schemas, selection contracts, limits and output
+roles are discoverable through the API. Game modeling still uses CPU planning and
+GPU recipe materialization; LOD, collision and export are explicitly CPU utilities.
 
 See the [documentation index](docs/README.md) for exact contracts and examples.
 “AI-first” describes the explicit command and recovery interface; this project does
@@ -79,16 +83,19 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
-The latest October 21, 2026 checkpoint recorded **316 passed, 0 failed, 1 ignored**
-(the pre-existing manual Metal diagnostic). Strict Clippy, formatting and the release
-build passed. The angled duct passed actual GPU API execution, independent volume and
-ray checks, parameter regeneration, atomic rejection, native reopening and OBJ roundtrip.
-Eight generated schemas and all 42 operation examples passed independent schema
-validation. Shaded and wireframe exports were visually reviewed. The combined fixture
-uses coarse four-segment countersinks; exact Boolean work/rounding limits still apply.
-[Verification report](artifacts/angled-modeling/verification.md) ·
-[CLI tests](artifacts/angled-modeling/validation/cli-final.log) ·
-[Other workspace tests](artifacts/angled-modeling/validation/kernel-final.log).
+The latest October 21, 2026 checkpoint recorded **334 passed, 0 failed, 1 ignored**
+(the pre-existing manual Metal diagnostic). Game-specific model, document, CLI and
+GPU tests were rerun after review. Strict Clippy and formatting pass. The game kit
+matches the explicit CPU mesh exactly, including attributes, and survives parameter
+changes, rejection, undo/redo and native reopening. Rock LODs reach 80→60→40 triangles.
+Both GLBs pass Khronos validation with zero errors and zero warnings. Eight generated
+schemas and all 43 operation examples pass independent schema validation; 22 game
+contracts are discoverable through the API.
+[Game verification](artifacts/game-assets/verification.md) ·
+[Workspace tests](artifacts/game-assets/validation/workspace.log) ·
+[Final game tests](artifacts/game-assets/validation/targeted-final.log).
+The [previous 316-test checkpoint](artifacts/angled-modeling/verification.md)
+retains the angled duct, concave CSG, face-local feature and partial fillet evidence.
 The [previous 302-test checkpoint](artifacts/mechanical-modeling/verification.md)
 retains the enclosure/lid and mechanical feature evidence.
 The [previous 286-test checkpoint](artifacts/modeling-primitives/verification.md)

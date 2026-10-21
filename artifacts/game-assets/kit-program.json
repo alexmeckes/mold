@@ -1,0 +1,419 @@
+{
+  "version": 1,
+  "parameters": {
+    "wall_height": {
+      "value": 3,
+      "min": 2,
+      "max": 4
+    }
+  },
+  "steps": [
+    {
+      "name": "door_outline",
+      "action": {
+        "kind": "profile",
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              -1.5,
+              -1.5
+            ],
+            [
+              -0.9,
+              -1.5
+            ],
+            [
+              -0.9,
+              1
+            ],
+            [
+              0.9,
+              1
+            ],
+            [
+              0.9,
+              -1.5
+            ],
+            [
+              1.5,
+              -1.5
+            ],
+            [
+              1.5,
+              1.5
+            ],
+            [
+              -1.5,
+              1.5
+            ]
+          ]
+        },
+        "holes": []
+      }
+    },
+    {
+      "name": "door",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "door_outline",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "extrude_profile",
+          "height": 0.2
+        }
+      }
+    },
+    {
+      "name": "door_position",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "face_vertices",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ],
+          "offset": [
+            -4,
+            0,
+            1.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "wall",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "grid",
+          "size": [
+            3,
+            {
+              "parameter": "wall_height"
+            }
+          ],
+          "divisions": [
+            3,
+            3
+          ]
+        },
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "material": 1
+      }
+    },
+    {
+      "name": "wall_shell",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "wall",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "solidify",
+            "thickness": 0.2,
+            "material": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "wall_position",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "face_vertices",
+            "query": {
+              "kind": "material",
+              "material": 1
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "wall_height",
+              "scale": 0.5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ramp",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "wedge",
+          "size": [
+            3,
+            3,
+            1
+          ]
+        },
+        "origin": [
+          4,
+          0,
+          0.5
+        ],
+        "material": 2
+      }
+    },
+    {
+      "name": "crate",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "segmented_box",
+          "size": [
+            1.5,
+            1.5,
+            1.5
+          ],
+          "divisions": [
+            1,
+            1,
+            1
+          ]
+        },
+        "origin": [
+          -2.5,
+          -4,
+          0.75
+        ],
+        "material": 3
+      }
+    },
+    {
+      "name": "crate_clear_provisional_seams",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "face_edges",
+            "query": {
+              "kind": "material",
+              "material": 3
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 12,
+          "max_count": 12
+        },
+        "operation": {
+          "kind": "set_edge_attributes",
+          "seam": false,
+          "crease": 0
+        }
+      }
+    },
+    {
+      "name": "crate_bevel",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "face_edges",
+            "query": {
+              "kind": "material",
+              "material": 3
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "chamfer_network",
+          "width": 0.125
+        }
+      }
+    },
+    {
+      "name": "uv0",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -100,
+                -100,
+                -100
+              ],
+              "max": [
+                100,
+                100,
+                100
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "project_uv",
+            "projection": {
+              "kind": "box",
+              "scale": 1
+            },
+            "channel": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "uv1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -100,
+                -100,
+                -100
+              ],
+              "max": [
+                100,
+                100,
+                100
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "unwrap_pack",
+            "padding": 0.002,
+            "channel": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "colors",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -100,
+                -100,
+                -100
+              ],
+              "max": [
+                100,
+                100,
+                100
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

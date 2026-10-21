@@ -12,6 +12,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 pub mod program;
+pub mod program_game;
 pub mod schema;
 const SCHEMA: u32 = 1;
 const OPERATION_VERSION: u32 = 1;
@@ -152,6 +153,9 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    Game {
+        edit: mesh_model::game::Edit,
+    },
     FaceFeature {
         feature: mesh_model::mechanical::MechanicalFeature,
         anchor: [f32; 3],
@@ -455,10 +459,31 @@ fn pre_angled_capabilities() -> Vec<String> {
     c.push("mechanical_modeling_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_game_capabilities() -> Vec<String> {
     let mut c = pre_angled_capabilities();
     c.push("angled_modeling_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_game_capabilities();
+    c.push("game_assets_v1".into());
+    c
+}
+fn uses_game<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.contains_key("game_attributes")
+                    || o.get("kind")
+                        .and_then(|v| v.as_str())
+                        .is_some_and(|s| matches!(s, "game" | "game_surface"))
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed game data serializes"))
 }
 fn uses_angled<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -1104,7 +1129,8 @@ impl Document {
                     operation: Box::new(operation.clone()),
                     source,
                 })?;
-                if output.faces != plan.topology.faces
+                if output.game_attributes != plan.topology.game_attributes
+                    || output.faces != plan.topology.faces
                     || output.edges != plan.topology.edges
                     || output.next_id != plan.topology.next_id
                     || output.vertices.keys().ne(plan.topology.vertices.keys())
@@ -1700,6 +1726,17 @@ impl Document {
                     "angled modeling data requires angled_modeling_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_game_capabilities();
+        }
+        if state.capabilities == pre_game_capabilities() {
+            if uses_game(&state.content)
+                || state.history.iter().any(uses_game)
+                || state.requests.values().any(uses_game)
+            {
+                return Err(DocumentError::Invalid(
+                    "game asset data requires game_assets_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2082,6 +2119,12 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             faces: faces()?,
             distance: *distance,
         },
+        SelectionOperation::Game { edit } => {
+            Operation::Game(mesh_model::game::GameOperation::Edit {
+                faces: faces()?,
+                edit: edit.clone(),
+            })
+        }
         SelectionOperation::FaceFeature {
             feature,
             anchor,
@@ -2563,6 +2606,42 @@ mod persistence_tests {
                     .contains("angled_modeling_v1")
             );
         }
+    }
+    #[test]
+    fn game_capability_required_for_history_and_old_checkpoints_upgrade() {
+        let mut state = checkpoint();
+        state.capabilities = pre_game_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .unwrap()
+                .capabilities()
+                .contains(&"game_assets_v1".into())
+        );
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply(
+            "grid",
+            vec![Operation::Game(mesh_model::game::GameOperation::Create {
+                surface: mesh_model::game::Surface::Grid {
+                    size: [2.; 2],
+                    divisions: [2; 2],
+                },
+                origin: [0.; 3],
+                material: 0,
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        d.undo().unwrap();
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = pre_game_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("game_assets_v1")
+        );
     }
     #[test]
     fn equal_revision_foreign_prepared_owner_is_rejected() {

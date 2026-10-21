@@ -57,6 +57,11 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    GameSurface {
+        surface: crate::program_game::Surface,
+        origin: [Scalar; 3],
+        material: u32,
+    },
     PlaneCut {
         origin: [Scalar; 3],
         normal: [Scalar; 3],
@@ -146,6 +151,9 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    Game {
+        edit: Box<crate::program_game::Edit>,
+    },
     FaceFeature {
         feature: Box<MechanicalFeature>,
         anchor: [Scalar; 3],
@@ -637,7 +645,7 @@ fn name_valid(name: &str) -> bool {
         && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 impl Scalar {
-    fn evaluate(&self, p: &Program) -> Result<f32> {
+    pub(crate) fn evaluate(&self, p: &Program) -> Result<f32> {
         let v = match self {
             Scalar::Literal(v) => *v,
             Scalar::Parameter(r) => {
@@ -659,7 +667,7 @@ impl Scalar {
         Ok(f)
     }
 }
-fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f32; N]> {
+pub(crate) fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f32; N]> {
     let mut result = [0.; N];
     for i in 0..N {
         result[i] = v[i].evaluate(p)?;
@@ -669,6 +677,9 @@ fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f32; N]> {
 impl Edit {
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::Game { edit } => SelectionOperation::Game {
+                edit: edit.compile(p)?,
+            },
             Self::FaceFeature {
                 feature,
                 anchor,
@@ -1123,6 +1134,17 @@ impl Target {
 impl Step {
     fn constructor(&self, p: &Program) -> Result<Constructor> {
         match &self.action {
+            Action::GameSurface {
+                surface,
+                origin,
+                material,
+            } => Ok(Constructor::Mechanical(Operation::Game(
+                mesh_model::game::GameOperation::Create {
+                    surface: surface.compile(p)?,
+                    origin: values(origin, p)?,
+                    material: *material,
+                },
+            ))),
             Action::PlaneCut {
                 origin,
                 normal,
@@ -1276,7 +1298,8 @@ impl Step {
                 height: height.evaluate(p)?,
                 segments: *segments,
             },
-            Action::PlaneCut { .. }
+            Action::GameSurface { .. }
+            | Action::PlaneCut { .. }
             | Action::MechanicalFeature { .. }
             | Action::Body { .. }
             | Action::BooleanBody { .. }

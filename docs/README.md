@@ -14,6 +14,8 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Game surfaces, joining, UVs, colors, GLB, LODs and collision proxies](game-assets.md)
+
 - [Angled cuts, concave operands, face-local features and partial fillets](angled-modeling.md)
 
 - [Mechanical features, region edits, connected fillets and API schemas](mechanical-modeling.md)

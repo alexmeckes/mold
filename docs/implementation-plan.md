@@ -16,6 +16,12 @@ capabilities. The [modeling primitives](modeling-primitives.md) add rounded/slot
 profiles, convex offsets, hollow extrusion, connected oblique chamfers, closed sweeps
 and bend/taper/twist. See the root README for current verification evidence.
 
+The [game asset milestone](game-assets.md) adds sampled surfaces, explicit welding
+and atomic stitching, open-surface thickness, local deformation, UV/color tools,
+GLB export and conservative LOD/collision derivation. Planar face-chart unwrap,
+midpoint collapse and component AABBs are bounded first implementations. Optimization
+remains paused; CPU planning and final GPU recipes remain explicit.
+
 The [angled modeling milestone](angled-modeling.md) adds orientation-certified concave
 Boolean operands, plane cut/bisect with holed caps, face-local features and bounded
 partial orthogonal fillet chains. Exact clipping and f32 representability remain

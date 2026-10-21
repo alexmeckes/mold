@@ -1,0 +1,432 @@
+//! Bounded game-asset operations. Open surfaces are valid modeling inputs.
+use super::*;
+mod build;
+pub mod derived;
+mod edit;
+pub mod export;
+mod uv;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Attributes {
+    #[serde(
+        default,
+        deserialize_with = "deserialize_id_map",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub colors: BTreeMap<FaceId, Vec<[f32; 4]>>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_id_map",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub uv1: BTreeMap<FaceId, Vec<[f32; 2]>>,
+}
+impl Attributes {
+    pub fn is_empty(&self) -> bool {
+        self.colors.is_empty() && self.uv1.is_empty()
+    }
+    pub fn validate(&self, m: &PolyMesh) -> Result<(), ModelError> {
+        for (id, values) in &self.colors {
+            if m.faces
+                .get(id)
+                .is_none_or(|f| f.vertices.len() != values.len())
+                || values
+                    .iter()
+                    .flatten()
+                    .any(|x| !x.is_finite() || !(0.0..=1.0).contains(x))
+            {
+                return Err(invalid(
+                    "corner colors require live face, one RGBA per corner, finite values in 0..1",
+                ));
+            }
+        }
+        for (id, values) in &self.uv1 {
+            if m.faces
+                .get(id)
+                .is_none_or(|f| f.vertices.len() != values.len())
+                || values.iter().flatten().any(|x| !x.is_finite())
+            {
+                return Err(invalid(
+                    "UV1 requires live face and one finite UV per corner",
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Surface {
+    Grid {
+        size: [f32; 2],
+        divisions: [u32; 2],
+    },
+    SegmentedBox {
+        size: [f32; 3],
+        divisions: [u32; 3],
+    },
+    Disc {
+        radius: f32,
+        segments: u32,
+    },
+    Ring {
+        outer_radius: f32,
+        inner_radius: f32,
+        segments: u32,
+    },
+    Wedge {
+        size: [f32; 3],
+    },
+    Icosphere {
+        radius: f32,
+        subdivisions: u32,
+    },
+    Ribbon {
+        points: Vec<[f32; 3]>,
+        width: f32,
+        up: [f32; 3],
+    },
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Projection {
+    Planar {
+        origin: [f32; 3],
+        u: [f32; 3],
+        v: [f32; 3],
+    },
+    Box {
+        scale: f32,
+    },
+    Cylindrical {
+        origin: [f32; 3],
+        radius: f32,
+        height: f32,
+    },
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Edit {
+    Weld {
+        tolerance: f32,
+    },
+    MirrorWeld {
+        origin: [f32; 3],
+        normal: [f32; 3],
+        tolerance: f32,
+    },
+    FillBoundaries {
+        material: u32,
+    },
+    Solidify {
+        thickness: f32,
+        material: u32,
+    },
+    TransformFalloff {
+        center: [f32; 3],
+        radius: f32,
+        matrix: [[f32; 3]; 3],
+        offset: [f32; 3],
+    },
+    Flatten {
+        origin: [f32; 3],
+        normal: [f32; 3],
+        strength: f32,
+    },
+    Relax {
+        iterations: u32,
+        strength: f32,
+        pin_boundary: bool,
+    },
+    Displace {
+        amplitude: f32,
+        frequency: f32,
+        seed: u32,
+        direction: [f32; 3],
+    },
+    ProjectUv {
+        projection: Projection,
+        channel: u32,
+    },
+    UnwrapPack {
+        padding: f32,
+        channel: u32,
+    },
+    PackUv {
+        padding: f32,
+        channel: u32,
+    },
+    TrimUv {
+        rect: [f32; 4],
+        channel: u32,
+    },
+    SetColors {
+        rgba: [f32; 4],
+    },
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum GameOperation {
+    StitchMesh {
+        operand: Box<PolyMesh>,
+        tolerance: f32,
+    },
+    Create {
+        surface: Surface,
+        origin: [f32; 3],
+        material: u32,
+    },
+    Edit {
+        faces: Vec<FaceId>,
+        edit: Edit,
+    },
+    BridgeLoops {
+        first: Vec<VertexId>,
+        second: Vec<VertexId>,
+        material: u32,
+    },
+}
+fn unit(v: [f64; 3]) -> Result<[f64; 3], ModelError> {
+    let n = dot(v, v).sqrt();
+    if !n.is_finite() || n <= 1e-20 {
+        return Err(invalid("zero or nonfinite direction"));
+    }
+    Ok(v.map(|x| x / n))
+}
+fn normal(m: &PolyMesh, f: &PolyFace) -> Result<[f64; 3], ModelError> {
+    let mut n = [0.; 3];
+    for t in face_triangles(m, f)? {
+        let a = m.vertices[&f.vertices[t[0]]];
+        let c = cross(
+            sub(m.vertices[&f.vertices[t[1]]], a),
+            sub(m.vertices[&f.vertices[t[2]]], a),
+        );
+        for k in 0..3 {
+            n[k] += c[k];
+        }
+    }
+    unit(n)
+}
+fn vertices(m: &PolyMesh, fs: &[FaceId]) -> Result<BTreeSet<VertexId>, ModelError> {
+    if fs.is_empty() || fs.len() > 4096 || fs.iter().collect::<BTreeSet<_>>().len() != fs.len() {
+        return Err(invalid("select 1..4096 unique faces"));
+    }
+    let mut vs = BTreeSet::new();
+    for f in fs {
+        vs.extend(
+            m.faces
+                .get(f)
+                .ok_or_else(|| invalid("unknown selected face"))?
+                .vertices
+                .iter()
+                .copied(),
+        );
+    }
+    Ok(vs)
+}
+fn counts(m: &PolyMesh) -> Result<BTreeMap<[VertexId; 2], usize>, ModelError> {
+    let mut out = BTreeMap::new();
+    for f in m.faces.values() {
+        for (i, j) in f.boundary_corner_pairs()? {
+            *out.entry(key([f.vertices[i], f.vertices[j]])).or_insert(0) += 1;
+        }
+    }
+    Ok(out)
+}
+fn mark_seams(source: &PolyMesh, m: &mut PolyMesh) -> Result<(), ModelError> {
+    let mut touched = BTreeSet::new();
+    for (&id, f) in &m.faces {
+        if source.faces.get(&id) != Some(f)
+            || source.game_attributes.uv1.get(&id) != m.game_attributes.uv1.get(&id)
+        {
+            for (i, j) in f.boundary_corner_pairs()? {
+                touched.insert(key([f.vertices[i], f.vertices[j]]));
+            }
+        }
+    }
+    let mut charts = BTreeMap::new();
+    let mut seams = BTreeSet::new();
+    for (&id, f) in &m.faces {
+        for (i, j) in f.boundary_corner_pairs()? {
+            let pair = key([f.vertices[i], f.vertices[j]]);
+            let uv = if pair[0] == f.vertices[i] {
+                [f.corner_uvs[i], f.corner_uvs[j]]
+            } else {
+                [f.corner_uvs[j], f.corner_uvs[i]]
+            };
+            let secondary = m.game_attributes.uv1.get(&id).map(|v| {
+                if pair[0] == f.vertices[i] {
+                    [v[i], v[j]]
+                } else {
+                    [v[j], v[i]]
+                }
+            });
+            let chart = (uv, secondary);
+            if charts.insert(pair, chart).is_some_and(|old| old != chart) {
+                seams.insert(pair);
+            }
+        }
+    }
+    for e in m.edges.values_mut() {
+        if touched.contains(&key(e.vertices)) && seams.contains(&key(e.vertices)) {
+            e.seam = true;
+        }
+    }
+    Ok(())
+}
+pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, ModelError> {
+    validate(source)?;
+    if source.vertices.len() > 16384 || source.faces.len() > 16384 {
+        return Err(unsupported(
+            "game operation source budget is 16384 vertices/faces",
+        ));
+    }
+    let mut m = source.clone();
+    let mut roles = BTreeMap::new();
+    match op {
+        GameOperation::StitchMesh { operand, tolerance } => {
+            let joined = edit::stitch(&mut m, operand, *tolerance)?;
+            roles.insert("joined".into(), joined);
+            roles.insert("faces".into(), m.faces.keys().copied().collect());
+        }
+        GameOperation::Create {
+            surface,
+            origin,
+            material,
+        } => {
+            let created = build::create(&mut m, surface, *origin, *material)?;
+            roles.insert("faces".into(), created);
+        }
+        GameOperation::Edit { faces, edit } => {
+            vertices(&m, faces)?;
+            roles = edit::apply(&mut m, faces, edit)?;
+        }
+        GameOperation::BridgeLoops {
+            first,
+            second,
+            material,
+        } => {
+            let fs = edit::bridge(&mut m, first, second, *material)?;
+            roles.insert("bridge".into(), fs);
+        }
+    }
+    rebuild_edges(&mut m)?;
+    mark_seams(source, &mut m)?;
+    validate(&m)?;
+    let mut p = explicit_plan(source, m, roles)?;
+    if let GameOperation::Edit { faces, edit } = op {
+        let role = match edit {
+            Edit::MirrorWeld { .. } => Some("mirrored"),
+            Edit::Solidify { .. } => Some("back"),
+            _ => None,
+        };
+        if let Some(role) = role {
+            for (&new, &old) in p.output_roles[role].iter().zip(faces) {
+                p.provenance.insert(new, vec![old]);
+            }
+        }
+        if let Edit::MirrorWeld {
+            origin,
+            normal,
+            tolerance,
+        } = edit
+        {
+            let n = unit(normal.map(f64::from))?;
+            let selected = vertices(source, faces)?;
+            let center = selected
+                .into_iter()
+                .filter(|v| dot(sub(source.vertices[v], *origin), n).abs() <= f64::from(*tolerance))
+                .collect();
+            p.vertex_roles.insert("centerline".into(), center);
+        }
+    }
+    Ok(p)
+}
+pub(crate) fn explicit_plan(
+    source: &PolyMesh,
+    m: PolyMesh,
+    roles: BTreeMap<String, Vec<FaceId>>,
+) -> Result<OperationPlan, ModelError> {
+    let count = counts(&m)?;
+    let mut focus = BTreeSet::new();
+    for id in roles.values().flatten() {
+        let f = m
+            .faces
+            .get(id)
+            .ok_or_else(|| invalid("output role references missing face"))?;
+        for (i, j) in f.boundary_corner_pairs()? {
+            focus.insert(key([f.vertices[i], f.vertices[j]]));
+        }
+    }
+    let edges = m
+        .edges
+        .iter()
+        .filter(|(_, e)| count[&key(e.vertices)] == 1 && focus.contains(&key(e.vertices)))
+        .map(|(&id, _)| id)
+        .collect();
+    let boundary = m
+        .edges
+        .values()
+        .filter(|e| count[&key(e.vertices)] == 1 && focus.contains(&key(e.vertices)))
+        .flat_map(|e| e.vertices)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let positions = m
+        .vertices
+        .iter()
+        .map(|(&vertex, &offset)| PositionRecipe {
+            vertex,
+            terms: vec![],
+            matrix: IDENTITY,
+            offset,
+        })
+        .collect();
+    let faces = m
+        .faces
+        .iter()
+        .map(|(&face, f)| FaceRecipe {
+            face,
+            material: f.material,
+            construction: FaceConstruction::Corners,
+            corners: f
+                .vertices
+                .iter()
+                .zip(&f.corner_uvs)
+                .map(|(&vertex, &uv)| CornerRecipe::Explicit { vertex, uv })
+                .collect(),
+        })
+        .collect();
+    let provenance = m
+        .faces
+        .keys()
+        .map(|&f| {
+            (
+                f,
+                if source.faces.contains_key(&f) {
+                    vec![f]
+                } else {
+                    vec![]
+                },
+            )
+        })
+        .collect();
+    let created = m
+        .vertices
+        .keys()
+        .filter(|v| !source.vertices.contains_key(v))
+        .copied()
+        .collect();
+    Ok(OperationPlan {
+        source: source.clone(),
+        topology: m,
+        positions,
+        faces,
+        output_roles: roles,
+        vertex_roles: BTreeMap::from([("created".into(), created), ("border".into(), boundary)]),
+        edge_roles: BTreeMap::from([("boundary".into(), edges)]),
+        provenance,
+    })
+}

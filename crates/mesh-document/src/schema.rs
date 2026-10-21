@@ -16,6 +16,12 @@ pub fn bundle() -> Value {
             "revision_ref": schemars::schema_for!(crate::RevisionRef)
         },
         "contracts": contracts(),
+        "game_contracts": game_contracts(),
+        "derived_asset_contracts": {
+            "generate_lods": "CPU midpoint collapse; <=2048 vertices/4096 source polygons, <=4096 candidate attempts, 1..8 decreasing targets. Pins boundaries, seams, creases, material/shading and UV/color discontinuities. Interpolates continuous corner attributes. Reports actual counts and target_reached. max_error bounds original cluster vertices relative to their representative, not Hausdorff surface distance.",
+            "collision_proxies": "CPU per-component axis-aligned enclosing boxes, <=256 components, explicit positive minimum thickness; no convex decomposition.",
+            "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. No texture embedding, skinning or MikkTSpace compatibility claim."
+        },
         "semantics": {
             "validation": "Schema validity is necessary, not sufficient. Planning checks geometry, parameter relationships, precision and work budgets; configured execution and full mesh validation precede atomic publication.",
             "ids": "u64 JSON integers; use lossless parsing above 2^53. Mesh map keys are canonical unsigned decimal strings. Regeneration allocates fresh IDs; use revision-scoped refs or named outputs.",
@@ -27,6 +33,10 @@ pub fn bundle() -> Value {
     })
 }
 
+pub fn game_contracts() -> Value {
+    serde_json::from_str(include_str!("game-contracts.json")).expect("checked-in game contracts")
+}
+
 pub fn contracts() -> Value {
     serde_json::from_str(include_str!("operation-contracts.json")).expect("checked-in contracts")
 }
@@ -34,6 +44,21 @@ pub fn contracts() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn game_surface_and_edit_variants_have_contracts() {
+        let contracts = bundle()["game_contracts"].clone();
+        for schema in [
+            serde_json::to_value(schemars::schema_for!(mesh_model::game::Surface)).unwrap(),
+            serde_json::to_value(schemars::schema_for!(mesh_model::game::Edit)).unwrap(),
+        ] {
+            for variant in schema["oneOf"].as_array().unwrap() {
+                let name = variant["properties"]["kind"]["const"].as_str().unwrap();
+                assert!(contracts[name]["constraints"].is_string(), "{name}");
+            }
+        }
+        assert!(contracts["stitch_mesh"].is_object());
+        assert!(contracts["bridge_loops"].is_object());
+    }
     #[test]
     fn every_operation_has_a_semantic_contract_and_deserializable_example() {
         let schema = serde_json::to_value(schemars::schema_for!(mesh_model::Operation)).unwrap();

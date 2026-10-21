@@ -1,0 +1,162 @@
+{
+  "grid": {
+    "category": "create",
+    "constraints": "XY quad grid; positive sizes, divisions 1..64 per axis.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "segmented_box": {
+    "category": "create",
+    "constraints": "Closed shared-vertex box; positive sizes, divisions 1..16 per axis.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "disc": {
+    "category": "create",
+    "constraints": "Open XY triangle fan; positive radius, segments 3..128.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "ring": {
+    "category": "create",
+    "constraints": "Open XY quad annulus; 0 < inner < outer radius, segments 3..128.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "wedge": {
+    "category": "create",
+    "constraints": "Closed triangular ramp rising toward +Y; positive XYZ size.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "icosphere": {
+    "category": "create",
+    "constraints": "Owned icosahedron subdivision; positive radius, 0..3 subdivision passes.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "ribbon": {
+    "category": "create",
+    "constraints": "Open quad strip along 2..128 finite points; positive width, nonparallel up and tangents; explicit diagonals.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "weld": {
+    "category": "edit",
+    "constraints": "Boundary-only representative weld, <=4096 selected vertices; finite nonnegative tolerance; lower-ID representative, no transitive tolerance growth, no face collapse.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "mirror_weld": {
+    "category": "edit",
+    "constraints": "Complete unholed components on one side of plane; only boundary centerline vertices snap/share. Author colors/UV1 afterward.",
+    "face_roles": [
+      "faces",
+      "mirrored"
+    ]
+  },
+  "fill_boundaries": {
+    "category": "edit",
+    "constraints": "Complete components, simple planar boundary loops 3..64 vertices; independent caps, nested cap overlap rejects.",
+    "face_roles": [
+      "faces",
+      "caps"
+    ]
+  },
+  "solidify": {
+    "category": "edit",
+    "constraints": "Complete open components with unholed faces; positive inward normal offset, <=512 vertices per boundary; no offset self-intersection resolution. Author colors/UV1 afterward.",
+    "face_roles": [
+      "faces",
+      "front",
+      "back",
+      "rim"
+    ]
+  },
+  "transform_falloff": {
+    "category": "edit",
+    "constraints": "Smoothstep radial influence, positive radius; affine transform about center. Selected-face vertices move, including their incident neighboring faces.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "flatten": {
+    "category": "edit",
+    "constraints": "Plane projection, strength 0..1; selected-face vertices.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "relax": {
+    "category": "edit",
+    "constraints": "Jacobi neighbor averaging, 1..32 passes, strength 0..1; seam/crease vertices always pinned, boundary pin optional.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "displace": {
+    "category": "edit",
+    "constraints": "Seeded trilinear smooth value noise along explicit direction, finite amplitude, positive frequency; lattice coordinates <=1e8.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "project_uv": {
+    "category": "edit",
+    "constraints": "UV channel 0 or 1. Planar dot-product axes; dominant-axis box; Z-axis cylinder arc-length U and z/height V. Cylinder axis corners reject.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "unwrap_pack": {
+    "category": "edit",
+    "constraints": "One intrinsic planar chart per face; deterministic grid packing with common scale. Padding >=0 and <.25, must fit each cell.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "pack_uv": {
+    "category": "edit",
+    "constraints": "Preserves continuous islands linked across unmarked edges; common scale and translation into nonoverlapping cells. Existing intrachart overlaps are not repaired.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "trim_uv": {
+    "category": "edit",
+    "constraints": "Affinely maps selected UV bounding rectangle to explicit min_u,min_v,max_u,max_v; can change aspect ratio.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "set_colors": {
+    "category": "edit",
+    "constraints": "Assign linear RGBA 0..1 to selected face corners; unset corners export as white.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "bridge_loops": {
+    "category": "bridge_loops",
+    "constraints": "Two ordered disjoint existing boundary loops, 3..128 vertices each. Triangular monotonic normalized-index zipper; caller controls correspondence and orientation; full contact validation.",
+    "face_roles": [
+      "bridge"
+    ]
+  },
+  "stitch_mesh": {
+    "category": "stitch_mesh",
+    "constraints": "Atomically append an individually validated operand and weld boundary vertices. Operand <=4096 vertices/faces, combined boundary <=4096 vertices. Explicit nonnegative tolerance, preserved UV/color maps and seam/crease attributes. Full joined result validation.",
+    "face_roles": [
+      "faces",
+      "joined"
+    ]
+  }
+}

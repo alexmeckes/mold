@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "parameters": {},
+  "steps": [
+    {
+      "name": "rock",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "icosphere",
+          "radius": 1,
+          "subdivisions": 1
+        },
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "material": 0
+      }
+    },
+    {
+      "name": "roughen",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "rock",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "displace",
+            "amplitude": 0.12,
+            "frequency": 1.7,
+            "seed": 19,
+            "direction": [
+              0,
+              0,
+              1
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
