@@ -82,7 +82,9 @@ the source policies and UV discontinuities become seams. Roles are `bevel_faces`
 Position arithmetic is checked against an independent local f64 setback target with
 error bound `2e-6 * width`; coordinates beyond `1e8 * width` reject. Global geometry
 validation rejects overlapping or inverted patches. This is a chamfer network;
-connected rounded fillet junctions remain future work. Existing `bevel_profile`
+complete orthogonal rounded junctions are now supported by
+[fillet_network](mechanical-modeling.md). General rounded junctions remain future work.
+Existing `bevel_profile`
 continues to supply its separate single-edge circular fillet contract. Boolean
 operations reject explicit-diagonal surfaces; planar strips can be explicitly cleared
 before a later Boolean, while warped strips remain outside that Boolean contract.

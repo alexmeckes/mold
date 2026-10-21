@@ -8,7 +8,7 @@ pub const MAX_SOURCE_TRIANGLES: usize = 2048;
 pub const MAX_OUTPUT_POLYGONS: usize = 4096;
 pub const MAX_WORK: usize = 1_000_000;
 pub const MAX_SOLID_WORK: usize = 4_000_000;
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum BooleanKind {
     Union,
@@ -19,7 +19,7 @@ pub(crate) struct BooleanOutput {
     pub roles: BTreeMap<String, Vec<FaceId>>,
     pub edge_roles: BTreeMap<String, Vec<[VertexId; 2]>>,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Origin {
     Source(FaceId),
     Operand(FaceId),
@@ -478,6 +478,138 @@ fn conform(polygons: &mut [Polygon], budget: &mut Budget) -> Result<(), ModelErr
     }
     Ok(())
 }
+/// Remove artificial BSP partitions on the same authored face before rounding.
+/// This is an exact boundary union: no positions move, no cross-origin/attribute
+/// seams merge, and unions with multiple loops or branching boundaries stay split.
+fn reconstruct_planar(
+    polygons: &mut Vec<Polygon>,
+    authored: &BTreeSet<[R; 3]>,
+    budget: &mut Budget,
+) -> Result<(), ModelError> {
+    let zero = R::from_integer(BigInt::from(0));
+    loop {
+        let mut owners = BTreeMap::<([R; 3], [R; 3]), usize>::new();
+        let mut candidates = BTreeSet::new();
+        for (i, p) in polygons.iter().enumerate() {
+            for k in 0..p.v.len() {
+                budget.tick()?;
+                let a = p.v[k].p.clone();
+                let b = p.v[(k + 1) % p.v.len()].p.clone();
+                if let Some(&j) = owners.get(&(b.clone(), a.clone())) {
+                    candidates.insert((j, i));
+                }
+                owners.insert((a, b), i);
+            }
+        }
+        let mut merged = None;
+        for (a, b) in candidates {
+            budget.tick()?;
+            let x = &polygons[a];
+            let y = &polygons[b];
+            if x.origin != y.origin
+                || x.material != y.material
+                || x.shading != y.shading
+                || y.v.iter().any(|v| x.plane.distance(&v.p) != zero)
+                || (0..3)
+                    .map(|i| &x.plane.n[i] * &y.plane.n[i])
+                    .sum::<BigInt>()
+                    <= BigInt::from(0)
+            {
+                continue;
+            }
+            let mut edges = BTreeMap::new();
+            let mut uvs = BTreeMap::new();
+            let mut compatible = true;
+            for p in [x, y] {
+                for i in 0..p.v.len() {
+                    let v = &p.v[i];
+                    let w = &p.v[(i + 1) % p.v.len()];
+                    if uvs
+                        .insert(v.p.clone(), v.uv.clone())
+                        .is_some_and(|old| old != v.uv)
+                    {
+                        compatible = false;
+                    }
+                    if edges.remove(&(w.p.clone(), v.p.clone())).is_none()
+                        && edges
+                            .insert((v.p.clone(), w.p.clone()), v.clone())
+                            .is_some()
+                    {
+                        compatible = false;
+                    }
+                }
+            }
+            if !compatible || edges.len() < 3 || edges.len() > 64 {
+                continue;
+            }
+            let mut next = BTreeMap::new();
+            for ((p, q), v) in &edges {
+                if next.insert(p.clone(), (q.clone(), v.clone())).is_some() {
+                    compatible = false;
+                }
+            }
+            if !compatible {
+                continue;
+            }
+            let start = next.first_key_value().unwrap().0.clone();
+            let mut cursor = start.clone();
+            let mut ring = vec![];
+            while let Some((q, v)) = next.remove(&cursor) {
+                ring.push(v);
+                cursor = q;
+            }
+            if cursor != start || !next.is_empty() {
+                continue;
+            }
+            let mut polygon = x.clone();
+            polygon.v = ring;
+            merged = Some((a, b, polygon));
+            break;
+        }
+        if let Some((a, b, p)) = merged {
+            polygons[a] = p;
+            polygons.remove(b);
+        } else {
+            break;
+        }
+    }
+    // Remove exact, UV-affine subdivisions. A final conformity pass restores
+    // any point still required by a neighboring boundary.
+    for p in polygons {
+        loop {
+            for _ in &p.v {
+                budget.tick()?;
+            }
+            let n = p.v.len();
+            let removable = (0..n).find(|&i| {
+                if n <= 3 {
+                    return false;
+                }
+                let a = &p.v[(i + n - 1) % n];
+                let b = &p.v[i];
+                let c = &p.v[(i + 1) % n];
+                if authored.contains(&b.p) {
+                    return false;
+                }
+                let Some(k) = (0..3).find(|&k| a.p[k] != c.p[k]) else {
+                    return false;
+                };
+                let t = (&b.p[k] - &a.p[k]) / (&c.p[k] - &a.p[k]);
+                t > zero
+                    && t < R::from_integer(BigInt::from(1))
+                    && (0..3).all(|k| &a.p[k] + &t * (&c.p[k] - &a.p[k]) == b.p[k])
+                    && (0..2).all(|k| &a.uv[k] + &t * (&c.uv[k] - &a.uv[k]) == b.uv[k])
+            });
+            if let Some(i) = removable {
+                p.v.remove(i);
+            } else {
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// A represented-coordinate quotient requires connected vertex groups with local
 /// Euler value one, unchanged component Euler characteristics, and closed edges.
 /// This adds no displacement beyond ordinary f32 rounding and never epsilon-welds.
@@ -787,9 +919,99 @@ fn apply_impl(
         return Err(unsupported("Boolean exceeds 4096 output polygons"));
     }
     conform(&mut polygons, &mut budget)?;
-    if !convex_source {
-        coalesce_rounding(&mut polygons)?;
+    if convex_source {
+        return materialize(
+            source,
+            out,
+            kind,
+            operand,
+            operand_roles,
+            polygons,
+            &mut budget,
+            recipes,
+            provenance,
+        );
     }
+    // Preserve the accepted fragment representation whenever it passes all
+    // geometry and shell checks. Reconstruction is an explicit second bounded
+    // representation of the SAME exact CSG result, never a relaxed validator or
+    // executor fallback. Both attempts share the clipping budget.
+    let mut candidate = out.clone();
+    let mut candidate_recipes = BTreeMap::new();
+    let mut candidate_provenance = BTreeMap::new();
+    let mut original = polygons.clone();
+    let first = (|| {
+        coalesce_rounding(&mut original)?;
+        let roles = materialize(
+            source,
+            &mut candidate,
+            kind,
+            operand,
+            operand_roles,
+            original,
+            &mut budget,
+            &mut candidate_recipes,
+            &mut candidate_provenance,
+        )?;
+        rebuild_edges(&mut candidate)?;
+        validate(&candidate)?;
+        super::solid_orientation::certify(&candidate)?;
+        Ok::<_, ModelError>(roles)
+    })();
+    match first {
+        Ok(roles) => {
+            *out = candidate;
+            *recipes = candidate_recipes;
+            *provenance = candidate_provenance;
+            return Ok(roles);
+        }
+        Err(e) if budget.work > budget.limit => return Err(e),
+        Err(_) => {}
+    }
+    // Preserve protected attribute endpoints while removing only exact UV-affine
+    // subdivisions. Every retained authored face boundary still keeps its origin.
+    let authored = source
+        .edges
+        .values()
+        .map(|e| (source, e))
+        .chain(operand.edges.values().map(|e| (operand, e)))
+        .filter(|(_, e)| e.seam || e.crease > 0.)
+        .flat_map(|(m, e)| e.vertices.map(|v| m.vertices[&v].map(rational)))
+        .collect();
+    reconstruct_planar(&mut polygons, &authored, &mut budget)?;
+    conform(&mut polygons, &mut budget)?;
+    coalesce_rounding(&mut polygons)?;
+    // Internal attempts never publish IDs, but keep allocation monotonic anyway.
+    out.next_id = out.next_id.max(candidate.next_id);
+    let roles = materialize(
+        source,
+        out,
+        kind,
+        operand,
+        operand_roles,
+        polygons,
+        &mut budget,
+        recipes,
+        provenance,
+    )?;
+    rebuild_edges(out)?;
+    validate(out)?;
+    super::solid_orientation::certify(out)?;
+    Ok(roles)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn materialize(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    kind: BooleanKind,
+    operand: &PolyMesh,
+    operand_roles: &BTreeMap<String, Vec<FaceId>>,
+    polygons: Vec<Polygon>,
+    budget: &mut Budget,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<BooleanOutput, ModelError> {
     out.vertices.clear();
     out.faces.clear();
     out.edges.clear();
@@ -1068,5 +1290,65 @@ mod rounding_tests {
                 .to_string()
                 .contains("noncontractible")
         );
+    }
+    #[test]
+    fn reconstruction_preserves_authored_boundaries_and_uv_discontinuities() {
+        let polygon = cube_polygons().remove(0);
+        assert_eq!(polygon.v.len(), 4);
+        let mut a = polygon.clone();
+        a.v = [0, 1, 2].map(|i| polygon.v[i].clone()).to_vec();
+        let mut b = polygon.clone();
+        b.v = [0, 2, 3].map(|i| polygon.v[i].clone()).to_vec();
+        let pair = vec![a, b];
+        let run = |mut p: Vec<Polygon>| {
+            let mut budget = Budget {
+                limit: 10000,
+                depth_limit: 192,
+                work: 0,
+                fragments: 0,
+            };
+            reconstruct_planar(&mut p, &BTreeSet::new(), &mut budget).unwrap();
+            p
+        };
+        let merged = run(pair.clone());
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].v.len(), 4);
+        for variant in 0..4 {
+            let mut p = pair.clone();
+            match variant {
+                0 => p[1].origin = Origin::Operand(FaceId(999)),
+                1 => p[1].material += 1,
+                2 => p[1].shading = FaceShading::Smooth,
+                _ => {
+                    for v in &mut p[1].v {
+                        v.uv[0] += rational(1.);
+                    }
+                }
+            }
+            assert_eq!(run(p).len(), 2);
+        }
+    }
+    #[test]
+    fn reconstruction_keeps_protected_collinear_attribute_endpoints() {
+        let mut p = cube_polygons().remove(0);
+        let two = R::from_integer(BigInt::from(2));
+        let mid = V {
+            p: std::array::from_fn(|k| (&p.v[0].p[k] + &p.v[1].p[k]) / &two),
+            uv: std::array::from_fn(|k| (&p.v[0].uv[k] + &p.v[1].uv[k]) / &two),
+        };
+        let protected = BTreeSet::from([mid.p.clone()]);
+        p.v.insert(1, mid);
+        let mut kept = vec![p.clone()];
+        let mut simplified = vec![p];
+        let mut budget = Budget {
+            limit: 10000,
+            depth_limit: 192,
+            work: 0,
+            fragments: 0,
+        };
+        reconstruct_planar(&mut kept, &protected, &mut budget).unwrap();
+        reconstruct_planar(&mut simplified, &BTreeSet::new(), &mut budget).unwrap();
+        assert_eq!(kept[0].v.len(), 5);
+        assert_eq!(simplified[0].v.len(), 4);
     }
 }

@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+schemars.workspace = true
 mesh-core.workspace = true
 mesh-model.workspace = true
 mesh-document.workspace = true

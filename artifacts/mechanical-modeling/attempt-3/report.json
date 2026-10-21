@@ -1,0 +1,82 @@
+{
+  "enclosure": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "mesh": {
+      "vertices": 134,
+      "edges": 244,
+      "faces": 112,
+      "triangles": 264,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 68.74702975594433
+    },
+    "regeneration": true,
+    "atomic_error": {
+      "diagnostic": {
+        "candidate_count": 0,
+        "candidates": [],
+        "cause": {
+          "code": "invalid_geometry",
+          "condition": "mechanical feature requires outer/head radius > bore radius > 0, depth/height > secondary depth >= 0, positive recess depth, and 4..32 segments"
+        },
+        "code": "program_failed",
+        "condition": "step_execution_failed",
+        "entity_scope": "unpublished_candidate",
+        "remedy": "revise parameters or the named step; the published document is unchanged",
+        "step": "left_boss"
+      },
+      "error": "construction program Some(\"left_boss\"): step_execution_failed",
+      "ok": false,
+      "revision": 2
+    },
+    "native_reopen": true
+  },
+  "lid": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "mesh": {
+      "vertices": 202,
+      "edges": 346,
+      "faces": 142,
+      "triangles": 408,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": -2,
+      "signed_volume": 31.783072155525872
+    },
+    "regeneration": true,
+    "atomic_error": {
+      "diagnostic": {
+        "candidate_count": 0,
+        "candidates": [],
+        "cause": {
+          "code": "invalid_geometry",
+          "condition": "mechanical feature requires outer/head radius > bore radius > 0, depth/height > secondary depth >= 0, positive recess depth, and 4..32 segments"
+        },
+        "code": "program_failed",
+        "condition": "step_execution_failed",
+        "entity_scope": "unpublished_candidate",
+        "remedy": "revise parameters or the named step; the published document is unchanged",
+        "step": "left_counterbore"
+      },
+      "error": "construction program Some(\"left_counterbore\"): step_execution_failed",
+      "ok": false,
+      "revision": 2
+    },
+    "native_reopen": true
+  }
+}

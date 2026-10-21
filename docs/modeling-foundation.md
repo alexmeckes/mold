@@ -158,6 +158,7 @@ A short `commands.jsonl` can use named selections and outputs:
 
 ```jsonl
 {"command":"capabilities"}
+{"command":"schema"}
 {"command":"apply","request_id":"box","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[2,2,2]}},"output_prefix":"box"}]}
 {"command":"select_normal","request_id":"select-top","expected_revision":1,"name":"top","normal":[0,0,1],"min_dot":0.999}
 {"command":"apply","request_id":"detail","expected_revision":2,"commands":[{"command":"apply_to_selection","name":"$top","operation":{"kind":"extrude","offset":[0,0,1]},"output_prefix":"extrusion"},{"command":"apply_to_selection","name":"$extrusion.cap","operation":{"kind":"inset","distance":0.25},"output_prefix":"detail"},{"command":"select_output","name":"cap","role":"detail.cap"}]}
@@ -201,3 +202,6 @@ comparison, compact cap/wall construction, all bounded operation families,
 malformed plans, stale references, atomic rejection, full-snapshot undo/redo and
 save/reopen. The demo is the reviewable artifact loop; its report identifies the
 actual backend rather than presenting reference execution as GPU execution.
+
+Generated input schemas and operation contracts are available through `schema`; see
+[mechanical modeling and API discovery](mechanical-modeling.md#discovering-the-api).

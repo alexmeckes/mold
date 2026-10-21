@@ -96,7 +96,8 @@ fillets are not implemented.
 
 Transforms, face deletion, material/UV/edge-attribute edits remain available with
 holes. Inset, face split and the previous disk-region extrusion reject holed target
-faces. Collapse rejects affected holed faces. A profile extrusion is not a Boolean
+faces. The separate [region operations](mechanical-modeling.md) now support connected
+coplanar concave and holed regions. Collapse rejects affected holed faces. A profile extrusion is not a Boolean
 cut into an existing solid; changing plate thickness re-evaluates its construction
 program from the planar profile.
 

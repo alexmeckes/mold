@@ -5,8 +5,11 @@ pub mod bevel;
 pub mod bevel_profile;
 pub mod boolean;
 pub mod deform;
+mod fillet;
 pub mod loft;
+pub mod mechanical;
 mod profile_tools;
+mod region;
 pub mod repetition;
 mod solid_orientation;
 pub mod subdivision;
@@ -30,7 +33,17 @@ use std::collections::{BTreeMap, BTreeSet};
 macro_rules! id {
     ($n:ident) => {
         #[derive(
-            Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+            Clone,
+            Copy,
+            Debug,
+            PartialEq,
+            Eq,
+            PartialOrd,
+            Ord,
+            Hash,
+            Serialize,
+            Deserialize,
+            schemars::JsonSchema,
         )]
         pub struct $n(pub u64);
         impl From<u64> for $n {
@@ -43,7 +56,7 @@ macro_rules! id {
 id!(VertexId);
 id!(FaceId);
 id!(EdgeId);
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PolyFace {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -110,14 +123,14 @@ impl PolyFace {
         Ok(edges)
     }
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PolyEdge {
     pub vertices: [VertexId; 2],
     pub seam: bool,
     pub crease: f32,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PolyMesh {
     #[serde(deserialize_with = "deserialize_id_map")]
@@ -179,7 +192,7 @@ fn invalid(s: impl Into<String>) -> ModelError {
 fn unsupported(s: impl Into<String>) -> ModelError {
     ModelError::Unsupported(s.into())
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Primitive {
     Sphere {
@@ -225,7 +238,7 @@ pub enum Primitive {
         segments: u32,
     },
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(
     tag = "kind",
     content = "parameters",
@@ -233,6 +246,25 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    FilletNetwork {
+        edges: Vec<EdgeId>,
+        radius: f32,
+        segments: u32,
+    },
+    MechanicalFeature {
+        feature: mechanical::MechanicalFeature,
+        origin: [f32; 3],
+        axis: mechanical::Axis,
+        material: u32,
+    },
+    InsetRegion {
+        faces: Vec<FaceId>,
+        distance: f32,
+    },
+    ExtrudeRegion {
+        faces: Vec<FaceId>,
+        distance: f32,
+    },
     ProfileOffset {
         face: FaceId,
         distance: f32,
@@ -392,13 +424,13 @@ pub enum Operation {
         edge: EdgeId,
     },
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PositionTerm {
     pub source: VertexId,
     pub weight: f32,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PositionRecipe {
     pub vertex: VertexId,
@@ -406,7 +438,7 @@ pub struct PositionRecipe {
     pub matrix: [[f32; 3]; 3],
     pub offset: [f32; 3],
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub enum CornerRecipe {
     Source {
@@ -419,7 +451,7 @@ pub enum CornerRecipe {
         uv: [f32; 2],
     },
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub enum FaceConstruction {
     Corners,
@@ -434,7 +466,7 @@ pub enum FaceConstruction {
         top_b: VertexId,
     },
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FaceRecipe {
     pub face: FaceId,
@@ -442,7 +474,7 @@ pub struct FaceRecipe {
     pub corners: Vec<CornerRecipe>,
     pub construction: FaceConstruction,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OperationPlan {
     pub source: PolyMesh,
@@ -1020,6 +1052,50 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         recipes.insert(v, copy_recipe(v));
     }
     match operation {
+        Operation::FilletNetwork {
+            edges,
+            radius,
+            segments,
+        } => {
+            roles.extend(fillet::apply(
+                source,
+                &mut m,
+                edges,
+                *radius,
+                *segments,
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
+        Operation::MechanicalFeature {
+            feature,
+            origin,
+            axis,
+            material,
+        } => {
+            roles.extend(mechanical::apply(
+                source,
+                &mut m,
+                feature,
+                *origin,
+                *axis,
+                *material,
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
+        Operation::InsetRegion { faces, distance }
+        | Operation::ExtrudeRegion { faces, distance } => {
+            roles.extend(region::apply(
+                source,
+                &mut m,
+                faces,
+                *distance,
+                matches!(operation, Operation::InsetRegion { .. }),
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
         Operation::ProfileOffset { face, distance } => {
             profile_tools::offset(source, &mut m, *face, *distance, &mut recipes)?;
             roles.insert("faces".into(), vec![*face]);
@@ -1864,7 +1940,11 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
 
     if matches!(
         operation,
-        Operation::HollowExtrude { .. } | Operation::ChamferNetwork { .. }
+        Operation::HollowExtrude { .. }
+            | Operation::ChamferNetwork { .. }
+            | Operation::InsetRegion { .. }
+            | Operation::ExtrudeRegion { .. }
+            | Operation::FilletNetwork { .. }
     ) {
         let mut charts = BTreeMap::new();
         let mut seams = BTreeSet::new();

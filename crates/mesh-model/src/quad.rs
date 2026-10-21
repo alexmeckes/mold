@@ -13,7 +13,7 @@ fn exact(v: f32) -> BigInt {
     };
     if b >> 31 != 0 { -n } else { n }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum QuadDiagonal {
     ZeroTwo,

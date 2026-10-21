@@ -88,7 +88,9 @@ flat adjacent faces or explicit crease attributes can split smoothing.
 Protected seam/crease neighborhoods, tapered endpoints, unsuitable end caps and
 connected multi-edge profile bevels reject. Existing `bevel` and `bevel_edges`
 retain their separate orthogonal single-segment contracts, including shared miters
-and three-edge corner patches. General rounded junctions are not implemented.
+and three-edge corner patches. The separate [fillet network](mechanical-modeling.md)
+now supports complete orthogonal convex trivalent networks with spherical corners.
+General partial/nonorthogonal rounded junctions are not implemented.
 
 ## Shading and export
 

@@ -1,0 +1,9 @@
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 24.37s
+     Running tests/mechanical_modeling.rs (target/release/deps/mechanical_modeling-40b2c9743fd75a85)
+
+running 1 test
+test exact_reconstruction_accepts_previously_rejected_curved_assemblies ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.35s
+

@@ -2,7 +2,7 @@
 //! Section geometry is constructor input; resulting constants and logical face
 //! recipes use the same GPU construction contract as other primitives.
 use super::*;
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LoftSection {
     pub profile: Profile,

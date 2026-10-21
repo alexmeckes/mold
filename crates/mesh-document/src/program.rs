@@ -7,7 +7,7 @@ pub const MAX_STEPS: usize = 128;
 pub const MAX_PARAMETERS: usize = 64;
 const VERSION: u32 = 1;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Parameter {
     pub value: f64,
@@ -16,13 +16,13 @@ pub struct Parameter {
 }
 
 /// A literal or a bounded affine reference; no scripting or arbitrary expressions.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum Scalar {
     Literal(f64),
     Parameter(ParameterRef),
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ParameterRef {
     pub parameter: String,
@@ -35,28 +35,34 @@ fn one() -> f64 {
     1.0
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Program {
     pub version: u32,
     pub parameters: BTreeMap<String, Parameter>,
     pub steps: Vec<Step>,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ProgramState {
     pub definition: Program,
     pub base: PolyMesh,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
     pub name: String,
     pub action: Action,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    MechanicalFeature {
+        feature: MechanicalFeature,
+        origin: [Scalar; 3],
+        axis: mesh_model::mechanical::Axis,
+        material: u32,
+    },
     Body {
         steps: Vec<Step>,
         #[serde(default)]
@@ -129,9 +135,19 @@ pub enum Action {
         operation: Edit,
     },
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    InsetRegion {
+        distance: Scalar,
+    },
+    ExtrudeRegion {
+        distance: Scalar,
+    },
+    FilletNetwork {
+        radius: Scalar,
+        segments: u32,
+    },
     ProfileOffset {
         distance: Scalar,
     },
@@ -228,7 +244,7 @@ pub enum Edit {
     },
     DeleteFaces {},
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ProfileShape {
     RoundedRectangle {
@@ -262,13 +278,13 @@ pub enum ProfileShape {
         points: Vec<[Scalar; 2]>,
     },
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ProfileHole {
     pub name: String,
     pub shape: ProfileShape,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LoftSection {
     pub outer: ProfileShape,
@@ -305,9 +321,84 @@ impl LoftSection {
         })
     }
 }
+/// Axial mechanical features with bounded parameter references.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MechanicalFeature {
+    Counterbore {
+        bore_radius: Scalar,
+        head_radius: Scalar,
+        depth: Scalar,
+        head_depth: Scalar,
+        segments: u32,
+    },
+    Countersink {
+        bore_radius: Scalar,
+        head_radius: Scalar,
+        depth: Scalar,
+        sink_depth: Scalar,
+        segments: u32,
+    },
+    HollowBoss {
+        outer_radius: Scalar,
+        bore_radius: Scalar,
+        height: Scalar,
+        floor: Scalar,
+        segments: u32,
+    },
+}
+impl MechanicalFeature {
+    fn compile(&self, p: &Program) -> Result<mesh_model::mechanical::MechanicalFeature> {
+        use mesh_model::mechanical::MechanicalFeature as M;
+        let feature = match self {
+            Self::Counterbore {
+                bore_radius,
+                head_radius,
+                depth,
+                head_depth,
+                segments,
+            } => M::Counterbore {
+                bore_radius: bore_radius.evaluate(p)?,
+                head_radius: head_radius.evaluate(p)?,
+                depth: depth.evaluate(p)?,
+                head_depth: head_depth.evaluate(p)?,
+                segments: *segments,
+            },
+            Self::Countersink {
+                bore_radius,
+                head_radius,
+                depth,
+                sink_depth,
+                segments,
+            } => M::Countersink {
+                bore_radius: bore_radius.evaluate(p)?,
+                head_radius: head_radius.evaluate(p)?,
+                depth: depth.evaluate(p)?,
+                sink_depth: sink_depth.evaluate(p)?,
+                segments: *segments,
+            },
+            Self::HollowBoss {
+                outer_radius,
+                bore_radius,
+                height,
+                floor,
+                segments,
+            } => M::HollowBoss {
+                outer_radius: outer_radius.evaluate(p)?,
+                bore_radius: bore_radius.evaluate(p)?,
+                height: height.evaluate(p)?,
+                floor: floor.evaluate(p)?,
+                segments: *segments,
+            },
+        };
+        model(mesh_model::mechanical::validate_feature(&feature))?;
+        Ok(feature)
+    }
+}
 // Constructor input compilation is separate from execution: native program
 // validation checks expressions without rebuilding scratch Boolean operands.
 enum Constructor {
+    Mechanical(Operation),
     Primitive(Primitive),
     Loft {
         sections: Vec<mesh_model::LoftSection>,
@@ -324,6 +415,7 @@ enum Constructor {
 impl Constructor {
     fn operation(self) -> Result<Operation> {
         Ok(match self {
+            Self::Mechanical(operation) => operation,
             Self::Primitive(p) => Operation::Primitive(p),
             Self::Loft { sections, material } => Operation::Loft { sections, material },
             Self::Boolean {
@@ -357,7 +449,7 @@ impl Constructor {
         })
     }
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Deformation {
     Bend {
@@ -471,7 +563,7 @@ impl ProfileShape {
         })
     }
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Target {
     pub source: Source,
@@ -479,7 +571,7 @@ pub struct Target {
     pub min_count: usize,
     pub max_count: usize,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Source {
     Output {
@@ -581,6 +673,16 @@ impl Edit {
                     .collect::<Result<_>>()?,
                 initial_up: values(initial_up, p)?,
                 twist_degrees: twist_degrees.evaluate(p)?,
+            },
+            Self::InsetRegion { distance } => SelectionOperation::InsetRegion {
+                distance: distance.evaluate(p)?,
+            },
+            Self::ExtrudeRegion { distance } => SelectionOperation::ExtrudeRegion {
+                distance: distance.evaluate(p)?,
+            },
+            Self::FilletNetwork { radius, segments } => SelectionOperation::FilletNetwork {
+                radius: radius.evaluate(p)?,
+                segments: *segments,
             },
             Self::ChamferNetwork { width } => SelectionOperation::ChamferNetwork {
                 width: width.evaluate(p)?,
@@ -985,6 +1087,17 @@ impl Target {
 impl Step {
     fn constructor(&self, p: &Program) -> Result<Constructor> {
         match &self.action {
+            Action::MechanicalFeature {
+                feature,
+                origin,
+                axis,
+                material,
+            } => Ok(Constructor::Mechanical(Operation::MechanicalFeature {
+                feature: feature.compile(p)?,
+                origin: values(origin, p)?,
+                axis: *axis,
+                material: *material,
+            })),
             Action::Loft { sections, material } => {
                 if !(2..=32).contains(&sections.len()) {
                     return Err(failure(Some(&self.name), "loft requires 2..32 sections"));
@@ -1112,7 +1225,8 @@ impl Step {
                 height: height.evaluate(p)?,
                 segments: *segments,
             },
-            Action::Body { .. }
+            Action::MechanicalFeature { .. }
+            | Action::Body { .. }
             | Action::BooleanBody { .. }
             | Action::Edit { .. }
             | Action::Loft { .. }

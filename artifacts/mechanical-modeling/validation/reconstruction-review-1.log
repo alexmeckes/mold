@@ -1,0 +1,27 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `release` profile [optimized] target(s) in 53.31s
+     Running tests/composable_workflow.rs (target/release/deps/composable_workflow-5085ec3c7e40e4c9)
+
+running 1 test
+test gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports ... FAILED
+
+failures:
+
+---- gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports stdout ----
+
+thread 'gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports' (61555485) panicked at crates/mesh-cli/tests/composable_workflow.rs:49:9:
+assertion `left == right` failed: {"diagnostic":{"candidate_count":0,"candidates":[],"cause":{"code":"geometric_intersection","condition":"surface contact outside shared topology","entity_scope":"unpublished_candidate","intersections":[{"faces":[3138,3172],"kind":"adjacent_overlap","triangles":[163,215]},{"faces":[3138,3172],"kind":"coplanar_contact","triangles":[163,216]},{"faces":[3138,3175],"kind":"adjacent_overlap","triangles":[163,234]},{"faces":[3138,3176],"kind":"adjacent_overlap","triangles":[163,235]},{"faces":[3138,3219],"kind":"non_coplanar_contact","triangles":[163,325]},{"faces":[3138,3219],"kind":"non_coplanar_contact","triangles":[163,326]},{"faces":[3138,3221],"kind":"non_coplanar_contact","triangles":[163,328]},{"faces":[3138,3222],"kind":"non_coplanar_contact","triangles":[163,329]},{"faces":[3172,3176],"kind":"adjacent_overlap","triangles":[215,235]},{"faces":[3172,3176],"kind":"adjacent_overlap","triangles":[216,235]},{"faces":[3175,3176],"kind":"adjacent_overlap","triangles":[234,235]},{"faces":[3176,3219],"kind":"adjacent_overlap","triangles":[235,326]},{"faces":[3176,3221],"kind":"adjacent_overlap","triangles":[235,328]}],"operation":{"kind":"boolean_solid","parameters":{"kind":"union","operand":{"edges":{"15":{"crease":0.0,"seam":false,"vertices":[1,2]},"16":{"crease":0.0,"seam":false,"vertices":[1,4]},"17":{"crease":0.0,"seam":false,"vertices":[1,5]},"18":{"crease":0.0,"seam":false,"vertices":[2,3]},"19":{"crease":0.0,"seam":false,"vertices":[2,6]},"20":{"crease":0.0,"seam":false,"vertices":[3,4]},"21":{"crease":0.0,"seam":false,"vertices":[3,7]},"22":{"crease":0.0,"seam":false,"vertices":[4,8]},"23":{"crease":0.0,"seam":false,"vertices":[5,6]},"24":{"crease":0.0,"seam":false,"vertices":[5,8]},"25":{"crease":0.0,"seam":false,"vertices":[6,7]},"26":{"crease":0.0,"seam":false,"vertices":[7,8]}},"faces":{"10":{"corner_uvs":[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,1.0]],"material":4,"vertices":[5,6,7,8]},"11":{"corner_uvs":[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,1.0]],"material":4,"vertices":[1,2,6,5]},"12":{"corner_uvs":[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,1.0]],"material":4,"vertices":[2,3,7,6]},"13":{"corner_uvs":[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,1.0]],"material":4,"vertices":[3,4,8,7]},"14":{"corner_uvs":[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,1.0]],"material":4,"vertices":[4,1,5,8]},"9":{"corner_uvs":[[0.0,0.0],[1.0,0.0],[1.0,1.0],[0.0,1.0]],"material":4,"vertices":[1,4,3,2]}},"next_id":27,"vertices":{"1":[4.5,-1.0,0.5],"2":[5.5,-1.0,0.5],"3":[5.5,1.0,0.5],"4":[4.5,1.0,0.5],"5":[4.5,-1.0,2.5],"6":[5.5,-1.0,2.5],"7":[5.5,1.0,2.5],"8":[4.5,1.0,2.5]}},"operand_roles":{"blank.faces":[9,10,11,12,13,14]}}},"operation_index":0,"remedy":"reduce the displacement or choose a region that does not cross another surface"},"code":"program_failed","condition":"step_execution_failed","entity_scope":"unpublished_candidate","remedy":"revise parameters or the named step; the published document is unchanged","step":"boss"},"error":"construction program Some(\"boss\"): step_execution_failed","ok":false,"revision":1}
+  left: Bool(false)
+ right: true
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 40.16s
+
+error: test failed, to rerun pass `-p mesh-cli --test composable_workflow`

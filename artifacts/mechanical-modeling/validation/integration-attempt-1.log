@@ -1,0 +1,44 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 58.58s
+     Running unittests src/lib.rs (target/release/deps/mesh_document-c8c3bb3442fdefa5)
+
+running 3 tests
+test schema::tests::every_operation_has_a_semantic_contract_and_deserializable_example ... ok
+test persistence_tests::equal_revision_foreign_prepared_owner_is_rejected ... ok
+test persistence_tests::semantic_history_and_allocator_corruption_rejected_even_with_recomputed_checksum ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/mechanical_modeling.rs (target/release/deps/mechanical_modeling-466f4175d95d07cc)
+
+running 1 test
+test exact_reconstruction_accepts_previously_rejected_curved_assemblies ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.85s
+
+     Running unittests src/lib.rs (target/release/deps/mesh_model-3eedf4e03984ab49)
+
+running 3 tests
+test boolean::rounding_tests::reconstruction_preserves_authored_boundaries_and_uv_discontinuities ... FAILED
+test boolean::rounding_tests::rounding_quotient_removes_only_a_collapsed_edge_subdivision ... ok
+test boolean::rounding_tests::rounding_quotient_rejects_nonlocal_collisions_and_shell_collapse ... ok
+
+failures:
+
+---- boolean::rounding_tests::reconstruction_preserves_authored_boundaries_and_uv_discontinuities stdout ----
+
+thread 'boolean::rounding_tests::reconstruction_preserves_authored_boundaries_and_uv_discontinuities' (61525145) panicked at crates/mesh-model/src/boolean.rs:1207:9:
+assertion `left == right` failed
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    boolean::rounding_tests::reconstruction_preserves_authored_boundaries_and_uv_discontinuities
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `-p mesh-model --lib`

@@ -14,6 +14,8 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Mechanical features, region edits, connected fillets and API schemas](mechanical-modeling.md)
+
 - [Profiles, holes and extrusion](profiles-and-holes.md)
 - [Revolve](revolve.md)
 - [Primitive constructors and sweep](sweep-and-constructors.md)

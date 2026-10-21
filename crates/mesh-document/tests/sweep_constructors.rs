@@ -69,6 +69,7 @@ fn without(d: &Document, names: &[&str]) -> String {
             && c != "solid_tools_v1"
             && c != "composable_solids_v1"
             && c != "modeling_primitives_v1"
+            && c != "mechanical_modeling_v1"
     });
     checkpoint(s)
 }

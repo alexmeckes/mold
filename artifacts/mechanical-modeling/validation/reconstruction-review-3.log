@@ -1,0 +1,24 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 49.33s
+     Running tests/composable.rs (target/release/deps/composable-747f6dea1c81525e)
+
+running 4 tests
+test named_body_validation_rejects_forward_nested_and_wrong_kind_dependencies ... ok
+test named_body_uses_the_configured_executor_and_failure_is_atomic ... ok
+test capability_guard_includes_raw_requests_after_undo_and_branch ... ok
+test mounting_bracket_repeated_cuts_and_reusable_edited_bodies has been running for over 60 seconds
+test mounting_bracket_repeated_cuts_and_reusable_edited_bodies ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 73.17s
+
+     Running tests/mechanical_modeling.rs (target/release/deps/mechanical_modeling-466f4175d95d07cc)
+
+running 2 tests
+test enclosure_and_lid_regenerate_preserve_roles_and_reopen_atomically has been running for over 60 seconds
+test exact_reconstruction_accepts_previously_rejected_curved_assemblies has been running for over 60 seconds
+test exact_reconstruction_accepts_previously_rejected_curved_assemblies ... ok
+test enclosure_and_lid_regenerate_preserve_roles_and_reopen_atomically ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 109.10s
+

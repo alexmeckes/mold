@@ -1,6 +1,6 @@
 //! Sampled deformations around local Z, with existing identities and surface definitions.
 use super::*;
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Deformation {
     Bend {

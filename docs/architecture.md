@@ -10,9 +10,10 @@ The logical polygon path (`mesh-model`, `mesh-document`, `mesh-cli`) supports pr
 profiles with named holes, extrusion/revolve/sweep/loft, bounded local and quad edits,
 bevels, mirror/arrays, convex-input Booleans, composable Booleans with concave sources
 and convex named operands, convex profile offsets/hollow extrusion, closed sweeps,
-oblique connected chamfers, bend/taper/twist, and Catmull–Clark refinement. It includes
+oblique connected chamfers, complete orthogonal rounded fillets, holed/concave region
+edits, axial mechanical features, bend/taper/twist, and Catmull–Clark refinement. It includes
 parameterized programs, semantic outputs, atomic previews/publication, history, native
-checkpoints, OBJ interchange and an HTML snapshot viewer.
+checkpoints, generated input schemas, OBJ interchange and an HTML snapshot viewer.
 
 CPU code plans topology, triangulates, prepares primitive constants and clips Booleans.
 Primitive Boolean operands use a CPU scratch mesh; named edited bodies use the configured
@@ -293,9 +294,9 @@ Generate capability listings and transport schemas from this registry. Advertise
 | Primitives | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; explicit sampling | Broader constructor vocabulary |
 | Local topology | Polygon split, triangle flip/collapse, deletion, loop cut/slide/dissolve | General remeshing and arbitrary mixed-topology edits |
 | Extrude | Connected face region translation and isolated holed-profile extrusion | Individual-normal and curved-region behavior |
-| Inset | Single planar convex face, offset below collapse | Concave regions, holes, topology-changing offsets |
+| Inset | Single convex face or connected coplanar concave/holed region, offset below collapse | Topology-changing offsets |
 | Bridge | Two simple ordered boundary loops, equal counts, explicit pairing | Explicit resampling and broader correspondence |
-| Bevel | Orthogonal bevels, oblique connected chamfers; isolated circular convex prismatic profile | General rounded multi-edge junctions |
+| Bevel | Orthogonal bevels, oblique connected chamfers; isolated circular profiles; complete orthogonal rounded networks | Partial/nonorthogonal rounded junctions, variable radii |
 | Profiles | Rounded/slot/polygon profiles, holes, convex offsets, hollow extrusion, revolve, open/closed sweep, loft | Topology-changing offsets, automatic correspondence |
 | Deformation | Sampled complete-component bend/taper/twist around local Z | Automatic resampling and broader local deformations |
 | Repetition | Complete-component mirror and linear/radial arrays | Explicit seam joining and broader assembly semantics |
@@ -387,3 +388,11 @@ The viewer renders immutable snapshots with fixed orthographic and perspective c
 Reports combine numeric facts and visual evidence. An agent should normally receive dimensions, selected region size, output roles, validation coverage, and a small number of views. Full mesh arrays are available by explicit request, not repeated in ordinary tool results.
 
 The central product hypothesis is that these interfaces reduce failed and unintended edits. Measure that against controlled Blender workflows. A cleaner architecture alone does not establish that the AI will model better.
+
+## Mechanical modeling API slice
+
+[Mechanical features and region edits](mechanical-modeling.md) extend the existing
+logical planner and configured executor. Axial features compose private exact Boolean
+stages on CPU, then publish one validated GPU construction. Connected orthogonal
+fillets share edge/corner samples. Rust-derived input schemas and a checked semantic
+catalogue are available over JSONL; no new transport or optimization is introduced.

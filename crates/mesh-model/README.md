@@ -71,3 +71,10 @@ publishes copied instances; subdivision publishes quads; Booleans distinguish so
 operand and cut surfaces. The document layer prefixes and namespaces these roles.
 Operand-origin Boolean faces have empty source-document ancestry to avoid inventing
 links when independently allocated IDs overlap.
+
+[Mechanical modeling](../../docs/mechanical-modeling.md) adds connected coplanar region
+edits with holes, explicit axial mechanical features and complete orthogonal rounded
+fillets. Exact Boolean reconstruction retains valid original fragments and preserves protected metadata.
+Public types derive input schemas; `mesh_document::schema::bundle()` exposes the schemas
+and semantic catalogue. New operations are gated by `mechanical_modeling_v1` in native
+program/history/request data. Final publication still uses the configured executor.

@@ -10,7 +10,7 @@ pub const MAX_DIAGNOSTICS: usize = 64;
 fn invalid(s: impl Into<String>) -> ModelError {
     ModelError::Invalid(s.into())
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct SurfaceHit {
     pub face: FaceId,
     pub triangle: usize,
@@ -21,7 +21,7 @@ pub struct SurfaceHit {
     /// Ill-conditioned nearest-triangle region tests used a finite boundary fallback.
     pub boundary_fallback: bool,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum IntersectionKind {
     CoplanarContact,
@@ -29,7 +29,7 @@ pub enum IntersectionKind {
     AdjacentOverlap,
     DuplicateTriangle,
 }
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct IntersectionDiagnostic {
     pub faces: [FaceId; 2],
     pub triangles: [usize; 2],

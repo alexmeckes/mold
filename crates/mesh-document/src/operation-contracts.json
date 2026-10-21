@@ -1,0 +1,1792 @@
+{
+  "inset_region": {
+    "selection": "connected coplanar faces",
+    "constraints": [
+      "1..1024 faces",
+      "one outer boundary and up to 16 holes",
+      "3..64 corners per boundary",
+      "distance > 0",
+      "no topology-changing offsets",
+      "matching material/shading/shared UVs and no protected internal edges",
+      "coordinate bound 1e8 * distance, f32 error <= 2e-6 * distance"
+    ],
+    "face_roles": [
+      "cap",
+      "inset",
+      "rim",
+      "sides",
+      "outer_walls",
+      "hole_walls.<name>"
+    ],
+    "example": {
+      "kind": "inset_region",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "distance": 0.25
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 1024
+      },
+      "outer_boundaries": 1,
+      "holes": {
+        "min": 0,
+        "max": 16
+      },
+      "corners_per_boundary": {
+        "min": 3,
+        "max": 64
+      },
+      "distance_relative_coordinate_bound": 100000000.0,
+      "distance_relative_rounding_error": 2e-06
+    }
+  },
+  "extrude_region": {
+    "selection": "connected coplanar faces",
+    "constraints": [
+      "same region contract as inset_region",
+      "finite distance != 0 along common normal",
+      "validates entire resulting surface"
+    ],
+    "face_roles": [
+      "cap",
+      "top",
+      "side_faces",
+      "sides",
+      "outer_walls",
+      "hole_walls.<name>"
+    ],
+    "example": {
+      "kind": "extrude_region",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "distance": 0.5
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 1024
+      },
+      "outer_boundaries": 1,
+      "holes": {
+        "min": 0,
+        "max": 16
+      },
+      "corners_per_boundary": {
+        "min": 3,
+        "max": 64
+      },
+      "distance_relative_coordinate_bound": 100000000.0,
+      "distance_relative_rounding_error": 2e-06
+    }
+  },
+  "fillet_network": {
+    "selection": "complete connected convex orthogonal trivalent edge network",
+    "constraints": [
+      "all three edges selected at every affected corner",
+      "ordinary unholed faces",
+      "radius > 0 and < half every affected edge",
+      "segments 1..8",
+      "shared normalized barycentric sphere samples, not uniform angular spacing",
+      "protected seams/creases rejected",
+      "radius-relative f32 precision audit"
+    ],
+    "face_roles": [
+      "fillet_faces",
+      "corner_faces",
+      "modified_faces"
+    ],
+    "example": {
+      "kind": "fillet_network",
+      "parameters": {
+        "edges": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "radius": 0.25,
+        "segments": 4
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "limits": {
+      "selected_edges": {
+        "min": 1,
+        "max": 256
+      },
+      "segments": {
+        "min": 1,
+        "max": 8
+      },
+      "radius": {
+        "exclusive_min": 0
+      },
+      "radius_relative_coordinate_bound": 100000000.0,
+      "radius_relative_rounding_error": 2e-06
+    }
+  },
+  "mechanical_feature": {
+    "selection": "whole closed source solid",
+    "constraints": [
+      "counterbore/countersink/hollow_boss",
+      "head/outer radius > bore radius > 0",
+      "depth/height > secondary depth >= 0, recess depth > 0",
+      "segments 4..32",
+      "explicit origin and one of six signed coordinate axes",
+      "no automatic through-all or attachment",
+      "BooleanSolid work and precision bounds apply to both private stages"
+    ],
+    "face_roles": [
+      "faces",
+      "shaft.bottom",
+      "shaft.top",
+      "shaft.wall",
+      "head.bottom",
+      "head.top",
+      "head.wall",
+      "boss.bottom",
+      "boss.top",
+      "boss.wall",
+      "bore.bottom",
+      "bore.top",
+      "bore.wall"
+    ],
+    "example": {
+      "kind": "mechanical_feature",
+      "parameters": {
+        "feature": {
+          "kind": "counterbore",
+          "bore_radius": 0.25,
+          "head_radius": 0.5,
+          "depth": 2,
+          "head_depth": 0.5,
+          "segments": 8
+        },
+        "origin": [
+          0,
+          0,
+          1
+        ],
+        "axis": "negative_z",
+        "material": 0
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "limits": {
+      "segments": {
+        "min": 4,
+        "max": 32
+      },
+      "source_vertices_faces": 2048,
+      "source_triangles": 2048,
+      "tool_vertices_faces_triangles": 256,
+      "clipping_work_per_stage": 4000000,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06
+    }
+  },
+  "primitive": {
+    "selection": "empty mesh",
+    "constraints": [
+      "bounded constructor sampling",
+      "profiles have 3..64 corners per boundary and at most 16 named holes",
+      "no implicit append"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "example": {
+      "kind": "primitive",
+      "parameters": {
+        "kind": "box",
+        "size": [
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "profile_offset": {
+    "selection": "one isolated strictly convex XY face",
+    "constraints": [
+      "positive is outward",
+      "no holes or topology transitions"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "example": {
+      "kind": "profile_offset",
+      "parameters": {
+        "face": 1,
+        "distance": 0.1
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "hollow_extrude": {
+    "selection": "one isolated strictly convex XY profile",
+    "constraints": [
+      "height > floor >= 0",
+      "wall > 0",
+      "miter offset without topology transitions"
+    ],
+    "face_roles": [
+      "faces",
+      "bottom",
+      "outer_walls",
+      "inner_walls",
+      "floor",
+      "rim"
+    ],
+    "example": {
+      "kind": "hollow_extrude",
+      "parameters": {
+        "face": 1,
+        "height": 2,
+        "wall": 0.25,
+        "floor": 0.25
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "sweep": {
+    "selection": "one isolated XY profile with named holes",
+    "constraints": [
+      "2..64 open path points",
+      "capped ends",
+      "parallel transport frames",
+      "explicit sampling",
+      "at most 90 degrees twist per interval",
+      "global surface intersection validation"
+    ],
+    "face_roles": [
+      "faces",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "surfaces.edge_<i>",
+      "start_cap",
+      "end_cap"
+    ],
+    "example": {
+      "kind": "sweep",
+      "parameters": {
+        "face": 1,
+        "path": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            2
+          ]
+        ],
+        "initial_up": [
+          1,
+          0,
+          0
+        ],
+        "twist_degrees": 0
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "closed_sweep": {
+    "selection": "one isolated XY profile with named holes",
+    "constraints": [
+      "3..64 cyclic path points, no duplicate endpoint",
+      "integral full-turn twist",
+      "parallel transport frames",
+      "explicit sampling",
+      "at most 90 degrees twist per interval",
+      "global surface intersection validation"
+    ],
+    "face_roles": [
+      "faces",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "surfaces.edge_<i>"
+    ],
+    "example": {
+      "kind": "closed_sweep",
+      "parameters": {
+        "face": 1,
+        "path": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            2
+          ],
+          [
+            2,
+            0,
+            2
+          ]
+        ],
+        "initial_up": [
+          1,
+          0,
+          0
+        ],
+        "twist_degrees": 0
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "chamfer_network": {
+    "selection": "connected convex trivalent edges",
+    "constraints": [
+      "bounded nonorthogonal angles",
+      "width is edge setback",
+      "explicit-diagonal strips",
+      "protected metadata rejected"
+    ],
+    "face_roles": [
+      "bevel_faces",
+      "corner_faces",
+      "modified_faces"
+    ],
+    "example": {
+      "kind": "chamfer_network",
+      "parameters": {
+        "edges": [
+          1,
+          2,
+          3
+        ],
+        "width": 0.1
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "deform": {
+    "selection": "all vertices of complete connected components",
+    "constraints": [
+      "bend/taper/twist local Z interval",
+      "no resampling",
+      "explicit quad surface definitions preserved"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "deform",
+      "parameters": {
+        "vertices": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "deformation": {
+          "kind": "twist",
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "length": 2,
+          "angle_degrees": 30
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "loft": {
+    "selection": "explicit positioned matching profile sections",
+    "constraints": [
+      "2..32 sections",
+      "matching named holes and corner counts",
+      "fixed-diagonal quad strips",
+      "explicit seam offsets"
+    ],
+    "face_roles": [
+      "faces",
+      "start_cap",
+      "end_cap",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "surfaces.edge_<i>"
+    ],
+    "example": {
+      "kind": "loft",
+      "parameters": {
+        "sections": [
+          {
+            "origin": [
+              0,
+              0,
+              0
+            ],
+            "axis_u": [
+              1,
+              0,
+              0
+            ],
+            "axis_v": [
+              0,
+              1,
+              0
+            ],
+            "seam_offsets": [],
+            "profile": {
+              "outer": {
+                "kind": "rectangle",
+                "center": [
+                  0,
+                  0
+                ],
+                "size": [
+                  2,
+                  2
+                ]
+              },
+              "holes": []
+            }
+          },
+          {
+            "origin": [
+              0,
+              0,
+              1
+            ],
+            "axis_u": [
+              1,
+              0,
+              0
+            ],
+            "axis_v": [
+              0,
+              1,
+              0
+            ],
+            "seam_offsets": [],
+            "profile": {
+              "outer": {
+                "kind": "rectangle",
+                "center": [
+                  0,
+                  0
+                ],
+                "size": [
+                  2,
+                  2
+                ]
+              },
+              "holes": []
+            }
+          }
+        ],
+        "material": 0
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "boolean": {
+    "selection": "whole closed outward source and operand",
+    "constraints": [
+      "convex operand <=256 vertices/faces/triangles",
+      "convex source",
+      "1000000 clipping work",
+      "exact rational BSP",
+      "4096 output polygons",
+      "identical-coordinate audited f32 quotient, no epsilon weld"
+    ],
+    "face_roles": [
+      "faces",
+      "source_surfaces",
+      "operand_surfaces",
+      "cut_surfaces"
+    ],
+    "example": {
+      "kind": "boolean",
+      "parameters": {
+        "kind": "difference",
+        "operand": {
+          "edges": {
+            "15": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                1,
+                2
+              ]
+            },
+            "16": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                1,
+                4
+              ]
+            },
+            "17": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                1,
+                5
+              ]
+            },
+            "18": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                2,
+                3
+              ]
+            },
+            "19": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                2,
+                6
+              ]
+            },
+            "20": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                3,
+                4
+              ]
+            },
+            "21": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                3,
+                7
+              ]
+            },
+            "22": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                4,
+                8
+              ]
+            },
+            "23": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                5,
+                6
+              ]
+            },
+            "24": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                5,
+                8
+              ]
+            },
+            "25": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                6,
+                7
+              ]
+            },
+            "26": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                7,
+                8
+              ]
+            }
+          },
+          "faces": {
+            "10": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                5,
+                6,
+                7,
+                8
+              ]
+            },
+            "11": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                1,
+                2,
+                6,
+                5
+              ]
+            },
+            "12": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                2,
+                3,
+                7,
+                6
+              ]
+            },
+            "13": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                3,
+                4,
+                8,
+                7
+              ]
+            },
+            "14": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                4,
+                1,
+                5,
+                8
+              ]
+            },
+            "9": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                1,
+                4,
+                3,
+                2
+              ]
+            }
+          },
+          "next_id": 27,
+          "vertices": {
+            "1": [
+              -1.0,
+              -1.0,
+              -1.0
+            ],
+            "2": [
+              1.0,
+              -1.0,
+              -1.0
+            ],
+            "3": [
+              1.0,
+              1.0,
+              -1.0
+            ],
+            "4": [
+              -1.0,
+              1.0,
+              -1.0
+            ],
+            "5": [
+              -1.0,
+              -1.0,
+              1.0
+            ],
+            "6": [
+              1.0,
+              -1.0,
+              1.0
+            ],
+            "7": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "8": [
+              -1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "boolean_solid": {
+    "selection": "whole closed outward source and operand",
+    "constraints": [
+      "convex operand <=256 vertices/faces/triangles",
+      "concave source <=2048 vertices/faces/triangles",
+      "4000000 clipping work",
+      "exact same-origin same-plane fragment reconstruction",
+      "exact rational BSP",
+      "4096 output polygons",
+      "identical-coordinate audited f32 quotient, no epsilon weld",
+      "retain valid original fragment representation; one exact reconstruction attempt on validation rejection, sharing the same work budget"
+    ],
+    "face_roles": [
+      "faces",
+      "source_surfaces",
+      "operand_surfaces",
+      "cut_surfaces",
+      "operand.<role>"
+    ],
+    "example": {
+      "kind": "boolean_solid",
+      "parameters": {
+        "kind": "difference",
+        "operand": {
+          "edges": {
+            "15": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                1,
+                2
+              ]
+            },
+            "16": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                1,
+                4
+              ]
+            },
+            "17": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                1,
+                5
+              ]
+            },
+            "18": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                2,
+                3
+              ]
+            },
+            "19": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                2,
+                6
+              ]
+            },
+            "20": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                3,
+                4
+              ]
+            },
+            "21": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                3,
+                7
+              ]
+            },
+            "22": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                4,
+                8
+              ]
+            },
+            "23": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                5,
+                6
+              ]
+            },
+            "24": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                5,
+                8
+              ]
+            },
+            "25": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                6,
+                7
+              ]
+            },
+            "26": {
+              "crease": 0.0,
+              "seam": false,
+              "vertices": [
+                7,
+                8
+              ]
+            }
+          },
+          "faces": {
+            "10": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                5,
+                6,
+                7,
+                8
+              ]
+            },
+            "11": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                1,
+                2,
+                6,
+                5
+              ]
+            },
+            "12": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                2,
+                3,
+                7,
+                6
+              ]
+            },
+            "13": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                3,
+                4,
+                8,
+                7
+              ]
+            },
+            "14": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                4,
+                1,
+                5,
+                8
+              ]
+            },
+            "9": {
+              "corner_uvs": [
+                [
+                  0.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.0,
+                  1.0
+                ],
+                [
+                  0.0,
+                  1.0
+                ]
+              ],
+              "material": 0,
+              "vertices": [
+                1,
+                4,
+                3,
+                2
+              ]
+            }
+          },
+          "next_id": 27,
+          "vertices": {
+            "1": [
+              -1.0,
+              -1.0,
+              -1.0
+            ],
+            "2": [
+              1.0,
+              -1.0,
+              -1.0
+            ],
+            "3": [
+              1.0,
+              1.0,
+              -1.0
+            ],
+            "4": [
+              -1.0,
+              1.0,
+              -1.0
+            ],
+            "5": [
+              -1.0,
+              -1.0,
+              1.0
+            ],
+            "6": [
+              1.0,
+              -1.0,
+              1.0
+            ],
+            "7": [
+              1.0,
+              1.0,
+              1.0
+            ],
+            "8": [
+              -1.0,
+              1.0,
+              1.0
+            ]
+          }
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "mirror": {
+    "selection": "faces of complete components",
+    "constraints": [
+      "1..16 instances including original",
+      "no implicit welding",
+      "entire result validated"
+    ],
+    "face_roles": [
+      "faces",
+      "copies",
+      "instance_<i>"
+    ],
+    "example": {
+      "kind": "mirror",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "normal": [
+          1,
+          0,
+          0
+        ],
+        "keep_original": true
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "linear_array": {
+    "selection": "faces of complete components",
+    "constraints": [
+      "1..16 instances including original",
+      "no implicit welding",
+      "entire result validated"
+    ],
+    "face_roles": [
+      "faces",
+      "copies",
+      "instance_<i>"
+    ],
+    "example": {
+      "kind": "linear_array",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "offset": [
+          3,
+          0,
+          0
+        ],
+        "count": 2
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "radial_array": {
+    "selection": "faces of complete components",
+    "constraints": [
+      "1..16 instances including original",
+      "no implicit welding",
+      "entire result validated"
+    ],
+    "face_roles": [
+      "faces",
+      "copies",
+      "instance_<i>"
+    ],
+    "example": {
+      "kind": "radial_array",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "axis_origin": [
+          0,
+          0,
+          0
+        ],
+        "axis_direction": [
+          0,
+          0,
+          1
+        ],
+        "step_degrees": 90,
+        "count": 4
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "subdivide": {
+    "selection": "faces of complete components",
+    "constraints": [
+      "one Catmull-Clark pass",
+      "boundary masks",
+      "crease must be exactly 0 or 1"
+    ],
+    "face_roles": [
+      "faces",
+      "quads"
+    ],
+    "example": {
+      "kind": "subdivide",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "loop_cut": {
+    "selection": "one seed edge in planar quad strip",
+    "constraints": [
+      "factor in (0,1)",
+      "strip must be unambiguous and unprotected"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces"
+    ],
+    "example": {
+      "kind": "loop_cut",
+      "parameters": {
+        "edge": 1,
+        "factor": 0.5
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "edge_slide": {
+    "selection": "edges and explicit vertex rails",
+    "constraints": [
+      "1..128 edges; factor in (0,1)",
+      "rails must resolve affected vertices without ambiguity"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces"
+    ],
+    "example": {
+      "kind": "edge_slide",
+      "parameters": {
+        "edges": [
+          1
+        ],
+        "rails": [
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "factor": 0.25
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "dissolve_edges": {
+    "selection": "disjoint coplanar face-pair edges",
+    "constraints": [
+      "compatible UV/material/shading",
+      "protected edges rejected"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces"
+    ],
+    "example": {
+      "kind": "dissolve_edges",
+      "parameters": {
+        "edges": [
+          1
+        ]
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "bevel_profile": {
+    "selection": "one convex prismatic edge",
+    "constraints": [
+      "width > 0",
+      "1..16 circular segments",
+      "no multi-edge corner joins"
+    ],
+    "face_roles": [
+      "bevel_faces",
+      "modified_faces"
+    ],
+    "example": {
+      "kind": "bevel_profile",
+      "parameters": {
+        "edges": [
+          1
+        ],
+        "width": 0.1,
+        "segments": 4
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "set_quad_diagonal": {
+    "selection": "quad faces",
+    "constraints": [
+      "zero_two/one_three for bounded nonplanar quads, null restores planar policy"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "set_quad_diagonal",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "diagonal": "zero_two"
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "set_face_shading": {
+    "selection": "faces",
+    "constraints": [
+      "flat or smooth",
+      "crease > 0 splits derived corner normals"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "set_face_shading",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "shading": "smooth"
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "bevel": {
+    "selection": "one convex prismatic edge",
+    "constraints": [
+      "positive width fitting supported convex incident faces"
+    ],
+    "face_roles": [
+      "bevel_faces",
+      "modified_faces"
+    ],
+    "example": {
+      "kind": "bevel",
+      "parameters": {
+        "edge": 1,
+        "width": 0.1
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "bevel_edges": {
+    "selection": "connected orthogonal convex trivalent edges",
+    "constraints": [
+      "positive width less than half affected edge lengths",
+      "protected metadata rejected"
+    ],
+    "face_roles": [
+      "bevel_faces",
+      "corner_faces",
+      "modified_faces"
+    ],
+    "example": {
+      "kind": "bevel_edges",
+      "parameters": {
+        "edges": [
+          1,
+          2,
+          3
+        ],
+        "width": 0.1
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "revolve": {
+    "selection": "one isolated single-boundary profile",
+    "constraints": [
+      "explicit axis in profile plane",
+      "positive angle <=360 degrees",
+      "3..64 segments",
+      "shared axis contacts and full-turn seam",
+      "axis crossing rejected",
+      "angular steps < 180 degrees"
+    ],
+    "face_roles": [
+      "faces",
+      "sides",
+      "start_cap",
+      "end_cap",
+      "surfaces.edge_<i>"
+    ],
+    "example": {
+      "kind": "revolve",
+      "parameters": {
+        "face": 1,
+        "axis_origin": [
+          0,
+          0,
+          0
+        ],
+        "axis_direction": [
+          0,
+          1,
+          0
+        ],
+        "angle_degrees": 360,
+        "segments": 16
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "extrude_profile": {
+    "selection": "one isolated planar profile with named holes",
+    "constraints": [
+      "height > 0 along normal"
+    ],
+    "face_roles": [
+      "top",
+      "cap",
+      "bottom",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "allholewalls"
+    ],
+    "example": {
+      "kind": "extrude_profile",
+      "parameters": {
+        "face": 1,
+        "height": 1
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "set_material": {
+    "selection": "faces",
+    "constraints": [
+      "u32 material identifier"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "set_material",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "material": 2
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "set_edge_attributes": {
+    "selection": "edges",
+    "constraints": [
+      "finite crease in [0,1]",
+      "seam boolean"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "set_edge_attributes",
+      "parameters": {
+        "edges": [
+          1
+        ],
+        "seam": true,
+        "crease": 1
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "set_corner_uvs": {
+    "selection": "one face",
+    "constraints": [
+      "finite UV pair for every flattened corner including holes"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "set_corner_uvs",
+      "parameters": {
+        "face": 1,
+        "uvs": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "transform": {
+    "selection": "vertices",
+    "constraints": [
+      "finite affine matrix and offset",
+      "complete resulting geometry validated"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "transform",
+      "parameters": {
+        "vertices": [
+          1,
+          2,
+          3
+        ],
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "extrude": {
+    "selection": "connected disk face region",
+    "constraints": [
+      "one boundary, no holes",
+      "explicit nonzero offset",
+      "full mesh validation"
+    ],
+    "face_roles": [
+      "top",
+      "cap",
+      "side_faces",
+      "sides"
+    ],
+    "example": {
+      "kind": "extrude",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "offset": [
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "inset": {
+    "selection": "one planar strictly convex face",
+    "constraints": [
+      "distance > 0",
+      "no edge collapse"
+    ],
+    "face_roles": [
+      "inset",
+      "cap",
+      "rim"
+    ],
+    "example": {
+      "kind": "inset",
+      "parameters": {
+        "face": 1,
+        "distance": 0.1
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "bridge": {
+    "selection": "two equally sampled disjoint boundary loops",
+    "constraints": [
+      "matching vertex counts",
+      "no existing interior edges",
+      "full surface validation"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "example": {
+      "kind": "bridge",
+      "parameters": {
+        "first": [
+          1,
+          2,
+          3
+        ],
+        "second": [
+          4,
+          5,
+          6
+        ],
+        "material": 0
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "delete_faces": {
+    "selection": "faces",
+    "constraints": [
+      "removes unreferenced vertices",
+      "remaining mesh must validate"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "delete_faces",
+      "parameters": {
+        "faces": [
+          1
+        ]
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "edge_flip": {
+    "selection": "one interior edge",
+    "constraints": [
+      "two compatible triangles",
+      "replacement diagonal valid"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "edge_flip",
+      "parameters": {
+        "edge": 1
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "face_split": {
+    "selection": "one ordinary planar face and two nonadjacent vertices",
+    "constraints": [
+      "valid interior diagonal",
+      "metadata and UVs inherited"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "example": {
+      "kind": "face_split",
+      "parameters": {
+        "face": 1,
+        "a": 2,
+        "b": 4
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "edge_collapse": {
+    "selection": "one edge",
+    "constraints": [
+      "midpoint collapse",
+      "accepted only if full result validation succeeds"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "edge_collapse",
+      "parameters": {
+        "edge": 1
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  }
+}

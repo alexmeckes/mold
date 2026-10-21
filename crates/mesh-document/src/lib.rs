@@ -12,6 +12,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 pub mod program;
+pub mod schema;
 const SCHEMA: u32 = 1;
 const OPERATION_VERSION: u32 = 1;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
@@ -73,7 +74,9 @@ pub enum ExecutionFailure {
     #[error(transparent)]
     Model(#[from] mesh_model::ModelError),
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(
     tag = "kind",
     content = "id",
@@ -85,7 +88,7 @@ pub enum EntityRef {
     Edge(EdgeId),
     Face(FaceId),
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Selection {
     pub entities: Vec<EntityRef>,
@@ -97,7 +100,7 @@ impl Selection {
         }
     }
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
     DefineProgram {
@@ -139,16 +142,26 @@ pub enum Command {
         role: String,
     },
 }
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum EntityKind {
     Vertex,
     Edge,
     Face,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    InsetRegion {
+        distance: f32,
+    },
+    ExtrudeRegion {
+        distance: f32,
+    },
+    FilletNetwork {
+        radius: f32,
+        segments: u32,
+    },
     ProfileOffset {
         distance: f32,
     },
@@ -247,7 +260,7 @@ pub enum SelectionOperation {
     EdgeFlip {},
     EdgeCollapse {},
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RevisionRef {
     pub document_id: String,
@@ -262,7 +275,7 @@ impl From<Operation> for Command {
         }
     }
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Content {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -271,7 +284,7 @@ pub struct Content {
     pub selections: BTreeMap<String, Selection>,
     pub outputs: BTreeMap<String, Selection>,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Provenance {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -284,7 +297,7 @@ pub struct Provenance {
     pub output_roles: BTreeMap<String, Selection>,
     pub face_ancestry: BTreeMap<FaceId, Vec<FaceId>>,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CommitReceipt {
     pub request_id: String,
@@ -294,7 +307,7 @@ pub struct CommitReceipt {
     pub outputs: BTreeMap<String, Selection>,
     pub provenance: Vec<Provenance>,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Entry {
     before: Content,
@@ -303,13 +316,13 @@ struct Entry {
     receipt: CommitReceipt,
     operation_version: u32,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Request {
     commands: Vec<Command>,
     receipt: CommitReceipt,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Checkpoint {
     document_id: String,
@@ -322,7 +335,7 @@ struct Checkpoint {
     cursor: usize,
     requests: BTreeMap<String, Request>,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct FileEnvelope {
     schema: u32,
@@ -421,10 +434,37 @@ fn pre_modeling_capabilities() -> Vec<String> {
     c.push("composable_solids_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_mechanical_capabilities() -> Vec<String> {
     let mut c = pre_modeling_capabilities();
     c.push("modeling_primitives_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_mechanical_capabilities();
+    c.push("mechanical_modeling_v1".into());
+    c
+}
+fn uses_mechanical<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(m) => {
+                m.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "inset_region" | "extrude_region" | "fillet_network" | "mechanical_feature"
+                    )
+                }) || m.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed mechanical data serializes"))
+}
+fn content_uses_mechanical(c: &Content) -> bool {
+    c.program
+        .as_ref()
+        .is_some_and(|p| uses_mechanical(&p.definition))
 }
 fn uses_modeling<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -1045,7 +1085,12 @@ impl Document {
                 let old = refs(&candidate.mesh);
                 let new = refs(&output);
                 let mut roles = BTreeMap::new();
-                if matches!(operation, Operation::BooleanSolid { .. }) {
+                if matches!(
+                    operation,
+                    Operation::BooleanSolid { .. }
+                        | Operation::MechanicalFeature { .. }
+                        | Operation::InsetRegion { .. }
+                ) {
                     let edges = candidate
                         .outputs
                         .values()
@@ -1093,7 +1138,13 @@ impl Document {
                                     .copied()
                                     .map(EntityRef::Edge)
                                     .collect(),
-                                EntityRef::Vertex(_) => vec![],
+                                EntityRef::Vertex(id) => {
+                                    if output.vertices.contains_key(id) {
+                                        vec![EntityRef::Vertex(*id)]
+                                    } else {
+                                        vec![]
+                                    }
+                                }
                             })
                             .collect();
                     }
@@ -1587,6 +1638,24 @@ impl Document {
                     "new modeling data requires modeling_primitives_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_mechanical_capabilities();
+        }
+        if state.capabilities == pre_mechanical_capabilities() {
+            if content_uses_mechanical(&state.content)
+                || state.history.iter().any(|e| {
+                    content_uses_mechanical(&e.before)
+                        || content_uses_mechanical(&e.after)
+                        || e.commands.iter().any(uses_mechanical)
+                })
+                || state
+                    .requests
+                    .values()
+                    .any(|r| r.commands.iter().any(uses_mechanical))
+            {
+                return Err(DocumentError::Invalid(
+                    "mechanical data requires mechanical_modeling_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -1961,6 +2030,19 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 twist_degrees: *twist_degrees,
             }
         }
+        SelectionOperation::InsetRegion { distance } => Operation::InsetRegion {
+            faces: faces()?,
+            distance: *distance,
+        },
+        SelectionOperation::ExtrudeRegion { distance } => Operation::ExtrudeRegion {
+            faces: faces()?,
+            distance: *distance,
+        },
+        SelectionOperation::FilletNetwork { radius, segments } => Operation::FilletNetwork {
+            edges: edges()?,
+            radius: *radius,
+            segments: *segments,
+        },
         SelectionOperation::ChamferNetwork { width } => Operation::ChamferNetwork {
             edges: edges()?,
             width: *width,
@@ -2299,6 +2381,68 @@ mod persistence_tests {
         let mut state = checkpoint();
         state.capabilities.push("unknown".into());
         assert!(Document::from_json(&with_valid_checksum(state)).is_err());
+    }
+    #[test]
+    fn mechanical_capability_guards_active_and_abandoned_requests() {
+        let mut old = checkpoint();
+        old.capabilities = pre_mechanical_capabilities();
+        assert!(Document::from_json(&with_valid_checksum(old)).is_ok());
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply(
+            "box",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        d.apply(
+            "fillet",
+            vec![Operation::FilletNetwork {
+                edges: d.mesh().edges.keys().copied().collect(),
+                radius: 0.25,
+                segments: 2,
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        let mut state: Checkpoint =
+            serde_json::from_slice(&serde_json::to_vec(&d.state).unwrap()).unwrap();
+        state.capabilities = pre_mechanical_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("mechanical_modeling_v1")
+        );
+        d.undo().unwrap();
+        d.apply(
+            "branch",
+            vec![Operation::SetMaterial {
+                faces: d.mesh().faces.keys().copied().collect(),
+                material: 9,
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        let mut state: Checkpoint =
+            serde_json::from_slice(&serde_json::to_vec(&d.state).unwrap()).unwrap();
+        state.capabilities = pre_mechanical_capabilities();
+        assert!(
+            !state
+                .history
+                .iter()
+                .flat_map(|e| &e.commands)
+                .any(uses_mechanical)
+        );
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("mechanical_modeling_v1")
+        );
     }
     #[test]
     fn equal_revision_foreign_prepared_owner_is_rejected() {

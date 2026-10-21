@@ -64,14 +64,16 @@ on invalid patches.
 
 Steps have unique names of at most 64 ASCII letters, digits or underscores. Actions
 include the primitive constructors, `profile`, `loft`, legacy `boolean`, `body`,
-`boolean_body`, and `edit`.
+`boolean_body`, `mechanical_feature`, and `edit`.
 Parameterized edits include profile offsets/hollow extrusion, open/closed sweep,
-bend/taper/twist, connected chamfers, extrusion/revolve, inset and bevels, transforms,
+bend/taper/twist, connected chamfers/orthogonal fillets, region inset/extrusion with
+holes, extrusion/revolve, inset and bevels, transforms,
 loop cuts/slides, mirror/arrays, subdivision and attribute changes. Material IDs,
 segment/instance counts, UV arrays, seam flags and query descriptions are literals.
 The `Action` and `Edit` enums in `mesh-document/src/program.rs` are the exact vocabulary;
 not every low-level operation has a program wrapper. See the [feature guides](README.md)
-for additional input and output-role schemas.
+for additional contracts, or send `{"command":"schema"}` for generated input schemas
+and the operation catalogue. Mechanical features parameterize dimensions and origin.
 
 A Boolean action takes a primitive-constructor operand, affine matrix/offset and
 material. It prepares that operand on the CPU; the selected executor constructs the

@@ -1,0 +1,292 @@
+//! Complete orthogonal convex edge networks with shared cylindrical/spherical samples.
+use super::*;
+fn normal(m: &PolyMesh, f: &PolyFace) -> Result<[f64; 3], ModelError> {
+    let t = face_triangles(m, f)?[0];
+    let p = t.map(|i| m.vertices[&f.vertices[i]]);
+    let n = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+    Ok(n.map(|v| v / dot(n, n).sqrt()))
+}
+#[derive(Clone)]
+struct Corner {
+    faces: Vec<FaceId>,
+    normals: Vec<[f64; 3]>,
+    center: [f64; 3],
+}
+fn position(c: &Corner, w: [u32; 3], radius: f32) -> [f64; 3] {
+    let n = std::array::from_fn(|k| {
+        (0..3)
+            .map(|i| f64::from(w[i]) * c.normals[i][k])
+            .sum::<f64>()
+    });
+    let len = dot(n, n).sqrt();
+    std::array::from_fn(|k| c.center[k] + f64::from(radius) * n[k] / len)
+}
+#[allow(clippy::too_many_arguments)]
+fn point(
+    v: VertexId,
+    w: [u32; 3],
+    c: &Corner,
+    radius: f32,
+    out: &mut PolyMesh,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    cache: &mut BTreeMap<(VertexId, [u32; 3]), VertexId>,
+) -> Result<VertexId, ModelError> {
+    if let Some(&id) = cache.get(&(v, w)) {
+        return Ok(id);
+    }
+    let p = position(c, w, radius);
+    let q = p.map(|x| x as f32);
+    if p.iter().zip(q).any(|(a, b)| {
+        !b.is_finite()
+            || a.abs() > f64::from(radius) * 1e8
+            || (a - f64::from(b)).abs() > f64::from(radius) * 2e-6
+    }) {
+        return Err(unsupported(
+            "fillet exceeds radius-relative f32 precision bound",
+        ));
+    }
+    let id = add_vertex(out, q)?;
+    recipes.insert(
+        id,
+        PositionRecipe {
+            vertex: id,
+            terms: vec![],
+            matrix: IDENTITY,
+            offset: q,
+        },
+    );
+    cache.insert((v, w), id);
+    Ok(id)
+}
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    edges: &[EdgeId],
+    radius: f32,
+    segments: u32,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<BTreeMap<String, Vec<FaceId>>, ModelError> {
+    if !(1..=8).contains(&segments) {
+        return Err(unsupported(
+            "connected fillet requires 1..8 samples per quarter arc",
+        ));
+    }
+    let selected = edges.iter().copied().collect::<BTreeSet<_>>();
+    if !radius.is_finite()
+        || radius <= 0.
+        || selected.is_empty()
+        || selected.len() != edges.len()
+        || selected.len() > 256
+    {
+        return Err(unsupported(
+            "fillet requires positive finite radius and 1..256 unique connected edges",
+        ));
+    }
+    let vertices = edges
+        .iter()
+        .map(|id| {
+            source
+                .edges
+                .get(id)
+                .ok_or_else(|| invalid("missing fillet edge"))
+        })
+        .collect::<Result<Vec<_>, _>>()?
+        .iter()
+        .flat_map(|e| e.vertices)
+        .collect::<BTreeSet<_>>();
+    let mut corners = BTreeMap::new();
+    for &v in &vertices {
+        let incident = source
+            .edges
+            .iter()
+            .filter(|(_, e)| e.vertices.contains(&v))
+            .map(|(&id, _)| id)
+            .collect::<BTreeSet<_>>();
+        if incident.len() != 3 || !incident.is_subset(&selected) {
+            return Err(unsupported(
+                "fillet requires a complete trivalent edge network; partial junctions are unsupported",
+            ));
+        }
+        let faces = source
+            .faces
+            .iter()
+            .filter(|(_, f)| f.vertices.contains(&v))
+            .map(|(&id, _)| id)
+            .collect::<Vec<_>>();
+        if faces.len() != 3
+            || faces.iter().any(|id| {
+                let f = &source.faces[id];
+                !f.hole_starts.is_empty() || f.quad_diagonal.is_some()
+            })
+        {
+            return Err(unsupported(
+                "fillet requires three ordinary unholed incident faces",
+            ));
+        }
+        let normals = faces
+            .iter()
+            .map(|id| normal(source, &source.faces[id]))
+            .collect::<Result<Vec<_>, _>>()?;
+        if (0..3).any(|i| (i + 1..3).any(|j| dot(normals[i], normals[j]).abs() > 1e-7)) {
+            return Err(unsupported(
+                "connected fillet requires orthogonal supporting planes",
+            ));
+        }
+        let center = std::array::from_fn(|k| {
+            f64::from(source.vertices[&v][k])
+                - f64::from(radius) * normals.iter().map(|n| n[k]).sum::<f64>()
+        });
+        corners.insert(
+            v,
+            Corner {
+                faces,
+                normals,
+                center,
+            },
+        );
+    }
+    // Reuse the checked simultaneous trim topology and its UV interpolation.
+    let trim = bevel::apply_edges(source, out, edges, radius, recipes, provenance)?;
+    for id in trim.bevel_faces.iter().chain(&trim.corner_faces) {
+        out.faces.remove(id);
+        provenance.remove(id);
+    }
+    let mut cache = BTreeMap::new();
+    for &fid in &trim.modified_faces {
+        let sf = &source.faces[&fid];
+        let ids = out.faces[&fid].vertices.clone();
+        if ids.len() != sf.vertices.len() {
+            return Err(unsupported("fillet trim changed face correspondence"));
+        }
+        for (&v, &id) in sf.vertices.iter().zip(&ids) {
+            let c = &corners[&v];
+            let mut w = [0; 3];
+            w[c.faces.iter().position(|f| *f == fid).unwrap()] = segments;
+            let p = position(c, w, radius);
+            let q = p.map(|x| x as f32);
+            if p.iter().zip(q).any(|(a, b)| {
+                !b.is_finite()
+                    || a.abs() > f64::from(radius) * 1e8
+                    || (a - f64::from(b)).abs() > f64::from(radius) * 2e-6
+            }) {
+                return Err(unsupported(
+                    "fillet tangent conversion exceeds radius-relative f32 precision bound",
+                ));
+            }
+            recipes.insert(
+                id,
+                PositionRecipe {
+                    vertex: id,
+                    terms: vec![],
+                    matrix: IDENTITY,
+                    offset: q,
+                },
+            );
+            cache.insert((v, w), id);
+        }
+    }
+    let mut strips = vec![];
+    for id in edges {
+        let e = &source.edges[id];
+        let faces = source
+            .faces
+            .iter()
+            .filter(|(_, f)| {
+                f.boundary_corner_pairs()
+                    .unwrap()
+                    .iter()
+                    .any(|&(i, j)| key([f.vertices[i], f.vertices[j]]) == key(e.vertices))
+            })
+            .map(|(&id, _)| id)
+            .collect::<Vec<_>>();
+        let first = &source.faces[&faces[0]];
+        let (i, j) = first
+            .boundary_corner_pairs()?
+            .into_iter()
+            .find(|&(i, j)| key([first.vertices[i], first.vertices[j]]) == key(e.vertices))
+            .unwrap();
+        let (a, b) = (first.vertices[i], first.vertices[j]);
+        let mut arcs = vec![];
+        for v in [a, b] {
+            let c = &corners[&v];
+            let mut arc = vec![];
+            for k in 0..=segments {
+                let mut w = [0; 3];
+                w[c.faces.iter().position(|f| *f == faces[0]).unwrap()] = segments - k;
+                w[c.faces.iter().position(|f| *f == faces[1]).unwrap()] = k;
+                arc.push(point(v, w, c, radius, out, recipes, &mut cache)?);
+            }
+            arcs.push(arc);
+        }
+        for k in 0..segments as usize {
+            let id = add_face(
+                out,
+                vec![arcs[0][k], arcs[0][k + 1], arcs[1][k + 1], arcs[1][k]],
+                vec![
+                    [k as f32 / segments as f32, 0.],
+                    [(k + 1) as f32 / segments as f32, 0.],
+                    [(k + 1) as f32 / segments as f32, 1.],
+                    [k as f32 / segments as f32, 1.],
+                ],
+                first.material,
+            )?;
+            out.faces.get_mut(&id).unwrap().shading = first.shading;
+            provenance.insert(id, faces.clone());
+            strips.push(id);
+        }
+    }
+    let mut patches = vec![];
+    for (&v, c) in &corners {
+        for i in 0..=segments {
+            for j in 0..=segments - i {
+                let w = [i, j, segments - i - j];
+                point(v, w, c, radius, out, recipes, &mut cache)?;
+            }
+        }
+        for i in 0..segments {
+            for j in 0..segments - i {
+                let mut triangles = vec![[
+                    [i, j, segments - i - j],
+                    [i + 1, j, segments - i - j - 1],
+                    [i, j + 1, segments - i - j - 1],
+                ]];
+                if i + j + 1 < segments {
+                    triangles.push([
+                        [i + 1, j, segments - i - j - 1],
+                        [i + 1, j + 1, segments - i - j - 2],
+                        [i, j + 1, segments - i - j - 1],
+                    ]);
+                }
+                for weights in triangles {
+                    let mut ids = weights.map(|w| cache[&(v, w)]);
+                    let p = weights.map(|w| position(c, w, radius));
+                    let n = cross(
+                        std::array::from_fn(|k| p[1][k] - p[0][k]),
+                        std::array::from_fn(|k| p[2][k] - p[0][k]),
+                    );
+                    if dot(n, std::array::from_fn(|k| p[0][k] - c.center[k])) < 0. {
+                        ids.swap(1, 2);
+                    }
+                    let uv = ids
+                        .iter()
+                        .map(|id| {
+                            let p = recipes[id].offset;
+                            [p[0], p[1]]
+                        })
+                        .collect();
+                    let id = add_face(out, ids.to_vec(), uv, source.faces[&c.faces[0]].material)?;
+                    provenance.insert(id, c.faces.clone());
+                    patches.push(id);
+                }
+            }
+        }
+    }
+    prune(out);
+    Ok(BTreeMap::from([
+        ("fillet_faces".into(), strips),
+        ("corner_faces".into(), patches),
+        ("modified_faces".into(), trim.modified_faces),
+    ]))
+}

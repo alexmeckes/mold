@@ -8,14 +8,16 @@ pub const MAX_ITEMS: usize = 100_000;
 pub const MAX_RECORDS: usize = 200_000;
 pub const MAX_METADATA_DIAGNOSTICS: usize = 1024;
 pub const MAX_MATERIALS: usize = 4096;
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum RepairPolicy {
     #[default]
     Reject,
     WeldExact,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields, default)]
 pub struct ImportOptions {
     pub units_scale: f64,
@@ -35,14 +37,14 @@ impl Default for ImportOptions {
         }
     }
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SourceEntity {
     pub kind: String,
     pub index: usize,
     pub persistent_id: Option<u64>,
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ImportDiagnostic {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -52,7 +54,9 @@ pub struct ImportDiagnostic {
     pub message: String,
     pub entity: Option<SourceEntity>,
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, Serialize, Deserialize, thiserror::Error, schemars::JsonSchema,
+)]
 #[error("OBJ {condition} at line {line:?}: {message}")]
 #[serde(deny_unknown_fields)]
 pub struct ImportError {
@@ -61,7 +65,7 @@ pub struct ImportError {
     pub message: String,
     pub entity: Option<SourceEntity>,
 }
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ImportResult {
     pub mesh: PolyMesh,

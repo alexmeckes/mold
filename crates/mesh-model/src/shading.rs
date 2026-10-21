@@ -1,7 +1,9 @@
 //! Derived area-weighted split corner normals. Flat triangles remain faceted;
 //! Smooth triangles join only through smooth faces and zero-crease edges.
 use super::*;
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum FaceShading {
     #[default]

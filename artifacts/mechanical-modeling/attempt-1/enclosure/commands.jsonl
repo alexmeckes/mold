@@ -1,0 +1,12 @@
+{"command":"capabilities"}
+{"command":"schema"}
+{"command":"apply","request_id":"define","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"width":{"value":10,"min":9,"max":12},"bore_radius":{"value":0.25,"min":0.125,"max":0.75}},"steps":[{"name":"cavity_tool","action":{"kind":"body","steps":[{"name":"shape","action":{"kind":"box","size":[{"parameter":"width","scale":1,"offset":-1},5,3]}}]}},{"name":"blank","action":{"kind":"box","size":[{"parameter":"width","scale":1,"offset":0},6,3]}},{"name":"place","action":{"kind":"edit","target":{"source":{"kind":"output","step":"blank","role":"vertices.created"},"entity_kind":"vertex","min_count":8,"max_count":8},"operation":{"kind":"transform","matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,1.5]}}},{"name":"round","action":{"kind":"edit","target":{"source":{"kind":"face_edges","query":{"kind":"material","material":0}},"entity_kind":"edge","min_count":12,"max_count":12},"operation":{"kind":"fillet_network","radius":0.25,"segments":2}}},{"name":"cavity","action":{"kind":"boolean_body","mode":"difference","body":"cavity_tool","matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,2],"material":2}},{"name":"left_boss","action":{"kind":"mechanical_feature","feature":{"kind":"hollow_boss","outer_radius":0.5,"bore_radius":{"parameter":"bore_radius","scale":1,"offset":0},"height":2.5,"floor":0.375,"segments":8},"origin":[-3,0,0.375],"axis":"positive_z","material":3}},{"name":"right_boss","action":{"kind":"mechanical_feature","feature":{"kind":"hollow_boss","outer_radius":0.5,"bore_radius":{"parameter":"bore_radius","scale":1,"offset":0},"height":2.5,"floor":0.375,"segments":8},"origin":[3,0,0.375],"axis":"positive_z","material":3}}]}}]}
+{"command":"inspect"}
+{"command":"intersections"}
+{"command":"ray_cast","origin":[6.0,0,10],"direction":[0,0,-1]}
+{"command":"ray_cast","origin":[0,0,10],"direction":[0,0,-1]}
+{"command":"ray_cast","origin":[-3,0,10],"direction":[0,0,-1]}
+{"command":"ray_cast","origin":[-2.625,0,10],"direction":[0,0,-1]}
+{"command":"ray_cast","origin":[3,0,10],"direction":[0,0,-1]}
+{"command":"ray_cast","origin":[3.375,0,10],"direction":[0,0,-1]}
+{"command":"resolve","name":"left_boss.bore.wall"}

@@ -17,17 +17,18 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | --- | --- | --- |
 | Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule | Explicit polygonal sampling |
 | Profiles and surfaces | Rounded/slot/polygon profiles, named holes, offsets, hollow extrusion, revolve, open/closed sweep, loft | Convex offsets; explicit path sampling; matched loft boundaries |
-| Local modeling | Extrude, inset, bridge, split, flip, collapse, delete, connected oblique chamfers, bend/taper/twist | Operation-specific topology and geometric preconditions |
+| Local modeling | Holed/concave coplanar region inset/extrusion, bridge, split, flip, collapse, delete, connected chamfers/orthogonal rounded fillets, bend/taper/twist | Operation-specific topology and geometric preconditions |
 | Quads and shading | Loop/ring queries, cuts, slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
 | Repetition | Mirror, linear and radial arrays | Complete components, no implicit welding, at most 16 array instances |
-| Solid operations | Repeated union, difference, intersection; named edited-body operands | Valid closed concave sources, convex operands; bounded f32 conversion |
+| Solid operations | Repeated CSG with exact fragment reconstruction; named bodies; counterbores, countersinks, hollow bosses | Valid closed concave sources, convex operands; bounded f32 conversion |
 | Subdivision | Catmull–Clark refinement, support-loop workflows, hard creases | One pass per operation; binary creases; no limit-surface evaluation |
 | Documents | Parameters, named outputs, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
-| Inspection | JSONL commands, queries, ray/nearest hits, OBJ import/export, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
+| Inspection | JSONL commands and generated schemas, queries, ray/nearest hits, OBJ import/export, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
 
-The newest [modeling primitives](docs/modeling-primitives.md) add hollow bodies,
-closed gaskets, connected chamfers and sampled deformations. A faceted enclosure
-combines controlled wall/floor thickness, two bosses and slotted mounting tabs.
+The newest [mechanical modeling tools](docs/mechanical-modeling.md) add region edits,
+reusable screw features and connected rounded corners. The editable enclosure and
+matching lid combine hollow bosses, counterbores and an alignment lip. Input schemas,
+selection contracts, limits and output roles are discoverable through the API.
 
 See the [documentation index](docs/README.md) for exact contracts and examples.
 “AI-first” describes the explicit command and recovery interface; this project does
@@ -59,6 +60,7 @@ cargo run --release -p mesh-cli -- run < docs/examples/modeling.jsonl
 ```
 
 To inspect available operations, send `{"command":"capabilities"}` to `mesh-cli run`.
+Send `{"command":"schema"}` for generated input schemas and semantic contracts.
 For explicit CPU diagnostic execution, append `--reference` to `run` or `demo`.
 The [protocol guide](docs/modeling-foundation.md) explains revisions, selections,
 preview/commit and failure handling; [programs](docs/parameterized-modeling.md)
@@ -76,13 +78,16 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
-The latest October 21, 2026 checkpoint recorded **286 passed, 0 failed, 1 ignored**
+The latest October 21, 2026 checkpoint recorded **302 passed, 0 failed, 1 ignored**
 (the pre-existing manual Metal diagnostic). Strict Clippy, formatting and the release
-build passed. Five recorded GPU API workflows completed 98 requests with three
-intentional rejections and no unexpected failures. Enclosure isometric/top views and
-the hollow cup, gasket, chamfer and deformed column were visually reviewed.
-[Verification report](artifacts/modeling-primitives/verification.md) ·
-[Test log](artifacts/modeling-primitives/validation/workspace-final.log).
+build passed. The enclosure/lid GPU API recording completed 111 requests with two
+intentional rejections and no unexpected failures. Generated schemas and 189 recorded
+requests/examples passed independent schema validation. Final shaded/wireframe exports
+and counterbores were visually reviewed.
+[Verification report](artifacts/mechanical-modeling/verification.md) ·
+[Test log](artifacts/mechanical-modeling/validation/workspace-final.log).
+The [previous 286-test checkpoint](artifacts/modeling-primitives/verification.md)
+retains hollow-body, gasket, chamfer and deformation workflow evidence.
 The [previous 270-test checkpoint](artifacts/composable-bracket/verification.md)
 retains the composable-solid bracket workflow evidence.
 The [earlier 259-test checkpoint](artifacts/solid-modeling-verification/report.json)

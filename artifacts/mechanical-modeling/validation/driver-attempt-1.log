@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/mechanical-modeling/driver.py", line 47, in <module>
+    initial=verify(10)
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/mechanical-modeling/driver.py", line 40, in verify
+    for role in roles:assert send({'command':'resolve','name':role})['references'],role
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/mechanical-modeling/driver.py", line 20, in send
+    assert r['ok'],r
+AssertionError: {'diagnostic': {'code': 'document_error', 'condition': 'invalid document: selection is empty after topology changes'}, 'error': 'invalid document: selection is empty after topology changes', 'ok': False, 'revision': 1}

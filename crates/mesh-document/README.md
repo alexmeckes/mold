@@ -31,3 +31,10 @@ exact edge-descendant names. See [composable solids](../../docs/composable-solid
 The `modeling_primitives_v1` capability gates rounded/slot/regular-polygon profiles,
 convex offsets, hollow extrusion, closed sweeps, connected chamfers and deformation
 in programs, history and request records. See [contracts and examples](../../docs/modeling-primitives.md).
+
+[Mechanical modeling](../../docs/mechanical-modeling.md) adds connected coplanar region
+edits with holes, explicit axial mechanical features and complete orthogonal rounded
+fillets. Exact Boolean reconstruction retains valid original fragments and preserves protected metadata.
+Public types derive input schemas; `mesh_document::schema::bundle()` exposes the schemas
+and semantic catalogue. New operations are gated by `mechanical_modeling_v1` in native
+program/history/request data. Final publication still uses the configured executor.
