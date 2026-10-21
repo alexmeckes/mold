@@ -1,0 +1,500 @@
+{
+  "ok": true,
+  "execution": "actual GPU-default JSONL CLI only; no direct mesh APIs",
+  "requests": 51,
+  "intentional_rejections": 2,
+  "unexpected_failures": [],
+  "completed_step_count": 11,
+  "completed_steps": [
+    "actual_gpu_backend",
+    "initial_enclosure",
+    "width_depth_wall_regenerated",
+    "old_generated_reference_stale",
+    "impossible_wall_atomic_rejection",
+    "recovered_wall",
+    "native_program_history_reopened",
+    "edit_after_reopen",
+    "preview_committed_regeneration",
+    "enclosure_exports",
+    "additional_plane_regeneration"
+  ],
+  "final_revision": 7,
+  "evidence": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "initial_enclosure": {
+      "parameters": {
+        "width": 4,
+        "wall": 0.25,
+        "depth": 1.25,
+        "bevel": 0.1
+      },
+      "analytic_volume": 12.993833333333333,
+      "observed_volume": 12.993833381176007,
+      "bounds": {
+        "max": [
+          2.0,
+          1.5,
+          1.0
+        ],
+        "min": [
+          -2.0,
+          -1.5,
+          -1.0
+        ]
+      },
+      "vertices": 20,
+      "edges": 36,
+      "faces": 18,
+      "floor_reference": {
+        "document_id": "59a7d988a1c3ac2568e6b85653b26987",
+        "entity": {
+          "id": 10,
+          "kind": "face"
+        },
+        "revision": 1
+      },
+      "bevel_face_ids": [
+        67,
+        68,
+        69,
+        70
+      ],
+      "ray": {
+        "approximate": true,
+        "boundary_fallback": false,
+        "distance": 3.25,
+        "face": 10,
+        "point": [
+          0.0,
+          0.0,
+          -0.25
+        ],
+        "triangle": 2
+      },
+      "nearest": {
+        "approximate": true,
+        "boundary_fallback": false,
+        "distance": 0.25,
+        "face": 10,
+        "point": [
+          0.0,
+          0.0,
+          -0.25
+        ],
+        "triangle": 2
+      }
+    },
+    "width_depth_wall_regenerated": {
+      "parameters": {
+        "width": 5,
+        "wall": 0.35,
+        "depth": 1.4,
+        "bevel": 0.1
+      },
+      "analytic_volume": 16.07533333333334,
+      "observed_volume": 16.075333170652403,
+      "bounds": {
+        "max": [
+          2.5,
+          1.5,
+          1.0
+        ],
+        "min": [
+          -2.5,
+          -1.5,
+          -1.0
+        ]
+      },
+      "vertices": 20,
+      "edges": 36,
+      "faces": 18,
+      "floor_reference": {
+        "document_id": "59a7d988a1c3ac2568e6b85653b26987",
+        "entity": {
+          "id": 96,
+          "kind": "face"
+        },
+        "revision": 2
+      },
+      "bevel_face_ids": [
+        153,
+        154,
+        155,
+        156
+      ],
+      "ray": {
+        "approximate": true,
+        "boundary_fallback": false,
+        "distance": 3.3999999761581416,
+        "face": 96,
+        "point": [
+          0.0,
+          0.0,
+          -0.39999997615814165
+        ],
+        "triangle": 3
+      },
+      "nearest": {
+        "approximate": true,
+        "boundary_fallback": false,
+        "distance": 0.3999999761581421,
+        "face": 96,
+        "point": [
+          0.0,
+          0.0,
+          -0.3999999761581421
+        ],
+        "triangle": 2
+      }
+    },
+    "stale_reference_rejection": {
+      "diagnostic": {
+        "code": "stale_revision",
+        "condition": "document ownership or revision changed",
+        "remedy": "inspect the current document and resolve selections again"
+      },
+      "error": "stale transaction or transaction belongs to another document",
+      "ok": false,
+      "revision": 2
+    },
+    "impossible_wall_rejection": {
+      "diagnostic": {
+        "candidate_count": 0,
+        "candidates": [],
+        "cause": {
+          "code": "invalid_geometry",
+          "condition": "inset exceeds polygon interior",
+          "operation": {
+            "kind": "inset",
+            "parameters": {
+              "distance": 3.0,
+              "face": 182
+            }
+          },
+          "operation_index": 0
+        },
+        "code": "program_failed",
+        "condition": "step_execution_failed",
+        "entity_scope": "unpublished_candidate",
+        "remedy": "revise parameters or the named step; the published document is unchanged",
+        "step": "opening"
+      },
+      "error": "construction program Some(\"opening\"): step_execution_failed",
+      "ok": false,
+      "revision": 2
+    },
+    "recovered_wall": {
+      "parameters": {
+        "width": 5,
+        "wall": 0.3,
+        "depth": 1.4,
+        "bevel": 0.1
+      },
+      "analytic_volume": 15.137333333333334,
+      "observed_volume": 15.137332605838766,
+      "bounds": {
+        "max": [
+          2.5,
+          1.5,
+          1.0
+        ],
+        "min": [
+          -2.5,
+          -1.5,
+          -1.0
+        ]
+      },
+      "vertices": 20,
+      "edges": 36,
+      "faces": 18,
+      "floor_reference": {
+        "document_id": "59a7d988a1c3ac2568e6b85653b26987",
+        "entity": {
+          "id": 208,
+          "kind": "face"
+        },
+        "revision": 3
+      },
+      "bevel_face_ids": [
+        265,
+        266,
+        267,
+        268
+      ],
+      "ray": {
+        "approximate": true,
+        "boundary_fallback": false,
+        "distance": 3.3999999761581425,
+        "face": 208,
+        "point": [
+          0.0,
+          0.0,
+          -0.39999997615814253
+        ],
+        "triangle": 2
+      },
+      "nearest": {
+        "approximate": true,
+        "boundary_fallback": false,
+        "distance": 0.3999999761581421,
+        "face": 208,
+        "point": [
+          0.0,
+          0.0,
+          -0.3999999761581421
+        ],
+        "triangle": 2
+      }
+    },
+    "edit_after_reopen": {
+      "parameters": {
+        "width": 4.5,
+        "wall": 0.3,
+        "depth": 1.4,
+        "bevel": 0.1
+      },
+      "analytic_volume": 13.822333333333335,
+      "observed_volume": 13.822332714716595,
+      "bounds": {
+        "max": [
+          2.25,
+          1.5,
+          1.0
+        ],
+        "min": [
+          -2.25,
+          -1.5,
+          -1.0
+        ]
+      },
+      "vertices": 20,
+      "edges": 36,
+      "faces": 18,
+      "floor_reference": {
+        "document_id": "59a7d988a1c3ac2568e6b85653b26987",
+        "entity": {
+          "id": 294,
+          "kind": "face"
+        },
+        "revision": 4
+      },
+      "bevel_face_ids": [
+        351,
+        352,
+        353,
+        354
+      ],
+      "ray": {
+        "approximate": true,
+        "boundary_fallback": false,
+        "distance": 3.399999976158142,
+        "face": 294,
+        "point": [
+          0.0,
+          0.0,
+          -0.3999999761581421
+        ],
+        "triangle": 2
+      },
+      "nearest": {
+        "approximate": true,
+        "boundary_fallback": false,
+        "distance": 0.3999999761581421,
+        "face": 294,
+        "point": [
+          0.0,
+          0.0,
+          -0.3999999761581421
+        ],
+        "triangle": 2
+      }
+    },
+    "preview_committed_regeneration": {
+      "parameters": {
+        "width": 4.5,
+        "wall": 0.3,
+        "depth": 1.3,
+        "bevel": 0.1
+      },
+      "analytic_volume": 14.758333333333335,
+      "observed_volume": 14.75833299795788,
+      "bounds": {
+        "max": [
+          2.25,
+          1.5,
+          1.0
+        ],
+        "min": [
+          -2.25,
+          -1.5,
+          -1.0
+        ]
+      },
+      "vertices": 20,
+      "edges": 36,
+      "faces": 18,
+      "floor_reference": {
+        "document_id": "59a7d988a1c3ac2568e6b85653b26987",
+        "entity": {
+          "id": 380,
+          "kind": "face"
+        },
+        "revision": 5
+      },
+      "bevel_face_ids": [
+        437,
+        438,
+        439,
+        440
+      ],
+      "ray": {
+        "approximate": true,
+        "boundary_fallback": false,
+        "distance": 3.299999952316284,
+        "face": 380,
+        "point": [
+          0.0,
+          0.0,
+          -0.2999999523162842
+        ],
+        "triangle": 2
+      },
+      "nearest": {
+        "approximate": true,
+        "boundary_fallback": false,
+        "distance": 0.2999999523162842,
+        "face": 380,
+        "point": [
+          0.0,
+          0.0,
+          -0.2999999523162842
+        ],
+        "triangle": 2
+      }
+    },
+    "additional_plane": {
+      "boundary_edges": 4,
+      "boundary_loops": [
+        [
+          466,
+          467,
+          468,
+          469
+        ]
+      ],
+      "bounds": {
+        "max": [
+          2.0,
+          1.0,
+          0.0
+        ],
+        "min": [
+          -2.0,
+          -1.0,
+          0.0
+        ]
+      },
+      "components": 1,
+      "edge_details": {
+        "471": {
+          "crease": 0.0,
+          "seam": false,
+          "vertices": [
+            466,
+            467
+          ]
+        },
+        "472": {
+          "crease": 0.0,
+          "seam": false,
+          "vertices": [
+            466,
+            469
+          ]
+        },
+        "473": {
+          "crease": 0.0,
+          "seam": false,
+          "vertices": [
+            467,
+            468
+          ]
+        },
+        "474": {
+          "crease": 0.0,
+          "seam": false,
+          "vertices": [
+            468,
+            469
+          ]
+        }
+      },
+      "edges": 4,
+      "euler_characteristic": 1,
+      "face_details": [
+        {
+          "corner_uvs": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              1.0,
+              0.0
+            ],
+            [
+              1.0,
+              1.0
+            ],
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "id": 470,
+          "material": 3,
+          "neighbors": [],
+          "normal": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "vertices": [
+            466,
+            467,
+            468,
+            469
+          ]
+        }
+      ],
+      "faces": 1,
+      "signed_volume": null,
+      "surface_area": 8.0,
+      "triangles": 2,
+      "vertex_details": {
+        "466": [
+          -2.0,
+          -1.0,
+          0.0
+        ],
+        "467": [
+          2.0,
+          -1.0,
+          0.0
+        ],
+        "468": [
+          2.0,
+          1.0,
+          0.0
+        ],
+        "469": [
+          -2.0,
+          1.0,
+          0.0
+        ]
+      },
+      "vertices": 4
+    }
+  },
+  "scope": "functional acceptance, no performance claim"
+}

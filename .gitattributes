@@ -1,0 +1,2 @@
+# Preserve raw verification logs, including the test runner's trailing blank line.
+artifacts/**/*.log whitespace=-blank-at-eof

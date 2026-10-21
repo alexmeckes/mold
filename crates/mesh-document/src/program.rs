@@ -1,0 +1,906 @@
+//! Bounded, ordered construction programs. Dependencies name prior outputs;
+//! numeric IDs are deliberately absent from program targets.
+use super::*;
+use mesh_model::{Primitive, queries::Query};
+
+pub const MAX_STEPS: usize = 128;
+pub const MAX_PARAMETERS: usize = 64;
+const VERSION: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Parameter {
+    pub value: f64,
+    pub min: f64,
+    pub max: f64,
+}
+
+/// A literal or a bounded affine reference; no scripting or arbitrary expressions.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Scalar {
+    Literal(f64),
+    Parameter(ParameterRef),
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ParameterRef {
+    pub parameter: String,
+    #[serde(default = "one")]
+    pub scale: f64,
+    #[serde(default)]
+    pub offset: f64,
+}
+fn one() -> f64 {
+    1.0
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Program {
+    pub version: u32,
+    pub parameters: BTreeMap<String, Parameter>,
+    pub steps: Vec<Step>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProgramState {
+    pub definition: Program,
+    pub base: PolyMesh,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Step {
+    pub name: String,
+    pub action: Action,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Action {
+    Loft {
+        sections: Vec<LoftSection>,
+        material: u32,
+    },
+    Boolean {
+        mode: BooleanKind,
+        operand: Box<Action>,
+        matrix: Box<[[Scalar; 3]; 3]>,
+        offset: [Scalar; 3],
+        material: u32,
+    },
+    Sphere {
+        radius: Scalar,
+        segments: u32,
+        rings: u32,
+    },
+    Cone {
+        radius: Scalar,
+        height: Scalar,
+        segments: u32,
+    },
+    Frustum {
+        bottom_radius: Scalar,
+        top_radius: Scalar,
+        height: Scalar,
+        segments: u32,
+    },
+    Torus {
+        major_radius: Scalar,
+        minor_radius: Scalar,
+        segments: u32,
+        minor_segments: u32,
+    },
+    Capsule {
+        radius: Scalar,
+        cylinder_height: Scalar,
+        segments: u32,
+        hemisphere_rings: u32,
+    },
+    Profile {
+        outer: ProfileShape,
+        holes: Vec<ProfileHole>,
+    },
+    Box {
+        size: [Scalar; 3],
+    },
+    Plane {
+        size: [Scalar; 2],
+    },
+    Cylinder {
+        radius: Scalar,
+        height: Scalar,
+        segments: u32,
+    },
+    Edit {
+        target: Target,
+        operation: Edit,
+    },
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Edit {
+    Mirror {
+        origin: [Scalar; 3],
+        normal: [Scalar; 3],
+        keep_original: bool,
+    },
+    LinearArray {
+        offset: [Scalar; 3],
+        count: u32,
+    },
+    RadialArray {
+        axis_origin: [Scalar; 3],
+        axis_direction: [Scalar; 3],
+        step_degrees: Scalar,
+        count: u32,
+    },
+    Subdivide {},
+    LoopCut {
+        factor: Scalar,
+    },
+    EdgeSlide {
+        direction: [Scalar; 3],
+        min_dot: f32,
+        factor: Scalar,
+    },
+    DissolveEdges {},
+    BevelProfile {
+        width: Scalar,
+        segments: u32,
+    },
+    SetQuadDiagonal {
+        diagonal: Option<QuadDiagonal>,
+    },
+    SetFaceShading {
+        shading: FaceShading,
+    },
+    Sweep {
+        path: Vec<[Scalar; 3]>,
+        initial_up: [Scalar; 3],
+        twist_degrees: Scalar,
+    },
+    Revolve {
+        axis_origin: [Scalar; 3],
+        axis_direction: [Scalar; 3],
+        angle_degrees: Scalar,
+        segments: u32,
+    },
+    ExtrudeProfile {
+        height: Scalar,
+    },
+    Inset {
+        distance: Scalar,
+    },
+    Extrude {
+        offset: [Scalar; 3],
+    },
+    Bevel {
+        width: Scalar,
+    },
+    BevelEdges {
+        width: Scalar,
+    },
+    SetMaterial {
+        material: u32,
+    },
+    SetEdgeAttributes {
+        seam: bool,
+        crease: Scalar,
+    },
+    SetCornerUvs {
+        uvs: Vec<[f32; 2]>,
+    },
+    Transform {
+        matrix: Box<[[Scalar; 3]; 3]>,
+        offset: [Scalar; 3],
+    },
+    DeleteFaces {},
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ProfileShape {
+    Rectangle {
+        center: [Scalar; 2],
+        size: [Scalar; 2],
+    },
+    Circle {
+        center: [Scalar; 2],
+        radius: Scalar,
+        segments: u32,
+    },
+    Polygon {
+        points: Vec<[Scalar; 2]>,
+    },
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProfileHole {
+    pub name: String,
+    pub shape: ProfileShape,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LoftSection {
+    pub outer: ProfileShape,
+    pub holes: Vec<ProfileHole>,
+    pub origin: [Scalar; 3],
+    pub axis_u: [Scalar; 3],
+    pub axis_v: [Scalar; 3],
+    #[serde(default)]
+    pub seam_offsets: Vec<u32>,
+}
+impl LoftSection {
+    fn compile(&self, p: &Program) -> Result<mesh_model::LoftSection> {
+        if self.holes.len() > 16 {
+            return Err(failure(None, "loft section exceeds 16 hole budget"));
+        }
+        Ok(mesh_model::LoftSection {
+            profile: mesh_model::Profile {
+                outer: self.outer.compile(p)?,
+                holes: self
+                    .holes
+                    .iter()
+                    .map(|h| {
+                        Ok(mesh_model::ProfileHole {
+                            name: h.name.clone(),
+                            shape: h.shape.compile(p)?,
+                        })
+                    })
+                    .collect::<Result<_>>()?,
+            },
+            origin: values(&self.origin, p)?,
+            axis_u: values(&self.axis_u, p)?,
+            axis_v: values(&self.axis_v, p)?,
+            seam_offsets: self.seam_offsets.clone(),
+        })
+    }
+}
+// Constructor input compilation is separate from execution: native program
+// validation checks expressions without rebuilding scratch Boolean operands.
+enum Constructor {
+    Primitive(Primitive),
+    Loft {
+        sections: Vec<mesh_model::LoftSection>,
+        material: u32,
+    },
+    Boolean {
+        mode: BooleanKind,
+        primitive: Primitive,
+        matrix: [[f32; 3]; 3],
+        offset: [f32; 3],
+        material: u32,
+    },
+}
+impl Constructor {
+    fn operation(self) -> Result<Operation> {
+        Ok(match self {
+            Self::Primitive(p) => Operation::Primitive(p),
+            Self::Loft { sections, material } => Operation::Loft { sections, material },
+            Self::Boolean {
+                mode,
+                primitive,
+                matrix,
+                offset,
+                material,
+            } => {
+                let plan = model(mesh_model::plan(
+                    &PolyMesh::default(),
+                    &Operation::Primitive(primitive),
+                ))?;
+                let mut operand = model(mesh_model::evaluate_reference(&plan))?;
+                let transform = Operation::Transform {
+                    vertices: operand.vertices.keys().copied().collect(),
+                    matrix,
+                    offset,
+                };
+                operand = model(mesh_model::evaluate_reference(&model(mesh_model::plan(
+                    &operand, &transform,
+                ))?))?;
+                for face in operand.faces.values_mut() {
+                    face.material = material;
+                }
+                Operation::Boolean {
+                    kind: mode,
+                    operand: Box::new(operand),
+                }
+            }
+        })
+    }
+}
+impl ProfileShape {
+    fn compile(&self, p: &Program) -> Result<mesh_model::profile::ProfileShape> {
+        use mesh_model::profile::ProfileShape as Shape;
+        Ok(match self {
+            Self::Rectangle { center, size } => Shape::Rectangle {
+                center: values(center, p)?,
+                size: values(size, p)?,
+            },
+            Self::Circle {
+                center,
+                radius,
+                segments,
+            } => Shape::Circle {
+                center: values(center, p)?,
+                radius: radius.evaluate(p)?,
+                segments: *segments,
+            },
+            Self::Polygon { points } => {
+                if !(3..=64).contains(&points.len()) {
+                    return Err(failure(None, "profile polygons require 3..64 points"));
+                }
+                Shape::Polygon {
+                    points: points.iter().map(|v| values(v, p)).collect::<Result<_>>()?,
+                }
+            }
+        })
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Target {
+    pub source: Source,
+    pub entity_kind: EntityKind,
+    pub min_count: usize,
+    pub max_count: usize,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Source {
+    Output {
+        step: String,
+        role: String,
+    },
+    Query {
+        query: Query,
+    },
+    /// All edges on the selected logical polygons, deduplicated by stable ID.
+    FaceEdges {
+        query: Query,
+    },
+    /// All vertices on the selected logical polygons, deduplicated by stable ID.
+    FaceVertices {
+        query: Query,
+    },
+}
+
+pub(super) fn failure(step: Option<&str>, condition: impl Into<String>) -> DocumentError {
+    DocumentError::Program {
+        step: step.map(str::to_owned),
+        condition: condition.into(),
+        candidates: vec![],
+        candidate_count: 0,
+        source: None,
+    }
+}
+pub(super) fn step_failure(step: &str, source: DocumentError) -> DocumentError {
+    if matches!(source, DocumentError::Program { .. }) {
+        return source;
+    }
+    DocumentError::Program {
+        step: Some(step.into()),
+        condition: "step_execution_failed".into(),
+        candidates: vec![],
+        candidate_count: 0,
+        source: Some(Box::new(source)),
+    }
+}
+fn name_valid(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+impl Scalar {
+    fn evaluate(&self, p: &Program) -> Result<f32> {
+        let v = match self {
+            Scalar::Literal(v) => *v,
+            Scalar::Parameter(r) => {
+                let value = p
+                    .parameters
+                    .get(&r.parameter)
+                    .ok_or_else(|| failure(None, format!("unknown parameter: {}", r.parameter)))?
+                    .value;
+                value * r.scale + r.offset
+            }
+        };
+        let f = v as f32;
+        if !v.is_finite() || !f.is_finite() || (v != 0.0 && f == 0.0) {
+            return Err(failure(
+                None,
+                "parameter expression is nonfinite or outside f32 range",
+            ));
+        }
+        Ok(f)
+    }
+}
+fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f32; N]> {
+    let mut result = [0.; N];
+    for i in 0..N {
+        result[i] = v[i].evaluate(p)?;
+    }
+    Ok(result)
+}
+impl Edit {
+    fn compile(&self, p: &Program) -> Result<SelectionOperation> {
+        Ok(match self {
+            Self::Mirror {
+                origin,
+                normal,
+                keep_original,
+            } => SelectionOperation::Mirror {
+                origin: values(origin, p)?,
+                normal: values(normal, p)?,
+                keep_original: *keep_original,
+            },
+            Self::LinearArray { offset, count } => SelectionOperation::LinearArray {
+                offset: values(offset, p)?,
+                count: *count,
+            },
+            Self::RadialArray {
+                axis_origin,
+                axis_direction,
+                step_degrees,
+                count,
+            } => SelectionOperation::RadialArray {
+                axis_origin: values(axis_origin, p)?,
+                axis_direction: values(axis_direction, p)?,
+                step_degrees: step_degrees.evaluate(p)?,
+                count: *count,
+            },
+            Self::Subdivide {} => SelectionOperation::Subdivide {},
+            Self::LoopCut { factor } => SelectionOperation::LoopCut {
+                factor: factor.evaluate(p)?,
+            },
+            Self::EdgeSlide {
+                direction,
+                min_dot,
+                factor,
+            } => SelectionOperation::EdgeSlide {
+                direction: values(direction, p)?,
+                min_dot: *min_dot,
+                factor: factor.evaluate(p)?,
+            },
+            Self::DissolveEdges {} => SelectionOperation::DissolveEdges {},
+            Self::BevelProfile { width, segments } => SelectionOperation::BevelProfile {
+                width: width.evaluate(p)?,
+                segments: *segments,
+            },
+            Self::SetQuadDiagonal { diagonal } => SelectionOperation::SetQuadDiagonal {
+                diagonal: *diagonal,
+            },
+            Self::SetFaceShading { shading } => {
+                SelectionOperation::SetFaceShading { shading: *shading }
+            }
+            Self::Sweep {
+                path,
+                initial_up,
+                twist_degrees,
+            } => {
+                if !(2..=64).contains(&path.len()) {
+                    return Err(failure(None, "sweep requires 2..64 path points"));
+                }
+                SelectionOperation::Sweep {
+                    path: path
+                        .iter()
+                        .map(|point| values(point, p))
+                        .collect::<Result<_>>()?,
+                    initial_up: values(initial_up, p)?,
+                    twist_degrees: twist_degrees.evaluate(p)?,
+                }
+            }
+            Self::Revolve {
+                axis_origin,
+                axis_direction,
+                angle_degrees,
+                segments,
+            } => SelectionOperation::Revolve {
+                axis_origin: values(axis_origin, p)?,
+                axis_direction: values(axis_direction, p)?,
+                angle_degrees: angle_degrees.evaluate(p)?,
+                segments: *segments,
+            },
+            Self::ExtrudeProfile { height } => SelectionOperation::ExtrudeProfile {
+                height: height.evaluate(p)?,
+            },
+            Self::Inset { distance } => SelectionOperation::Inset {
+                distance: distance.evaluate(p)?,
+            },
+            Self::Extrude { offset } => SelectionOperation::Extrude {
+                offset: values(offset, p)?,
+            },
+            Self::Bevel { width } => SelectionOperation::Bevel {
+                width: width.evaluate(p)?,
+            },
+            Self::BevelEdges { width } => SelectionOperation::BevelEdges {
+                width: width.evaluate(p)?,
+            },
+            Self::SetMaterial { material } => SelectionOperation::SetMaterial {
+                material: *material,
+            },
+            Self::SetEdgeAttributes { seam, crease } => SelectionOperation::SetEdgeAttributes {
+                seam: *seam,
+                crease: crease.evaluate(p)?,
+            },
+            Self::SetCornerUvs { uvs } => SelectionOperation::SetCornerUvs { uvs: uvs.clone() },
+            Self::Transform { matrix, offset } => SelectionOperation::Transform {
+                matrix: [
+                    values(&matrix[0], p)?,
+                    values(&matrix[1], p)?,
+                    values(&matrix[2], p)?,
+                ],
+                offset: values(offset, p)?,
+            },
+            Self::DeleteFaces {} => SelectionOperation::DeleteFaces {},
+        })
+    }
+}
+impl Program {
+    pub fn validate(&self) -> Result<()> {
+        if self.version != VERSION
+            || self.steps.is_empty()
+            || self.steps.len() > MAX_STEPS
+            || self.parameters.len() > MAX_PARAMETERS
+        {
+            return Err(failure(
+                None,
+                "unsupported program version or step/parameter budget",
+            ));
+        }
+        for (name, p) in &self.parameters {
+            if !name_valid(name)
+                || !p.value.is_finite()
+                || !p.min.is_finite()
+                || !p.max.is_finite()
+                || p.min > p.max
+                || p.value < p.min
+                || p.value > p.max
+            {
+                return Err(failure(
+                    None,
+                    format!("invalid parameter or bounds: {name}"),
+                ));
+            }
+        }
+        let mut names = BTreeSet::new();
+        for step in &self.steps {
+            let result = (|| {
+                if !name_valid(&step.name) || names.contains(&step.name) {
+                    return Err(failure(Some(&step.name), "duplicate or invalid step name"));
+                }
+                match &step.action {
+                    Action::Edit { target, operation } => {
+                        target.validate(&names)?;
+                        operation.compile(self)?;
+                    }
+                    _ => {
+                        step.constructor(self)?;
+                    }
+                }
+                Ok(())
+            })();
+            result.map_err(|e| attach_step(&step.name, e))?;
+            names.insert(step.name.clone());
+        }
+        Ok(())
+    }
+    pub fn set_parameters(&mut self, updates: &BTreeMap<String, f64>) -> Result<()> {
+        if updates.is_empty() {
+            return Err(failure(None, "empty parameter update"));
+        }
+        let mut candidate = self.clone();
+        for (name, value) in updates {
+            candidate
+                .parameters
+                .get_mut(name)
+                .ok_or_else(|| failure(None, format!("unknown parameter: {name}")))?
+                .value = *value;
+        }
+        candidate.validate()?;
+        *self = candidate;
+        Ok(())
+    }
+}
+fn attach_step(name: &str, e: DocumentError) -> DocumentError {
+    match e {
+        DocumentError::Program {
+            condition,
+            candidates,
+            candidate_count,
+            source,
+            ..
+        } => DocumentError::Program {
+            step: Some(name.into()),
+            condition,
+            candidates,
+            candidate_count,
+            source,
+        },
+        other => step_failure(name, other),
+    }
+}
+impl Target {
+    fn validate(&self, previous: &BTreeSet<String>) -> Result<()> {
+        if self.min_count == 0 || self.min_count > self.max_count || self.max_count > 100_000 {
+            return Err(failure(
+                None,
+                "target count must satisfy 1 <= min <= max <= 100000",
+            ));
+        }
+        match &self.source {
+            Source::Output { step, role } => {
+                if !previous.contains(step) || !valid_name(role) || role.starts_with('.') {
+                    return Err(failure(
+                        None,
+                        "output dependency must name an earlier step and a valid role",
+                    ));
+                }
+            }
+            Source::Query { query }
+            | Source::FaceEdges { query }
+            | Source::FaceVertices { query } => {
+                if matches!(
+                    query,
+                    Query::ConnectedFaces { .. } | Query::EdgeLoop { .. } | Query::EdgeRing { .. }
+                ) {
+                    return Err(failure(
+                        None,
+                        "persistent-ID seed queries are not valid regeneration dependencies",
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+    fn resolve(&self, c: &Content, step: &str) -> Result<Selection> {
+        let mut entities = match &self.source {
+            Source::Output {
+                step: producer,
+                role,
+            } => c
+                .outputs
+                .get(&format!("{producer}.{role}"))
+                .ok_or_else(|| {
+                    failure(
+                        Some(step),
+                        format!("missing output dependency: {producer}.{role}"),
+                    )
+                })?
+                .entities
+                .clone(),
+            Source::Query { query }
+            | Source::FaceEdges { query }
+            | Source::FaceVertices { query } => {
+                let result = model(mesh_model::queries::evaluate(&c.mesh, query))?;
+                match &self.source {
+                    Source::FaceEdges { .. } | Source::FaceVertices { .. } => {
+                        if result.kind != mesh_model::queries::SelectionKind::Faces {
+                            return Err(failure(
+                                Some(step),
+                                "face expansion requires a face query",
+                            ));
+                        }
+                        if matches!(&self.source, Source::FaceVertices { .. }) {
+                            result
+                                .faces
+                                .iter()
+                                .flat_map(|id| c.mesh.faces[id].vertices.iter().copied())
+                                .collect::<BTreeSet<_>>()
+                                .into_iter()
+                                .map(EntityRef::Vertex)
+                                .collect()
+                        } else {
+                            let mut pairs = BTreeSet::new();
+                            for id in result.faces {
+                                for ring in model(c.mesh.faces[&id].rings())? {
+                                    for i in 0..ring.len() {
+                                        let mut pair = [ring[i], ring[(i + 1) % ring.len()]];
+                                        pair.sort();
+                                        pairs.insert(pair);
+                                    }
+                                }
+                            }
+                            c.mesh
+                                .edges
+                                .iter()
+                                .filter_map(|(id, e)| {
+                                    let mut pair = e.vertices;
+                                    pair.sort();
+                                    pairs.contains(&pair).then_some(EntityRef::Edge(*id))
+                                })
+                                .collect()
+                        }
+                    }
+                    _ => match result.kind {
+                        mesh_model::queries::SelectionKind::Faces => {
+                            result.faces.into_iter().map(EntityRef::Face).collect()
+                        }
+                        mesh_model::queries::SelectionKind::Edges => {
+                            result.edges.into_iter().map(EntityRef::Edge).collect()
+                        }
+                        mesh_model::queries::SelectionKind::Vertices => {
+                            result.vertices.into_iter().map(EntityRef::Vertex).collect()
+                        }
+                    },
+                }
+            }
+        };
+        let correct_kind = entities.iter().all(|r| {
+            matches!(
+                (self.entity_kind, r),
+                (EntityKind::Face, EntityRef::Face(_))
+                    | (EntityKind::Edge, EntityRef::Edge(_))
+                    | (EntityKind::Vertex, EntityRef::Vertex(_))
+            )
+        });
+        if !correct_kind || entities.len() < self.min_count || entities.len() > self.max_count {
+            let count = entities.len();
+            entities.truncate(64);
+            return Err(DocumentError::Program {
+                step: Some(step.into()),
+                condition: format!(
+                    "target mismatch: expected {:?}, {}..={} entities",
+                    self.entity_kind, self.min_count, self.max_count
+                ),
+                candidates: entities,
+                candidate_count: count,
+                source: None,
+            });
+        }
+        let selection = Selection { entities };
+        check_selection(&c.mesh, &selection)?;
+        Ok(selection)
+    }
+}
+impl Step {
+    fn constructor(&self, p: &Program) -> Result<Constructor> {
+        match &self.action {
+            Action::Loft { sections, material } => {
+                if !(2..=32).contains(&sections.len()) {
+                    return Err(failure(Some(&self.name), "loft requires 2..32 sections"));
+                }
+                Ok(Constructor::Loft {
+                    sections: sections
+                        .iter()
+                        .map(|s| s.compile(p))
+                        .collect::<Result<_>>()?,
+                    material: *material,
+                })
+            }
+            Action::Boolean {
+                mode,
+                operand,
+                matrix,
+                offset,
+                material,
+            } => {
+                // Nested edit/loft/boolean actions are rejected by primitive().
+                let primitive = Step {
+                    name: self.name.clone(),
+                    action: *operand.clone(),
+                }
+                .primitive(p)?;
+                Ok(Constructor::Boolean {
+                    mode: *mode,
+                    primitive,
+                    matrix: [
+                        values(&matrix[0], p)?,
+                        values(&matrix[1], p)?,
+                        values(&matrix[2], p)?,
+                    ],
+                    offset: values(offset, p)?,
+                    material: *material,
+                })
+            }
+            _ => Ok(Constructor::Primitive(self.primitive(p)?)),
+        }
+    }
+    fn primitive(&self, p: &Program) -> Result<Primitive> {
+        Ok(match &self.action {
+            Action::Sphere {
+                radius,
+                segments,
+                rings,
+            } => Primitive::Sphere {
+                radius: radius.evaluate(p)?,
+                segments: *segments,
+                rings: *rings,
+            },
+            Action::Cone {
+                radius,
+                height,
+                segments,
+            } => Primitive::Cone {
+                radius: radius.evaluate(p)?,
+                height: height.evaluate(p)?,
+                segments: *segments,
+            },
+            Action::Frustum {
+                bottom_radius,
+                top_radius,
+                height,
+                segments,
+            } => Primitive::Frustum {
+                bottom_radius: bottom_radius.evaluate(p)?,
+                top_radius: top_radius.evaluate(p)?,
+                height: height.evaluate(p)?,
+                segments: *segments,
+            },
+            Action::Torus {
+                major_radius,
+                minor_radius,
+                segments,
+                minor_segments,
+            } => Primitive::Torus {
+                major_radius: major_radius.evaluate(p)?,
+                minor_radius: minor_radius.evaluate(p)?,
+                segments: *segments,
+                minor_segments: *minor_segments,
+            },
+            Action::Capsule {
+                radius,
+                cylinder_height,
+                segments,
+                hemisphere_rings,
+            } => Primitive::Capsule {
+                radius: radius.evaluate(p)?,
+                cylinder_height: cylinder_height.evaluate(p)?,
+                segments: *segments,
+                hemisphere_rings: *hemisphere_rings,
+            },
+            Action::Profile { outer, holes } => {
+                if holes.len() > 16 {
+                    return Err(failure(Some(&self.name), "profile exceeds 16 hole budget"));
+                }
+                Primitive::Profile {
+                    profile: mesh_model::profile::Profile {
+                        outer: outer.compile(p)?,
+                        holes: holes
+                            .iter()
+                            .map(|h| {
+                                Ok(mesh_model::profile::ProfileHole {
+                                    name: h.name.clone(),
+                                    shape: h.shape.compile(p)?,
+                                })
+                            })
+                            .collect::<Result<_>>()?,
+                    },
+                }
+            }
+            Action::Box { size } => Primitive::Box {
+                size: values(size, p)?,
+            },
+            Action::Plane { size } => Primitive::Plane {
+                size: values(size, p)?,
+            },
+            Action::Cylinder {
+                radius,
+                height,
+                segments,
+            } => Primitive::Cylinder {
+                radius: radius.evaluate(p)?,
+                height: height.evaluate(p)?,
+                segments: *segments,
+            },
+            Action::Edit { .. } | Action::Loft { .. } | Action::Boolean { .. } => {
+                return Err(failure(Some(&self.name), "expected primitive step"));
+            }
+        })
+    }
+    pub(super) fn compile(&self, p: &Program, c: &mut Content) -> Result<Command> {
+        let operation = match &self.action {
+            Action::Edit { target, operation } => {
+                let selection = target
+                    .resolve(c, &self.name)
+                    .map_err(|e| attach_step(&self.name, e))?;
+                // Private selection namespace never collides with a step's output prefix.
+                let name = format!("target:{}", self.name);
+                c.selections.insert(name.clone(), selection);
+                resolve_operation(c, &name, &operation.compile(p)?)?
+            }
+            _ => self.constructor(p)?.operation()?,
+        };
+        Ok(Command::Operation {
+            operation,
+            output_prefix: Some(self.name.clone()),
+        })
+    }
+}

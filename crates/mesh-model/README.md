@@ -1,0 +1,70 @@
+# Logical polygon model contract
+
+`PolyMesh` owns typed persistent vertex, face and edge IDs. IDs share one monotonic
+`next_id` allocator and are never recycled. Faces have ordered boundaries,
+face-local corner UVs and material IDs; edges have seam and crease metadata.
+Surviving boundaries retain edge IDs. Face splitting retires the parent and creates two fresh descendant face IDs; extrusion/inset retain the cap ID as semantic continuity. Document undo must keep its allocation
+high-water mark even when restoring an older mesh snapshot.
+
+`plan(source, operation)` produces a self-contained `OperationPlan`. It checks the
+source and candidate independently on CPU, but this is a planner/preflight oracle,
+not the production geometry executor. The production executor consumes position
+and face construction recipes on GPU, reads the actual result, and validates it.
+`evaluate_reference` is the CPU oracle for tests and planning checks. The document
+program compiler also uses it to build/transform a Boolean primitive operand in a
+private CPU scratch mesh; final output still goes through the configured executor.
+
+Position recipe arithmetic is ordered: start at `[0,0,0]`, add each source position
+times its weight in term order, compute each matrix row as `(x+y)+z`, then add the
+offset. There are at most 64 source terms. Face recipes carry stable output IDs
+and GPU corner construction. `CapFromFace` copies source corner UVs to mapped
+vertices. `SideFromEdge` derives `[old_a, old_b, top_b, top_a]` on GPU with UVs
+`[[0,0],[1,0],[1,1],[0,1]]`. Other faces use source-corner or explicit-corner recipes.
+The `topology` field is an expected ID/metadata template; new vertex positions in
+it may be placeholders and must not be published as executed geometry.
+
+The implemented families are primitive/profile constructors, transforms, extrusion,
+inset, bridge, split/flip/collapse/delete, bounded bevels, revolve/sweep/loft,
+quad cut/slide/dissolve, component mirror/arrays, convex-input Booleans and
+Catmull–Clark refinement. Operations have deliberately different admissible topology.
+Use the [feature guides](../../docs/README.md) for exact contracts; the public
+`Operation` enum in `src/lib.rs` is the low-level API.
+
+Bounds include 100,000 vertices/faces, at most 64 corners per boundary, 16 named
+holes and at most 1,024 total corners per face (all limits apply together). Additional
+operation, triangulation and spatial budgets can reject smaller inputs. Coordinates
+and attributes must be finite. Ordinary polygons use planarity tolerance
+`1e-5 * max(face_extent, 1e-20)`; self-crossing, repeated-corner and degenerate faces
+reject. No implicit repair runs on rejection.
+
+Faces can have named inner boundaries, per-corner UVs, material IDs and flat/smooth
+shading. An optional `QuadDiagonal` declares a bounded piecewise-planar quad surface;
+ordinary nonplanar polygons still reject. Derived triangulation preserves boundary
+and source-corner mapping. The renderer does not choose the diagonal. Creases affect
+split normals, while subdivision accepts binary crease weights only.
+
+Full `validate` checks manifold orientation, complete vertex fans and bounded BVH
+plus exact integer/rational triangle contact rejection. Contacts must belong to
+actual shared topological simplices. `validate_topology` omits the spatial stage.
+Ray/nearest queries are approximate f64. Global surface-contact rejection is not a
+general inside/outside classification of disconnected shells.
+
+Booleans additionally require closed outward convex inputs, use owned exact rational
+BSP clipping, and validate reconstructed f32 output. Their outputs may be concave or
+contain cavities, but such meshes are not eligible as subsequent Boolean inputs.
+General concave-input CSG is not implemented. The numerical libraries provide integer
+and rational arithmetic; they do not supply geometry algorithms.
+
+Face output roles include `cap`/`top` and `side_faces`/`sides` for extrusion,
+`cap`/`inset` and `rim` for inset, and `faces` for primitive/split/bridge outputs.
+Vertex roles include `created` and `cap` when relevant. Edge role `boundary` is the
+cap perimeter when present, otherwise the resulting mesh's open boundaries.
+`provenance` maps every output face to source face IDs, with an empty list for
+new primitive/unrelated faces.
+
+
+Output roles are operation-specific. Loft publishes cap/wall/hole names; repetition
+publishes copied instances; subdivision publishes quads; Booleans distinguish source,
+operand and cut surfaces. The document layer prefixes and namespaces these roles.
+Operand-origin Boolean faces have empty source-document ancestry to avoid inventing
+links when independently allocated IDs overlap.

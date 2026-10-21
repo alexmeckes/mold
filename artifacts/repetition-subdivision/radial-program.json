@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "parameters": {},
+  "steps": [
+    {
+      "name": "block",
+      "action": {
+        "kind": "box",
+        "size": [
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "name": "place",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "block",
+            "role": "vertices.created"
+          },
+          "entity_kind": "vertex",
+          "min_count": 8,
+          "max_count": 8
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            4,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "radial",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "block",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 6,
+          "max_count": 6
+        },
+        "operation": {
+          "kind": "radial_array",
+          "axis_origin": [
+            0,
+            0,
+            0
+          ],
+          "axis_direction": [
+            0,
+            0,
+            1
+          ],
+          "step_degrees": 90,
+          "count": 4
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+# Documentation guide
+
+The root [README](../README.md) is the current capability summary and runnable entry
+point. Feature guides below describe implemented, bounded contracts. Architecture
+and milestone documents also contain future targets; historical benchmark reports
+retain the conclusions and test counts from their recorded revisions.
+
+## Build and use the engine
+
+- [Contributing and verification](../CONTRIBUTING.md): setup, checks, evidence, and safe reruns.
+- [Modeling foundation and JSONL protocol](modeling-foundation.md): execution, transactions, selections, persistence and demo.
+- [Parameterized programs](parameterized-modeling.md): bounded scalars, named dependencies, regeneration and bake.
+- [Enclosure workflow](enclosure-workflow.md): semantic queries, attributes, spatial rejection and OBJ import.
+
+## Modeling contracts
+
+- [Profiles, holes and extrusion](profiles-and-holes.md)
+- [Revolve](revolve.md)
+- [Primitive constructors and sweep](sweep-and-constructors.md)
+- [Quad editing, bevels and shading](quad-and-hard-surface-modeling.md)
+- [Loft, repetition, Booleans and subdivision](solid-modeling.md)
+
+The [model crate](../crates/mesh-model/README.md) explains identity, recipes and
+validation; the [document crate](../crates/mesh-document/README.md) explains atomicity
+and persistence. Protocol capabilities come from `mesh-cli run`, not from the target
+architecture's illustrative API signatures.
+
+## Architecture and plans
+
+- [Architecture](architecture.md): implemented boundary versus intended GPU-first design.
+- [Implementation plan](implementation-plan.md): current focus, milestone gates and remaining work.
+- [Research notes](research-notes.md): the three papers and the limits of their relevance.
+
+## Historical GPU experiments
+
+These reports concern the separate triangle/candidate prototype. Their measurements
+do not establish performance for polygon modeling operations. Optimization is paused.
+
+1. [Runner usage and baseline](prototype-usage.md)
+2. [Storage and parallel branches](scaling-benchmark.md)
+3. [Resident scoring and winner-only publication](winner-benchmark.md)
+4. [GPU incidence lookup](incidence-benchmark.md)
+5. [Validation cost separation](validation-benchmark.md)
+6. [Changed-region validation](changed-region-benchmark.md)
+7. [Whole-surface scoring](surface-scoring-benchmark.md)
+8. [Device profiling and allocation/dispatch reuse](reuse-profiling-benchmark.md)
+
+Raw trials live in [`benchmarks/`](../benchmarks/). Workflow fixtures, native files,
+exports, logs and verification reports live in [`artifacts/`](../artifacts/).
+Absolute paths in historical recordings identify the original machine; live tests
+and drivers resolve their checkout or temporary output directories at runtime.

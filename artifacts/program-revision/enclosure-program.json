@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "parameters": {
+    "width": {
+      "value": 4,
+      "min": 3,
+      "max": 6
+    },
+    "wall": {
+      "value": 0.25,
+      "min": 0.1,
+      "max": 3.5
+    },
+    "depth": {
+      "value": 1.25,
+      "min": 0.2,
+      "max": 1.7
+    },
+    "bevel": {
+      "value": 0.1,
+      "min": 0.05,
+      "max": 0.2
+    }
+  },
+  "steps": [
+    {
+      "name": "body",
+      "action": {
+        "kind": "box",
+        "size": [
+          {
+            "parameter": "width",
+            "scale": 1
+          },
+          3,
+          2
+        ]
+      }
+    },
+    {
+      "name": "opening",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "normal",
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "min_dot": 0.999
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "inset",
+          "distance": {
+            "parameter": "wall",
+            "scale": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "cavity",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "opening",
+            "role": "cap"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "extrude",
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "depth",
+              "scale": -1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "bottom_ring",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "face_edges",
+            "query": {
+              "kind": "normal",
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "min_dot": 0.999
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "bevel_edges",
+          "width": {
+            "parameter": "bevel",
+            "scale": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "floor_material",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "cavity",
+            "role": "cap"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 2
+        }
+      }
+    },
+    {
+      "name": "bevel_material",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "bottom_ring",
+            "role": "bevel_faces"
+          },
+          "entity_kind": "face",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 1
+        }
+      }
+    }
+  ]
+}

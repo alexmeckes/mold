@@ -1,0 +1,14 @@
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.90s
+     Running tests/cli.rs (target/debug/deps/cli-e53702f0c12d42c8)
+
+running 6 tests
+test malformed_usage_exits_two ... ok
+test obj_import_is_atomic_and_preserves_polygon_uvs_and_material_groups ... ok
+test private_previews_publish_once_and_reject_stale_candidates ... ok
+test reference_protocol_revision_guards_replay_persistence_and_recovery ... ok
+test actual_gpu_demo_creates_validated_artifacts ... ok
+test spatial_queries_report_intersection_targets_and_recover_atomically ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+

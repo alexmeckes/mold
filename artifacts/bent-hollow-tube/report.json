@@ -1,0 +1,407 @@
+{
+  "ok": true,
+  "execution": "release GPU-default JSONL CLI only",
+  "requests": 58,
+  "intentional_rejections": 4,
+  "unexpected_failures": [],
+  "completed_step_count": 9,
+  "completed_steps": [
+    "straight_analytic_baseline",
+    "bent_radius_regeneration",
+    "invalid_wall_rejected_atomically",
+    "zero_path_segment_rejected_atomically",
+    "reversing_path_rejected_atomically",
+    "twist_recovery",
+    "native_program_reopened",
+    "edit_after_reopen",
+    "obj_roundtrip_and_viewer_exports"
+  ],
+  "final_revision": 0,
+  "evidence": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "straight_analytic_baseline": {
+      "topology": {
+        "vertices": 72,
+        "edges": 168,
+        "faces": 98,
+        "triangles": 144,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 0
+      },
+      "bounds": {
+        "max": [
+          1.0,
+          1.0,
+          7.0
+        ],
+        "min": [
+          -1.0,
+          -1.0,
+          0.0
+        ]
+      },
+      "observed_volume": 12.127500891816908,
+      "material_counts": {
+        "1": 48,
+        "2": 48
+      },
+      "entry_bore_ray": {
+        "document_id": "bbe3c1029ec565b00d8a44d824e04b3e",
+        "hit": null,
+        "revision": 1
+      },
+      "inner_wall_nearest": {
+        "document_id": "bbe3c1029ec565b00d8a44d824e04b3e",
+        "hit": {
+          "approximate": true,
+          "boundary_fallback": false,
+          "distance": 0.6278517218438676,
+          "face": 152,
+          "point": [
+            0.16250014252406236,
+            -0.6064581504951259,
+            1.0
+          ],
+          "triangle": 100
+        },
+        "revision": 1
+      },
+      "start_ring_outer_radius": 1,
+      "start_ring_bore_radius": 0.65,
+      "start_ring_radial_wall_thickness": 0.35,
+      "seam_edges": 96,
+      "analytic_straight_volume": 12.127499999999996,
+      "volume_error": 8.918169118743435e-07
+    },
+    "bent_radius_regeneration": {
+      "topology": {
+        "vertices": 72,
+        "edges": 168,
+        "faces": 98,
+        "triangles": 144,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 0
+      },
+      "bounds": {
+        "max": [
+          3.777817487716675,
+          1.100000023841858,
+          7.777817249298096
+        ],
+        "min": [
+          -1.100000023841858,
+          -1.100000023841858,
+          0.0
+        ]
+      },
+      "observed_volume": 17.126477031445145,
+      "material_counts": {
+        "1": 48,
+        "2": 48
+      },
+      "entry_bore_ray": {
+        "document_id": "bbe3c1029ec565b00d8a44d824e04b3e",
+        "hit": null,
+        "revision": 2
+      },
+      "inner_wall_nearest": {
+        "document_id": "bbe3c1029ec565b00d8a44d824e04b3e",
+        "hit": {
+          "approximate": true,
+          "boundary_fallback": false,
+          "distance": 0.6622943346036811,
+          "face": 527,
+          "point": [
+            0.6396663640874446,
+            0.17139814116730304,
+            1.009132661587663
+          ],
+          "triangle": 136
+        },
+        "revision": 2
+      },
+      "start_ring_outer_radius": 1.1,
+      "start_ring_bore_radius": 0.7,
+      "start_ring_radial_wall_thickness": 0.40000000000000013,
+      "seam_edges": 96
+    },
+    "stale_reference": {
+      "diagnostic": {
+        "code": "stale_revision",
+        "condition": "document ownership or revision changed",
+        "remedy": "inspect the current document and resolve selections again"
+      },
+      "error": "stale transaction or transaction belongs to another document",
+      "ok": false,
+      "revision": 2
+    },
+    "invalid_wall": {
+      "diagnostic": {
+        "candidate_count": 0,
+        "candidates": [],
+        "cause": {
+          "code": "invalid_geometry",
+          "condition": "profile hole is not strictly inside outer boundary",
+          "operation": {
+            "kind": "primitive",
+            "parameters": {
+              "kind": "profile",
+              "profile": {
+                "holes": [
+                  {
+                    "name": "bore",
+                    "shape": {
+                      "center": [
+                        0.0,
+                        0.0
+                      ],
+                      "kind": "circle",
+                      "radius": 1.2000000476837158,
+                      "segments": 12
+                    }
+                  }
+                ],
+                "outer": {
+                  "center": [
+                    0.0,
+                    0.0
+                  ],
+                  "kind": "circle",
+                  "radius": 1.100000023841858,
+                  "segments": 12
+                }
+              }
+            }
+          },
+          "operation_index": 0
+        },
+        "code": "program_failed",
+        "condition": "step_execution_failed",
+        "entity_scope": "unpublished_candidate",
+        "remedy": "revise parameters or the named step; the published document is unchanged",
+        "step": "section"
+      },
+      "error": "construction program Some(\"section\"): step_execution_failed",
+      "ok": false,
+      "revision": 2
+    },
+    "zero_path_segment": {
+      "diagnostic": {
+        "candidate_count": 0,
+        "candidates": [],
+        "cause": {
+          "code": "unsupported_operation",
+          "condition": "sweep direction is zero or numerically ambiguous",
+          "operation": {
+            "kind": "sweep",
+            "parameters": {
+              "face": 703,
+              "initial_up": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "path": [
+                [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  3.0,
+                  0.0,
+                  7.0
+                ]
+              ],
+              "twist_degrees": 0.0
+            }
+          },
+          "operation_index": 0
+        },
+        "code": "program_failed",
+        "condition": "step_execution_failed",
+        "entity_scope": "unpublished_candidate",
+        "remedy": "revise parameters or the named step; the published document is unchanged",
+        "step": "tube"
+      },
+      "error": "construction program Some(\"tube\"): step_execution_failed",
+      "ok": false,
+      "revision": 2
+    },
+    "reversing_path": {
+      "diagnostic": {
+        "candidate_count": 0,
+        "candidates": [],
+        "cause": {
+          "code": "unsupported_operation",
+          "condition": "sweep path has a sharp reversal",
+          "operation": {
+            "kind": "sweep",
+            "parameters": {
+              "face": 752,
+              "initial_up": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "path": [
+                [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  4.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  -1.0
+                ]
+              ],
+              "twist_degrees": 0.0
+            }
+          },
+          "operation_index": 0
+        },
+        "code": "program_failed",
+        "condition": "step_execution_failed",
+        "entity_scope": "unpublished_candidate",
+        "remedy": "revise parameters or the named step; the published document is unchanged",
+        "step": "tube"
+      },
+      "error": "construction program Some(\"tube\"): step_execution_failed",
+      "ok": false,
+      "revision": 2
+    },
+    "twist_recovery": {
+      "topology": {
+        "vertices": 72,
+        "edges": 168,
+        "faces": 98,
+        "triangles": 144,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 0
+      },
+      "bounds": {
+        "max": [
+          3.766000986099243,
+          1.100000023841858,
+          7.766000747680664
+        ],
+        "min": [
+          -1.100000023841858,
+          -1.100000023841858,
+          0.0
+        ]
+      },
+      "observed_volume": 15.72922129524498,
+      "material_counts": {
+        "1": 48,
+        "2": 48
+      },
+      "entry_bore_ray": {
+        "document_id": "bbe3c1029ec565b00d8a44d824e04b3e",
+        "hit": null,
+        "revision": 3
+      },
+      "inner_wall_nearest": {
+        "document_id": "bbe3c1029ec565b00d8a44d824e04b3e",
+        "hit": {
+          "approximate": true,
+          "boundary_fallback": false,
+          "distance": 0.6872039133345476,
+          "face": 964,
+          "point": [
+            0.6637654774358556,
+            0.17785542402206306,
+            1.0056619442419805
+          ],
+          "triangle": 136
+        },
+        "revision": 3
+      },
+      "start_ring_outer_radius": 1.1,
+      "start_ring_bore_radius": 0.72,
+      "start_ring_radial_wall_thickness": 0.3800000000000001,
+      "seam_edges": 96
+    },
+    "edit_after_reopen": {
+      "topology": {
+        "vertices": 72,
+        "edges": 168,
+        "faces": 98,
+        "triangles": 144,
+        "boundary_edges": 0,
+        "components": 1,
+        "euler_characteristic": 0
+      },
+      "bounds": {
+        "max": [
+          3.766000747680664,
+          1.100000023841858,
+          7.766000747680664
+        ],
+        "min": [
+          -1.100000023841858,
+          -1.100000023841858,
+          0.0
+        ]
+      },
+      "observed_volume": 16.109693045174165,
+      "material_counts": {
+        "1": 48,
+        "2": 48
+      },
+      "entry_bore_ray": {
+        "document_id": "bbe3c1029ec565b00d8a44d824e04b3e",
+        "hit": null,
+        "revision": 4
+      },
+      "inner_wall_nearest": {
+        "document_id": "bbe3c1029ec565b00d8a44d824e04b3e",
+        "hit": {
+          "approximate": true,
+          "boundary_fallback": false,
+          "distance": 0.6848313473966181,
+          "face": 1303,
+          "point": [
+            0.6614591475313458,
+            0.17723744478535208,
+            1.0072566307699953
+          ],
+          "triangle": 136
+        },
+        "revision": 4
+      },
+      "start_ring_outer_radius": 1.1,
+      "start_ring_bore_radius": 0.72,
+      "start_ring_radial_wall_thickness": 0.3800000000000001,
+      "seam_edges": 96
+    },
+    "obj_roundtrip": {
+      "material_uv_position_signature_preserved": true,
+      "genus": 1,
+      "volume_preserved": true,
+      "entry_bore_ray_misses": true
+    }
+  },
+  "scope": "Functional acceptance, no performance claims. 12-sided polygonal profile; analytic volume only for straight zero-twist baseline. Bent transported sections do not assert constant wall thickness or analytic curved volume."
+}

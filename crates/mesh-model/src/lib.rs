@@ -1,0 +1,2145 @@
+#![forbid(unsafe_code)]
+//! Logical polygon modeling and bounded GPU construction recipes.
+use serde::{Deserialize, Serialize};
+pub mod bevel;
+pub mod bevel_profile;
+pub mod boolean;
+pub mod loft;
+pub mod repetition;
+pub mod subdivision;
+pub use boolean::BooleanKind;
+pub use loft::LoftSection;
+pub mod constructors;
+pub mod quad;
+pub mod shading;
+pub use quad::QuadDiagonal;
+pub use shading::FaceShading;
+pub mod obj;
+pub mod profile;
+pub mod profile_extrude;
+pub mod quad_edit;
+pub mod revolve;
+pub mod sweep;
+pub use profile::{Profile, ProfileHole, ProfileShape};
+pub mod queries;
+pub mod spatial;
+use std::collections::{BTreeMap, BTreeSet};
+macro_rules! id {
+    ($n:ident) => {
+        #[derive(
+            Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+        )]
+        pub struct $n(pub u64);
+    };
+}
+id!(VertexId);
+id!(FaceId);
+id!(EdgeId);
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolyFace {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quad_diagonal: Option<QuadDiagonal>,
+    #[serde(default, skip_serializing_if = "FaceShading::is_flat")]
+    pub shading: FaceShading,
+    pub vertices: Vec<VertexId>,
+    pub corner_uvs: Vec<[f32; 2]>,
+    pub material: u32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hole_starts: Vec<u32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hole_names: Vec<String>,
+}
+impl PolyFace {
+    pub fn ring_ranges(&self) -> Result<Vec<std::ops::Range<usize>>, ModelError> {
+        let n = self.vertices.len();
+        if n > 1024
+            || self.hole_starts.len() > 16
+            || self.hole_names.len() != self.hole_starts.len()
+        {
+            return Err(unsupported("profile boundary budget or hole-name count"));
+        }
+        let mut names = BTreeSet::new();
+        for name in &self.hole_names {
+            if name.is_empty()
+                || name.len() > 64
+                || !name
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
+                || !names.insert(name)
+            {
+                return Err(invalid(
+                    "hole names must be unique ASCII alphanumeric/_.- strings of 1..64 bytes",
+                ));
+            }
+        }
+        let mut starts = vec![0];
+        starts.extend(self.hole_starts.iter().map(|&s| s as usize));
+        starts.push(n);
+        let mut ranges = vec![];
+        for pair in starts.windows(2) {
+            if pair[1] <= pair[0] || pair[1] > n || !(3..=64).contains(&(pair[1] - pair[0])) {
+                return Err(unsupported("each profile boundary requires 3..64 corners"));
+            }
+            ranges.push(pair[0]..pair[1]);
+        }
+        Ok(ranges)
+    }
+    pub fn rings(&self) -> Result<Vec<&[VertexId]>, ModelError> {
+        Ok(self
+            .ring_ranges()?
+            .into_iter()
+            .map(|r| &self.vertices[r])
+            .collect())
+    }
+    pub fn boundary_corner_pairs(&self) -> Result<Vec<(usize, usize)>, ModelError> {
+        let mut edges = vec![];
+        for r in self.ring_ranges()? {
+            for i in r.clone() {
+                edges.push((i, if i + 1 == r.end { r.start } else { i + 1 }));
+            }
+        }
+        Ok(edges)
+    }
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolyEdge {
+    pub vertices: [VertexId; 2],
+    pub seam: bool,
+    pub crease: f32,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolyMesh {
+    pub vertices: BTreeMap<VertexId, [f32; 3]>,
+    pub faces: BTreeMap<FaceId, PolyFace>,
+    pub edges: BTreeMap<EdgeId, PolyEdge>,
+    pub next_id: u64,
+}
+impl Default for PolyMesh {
+    fn default() -> Self {
+        Self {
+            vertices: BTreeMap::new(),
+            faces: BTreeMap::new(),
+            edges: BTreeMap::new(),
+            next_id: 1,
+        }
+    }
+}
+#[derive(Debug, thiserror::Error)]
+pub enum ModelError {
+    #[error("geometric intersections: {diagnostics:?}")]
+    Intersection {
+        diagnostics: Vec<spatial::IntersectionDiagnostic>,
+        /// IDs in diagnostics belong to this unpublished candidate. Callers
+        /// retaining stable identities must reserve through this high-water mark.
+        candidate_next_id: u64,
+    },
+    #[error("invalid model: {0}")]
+    Invalid(String),
+    #[error("unsupported operation: {0}")]
+    Unsupported(String),
+}
+fn invalid(s: impl Into<String>) -> ModelError {
+    ModelError::Invalid(s.into())
+}
+fn unsupported(s: impl Into<String>) -> ModelError {
+    ModelError::Unsupported(s.into())
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Primitive {
+    Sphere {
+        radius: f32,
+        segments: u32,
+        rings: u32,
+    },
+    Cone {
+        radius: f32,
+        height: f32,
+        segments: u32,
+    },
+    Frustum {
+        bottom_radius: f32,
+        top_radius: f32,
+        height: f32,
+        segments: u32,
+    },
+    Torus {
+        major_radius: f32,
+        minor_radius: f32,
+        segments: u32,
+        minor_segments: u32,
+    },
+    Capsule {
+        radius: f32,
+        cylinder_height: f32,
+        segments: u32,
+        hemisphere_rings: u32,
+    },
+    Profile {
+        profile: Profile,
+    },
+    Plane {
+        size: [f32; 2],
+    },
+    Box {
+        size: [f32; 3],
+    },
+    Cylinder {
+        radius: f32,
+        height: f32,
+        segments: u32,
+    },
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    content = "parameters",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
+pub enum Operation {
+    Loft {
+        sections: Vec<LoftSection>,
+        material: u32,
+    },
+    Boolean {
+        kind: BooleanKind,
+        operand: Box<PolyMesh>,
+    },
+    Mirror {
+        faces: Vec<FaceId>,
+        origin: [f32; 3],
+        normal: [f32; 3],
+        keep_original: bool,
+    },
+    LinearArray {
+        faces: Vec<FaceId>,
+        offset: [f32; 3],
+        count: u32,
+    },
+    RadialArray {
+        faces: Vec<FaceId>,
+        axis_origin: [f32; 3],
+        axis_direction: [f32; 3],
+        step_degrees: f32,
+        count: u32,
+    },
+    Subdivide {
+        faces: Vec<FaceId>,
+    },
+    LoopCut {
+        edge: EdgeId,
+        factor: f32,
+    },
+    EdgeSlide {
+        edges: Vec<EdgeId>,
+        rails: Vec<[VertexId; 2]>,
+        factor: f32,
+    },
+    DissolveEdges {
+        edges: Vec<EdgeId>,
+    },
+    BevelProfile {
+        edges: Vec<EdgeId>,
+        width: f32,
+        segments: u32,
+    },
+    SetQuadDiagonal {
+        faces: Vec<FaceId>,
+        diagonal: Option<QuadDiagonal>,
+    },
+    SetFaceShading {
+        faces: Vec<FaceId>,
+        shading: FaceShading,
+    },
+    Primitive(Primitive),
+    Bevel {
+        edge: EdgeId,
+        width: f32,
+    },
+    Sweep {
+        face: FaceId,
+        path: Vec<[f32; 3]>,
+        initial_up: [f32; 3],
+        twist_degrees: f32,
+    },
+    Revolve {
+        face: FaceId,
+        axis_origin: [f32; 3],
+        axis_direction: [f32; 3],
+        angle_degrees: f32,
+        segments: u32,
+    },
+    ExtrudeProfile {
+        face: FaceId,
+        height: f32,
+    },
+    BevelEdges {
+        edges: Vec<EdgeId>,
+        width: f32,
+    },
+    SetMaterial {
+        faces: Vec<FaceId>,
+        material: u32,
+    },
+    SetEdgeAttributes {
+        edges: Vec<EdgeId>,
+        seam: bool,
+        crease: f32,
+    },
+    SetCornerUvs {
+        face: FaceId,
+        uvs: Vec<[f32; 2]>,
+    },
+    Transform {
+        vertices: Vec<VertexId>,
+        matrix: [[f32; 3]; 3],
+        offset: [f32; 3],
+    },
+    Extrude {
+        faces: Vec<FaceId>,
+        offset: [f32; 3],
+    },
+    /// Uniform geometric offset inside a single planar convex polygon.
+    Inset {
+        face: FaceId,
+        distance: f32,
+    },
+    Bridge {
+        first: Vec<VertexId>,
+        second: Vec<VertexId>,
+        material: u32,
+    },
+    /// Also remove vertices no longer referenced by any face.
+    DeleteFaces {
+        faces: Vec<FaceId>,
+    },
+    EdgeFlip {
+        edge: EdgeId,
+    },
+    FaceSplit {
+        face: FaceId,
+        a: VertexId,
+        b: VertexId,
+    },
+    /// Midpoint collapse, accepted only if complete result validation succeeds.
+    EdgeCollapse {
+        edge: EdgeId,
+    },
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PositionTerm {
+    pub source: VertexId,
+    pub weight: f32,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PositionRecipe {
+    pub vertex: VertexId,
+    pub terms: Vec<PositionTerm>,
+    pub matrix: [[f32; 3]; 3],
+    pub offset: [f32; 3],
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum CornerRecipe {
+    Source {
+        face: FaceId,
+        corner: u32,
+        vertex: VertexId,
+    },
+    Explicit {
+        vertex: VertexId,
+        uv: [f32; 2],
+    },
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub enum FaceConstruction {
+    Corners,
+    CapFromFace {
+        source_face: FaceId,
+        vertices: Vec<VertexId>,
+    },
+    SideFromEdge {
+        source_face: FaceId,
+        source_corner: u32,
+        top_a: VertexId,
+        top_b: VertexId,
+    },
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FaceRecipe {
+    pub face: FaceId,
+    pub material: u32,
+    pub corners: Vec<CornerRecipe>,
+    pub construction: FaceConstruction,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OperationPlan {
+    pub source: PolyMesh,
+    pub topology: PolyMesh,
+    pub positions: Vec<PositionRecipe>,
+    pub faces: Vec<FaceRecipe>,
+    pub output_roles: BTreeMap<String, Vec<FaceId>>,
+    pub vertex_roles: BTreeMap<String, Vec<VertexId>>,
+    pub edge_roles: BTreeMap<String, Vec<EdgeId>>,
+    pub provenance: BTreeMap<FaceId, Vec<FaceId>>,
+}
+const IDENTITY: [[f32; 3]; 3] = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]];
+fn key(mut e: [VertexId; 2]) -> [VertexId; 2] {
+    e.sort();
+    e
+}
+fn alloc(m: &mut PolyMesh) -> Result<u64, ModelError> {
+    let id = m.next_id;
+    m.next_id = m
+        .next_id
+        .checked_add(1)
+        .ok_or_else(|| invalid("ID space exhausted"))?;
+    Ok(id)
+}
+fn add_vertex(m: &mut PolyMesh, p: [f32; 3]) -> Result<VertexId, ModelError> {
+    let v = VertexId(alloc(m)?);
+    m.vertices.insert(v, p);
+    Ok(v)
+}
+fn add_face(
+    m: &mut PolyMesh,
+    vertices: Vec<VertexId>,
+    corner_uvs: Vec<[f32; 2]>,
+    material: u32,
+) -> Result<FaceId, ModelError> {
+    let f = FaceId(alloc(m)?);
+    m.faces.insert(
+        f,
+        PolyFace {
+            quad_diagonal: None,
+            shading: Default::default(),
+            vertices,
+            corner_uvs,
+            material,
+            hole_starts: vec![],
+            hole_names: vec![],
+        },
+    );
+    Ok(f)
+}
+fn rebuild_edges(m: &mut PolyMesh) -> Result<(), ModelError> {
+    let old = m
+        .edges
+        .iter()
+        .map(|(&i, e)| (key(e.vertices), (i, e.clone())))
+        .collect::<BTreeMap<_, _>>();
+    let mut wanted = BTreeSet::new();
+    for f in m.faces.values() {
+        for (a, b) in f.boundary_corner_pairs()? {
+            wanted.insert(key([f.vertices[a], f.vertices[b]]));
+        }
+    }
+    m.edges.clear();
+    for vertices in wanted {
+        if let Some((id, e)) = old.get(&vertices) {
+            m.edges.insert(*id, e.clone());
+        } else {
+            let id = EdgeId(alloc(m)?);
+            m.edges.insert(
+                id,
+                PolyEdge {
+                    vertices,
+                    seam: false,
+                    crease: 0.,
+                },
+            );
+        }
+    }
+    Ok(())
+}
+fn prune(m: &mut PolyMesh) {
+    let used = m
+        .faces
+        .values()
+        .flat_map(|f| f.vertices.iter().copied())
+        .collect::<BTreeSet<_>>();
+    m.vertices.retain(|v, _| used.contains(v));
+}
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a.into_iter().zip(b).map(|(a, b)| a * b).sum()
+}
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+fn sub(a: [f32; 3], b: [f32; 3]) -> [f64; 3] {
+    std::array::from_fn(|k| f64::from(a[k]) - f64::from(b[k]))
+}
+fn face_projection(m: &PolyMesh, f: &PolyFace) -> Result<(Vec<[f32; 2]>, f64), ModelError> {
+    let ranges = f.ring_ranges()?;
+    let outer_end = ranges[0].end;
+    let p = f
+        .vertices
+        .iter()
+        .map(|v| {
+            m.vertices
+                .get(v)
+                .copied()
+                .ok_or_else(|| invalid("missing face vertex"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let origin = p[0];
+    let mut normal = [0.; 3];
+    for i in 1..outer_end - 1 {
+        let n = cross(sub(p[i], origin), sub(p[i + 1], origin));
+        for k in 0..3 {
+            normal[k] += n[k];
+        }
+    }
+    let length = dot(normal, normal).sqrt();
+    if length == 0. || !length.is_finite() {
+        return Err(invalid("degenerate polygon"));
+    }
+    normal = normal.map(|x| x / length);
+    let extent = p
+        .iter()
+        .map(|&p| dot(sub(p, origin), sub(p, origin)).sqrt())
+        .fold(0., f64::max);
+    if p.iter()
+        .any(|&p| dot(sub(p, origin), normal).abs() > extent.max(1e-20) * 1e-5)
+    {
+        return Err(unsupported("nonplanar polygon"));
+    }
+    let drop = (0..3)
+        .max_by(|&a, &b| normal[a].abs().total_cmp(&normal[b].abs()))
+        .unwrap();
+    let axes = match drop {
+        0 => [1, 2],
+        1 => [2, 0],
+        _ => [0, 1],
+    };
+    let projected = p
+        .iter()
+        .map(|p| [p[axes[0]], p[axes[1]]])
+        .collect::<Vec<_>>();
+    let area = (0..outer_end)
+        .map(|i| {
+            let a = projected[i];
+            let b = projected[(i + 1) % outer_end];
+            let origin = projected[0];
+            (f64::from(a[0]) - f64::from(origin[0])) * (f64::from(b[1]) - f64::from(origin[1]))
+                - (f64::from(a[1]) - f64::from(origin[1]))
+                    * (f64::from(b[0]) - f64::from(origin[0]))
+        })
+        .sum::<f64>();
+    if area == 0. {
+        return Err(invalid("zero polygon area"));
+    }
+    Ok((projected, area.signum()))
+}
+fn orient(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> i8 {
+    mesh_core::orient2d(a, b, c).unwrap_or(0)
+}
+fn on_segment(a: [f32; 2], b: [f32; 2], p: [f32; 2]) -> bool {
+    orient(a, b, p) == 0 && (0..2).all(|k| p[k] >= a[k].min(b[k]) && p[k] <= a[k].max(b[k]))
+}
+fn intersect(a: [f32; 2], b: [f32; 2], c: [f32; 2], d: [f32; 2]) -> bool {
+    let (x, y, z, w) = (
+        orient(a, b, c),
+        orient(a, b, d),
+        orient(c, d, a),
+        orient(c, d, b),
+    );
+    (x * y < 0 && z * w < 0)
+        || on_segment(a, b, c)
+        || on_segment(a, b, d)
+        || on_segment(c, d, a)
+        || on_segment(c, d, b)
+}
+pub fn face_triangles(m: &PolyMesh, f: &PolyFace) -> Result<Vec<[usize; 3]>, ModelError> {
+    if let Some(diagonal) = f.quad_diagonal {
+        return quad::triangles(m, f, diagonal);
+    }
+    let (projected, sign) = face_projection(m, f)?;
+    let triangles = profile::triangulate_boundaries(&projected, &f.ring_ranges()?, sign)?;
+    if triangles.len() != f.vertices.len() + 2 * f.hole_starts.len() - 2 {
+        return Err(invalid(
+            "triangulation triangle count does not match polygon holes",
+        ));
+    }
+    let mut incidence: BTreeMap<(usize, usize), Vec<(usize, usize)>> = BTreeMap::new();
+    for t in &triangles {
+        for k in 0..3 {
+            let (a, b) = (t[k], t[(k + 1) % 3]);
+            incidence
+                .entry((a.min(b), a.max(b)))
+                .or_default()
+                .push((a, b));
+        }
+    }
+    let mut boundary = BTreeSet::new();
+    for edges in incidence.values() {
+        match edges.as_slice() {
+            [edge] => {
+                boundary.insert(*edge);
+            }
+            [a, b] if a.0 == b.1 && a.1 == b.0 => {}
+            _ => {
+                return Err(invalid(
+                    "triangulation incidence is not an oriented surface",
+                ));
+            }
+        }
+    }
+    if boundary != f.boundary_corner_pairs()?.into_iter().collect() {
+        return Err(invalid(
+            "triangulation does not preserve every polygon boundary",
+        ));
+    }
+    Ok(triangles)
+}
+
+#[derive(Clone, Debug)]
+pub struct Triangulation {
+    pub mesh: mesh_core::Mesh,
+    pub triangle_faces: Vec<FaceId>,
+    pub vertex_ids: Vec<VertexId>,
+}
+pub fn triangulate(m: &PolyMesh) -> Result<Triangulation, ModelError> {
+    let vertex_ids = m.vertices.keys().copied().collect::<Vec<_>>();
+    let indices = vertex_ids
+        .iter()
+        .enumerate()
+        .map(|(i, &v)| (v, i as u32))
+        .collect::<BTreeMap<_, _>>();
+    let mut result = Triangulation {
+        mesh: mesh_core::Mesh {
+            positions: m.vertices.values().copied().collect(),
+            triangles: vec![],
+            corner_uvs: vec![],
+        },
+        triangle_faces: vec![],
+        vertex_ids,
+    };
+    for (&id, f) in &m.faces {
+        if f.corner_uvs.len() != f.vertices.len() {
+            return Err(invalid("corner attribute count"));
+        }
+        for t in face_triangles(m, f)? {
+            result
+                .mesh
+                .triangles
+                .push(t.map(|k| indices[&f.vertices[k]]));
+            result.mesh.corner_uvs.push(t.map(|k| f.corner_uvs[k]));
+            result.triangle_faces.push(id);
+        }
+    }
+    Ok(result)
+}
+pub fn validate_topology(m: &PolyMesh) -> Result<(), ModelError> {
+    if m.next_id == 0 {
+        return Err(invalid("persistent ID high-water mark must be nonzero"));
+    }
+    if m.vertices.len() > 100_000 || m.faces.len() > 100_000 {
+        return Err(unsupported("100000 entity budget"));
+    }
+    if m.vertices.values().flatten().any(|x| !x.is_finite()) {
+        return Err(invalid("nonfinite position"));
+    }
+    let mut ids = BTreeSet::new();
+    for id in m
+        .vertices
+        .keys()
+        .map(|v| v.0)
+        .chain(m.faces.keys().map(|v| v.0))
+        .chain(m.edges.keys().map(|v| v.0))
+    {
+        if id == 0 || id >= m.next_id || !ids.insert(id) {
+            return Err(invalid("persistent ID uniqueness/high-water violation"));
+        }
+    }
+    let mut wanted = BTreeSet::new();
+    for f in m.faces.values() {
+        if f.vertices.iter().copied().collect::<BTreeSet<_>>().len() != f.vertices.len() {
+            return Err(invalid("repeated polygon vertex"));
+        }
+        if f.corner_uvs.iter().flatten().any(|v| !v.is_finite()) {
+            return Err(invalid("nonfinite UV"));
+        }
+        for (a, b) in f.boundary_corner_pairs()? {
+            wanted.insert(key([f.vertices[a], f.vertices[b]]));
+        }
+    }
+    let mut found = BTreeSet::new();
+    for e in m.edges.values() {
+        if e.vertices[0] == e.vertices[1]
+            || !e.crease.is_finite()
+            || !(0.0..=1.0).contains(&e.crease)
+            || !found.insert(key(e.vertices))
+        {
+            return Err(invalid("invalid edge metadata"));
+        }
+    }
+    if wanted != found {
+        return Err(invalid("edge table does not match polygon boundaries"));
+    }
+    let t = triangulate(m)?;
+    mesh_core::validate_mesh(&t.mesh).map_err(|e| invalid(e.to_string()))
+}
+pub fn validate(m: &PolyMesh) -> Result<(), ModelError> {
+    // SpatialIndex checks its derived-triangle budget before structural
+    // validation/triangulation, and then checks every geometric contact.
+    spatial::reject_intersections(m)
+}
+
+fn primitive_mesh(m: &mut PolyMesh, p: &Primitive) -> Result<(), ModelError> {
+    if !m.vertices.is_empty() || !m.faces.is_empty() {
+        return Err(unsupported("primitive creation requires an empty mesh"));
+    }
+    let uv4 = vec![[0., 0.], [1., 0.], [1., 1.], [0., 1.]];
+    match *p {
+        Primitive::Sphere { .. }
+        | Primitive::Cone { .. }
+        | Primitive::Frustum { .. }
+        | Primitive::Torus { .. }
+        | Primitive::Capsule { .. } => constructors::build(m, p)?,
+        Primitive::Profile { ref profile } => profile::append(m, profile)?,
+        Primitive::Plane { size } => {
+            if size.iter().any(|x| !x.is_finite() || *x <= 0.) {
+                return Err(invalid("positive finite primitive dimensions required"));
+            }
+            let mut vs = vec![];
+            for p in [
+                [-size[0] / 2., -size[1] / 2., 0.],
+                [size[0] / 2., -size[1] / 2., 0.],
+                [size[0] / 2., size[1] / 2., 0.],
+                [-size[0] / 2., size[1] / 2., 0.],
+            ] {
+                vs.push(add_vertex(m, p)?);
+            }
+            add_face(m, vs, uv4, 0)?;
+        }
+        Primitive::Box { size } => {
+            if size.iter().any(|x| !x.is_finite() || *x <= 0.) {
+                return Err(invalid("positive finite primitive dimensions required"));
+            }
+            let mut vs = vec![];
+            for z in [-1., 1.] {
+                for [x, y] in [[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]] {
+                    vs.push(add_vertex(
+                        m,
+                        [x * size[0] / 2., y * size[1] / 2., z * size[2] / 2.],
+                    )?);
+                }
+            }
+            for ring in [
+                [0, 3, 2, 1],
+                [4, 5, 6, 7],
+                [0, 1, 5, 4],
+                [1, 2, 6, 5],
+                [2, 3, 7, 6],
+                [3, 0, 4, 7],
+            ] {
+                add_face(m, ring.map(|i| vs[i]).to_vec(), uv4.clone(), 0)?;
+            }
+        }
+        Primitive::Cylinder {
+            radius,
+            height,
+            segments,
+        } => {
+            if !radius.is_finite()
+                || radius <= 0.
+                || !height.is_finite()
+                || height <= 0.
+                || !(3..=64).contains(&segments)
+            {
+                return Err(unsupported(
+                    "cylinder requires positive finite dimensions and 3..64 segments",
+                ));
+            }
+            let n = segments as usize;
+            let mut vs = vec![];
+            for z in [-height / 2., height / 2.] {
+                for i in 0..n {
+                    let a = i as f32 * std::f32::consts::TAU / n as f32;
+                    vs.push(add_vertex(m, [radius * a.cos(), radius * a.sin(), z])?);
+                }
+            }
+            let capuv = |i: usize| {
+                let p = m.vertices[&vs[i]];
+                [p[0] / (2. * radius) + 0.5, p[1] / (2. * radius) + 0.5]
+            };
+            let bottom = (0..n).rev().collect::<Vec<_>>();
+            let top = (n..2 * n).collect::<Vec<_>>();
+            let buv = bottom.iter().map(|&i| capuv(i)).collect();
+            let tuv = top.iter().map(|&i| capuv(i)).collect();
+            add_face(m, bottom.iter().map(|&i| vs[i]).collect(), buv, 0)?;
+            add_face(m, top.iter().map(|&i| vs[i]).collect(), tuv, 0)?;
+            for i in 0..n {
+                let j = (i + 1) % n;
+                add_face(m, vec![vs[i], vs[j], vs[j + n], vs[i + n]], uv4.clone(), 0)?;
+            }
+        }
+    }
+    Ok(())
+}
+fn copy_recipe(v: VertexId) -> PositionRecipe {
+    PositionRecipe {
+        vertex: v,
+        terms: vec![PositionTerm {
+            source: v,
+            weight: 1.,
+        }],
+        matrix: IDENTITY,
+        offset: [0.; 3],
+    }
+}
+fn select_faces(m: &PolyMesh, ids: &[FaceId]) -> Result<BTreeSet<FaceId>, ModelError> {
+    let set = ids.iter().copied().collect::<BTreeSet<_>>();
+    if set.is_empty() || set.len() != ids.len() || set.iter().any(|f| !m.faces.contains_key(f)) {
+        return Err(invalid("empty, duplicate, or missing selected faces"));
+    }
+    Ok(set)
+}
+fn disk_boundary(
+    m: &PolyMesh,
+    selected: &BTreeSet<FaceId>,
+) -> Result<Vec<(FaceId, usize)>, ModelError> {
+    let mut edges: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    let mut vs = BTreeSet::new();
+    for &id in selected {
+        let f = &m.faces[&id];
+        vs.extend(f.vertices.iter().copied());
+        for k in 0..f.vertices.len() {
+            edges
+                .entry(key([f.vertices[k], f.vertices[(k + 1) % f.vertices.len()]]))
+                .or_default()
+                .push((id, k));
+        }
+    }
+    if vs.len() as isize - edges.len() as isize + selected.len() as isize != 1 {
+        return Err(unsupported("extrude selection must be a connected disk"));
+    }
+    let mut reached = BTreeSet::from([*selected.first().unwrap()]);
+    loop {
+        let before = reached.len();
+        for fs in edges.values() {
+            if fs.iter().any(|(f, _)| reached.contains(f)) {
+                reached.extend(fs.iter().map(|(f, _)| *f));
+            }
+        }
+        if reached.len() == before {
+            break;
+        }
+    }
+    if reached.len() != selected.len() {
+        return Err(unsupported("extrude selection disconnected"));
+    }
+    let boundary = edges
+        .values()
+        .filter(|fs| fs.len() == 1)
+        .map(|fs| fs[0])
+        .collect::<Vec<_>>();
+    if boundary.len() < 3 {
+        return Err(unsupported("closed extrusion selection"));
+    }
+    let mut next = BTreeMap::new();
+    for &(id, k) in &boundary {
+        let f = &m.faces[&id];
+        if next
+            .insert(f.vertices[k], f.vertices[(k + 1) % f.vertices.len()])
+            .is_some()
+        {
+            return Err(unsupported("branching region boundary"));
+        }
+    }
+    let start = *next.first_key_value().unwrap().0;
+    let mut current = start;
+    let mut seen = BTreeSet::new();
+    while seen.insert(current) {
+        current = *next
+            .get(&current)
+            .ok_or_else(|| unsupported("open region boundary"))?;
+    }
+    if current != start || seen.len() != boundary.len() {
+        return Err(unsupported("multiple region boundaries"));
+    }
+    Ok(boundary)
+}
+/// Plan logical topology and GPU recipes; validates source and candidate geometry
+/// independently on CPU as a precondition check. Production publication still
+/// requires GPU recipe evaluation and validation of its actual returned mesh.
+pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
+    validate(source)?;
+    // Legacy topology tools have planar-polygon contracts. An explicit quad
+    // diagonal is a surface definition, and must not be silently discarded or
+    // reinterpreted by an operation that changes its boundary ordering.
+    let touched_by_legacy = |id: FaceId, f: &PolyFace| -> bool {
+        match operation {
+            Operation::Extrude { faces, .. } => faces.contains(&id),
+            Operation::Inset { face, .. }
+            | Operation::FaceSplit { face, .. }
+            | Operation::ExtrudeProfile { face, .. }
+            | Operation::Revolve { face, .. }
+            | Operation::Sweep { face, .. } => *face == id,
+            Operation::Bevel { edge, .. }
+            | Operation::EdgeFlip { edge }
+            | Operation::EdgeCollapse { edge } => source
+                .edges
+                .get(edge)
+                .is_some_and(|e| f.vertices.iter().any(|v| e.vertices.contains(v))),
+            Operation::BevelEdges { edges, .. } => edges.iter().any(|edge| {
+                source
+                    .edges
+                    .get(edge)
+                    .is_some_and(|e| f.vertices.iter().any(|v| e.vertices.contains(v)))
+            }),
+            _ => false,
+        }
+    };
+    if source
+        .faces
+        .iter()
+        .any(|(&id, f)| f.quad_diagonal.is_some() && touched_by_legacy(id, f))
+    {
+        return Err(unsupported(
+            "legacy topology operation on an explicit-diagonal quad; clear the diagonal only if planar, or use a supported quad operation",
+        ));
+    }
+    match operation {
+        Operation::Extrude { faces, .. }
+            if faces.iter().any(|f| {
+                source
+                    .faces
+                    .get(f)
+                    .is_some_and(|f| !f.hole_starts.is_empty())
+            }) =>
+        {
+            return Err(unsupported("use extrude_profile for a face with holes"));
+        }
+        Operation::Inset { face, .. } | Operation::FaceSplit { face, .. }
+            if source
+                .faces
+                .get(face)
+                .is_some_and(|f| !f.hole_starts.is_empty()) =>
+        {
+            return Err(unsupported("operation does not support holed faces"));
+        }
+        Operation::EdgeCollapse { edge }
+            if source.edges.get(edge).is_some_and(|edge| {
+                source.faces.values().any(|f| {
+                    !f.hole_starts.is_empty()
+                        && f.vertices.iter().any(|v| edge.vertices.contains(v))
+                })
+            }) =>
+        {
+            return Err(unsupported(
+                "edge collapse does not support a holed incident face",
+            ));
+        }
+        _ => {}
+    }
+    let mut m = source.clone();
+    let mut recipes = BTreeMap::new();
+    let mut constructions = BTreeMap::new();
+    let mut revolve_edge_attributes = BTreeMap::new();
+    let mut named_edge_pairs = BTreeMap::new();
+    let mut roles = BTreeMap::new();
+    let mut provenance = BTreeMap::new();
+    for &v in source.vertices.keys() {
+        recipes.insert(v, copy_recipe(v));
+    }
+    match operation {
+        Operation::Loft { sections, material } => {
+            let result = loft::apply(
+                source,
+                &mut m,
+                sections,
+                *material,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::Boolean { kind, operand } => {
+            let result = boolean::apply(
+                source,
+                &mut m,
+                *kind,
+                operand,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+        }
+        Operation::Mirror {
+            faces,
+            origin,
+            normal,
+            keep_original,
+        } => {
+            let result = repetition::mirror(
+                source,
+                &mut m,
+                faces,
+                *origin,
+                *normal,
+                *keep_original,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::LinearArray {
+            faces,
+            offset,
+            count,
+        } => {
+            let result = repetition::linear_array(
+                source,
+                &mut m,
+                faces,
+                *offset,
+                *count,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::RadialArray {
+            faces,
+            axis_origin,
+            axis_direction,
+            step_degrees,
+            count,
+        } => {
+            let result = repetition::radial_array(
+                source,
+                &mut m,
+                faces,
+                *axis_origin,
+                *axis_direction,
+                *step_degrees,
+                *count,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::Subdivide { faces } => {
+            let result = subdivision::apply(source, &mut m, faces, &mut recipes, &mut provenance)?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::LoopCut { edge, factor } => {
+            let result = quad_edit::loop_cut(
+                source,
+                &mut m,
+                *edge,
+                *factor,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+            named_edge_pairs = result.edge_roles;
+        }
+        Operation::EdgeSlide {
+            edges,
+            rails,
+            factor,
+        } => {
+            let result = quad_edit::edge_slide(
+                source,
+                &mut m,
+                edges,
+                rails,
+                *factor,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+            named_edge_pairs = result.edge_roles;
+        }
+        Operation::DissolveEdges { edges } => {
+            let result = quad_edit::dissolve(source, &mut m, edges, &mut provenance)?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+            named_edge_pairs = result.edge_roles;
+        }
+        Operation::BevelProfile {
+            edges,
+            width,
+            segments,
+        } => {
+            let result = bevel_profile::apply_edges(
+                source,
+                &mut m,
+                edges,
+                *width,
+                *segments,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.insert("bevel_faces".into(), result.bevel_faces);
+            roles.insert("modified_faces".into(), result.modified_faces);
+        }
+        Operation::SetQuadDiagonal { faces, diagonal } => {
+            for id in select_faces(source, faces)? {
+                let f = m.faces.get_mut(&id).unwrap();
+                if diagonal.is_some() && (f.vertices.len() != 4 || !f.hole_starts.is_empty()) {
+                    return Err(unsupported(
+                        "explicit quad diagonal requires a four-corner face without holes",
+                    ));
+                }
+                f.quad_diagonal = *diagonal;
+            }
+        }
+        Operation::SetFaceShading { faces, shading } => {
+            for id in select_faces(source, faces)? {
+                m.faces.get_mut(&id).unwrap().shading = *shading;
+            }
+        }
+        Operation::Sweep {
+            face,
+            path,
+            initial_up,
+            twist_degrees,
+        } => {
+            let result = sweep::apply(
+                source,
+                &mut m,
+                *face,
+                path,
+                *initial_up,
+                *twist_degrees,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::Revolve {
+            face,
+            axis_origin,
+            axis_direction,
+            angle_degrees,
+            segments,
+        } => {
+            let result = revolve::apply(
+                source,
+                &mut m,
+                *face,
+                *axis_origin,
+                *axis_direction,
+                *angle_degrees,
+                *segments,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::ExtrudeProfile { face, height } => {
+            let outputs = profile_extrude::apply(
+                source,
+                &mut m,
+                *face,
+                *height,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            for &top in &outputs["top"] {
+                constructions.insert(
+                    top,
+                    FaceConstruction::CapFromFace {
+                        source_face: *face,
+                        vertices: m.faces[&top].vertices.clone(),
+                    },
+                );
+            }
+            roles.extend(outputs);
+        }
+        Operation::Bevel { edge, width } => {
+            let output =
+                bevel::apply(source, &mut m, *edge, *width, &mut recipes, &mut provenance)?;
+            roles.insert("bevel_faces".into(), vec![output.bevel_face]);
+            roles.insert("modified_faces".into(), output.modified_faces);
+        }
+        Operation::BevelEdges { edges, width } => {
+            let result =
+                bevel::apply_edges(source, &mut m, edges, *width, &mut recipes, &mut provenance)?;
+            roles.insert("bevel_faces".into(), result.bevel_faces);
+            roles.insert("corner_faces".into(), result.corner_faces);
+            roles.insert("modified_faces".into(), result.modified_faces);
+        }
+        Operation::SetMaterial { faces, material } => {
+            for face in select_faces(source, faces)? {
+                m.faces.get_mut(&face).unwrap().material = *material;
+            }
+        }
+        Operation::SetEdgeAttributes {
+            edges,
+            seam,
+            crease,
+        } => {
+            let selected = edges.iter().copied().collect::<BTreeSet<_>>();
+            if selected.is_empty()
+                || selected.len() != edges.len()
+                || !crease.is_finite()
+                || !(0.0..=1.0).contains(crease)
+            {
+                return Err(invalid("invalid edge attribute selection or crease"));
+            }
+            for id in selected {
+                let e = m
+                    .edges
+                    .get_mut(&id)
+                    .ok_or_else(|| invalid("missing attribute edge"))?;
+                e.seam = *seam;
+                e.crease = *crease;
+            }
+        }
+        Operation::SetCornerUvs { face, uvs } => {
+            let f = m
+                .faces
+                .get_mut(face)
+                .ok_or_else(|| invalid("missing UV face"))?;
+            if uvs.len() != f.vertices.len() || uvs.iter().flatten().any(|v| !v.is_finite()) {
+                return Err(invalid("UV corner count or nonfinite UV"));
+            }
+            f.corner_uvs = uvs.clone();
+        }
+        Operation::Primitive(p) => {
+            primitive_mesh(&mut m, p)?;
+            for (&v, &p) in &m.vertices {
+                recipes.insert(
+                    v,
+                    PositionRecipe {
+                        vertex: v,
+                        terms: vec![],
+                        matrix: IDENTITY,
+                        offset: p,
+                    },
+                );
+            }
+            roles.insert("faces".into(), m.faces.keys().copied().collect());
+        }
+        Operation::Transform {
+            vertices,
+            matrix,
+            offset,
+        } => {
+            let ids = vertices.iter().copied().collect::<BTreeSet<_>>();
+            if ids.is_empty()
+                || ids.len() != vertices.len()
+                || ids.iter().any(|v| !m.vertices.contains_key(v))
+                || matrix
+                    .iter()
+                    .flatten()
+                    .chain(offset)
+                    .any(|v| !v.is_finite())
+            {
+                return Err(invalid("invalid transform selection or matrix"));
+            }
+            for v in ids {
+                recipes.insert(
+                    v,
+                    PositionRecipe {
+                        vertex: v,
+                        terms: vec![PositionTerm {
+                            source: v,
+                            weight: 1.,
+                        }],
+                        matrix: *matrix,
+                        offset: *offset,
+                    },
+                );
+            }
+        }
+        Operation::Extrude { faces, offset } => {
+            if offset.iter().any(|v| !v.is_finite()) || offset.iter().all(|&v| v == 0.) {
+                return Err(invalid("extrude requires finite nonzero offset"));
+            }
+            let selected = select_faces(source, faces)?;
+            let boundary = disk_boundary(source, &selected)?;
+            let vertices = selected
+                .iter()
+                .flat_map(|f| source.faces[f].vertices.iter().copied())
+                .collect::<BTreeSet<_>>();
+            let mut mapped = BTreeMap::new();
+            for v in vertices {
+                let nv = add_vertex(&mut m, [0.; 3])?;
+                mapped.insert(v, nv);
+                let mut r = copy_recipe(v);
+                r.vertex = nv;
+                r.offset = *offset;
+                recipes.insert(nv, r);
+            }
+            for &f in &selected {
+                let sf = &source.faces[&f];
+                let ring = sf.vertices.iter().map(|v| mapped[v]).collect::<Vec<_>>();
+                m.faces.get_mut(&f).unwrap().vertices = ring.clone();
+                constructions.insert(
+                    f,
+                    FaceConstruction::CapFromFace {
+                        source_face: f,
+                        vertices: ring,
+                    },
+                );
+                provenance.insert(f, vec![f]);
+            }
+            let mut sides = vec![];
+            for (f, k) in boundary {
+                let sf = &source.faces[&f];
+                let (a, b) = (sf.vertices[k], sf.vertices[(k + 1) % sf.vertices.len()]);
+                let id = add_face(
+                    &mut m,
+                    vec![a, b, mapped[&b], mapped[&a]],
+                    vec![[0., 0.], [1., 0.], [1., 1.], [0., 1.]],
+                    sf.material,
+                )?;
+                constructions.insert(
+                    id,
+                    FaceConstruction::SideFromEdge {
+                        source_face: f,
+                        source_corner: k as u32,
+                        top_a: mapped[&a],
+                        top_b: mapped[&b],
+                    },
+                );
+                provenance.insert(id, vec![f]);
+                sides.push(id);
+            }
+            roles.insert("top".into(), faces.clone());
+            roles.insert("cap".into(), faces.clone());
+            roles.insert("side_faces".into(), sides.clone());
+            roles.insert("sides".into(), sides);
+            prune(&mut m);
+        }
+        Operation::Inset { face, distance } => {
+            if !distance.is_finite() || *distance <= 0. {
+                return Err(invalid("inset distance must be positive finite"));
+            }
+            let sf = source
+                .faces
+                .get(face)
+                .ok_or_else(|| invalid("missing inset face"))?
+                .clone();
+            let (projected, sign) = face_projection(source, &sf)?;
+            let n = sf.vertices.len();
+            if (0..n).any(|i| {
+                f64::from(orient(
+                    projected[(i + n - 1) % n],
+                    projected[i],
+                    projected[(i + 1) % n],
+                )) * sign
+                    <= 0.
+            }) {
+                return Err(unsupported("inset supports strictly convex faces only"));
+            }
+            let p0 = source.vertices[&sf.vertices[0]];
+            let e1 = sub(source.vertices[&sf.vertices[1]], p0);
+            let length = dot(e1, e1).sqrt();
+            let u = e1.map(|x| x / length);
+            let normal = cross(e1, sub(source.vertices[&sf.vertices[2]], p0));
+            let normal = normal.map(|x| x / dot(normal, normal).sqrt());
+            let v = cross(normal, u);
+            let points = sf
+                .vertices
+                .iter()
+                .map(|id| {
+                    let d = sub(source.vertices[id], p0);
+                    [dot(d, u), dot(d, v)]
+                })
+                .collect::<Vec<_>>();
+            let mut inner = vec![];
+            for i in 0..n {
+                let a = points[(i + n - 1) % n];
+                let b = points[i];
+                let c = points[(i + 1) % n];
+                let inward = |a: [f64; 2], b: [f64; 2]| {
+                    let d = [b[0] - a[0], b[1] - a[1]];
+                    let len = (d[0] * d[0] + d[1] * d[1]).sqrt();
+                    [-d[1] / len, d[0] / len]
+                };
+                let na = inward(a, b);
+                let nb = inward(b, c);
+                let denominator = 1. + na[0] * nb[0] + na[1] * nb[1];
+                if denominator <= 1e-12 {
+                    return Err(unsupported("inset corner nearly flat"));
+                }
+                let delta = [
+                    f64::from(*distance) * (na[0] + nb[0]) / denominator,
+                    f64::from(*distance) * (na[1] + nb[1]) / denominator,
+                ];
+                let q = [b[0] + delta[0], b[1] + delta[1]];
+                for j in 0..n {
+                    let x = points[j];
+                    let y = points[(j + 1) % n];
+                    let inside = (y[0] - x[0]) * (q[1] - x[1]) - (y[1] - x[1]) * (q[0] - x[0]);
+                    if inside <= 0. {
+                        return Err(invalid("inset exceeds polygon interior"));
+                    }
+                }
+                let off = std::array::from_fn(|k| (u[k] * delta[0] + v[k] * delta[1]) as f32);
+                let nv = add_vertex(&mut m, [0.; 3])?;
+                let mut r = copy_recipe(sf.vertices[i]);
+                r.vertex = nv;
+                r.offset = off;
+                recipes.insert(nv, r);
+                inner.push(nv);
+            }
+            m.faces.get_mut(face).unwrap().vertices = inner.clone();
+            constructions.insert(
+                *face,
+                FaceConstruction::CapFromFace {
+                    source_face: *face,
+                    vertices: inner.clone(),
+                },
+            );
+            let mut rim = vec![];
+            for i in 0..n {
+                let j = (i + 1) % n;
+                let f = add_face(
+                    &mut m,
+                    vec![sf.vertices[i], sf.vertices[j], inner[j], inner[i]],
+                    vec![
+                        sf.corner_uvs[i],
+                        sf.corner_uvs[j],
+                        sf.corner_uvs[j],
+                        sf.corner_uvs[i],
+                    ],
+                    sf.material,
+                )?;
+                provenance.insert(f, vec![*face]);
+                rim.push(f);
+            }
+            provenance.insert(*face, vec![*face]);
+            roles.insert("inset".into(), vec![*face]);
+            roles.insert("cap".into(), vec![*face]);
+            roles.insert("rim".into(), rim);
+        }
+        Operation::DeleteFaces { faces } => {
+            let selected = select_faces(source, faces)?;
+            for f in selected {
+                m.faces.remove(&f);
+            }
+            prune(&mut m);
+        }
+        Operation::FaceSplit { face, a, b } => {
+            let sf = source
+                .faces
+                .get(face)
+                .ok_or_else(|| invalid("missing split face"))?;
+            let ia = sf
+                .vertices
+                .iter()
+                .position(|v| v == a)
+                .ok_or_else(|| invalid("split vertex not in face"))?;
+            let ib = sf
+                .vertices
+                .iter()
+                .position(|v| v == b)
+                .ok_or_else(|| invalid("split vertex not in face"))?;
+            let n = sf.vertices.len();
+            if ia == ib || (ia + 1) % n == ib || (ib + 1) % n == ia {
+                return Err(invalid("split diagonal must join nonadjacent corners"));
+            }
+            let (projection, _) = face_projection(source, sf)?;
+            let pa = projection[ia];
+            let pb = projection[ib];
+            for k in 0..n {
+                let j = (k + 1) % n;
+                if k != ia
+                    && k != ib
+                    && j != ia
+                    && j != ib
+                    && intersect(pa, pb, projection[k], projection[j])
+                {
+                    return Err(invalid("split diagonal crosses polygon boundary"));
+                }
+                if k != ia && k != ib && on_segment(pa, pb, projection[k]) {
+                    return Err(invalid("split diagonal touches another corner"));
+                }
+            }
+            let midpoint = [
+                (f64::from(pa[0]) + f64::from(pb[0])) / 2.,
+                (f64::from(pa[1]) + f64::from(pb[1])) / 2.,
+            ];
+            let mut inside = false;
+            for k in 0..n {
+                let x = projection[k].map(f64::from);
+                let y = projection[(k + 1) % n].map(f64::from);
+                if (x[1] > midpoint[1]) != (y[1] > midpoint[1])
+                    && midpoint[0] < (y[0] - x[0]) * (midpoint[1] - x[1]) / (y[1] - x[1]) + x[0]
+                {
+                    inside = !inside;
+                }
+            }
+            if !inside {
+                return Err(invalid("split diagonal is outside the face"));
+            }
+            let path = |start: usize, end: usize| {
+                let mut p = vec![start];
+                let mut k = start;
+                while k != end {
+                    k = (k + 1) % n;
+                    p.push(k);
+                }
+                p
+            };
+            let x = path(ia, ib);
+            let y = path(ib, ia);
+            m.faces.remove(face);
+            let first = add_face(
+                &mut m,
+                x.iter().map(|&i| sf.vertices[i]).collect(),
+                x.iter().map(|&i| sf.corner_uvs[i]).collect(),
+                sf.material,
+            )?;
+            let id = add_face(
+                &mut m,
+                y.iter().map(|&i| sf.vertices[i]).collect(),
+                y.iter().map(|&i| sf.corner_uvs[i]).collect(),
+                sf.material,
+            )?;
+            provenance.insert(first, vec![*face]);
+            provenance.insert(id, vec![*face]);
+            roles.insert("faces".into(), vec![first, id]);
+        }
+        Operation::EdgeFlip { edge } => {
+            let e = source
+                .edges
+                .get(edge)
+                .ok_or_else(|| invalid("missing flip edge"))?;
+            if e.seam || e.crease != 0. {
+                return Err(unsupported("cannot flip seam or creased edge"));
+            }
+            let incident = source
+                .faces
+                .iter()
+                .filter(|(_, f)| e.vertices.iter().all(|v| f.vertices.contains(v)))
+                .collect::<Vec<_>>();
+            if incident.len() != 2
+                || incident.iter().any(|(_, f)| f.vertices.len() != 3)
+                || incident[0].1.material != incident[1].1.material
+            {
+                return Err(unsupported(
+                    "flip requires two triangles of the same material",
+                ));
+            }
+            let (&f1, x) = incident[0];
+            let (&f2, y) = incident[1];
+            let k = (0..3)
+                .find(|&k| key([x.vertices[k], x.vertices[(k + 1) % 3]]) == key(e.vertices))
+                .unwrap();
+            let (a, b, c) = (
+                x.vertices[k],
+                x.vertices[(k + 1) % 3],
+                x.vertices[(k + 2) % 3],
+            );
+            let d = *y.vertices.iter().find(|&&v| v != a && v != b).unwrap();
+            let quad = PolyFace {
+                quad_diagonal: None,
+                shading: Default::default(),
+                hole_starts: vec![],
+                hole_names: vec![],
+                vertices: vec![a, d, b, c],
+                corner_uvs: vec![[0.; 2]; 4],
+                material: x.material,
+            };
+            let (projected, sign) = face_projection(source, &quad)
+                .map_err(|_| unsupported("edge flip requires a coplanar convex triangle pair"))?;
+            if (0..4).any(|i| {
+                f64::from(orient(
+                    projected[(i + 3) % 4],
+                    projected[i],
+                    projected[(i + 1) % 4],
+                )) * sign
+                    <= 0.
+            }) {
+                return Err(unsupported(
+                    "edge flip requires a strictly convex quadrilateral",
+                ));
+            }
+            let mut uv = BTreeMap::new();
+            for f in [x, y] {
+                for (&v, &u) in f.vertices.iter().zip(&f.corner_uvs) {
+                    if uv
+                        .get(&v)
+                        .is_some_and(|old: &[f32; 2]| old.map(f32::to_bits) != u.map(f32::to_bits))
+                    {
+                        return Err(unsupported("UV discontinuity on flip"));
+                    }
+                    uv.insert(v, u);
+                }
+            }
+            for (id, ring) in [(f1, vec![c, d, b]), (f2, vec![d, c, a])] {
+                m.faces.insert(
+                    id,
+                    PolyFace {
+                        quad_diagonal: None,
+                        shading: Default::default(),
+                        hole_starts: vec![],
+                        hole_names: vec![],
+                        corner_uvs: ring.iter().map(|v| uv[v]).collect(),
+                        vertices: ring,
+                        material: x.material,
+                    },
+                );
+                provenance.insert(id, vec![f1, f2]);
+            }
+        }
+        Operation::EdgeCollapse { edge } => {
+            let e = source
+                .edges
+                .get(edge)
+                .ok_or_else(|| invalid("missing collapse edge"))?;
+            if e.seam || e.crease != 0. {
+                return Err(unsupported("cannot collapse seam or creased edge"));
+            }
+            if source.edges.values().any(|other| {
+                other.vertices.iter().any(|v| e.vertices.contains(v))
+                    && (other.seam || other.crease != 0.)
+            }) {
+                return Err(unsupported(
+                    "collapse neighborhood contains protected edge metadata",
+                ));
+            }
+            if source
+                .faces
+                .values()
+                .filter(|f| e.vertices.iter().any(|v| f.vertices.contains(v)))
+                .any(|f| f.vertices.len() != 3)
+            {
+                return Err(unsupported("collapse supports triangle neighborhoods only"));
+            }
+            let [a, b] = e.vertices;
+            let mut r = copy_recipe(a);
+            r.terms = vec![
+                PositionTerm {
+                    source: a,
+                    weight: 0.5,
+                },
+                PositionTerm {
+                    source: b,
+                    weight: 0.5,
+                },
+            ];
+            recipes.insert(a, r);
+            for f in m.faces.values_mut() {
+                for v in &mut f.vertices {
+                    if *v == b {
+                        *v = a;
+                    }
+                }
+            }
+            m.faces
+                .retain(|_, f| f.vertices.iter().copied().collect::<BTreeSet<_>>().len() == 3);
+            m.vertices.remove(&b);
+            prune(&mut m);
+        }
+        Operation::Bridge {
+            first,
+            second,
+            material,
+        } => {
+            if first.len() != second.len() || !(3..=64).contains(&first.len()) {
+                return Err(unsupported(
+                    "bridge requires two equal boundary loops of 3..64 vertices",
+                ));
+            }
+            let all = first.iter().chain(second).copied().collect::<BTreeSet<_>>();
+            if all.len() != first.len() * 2 || all.iter().any(|v| !source.vertices.contains_key(v))
+            {
+                return Err(invalid("bridge loops must be disjoint existing vertices"));
+            }
+            let boundary = |a: VertexId, b: VertexId| {
+                source
+                    .faces
+                    .values()
+                    .filter(|f| {
+                        f.boundary_corner_pairs()
+                            .unwrap()
+                            .into_iter()
+                            .any(|(i, j)| key([f.vertices[i], f.vertices[j]]) == key([a, b]))
+                    })
+                    .count()
+                    == 1
+            };
+            let mut added = vec![];
+            for i in 0..first.len() {
+                let j = (i + 1) % first.len();
+                if !boundary(first[i], first[j]) || !boundary(second[i], second[j]) {
+                    return Err(invalid("bridge loops must follow boundary edges"));
+                }
+                added.push(add_face(
+                    &mut m,
+                    vec![first[i], first[j], second[j], second[i]],
+                    vec![[0., 0.], [1., 0.], [1., 1.], [0., 1.]],
+                    *material,
+                )?);
+            }
+            roles.insert("faces".into(), added);
+        }
+    }
+    // New descendants inherit unanimous source shading. Mixed ancestry retains
+    // the operation's explicit policy (or its default flat policy).
+    for (&id, face) in &mut m.faces {
+        if !source.faces.contains_key(&id)
+            && let Some(ancestors) = provenance.get(&id)
+        {
+            let policies = ancestors
+                .iter()
+                .filter_map(|id| source.faces.get(id).map(|f| f.shading))
+                .collect::<Vec<_>>();
+            if let Some(&policy) = policies.first()
+                && policies.iter().all(|&p| p == policy)
+            {
+                face.shading = policy;
+            }
+        }
+    }
+    rebuild_edges(&mut m)?;
+    for edge in m.edges.values_mut() {
+        if let Some(&(seam, crease)) = revolve_edge_attributes.get(&key(edge.vertices)) {
+            edge.seam = seam;
+            edge.crease = crease;
+        }
+    }
+
+    // Transfer seam/crease metadata to remapped extrusion cap edges.
+    for (&f, construction) in &constructions {
+        if let FaceConstruction::CapFromFace {
+            source_face,
+            vertices,
+        } = construction
+        {
+            let old = &source.faces[source_face];
+            for (k, next) in old.boundary_corner_pairs()? {
+                let original = source
+                    .edges
+                    .values()
+                    .find(|e| key(e.vertices) == key([old.vertices[k], old.vertices[next]]));
+                if let Some(old) = original {
+                    let newkey = key([vertices[k], vertices[next]]);
+                    if let Some(e) = m.edges.values_mut().find(|e| key(e.vertices) == newkey) {
+                        e.seam = old.seam;
+                        e.crease = old.crease;
+                    }
+                }
+            }
+            provenance.entry(f).or_insert(vec![*source_face]);
+        }
+    }
+    let mut face_recipes = vec![];
+    for (&id, f) in &m.faces {
+        let mut corners = vec![];
+        for (&v, &uv) in f.vertices.iter().zip(&f.corner_uvs) {
+            let source_corner = source.faces.iter().find_map(|(&fid, sf)| {
+                sf.vertices
+                    .iter()
+                    .zip(&sf.corner_uvs)
+                    .enumerate()
+                    .find(|(_, (_, u))| u.map(f32::to_bits) == uv.map(f32::to_bits))
+                    .map(|(k, _)| (fid, k))
+            });
+            corners.push(if let Some((face, k)) = source_corner {
+                CornerRecipe::Source {
+                    face,
+                    corner: k as u32,
+                    vertex: v,
+                }
+            } else {
+                CornerRecipe::Explicit { vertex: v, uv }
+            });
+        }
+        let construction = constructions
+            .remove(&id)
+            .unwrap_or(FaceConstruction::Corners);
+        face_recipes.push(FaceRecipe {
+            face: id,
+            material: f.material,
+            corners,
+            construction,
+        });
+        if source.faces.contains_key(&id) {
+            provenance.entry(id).or_insert(vec![id]);
+        }
+    }
+    let positions = m
+        .vertices
+        .keys()
+        .map(|v| {
+            recipes
+                .get(v)
+                .cloned()
+                .ok_or_else(|| invalid("missing geometry recipe"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let created_vertices = m
+        .vertices
+        .keys()
+        .filter(|v| !source.vertices.contains_key(v))
+        .copied()
+        .collect::<Vec<_>>();
+    let mut vertex_roles = BTreeMap::from([("created".to_string(), created_vertices)]);
+    let mut boundary_keys = BTreeSet::new();
+    if let Some(cap) = roles.get("cap") {
+        let selected = cap.iter().copied().collect::<BTreeSet<_>>();
+        if let Ok(boundary) = disk_boundary(&m, &selected) {
+            for (f, k) in boundary {
+                let ring = &m.faces[&f].vertices;
+                boundary_keys.insert(key([ring[k], ring[(k + 1) % ring.len()]]));
+            }
+        }
+        vertex_roles.insert(
+            "cap".into(),
+            cap.iter()
+                .flat_map(|f| m.faces[f].vertices.iter().copied())
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect(),
+        );
+    } else {
+        let mut counts = BTreeMap::new();
+        for f in m.faces.values() {
+            for (a, b) in f.boundary_corner_pairs()? {
+                *counts
+                    .entry(key([f.vertices[a], f.vertices[b]]))
+                    .or_insert(0usize) += 1;
+            }
+        }
+        boundary_keys.extend(
+            counts
+                .into_iter()
+                .filter(|(_, count)| *count == 1)
+                .map(|(edge, _)| edge),
+        );
+    }
+    let mut edge_roles = BTreeMap::from([(
+        "boundary".into(),
+        m.edges
+            .iter()
+            .filter(|(_, e)| boundary_keys.contains(&key(e.vertices)))
+            .map(|(&id, _)| id)
+            .collect(),
+    )]);
+    for (name, pairs) in named_edge_pairs {
+        if name == "cut_edges" {
+            vertex_roles.insert(
+                "cut_vertices".into(),
+                pairs
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect(),
+            );
+        }
+        let ids = pairs
+            .iter()
+            .map(|pair| {
+                m.edges
+                    .iter()
+                    .find(|(_, e)| key(e.vertices) == key(*pair))
+                    .map(|(&id, _)| id)
+                    .ok_or_else(|| invalid("named edge output missing from planned topology"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        edge_roles.insert(name, ids);
+    }
+    if matches!(operation, Operation::ExtrudeProfile { .. }) {
+        for (face_role, edge_role) in [("top", "top_outer"), ("bottom", "bottom_outer")] {
+            if let Some(ids) = roles.get(face_role) {
+                let mut pairs = BTreeSet::new();
+                for id in ids {
+                    let f = &m.faces[id];
+                    let range = f.ring_ranges()?[0].clone();
+                    for i in range.clone() {
+                        pairs.insert(key([
+                            f.vertices[i],
+                            f.vertices[if i + 1 == range.end {
+                                range.start
+                            } else {
+                                i + 1
+                            }],
+                        ]));
+                    }
+                }
+                edge_roles.insert(
+                    edge_role.into(),
+                    m.edges
+                        .iter()
+                        .filter(|(_, e)| pairs.contains(&key(e.vertices)))
+                        .map(|(&id, _)| id)
+                        .collect(),
+                );
+            }
+        }
+    }
+    for &id in m.faces.keys() {
+        provenance.entry(id).or_insert_with(Vec::new);
+    }
+    let result = OperationPlan {
+        source: source.clone(),
+        topology: m,
+        positions,
+        faces: face_recipes,
+        output_roles: roles,
+        vertex_roles,
+        edge_roles,
+        provenance,
+    };
+    let evaluated = evaluate_reference(&result)?;
+    if let Operation::EdgeCollapse { edge } = operation {
+        let endpoints = source.edges[edge].vertices;
+        for (&face, old) in &source.faces {
+            if !old.vertices.iter().any(|v| endpoints.contains(v)) {
+                continue;
+            }
+            let Some(new) = evaluated.faces.get(&face) else {
+                continue;
+            };
+            let normal = |mesh: &PolyMesh, face: &PolyFace| {
+                let a = mesh.vertices[&face.vertices[0]];
+                cross(
+                    sub(mesh.vertices[&face.vertices[1]], a),
+                    sub(mesh.vertices[&face.vertices[2]], a),
+                )
+            };
+            if dot(normal(source, old), normal(&evaluated, new)) <= 0. {
+                return Err(unsupported(
+                    "collapse would invert or turn a surviving incident triangle by 90 degrees",
+                ));
+            }
+        }
+    }
+    Ok(result)
+}
+/// Independent CPU recipe oracle, used for planning checks and tests only.
+pub fn evaluate_reference(plan: &OperationPlan) -> Result<PolyMesh, ModelError> {
+    validate(&plan.source)?;
+    let position_ids = plan
+        .positions
+        .iter()
+        .map(|r| r.vertex)
+        .collect::<BTreeSet<_>>();
+    if position_ids.len() != plan.positions.len()
+        || position_ids != plan.topology.vertices.keys().copied().collect()
+    {
+        return Err(invalid(
+            "position recipes must cover every output vertex exactly once",
+        ));
+    }
+    let face_ids = plan.faces.iter().map(|r| r.face).collect::<BTreeSet<_>>();
+    if face_ids.len() != plan.faces.len()
+        || face_ids != plan.topology.faces.keys().copied().collect()
+    {
+        return Err(invalid(
+            "face recipes must cover every output face exactly once",
+        ));
+    }
+    let mut m = plan.topology.clone();
+    m.vertices.clear();
+    m.faces.clear();
+    for r in &plan.positions {
+        if r.terms.len() > 64 {
+            return Err(unsupported("position recipe term budget"));
+        }
+        if r.matrix
+            .iter()
+            .flatten()
+            .chain(&r.offset)
+            .any(|v| !v.is_finite())
+            || r.terms.iter().any(|t| !t.weight.is_finite())
+        {
+            return Err(invalid("nonfinite position recipe coefficients"));
+        }
+        let mut p = [0f32; 3];
+        for term in &r.terms {
+            let input = plan
+                .source
+                .vertices
+                .get(&term.source)
+                .ok_or_else(|| invalid("missing position source"))?;
+            for k in 0..3 {
+                p[k] += input[k] * term.weight;
+            }
+        }
+        let out = std::array::from_fn(|k| {
+            let xy = r.matrix[k][0] * p[0] + r.matrix[k][1] * p[1];
+            let xyz = xy + r.matrix[k][2] * p[2];
+            xyz + r.offset[k]
+        });
+        m.vertices.insert(r.vertex, out);
+    }
+    for r in &plan.faces {
+        let expected = &plan.topology.faces[&r.face];
+        if expected.ring_ranges().is_err() || r.corners.len() != expected.vertices.len() {
+            return Err(invalid("face recipe corner count mismatch"));
+        }
+        let (vertices, uvs) = match &r.construction {
+            FaceConstruction::Corners => {
+                let mut vertices = vec![];
+                let mut uv = vec![];
+                for c in &r.corners {
+                    match c {
+                        CornerRecipe::Source {
+                            face,
+                            corner,
+                            vertex,
+                        } => {
+                            let sf = plan
+                                .source
+                                .faces
+                                .get(face)
+                                .ok_or_else(|| invalid("missing corner source"))?;
+                            vertices.push(*vertex);
+                            uv.push(
+                                *sf.corner_uvs
+                                    .get(*corner as usize)
+                                    .ok_or_else(|| invalid("corner source range"))?,
+                            );
+                        }
+                        CornerRecipe::Explicit { vertex, uv: u } => {
+                            vertices.push(*vertex);
+                            uv.push(*u);
+                        }
+                    }
+                }
+                (vertices, uv)
+            }
+            FaceConstruction::CapFromFace {
+                source_face,
+                vertices,
+            } => (
+                vertices.clone(),
+                plan.source
+                    .faces
+                    .get(source_face)
+                    .ok_or_else(|| invalid("missing cap source"))?
+                    .corner_uvs
+                    .clone(),
+            ),
+            FaceConstruction::SideFromEdge {
+                source_face,
+                source_corner,
+                top_a,
+                top_b,
+            } => {
+                let sf = plan
+                    .source
+                    .faces
+                    .get(source_face)
+                    .ok_or_else(|| invalid("missing wall source"))?;
+                let k = *source_corner as usize;
+                if k >= sf.vertices.len() {
+                    return Err(invalid("wall corner range"));
+                }
+                (
+                    vec![
+                        sf.vertices[k],
+                        sf.vertices[(k + 1) % sf.vertices.len()],
+                        *top_b,
+                        *top_a,
+                    ],
+                    vec![[0., 0.], [1., 0.], [1., 1.], [0., 1.]],
+                )
+            }
+        };
+        if vertices != expected.vertices
+            || r.material != expected.material
+            || uvs.len() != expected.corner_uvs.len()
+            || uvs
+                .iter()
+                .zip(&expected.corner_uvs)
+                .any(|(a, b)| a.map(f32::to_bits) != b.map(f32::to_bits))
+        {
+            return Err(invalid(
+                "constructed face differs from planned IDs, corners, or material",
+            ));
+        }
+        if vertices.iter().any(|v| !position_ids.contains(v)) {
+            return Err(invalid("face recipe references missing output vertex"));
+        }
+        m.faces.insert(
+            r.face,
+            PolyFace {
+                quad_diagonal: expected.quad_diagonal,
+                shading: expected.shading,
+                vertices,
+                corner_uvs: uvs,
+                material: r.material,
+                hole_starts: expected.hole_starts.clone(),
+                hole_names: expected.hole_names.clone(),
+            },
+        );
+    }
+    validate(&m)?;
+    Ok(m)
+}
+
+/// Deterministic metadata query over validated logical face normals. This does
+/// not execute geometry; documents can persist the query instead of resolved IDs.
+pub fn select_normal(
+    m: &PolyMesh,
+    direction: [f64; 3],
+    min_dot: f64,
+) -> Result<Vec<FaceId>, ModelError> {
+    let length = dot(direction, direction).sqrt();
+    if !length.is_finite()
+        || length == 0.
+        || !min_dot.is_finite()
+        || !(-1.0..=1.0).contains(&min_dot)
+    {
+        return Err(invalid(
+            "normal query requires finite nonzero direction and min_dot in [-1,1]",
+        ));
+    }
+    validate(m)?;
+    let direction = direction.map(|x| x / length);
+    let mut selected = vec![];
+    for (&id, f) in &m.faces {
+        let origin = m.vertices[&f.vertices[0]];
+        let mut normal = [0.; 3];
+        let outer = f.ring_ranges()?[0].clone();
+        for pair in f.vertices[outer.start + 1..outer.end].windows(2) {
+            let contribution = cross(
+                sub(m.vertices[&pair[0]], origin),
+                sub(m.vertices[&pair[1]], origin),
+            );
+            for k in 0..3 {
+                normal[k] += contribution[k];
+            }
+        }
+        let length = dot(normal, normal).sqrt();
+        if dot(normal.map(|x| x / length), direction) >= min_dot {
+            selected.push(id);
+        }
+    }
+    Ok(selected)
+}
+/// Descriptive alias for callers outside the document command protocol.
+pub fn select_faces_by_normal(
+    m: &PolyMesh,
+    direction: [f64; 3],
+    min_dot: f64,
+) -> Result<Vec<FaceId>, ModelError> {
+    select_normal(m, direction, min_dot)
+}

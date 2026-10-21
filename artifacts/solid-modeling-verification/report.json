@@ -1,0 +1,44 @@
+{
+  "verified_at": "2026-10-21T12:17:51.679369+00:00",
+  "scope": "Functional modeling capabilities; no performance claims; optimization paused",
+  "workspace_tests": {
+    "passed": 259,
+    "failed": 0,
+    "ignored": 1,
+    "command": "cargo test --workspace --release",
+    "ignored_reason": "pre-existing manual Metal diagnostic"
+  },
+  "strict_clippy": "passed",
+  "format_check": "passed",
+  "release_build": "passed",
+  "recorded_gpu_workflows": {
+    "loft-duct": {
+      "ok": true,
+      "report": "../loft-duct/report.json"
+    },
+    "repetition-subdivision": {
+      "ok": true,
+      "report": "../repetition-subdivision/report.json"
+    },
+    "solid-booleans": {
+      "ok": true,
+      "report": "../solid-booleans/report.json"
+    }
+  },
+  "visual_review": {
+    "loft": "open outlet bore, tapered bent/twisted sections, explicit panel triangulation",
+    "boolean_pocket": "open pocket, clipped walls, conforming polygon fragments",
+    "mirror_linear_array": "six separated outward blocks",
+    "radial_array": "four separated blocks",
+    "subdivision": "40 logical quads, retained support-loop topology, finite one-pass faceting"
+  },
+  "limitations": [
+    "Booleans require closed outward convex inputs; concave/cavity outputs cannot be subsequent Boolean inputs",
+    "Boolean program operands are primitive constructors prepared on CPU; final geometry uses GPU literal recipes",
+    "Arrays copy complete components without welding",
+    "Subdivision is one Catmull-Clark pass per operation with binary creases; no limit-surface evaluation",
+    "Lofts require matching loop corner counts and ordered hole names"
+  ],
+  "build_sha256": "0e3fac573f4248a242fdf567d7bb9dc72c685be8f329b104470f65f66752f1af",
+  "retained_initial_failure": "workspace-tests-attempt1-compile.log: capabilities JSON macro recursion limit; fixed by factoring limits into a separate value before successful complete suite"
+}

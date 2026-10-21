@@ -1,0 +1,51 @@
+{
+  "ok": true,
+  "rounded": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "flat_html": "rounded/flat.html",
+    "smooth_html": "rounded/smooth.html",
+    "changed_triangle_normals": 24,
+    "flat_caps": [
+      9,
+      10
+    ],
+    "geometry_identical": true,
+    "visual_review": "pending root pixel inspection"
+  },
+  "warped": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "html": "warped/warped.html",
+    "diagonal": "one_three",
+    "obj_physical_triangles_match_declared_diagonal": true,
+    "wireframe_enabled": true
+  },
+  "dissolved": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "before_html": "dissolved/triangles.html",
+    "after_html": "dissolved/quad.html",
+    "logical_faces": 1,
+    "quad_corners": 4,
+    "obj_quad_preserved": true
+  }
+}

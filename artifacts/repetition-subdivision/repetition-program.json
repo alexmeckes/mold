@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "parameters": {
+    "distance": {
+      "value": 4,
+      "min": 3,
+      "max": 8
+    },
+    "spacing": {
+      "value": 4,
+      "min": 0,
+      "max": 8
+    }
+  },
+  "steps": [
+    {
+      "name": "block",
+      "action": {
+        "kind": "box",
+        "size": [
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "name": "place",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "block",
+            "role": "vertices.created"
+          },
+          "entity_kind": "vertex",
+          "min_count": 8,
+          "max_count": 8
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            {
+              "parameter": "distance"
+            },
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "mirror",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "block",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 6,
+          "max_count": 6
+        },
+        "operation": {
+          "kind": "mirror",
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "normal": [
+            1,
+            0,
+            0
+          ],
+          "keep_original": true
+        }
+      }
+    },
+    {
+      "name": "repeat",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "mirror",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 12,
+          "max_count": 12
+        },
+        "operation": {
+          "kind": "linear_array",
+          "offset": [
+            0,
+            {
+              "parameter": "spacing"
+            },
+            0
+          ],
+          "count": 3
+        }
+      }
+    }
+  ]
+}

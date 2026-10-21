@@ -1,0 +1,316 @@
+{
+  "version": 1,
+  "parameters": {
+    "entry_bore": {
+      "value": 1,
+      "min": 0.25,
+      "max": 2.5
+    },
+    "mid_scale": {
+      "value": 0.9,
+      "min": 0.4,
+      "max": 1.2
+    },
+    "outlet_scale": {
+      "value": 0.75,
+      "min": 0.3,
+      "max": 1.2
+    },
+    "bend": {
+      "value": 0,
+      "min": 0,
+      "max": 4
+    },
+    "end_z": {
+      "value": 6,
+      "min": 3,
+      "max": 9
+    },
+    "mid_u_x": {
+      "value": 1,
+      "min": -2,
+      "max": 2
+    },
+    "mid_u_y": {
+      "value": 0,
+      "min": -2,
+      "max": 2
+    },
+    "mid_u_z": {
+      "value": 0,
+      "min": -2,
+      "max": 2
+    },
+    "end_u_x": {
+      "value": 1,
+      "min": -2,
+      "max": 2
+    },
+    "end_u_y": {
+      "value": 0,
+      "min": -2,
+      "max": 2
+    },
+    "end_u_z": {
+      "value": 0,
+      "min": -2,
+      "max": 2
+    },
+    "end_v_x": {
+      "value": 0,
+      "min": -2,
+      "max": 2
+    },
+    "end_v_y": {
+      "value": 1,
+      "min": -2,
+      "max": 2
+    },
+    "end_v_z": {
+      "value": 0,
+      "min": -2,
+      "max": 2
+    }
+  },
+  "steps": [
+    {
+      "name": "duct",
+      "action": {
+        "kind": "loft",
+        "sections": [
+          {
+            "outer": {
+              "kind": "rectangle",
+              "center": [
+                0,
+                0
+              ],
+              "size": [
+                2,
+                2
+              ]
+            },
+            "holes": [
+              {
+                "name": "bore",
+                "shape": {
+                  "kind": "rectangle",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "size": [
+                    {
+                      "parameter": "entry_bore"
+                    },
+                    {
+                      "parameter": "entry_bore"
+                    }
+                  ]
+                }
+              }
+            ],
+            "origin": [
+              0,
+              0,
+              0
+            ],
+            "axis_u": [
+              1,
+              0,
+              0
+            ],
+            "axis_v": [
+              0,
+              1,
+              0
+            ],
+            "seam_offsets": [
+              0,
+              0
+            ]
+          },
+          {
+            "outer": {
+              "kind": "rectangle",
+              "center": [
+                0,
+                0
+              ],
+              "size": [
+                {
+                  "parameter": "mid_scale",
+                  "scale": 2
+                },
+                {
+                  "parameter": "mid_scale",
+                  "scale": 2
+                }
+              ]
+            },
+            "holes": [
+              {
+                "name": "bore",
+                "shape": {
+                  "kind": "rectangle",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "size": [
+                    {
+                      "parameter": "mid_scale"
+                    },
+                    {
+                      "parameter": "mid_scale"
+                    }
+                  ]
+                }
+              }
+            ],
+            "origin": [
+              0,
+              0,
+              3
+            ],
+            "axis_u": [
+              {
+                "parameter": "mid_u_x"
+              },
+              {
+                "parameter": "mid_u_y"
+              },
+              {
+                "parameter": "mid_u_z"
+              }
+            ],
+            "axis_v": [
+              0,
+              1,
+              0
+            ],
+            "seam_offsets": [
+              0,
+              0
+            ]
+          },
+          {
+            "outer": {
+              "kind": "rectangle",
+              "center": [
+                0,
+                0
+              ],
+              "size": [
+                {
+                  "parameter": "outlet_scale",
+                  "scale": 2
+                },
+                {
+                  "parameter": "outlet_scale",
+                  "scale": 2
+                }
+              ]
+            },
+            "holes": [
+              {
+                "name": "bore",
+                "shape": {
+                  "kind": "rectangle",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "size": [
+                    {
+                      "parameter": "outlet_scale"
+                    },
+                    {
+                      "parameter": "outlet_scale"
+                    }
+                  ]
+                }
+              }
+            ],
+            "origin": [
+              {
+                "parameter": "bend"
+              },
+              0,
+              {
+                "parameter": "end_z"
+              }
+            ],
+            "axis_u": [
+              {
+                "parameter": "end_u_x"
+              },
+              {
+                "parameter": "end_u_y"
+              },
+              {
+                "parameter": "end_u_z"
+              }
+            ],
+            "axis_v": [
+              {
+                "parameter": "end_v_x"
+              },
+              {
+                "parameter": "end_v_y"
+              },
+              {
+                "parameter": "end_v_z"
+              }
+            ],
+            "seam_offsets": [
+              0,
+              0
+            ]
+          }
+        ],
+        "material": 0
+      }
+    },
+    {
+      "name": "outer_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "duct",
+            "role": "outer_walls"
+          },
+          "entity_kind": "face",
+          "min_count": 8,
+          "max_count": 8
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 1
+        }
+      }
+    },
+    {
+      "name": "bore_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "duct",
+            "role": "hole_walls.bore"
+          },
+          "entity_kind": "face",
+          "min_count": 8,
+          "max_count": 8
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 2
+        }
+      }
+    }
+  ]
+}

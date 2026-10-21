@@ -1,0 +1,35 @@
+{"shape": "sphere", "request": {"command": "capabilities"}}
+{"shape": "sphere", "request": {"command": "apply", "request_id": "sphere", "expected_revision": 0, "commands": [{"command": "operation", "output_prefix": "sphere", "operation": {"kind": "primitive", "parameters": {"kind": "sphere", "radius": 1, "segments": 16, "rings": 8}}}]}}
+{"shape": "sphere", "request": {"command": "inspect"}}
+{"shape": "sphere", "request": {"command": "intersections"}}
+{"shape": "sphere", "request": {"command": "save", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/sphere.json"}}
+{"shape": "sphere", "request": {"command": "export_obj", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/sphere.obj"}}
+{"shape": "sphere", "request": {"command": "view", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/sphere.html"}}
+{"shape": "cone", "request": {"command": "capabilities"}}
+{"shape": "cone", "request": {"command": "apply", "request_id": "cone", "expected_revision": 0, "commands": [{"command": "operation", "output_prefix": "cone", "operation": {"kind": "primitive", "parameters": {"kind": "cone", "radius": 1, "height": 2.5, "segments": 16}}}]}}
+{"shape": "cone", "request": {"command": "inspect"}}
+{"shape": "cone", "request": {"command": "intersections"}}
+{"shape": "cone", "request": {"command": "save", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/cone.json"}}
+{"shape": "cone", "request": {"command": "export_obj", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/cone.obj"}}
+{"shape": "cone", "request": {"command": "view", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/cone.html"}}
+{"shape": "frustum", "request": {"command": "capabilities"}}
+{"shape": "frustum", "request": {"command": "apply", "request_id": "frustum", "expected_revision": 0, "commands": [{"command": "operation", "output_prefix": "frustum", "operation": {"kind": "primitive", "parameters": {"kind": "frustum", "bottom_radius": 1.2, "top_radius": 0.5, "height": 2, "segments": 16}}}]}}
+{"shape": "frustum", "request": {"command": "inspect"}}
+{"shape": "frustum", "request": {"command": "intersections"}}
+{"shape": "frustum", "request": {"command": "save", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/frustum.json"}}
+{"shape": "frustum", "request": {"command": "export_obj", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/frustum.obj"}}
+{"shape": "frustum", "request": {"command": "view", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/frustum.html"}}
+{"shape": "torus", "request": {"command": "capabilities"}}
+{"shape": "torus", "request": {"command": "apply", "request_id": "torus", "expected_revision": 0, "commands": [{"command": "operation", "output_prefix": "torus", "operation": {"kind": "primitive", "parameters": {"kind": "torus", "major_radius": 2, "minor_radius": 0.6, "segments": 16, "minor_segments": 12}}}]}}
+{"shape": "torus", "request": {"command": "inspect"}}
+{"shape": "torus", "request": {"command": "intersections"}}
+{"shape": "torus", "request": {"command": "save", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/torus.json"}}
+{"shape": "torus", "request": {"command": "export_obj", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/torus.obj"}}
+{"shape": "torus", "request": {"command": "view", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/torus.html"}}
+{"shape": "capsule", "request": {"command": "capabilities"}}
+{"shape": "capsule", "request": {"command": "apply", "request_id": "capsule", "expected_revision": 0, "commands": [{"command": "operation", "output_prefix": "capsule", "operation": {"kind": "primitive", "parameters": {"kind": "capsule", "radius": 0.65, "cylinder_height": 1.8, "segments": 16, "hemisphere_rings": 4}}}]}}
+{"shape": "capsule", "request": {"command": "inspect"}}
+{"shape": "capsule", "request": {"command": "intersections"}}
+{"shape": "capsule", "request": {"command": "save", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/capsule.json"}}
+{"shape": "capsule", "request": {"command": "export_obj", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/capsule.obj"}}
+{"shape": "capsule", "request": {"command": "view", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/primitive-constructors/capsule.html"}}

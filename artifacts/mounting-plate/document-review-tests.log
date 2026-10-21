@@ -1,0 +1,16 @@
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.05s
+     Running tests/program_review.rs (target/debug/deps/program_review-0553e05740cb27f5)
+
+running 8 tests
+test public_parameter_setter_is_atomic_for_invalid_patches ... ok
+test dependencies_kind_and_cardinality_fail_in_named_steps_without_publication ... ok
+test immutable_nonempty_base_ids_survive_and_regeneration_is_not_cumulative ... ok
+test profile_capability_cannot_be_removed_from_current_or_abandoned_history ... ok
+test legacy_checkpoints_migrate_only_when_entire_history_is_program_free ... ok
+test checkpoint_rejects_invalid_definition_and_base_without_reexecuting ... ok
+test active_program_gate_bake_and_stale_preview_are_undoable ... ok
+test failed_regeneration_preserves_every_published_field_and_replay_is_execution_free ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.58s
+

@@ -1,0 +1,159 @@
+{
+  "ok": false,
+  "execution": "actual GPU-default mesh-cli JSONL, no direct mesh APIs",
+  "requests": 8,
+  "intentional_rejections": 1,
+  "unexpected_failures": [
+    {
+      "driver_error": "{'diagnostic': {'code': 'geometric_intersection', 'condition': 'surface contact outside shared topology', 'intersections': [{'faces': [9, 47], 'kind': 'NonCoplanarContact', 'triangles': [0, 20]}, {'faces': [9, 47], 'kind': 'NonCoplanarContact', 'triangles': [0, 21]}, {'faces': [9, 48], 'kind': 'NonCoplanarContact', 'triangles': [0, 22]}, {'faces': [9, 48], 'kind': 'NonCoplanarContact', 'triangles': [0, 23]}, {'faces': [9, 50], 'kind': 'NonCoplanarContact', 'triangles': [0, 27]}, {'faces': [9, 47], 'kind': 'NonCoplanarContact', 'triangles': [1, 21]}, {'faces': [9, 49], 'kind': 'NonCoplanarContact', 'triangles': [1, 24]}, {'faces': [9, 49], 'kind': 'NonCoplanarContact', 'triangles': [1, 25]}, {'faces': [9, 50], 'kind': 'NonCoplanarContact', 'triangles': [1, 26]}, {'faces': [9, 50], 'kind': 'NonCoplanarContact', 'triangles': [1, 27]}], 'operation': {'kind': 'extrude', 'parameters': {'faces': [10], 'offset': [0.0, 0.0, -3.0]}}, 'operation_index': 0, 'remedy': 'reduce the displacement or choose a region that does not cross another surface'}, 'error': 'operation 0: geometric intersections: [IntersectionDiagnostic { faces: [FaceId(9), FaceId(47)], triangles: [0, 20], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(47)], triangles: [0, 21], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(48)], triangles: [0, 22], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(48)], triangles: [0, 23], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(50)], triangles: [0, 27], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(47)], triangles: [1, 21], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(49)], triangles: [1, 24], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(49)], triangles: [1, 25], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(50)], triangles: [1, 26], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(50)], triangles: [1, 27], kind: NonCoplanarContact }]', 'ok': False, 'revision': 3}"
+    }
+  ],
+  "completed_step_count": 4,
+  "completed_steps": [
+    "actual_gpu_backend",
+    "box_4x3x2",
+    "select_top_query",
+    "inset_opening_025"
+  ],
+  "final_revision": 3,
+  "evidence": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "intentional_rejection": {
+      "diagnostic": {
+        "code": "geometric_intersection",
+        "condition": "surface contact outside shared topology",
+        "intersections": [
+          {
+            "faces": [
+              9,
+              47
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              0,
+              20
+            ]
+          },
+          {
+            "faces": [
+              9,
+              47
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              0,
+              21
+            ]
+          },
+          {
+            "faces": [
+              9,
+              48
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              0,
+              22
+            ]
+          },
+          {
+            "faces": [
+              9,
+              48
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              0,
+              23
+            ]
+          },
+          {
+            "faces": [
+              9,
+              50
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              0,
+              27
+            ]
+          },
+          {
+            "faces": [
+              9,
+              47
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              1,
+              21
+            ]
+          },
+          {
+            "faces": [
+              9,
+              49
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              1,
+              24
+            ]
+          },
+          {
+            "faces": [
+              9,
+              49
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              1,
+              25
+            ]
+          },
+          {
+            "faces": [
+              9,
+              50
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              1,
+              26
+            ]
+          },
+          {
+            "faces": [
+              9,
+              50
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              1,
+              27
+            ]
+          }
+        ],
+        "operation": {
+          "kind": "extrude",
+          "parameters": {
+            "faces": [
+              10
+            ],
+            "offset": [
+              0.0,
+              0.0,
+              -3.0
+            ]
+          }
+        },
+        "operation_index": 0,
+        "remedy": "reduce the displacement or choose a region that does not cross another surface"
+      },
+      "error": "operation 0: geometric intersections: [IntersectionDiagnostic { faces: [FaceId(9), FaceId(47)], triangles: [0, 20], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(47)], triangles: [0, 21], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(48)], triangles: [0, 22], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(48)], triangles: [0, 23], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(50)], triangles: [0, 27], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(47)], triangles: [1, 21], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(49)], triangles: [1, 24], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(49)], triangles: [1, 25], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(50)], triangles: [1, 26], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(50)], triangles: [1, 27], kind: NonCoplanarContact }]",
+      "ok": false,
+      "revision": 3
+    }
+  },
+  "scope": "acceptance exercise only; no statistical performance or timing claim"
+}

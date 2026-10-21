@@ -1,0 +1,19 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.39s
+     Running tests/revolve_review.rs (target/release/deps/revolve_review-ae41b66370f63014)
+
+running 1 test
+
+thread 'equivalent_distant_axis_origin_cannot_silently_distort_the_solid' (55754116) panicked at crates/mesh-model/tests/revolve_review.rs:159:21:
+offset=100000, vertex=VertexId(10), actual=[2.828427, -2.1213202, -3.519909], expected=[2.828427, -2.1213202, -3.535534]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test equivalent_distant_axis_origin_cannot_silently_distort_the_solid ... FAILED
+
+failures:
+
+failures:
+    equivalent_distant_axis_origin_cannot_silently_distort_the_solid
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.04s
+
+error: test failed, to rerun pass `-p mesh-model --test revolve_review`

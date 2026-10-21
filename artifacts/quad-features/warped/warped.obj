@@ -1,0 +1,20 @@
+# Owned mesh kernel; polygon OBJ; corner UVs and material groups preserved
+v -1.5 -1.5 0
+v 1.5 -1.5 0
+v 1.5 1.5 0.75
+v -1.5 1.5 0
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn -0.23570226 -0.23570226 0.94280905
+vn -0.23570226 -0.23570226 0.94280905
+vn -0.23570226 -0.23570226 0.94280905
+# logical_face 5
+usemtl material_0
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 1/1/1 2/2/2 4/4/3
+f 2/2/4 3/3/5 4/4/6

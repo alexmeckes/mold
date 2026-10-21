@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "parameters": {
+    "outer_radius": {
+      "value": 1,
+      "min": 0.5,
+      "max": 1.5
+    },
+    "bore_radius": {
+      "value": 0.65,
+      "min": 0.2,
+      "max": 1.6
+    },
+    "length": {
+      "value": 4,
+      "min": 0,
+      "max": 8
+    },
+    "bend": {
+      "value": 0,
+      "min": 0,
+      "max": 6
+    },
+    "twist": {
+      "value": 0,
+      "min": -90,
+      "max": 90
+    },
+    "endpoint_z": {
+      "value": 7,
+      "min": -4,
+      "max": 12
+    }
+  },
+  "steps": [
+    {
+      "name": "section",
+      "action": {
+        "kind": "profile",
+        "outer": {
+          "kind": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "radius": {
+            "parameter": "outer_radius"
+          },
+          "segments": 12
+        },
+        "holes": [
+          {
+            "name": "bore",
+            "shape": {
+              "kind": "circle",
+              "center": [
+                0,
+                0
+              ],
+              "radius": {
+                "parameter": "bore_radius"
+              },
+              "segments": 12
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "tube",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "section",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "sweep",
+          "path": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              {
+                "parameter": "length"
+              }
+            ],
+            [
+              {
+                "parameter": "bend"
+              },
+              0,
+              {
+                "parameter": "endpoint_z"
+              }
+            ]
+          ],
+          "initial_up": [
+            0,
+            1,
+            0
+          ],
+          "twist_degrees": {
+            "parameter": "twist"
+          }
+        }
+      }
+    },
+    {
+      "name": "outer_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "tube",
+            "role": "outer_walls"
+          },
+          "entity_kind": "face",
+          "min_count": 48,
+          "max_count": 48
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 1
+        }
+      }
+    },
+    {
+      "name": "bore_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "tube",
+            "role": "hole_walls.bore"
+          },
+          "entity_kind": "face",
+          "min_count": 48,
+          "max_count": 48
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 2
+        }
+      }
+    }
+  ]
+}

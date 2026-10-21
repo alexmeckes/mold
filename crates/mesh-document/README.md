@@ -1,0 +1,24 @@
+# mesh-document
+
+A headless polygon document with typed commands and bounded parameterized programs. The caller supplies an `Executor`; the crate contains no production CPU fallback. `prepare`/`prepare_commands` execute and validate a private preview; `commit` checks the live document ownership and revision before publication. `apply` wraps both. A composite failure publishes none of its intermediate geometry, selections, outputs, history or request record.
+
+IDs reserved by a successfully planned operation remain consumed if execution, later composite work or publication fails. The allocator high-water mark is separate from content/history and never rewinds. Undo/redo restore content while increasing document revision. Abandoning a preview cannot cause its IDs to be reused. Request IDs are idempotent for exactly matching commands and conflict for different commands; replay returns the original receipt without executing or republishing, including after undo.
+
+Named face output roles are unqualified (`cap`, `top`, `inset`, `rim`); vertex and edge roles are namespaced (`vertices.cap`, `edges.boundary`) to avoid kind collisions. An optional operation prefix yields names such as `extrusion.cap`. `ApplyToSelection` resolves against the staged output of preceding commands, so a composite can extrude then inset `$extrusion.cap` without predicting IDs. Named selections are explicit typed entities. Removed entities are pruned from current selections/outputs; resolving an empty selection reports an error. A name shared by unequal selection and output sets is ambiguous and rejected. Revision references include persisted document identity and exact revision; stale, foreign or wrong-kind references fail.
+
+New document identities use 128 bits of OS entropy for collision resistance across processes (creation fails if entropy is unavailable); identity is persisted across reopening. Checkpoints contain schema/capability versions, logical mesh, named selections/outputs, operation commands, backend identity, provenance, history cursor, request ledger and allocator high-water mark. Full validation checks all history snapshots, chain consistency, receipt linkage and ID bounds on load. A canonical FNV checksum detects accidental corruption; it is not cryptographic authentication. The file bound is 64 MiB. Saving writes a unique file beside the destination, flushes/syncs it, renames it atomically and syncs the directory. Save/load never invokes a geometry executor. Loading gives the live object a new private preparation identity, invalidating any preview prepared against another live object while retaining persisted revision references to the same saved document.
+
+Tests use an explicitly named test-only reference executor and cover preview/commit, named composite chaining, backend and validation rejection, atomic failure, stale/foreign plans, idempotent requests, undo/redo, branching allocator behavior, save/reopen and malformed/recomputed-checksum history corruption. The snapshot history is intentionally bounded by checkpoint size rather than presented as a compact production storage engine.
+
+
+Construction programs support primitive/profile constructors, loft, primitive-operand
+Booleans, and selection-based edits including mirror/arrays and subdivision. Programs
+regenerate from an immutable base; output/query names express intent while generated
+IDs change. Native capability checks inspect current programs, history and request
+records, including abandoned branches. See [program contracts](../../docs/parameterized-modeling.md)
+and [solid tools](../../docs/solid-modeling.md).
+
+The no-fallback contract concerns the selected executor. CPU planning/preflight is
+intentional; Boolean program operands are also constructed and transformed with the
+reference evaluator in a private scratch mesh. The configured executor constructs
+the published result. Save/load validates persisted data without invoking that executor.

@@ -1,0 +1,266 @@
+use serde_json::{Value, json};
+use std::{
+    io::{BufRead, BufReader, Write},
+    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+};
+struct Client {
+    child: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+}
+impl Client {
+    fn reference() -> Self {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mesh-cli"))
+            .args(["run", "--reference"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let input = child.stdin.take().unwrap();
+        let output = BufReader::new(child.stdout.take().unwrap());
+        Self {
+            child,
+            input,
+            output,
+        }
+    }
+    fn send(&mut self, request: Value) -> Value {
+        writeln!(self.input, "{request}").unwrap();
+        self.input.flush().unwrap();
+        let mut line = String::new();
+        assert!(self.output.read_line(&mut line).unwrap() > 0);
+        serde_json::from_str(&line).unwrap()
+    }
+}
+impl Drop for Client {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+fn box_commands() -> Value {
+    json!([{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[2,2,2]}}}])
+}
+#[test]
+fn reference_protocol_revision_guards_replay_persistence_and_recovery() {
+    let mut c = Client::reference();
+    assert_eq!(
+        c.send(json!({"command":"capabilities"}))["result"]["backend"],
+        "explicit-reference"
+    );
+    let commands = box_commands();
+    let apply =
+        json!({"command":"apply","request_id":"box","expected_revision":0,"commands":commands});
+    let first = c.send(apply.clone());
+    assert_eq!(first["ok"], true);
+    assert_eq!(first["result"]["current_revision"], 1);
+    let replay = c.send(apply.clone());
+    assert_eq!(replay["ok"], true);
+    assert_eq!(replay["result"]["receipt"]["replayed"], true);
+    assert_eq!(replay["result"]["current_revision"], 1);
+    let stale = c.send(
+        json!({"command":"apply","request_id":"new","expected_revision":0,"commands":commands}),
+    );
+    assert_eq!(stale["ok"], false);
+    assert!(stale["error"].as_str().unwrap().contains("stale"));
+    assert_eq!(
+        c.send(json!({"command":"inspect","ignored":true}))["ok"],
+        false
+    );
+    assert_eq!(c.send(json!({"command":"inspect"}))["ok"], true);
+    let select = json!({"command":"select_normal","request_id":"select-top","expected_revision":1,"name":"top","normal":[0,0,1],"min_dot":0.99});
+    assert_eq!(c.send(select.clone())["ok"], true);
+    let extrude = json!({"command":"apply","request_id":"extrude","expected_revision":2,"commands":[{"command":"apply_to_selection","name":"$top","operation":{"kind":"extrude","offset":[0,0,1]}}]});
+    assert_eq!(c.send(extrude)["ok"], true);
+    let replay_select = c.send(select);
+    assert_eq!(replay_select["ok"], true);
+    assert_eq!(replay_select["result"]["receipt"]["replayed"], true);
+    assert_eq!(replay_select["result"]["revision"], 3);
+    assert_eq!(c.send(json!({"command":"apply","request_id":"typo","expected_revision":3,"commands":[{"command":"select_output","name":"cap","role":"cap","output_prefx":"silentlyignored"}]}))["ok"],false);
+    let path = std::env::temp_dir().join(format!("mesh-cli-ledger-{}.json", std::process::id()));
+    assert_eq!(c.send(json!({"command":"save","path":path}))["ok"], true);
+    assert_eq!(
+        c.send(json!({"command":"undo","expected_revision":3}))["ok"],
+        true
+    );
+    assert_eq!(
+        c.send(json!({"command":"load","path":path,"expected_revision":4}))["ok"],
+        true
+    );
+    assert_eq!(c.send(apply)["result"]["receipt"]["replayed"], true);
+    std::fs::remove_file(path).unwrap();
+}
+#[test]
+fn actual_gpu_demo_creates_validated_artifacts() {
+    let out = std::env::temp_dir().join(format!("mesh-cli-gpu-demo-{}", std::process::id()));
+    let result = Command::new(env!("CARGO_BIN_EXE_mesh-cli"))
+        .arg("demo")
+        .arg("--out")
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["ok"], true);
+    assert_eq!(report["reference_explicit"], false);
+    assert_eq!(report["analytic_volume_expected"], 12.0);
+    assert!((report["signed_volume"].as_f64().unwrap() - 12.).abs() < 1e-5);
+    for name in ["document.json", "model.obj", "viewer.html", "report.json"] {
+        assert!(out.join(name).metadata().unwrap().len() > 0)
+    }
+    std::fs::remove_dir_all(out).unwrap();
+}
+#[test]
+fn malformed_usage_exits_two() {
+    assert_eq!(
+        Command::new(env!("CARGO_BIN_EXE_mesh-cli"))
+            .arg("unknown")
+            .output()
+            .unwrap()
+            .status
+            .code(),
+        Some(2)
+    );
+}
+
+#[test]
+fn private_previews_publish_once_and_reject_stale_candidates() {
+    let mut c = Client::reference();
+    let commands = box_commands();
+    let preview = c.send(json!({"command":"prepare","request_id":"preview-box","expected_revision":0,"commands":commands}));
+    assert_eq!(preview["ok"], true);
+    assert_eq!(preview["result"]["preview"]["faces"], 6);
+    assert_eq!(
+        c.send(json!({"command":"inspect"}))["result"]["mesh"]["faces"],
+        0
+    );
+    let token = preview["result"]["token"].clone();
+    assert_eq!(
+        c.send(json!({"command":"discard","token":token}))["ok"],
+        true
+    );
+    assert_eq!(
+        c.send(json!({"command":"commit","token":token}))["ok"],
+        false
+    );
+    let preview = c.send(
+        json!({"command":"prepare","request_id":"box","expected_revision":0,"commands":commands}),
+    );
+    assert_eq!(
+        c.send(json!({"command":"commit","token":preview["result"]["token"]}))["ok"],
+        true
+    );
+    let transform = json!([{"command":"apply_to_selection","name":"$vertices.created","operation":{"kind":"transform","matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[1,0,0]}}]);
+    let first = c.send(json!({"command":"prepare","request_id":"first","expected_revision":1,"commands":transform}));
+    let stale = c.send(json!({"command":"prepare","request_id":"stale","expected_revision":1,"commands":transform}));
+    assert_eq!(first["ok"], true);
+    assert_eq!(stale["ok"], true);
+    assert_eq!(
+        c.send(json!({"command":"commit","token":first["result"]["token"]}))["ok"],
+        true
+    );
+    let before = c.send(json!({"command":"inspect"}));
+    assert_eq!(before["result"]["mesh"]["bounds"]["max"][0], 2.);
+    assert_eq!(
+        c.send(json!({"command":"commit","token":stale["result"]["token"]}))["ok"],
+        false
+    );
+    assert_eq!(c.send(json!({"command":"inspect"})), before);
+}
+
+#[test]
+fn spatial_queries_report_intersection_targets_and_recover_atomically() {
+    let mut c = Client::reference();
+    assert_eq!(c.send(json!({"command":"apply","request_id":"box","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[4,3,2]}}}]}))["ok"],true);
+    let query = json!({"command":"select_query","name":"top","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.99}});
+    assert_eq!(c.send(json!({"command":"apply","request_id":"lip","expected_revision":1,"commands":[query,{"command":"apply_to_selection","name":"top","operation":{"kind":"inset","distance":0.25},"output_prefix":"lip"}]}))["ok"],true);
+    let before = c.send(json!({"command":"inspect"}));
+    let bad=c.send(json!({"command":"apply","request_id":"too-deep","expected_revision":2,"commands":[{"command":"apply_to_selection","name":"$lip.cap","operation":{"kind":"extrude","offset":[0,0,-3]}}]}));
+    assert_eq!(bad["ok"], false);
+    assert_eq!(bad["diagnostic"]["code"], "geometric_intersection");
+    assert_eq!(bad["diagnostic"]["operation_index"], 0);
+    assert!(
+        !bad["diagnostic"]["intersections"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(c.send(json!({"command":"inspect"})), before);
+    assert_eq!(c.send(json!({"command":"apply","request_id":"cavity","expected_revision":2,"commands":[{"command":"apply_to_selection","name":"$lip.cap","operation":{"kind":"extrude","offset":[0,0,-1.25]},"output_prefix":"cavity"},{"command":"apply_to_selection","name":"$cavity.cap","operation":{"kind":"set_material","material":2}},{"command":"apply_to_selection","name":"$cavity.cap","operation":{"kind":"set_corner_uvs","uvs":[[0,0],[2,0],[2,3],[0,3]]}}]}))["ok"],true);
+    let ray = c.send(json!({"command":"ray_cast","origin":[0,0,4],"direction":[0,0,-1]}));
+    assert_eq!(ray["ok"], true);
+    assert_eq!(ray["result"]["hit"]["point"][2], -0.25);
+    assert_eq!(ray["result"]["hit"]["distance"], 4.25);
+    let nearest = c.send(json!({"command":"nearest","point":[0,0,0]}));
+    assert_eq!(
+        nearest["result"]["hit"]["face"],
+        ray["result"]["hit"]["face"]
+    );
+    assert_eq!(nearest["result"]["hit"]["distance"], 0.25);
+    let material = c.send(json!({"command":"query","query":{"kind":"material","material":2}}));
+    assert_eq!(
+        material["result"]["selection"]["faces"],
+        json!([ray["result"]["hit"]["face"]])
+    );
+    assert_eq!(
+        c.send(json!({"command":"intersections"}))["result"]["intersections"],
+        json!([])
+    );
+    assert_eq!(
+        c.send(json!({"command":"ray_cast","origin":[0,0,0],"direction":[0,0,0]}))["ok"],
+        false
+    );
+}
+
+#[test]
+fn obj_import_is_atomic_and_preserves_polygon_uvs_and_material_groups() {
+    let mut c = Client::reference();
+    let directory =
+        std::env::temp_dir().join(format!("mesh-import-protocol-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let source = directory.join("handwritten.obj");
+    std::fs::write(&source,"v 0 0 0\nv 2 0 0\nv 2 3 0\nv 0 3 0\nvt 0 0\nvt 2 0\nvt 2 3\nvt 0 3\nusemtl material_7\nf -4/1 -3/2 -2/3 -1/4\n").unwrap();
+    let imported = c.send(json!({"command":"import_obj","expected_revision":0,"path":source}));
+    assert_eq!(imported["ok"], true);
+    let before = c.send(json!({"command":"inspect"}));
+    assert_eq!(before["result"]["mesh"]["faces"], 1);
+    assert_eq!(before["result"]["mesh"]["face_details"][0]["material"], 7);
+    let vertices = before["result"]["mesh"]["vertex_details"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(|v| v.parse::<u64>().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(c.send(json!({"command":"apply","request_id":"edit-imported-panel","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"transform","parameters":{"vertices":vertices,"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0.5]}}}]}))["ok"],true);
+    let before = c.send(json!({"command":"inspect"}));
+    assert_eq!(before["result"]["mesh"]["bounds"]["min"][2], 0.5);
+    let export = directory.join("export.obj");
+    assert_eq!(
+        c.send(json!({"command":"export_obj","path":export}))["ok"],
+        true
+    );
+    std::fs::write(&source, "v 0 0 0\nf 1 2 3\n").unwrap();
+    let bad = c.send(json!({"command":"import_obj","expected_revision":1,"path":source}));
+    assert_eq!(bad["ok"], false);
+    assert_eq!(bad["diagnostic"]["code"], "obj_import");
+    assert_eq!(bad["diagnostic"]["detail"]["line"], 2);
+    assert_eq!(c.send(json!({"command":"inspect"})), before);
+    let again = c.send(json!({"command":"import_obj","expected_revision":1,"path":export}));
+    assert_eq!(again["ok"], true);
+    let after = c.send(json!({"command":"inspect"}));
+    assert_ne!(
+        before["result"]["document_id"],
+        after["result"]["document_id"]
+    );
+    assert_eq!(
+        before["result"]["mesh"]["face_details"][0]["corner_uvs"],
+        after["result"]["mesh"]["face_details"][0]["corner_uvs"]
+    );
+    assert_eq!(after["result"]["mesh"]["face_details"][0]["material"], 7);
+    assert_eq!(after["result"]["mesh"]["bounds"]["min"][2], 0.5);
+    std::fs::remove_dir_all(directory).unwrap();
+}

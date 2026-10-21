@@ -1,0 +1,235 @@
+{
+  "ok": true,
+  "execution": "actual GPU-default mesh-cli JSONL, no direct mesh APIs",
+  "requests": 26,
+  "intentional_rejections": 1,
+  "unexpected_failures": [],
+  "completed_step_count": 12,
+  "completed_steps": [
+    "actual_gpu_backend",
+    "box_4x3x2",
+    "select_top_query",
+    "inset_opening_025",
+    "overdeep_extrusion_structurally_rejected_atomically",
+    "recover_cavity_floor_minus025",
+    "outer_bottom_edge_bevel_01",
+    "floor_material2_bevel_material1",
+    "ray_and_nearest_verify_floor",
+    "global_intersections_empty",
+    "native_save_reopen_preserves_content_history",
+    "obj_and_viewer_exports"
+  ],
+  "final_revision": 7,
+  "evidence": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "intentional_rejection": {
+      "diagnostic": {
+        "code": "geometric_intersection",
+        "condition": "surface contact outside shared topology",
+        "intersections": [
+          {
+            "faces": [
+              9,
+              47
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              0,
+              20
+            ]
+          },
+          {
+            "faces": [
+              9,
+              47
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              0,
+              21
+            ]
+          },
+          {
+            "faces": [
+              9,
+              48
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              0,
+              22
+            ]
+          },
+          {
+            "faces": [
+              9,
+              48
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              0,
+              23
+            ]
+          },
+          {
+            "faces": [
+              9,
+              50
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              0,
+              27
+            ]
+          },
+          {
+            "faces": [
+              9,
+              47
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              1,
+              21
+            ]
+          },
+          {
+            "faces": [
+              9,
+              49
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              1,
+              24
+            ]
+          },
+          {
+            "faces": [
+              9,
+              49
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              1,
+              25
+            ]
+          },
+          {
+            "faces": [
+              9,
+              50
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              1,
+              26
+            ]
+          },
+          {
+            "faces": [
+              9,
+              50
+            ],
+            "kind": "NonCoplanarContact",
+            "triangles": [
+              1,
+              27
+            ]
+          }
+        ],
+        "operation": {
+          "kind": "extrude",
+          "parameters": {
+            "faces": [
+              10
+            ],
+            "offset": [
+              0.0,
+              0.0,
+              -3.0
+            ]
+          }
+        },
+        "operation_index": 0,
+        "remedy": "reduce the displacement or choose a region that does not cross another surface"
+      },
+      "error": "operation 0: geometric intersections: [IntersectionDiagnostic { faces: [FaceId(9), FaceId(47)], triangles: [0, 20], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(47)], triangles: [0, 21], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(48)], triangles: [0, 22], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(48)], triangles: [0, 23], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(50)], triangles: [0, 27], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(47)], triangles: [1, 21], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(49)], triangles: [1, 24], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(49)], triangles: [1, 25], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(50)], triangles: [1, 26], kind: NonCoplanarContact }, IntersectionDiagnostic { faces: [FaceId(9), FaceId(50)], triangles: [1, 27], kind: NonCoplanarContact }]",
+      "ok": false,
+      "revision": 3
+    },
+    "selected_bottom_edge": {
+      "id": 15,
+      "vertices": [
+        1,
+        2
+      ],
+      "positions": [
+        [
+          -2.0,
+          -1.5,
+          -1.0
+        ],
+        [
+          2.0,
+          -1.5,
+          -1.0
+        ]
+      ]
+    },
+    "ray": {
+      "distance": 3.25,
+      "face": 10,
+      "point": [
+        0.0,
+        0.0,
+        -0.25
+      ],
+      "triangle": 2
+    },
+    "nearest": {
+      "distance": 0.25,
+      "face": 10,
+      "point": [
+        0.0,
+        0.0,
+        -0.25
+      ],
+      "triangle": 2
+    },
+    "final_mesh_metrics": {
+      "vertices": 18,
+      "edges": 31,
+      "faces": 15,
+      "triangles": 32,
+      "boundary_edges": 0,
+      "components": 1,
+      "signed_volume": 13.042499990463257,
+      "bounds": {
+        "max": [
+          2.0,
+          1.5,
+          1.0
+        ],
+        "min": [
+          -2.0,
+          -1.5,
+          -1.0
+        ]
+      }
+    }
+  },
+  "scope": "acceptance exercise only; no statistical performance or timing claim",
+  "prior_attempts": [
+    {
+      "path": "attempt-1",
+      "requests": 8,
+      "intentional_rejections": 1,
+      "unexpected_kernel_failures": 0,
+      "driver_assertion_failures": 1,
+      "reason": "Driver expected global_intersection; actual structured code geometric_intersection was correct. Corrected driver only; full logs retained."
+    }
+  ],
+  "all_attempts_request_count": 34,
+  "all_attempts_intentional_rejections": 2
+}

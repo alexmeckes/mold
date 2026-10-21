@@ -1,0 +1,13 @@
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.70s
+     Running tests/profile_workflow.rs (target/debug/deps/profile_workflow-1a1d1f804288edd0)
+
+running 2 tests
+test actual_gpu_mounting_plate_keeps_holes_after_resize has been running for over 60 seconds
+test reference_mounting_plate_regenerates_rejects_unsafe_holes_and_reopens has been running for over 60 seconds
+test actual_gpu_mounting_plate_keeps_holes_after_resize ... ok
+test reference_mounting_plate_regenerates_rejects_unsafe_holes_and_reopens ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 377.18s
+

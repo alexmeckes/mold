@@ -1,0 +1,153 @@
+# Owned mesh kernel; polygon OBJ; corner UVs and material groups preserved
+v 0 -1 -1
+v 0 0 -1
+v 1 1 -1
+v 1 -1 -1
+v 0 1 -1
+v 0 0 1
+v 0 -1 1
+v 1 -1 1
+v 1 1 1
+v 0 1 1
+v 0 -1 0
+v 0 1 0
+vt 0 0.5
+vt 0.5 0.5
+vt 1 1
+vt 0 1
+vt 1 0.5
+vt 1 1
+vt 0.5 0.5
+vt 0.5 0.5
+vt 0.5 0
+vt 1 0
+vt 0.5 0.5
+vt 1 0
+vt 1 1
+vt 0.5 1
+vt 0.5 0.5
+vt 1 1
+vt 0.5 1
+vt 1 1
+vt 0.5 0.5
+vt 0.5 0
+vt 1 0
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0.5 0.5
+vt 0 1
+vt 0 0
+vt 0.5 0
+vt 0.5 0.5
+vt 0.5 1
+vt 0 1
+vt 0 0
+vt 1 1
+vt 0.5 1
+vt 0 1
+vt 0 0.5
+vt 1 1
+vt 0 0
+vt 0.5 0
+vt 1 0
+vt 1 0.5
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 -0 1
+vn 0 -0 1
+vn 0 -0 1
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 -0
+vn 0 -1 -0
+vn 0 -1 -0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 -0
+vn 1 0 -0
+vn 1 0 -0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 -0 -0
+vn -1 -0 -0
+vn -1 -0 -0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+# logical_face 31
+usemtl material_0
+f 1/1/1 2/2/6 3/3/2 4/4/3
+# logical_face 33
+usemtl material_0
+f 5/5/8 3/6/9 2/7/7
+# logical_face 37
+usemtl material_0
+f 6/8/10 7/9/11 8/10/12
+# logical_face 40
+usemtl material_0
+f 6/11/14 8/12/15 9/13/17 10/14/13
+# logical_face 42
+usemtl material_0
+f 11/15/20 8/16/21 7/17/19
+# logical_face 43
+usemtl material_0
+f 8/18/22 11/19/27 1/20/23 4/21/24
+# logical_face 44
+usemtl material_0
+f 8/22/28 4/23/29 3/24/30
+# logical_face 45
+usemtl material_0
+f 3/25/31 9/26/32 8/27/33
+# logical_face 47
+usemtl material_0
+f 12/28/35 9/29/36 3/30/38 5/31/34
+# logical_face 48
+usemtl material_0
+f 12/32/40 10/33/41 9/34/42
+# logical_face 49
+usemtl material_9
+f 5/35/46 7/36/51 6/37/44 10/38/45 12/39/43
+# logical_face 50
+usemtl material_9
+f 7/40/55 5/41/60 2/42/53 1/43/54 11/44/52

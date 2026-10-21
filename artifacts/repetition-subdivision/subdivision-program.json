@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "parameters": {
+    "cut": {
+      "value": 0.5,
+      "min": 0,
+      "max": 1.1
+    }
+  },
+  "steps": [
+    {
+      "name": "block",
+      "action": {
+        "kind": "box",
+        "size": [
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "name": "support",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -1.01,
+                -1.01,
+                -1.01
+              ],
+              "max": [
+                -0.99,
+                -0.99,
+                1.01
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "loop_cut",
+          "factor": {
+            "parameter": "cut"
+          }
+        }
+      }
+    },
+    {
+      "name": "smooth",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "normal",
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "min_dot": -1
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 10,
+          "max_count": 10
+        },
+        "operation": {
+          "kind": "subdivide"
+        }
+      }
+    }
+  ]
+}

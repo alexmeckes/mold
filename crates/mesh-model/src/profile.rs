@@ -1,0 +1,386 @@
+//! Owned bounded planar profiles and deterministic hole-aware ear triangulation.
+use super::*;
+use num_bigint::BigInt;
+use std::ops::Range;
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Profile {
+    pub outer: ProfileShape,
+    #[serde(default)]
+    pub holes: Vec<ProfileHole>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProfileHole {
+    pub name: String,
+    pub shape: ProfileShape,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ProfileShape {
+    Rectangle {
+        center: [f32; 2],
+        size: [f32; 2],
+    },
+    Circle {
+        center: [f32; 2],
+        radius: f32,
+        segments: u32,
+    },
+    Polygon {
+        points: Vec<[f32; 2]>,
+    },
+}
+fn points(shape: &ProfileShape) -> Result<Vec<[f32; 2]>, ModelError> {
+    let p = match shape {
+        ProfileShape::Rectangle { center, size } => {
+            if center.iter().chain(size).any(|v| !v.is_finite()) || size.iter().any(|&v| v <= 0.) {
+                return Err(invalid(
+                    "profile rectangle requires finite center and positive size",
+                ));
+            }
+            vec![
+                [center[0] - size[0] / 2., center[1] - size[1] / 2.],
+                [center[0] + size[0] / 2., center[1] - size[1] / 2.],
+                [center[0] + size[0] / 2., center[1] + size[1] / 2.],
+                [center[0] - size[0] / 2., center[1] + size[1] / 2.],
+            ]
+        }
+        ProfileShape::Circle {
+            center,
+            radius,
+            segments,
+        } => {
+            if center.iter().any(|v| !v.is_finite())
+                || !radius.is_finite()
+                || *radius <= 0.
+                || !(3..=64).contains(segments)
+            {
+                return Err(unsupported(
+                    "profile circles require finite positive radius and 3..64 segments",
+                ));
+            }
+            (0..*segments)
+                .map(|i| {
+                    let a = i as f32 * std::f32::consts::TAU / *segments as f32;
+                    [center[0] + radius * a.cos(), center[1] + radius * a.sin()]
+                })
+                .collect()
+        }
+        ProfileShape::Polygon { points } => points.clone(),
+    };
+    if !(3..=64).contains(&p.len()) || p.iter().flatten().any(|v| !v.is_finite()) {
+        return Err(unsupported("profile loops require 3..64 finite points"));
+    }
+    Ok(p)
+}
+fn direction(p: &[[f32; 2]], r: &Range<usize>) -> Result<i8, ModelError> {
+    let i = r
+        .clone()
+        .min_by(|&a, &b| {
+            p[a][0]
+                .total_cmp(&p[b][0])
+                .then_with(|| p[a][1].total_cmp(&p[b][1]))
+        })
+        .unwrap();
+    let prev = if i == r.start { r.end - 1 } else { i - 1 };
+    let next = if i + 1 == r.end { r.start } else { i + 1 };
+    let sign = orient(p[prev], p[i], p[next]);
+    if sign == 0 {
+        return Err(invalid("profile loop has a degenerate extreme corner"));
+    }
+    Ok(sign)
+}
+fn pairs(r: &Range<usize>) -> impl Iterator<Item = (usize, usize)> + '_ {
+    r.clone()
+        .map(|i| (i, if i + 1 == r.end { r.start } else { i + 1 }))
+}
+fn point_in(p: &[[f32; 2]], r: &Range<usize>, point: [f32; 2]) -> bool {
+    let mut winding = 0i32;
+    for (i, j) in pairs(r) {
+        let a = p[i];
+        let b = p[j];
+        if on_segment(a, b, point) {
+            return false;
+        }
+        if a[1] <= point[1] && b[1] > point[1] && orient(a, b, point) > 0 {
+            winding += 1;
+        }
+        if a[1] > point[1] && b[1] <= point[1] && orient(a, b, point) < 0 {
+            winding -= 1;
+        }
+    }
+    winding != 0
+}
+fn check(p: &[[f32; 2]], ranges: &[Range<usize>]) -> Result<(), ModelError> {
+    if ranges.is_empty() {
+        return Err(invalid("profile needs an outer boundary"));
+    }
+    for r in ranges {
+        for (i, j) in pairs(r) {
+            if p[i] == p[j] {
+                return Err(invalid("zero-length profile edge"));
+            }
+            for (a, b) in pairs(r) {
+                if a <= i || a == j || b == i {
+                    continue;
+                }
+                if intersect(p[i], p[j], p[a], p[b]) {
+                    return Err(invalid("self-crossing or touching profile loop"));
+                }
+            }
+        }
+    }
+    let outer = direction(p, &ranges[0])?;
+    for i in 1..ranges.len() {
+        if direction(p, &ranges[i])? == outer {
+            return Err(invalid("holes must wind opposite to the outer boundary"));
+        }
+        if !point_in(p, &ranges[0], p[ranges[i].start]) {
+            return Err(invalid(
+                "profile hole is not strictly inside outer boundary",
+            ));
+        }
+        for j in 0..i {
+            for (a, b) in pairs(&ranges[i]) {
+                for (c, d) in pairs(&ranges[j]) {
+                    if intersect(p[a], p[b], p[c], p[d]) {
+                        return Err(invalid("profile loops cross or touch"));
+                    }
+                }
+            }
+            if j > 0
+                && (point_in(p, &ranges[j], p[ranges[i].start])
+                    || point_in(p, &ranges[i], p[ranges[j].start]))
+            {
+                return Err(unsupported("nested or overlapping profile holes"));
+            }
+        }
+    }
+    Ok(())
+}
+pub(crate) fn append(mesh: &mut PolyMesh, profile: &Profile) -> Result<(), ModelError> {
+    if profile.holes.len() > 16 {
+        return Err(unsupported("profiles support at most 16 holes"));
+    }
+    let mut loops = vec![points(&profile.outer)?];
+    for h in &profile.holes {
+        loops.push(points(&h.shape)?);
+    }
+    for (i, ring) in loops.iter_mut().enumerate() {
+        let sign = direction(ring, &(0..ring.len()))?;
+        if (i == 0 && sign < 0) || (i > 0 && sign > 0) {
+            ring.reverse();
+        }
+    }
+    let mut p = vec![];
+    let mut ranges = vec![];
+    for ring in &loops {
+        let start = p.len();
+        p.extend(ring);
+        ranges.push(start..p.len());
+    }
+    check(&p, &ranges)?;
+    let mut vertices = vec![];
+    for &[x, y] in &p {
+        vertices.push(add_vertex(mesh, [x, y, 0.])?);
+    }
+    let face = add_face(mesh, vertices, p, 0)?;
+    let f = mesh.faces.get_mut(&face).unwrap();
+    f.hole_starts = ranges.iter().skip(1).map(|r| r.start as u32).collect();
+    f.hole_names = profile.holes.iter().map(|h| h.name.clone()).collect();
+    f.ring_ranges()?;
+    Ok(())
+}
+fn exact(v: f32) -> BigInt {
+    let bits = v.to_bits();
+    let exponent = (bits >> 23) & 255;
+    let mantissa = bits & 0x7fffff;
+    let value = if exponent == 0 {
+        BigInt::from(mantissa)
+    } else {
+        BigInt::from(mantissa | 0x800000) << ((exponent - 1) as usize)
+    };
+    if bits >> 31 != 0 { -value } else { value }
+}
+// The point is stored at denominator two in exact 2^-149 coordinates. This
+// avoids rounding a visibility midpoint onto/outside a narrow represented loop.
+fn midpoint_in(p: &[[BigInt; 2]], r: &Range<usize>, mid: &[BigInt; 2]) -> bool {
+    let mut winding = 0i32;
+    for (i, j) in pairs(r) {
+        let a = &p[i];
+        let b = &p[j];
+        let ax = &a[0] * 2u32;
+        let ay = &a[1] * 2u32;
+        let bx = &b[0] * 2u32;
+        let by = &b[1] * 2u32;
+        let determinant = (&b[0] - &a[0]) * (&mid[1] - &ay) - (&b[1] - &a[1]) * (&mid[0] - &ax);
+        if determinant == BigInt::from(0)
+            && mid[0] >= ax.clone().min(bx.clone())
+            && mid[0] <= ax.max(bx)
+            && mid[1] >= ay.clone().min(by.clone())
+            && mid[1] <= ay.clone().max(by.clone())
+        {
+            return false;
+        }
+        if ay <= mid[1] && by > mid[1] && determinant > BigInt::from(0) {
+            winding += 1;
+        }
+        if ay > mid[1] && by <= mid[1] && determinant < BigInt::from(0) {
+            winding -= 1;
+        }
+    }
+    winding != 0
+}
+fn visible(
+    p: &[[f32; 2]],
+    ranges: &[Range<usize>],
+    exact_points: &[[BigInt; 2]],
+    polygon: &[usize],
+    a: usize,
+    b: usize,
+) -> bool {
+    if p[a] == p[b] {
+        return false;
+    }
+    for r in ranges {
+        for (i, j) in pairs(r) {
+            if [i, j].contains(&a) || [i, j].contains(&b) {
+                continue;
+            }
+            if intersect(p[a], p[b], p[i], p[j]) {
+                return false;
+            }
+        }
+    }
+    for k in 0..polygon.len() {
+        let i = polygon[k];
+        let j = polygon[(k + 1) % polygon.len()];
+        if [i, j].contains(&a) || [i, j].contains(&b) {
+            continue;
+        }
+        if intersect(p[a], p[b], p[i], p[j]) {
+            return false;
+        }
+    }
+    let midpoint = [
+        &exact_points[a][0] + &exact_points[b][0],
+        &exact_points[a][1] + &exact_points[b][1],
+    ];
+    midpoint_in(exact_points, &ranges[0], &midpoint)
+        && ranges
+            .iter()
+            .skip(1)
+            .all(|r| !midpoint_in(exact_points, r, &midpoint))
+}
+pub(crate) fn triangulate_boundaries(
+    p: &[[f32; 2]],
+    ranges: &[Range<usize>],
+    sign: f64,
+) -> Result<Vec<[usize; 3]>, ModelError> {
+    check(p, ranges)?;
+    let exact_points = p.iter().map(|point| point.map(exact)).collect::<Vec<_>>();
+    let ring = |r: &Range<usize>| {
+        let mut indices = r.clone().collect::<Vec<_>>();
+        if sign < 0. {
+            indices.reverse();
+        }
+        indices
+    };
+    let mut polygon = ring(&ranges[0]);
+    let mut holes = ranges
+        .iter()
+        .skip(1)
+        .map(|r| {
+            let indices = ring(r);
+            let left = (0..indices.len())
+                .min_by(|&a, &b| {
+                    p[indices[a]][0]
+                        .total_cmp(&p[indices[b]][0])
+                        .then_with(|| p[indices[a]][1].total_cmp(&p[indices[b]][1]))
+                })
+                .unwrap();
+            (indices, left)
+        })
+        .collect::<Vec<_>>();
+    holes.sort_by(|(a, i), (b, j)| {
+        p[a[*i]][0]
+            .total_cmp(&p[b[*j]][0])
+            .then_with(|| p[a[*i]][1].total_cmp(&p[b[*j]][1]))
+    });
+    for (hole, left) in holes {
+        let h = hole[left];
+        let candidate = (0..polygon.len())
+            .filter(|&k| visible(p, ranges, &exact_points, &polygon, h, polygon[k]))
+            .min_by(|&i, &j| {
+                let dist = |k: usize| {
+                    let a = p[polygon[k]];
+                    let b = p[h];
+                    (f64::from(a[0]) - f64::from(b[0])).powi(2)
+                        + (f64::from(a[1]) - f64::from(b[1])).powi(2)
+                };
+                dist(i)
+                    .total_cmp(&dist(j))
+                    .then_with(|| polygon[i].cmp(&polygon[j]))
+                    .then(i.cmp(&j))
+            })
+            .ok_or_else(|| unsupported("no visible deterministic bridge for profile hole"))?;
+        let outer = polygon[candidate];
+        let mut joined = polygon[..=candidate].to_vec();
+        for k in 0..hole.len() {
+            joined.push(hole[(left + k) % hole.len()]);
+        }
+        joined.push(h);
+        joined.push(outer);
+        joined.extend_from_slice(&polygon[candidate + 1..]);
+        polygon = joined;
+    }
+    let mut triangles = vec![];
+    while polygon.len() > 3 {
+        let mut ear = None;
+        for k in 0..polygon.len() {
+            let a = polygon[(k + polygon.len() - 1) % polygon.len()];
+            let b = polygon[k];
+            let c = polygon[(k + 1) % polygon.len()];
+            if orient(p[a], p[b], p[c]) <= 0 {
+                continue;
+            }
+            let contains = polygon
+                .iter()
+                .copied()
+                .filter(|&i| p[i] != p[a] && p[i] != p[b] && p[i] != p[c])
+                .any(|i| {
+                    [
+                        orient(p[a], p[b], p[i]),
+                        orient(p[b], p[c], p[i]),
+                        orient(p[c], p[a], p[i]),
+                    ]
+                    .into_iter()
+                    .all(|s| s >= 0)
+                });
+            if !contains {
+                ear = Some((k, [a, b, c]));
+                break;
+            }
+        }
+        let Some((k, mut t)) = ear else {
+            return Err(unsupported(
+                "hole triangulation could not find a nondegenerate ear",
+            ));
+        };
+        if sign < 0. {
+            t.swap(1, 2);
+        }
+        triangles.push(t);
+        polygon.remove(k);
+    }
+    if polygon.len() != 3 || orient(p[polygon[0]], p[polygon[1]], p[polygon[2]]) <= 0 {
+        return Err(invalid("degenerate final profile triangle"));
+    }
+    let mut t = [polygon[0], polygon[1], polygon[2]];
+    if sign < 0. {
+        t.swap(1, 2);
+    }
+    triangles.push(t);
+    Ok(triangles)
+}

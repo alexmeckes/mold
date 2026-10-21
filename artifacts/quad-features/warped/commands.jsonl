@@ -1,0 +1,9 @@
+{"command":"capabilities"}
+{"command":"apply","request_id":"primitive-1","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"plane","size":[3,3]}}}]}
+{"command":"inspect"}
+{"command":"apply","request_id":"feature-2","expected_revision":1,"commands":[{"command":"operation","operation":{"kind":"set_quad_diagonal","parameters":{"faces":[5],"diagonal":"one_three"}}}]}
+{"command":"apply","request_id":"feature-3","expected_revision":2,"commands":[{"command":"operation","operation":{"kind":"transform","parameters":{"vertices":[3],"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0.75]}}}]}
+{"command":"inspect"}
+{"command":"save","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/quad-features/warped/warped.json"}
+{"command":"export_obj","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/quad-features/warped/warped.obj"}
+{"command":"view","path":"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/quad-features/warped/warped.html"}

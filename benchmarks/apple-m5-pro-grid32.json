@@ -1,0 +1,713 @@
+{
+  "adapter": "AdapterInfo { name: \"Apple M5 Pro\", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: \"\", driver: \"\", driver_info: \"\", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }",
+  "build": {
+    "fixture_fnv1a64": "2ad604791b2a8b99",
+    "package_version": "0.1.0",
+    "profile": "release",
+    "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)",
+    "shader_fnv1a64": "8126c94344e6b078"
+  },
+  "capabilities": {
+    "certified_gpu_predicates": false,
+    "cpu_exact_orientation": true,
+    "cpu_full_validation": true,
+    "dependent_resident_edits": true,
+    "edge_flip": false,
+    "full_M0_M1": false,
+    "gpu_full_validation": false,
+    "parallel_branch_scheduling": false,
+    "patch_storage": false,
+    "polygon_face_split": false,
+    "triangle_edge_split": true
+  },
+  "device_limits": {
+    "max_buffer_size": 268435456,
+    "max_compute_invocations_per_workgroup": 256,
+    "max_compute_workgroups_per_dimension": 65535,
+    "max_storage_buffer_binding_size": 134217728,
+    "max_storage_buffers_per_shader_stage": 10
+  },
+  "device_setup_ms": 95.38025,
+  "grid_cells_per_side": 32,
+  "measured_trials": 5,
+  "precision": "f32; represented fixture inputs; absolute reference tolerance 1e-6; exact base arrays",
+  "results": [
+    {
+      "branches": 1,
+      "candidate_memory_note": "Full independent snapshots, all final siblings and dependent intermediates held live; no shared patch storage. Resident bytes exclude staging, requests, allocator and driver overhead.",
+      "cpu_output_validation": {
+        "median_ms": 1.0185000000000002,
+        "p95_ms": 1.096416,
+        "trials_ms": [
+          1.096416,
+          1.0464579999999999,
+          1.0185000000000002,
+          1.00725,
+          1.0082909999999998
+        ]
+      },
+      "cpu_reference_split_including_internal_validation": {
+        "median_ms": 2.037291,
+        "p95_ms": 2.133584,
+        "trials_ms": [
+          2.037291,
+          2.063375,
+          2.133584,
+          1.99525,
+          1.9628330000000003
+        ]
+      },
+      "gpu_download_host_wall": {
+        "median_ms": 0.65625,
+        "p95_ms": 0.790208,
+        "trials_ms": [
+          0.790208,
+          0.65625,
+          0.71425,
+          0.615625,
+          0.6435
+        ]
+      },
+      "gpu_split_download_validation": {
+        "median_ms": 3.0057500000000004,
+        "p95_ms": 3.800459,
+        "trials_ms": [
+          3.311333,
+          3.0057500000000004,
+          3.800459,
+          2.740708,
+          2.720083
+        ]
+      },
+      "gpu_split_host_wall": {
+        "median_ms": 1.302833,
+        "p95_ms": 2.067625,
+        "trials_ms": [
+          1.4245830000000002,
+          1.302833,
+          2.067625,
+          1.1177920000000001,
+          1.068208
+        ]
+      },
+      "input": {
+        "resident_bytes": 86796,
+        "triangles": 2048,
+        "vertices": 1089
+      },
+      "invalid_request_base_unchanged": "passed",
+      "oracle_comparison_and_isolation": {
+        "median_ms": 3.425459,
+        "p95_ms": 3.919417,
+        "trials_ms": [
+          3.425459,
+          3.302333,
+          3.747833,
+          3.919417,
+          3.291958
+        ]
+      },
+      "oracle_ms": 2.3446249999999997,
+      "outputs": [
+        {
+          "first_requests": 1,
+          "second_requests": 0,
+          "triangles": 2050,
+          "vertices": 1090
+        }
+      ],
+      "status": "passed",
+      "transferred_bytes": null,
+      "upload_ms": 1.6063749999999999,
+      "workload": "local"
+    },
+    {
+      "branches": 1,
+      "candidate_memory_note": "Full independent snapshots, all final siblings and dependent intermediates held live; no shared patch storage. Resident bytes exclude staging, requests, allocator and driver overhead.",
+      "cpu_output_validation": {
+        "median_ms": 1.0945,
+        "p95_ms": 1.1314170000000001,
+        "trials_ms": [
+          1.122125,
+          1.072416,
+          1.0945,
+          1.076708,
+          1.1314170000000001
+        ]
+      },
+      "cpu_reference_split_including_internal_validation": {
+        "median_ms": 2.312541,
+        "p95_ms": 2.338208,
+        "trials_ms": [
+          2.312541,
+          2.2802909999999996,
+          2.338208,
+          2.327792,
+          2.2927500000000003
+        ]
+      },
+      "gpu_download_host_wall": {
+        "median_ms": 0.604583,
+        "p95_ms": 0.659208,
+        "trials_ms": [
+          0.659208,
+          0.5630000000000001,
+          0.6112500000000001,
+          0.604583,
+          0.54225
+        ]
+      },
+      "gpu_split_download_validation": {
+        "median_ms": 2.579125,
+        "p95_ms": 3.101584,
+        "trials_ms": [
+          3.101584,
+          2.604708,
+          2.579125,
+          2.480291,
+          2.4392910000000003
+        ]
+      },
+      "gpu_split_host_wall": {
+        "median_ms": 0.873333,
+        "p95_ms": 1.3201669999999999,
+        "trials_ms": [
+          1.3201669999999999,
+          0.9692080000000001,
+          0.873333,
+          0.798917,
+          0.765583
+        ]
+      },
+      "input": {
+        "resident_bytes": 86796,
+        "triangles": 2048,
+        "vertices": 1089
+      },
+      "invalid_request_base_unchanged": "passed",
+      "oracle_comparison_and_isolation": {
+        "median_ms": 3.8537909999999997,
+        "p95_ms": 4.115667999999999,
+        "trials_ms": [
+          3.8537909999999997,
+          3.865,
+          3.809291,
+          4.115667999999999,
+          3.841417
+        ]
+      },
+      "oracle_ms": 2.675167,
+      "outputs": [
+        {
+          "first_requests": 64,
+          "second_requests": 0,
+          "triangles": 2173,
+          "vertices": 1153
+        }
+      ],
+      "status": "passed",
+      "transferred_bytes": null,
+      "upload_ms": 1.082458,
+      "workload": "bulk"
+    },
+    {
+      "branches": 1,
+      "candidate_memory_note": "Full independent snapshots, all final siblings and dependent intermediates held live; no shared patch storage. Resident bytes exclude staging, requests, allocator and driver overhead.",
+      "cpu_output_validation": {
+        "median_ms": 1.014084,
+        "p95_ms": 1.1014169999999999,
+        "trials_ms": [
+          1.001792,
+          1.014084,
+          0.9922500000000001,
+          1.1014169999999999,
+          1.015959
+        ]
+      },
+      "cpu_reference_split_including_internal_validation": {
+        "median_ms": 4.045958,
+        "p95_ms": 4.1315420000000005,
+        "trials_ms": [
+          4.1315420000000005,
+          3.850792,
+          3.879041,
+          4.045958,
+          4.114375
+        ]
+      },
+      "gpu_download_host_wall": {
+        "median_ms": 0.521625,
+        "p95_ms": 0.549625,
+        "trials_ms": [
+          0.521625,
+          0.518666,
+          0.532459,
+          0.549625,
+          0.519125
+        ]
+      },
+      "gpu_split_download_validation": {
+        "median_ms": 3.247042,
+        "p95_ms": 5.839834000000001,
+        "trials_ms": [
+          5.839834000000001,
+          3.06775,
+          2.910125,
+          4.788709000000001,
+          3.247042
+        ]
+      },
+      "gpu_split_host_wall": {
+        "median_ms": 1.7119170000000001,
+        "p95_ms": 4.316333,
+        "trials_ms": [
+          4.316333,
+          1.534959,
+          1.3853330000000001,
+          3.1375830000000002,
+          1.7119170000000001
+        ]
+      },
+      "input": {
+        "resident_bytes": 86796,
+        "triangles": 2048,
+        "vertices": 1089
+      },
+      "invalid_request_base_unchanged": "passed",
+      "oracle_comparison_and_isolation": {
+        "median_ms": 3.49825,
+        "p95_ms": 3.7861670000000003,
+        "trials_ms": [
+          3.2215000000000003,
+          3.49825,
+          3.207,
+          3.7730430000000004,
+          3.7861670000000003
+        ]
+      },
+      "oracle_ms": 4.57975,
+      "outputs": [
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        }
+      ],
+      "status": "passed",
+      "transferred_bytes": null,
+      "upload_ms": 1.079458,
+      "workload": "branches"
+    },
+    {
+      "branches": 8,
+      "candidate_memory_note": "Full independent snapshots, all final siblings and dependent intermediates held live; no shared patch storage. Resident bytes exclude staging, requests, allocator and driver overhead.",
+      "cpu_output_validation": {
+        "median_ms": 8.109917,
+        "p95_ms": 8.209416999999998,
+        "trials_ms": [
+          7.952459,
+          8.209416999999998,
+          8.152833000000001,
+          8.109917,
+          8.097791
+        ]
+      },
+      "cpu_reference_split_including_internal_validation": {
+        "median_ms": 31.70275,
+        "p95_ms": 32.725958,
+        "trials_ms": [
+          31.595667000000002,
+          32.725958,
+          31.70275,
+          31.8385,
+          31.391875
+        ]
+      },
+      "gpu_download_host_wall": {
+        "median_ms": 5.030749,
+        "p95_ms": 5.655626,
+        "trials_ms": [
+          5.030749,
+          5.195042,
+          4.448291,
+          5.655626,
+          4.799916
+        ]
+      },
+      "gpu_split_download_validation": {
+        "median_ms": 31.988458,
+        "p95_ms": 32.206959000000005,
+        "trials_ms": [
+          31.972001000000002,
+          32.206959000000005,
+          30.535584,
+          32.179834,
+          31.988458
+        ]
+      },
+      "gpu_split_host_wall": {
+        "median_ms": 18.801749,
+        "p95_ms": 19.089707999999998,
+        "trials_ms": [
+          18.988292,
+          18.801749,
+          17.933752000000002,
+          18.413583,
+          19.089707999999998
+        ]
+      },
+      "input": {
+        "resident_bytes": 86796,
+        "triangles": 2048,
+        "vertices": 1089
+      },
+      "invalid_request_base_unchanged": "passed",
+      "oracle_comparison_and_isolation": {
+        "median_ms": 21.943998999999998,
+        "p95_ms": 22.353583,
+        "trials_ms": [
+          21.722748000000003,
+          21.943998999999998,
+          22.353583,
+          21.591210000000004,
+          22.059793
+        ]
+      },
+      "oracle_ms": 36.282624999999996,
+      "outputs": [
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        }
+      ],
+      "status": "passed",
+      "transferred_bytes": null,
+      "upload_ms": 1.063208,
+      "workload": "branches"
+    },
+    {
+      "branches": 32,
+      "candidate_memory_note": "Full independent snapshots, all final siblings and dependent intermediates held live; no shared patch storage. Resident bytes exclude staging, requests, allocator and driver overhead.",
+      "cpu_output_validation": {
+        "median_ms": 32.392833,
+        "p95_ms": 33.464291,
+        "trials_ms": [
+          32.392833,
+          32.174461,
+          32.33904199999999,
+          32.56875,
+          33.464291
+        ]
+      },
+      "cpu_reference_split_including_internal_validation": {
+        "median_ms": 127.605375,
+        "p95_ms": 129.102292,
+        "trials_ms": [
+          127.605375,
+          126.026375,
+          127.801291,
+          126.0645,
+          129.102292
+        ]
+      },
+      "gpu_download_host_wall": {
+        "median_ms": 18.751711000000004,
+        "p95_ms": 19.918959,
+        "trials_ms": [
+          18.630958999999997,
+          18.751711000000004,
+          19.918959,
+          18.601829000000002,
+          19.084085
+        ]
+      },
+      "gpu_split_download_validation": {
+        "median_ms": 107.837958,
+        "p95_ms": 108.707959,
+        "trials_ms": [
+          108.707959,
+          107.10279099999998,
+          106.34962400000002,
+          107.837958,
+          108.507625
+        ]
+      },
+      "gpu_split_host_wall": {
+        "median_ms": 56.173791999999985,
+        "p95_ms": 57.681041,
+        "trials_ms": [
+          57.681041,
+          56.173791999999985,
+          54.08887299999998,
+          56.664496999999976,
+          55.955002000000015
+        ]
+      },
+      "input": {
+        "resident_bytes": 86796,
+        "triangles": 2048,
+        "vertices": 1089
+      },
+      "invalid_request_base_unchanged": "passed",
+      "oracle_comparison_and_isolation": {
+        "median_ms": 87.156667,
+        "p95_ms": 89.023501,
+        "trials_ms": [
+          88.02779100000001,
+          84.937704,
+          87.156667,
+          87.08696,
+          89.023501
+        ]
+      },
+      "oracle_ms": 145.256875,
+      "outputs": [
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        },
+        {
+          "first_requests": 1,
+          "second_requests": 1,
+          "triangles": 2052,
+          "vertices": 1091
+        }
+      ],
+      "status": "passed",
+      "transferred_bytes": null,
+      "upload_ms": 1.01075,
+      "workload": "branches"
+    }
+  ],
+  "schema_version": 1,
+  "seed": 42,
+  "timing_policy": "Host wall time; split status synchronization and download waits included. GPU total sums split+download+CPU validation across sequential branches; CPU reference includes internal input/output validation, GPU only output CPU full validation (different implementation overhead), excludes oracle and isolation checks. No GPU timestamp queries.",
+  "warmup_trials_discarded": 1
+}

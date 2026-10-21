@@ -1,0 +1,366 @@
+# Implementation plan for the Rust mesh kernel
+
+Status reviewed October 21, 2026. This is a roadmap with partial implementations,
+not a claim that every milestone below has passed. The [README](../README.md) is the
+current runnable entry point; [feature guides](README.md) specify supported contracts.
+
+## Current priority: core modeling
+
+Optimization is paused. Implemented work now includes persistent polygon identity,
+attributes and exact spatial validation; atomic documents, previews, history and native
+persistence; parameterized programs and semantic outputs; profiles with holes,
+extrusion/revolve/sweep/loft; primitive constructors; local and quad edits, bevels and
+shading; component mirror/arrays; bounded convex-input Booleans; and Catmull–Clark
+refinement. Public JSONL workflows, OBJ interchange and an HTML viewer exercise these
+capabilities. See [solid modeling](solid-modeling.md) for the newest slice and its
+259-pass verification checkpoint.
+
+Useful modeling contracts are deliberately advancing before M1's performance gate
+closes. CPU topology planning, Boolean clipping/scratch operands, full readback
+validation, snapshot history and one tested GPU backend remain explicit limits.
+The final device storage layout has not been selected. Milestones M2–M8 have bounded
+vertical slices; that does not make their full acceptance gates complete.
+
+Remaining modeling work includes general concave-input/repeated Booleans, broader
+bevel junctions, closed sweeps, additional correspondence policies, semi-sharp or
+limit-surface subdivision, and stronger assembly/edit composition. These need their
+own contracts and adversarial fixtures. No new optimization work is scheduled here.
+
+## Prior experiments and release gates
+
+This section records the sequence of completed experiments. Test counts and “next”
+recommendations belong to those historical checkpoints; they do not override the
+current optimization pause. The latest results are in the reuse/profiling report.
+
+Implement the [GPU-first architecture](architecture.md) in testable slices. Start with a Rust GPU topology prototype, establish its storage and transaction behavior, then expand modeling and measure AI editing performance. The [research notes](research-notes.md) explain which paper ideas inform those choices.
+
+A triangular GPU slice and [scaling experiment](scaling-benchmark.md) now exist. Implemented pieces include independent CPU reference splitting and exact orientation, device edge splitting, static half-edge/patch connectivity queries, shared-base/private-face-patch candidates, batched dependent branches, a prepared CPU baseline, JSON benchmark runners, and real Metal integration tests. M0 and M1 remain incomplete: the fixture corpus, certified numerical policy, mutation-level comparison of full connectivity layouts, fully resident triangle-prototype flip/polygon splitting, and the complete scaling gate remain open. Bounded flip and polygon split are implemented separately in the logical modeling path. Shared face-patch candidates and static patch connectivity are separate prototypes; neither establishes the final production layout.
+
+The [winner-only experiment](winner-benchmark.md) adds device scoring and reduction, compact selection readback, and a single materialization/full validation. The CPU baseline uses the same policy and bounded overlays for losing candidates. Rejected winners do not trigger fallback. Comparing this policy against the older validate-all benchmark measures policy savings; the same-policy CPU comparison determines whether GPU execution itself offers an advantage.
+
+The reviewed winner-only M5 Pro measurements demonstrate lower GPU memory demand and successful shared evaluation of 128 candidates on 131,072 faces, but no repeatable end-to-end win over the same-policy CPU. The subsequent [incidence lookup experiment](incidence-benchmark.md) replaces whole-face GPU edge searches with resident incidence lookup and maintains candidate adjacency across dependent edits. It retains explicit scan and indexed controls in the same runner, with the same CPU baseline. Keep the M1 performance gate open until a repeatable total-time win is demonstrated. A subsequent useful whole-surface scoring workload and incremental validation experiment must each retain an equivalent CPU policy and independent correctness checks.
+
+Indexed incidence passes the full correctness suite and reduces the repeated large-case GPU total from 91.369 to 73.072 ms versus the scan control; CPU is 71.126 ms. Its synchronized candidate/selection stage falls from 19.144 to 1.049 ms. Keep the indexed path as default. Subsequent [stage profiling](validation-benchmark.md) separates assembly, readback, decoding and validation, identifying full validation as the dominant cost. An optimized full validator now uses sorted incidence, per-corner connectivity, and a certified scalar CPU orientation filter with unchanged exact fallback. Both backends receive the same implementation, while the original exact validator remains a selectable control and independent oracle. Prove any future incremental validation against full validation before changing the timed policy on either backend. The 128-candidate/four-edit bounds and single-thread CPU comparison remain explicit limits of this experiment.
+
+The repeated same-run validator comparison at 131,072 faces / 128 candidates reduces shared indexed GPU p50 from 86.250 to 18.523 ms and CPU from 85.299 to 16.301 ms. GPU remains 13.6% slower. Separated optimized validation still takes about 13.554 ms versus 1.364 ms readback and 0.624 ms assembly submission/completion wait. Prioritize a proven equivalent changed-region validation experiment on both backends; do not claim the GPU adoption gate from this shared CPU-side improvement. The full matrix and repeat show desktop timing variation and are both retained in the profiling report.
+
+That follow-up now exists as the opt-in [changed-region experiment](changed-region-benchmark.md), with actual output discovery, complete affected-fan checks and conservative full fallback. The independent review and 57-test suite pass. Repeated normal totals at 131,072 faces / 128 candidates are 17.235 → 4.074 ms GPU and 13.823 → 0.861 ms CPU when switching optimized full validation to changed-region validation. Both use the same policy; GPU remains about 4.73× slower. The cache is prepared once, and discovery still scans the mesh. Keep optimized full validation as the API default while extending the adversarial corpus. Next measure a useful whole-surface scoring workload or a separately specified resident-output contract; retain matched CPU controls and report export cost. Further local validator optimization alone will not establish GPU scaling for the current cheap candidate score.
+
+The [whole-surface scoring experiment](surface-scoring-benchmark.md) now implements opt-in radial brush-field fitting over actual candidate faces, cached base centroids, GPU tile/branch reductions, and serial and parallel CPU sparse-overlay scoring. Only the winner is materialized and validated. Review removed a serial GPU partial-sum bottleneck, amortized immutable branch metadata per workgroup, and replaced the primary zero-score fixture with an offset target. The final suite has 70 passing tests; three offset reports retain 1,188 accepted attempts with matching source fingerprints and no failures. At 131,072 faces / 128 candidates, repeated p50 totals are 34.407 ms CPU serial, 4.610 ms CPU with 18 workers and 7.236 ms GPU: a 4.75× serial speedup, but GPU remains 57% slower than parallel CPU. The broader M1 performance gate remains open.
+
+The subsequent [reuse and device profiling experiment](reuse-profiling-benchmark.md) is implemented. Workspaces retain buffers, staging and bind groups; active-step scheduling separately skips unused mutation rounds. Fresh fixed, reused fixed and reused active paths share the unchanged shader and scoring policy. All 77 tests and 1,780 final benchmark attempts pass. Device samples identify tile scoring as about 78–79% of measured candidate compute-pass time, but missing/stale Metal assembly timestamps prevent complete device-time claims. The profiler now rejects those samples explicitly.
+
+Normal matrix and ten-trial repeat medians cross below parallel CPU at the largest case, but a twenty-trial confirmation does not sustain the lead: CPU parallel 4.883 ms, fresh GPU 5.617 ms, reused fixed GPU 6.129 ms and reused active GPU 5.148 ms. Active GPU wins only 7/20 paired CPU comparisons and has worse p95. Retain these options and the fresh control; keep M1's performance gate open. Next add a persistent CPU worker pool before a stronger GPU-over-CPU claim, then evaluate tile scoring and synchronization/publication with matched contracts. Resolve the Metal sampling issue before relying on assembly timestamps. Do not promote an execution default based on the fastest observed run.
+
+Extend performance fixtures beyond flat grids before generalizing brush placement to modeling workloads. Treat any resident-output contract as a separate comparison with equivalent CPU output semantics and separately reported export cost; do not silently exclude publication from the present comparison.
+
+Milestone gates below remain acceptance criteria, not claims of completion. Sequence follows dependencies rather than calendar estimates; the numerical and operation-design spikes should determine subsequent estimates.
+
+## Release outcomes
+
+| Outcome | Required capability | Deliberately separate work |
+| --- | --- | --- |
+| GPU topology prototype | Rust host/WGSL execution, owned device connectivity, concurrent mutation, independent CPU checks, candidate branching, measured costs | Full document system and broad modeling vocabulary |
+| Foundation | Chosen GPU representation, precision contracts, transactional edits, save/load, command runner | Broad modeling vocabulary |
+| Modeling alpha | Useful local edits, profiles, limited bevels, program parameters, inspection and render feedback | General booleans and arbitrary non-manifold editing |
+| AI editing release | Controlled repeated-edit benchmark, recovery, persistence, documented contracts | Training a shape-reconstruction model |
+| Solid modeling extension | Owned boolean pipeline with tested degeneracies and output conversion | Universal claims for pathological input |
+| Scale extension | Larger resident meshes, better scheduling, bounded branching memory, measured bulk processing | Multi-GPU and distributed execution |
+
+## M0 Establish contracts and experiments
+
+**Deliverables**
+
+- Cargo workspace beginning with `mesh-core`, `mesh-gpu`, `mesh-reference`, and a prototype runner; pinned toolchain, wgpu version, shaders, and lockfile. Add operations/document/protocol boundaries as their milestones need them.
+- Domain contracts for oriented surface meshes, coordinates, units, IDs, attribute transfer, and validation coverage.
+- A small fixture corpus: closed box, open quad grid, cylinder, concave planar polygon, UV seam, disconnected components, bow-tie vertex, reversed face, duplicate face, and non-finite coordinates.
+- Benchmark manifest recording CPU/GPU, adapter/backend, driver, device limits, compiler, shader versions, build mode, fixture hash, seeds, precision profile, and validation policy.
+- An exact orientation reference for finite binary input coordinates, plus the filtered implementation interface.
+
+Use `#![forbid(unsafe_code)]` in our initial core and operation crates. Keep device submission and buffer packing behind checked interfaces; verify Rust/shader layouts, sizes, and alignment. Dependencies and device shaders do not inherit Rust's memory-safety guarantee.
+
+**Experiments**
+
+1. Bring up native wgpu compute from Rust, report capabilities, round-trip a structured buffer, and check shader layouts and dispatch bounds. Use Metal on a compatible Mac and a second available target backend for portability validation; record unavailable hardware rather than inventing results.
+2. Define the portable bounded-local-`f32` profile, checked input conversion, and independent CPU exact predicate path. Pin arithmetic assumptions before enabling certified GPU filters.
+3. Specify edge split/flip and polygon face split with corner attributes, IDs, read/write footprints, and failure outcomes.
+4. Freeze benchmark workloads and measurement scripts before comparing layouts.
+
+**Exit gate:** real GPU compute works on the primary target, buffer checks pass, supported ranges and policies are written, and the CPU reference distinguishes positive, negative, and exactly zero predicate cases. A missing adapter is an unmet GPU gate, not a passing CPU substitute.
+
+**Depends on:** no prior implementation.
+
+## M1 Prove GPU topology mutation in Rust
+
+Build two narrow storage experiments: packed half-edge structure-of-arrays and patch-local oriented face/edge/vertex connectivity. Start from CPU-generated fixtures uploaded once, then perform topology mutation and attribute transfer on the GPU. The host may plan/schedule work; downloading connectivity to perform the edit on the CPU does not satisfy this milestone.
+
+Implement triangle edge split and interior edge flip, then one bounded planar polygon face-split variant. Define boundary handling and supported valences explicitly. Use separate dispatches for conflict selection, output counting, prefix-sum reservations, construction, connectivity repair, and validation. Include patch-boundary edits, ownership/halo updates, and corner seams.
+
+Implement an independent small CPU reference for these operations and full structural validation. Compare canonical topology, represented coordinates, corner attributes, IDs/provenance, and unchanged regions. CPU readback checks are acceptable for this prototype, but report their entire cost and keep mutation device-side.
+
+**Required workloads**
+
+| Workload | Experiment |
+| --- | --- |
+| Local latency | One bounded edit on approximately 1K, 100K, and 1M-face meshes; include a clustered region with little parallelism |
+| Parallel topology | Thousands of independent splits/flips plus deliberately conflicting edits; vary patch boundaries and contention |
+| AI candidate search | 1, 8, and 32 candidate edit sequences from one base revision; validate, score, select, and discard others |
+
+Run within reported memory limits; an out-of-budget size is a result, not an omitted failure. Compare CPU reference execution, GPU with private full-buffer copies, and GPU shared-base/private-patch candidates. Each candidate sequence must contain dependent edits, not just independent copies of one dispatch. Use geometric scores such as target dimensions and invalid-element counts; make no claim that these measure aesthetic quality.
+
+**Exit gate**
+
+- All supported fixtures agree with independent reference checks; malformed candidates never publish.
+- Inject capacity exhaustion, stale IDs, invalid selections, cancellation, and simulated device failure; published state and other branches remain unchanged.
+- Allocation, halo/patch updates, conflict deferral, and reclaiming rejected branches have bounded behavior. No lost operations or allocation overlap.
+- The combined candidate passes topology checks, including cross-patch adjacency and vertex fans; seam attributes and provenance survive.
+- Repeat runs and vary legal dispatch partitioning to test canonical reproducibility. Record any unsupported determinism guarantee.
+- Report median/p95 end-to-end latency, throughput, peak device/host memory, transferred bytes, fallback counts, and setup costs. Include correctness readback separately and in total.
+- Demonstrate a repeatable end-to-end benefit over the CPU reference on at least one bulk or candidate workload, with identical validation coverage; this baseline is not a claim of superiority over optimized third-party CPU kernels. Report local-edit regressions.
+- Select a layout and candidate-storage policy from the evidence, or document a bounded redesign experiment before proceeding to M2. If the scaling gate fails, keep the GPU-first objective and revisit representation/backend/scheduling rather than declaring the experiment successful.
+
+Deliver a runnable Rust benchmark, shader sources, fixtures, raw results, and a short decision record. No broad modeling API or full editor is needed to answer this question.
+
+**Depends on:** M0.
+
+## M2 Establish production storage and GPU transactions
+
+Implement the chosen device layout, slot/generation and persistent ID mappings, explicit boundaries, typed attributes, ordered traversal, incidence caches, connected components, and deterministic simple-polygon triangulation. Separate logical polygon faces from derived render triangles. Supply plane, box, and cylinder generation and `MeshSoup` diagnostics; never repair inputs implicitly.
+
+Implement `AttributeChange`, `RegionReplacement`, and `MeshReplacement` using private GPU candidates and the M1-selected sharing policy. Add compact change reports, named outputs, many-to-many provenance, snapshot retention, and inverse/checkpoint data sufficient for undo. Keep one document publisher while preparation can process many independent edits or branches.
+
+Integrate the M1 split/flip operations through this interface. Add selection types for unordered sets and oriented loops. GPU resource handles must not escape as portable component IDs.
+
+**Exit gate**
+
+- Inject a recoverable failure after each preparation stage: published topology, attributes, IDs, history, and revision remain unchanged.
+- Apply/undo/redo restores mesh content and attribute domains while advancing revisions monotonically.
+- Boundary and interior variants satisfy documented contracts.
+- A stale selection fails even if a deleted arena slot has been reused.
+- In a composite batch, a failure after an earlier successful suboperation discards the entire candidate.
+- Provenance correctly reports split, preserved, generated, and deleted entities.
+- Invalid construction/import never publishes partial state; connected fans, boundary cycles, planar face simplicity, and complete corner attributes are checked.
+- Concave triangulation matches analytic area and covers the intended polygon without exterior triangles; UV seams survive.
+- Device compaction and patch migration preserve identity. Neighbor queries include cache-maintenance cost and do not require scanning the entire mesh.
+- GPU completion, validation status, publication, and resource reclamation are ordered correctly. Cancellation cannot release in-flight buffers prematurely.
+
+Full-buffer clones remain a comparison mode. Shared-patch candidates must pass the same tests and enforce immutable bases. Track live snapshot/undo memory and explicit eviction budgets.
+
+**Depends on:** M1.
+
+## M3 Add documents and a headless command loop
+
+Create versioned operation definitions, a typed command tree, named node outputs, parameters, source assets, document revisions, checkpoints, and replay. Implement the JSON CLI with inspection, query, apply, prepare/commit, and history commands.
+
+Add native save/load, canonical result hashes, atomic file replacement, and persistent request outcomes. Commands log diagnostics to stderr; stdout contains only protocol responses. No embedded Python or arbitrary Rust compilation is needed.
+
+**Exit gate**
+
+- A saved construction program reopens and reproduces the same canonical result on the pinned build.
+- Repeated request IDs cannot duplicate geometry; different payloads with the same ID fail.
+- Stale prepared candidates cannot commit.
+- Upstream edits with invalid downstream references leave the committed document usable.
+- Unknown operation versions have a clear migration or inspection-only path.
+- Simulated interrupted saves leave either the previous valid document or the complete new document.
+- Resource-limit and cancellation failures leave no partial publication.
+- Branch candidates share a base revision; committing one invalidates incompatible siblings. Request retries cannot publish a second branch accidentally.
+- Checkpoint readback preserves logical IDs and precision policy. Device loss/restart restores the last acknowledged durable state.
+- Async device work never blocks cancellation handling or leaks incomplete reports into protocol responses.
+
+**Depends on:** M2.
+
+## M4 Deliver a small complete modeling loop
+
+Implement region extrusion with a common displacement vector, single convex-face inset, equal-count boundary bridging with explicit pairing, transforms, face deletion under surface rules, and named selections. Add targeted program-parameter editing.
+
+Begin extrusion with a connected disk-like face region. Extend to multiple boundary loops only after dedicated fixtures cover holes and orientation. An unsupported region returns an error rather than being decomposed silently.
+
+For extrusion, extract the oriented region boundary, construct the translated cap and boundary side faces, and reconnect the interface through the transaction builder. For convex inset, project to a local plane, offset edge lines, intersect consecutive offsets, and validate the inner polygon and rim. Reject collapsed or reversed offsets. For bridging, use the supplied seam and orientation to pair loop vertices, then validate the connecting strip.
+
+Provide a basic viewer with fixed cameras, wireframe, selection highlights, and triangle-to-entity picking. Implement simple OBJ import/export for diagnostics. Add GLB export when corner-attribute and transform behavior can be verified.
+
+Implement modeling construction and routine validation through resident GPU execution plans, with bounded CPU numerical fallback queues. Extract only needed control data and reports; full host editing followed by re-upload is not the production path. The viewer consumes completed device snapshots directly. Compare end-to-end local-edit latency against the M1 baseline as operations become richer.
+
+**Demonstration:** construct a recessed tray, widen it, deepen the recess, change its rim width, then undo and reload. Also perform a local edit on an imported mesh without reconstructing its procedural history.
+
+**Exit gate**
+
+- Numeric dimensions and affected regions match each requested edit.
+- Upstream width changes preserve downstream use of the inset's named inner-face output.
+- Ambiguous imported selections fail with useful candidate information.
+- Materials and UV seams persist according to operation policy.
+- Exported geometry matches the canonical triangulated view, with explicit units and orientation.
+- Validation reports distinguish the implemented exact polygon surface-contact checks from checks unavailable in other execution paths; do not infer validity from an unfinished milestone number.
+
+**Depends on:** M3.
+
+## M5 Establish geometric validity checks
+
+Implement the owned AABB/BVH structure, ray and nearest-point queries, robust triangle-intersection classification, duplicate detection, and incremental changed-region checking. Add solid eligibility checks and explicit shell interpretation.
+
+Keep GPU broad-phase queries and routine validation resident. Use the independent CPU full validator as a correctness reference, then compare GPU full and incremental checks against it. Resolve uncertain predicates through the bounded exact fallback queue before publication. Invalidate spatial data whenever relevant topology or positions change.
+
+**Exit gate**
+
+- Intersections between newly edited geometry and untouched regions are detected.
+- Legal shared vertices/edges are distinguished from overlaps and foldovers.
+- Open meshes cannot receive a solid-valid report.
+- Nested and reversed shells are handled according to the documented material/void convention.
+- Incremental results match full checks on generated edit sequences.
+- Every requested check reports its actual coverage; no unavailable check becomes `passed`.
+- Scale-varied and near-degenerate fixtures either pass correctly or return explicit numerical failure.
+- GPU predicate filters have justified bounds for each enabled precision/backend profile; unsupported assumptions use reported fallback.
+- Reports include fallback/overflow counts and transferred bytes. Combined parallel edits receive cross-region geometric checks.
+
+**Depends on:** M2 for transaction integration; integrate fully after M4.
+
+## M6 Expand modeling coverage
+
+Implement sampled profiles, revolve, parallel-transport sweep with explicit initial frame and twist, and section loft with explicit correspondence. Add sphere, cone, and torus tessellation, linear/radial repetition, and a constrained convex-edge bevel.
+
+Sweeps need policies for zero-length path segments, sharp reversals, frame transport, closed-path twist, caps, and self-intersection. Loft correspondence requires declared seam alignment; equal counts alone do not identify corresponding points.
+
+Keep general concave inset and multi-edge bevel junctions out of this milestone. Those algorithms need separate corner-case specifications. Add boundary-pinned smoothing and simple subdivision only when their attribute and provenance rules are defined.
+
+Before implementing bevels, select one supported endpoint configuration and specify the neighboring-face trimming, replacement strip, endpoint closure, and attribute rules. Prototype that configuration on analytic fixtures. If it cannot be made reliable within its stated scope, ship the other alpha operations and track bevel support as an explicit missing capability; do not hide failures behind automatic width clamping.
+
+**Demonstrations**
+
+- Tray with the supported bevel configuration.
+- Bent pipe with a stable cross-section and explicit end caps.
+- Louvered panel with editable repeated elements.
+- Extruded arch profile, including concave profile triangulation.
+
+**Exit gate:** demonstrations support at least five sequential revisions with validated output, unchanged-region preservation, named-output resolution, and reproducible replay. Invalid width, path, and correspondence requests fail atomically.
+
+**Depends on:** M4 and M5.
+
+## M7 Evaluate and package AI editing
+
+Add a thin MCP adapter, concise capability discovery, batched commands, preview images, measured feedback, and resource budgets. Give the agent operation examples and the actual supported-domain descriptions.
+
+Freeze a benchmark before tuning prompts. Proposed initial suite: 24 tasks with five requested edits each, spanning construction, imported-mesh editing, parameter revision, invalid-request recovery, selection ambiguity, and seam preservation. Include unseen shapes and parameter combinations.
+
+Compare three conditions where feasible:
+
+1. Current Blender MCP with normal scripting access.
+2. Blender through an operation wrapper with comparable high-level vocabulary.
+3. Our kernel through its command interface.
+
+Use the same model version, tasks, token/tool budgets, and comparable camera feedback. Record unavailable features separately from failures. Report results both on shared capabilities and on the full proposed suite. The wrapper comparison helps separate API-design gains from kernel gains.
+
+Run at least three independent attempts per condition and task initially; report uncertainty and failure categories. Paired task outcomes are more informative than a single aggregate score.
+
+Add a controlled candidate-search comparison: single-candidate execution versus up to 32 GPU branches, with the same total model/token budget and explicit device-time budgets. Report both task success and compute cost; generating more alternatives is a hypothesis to test, not an assumed AI advantage.
+
+**Primary measures:** complete edit-sequence success, unintended changes, invalid committed results, and required human intervention.
+
+**Secondary measures:** successful recovery, correct reference resolution, tool calls, tokens, total time, operation latency, and geometric deviation. Use measured invariants for dimensions and unchanged regions; use renders for appearance. Visual similarity alone does not establish correctness.
+
+**Proposed release gate:** at least 90% complete-sequence success on shared supported tasks, no invalid accepted results in the test suite, and no regression in preservation versus the strongest baseline. Publish all denominators. This is an engineering target, not a statistical guarantee or a result already achieved.
+
+If the kernel is reliable but AI performance is poor, improve discovery, selection feedback, and operation composition before training a new model. If the comparable Blender wrapper performs equally well, report that result honestly and evaluate whether ownership, deployment, and determinism still justify the kernel.
+
+**Depends on:** M6.
+
+## M8 Implement owned mesh booleans
+
+This is a separate research and engineering track. The three reviewed papers do not provide a complete implementation recipe. Before implementation, review exact arrangement, implicit construction, and topology-preserving output-conversion literature in depth.
+
+Use a triangle arrangement workspace separate from the chosen editable device representation. Intermediate intersections may be non-manifold even when the final boundary is a valid manifold surface. Start with GPU candidate pairing and batched classification; exact constructions may use a reported CPU service. Profile transfer/fallback volume before promising GPU boolean throughput.
+
+Implement and gate these steps independently:
+
+1. BVH candidate pairing and exact intersection classification.
+2. Consistent intersection-point representation and deduplication.
+3. Coplanar overlap handling and constrained face subdivision.
+4. Region classification with a declared solid-membership convention.
+5. Boundary extraction with orientation and shell validation.
+6. Provenance and corner-attribute transfer across split surfaces.
+7. Conversion into editable floating-point meshes with post-conversion validation.
+
+Start with closed, oriented, self-intersection-free operands. Define regularized solid behavior for touching faces, edges, and points. If a result cannot be represented under our manifold contract, return a structured unsupported result; do not silently drop components.
+
+Use exact predicates with consistently constructed intersections. Plan explicit handling for coincident geometry, tangencies, thin slivers, nested shells, empty results, large coordinate ranges, and repeated boolean composition.
+
+**Exit gate:** no crashes or silent invalid results on the declared corpus; agreed behavior for every degeneracy class; consistency under operand ordering where the operation permits it; validated output after conversion; reported failures and throughput. External kernels aid differential testing, but analytic fixtures and invariants resolve disagreements.
+
+**Depends on:** M5 and stable operation/document contracts. M7 may ship before this milestone.
+
+## M9 Scale the GPU execution system
+
+Profile selection, patch scheduling, candidate allocation, triangulation, validation, fallback, persistence, and rendering separately. Improve patch sizing, halo reuse, compaction, resident derived views, and shared-base branching from measured workloads.
+
+Extend bulk processing with constrained remeshing, simplification, smoothing, and subdivision when their operation and attribute contracts are defined. Compare throughput and quality against the reference on matched inputs. Add finer scheduling and optional subgroup features only when they preserve validated behavior.
+
+Test prolonged edit/undo/branch sessions for fragmentation, memory retention, and compaction stalls. Increase mesh and branch sizes until the declared device budget is reached; reject or schedule in chunks predictably. Multi-GPU, distributed execution, and out-of-core topology are separate future designs, not consequences of having a GPU backend.
+
+**Exit gate:** identical required behavior, bounded memory, reproducible measurements, and a useful improvement on a named workload. A throughput win on large meshes must not silently worsen small-edit latency.
+
+**Depends on:** M1's GPU adoption gate and measured workloads after M6. GPU execution already exists; this milestone expands its useful scale.
+
+## Test strategy
+
+Geometry needs tests that can expose errors independent of the implementation.
+
+| Test class | Evidence |
+| --- | --- |
+| Analytic fixtures | Dimensions, areas, simple volumes, and intersections with known answers |
+| Generated topology sequences | Accepted operations preserve invariants; invalid candidates leave state unchanged |
+| Attribute fixtures | UV discontinuities, material boundaries, and crease rules survive edits |
+| Numerical adversaries | Exact zero, near-collinearity/coplanarity, thin geometry, extreme supported scales |
+| Metamorphic tests | Rigid-transform equivariance, appropriate scaling, replay, undo/redo, reorder properties where valid |
+| Protocol failures | Stale revision, missing IDs, malformed types, oversized requests, duplicate IDs |
+| Persistence failures | Truncated/corrupt input, interrupted writes, version mismatch, restart deduplication |
+| Differential checks | Compare independent arithmetic and geometry implementations without assuming either is universally correct |
+| GPU scheduling and memory | Conflicting edits, patch boundaries, capacity overflow, dispatch partitions, branch isolation, cancellation, device loss |
+| Precision profiles | Checked import conversion, represented-input agreement, filter bounds, unresolved queues, declared scale limits |
+| Visual checks | Fixed camera views for winding, shading, seams, and unexpected changes |
+
+Require `cargo fmt --check`, `cargo clippy`, shader validation, and the relevant tests for each slice. Run GPU integration tests on a recorded real adapter; CPU-only CI must mark GPU tests unexecuted, never passed. Add a second backend check before claiming portability. Persist minimized failing seeds. Add fuzz targets for topology import, mutation sequences, and protocol decoding. Run longer fuzz campaigns at milestone boundaries; do not replace specific acceptance fixtures with undirected fuzzing.
+
+## Performance targets
+
+Choose and record a reference development machine in M0. The provisional targets below apply to release builds, warm caches where stated, and declared validation policies. They are targets to evaluate, not measured claims.
+
+| Workload | Initial target |
+| --- | --- |
+| One-ring traversal | Cost proportional to local valence, without a whole-mesh scan |
+| Bounded selector on a 100K-face mesh | p95 below 50 ms after required index construction |
+| Local edit affecting at most 1K faces in a 100K-face mesh | p95 below 250 ms including declared incremental validation, excluding rendering and durable disk flush |
+| Undo of that edit | p95 below 100 ms, with content restoration verified |
+| Bulk independent mutation | Repeatable total-time win over the matched CPU reference on a declared workload; measure crossover size |
+| Candidate search | Compare 1/8/32 branches, total time and memory against CPU sequential evaluation and GPU full-copy candidates |
+| Inspection response | Bounded summary payload; component details paginated |
+
+Report cold/warm behavior, upload/partitioning, dispatch, synchronization, validation, fallback, readback, peak memory, and full end-to-end latency separately. Count unified-memory synchronization and CPU access even when no explicit bus upload occurs. Report all trials, distributions, and workload sizes; do not select only the fastest run. Durable service latency includes checkpoint readback and flush. Avoid optimizing towards a microbenchmark that excludes dominant costs.
+
+## Original first implementation slice (historical plan)
+
+The runnable prototype and modeling slices now exceed this initial bootstrap plan.
+Retain it as design context; use the current README and prototype usage guide for commands.
+
+Implement M0 and the smallest vertical section of M1 first:
+
+1. Create a triangulated grid and a bounded polygon fixture with per-corner seam attributes in the Rust runner; upload once.
+2. Split selected edges on the GPU into private candidate buffers and validate against the independent CPU reference.
+3. Add an interior flip and polygon face split; verify adjacency, attributes, identity mappings, and unchanged regions.
+4. Schedule independent and deliberately conflicting edits, including edits crossing a patch boundary.
+5. Inject an invalid/capacity-exhausted edit and verify no published or sibling state changes.
+6. Run 1/8/32 candidate branches with dependent edits; compare full-copy and shared-patch storage.
+7. Record full workload timings, memory, transfers, and validation costs; write the storage/backend decision.
+
+Initial modules should establish `ids`, `contracts`, `attributes`, and `precision` in core; `device`, `buffers`, `layouts`, `dispatch`, `allocation`, `conflicts`, `candidates`, and shaders in the GPU crate; independent topology/predicates/validation in the reference crate; and a reproducible benchmark runner. Suggested first command shape: `cargo run --release -p mesh-prototype -- --workload local|bulk|branches --seed <seed>`; this is a proposed interface, not an existing executable.
+
+The deliverable is actual GPU topology mutation driven by Rust, independent correctness evidence, and a measured layout decision. Full document persistence, MCP, broad operations, and an editor follow after the prototype gate. The next vertical slice in M2–M3 restores the box → named selection → edit → rejected edit → undo/save/reopen scenario on the chosen device representation.
+
+## Decisions to revisit after evidence
+
+- Choose the production device layout only after M1 compares packed half-edges with patch connectivity and tests polygon editing.
+- Revisit wgpu/WGSL if measured limitations prevent the GPU gate; record the hardware coverage and maintenance cost of a specialized backend.
+- Expand coordinate precision only with explicit conversion/error contracts and backend-specific tests.
+- Expand non-manifold support only with a concrete modeling use case and corresponding topology contract.
+- Add a textual DSL only after comparing agent performance and payload size against typed JSON.
+- Add automatic differentiation when an identified deformation or optimization task needs it.
+- Add learned shape-to-program reconstruction after the operation language and synthetic generation are stable.
+- Set delivery dates after the first vertical slice and the bevel/boolean risk spikes; do not treat general boolean robustness as a routine final integration task.

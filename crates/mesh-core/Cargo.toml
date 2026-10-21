@@ -1,0 +1,9 @@
+[package]
+name = "mesh-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+num-bigint = "0.4"
