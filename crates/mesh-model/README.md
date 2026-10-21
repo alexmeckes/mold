@@ -53,10 +53,12 @@ general inside/outside classification of disconnected shells.
 Booleans additionally require closed outward convex inputs, use owned exact rational
 BSP clipping, and validate reconstructed f32 output. Their outputs may be concave or
 contain cavities, but such meshes are not eligible as subsequent Boolean inputs.
-The additional `BooleanSolid` operation accepts validated concave sources with convex
-operands, including repeated cavity edits, under the [composable-solid contract](../../docs/composable-solids.md).
-General concave-operand CSG is not implemented. The numerical libraries provide integer
-and rational arithmetic; they do not supply geometry algorithms.
+The additional `BooleanSolid` operation accepts validated concave sources and
+orientation-certified concave operands, including repeated cavity edits, under the
+[composable-solid](../../docs/composable-solids.md) and
+[angled-modeling](../../docs/angled-modeling.md) contracts. Clipping work and represented
+f32 geometry bounds still apply. The numerical libraries provide integer and rational
+arithmetic; they do not supply geometry algorithms.
 
 Face output roles include `cap`/`top` and `side_faces`/`sides` for extrusion,
 `cap`/`inset` and `rim` for inset, and `faces` for primitive/split/bridge outputs.
@@ -83,3 +85,9 @@ The [angled modeling extension](../../docs/angled-modeling.md) adds concave oper
 plane cut/cap/bisect, face-local features and partial fillet chains. These operations
 are exposed in Rust/JSONL, generated schemas and parameterized programs. Native data
 for the new operations requires `angled_modeling_v1`.
+
+[Articulated game assets](../../docs/articulated-game-assets.md) add attributed
+region edits, conforming cuts, convex-prism multi-edge fillets, connected disk UVs
+and diagnostics. `assembly`, `articulated` and `collision` expose read-only derived
+assets; `game::assembly_export::glb_articulated` exports rigid hierarchies and clips.
+These utilities do not introduce skinning, dynamics or automatic collision fitting.

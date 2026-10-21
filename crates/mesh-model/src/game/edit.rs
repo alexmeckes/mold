@@ -151,10 +151,24 @@ pub(super) fn apply(
     m: &mut PolyMesh,
     fs: &[FaceId],
     edit: &Edit,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<BTreeMap<String, Vec<FaceId>>, ModelError> {
     let vs = vertices(m, fs)?;
     let mut roles = BTreeMap::from([("faces".into(), fs.to_vec())]);
     match edit {
+        Edit::DuplicateRegion { offset, cap } => {
+            return region_edit::relocate(m, fs, *offset, false, *cap, provenance);
+        }
+        Edit::SeparateRegion { offset, cap } => {
+            return region_edit::relocate(m, fs, *offset, true, *cap, provenance);
+        }
+        Edit::CutRegion { origin, normal } => {
+            return region_edit::cut(m, fs, *origin, *normal, provenance);
+        }
+        Edit::ConnectCorners { first, second } => {
+            return region_edit::connect(m, fs, *first, *second, provenance);
+        }
+        Edit::UnwrapDisk { channel, padding } => curved_uv::unwrap(m, fs, *channel, *padding)?,
         Edit::UnwrapCharts { padding, channel } => uv::unwrap_charts(m, fs, *padding, *channel)?,
         Edit::TexelDensity {
             channel,

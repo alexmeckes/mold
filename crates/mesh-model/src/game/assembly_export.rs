@@ -140,3 +140,236 @@ pub fn glb(output: &assembly::Output, options: &export::Options) -> Result<Vec<u
     out.extend(data);
     Ok(out)
 }
+
+/// Convert a proper row-major rotation matrix to glTF XYZW quaternion.
+fn quaternion(frame: &assembly::Frame) -> [f32; 4] {
+    let r = frame.rotation;
+    let trace = r[0][0] + r[1][1] + r[2][2];
+    let q = if trace > 0. {
+        let s = (trace + 1.).sqrt() * 2.;
+        [
+            (r[2][1] - r[1][2]) / s,
+            (r[0][2] - r[2][0]) / s,
+            (r[1][0] - r[0][1]) / s,
+            0.25 * s,
+        ]
+    } else if r[0][0] > r[1][1] && r[0][0] > r[2][2] {
+        let s = (1. + r[0][0] - r[1][1] - r[2][2]).max(0.).sqrt() * 2.;
+        [
+            0.25 * s,
+            (r[0][1] + r[1][0]) / s,
+            (r[0][2] + r[2][0]) / s,
+            (r[2][1] - r[1][2]) / s,
+        ]
+    } else if r[1][1] > r[2][2] {
+        let s = (1. + r[1][1] - r[0][0] - r[2][2]).max(0.).sqrt() * 2.;
+        [
+            (r[0][1] + r[1][0]) / s,
+            0.25 * s,
+            (r[1][2] + r[2][1]) / s,
+            (r[0][2] - r[2][0]) / s,
+        ]
+    } else {
+        let s = (1. + r[2][2] - r[0][0] - r[1][1]).max(0.).sqrt() * 2.;
+        [
+            (r[0][2] + r[2][0]) / s,
+            (r[1][2] + r[2][1]) / s,
+            0.25 * s,
+            (r[1][0] - r[0][1]) / s,
+        ]
+    };
+    let len = q.iter().map(|x| x * x).sum::<f32>().sqrt();
+    q.map(|x| x / len)
+}
+fn trs(name: &str, frame: &assembly::Frame) -> Value {
+    json!({"name":name,"translation":frame.translation,"rotation":quaternion(frame)})
+}
+fn child(nodes: &mut [Value], parent: usize, index: usize) {
+    if nodes[parent].get("children").is_none() {
+        nodes[parent]["children"] = json!([]);
+    }
+    nodes[parent]["children"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(index));
+}
+fn animation_accessor(
+    root: &mut Value,
+    data: &mut Vec<u8>,
+    values: &[Vec<f32>],
+    kind: &str,
+    is_time: bool,
+) -> usize {
+    let start = data.len();
+    for v in values {
+        for x in v {
+            data.extend(x.to_le_bytes());
+        }
+    }
+    let view = root["bufferViews"].as_array().unwrap().len();
+    root["bufferViews"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"buffer":0,"byteOffset":start,"byteLength":data.len()-start}));
+    let index = root["accessors"].as_array().unwrap().len();
+    let mut a = json!({"bufferView":view,"componentType":5126,"count":values.len(),"type":kind});
+    if is_time {
+        a["min"] = json!([values[0][0]]);
+        a["max"] = json!([values.last().unwrap()[0]]);
+    }
+    root["accessors"].as_array_mut().unwrap().push(a);
+    index
+}
+/// Rigid hierarchy export with animated helper nodes at hinge pivots. Each part
+/// mesh is still emitted once; animation never combines matrix and TRS fields.
+/// Clip playback resets untracked joints to their declared defaults. `values`
+/// controls the initial scene pose before a clip is played.
+pub fn glb_articulated(
+    base: &assembly::Output,
+    rig: &crate::articulated::Rig,
+    values: &BTreeMap<String, f32>,
+    options: &export::Options,
+) -> Result<Vec<u8>, ModelError> {
+    use crate::articulated::{self, Interpolation, JointKind};
+    let posed = articulated::pose(base, rig, values)?;
+    let layout = articulated::layout(base, rig)?;
+    // Exported clip keys are evaluated through the same pose/collider path. This
+    // validates discrete key poses, not continuous inter-instance contact.
+    for clip in &rig.clips {
+        let mut times = clip
+            .tracks
+            .iter()
+            .flat_map(|t| t.keys.iter().map(|k| k.time))
+            .collect::<Vec<_>>();
+        times.sort_by(f32::total_cmp);
+        times.dedup();
+        for time in times {
+            articulated::sample_clip(base, rig, &clip.name, time)?;
+        }
+    }
+
+    let bytes = glb(base, options)?;
+    let jl = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
+    let mut root: Value =
+        serde_json::from_slice(&bytes[20..20 + jl]).map_err(|e| invalid(e.to_string()))?;
+    let mut data = bytes[28 + jl..].to_vec();
+    let meshes = root["meshes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .map(|(i, m)| (m["name"].as_str().unwrap().to_string(), i))
+        .collect::<BTreeMap<_, _>>();
+    let instances = base
+        .instances
+        .iter()
+        .map(|i| (i.name.clone(), i))
+        .collect::<BTreeMap<_, _>>();
+    let mut nodes = vec![
+        json!({"name":"assembly","rotation":[-std::f64::consts::FRAC_1_SQRT_2,0.,0.,std::f64::consts::FRAC_1_SQRT_2],"children":[]}),
+    ];
+    let mut instance_nodes = BTreeMap::new();
+    let mut joint_nodes = BTreeMap::new();
+    for link in &layout.links {
+        let parent = link.parent.as_ref().map(|p| instance_nodes[p]).unwrap_or(0);
+        let instance = instances[&link.instance];
+        let node = if let Some(j) = &link.joint {
+            let pivot = assembly::Frame {
+                translation: j.pivot(),
+                ..assembly::Frame::default()
+            };
+            let anchor = nodes.len();
+            nodes.push(trs(
+                &format!("{}:anchor", link.instance),
+                &layout.rest[&link.instance].compose(&pivot),
+            ));
+            child(&mut nodes, parent, anchor);
+            let motion = nodes.len();
+            let value = posed.joints[&j.name].value;
+            let mut n = trs(&format!("joint:{}", j.name), &j.motion(value));
+            n["extras"] = json!({"geometryJoint":{"name":j.name,"definition":j}});
+            nodes.push(n);
+            child(&mut nodes, anchor, motion);
+            joint_nodes.insert(j.name.clone(), motion);
+            let node = nodes.len();
+            nodes.push(trs(&link.instance, &pivot.inverse()));
+            child(&mut nodes, motion, node);
+            node
+        } else {
+            let node = nodes.len();
+            nodes.push(trs(&link.instance, &layout.rest[&link.instance]));
+            child(&mut nodes, parent, node);
+            node
+        };
+        nodes[node]["mesh"] = json!(meshes[&instance.part]);
+        nodes[node]["extras"] =
+            json!({"geometryPart":instance.part,"pivot":base.parts[&instance.part].pivot});
+        instance_nodes.insert(link.instance.clone(), node);
+        for (name, frame) in &base.parts[&instance.part].sockets {
+            let socket = nodes.len();
+            let mut n = trs(name, frame);
+            n["extras"] = json!({"geometrySocket":true});
+            nodes.push(n);
+            child(&mut nodes, node, socket);
+        }
+    }
+    root["nodes"] = json!(nodes);
+    let mut animations = vec![];
+    for clip in &rig.clips {
+        let mut samplers = vec![];
+        let mut channels = vec![];
+        for (name, joint) in &layout.joints {
+            let track = clip.tracks.iter().find(|t| &t.joint == name);
+            let times = track
+                .map(|t| t.keys.iter().map(|k| vec![k.time]).collect::<Vec<_>>())
+                .unwrap_or_else(|| vec![vec![0.]]);
+            let vals = track
+                .map(|t| t.keys.iter().map(|k| k.value).collect::<Vec<_>>())
+                .unwrap_or_else(|| vec![joint.default]);
+            let output = vals
+                .iter()
+                .map(|v| match joint.kind {
+                    JointKind::Slider { axis } => axis.map(|x| x * *v).to_vec(),
+                    JointKind::Hinge { axis, .. } => {
+                        let s = (*v * 0.5).sin();
+                        vec![axis[0] * s, axis[1] * s, axis[2] * s, (*v * 0.5).cos()]
+                    }
+                })
+                .collect::<Vec<_>>();
+            let hinge = matches!(joint.kind, JointKind::Hinge { .. });
+            let input = animation_accessor(&mut root, &mut data, &times, "SCALAR", true);
+            let out = animation_accessor(
+                &mut root,
+                &mut data,
+                &output,
+                if hinge { "VEC4" } else { "VEC3" },
+                false,
+            );
+            let sampler = samplers.len();
+            samplers.push(json!({"input":input,"output":out,"interpolation":if track.is_some_and(|t|t.interpolation==Interpolation::Step){"STEP"}else{"LINEAR"}}));
+            channels.push(json!({"sampler":sampler,"target":{"node":joint_nodes[name],"path":if hinge{"rotation"}else{"translation"}}}));
+        }
+        animations.push(json!({"name":clip.name,"samplers":samplers,"channels":channels}));
+    }
+    if !animations.is_empty() {
+        root["animations"] = json!(animations);
+    }
+    root["buffers"][0]["byteLength"] = json!(data.len());
+    let mut json = serde_json::to_vec(&root).map_err(|e| invalid(e.to_string()))?;
+    while json.len() % 4 != 0 {
+        json.push(b' ');
+    }
+    let size = u32::try_from(28 + json.len() + data.len())
+        .map_err(|_| unsupported("articulated GLB exceeds u32 length"))?;
+    let mut out = vec![];
+    out.extend(b"glTF");
+    out.extend(2u32.to_le_bytes());
+    out.extend(size.to_le_bytes());
+    out.extend((json.len() as u32).to_le_bytes());
+    out.extend(0x4e4f534au32.to_le_bytes());
+    out.extend(json);
+    out.extend((data.len() as u32).to_le_bytes());
+    out.extend(0x004e4942u32.to_le_bytes());
+    out.extend(data);
+    Ok(out)
+}

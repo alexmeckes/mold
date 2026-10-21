@@ -193,5 +193,56 @@
     "face_roles": [
       "faces"
     ]
+  },
+  "duplicate_region": {
+    "category": "edit",
+    "constraints": "1..4096 unique selected faces; finite nonzero displacement and explicit open cap policy. Retains originals, attributed corners/material/shading/diagonals and inherited edge metadata; new IDs carry parent provenance; intersections or f32 collapse reject.",
+    "face_roles": [
+      "faces",
+      "duplicated"
+    ]
+  },
+  "separate_region": {
+    "category": "edit",
+    "constraints": "1..4096 unique selected faces; finite nonzero displacement and open cap policy. Displaces attributed copies, removes selected originals, leaves uncapped boundaries; intersections or f32 collapse reject.",
+    "face_roles": [
+      "faces",
+      "separated",
+      "remaining"
+    ]
+  },
+  "cut_region": {
+    "category": "edit",
+    "constraints": "Plane split retaining both sides of selected simple convex planar faces; conform new shared edge points into incident convex planar neighbors. Own-chart UV/color edge interpolation, material/shading and inherited seams/creases. Must cross interior. Selected-boundary relative near-plane tolerance1e-7 rejects ambiguous features; arithmetic roundoff audit1e-12. No caps or displacement.",
+    "face_roles": [
+      "faces",
+      "negative",
+      "positive",
+      "conformed"
+    ]
+  },
+  "connect_corners": {
+    "category": "edit",
+    "constraints": "Exactly one simple convex planar face; two distinct nonadjacent zero-based corners. Preserves corner channels/material/shading and boundary metadata, two child faces with source provenance.",
+    "face_roles": [
+      "faces",
+      "connected"
+    ]
+  },
+  "unwrap_disk": {
+    "category": "edit",
+    "constraints": "Seam/selection-bounded connected disk charts including nonplanar surfaces, stored quad triangulation. 1..2048 unique faces, <=2048 triangles, <=512 graph vertices per solve. Circular boundary arclength anchors, positive uniform harmonic weights, bounded pivoted solve; reject nonmanifold/closed/holed charts, solve failure or folded/collapsed triangles including f32 conversion. UV0/1, padding[0,.25) less than half cell. Deterministic square cells; no angle/density/packing-efficiency guarantee; other channels unchanged.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "prismatic_fillet": {
+    "category": "connect",
+    "constraints": "Complete closed convex prism, exactly two perpendicular caps and axis-parallel planar sides. 2..32 unique parallel longitudinal edges with disjoint endpoints, positive finite setback width,1..16 arc segments. Sorted edge order, adjacent profile trims may share sides/caps but cannot overlap. Attributed bevel transfer; unsupported 3D corner blends/conflicting junction attributes reject.",
+    "face_roles": [
+      "faces",
+      "fillet",
+      "modified"
+    ]
   }
 }

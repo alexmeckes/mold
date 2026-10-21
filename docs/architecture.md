@@ -9,7 +9,7 @@ from its longer-term target architecture. The [README](../README.md) and
 The logical polygon path (`mesh-model`, `mesh-document`, `mesh-cli`) supports primitives,
 profiles with named holes, extrusion/revolve/sweep/loft, bounded local and quad edits,
 bevels, mirror/arrays, convex-input Booleans, composable Booleans with concave sources
-and convex named operands, convex profile offsets/hollow extrusion, closed sweeps,
+and orientation-certified concave named operands, convex profile offsets/hollow extrusion, closed sweeps,
 oblique connected chamfers, complete and partial orthogonal rounded fillets, holed/concave region
 edits, axial mechanical features, bend/taper/twist, and Catmull–Clark refinement. It includes
 parameterized programs, semantic outputs, atomic previews/publication, history, native
@@ -36,6 +36,23 @@ GPU scaling gate closes. Exact represented-f32 surface-contact checks are implem
 in the polygon path; certified GPU predicates and broad backend portability remain open.
 See [solid modeling](solid-modeling.md) and [quad modeling](quad-and-hard-surface-modeling.md)
 and [new modeling primitives](modeling-primitives.md) for bounded contracts and verification.
+
+## Articulated game asset status
+
+[Articulated tools](articulated-game-assets.md) add attributed region extraction,
+duplication and separation, conforming regional plane cuts, corner connections,
+and multiple circular profile fillets on convex prisms. Seam-bounded harmonic disk
+UVs handle connected curved charts; diagnostics expose overlap, stretch and density.
+The supported bounds are explicit in the generated schemas and semantic contracts.
+
+Portable rig manifests reference named assembly instances. Rigid parent hierarchies,
+hinge/slider limits, sampled scalar clips and attached explicit collision are
+read-only derived assets. GLB exports reusable meshes, hierarchy and pivot-correct
+TRS animation. Rig/assembly manifests remain separate from native document history;
+collision is returned through the pose API, not embedded as a glTF physics extension.
+No skinning, dynamics, contact prevention or implicit collider fitting is provided.
+Topology and UV solving remain CPU planning followed by configured recipe execution;
+pose, diagnostics and export remain CPU utilities. Optimization is still paused.
 
 ## Modular game asset status
 

@@ -5,9 +5,14 @@ mod build;
 mod curves;
 pub mod derived;
 mod edit;
+mod prism_fillet;
+mod region_edit;
+pub use region_edit::{RegionCap, extract};
+pub mod curved_uv;
 pub mod export;
 mod quad;
 mod uv;
+pub mod uv_diagnostics;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -122,6 +127,26 @@ pub enum Projection {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    DuplicateRegion {
+        offset: [f32; 3],
+        cap: RegionCap,
+    },
+    SeparateRegion {
+        offset: [f32; 3],
+        cap: RegionCap,
+    },
+    CutRegion {
+        origin: [f32; 3],
+        normal: [f32; 3],
+    },
+    ConnectCorners {
+        first: u32,
+        second: u32,
+    },
+    UnwrapDisk {
+        channel: u32,
+        padding: f32,
+    },
     UnwrapCharts {
         padding: f32,
         channel: u32,
@@ -191,6 +216,11 @@ pub enum Edit {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum GameOperation {
+    PrismaticFillet {
+        edges: Vec<EdgeId>,
+        width: f32,
+        segments: u32,
+    },
     QuadBridge {
         first: BoundarySelector,
         second: BoundarySelector,
@@ -327,7 +357,15 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
     }
     let mut m = source.clone();
     let mut roles = BTreeMap::new();
+    let mut ancestry = BTreeMap::new();
     match op {
+        GameOperation::PrismaticFillet {
+            edges,
+            width,
+            segments,
+        } => {
+            roles = prism_fillet::apply(&mut m, edges, *width, *segments, &mut ancestry)?;
+        }
         GameOperation::QuadBridge {
             first,
             second,
@@ -366,7 +404,7 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
         }
         GameOperation::Edit { faces, edit } => {
             vertices(&m, faces)?;
-            roles = edit::apply(&mut m, faces, edit)?;
+            roles = edit::apply(&mut m, faces, edit, &mut ancestry)?;
         }
         GameOperation::BridgeLoops {
             first,
@@ -381,6 +419,11 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
     mark_seams(source, &mut m)?;
     validate(&m)?;
     let mut p = explicit_plan(source, m, roles)?;
+    p.provenance.extend(
+        ancestry
+            .into_iter()
+            .filter(|(id, _)| p.topology.faces.contains_key(id)),
+    );
     if let GameOperation::Edit { faces, edit } = op {
         let role = match edit {
             Edit::MirrorWeld { .. } => Some("mirrored"),

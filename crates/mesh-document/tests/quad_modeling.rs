@@ -56,6 +56,7 @@ fn without_quad_capability(d: &Document) -> String {
             && c != "angled_modeling_v1"
             && c != "game_assets_v1"
             && c != "modular_game_assets_v1"
+            && c != "articulated_game_assets_v1"
     });
     let hash = serde_json::to_vec(&s)
         .unwrap()

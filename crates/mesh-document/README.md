@@ -43,3 +43,10 @@ The [angled modeling extension](../../docs/angled-modeling.md) adds concave oper
 plane cut/cap/bisect, face-local features and partial fillet chains. These operations
 are exposed in Rust/JSONL, generated schemas and parameterized programs. Native data
 for the new operations requires `angled_modeling_v1`.
+
+[Articulated game assets](../../docs/articulated-game-assets.md) expose region edits,
+prismatic fillets and curved UVs through selection operations and bounded programs.
+Native use of these operations requires `articulated_game_assets_v1`; loading older
+checkpoints upgrades them only when current content, history and recorded requests
+do not contain unmarked newer operations. Assembly and rig manifests remain portable
+sidecars resolved against current named selections, outside document history.

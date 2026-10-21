@@ -1,0 +1,16 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 26.66s
+     Running tests/curved_uv.rs (target/release/deps/curved_uv-13a71f85dedb0194)
+
+running 8 tests
+test diagnostics_never_publish_nonfinite_stretch_for_finite_extreme_inputs ... ok
+test overlap_clipping_excludes_aabb_only_contacts_and_reports_degenerate_uvs ... ok
+test diagnostics_find_real_triangle_overlap_and_density_changes ... ok
+test warped_quads_and_other_attributes_survive_disk_unwrap ... ok
+test public_partial_unwrap_marks_new_uv_discontinuities ... ok
+test no_seam_closed_holed_and_excessive_charts_reject_atomically ... ok
+test nonplanar_cylinder_and_cable_flatten_as_one_continuous_chart ... ok
+test solve_budget_and_duplicate_selection_fail_without_mutation ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s
+

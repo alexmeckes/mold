@@ -164,6 +164,10 @@ pub enum SelectionOperation {
         offset: [f32; 3],
         material: u32,
     },
+    PrismaticFillet {
+        width: f32,
+        segments: u32,
+    },
     FilletEdges {
         radius: f32,
         segments: u32,
@@ -470,10 +474,37 @@ fn pre_modular_capabilities() -> Vec<String> {
     c.push("game_assets_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_articulated_capabilities() -> Vec<String> {
     let mut c = pre_modular_capabilities();
     c.push("modular_game_assets_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_articulated_capabilities();
+    c.push("articulated_game_assets_v1".into());
+    c
+}
+fn uses_articulated<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "duplicate_region"
+                            | "separate_region"
+                            | "cut_region"
+                            | "connect_corners"
+                            | "prismatic_fillet"
+                            | "unwrap_disk"
+                    )
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed articulated data serializes"))
 }
 fn uses_modular<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -1777,6 +1808,17 @@ impl Document {
                     "modular data requires modular_game_assets_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_articulated_capabilities();
+        }
+        if state.capabilities == pre_articulated_capabilities() {
+            if uses_articulated(&state.content)
+                || state.history.iter().any(uses_articulated)
+                || state.requests.values().any(uses_articulated)
+            {
+                return Err(DocumentError::Invalid(
+                    "articulated data requires articulated_game_assets_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2182,6 +2224,13 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 offset: *offset,
                 material: *material,
             }
+        }
+        SelectionOperation::PrismaticFillet { width, segments } => {
+            Operation::Game(mesh_model::game::GameOperation::PrismaticFillet {
+                edges: edges()?,
+                width: *width,
+                segments: *segments,
+            })
         }
         SelectionOperation::FilletEdges { radius, segments } => Operation::FilletEdges {
             edges: edges()?,
@@ -2730,6 +2779,80 @@ mod persistence_tests {
                 .to_string()
                 .contains("modular_game_assets_v1")
         );
+    }
+    #[test]
+    fn articulated_capability_checks_current_history_and_abandoned_receipts() {
+        let mut old = checkpoint();
+        old.capabilities = pre_articulated_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .capabilities()
+                .contains(&"articulated_game_assets_v1".into())
+        );
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply(
+            "box",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        d.apply(
+            "copy",
+            vec![Operation::Game(mesh_model::game::GameOperation::Edit {
+                faces: d.mesh().faces.keys().copied().collect(),
+                edit: mesh_model::game::Edit::DuplicateRegion {
+                    offset: [4., 0., 0.],
+                    cap: mesh_model::game::RegionCap::Open,
+                },
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "new-branch",
+                    vec![Operation::SetMaterial {
+                        faces: d.mesh().faces.keys().copied().collect(),
+                        material: 2,
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_articulated_capabilities();
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("articulated_game_assets_v1")
+            );
+        }
+    }
+    #[test]
+    fn articulated_classifier_covers_program_and_selection_payloads() {
+        for kind in [
+            "duplicate_region",
+            "separate_region",
+            "cut_region",
+            "connect_corners",
+            "prismatic_fillet",
+            "unwrap_disk",
+        ] {
+            assert!(uses_articulated(
+                &serde_json::json!({"nested":[{"kind":kind}]})
+            ));
+        }
+        assert!(!uses_articulated(&serde_json::json!({"kind":"grid"})));
     }
     #[test]
     fn equal_revision_foreign_prepared_owner_is_rejected() {

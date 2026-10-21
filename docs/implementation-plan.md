@@ -45,6 +45,23 @@ additional correspondence policies, semi-sharp or
 limit-surface subdivision, and stronger assembly/edit composition. These need their
 own contracts and adversarial fixtures. No new optimization work is scheduled here.
 
+## Articulated game asset status
+
+[Articulated tools](articulated-game-assets.md) add attributed region extraction,
+duplication and separation, conforming regional plane cuts, corner connections,
+and multiple circular profile fillets on convex prisms. Seam-bounded harmonic disk
+UVs handle connected curved charts; diagnostics expose overlap, stretch and density.
+The supported bounds are explicit in the generated schemas and semantic contracts.
+
+Portable rig manifests reference named assembly instances. Rigid parent hierarchies,
+hinge/slider limits, sampled scalar clips and attached explicit collision are
+read-only derived assets. GLB exports reusable meshes, hierarchy and pivot-correct
+TRS animation. Rig/assembly manifests remain separate from native document history;
+collision is returned through the pose API, not embedded as a glTF physics extension.
+No skinning, dynamics, contact prevention or implicit collider fitting is provided.
+Topology and UV solving remain CPU planning followed by configured recipe execution;
+pose, diagnostics and export remain CPU utilities. Optimization is still paused.
+
 ## Modular game asset status
 
 The [modular game asset tools](modular-game-assets.md) add segmented quad bridges,

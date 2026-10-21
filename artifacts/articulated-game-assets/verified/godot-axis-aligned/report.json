@@ -1,0 +1,25 @@
+{
+  "animations": [
+    "open"
+  ],
+  "checked_collider_bounds": 5,
+  "checked_frames": 15,
+  "checked_points": 5,
+  "checked_rays": 5,
+  "failures": [
+    "Physics ray mismatch t=2.0 got=<null> expected=tip_collision"
+  ],
+  "godot_version": {
+    "build": "official",
+    "hash": "5b4e0cb0fd279832bbdd69fed5354d4e5ad26f88",
+    "hex": 263936,
+    "major": 4,
+    "minor": 7,
+    "patch": 0,
+    "status": "stable",
+    "string": "4.7-stable (official)",
+    "timestamp": 0
+  },
+  "passed": false,
+  "tolerance": 0.0001
+}

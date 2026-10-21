@@ -1,0 +1,45 @@
+{
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "gpu_cpu_mesh_equal": true,
+  "gpu_cpu_glb_byte_equal": true,
+  "schema_count": 16,
+  "mesh": {
+    "vertices": 252,
+    "edges": 471,
+    "faces": 219,
+    "triangles": 504,
+    "components": 3,
+    "boundary_edges": 0,
+    "signed_volume": 2.712036611611241,
+    "bounds": {
+      "max": [
+        10.694999694824219,
+        1.0,
+        1.7649999856948853
+      ],
+      "min": [
+        -1.5,
+        -1.0,
+        -1.0
+      ]
+    }
+  },
+  "parts": 3,
+  "hinge_samples": 5,
+  "child_handle_follows_lid": true,
+  "attached_collision_shapes": 7,
+  "region_extraction_read_only": true,
+  "nonorthogonal_fillet_edges": 5,
+  "recessed_panel_cut_and_connected": true,
+  "vent_openings": 3,
+  "resize_preserves_attributes": true,
+  "undo_redo_save_reopen_continue": true,
+  "invalid_operations_atomic": true
+}

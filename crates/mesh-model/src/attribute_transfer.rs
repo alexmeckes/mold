@@ -2,6 +2,12 @@
 use super::*;
 
 pub(crate) fn weighted<const N: usize>(values: &[[f32; N]], weights: &[(usize, f32)]) -> [f32; N] {
+    if let Some(&(first, _)) = weights.first()
+        && weights.iter().all(|&(i, _)| values[i] == values[first])
+        && (weights.iter().map(|(_, w)| w).sum::<f32>() - 1.).abs() <= 1e-5
+    {
+        return values[first];
+    }
     std::array::from_fn(|k| weights.iter().map(|&(i, w)| values[i][k] * w).sum())
 }
 
@@ -98,6 +104,7 @@ fn transfer_channel<const N: usize>(
                 .ok_or_else(|| unsupported("missing bevel corner stencil"))?;
             r.terms
                 .iter()
+                .filter(|t| t.weight != 0.)
                 .map(|t| {
                     sf.vertices
                         .iter()

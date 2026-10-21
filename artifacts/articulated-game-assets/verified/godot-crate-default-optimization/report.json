@@ -1,0 +1,38 @@
+{
+  "animations": [
+    "open_close"
+  ],
+  "checked_collider_bounds": 35,
+  "checked_frames": 15,
+  "checked_points": 5,
+  "checked_rays": 0,
+  "failures": [
+    "Attached collider bounds mismatch lid_collider t=0.25",
+    "Attached collider bounds mismatch handle_grip t=0.25",
+    "Rotation mismatch lid t=0.25 axis=1",
+    "Rotation mismatch lid t=0.25 axis=2",
+    "Position mismatch handle t=0.25 actual=(0.0, 0.855253, 0.512263) expected=(0.0, 0.998246, 0.536023)",
+    "Rotation mismatch handle t=0.25 axis=1",
+    "Rotation mismatch handle t=0.25 axis=2",
+    "Attached collider bounds mismatch lid_collider t=0.5",
+    "Attached collider bounds mismatch handle_grip t=0.5",
+    "Rotation mismatch lid t=0.5 axis=1",
+    "Rotation mismatch lid t=0.5 axis=2",
+    "Position mismatch handle t=0.5 actual=(0.0, 1.845414, 0.396289) expected=(0.0, 2.094025, 0.247781)",
+    "Rotation mismatch handle t=0.5 axis=1",
+    "Rotation mismatch handle t=0.5 axis=2"
+  ],
+  "godot_version": {
+    "build": "official",
+    "hash": "5b4e0cb0fd279832bbdd69fed5354d4e5ad26f88",
+    "hex": 263936,
+    "major": 4,
+    "minor": 7,
+    "patch": 0,
+    "status": "stable",
+    "string": "4.7-stable (official)",
+    "timestamp": 0
+  },
+  "passed": false,
+  "tolerance": 0.0001
+}

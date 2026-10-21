@@ -1,0 +1,179 @@
+{
+  "parts": [
+    {
+      "name": "body_mesh",
+      "selection": "body_part.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {
+        "rear_hinge": {
+          "translation": [
+            0,
+            1,
+            1.18
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "lid_mesh",
+      "selection": "part_1.faces",
+      "pivot": [
+        0,
+        1,
+        1.18
+      ],
+      "sockets": {
+        "hinge": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "handle_mesh",
+      "selection": "part_3.faces",
+      "pivot": [
+        10,
+        0,
+        0
+      ],
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "body",
+      "part": "body_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "lid",
+      "part": "lid_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            1,
+            1.18
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "handle",
+      "part": "handle_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

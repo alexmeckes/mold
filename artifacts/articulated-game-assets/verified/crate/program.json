@@ -1,0 +1,872 @@
+{
+  "version": 1,
+  "parameters": {
+    "width": {
+      "value": 3,
+      "min": 2.8,
+      "max": 3.8
+    }
+  },
+  "steps": [
+    {
+      "name": "crate_blank",
+      "action": {
+        "kind": "box",
+        "size": [
+          {
+            "parameter": "width"
+          },
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "name": "detach_lid",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "normal",
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "min_dot": 0.999
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "separate_region",
+            "offset": [
+              0,
+              0,
+              0.18
+            ],
+            "cap": "open"
+          }
+        }
+      }
+    },
+    {
+      "name": "lid_material",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "detach_lid",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 1
+        }
+      }
+    },
+    {
+      "name": "body_shell",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "solidify",
+            "thickness": 0.14,
+            "material": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "lid_shell",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 1
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "solidify",
+            "thickness": 0.12,
+            "material": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "panel_inset",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -5,
+                -1.001,
+                -1.1
+              ],
+              "max": [
+                5,
+                -0.999,
+                1.1
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "inset_region",
+          "distance": 0.22
+        }
+      }
+    },
+    {
+      "name": "panel_recess",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "panel_inset",
+            "role": "inset"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "extrude_region",
+          "distance": -0.035
+        }
+      }
+    },
+    {
+      "name": "panel_material",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "panel_recess",
+            "role": "cap"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 2
+        }
+      }
+    },
+    {
+      "name": "panel_division",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 2
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "cut_region",
+            "origin": [
+              0,
+              0,
+              0
+            ],
+            "normal": [
+              1,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "panel_support",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "panel_division",
+            "role": "negative"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "connect_corners",
+            "first": 0,
+            "second": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "planar_shell_diagonals",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -10,
+                -10,
+                -10
+              ],
+              "max": [
+                10,
+                10,
+                10
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "set_quad_diagonal",
+          "diagonal": null
+        }
+      }
+    },
+    {
+      "name": "vent_tool_0",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "cutter",
+            "action": {
+              "kind": "box",
+              "size": [
+                0.42,
+                0.18,
+                0.6
+              ]
+            }
+          }
+        ],
+        "outputs": {}
+      }
+    },
+    {
+      "name": "vent_0",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "difference",
+        "body": "vent_tool_0",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          -0.65,
+          -0.25,
+          1.13
+        ],
+        "material": 1
+      }
+    },
+    {
+      "name": "vent_tool_1",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "cutter",
+            "action": {
+              "kind": "box",
+              "size": [
+                0.42,
+                0.18,
+                0.6
+              ]
+            }
+          }
+        ],
+        "outputs": {}
+      }
+    },
+    {
+      "name": "vent_1",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "difference",
+        "body": "vent_tool_1",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          0,
+          -0.25,
+          1.13
+        ],
+        "material": 1
+      }
+    },
+    {
+      "name": "vent_tool_2",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "cutter",
+            "action": {
+              "kind": "box",
+              "size": [
+                0.42,
+                0.18,
+                0.6
+              ]
+            }
+          }
+        ],
+        "outputs": {}
+      }
+    },
+    {
+      "name": "vent_2",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "difference",
+        "body": "vent_tool_2",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          0.65,
+          -0.25,
+          1.13
+        ],
+        "material": 1
+      }
+    },
+    {
+      "name": "handle",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "bezier_sweep",
+          "control_points": [
+            [
+              -0.65,
+              0.35,
+              1.1800000667572021
+            ],
+            [
+              -0.65,
+              0.35,
+              1.9
+            ],
+            [
+              0.65,
+              0.35,
+              1.9
+            ],
+            [
+              0.65,
+              0.35,
+              1.1800000667572021
+            ]
+          ],
+          "segments": 16,
+          "sides": 8,
+          "radius": [
+            0.045,
+            0.045
+          ],
+          "width": [
+            0.045,
+            0.045
+          ],
+          "roll": [
+            0,
+            0
+          ],
+          "up": [
+            0,
+            1,
+            0
+          ],
+          "capped": true
+        },
+        "origin": [
+          10,
+          0,
+          0
+        ],
+        "material": 3
+      }
+    },
+    {
+      "name": "uv0_0",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "unwrap_charts",
+            "padding": 0.01,
+            "channel": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "uv1_0",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "unwrap_charts",
+            "padding": 0.01,
+            "channel": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "part_0",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.25,
+              0.32,
+              0.4,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "uv0_1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 1
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "unwrap_charts",
+            "padding": 0.01,
+            "channel": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "uv1_1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 1
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "unwrap_charts",
+            "padding": 0.01,
+            "channel": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "part_1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 1
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.8,
+              0.35,
+              0.08,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "uv0_2",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 2
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "unwrap_charts",
+            "padding": 0.01,
+            "channel": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "uv1_2",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 2
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "unwrap_charts",
+            "padding": 0.01,
+            "channel": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "part_2",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 2
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.12,
+              0.2,
+              0.28,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "uv0_3",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 3
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "unwrap_disk",
+            "padding": 0.01,
+            "channel": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "uv1_3",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 3
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "unwrap_disk",
+            "padding": 0.01,
+            "channel": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "part_3",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 3
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.65,
+              0.68,
+              0.72,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "body_part",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -5,
+                -2,
+                -1.1
+              ],
+              "max": [
+                5,
+                2,
+                1.001
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              1,
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

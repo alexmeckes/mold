@@ -159,6 +159,26 @@ impl Projection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    DuplicateRegion {
+        offset: [Scalar; 3],
+        cap: mesh_model::game::RegionCap,
+    },
+    SeparateRegion {
+        offset: [Scalar; 3],
+        cap: mesh_model::game::RegionCap,
+    },
+    CutRegion {
+        origin: [Scalar; 3],
+        normal: [Scalar; 3],
+    },
+    ConnectCorners {
+        first: u32,
+        second: u32,
+    },
+    UnwrapDisk {
+        channel: u32,
+        padding: Scalar,
+    },
     UnwrapCharts {
         padding: Scalar,
         channel: u32,
@@ -228,6 +248,26 @@ pub enum Edit {
 impl Edit {
     pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::game::Edit> {
         Ok(match self {
+            Self::DuplicateRegion { offset, cap } => mesh_model::game::Edit::DuplicateRegion {
+                offset: values(offset, p)?,
+                cap: *cap,
+            },
+            Self::SeparateRegion { offset, cap } => mesh_model::game::Edit::SeparateRegion {
+                offset: values(offset, p)?,
+                cap: *cap,
+            },
+            Self::CutRegion { origin, normal } => mesh_model::game::Edit::CutRegion {
+                origin: values(origin, p)?,
+                normal: values(normal, p)?,
+            },
+            Self::ConnectCorners { first, second } => mesh_model::game::Edit::ConnectCorners {
+                first: *first,
+                second: *second,
+            },
+            Self::UnwrapDisk { channel, padding } => mesh_model::game::Edit::UnwrapDisk {
+                channel: *channel,
+                padding: padding.evaluate(p)?,
+            },
             Self::UnwrapCharts { padding, channel } => mesh_model::game::Edit::UnwrapCharts {
                 padding: padding.evaluate(p)?,
                 channel: *channel,

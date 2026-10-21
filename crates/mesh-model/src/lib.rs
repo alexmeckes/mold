@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 //! Logical polygon modeling and bounded GPU construction recipes.
+pub mod articulated;
 pub mod assembly;
 mod attribute_transfer;
 pub mod collision;

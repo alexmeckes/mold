@@ -1,0 +1,123 @@
+{
+  "links": [
+    {
+      "instance": "root",
+      "parent": null,
+      "joint": {
+        "name": "hinge",
+        "kind": {
+          "kind": "hinge",
+          "axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "pivot": [
+            0.5,
+            0.0,
+            0.0
+          ]
+        },
+        "min": 0.0,
+        "max": 2.0,
+        "default": 0.0
+      }
+    },
+    {
+      "instance": "child",
+      "parent": "root",
+      "joint": {
+        "name": "slider",
+        "kind": {
+          "kind": "slider",
+          "axis": [
+            1.0,
+            0.0,
+            0.0
+          ]
+        },
+        "min": 0.0,
+        "max": 2.0,
+        "default": 0.0
+      }
+    },
+    {
+      "instance": "tip",
+      "parent": "child",
+      "joint": null
+    }
+  ],
+  "clips": [
+    {
+      "name": "open",
+      "tracks": [
+        {
+          "joint": "hinge",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 0.0
+            },
+            {
+              "time": 2.0,
+              "value": 1.5707964
+            }
+          ],
+          "interpolation": "linear"
+        },
+        {
+          "joint": "slider",
+          "keys": [
+            {
+              "time": 0.0,
+              "value": 0.0
+            },
+            {
+              "time": 2.0,
+              "value": 1.0
+            }
+          ],
+          "interpolation": "linear"
+        }
+      ]
+    }
+  ],
+  "colliders": [
+    {
+      "name": "tip_collision",
+      "instance": "tip",
+      "shape": {
+        "kind": "box",
+        "size": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "frame": {
+        "translation": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation": [
+          [
+            1.0,
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            1.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ]
+      }
+    }
+  ]
+}

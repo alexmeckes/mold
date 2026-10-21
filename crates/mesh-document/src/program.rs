@@ -164,6 +164,10 @@ pub enum Edit {
         offset: [Scalar; 3],
         material: u32,
     },
+    PrismaticFillet {
+        width: Scalar,
+        segments: u32,
+    },
     FilletEdges {
         radius: Scalar,
         segments: u32,
@@ -695,6 +699,10 @@ impl Edit {
                 tangent: values(tangent, p)?,
                 offset: values(offset, p)?,
                 material: *material,
+            },
+            Self::PrismaticFillet { width, segments } => SelectionOperation::PrismaticFillet {
+                width: width.evaluate(p)?,
+                segments: *segments,
             },
             Self::FilletEdges { radius, segments } => SelectionOperation::FilletEdges {
                 radius: radius.evaluate(p)?,
