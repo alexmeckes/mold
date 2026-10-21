@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 pub mod bevel;
 pub mod bevel_profile;
 pub mod boolean;
+pub mod deform;
 pub mod loft;
+mod profile_tools;
 pub mod repetition;
 mod solid_orientation;
 pub mod subdivision;
@@ -231,6 +233,30 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    ProfileOffset {
+        face: FaceId,
+        distance: f32,
+    },
+    HollowExtrude {
+        face: FaceId,
+        height: f32,
+        wall: f32,
+        floor: f32,
+    },
+    ClosedSweep {
+        face: FaceId,
+        path: Vec<[f32; 3]>,
+        initial_up: [f32; 3],
+        twist_degrees: f32,
+    },
+    ChamferNetwork {
+        edges: Vec<EdgeId>,
+        width: f32,
+    },
+    Deform {
+        vertices: Vec<VertexId>,
+        deformation: deform::Deformation,
+    },
     Loft {
         sections: Vec<LoftSection>,
         material: u32,
@@ -994,6 +1020,67 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         recipes.insert(v, copy_recipe(v));
     }
     match operation {
+        Operation::ProfileOffset { face, distance } => {
+            profile_tools::offset(source, &mut m, *face, *distance, &mut recipes)?;
+            roles.insert("faces".into(), vec![*face]);
+            provenance.insert(*face, vec![*face]);
+        }
+        Operation::HollowExtrude {
+            face,
+            height,
+            wall,
+            floor,
+        } => {
+            roles.extend(profile_tools::hollow(
+                source,
+                &mut m,
+                *face,
+                *height,
+                *wall,
+                *floor,
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
+        Operation::ClosedSweep {
+            face,
+            path,
+            initial_up,
+            twist_degrees,
+        } => {
+            let result = sweep::apply_closed(
+                source,
+                &mut m,
+                *face,
+                path,
+                *initial_up,
+                *twist_degrees,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::ChamferNetwork { edges, width } => {
+            let result = bevel::apply_network(
+                source,
+                &mut m,
+                edges,
+                *width,
+                true,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.insert("bevel_faces".into(), result.bevel_faces);
+            roles.insert("corner_faces".into(), result.corner_faces);
+            roles.insert("modified_faces".into(), result.modified_faces);
+        }
+        Operation::Deform {
+            vertices,
+            deformation,
+        } => {
+            deform::apply(source, vertices, deformation, &mut recipes)?;
+        }
         Operation::Loft { sections, material } => {
             let result = loft::apply(
                 source,
@@ -1775,6 +1862,31 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         }
     }
 
+    if matches!(
+        operation,
+        Operation::HollowExtrude { .. } | Operation::ChamferNetwork { .. }
+    ) {
+        let mut charts = BTreeMap::new();
+        let mut seams = BTreeSet::new();
+        for f in m.faces.values() {
+            for (i, j) in f.boundary_corner_pairs()? {
+                let pair = key([f.vertices[i], f.vertices[j]]);
+                let uv = if f.vertices[i] < f.vertices[j] {
+                    [f.corner_uvs[i], f.corner_uvs[j]]
+                } else {
+                    [f.corner_uvs[j], f.corner_uvs[i]]
+                };
+                if charts.insert(pair, uv).is_some_and(|old| old != uv) {
+                    seams.insert(pair);
+                }
+            }
+        }
+        for e in m.edges.values_mut() {
+            if seams.contains(&key(e.vertices)) {
+                e.seam = true;
+            }
+        }
+    }
     // Transfer seam/crease metadata to remapped extrusion cap edges.
     for (&f, construction) in &constructions {
         if let FaceConstruction::CapFromFace {

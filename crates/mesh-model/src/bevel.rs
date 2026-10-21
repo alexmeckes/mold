@@ -70,8 +70,31 @@ pub(crate) fn apply_edges(
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<NetworkOutput, ModelError> {
+    apply_network(source, out, ids, width, false, recipes, provenance)
+}
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_network(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    ids: &[EdgeId],
+    width: f32,
+    general: bool,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<NetworkOutput, ModelError> {
     if !width.is_finite() || width <= 0. {
         return Err(invalid("bevel width must be finite and positive"));
+    }
+    if general
+        && source
+            .vertices
+            .values()
+            .flatten()
+            .any(|v| f64::from(v.abs()) > f64::from(width) * 1e8)
+    {
+        return Err(unsupported(
+            "chamfer network exceeds width-relative coordinate audit range 1e8",
+        ));
     }
     let selected = ids.iter().copied().collect::<BTreeSet<_>>();
     if selected.is_empty() || selected.len() != ids.len() || selected.len() > 256 {
@@ -109,7 +132,7 @@ pub(crate) fn apply_edges(
         let b = first.vertices[next];
         let n1 = normal(source, first);
         let n2 = normal(source, second);
-        if dot(n1, n2).abs() > 1e-5 {
+        if !general && dot(n1, n2).abs() > 1e-5 {
             return Err(unsupported(
                 "bevel requires orthogonal adjacent face planes",
             ));
@@ -211,7 +234,12 @@ pub(crate) fn apply_edges(
         }
         for i in 0..3 {
             for j in i + 1..3 {
-                if dot(directions[i], directions[j]).abs() > 1e-5 {
+                if general && dot(directions[i], directions[j]).abs() > 0.98 {
+                    return Err(unsupported(
+                        "chamfer network corner angle is too shallow or sharp",
+                    ));
+                }
+                if !general && dot(directions[i], directions[j]).abs() > 1e-5 {
                     return Err(unsupported(
                         "bevel requires pairwise orthogonal incident edge directions at both endpoints",
                     ));
@@ -228,6 +256,11 @@ pub(crate) fn apply_edges(
     for (&fid, f) in &source.faces {
         if !f.vertices.iter().any(|v| affected.contains(v)) {
             continue;
+        }
+        if general && (f.quad_diagonal.is_some() || !f.hole_starts.is_empty()) {
+            return Err(unsupported(
+                "chamfer network requires ordinary faces without holes",
+            ));
         }
         let mut vertices = vec![];
         let mut uvs = vec![];
@@ -277,6 +310,30 @@ pub(crate) fn apply_edges(
                                 .iter()
                                 .map(|&(source, weight)| PositionTerm { source, weight }),
                         );
+                        if general {
+                            for k in 0..3 {
+                                let actual = inputs.iter().fold(0f32, |v, t| {
+                                    v + source.vertices[&t.source][k] * t.weight
+                                });
+                                let expected = f64::from(source.vertices[&v][k])
+                                    + neighbors
+                                        .iter()
+                                        .map(|w| {
+                                            let delta =
+                                                sub(source.vertices[w], source.vertices[&v]);
+                                            f64::from(width) * delta[k] / dot(delta, delta).sqrt()
+                                        })
+                                        .sum::<f64>();
+                                if !actual.is_finite()
+                                    || (f64::from(actual) - expected).abs()
+                                        > f64::from(width) * 2e-6
+                                {
+                                    return Err(unsupported(
+                                        "chamfer network exceeds width-relative f32 position error bound",
+                                    ));
+                                }
+                            }
+                        }
                         recipes.insert(
                             id,
                             PositionRecipe {
@@ -311,7 +368,7 @@ pub(crate) fn apply_edges(
             fid,
             PolyFace {
                 quad_diagonal: None,
-                shading: Default::default(),
+                shading: f.shading,
                 vertices,
                 corner_uvs: uvs,
                 hole_starts,
@@ -341,6 +398,10 @@ pub(crate) fn apply_edges(
             vec![[0., 0.], [1., 0.], [1., 1.], [0., 1.]],
             source.faces[&patch.first].material,
         )?;
+        if general {
+            out.faces.get_mut(&id).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+        }
+        out.faces.get_mut(&id).unwrap().shading = source.faces[&patch.first].shading;
         provenance.insert(id, vec![patch.first, patch.second]);
         bevel_faces.push(id);
     }

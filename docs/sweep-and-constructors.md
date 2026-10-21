@@ -1,5 +1,8 @@
 # Primitive constructors and profile sweep
 
+Closed-path sweeps now have a separate [documented contract](modeling-primitives.md#closed-sweeps);
+this guide retains the open-sweep contract and original workflow evidence.
+
 This milestone adds sphere, cone, frustum, torus and capsule constructors, plus a
 bounded open-path sweep of a planar profile with named holes. The bent hollow tube
 demonstrates parameter edits, material preservation, failure recovery, native

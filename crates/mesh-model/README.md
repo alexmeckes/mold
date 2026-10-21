@@ -24,7 +24,8 @@ The `topology` field is an expected ID/metadata template; new vertex positions i
 it may be placeholders and must not be published as executed geometry.
 
 The implemented families are primitive/profile constructors, transforms, extrusion,
-inset, bridge, split/flip/collapse/delete, bounded bevels, revolve/sweep/loft,
+inset, bridge, split/flip/collapse/delete, bounded bevels and oblique chamfers,
+convex profile offsets/hollow extrusion, open/closed sweep, revolve/loft, bend/taper/twist,
 quad cut/slide/dissolve, component mirror/arrays, convex-input Booleans and
 Catmull–Clark refinement. Operations have deliberately different admissible topology.
 Use the [feature guides](../../docs/README.md) for exact contracts; the public

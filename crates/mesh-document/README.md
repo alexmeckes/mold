@@ -27,3 +27,7 @@ Named `body` program steps now evaluate isolated edited operands through the con
 executor. `boolean_body` references an earlier body and transfers its named face groups
 into the result. Repeated `BooleanSolid` operations transfer existing source face and
 exact edge-descendant names. See [composable solids](../../docs/composable-solids.md).
+
+The `modeling_primitives_v1` capability gates rounded/slot/regular-polygon profiles,
+convex offsets, hollow extrusion, closed sweeps, connected chamfers and deformation
+in programs, history and request records. See [contracts and examples](../../docs/modeling-primitives.md).

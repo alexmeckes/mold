@@ -1,0 +1,196 @@
+{
+  "ok": true,
+  "scope": "Functional API acceptance only. CPU planning and GPU recipe construction; optimization paused. Coarse faceted enclosure avoids known Boolean f32 conversion failures; denser hollow cup tested separately.",
+  "fixtures": {
+    "enclosure": {
+      "ok": true,
+      "requests": 62,
+      "intentional_rejections": 3,
+      "failure": null,
+      "evidence": {
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "initial": {
+          "analytic_volume": 68.6,
+          "observed_volume": 68.60000024052974,
+          "named_groups": {
+            "cavity.operand.rise.bottom": 6,
+            "cavity.operand.rise.outer_walls": 21,
+            "walls.operand.rise.top": 8,
+            "base.hole_walls.left_slot": 6,
+            "base.hole_walls.right_slot": 6
+          },
+          "topology": {
+            "vertices": 196,
+            "edges": 393,
+            "faces": 195,
+            "triangles": 396,
+            "components": 1,
+            "boundary_edges": 0,
+            "euler_characteristic": -2
+          }
+        },
+        "resized": {
+          "analytic_volume": 95.02341472117666,
+          "observed_volume": 95.02340790672167,
+          "named_groups": {
+            "cavity.operand.rise.bottom": 6,
+            "cavity.operand.rise.outer_walls": 21,
+            "walls.operand.rise.top": 17,
+            "base.hole_walls.left_slot": 6,
+            "base.hole_walls.right_slot": 6
+          },
+          "topology": {
+            "vertices": 196,
+            "edges": 402,
+            "faces": 204,
+            "triangles": 396,
+            "components": 1,
+            "boundary_edges": 0,
+            "euler_characteristic": -2
+          }
+        },
+        "zero_wall": {
+          "candidate_count": 0,
+          "candidates": [],
+          "cause": null,
+          "code": "program_failed",
+          "condition": "invalid parameter or bounds: wall",
+          "entity_scope": "unpublished_candidate",
+          "remedy": "revise parameters or the named step; the published document is unchanged",
+          "step": null
+        },
+        "collapsed_wall": {
+          "candidate_count": 0,
+          "candidates": [],
+          "cause": {
+            "candidate_count": 0,
+            "candidates": [],
+            "cause": {
+              "code": "unsupported_operation",
+              "condition": "offset crosses profile medial axis; topology change is unsupported",
+              "operation": {
+                "kind": "profile_offset",
+                "parameters": {
+                  "distance": -3.0,
+                  "face": 9
+                }
+              },
+              "operation_index": 0
+            },
+            "code": "program_failed",
+            "condition": "step_execution_failed",
+            "entity_scope": "unpublished_candidate",
+            "remedy": "revise parameters or the named step; the published document is unchanged",
+            "step": "inset"
+          },
+          "code": "program_failed",
+          "condition": "body_step_failed",
+          "entity_scope": "unpublished_candidate",
+          "remedy": "revise parameters or the named step; the published document is unchanged",
+          "step": "cavity_tool"
+        },
+        "reopened_regeneration": {
+          "analytic_volume": 90.57312034866143,
+          "observed_volume": 90.57311421661325,
+          "named_groups": {
+            "cavity.operand.rise.bottom": 6,
+            "cavity.operand.rise.outer_walls": 21,
+            "walls.operand.rise.top": 17,
+            "base.hole_walls.left_slot": 6,
+            "base.hole_walls.right_slot": 6
+          },
+          "topology": {
+            "vertices": 196,
+            "edges": 402,
+            "faces": 204,
+            "triangles": 396,
+            "components": 1,
+            "boundary_edges": 0,
+            "euler_characteristic": -2
+          }
+        },
+        "closed_and_native_roundtrip": true,
+        "api_geometry_and_program_readable": true
+      }
+    },
+    "cup": {
+      "ok": true,
+      "requests": 9,
+      "intentional_rejections": 0,
+      "failure": null,
+      "evidence": {
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "closed_and_native_roundtrip": true,
+        "api_geometry_and_program_readable": true
+      }
+    },
+    "gasket": {
+      "ok": true,
+      "requests": 9,
+      "intentional_rejections": 0,
+      "failure": null,
+      "evidence": {
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "closed_and_native_roundtrip": true,
+        "api_geometry_and_program_readable": true
+      }
+    },
+    "chamfer": {
+      "ok": true,
+      "requests": 9,
+      "intentional_rejections": 0,
+      "failure": null,
+      "evidence": {
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "closed_and_native_roundtrip": true,
+        "api_geometry_and_program_readable": true
+      }
+    },
+    "deform": {
+      "ok": true,
+      "requests": 9,
+      "intentional_rejections": 0,
+      "failure": null,
+      "evidence": {
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "closed_and_native_roundtrip": true,
+        "api_geometry_and_program_readable": true
+      }
+    }
+  }
+}

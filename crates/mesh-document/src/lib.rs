@@ -149,6 +149,25 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    ProfileOffset {
+        distance: f32,
+    },
+    HollowExtrude {
+        height: f32,
+        wall: f32,
+        floor: f32,
+    },
+    ClosedSweep {
+        path: Vec<[f32; 3]>,
+        initial_up: [f32; 3],
+        twist_degrees: f32,
+    },
+    ChamferNetwork {
+        width: f32,
+    },
+    Deform {
+        deformation: mesh_model::deform::Deformation,
+    },
     Mirror {
         origin: [f32; 3],
         normal: [f32; 3],
@@ -397,10 +416,44 @@ fn pre_composable_capabilities() -> Vec<String> {
     caps.push("solid_tools_v1".into());
     caps
 }
-fn capabilities() -> Vec<String> {
+fn pre_modeling_capabilities() -> Vec<String> {
     let mut c = pre_composable_capabilities();
     c.push("composable_solids_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_modeling_capabilities();
+    c.push("modeling_primitives_v1".into());
+    c
+}
+fn uses_modeling<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(m) => {
+                m.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "rounded_rectangle"
+                            | "slot"
+                            | "regular_polygon"
+                            | "profile_offset"
+                            | "hollow_extrude"
+                            | "closed_sweep"
+                            | "chamfer_network"
+                            | "deform"
+                    )
+                }) || m.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("validated typed modeling data serializes"))
+}
+fn content_uses_modeling(c: &Content) -> bool {
+    c.program
+        .as_ref()
+        .is_some_and(|p| uses_modeling(&p.definition))
 }
 fn program_uses_composable(p: &program::Program) -> bool {
     p.steps.iter().any(|s| {
@@ -1516,6 +1569,24 @@ impl Document {
                     "composable solid data requires composable_solids_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_modeling_capabilities();
+        }
+        if state.capabilities == pre_modeling_capabilities() {
+            if content_uses_modeling(&state.content)
+                || state.history.iter().any(|e| {
+                    content_uses_modeling(&e.before)
+                        || content_uses_modeling(&e.after)
+                        || e.commands.iter().any(uses_modeling)
+                })
+                || state
+                    .requests
+                    .values()
+                    .any(|r| r.commands.iter().any(uses_modeling))
+            {
+                return Err(DocumentError::Invalid(
+                    "new modeling data requires modeling_primitives_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -1840,6 +1911,77 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 edges: selected,
                 rails,
                 factor: *factor,
+            }
+        }
+        SelectionOperation::ProfileOffset { distance } => {
+            let f = faces()?;
+            if f.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "profile offset requires one face".into(),
+                ));
+            }
+            Operation::ProfileOffset {
+                face: f[0],
+                distance: *distance,
+            }
+        }
+        SelectionOperation::HollowExtrude {
+            height,
+            wall,
+            floor,
+        } => {
+            let f = faces()?;
+            if f.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "hollow extrusion requires one face".into(),
+                ));
+            }
+            Operation::HollowExtrude {
+                face: f[0],
+                height: *height,
+                wall: *wall,
+                floor: *floor,
+            }
+        }
+        SelectionOperation::ClosedSweep {
+            path,
+            initial_up,
+            twist_degrees,
+        } => {
+            let f = faces()?;
+            if f.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "closed sweep requires one face".into(),
+                ));
+            }
+            Operation::ClosedSweep {
+                face: f[0],
+                path: path.clone(),
+                initial_up: *initial_up,
+                twist_degrees: *twist_degrees,
+            }
+        }
+        SelectionOperation::ChamferNetwork { width } => Operation::ChamferNetwork {
+            edges: edges()?,
+            width: *width,
+        },
+        SelectionOperation::Deform { deformation } => {
+            let vertices = s
+                .entities
+                .iter()
+                .map(|r| {
+                    if let EntityRef::Vertex(v) = r {
+                        Ok(*v)
+                    } else {
+                        Err(DocumentError::Invalid(
+                            "deformation requires vertex selection".into(),
+                        ))
+                    }
+                })
+                .collect::<Result<Vec<_>>>()?;
+            Operation::Deform {
+                vertices,
+                deformation: deformation.clone(),
             }
         }
         SelectionOperation::DissolveEdges {} => Operation::DissolveEdges { edges: edges()? },

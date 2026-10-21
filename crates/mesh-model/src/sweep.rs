@@ -1,4 +1,4 @@
-//! Bounded open-path sweeps. Frames/connectivity are planned on the host;
+//! Bounded open and closed-path sweeps. Frames/connectivity are planned on the host;
 //! affine position recipes are evaluated by the GPU executor.
 use super::*;
 pub(crate) struct SweepOutput {
@@ -29,6 +29,42 @@ pub(crate) fn apply(
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<SweepOutput, ModelError> {
+    apply_impl(
+        source, out, face, path, up, twist, false, recipes, provenance,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_closed(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    face: FaceId,
+    path: &[[f32; 3]],
+    up: [f32; 3],
+    twist: f32,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<SweepOutput, ModelError> {
+    if path.len() < 3 || twist % 360. != 0. {
+        return Err(unsupported(
+            "closed sweep requires at least three distinct path points and integral full-turn twist",
+        ));
+    }
+    apply_impl(
+        source, out, face, path, up, twist, true, recipes, provenance,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+fn apply_impl(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    face: FaceId,
+    path: &[[f32; 3]],
+    up: [f32; 3],
+    twist: f32,
+    closed: bool,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<SweepOutput, ModelError> {
     if !(2..=64).contains(&path.len())
         || path.iter().flatten().chain(&up).any(|x| !x.is_finite())
         || !twist.is_finite()
@@ -39,12 +75,24 @@ pub(crate) fn apply(
         ));
     }
     if path.first() == path.last() {
-        return Err(unsupported("sweep supports open paths only"));
+        return Err(unsupported(if closed {
+            "closed sweep uses an implicit closing edge; do not repeat the first point"
+        } else {
+            "sweep supports open paths only"
+        }));
+    }
+    if closed && path.iter().enumerate().any(|(i, p)| path[..i].contains(p)) {
+        return Err(unsupported("closed sweep path points must be distinct"));
     }
     let sf = source
         .faces
         .get(&face)
         .ok_or_else(|| invalid("missing sweep profile"))?;
+    if closed && sf.quad_diagonal.is_some() {
+        return Err(unsupported(
+            "closed sweep requires an ordinary planar profile",
+        ));
+    }
     let selected = sf.vertices.iter().copied().collect::<BTreeSet<_>>();
     if source
         .faces
@@ -69,7 +117,10 @@ pub(crate) fn apply(
         })
         .sum::<f64>();
     let positive = normal > 0.;
-    let vectors = path.windows(2).map(|p| sub(p[1], p[0])).collect::<Vec<_>>();
+    let intervals = if closed { path.len() } else { path.len() - 1 };
+    let vectors = (0..intervals)
+        .map(|i| sub(path[(i + 1) % path.len()], path[i]))
+        .collect::<Vec<_>>();
     let lengths = vectors
         .iter()
         .map(|v| dot(*v, *v).sqrt())
@@ -78,14 +129,23 @@ pub(crate) fn apply(
         .into_iter()
         .map(unit)
         .collect::<Result<Vec<_>, _>>()?;
-    let mut tangents = vec![directions[0]];
-    for pair in directions.windows(2) {
-        if dot(pair[0], pair[1]) <= -0.999 {
+    let mut tangents = vec![];
+    for i in 0..path.len() {
+        if !closed && i == 0 {
+            tangents.push(directions[0]);
+            continue;
+        }
+        if !closed && i == path.len() - 1 {
+            tangents.push(*directions.last().unwrap());
+            continue;
+        }
+        let a = directions[(i + directions.len() - 1) % directions.len()];
+        let b = directions[i];
+        if dot(a, b) <= -0.999 {
             return Err(unsupported("sweep path has a sharp reversal"));
         }
-        tangents.push(unit(std::array::from_fn(|i| pair[0][i] + pair[1][i]))?);
+        tangents.push(unit(std::array::from_fn(|k| a[k] + b[k]))?);
     }
-    tangents.push(*directions.last().unwrap());
     let up = up.map(f64::from);
     let projected = std::array::from_fn(|i| up[i] - dot(up, tangents[0]) * tangents[0][i]);
     if dot(projected, projected) <= dot(up, up) * 1e-12 {
@@ -103,6 +163,7 @@ pub(crate) fn apply(
             "sweep twist exceeds 90 degrees per path interval; supply more path points",
         ));
     }
+    let initial_y = y;
     let mut distance = 0.;
     let mut frames = vec![];
     for k in 0..path.len() {
@@ -123,9 +184,50 @@ pub(crate) fn apply(
         let x = unit(cross(twisted, tangents[k]))?;
         frames.push((x, twisted));
     }
+    if closed {
+        // Parallel transport the untwisted final frame back to the first tangent,
+        // then distribute holonomy correction by arc length. End ring is shared.
+        let last = *tangents.last().unwrap();
+        let first = tangents[0];
+        let axis = cross(last, first);
+        let sin = dot(axis, axis).sqrt();
+        let cos = dot(last, first).clamp(-1., 1.);
+        if cos < -0.999 {
+            return Err(unsupported(
+                "closed sweep seam has ambiguous frame transport",
+            ));
+        }
+        let returned = if sin > 1e-14 {
+            rotate(y, axis.map(|x| x / sin), sin, cos)
+        } else {
+            y
+        };
+        let correction = dot(first, cross(returned, initial_y)).atan2(dot(returned, initial_y));
+        let mut distance = 0.;
+        for k in 0..frames.len() {
+            if k > 0 {
+                distance += lengths[k - 1];
+            }
+            let yy = rotate(
+                frames[k].1,
+                tangents[k],
+                (correction * distance / total).sin(),
+                (correction * distance / total).cos(),
+            );
+            frames[k] = (unit(cross(yy, tangents[k]))?, yy);
+        }
+        if lengths.iter().any(|d| {
+            (f64::from(twist).to_radians() + correction).abs() * d / total
+                > std::f64::consts::FRAC_PI_2
+        }) {
+            return Err(unsupported(
+                "closed sweep corrected twist exceeds 90 degrees per interval",
+            ));
+        }
+    }
     let corners = sf.vertices.len();
     let new_vertices = corners * (path.len() - 1);
-    let side_faces = 2 * corners * (path.len() - 1);
+    let side_faces = 2 * corners * intervals;
     if source.vertices.len() + new_vertices > 100_000
         || source.faces.len() - 1 + side_faces + 2 > 100_000
     {
@@ -209,7 +311,10 @@ pub(crate) fn apply(
     for (k, reverse, name) in [
         (0, positive, "start_cap"),
         (path.len() - 1, !positive, "end_cap"),
-    ] {
+    ]
+    .into_iter()
+    .filter(|_| !closed)
+    {
         let id = FaceId(alloc(out)?);
         let mut cap = sf.clone();
         cap.vertices = mapped[k].clone();
@@ -248,15 +353,15 @@ pub(crate) fn apply(
             }
             let mut edge_faces = vec![];
             let mut distance = 0.;
-            for k in 0..path.len() - 1 {
+            for k in 0..intervals {
                 let u0 = (distance / total) as f32;
                 distance += lengths[k];
                 let u1 = (distance / total) as f32;
                 let ids = [
                     mapped[k][i],
                     mapped[k][j],
-                    mapped[k + 1][j],
-                    mapped[k + 1][i],
+                    mapped[(k + 1) % mapped.len()][j],
+                    mapped[(k + 1) % mapped.len()][i],
                 ];
                 let uv = [[0., u0], [1., u0], [1., u1], [0., u1]];
                 // Choose the geometric diagonal in canonical +Z profile

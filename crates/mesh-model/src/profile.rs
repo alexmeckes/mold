@@ -18,6 +18,24 @@ pub struct ProfileHole {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ProfileShape {
+    RoundedRectangle {
+        center: [f32; 2],
+        size: [f32; 2],
+        radius: f32,
+        segments: u32,
+    },
+    Slot {
+        center: [f32; 2],
+        length: f32,
+        width: f32,
+        segments: u32,
+    },
+    RegularPolygon {
+        center: [f32; 2],
+        radius: f32,
+        sides: u32,
+        rotation_degrees: f32,
+    },
     Rectangle {
         center: [f32; 2],
         size: [f32; 2],
@@ -31,8 +49,134 @@ pub enum ProfileShape {
         points: Vec<[f32; 2]>,
     },
 }
+fn sin_cos_degrees(degrees: f64) -> (f64, f64) {
+    match degrees.rem_euclid(360.) {
+        0. => (0., 1.),
+        90. => (1., 0.),
+        180. => (0., -1.),
+        270. => (-1., 0.),
+        _ => degrees.to_radians().sin_cos(),
+    }
+}
+fn sampled(p: [f64; 2], radius: f64) -> Result<[f32; 2], ModelError> {
+    let q = p.map(|v| v as f32);
+    if p.iter().zip(q).any(|(a, b)| {
+        a.abs() > radius * 1e8 || !b.is_finite() || (*a - f64::from(b)).abs() > radius * 2e-6
+    }) {
+        return Err(unsupported(
+            "sampled profile exceeds radius-relative f32 error or coordinate audit bound",
+        ));
+    }
+    Ok(q)
+}
 fn points(shape: &ProfileShape) -> Result<Vec<[f32; 2]>, ModelError> {
     let p = match shape {
+        ProfileShape::RoundedRectangle {
+            center,
+            size,
+            radius,
+            segments,
+        } => {
+            if center
+                .iter()
+                .chain(size)
+                .chain([radius])
+                .any(|v| !v.is_finite())
+                || *radius <= 0.
+                || size.iter().any(|v| *v <= 2. * radius)
+                || !(1..=15).contains(segments)
+            {
+                return Err(invalid(
+                    "rounded rectangle requires finite size > 2*radius > 0 and 1..15 segments per corner",
+                ));
+            }
+            let mut result = vec![];
+            for (k, sign) in [[1., 1.], [-1., 1.], [-1., -1.], [1., -1.]]
+                .into_iter()
+                .enumerate()
+            {
+                for j in 0..=*segments {
+                    let a = (k as f64 + f64::from(j) / f64::from(*segments))
+                        * std::f64::consts::FRAC_PI_2;
+                    result.push(sampled(
+                        std::array::from_fn(|i| {
+                            f64::from(center[i])
+                                + sign[i] * (f64::from(size[i]) / 2. - f64::from(*radius))
+                                + f64::from(*radius) * [a.cos(), a.sin()][i]
+                        }),
+                        f64::from(*radius),
+                    )?);
+                }
+            }
+            result
+        }
+        ProfileShape::Slot {
+            center,
+            length,
+            width,
+            segments,
+        } => {
+            if center.iter().chain([length, width]).any(|v| !v.is_finite())
+                || *width <= 0.
+                || *length <= *width
+                || !(2..=31).contains(segments)
+            {
+                return Err(invalid(
+                    "slot requires finite length > width > 0 and 2..31 segments per semicircle",
+                ));
+            }
+            let r = f64::from(*width) / 2.;
+            let half = (f64::from(*length) - f64::from(*width)) / 2.;
+            (0..2)
+                .flat_map(|k| {
+                    (0..=*segments).map(move |j| {
+                        let (sin, cos) = sin_cos_degrees(
+                            -90. + 180. * (k as f64 + f64::from(j) / f64::from(*segments)),
+                        );
+                        sampled(
+                            [
+                                f64::from(center[0]) + if k == 0 { half } else { -half } + r * cos,
+                                f64::from(center[1]) + r * sin,
+                            ],
+                            r,
+                        )
+                    })
+                })
+                .collect::<Result<Vec<_>, _>>()?
+        }
+        ProfileShape::RegularPolygon {
+            center,
+            radius,
+            sides,
+            rotation_degrees,
+        } => {
+            if center
+                .iter()
+                .chain([radius, rotation_degrees])
+                .any(|v| !v.is_finite())
+                || *radius <= 0.
+                || !(3..=64).contains(sides)
+                || rotation_degrees.abs() > 3600.
+            {
+                return Err(invalid(
+                    "regular polygon requires finite positive radius, 3..64 sides and rotation within +/-3600 degrees",
+                ));
+            }
+            (0..*sides)
+                .map(|i| {
+                    let (sin, cos) = sin_cos_degrees(
+                        f64::from(*rotation_degrees) + 360. * f64::from(i) / f64::from(*sides),
+                    );
+                    sampled(
+                        [
+                            f64::from(center[0]) + f64::from(*radius) * cos,
+                            f64::from(center[1]) + f64::from(*radius) * sin,
+                        ],
+                        f64::from(*radius),
+                    )
+                })
+                .collect::<Result<Vec<_>, _>>()?
+        }
         ProfileShape::Rectangle { center, size } => {
             if center.iter().chain(size).any(|v| !v.is_finite()) || size.iter().any(|&v| v <= 0.) {
                 return Err(invalid(

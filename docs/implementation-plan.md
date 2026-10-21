@@ -12,8 +12,9 @@ persistence; parameterized programs and semantic outputs; profiles with holes,
 extrusion/revolve/sweep/loft; primitive constructors; local and quad edits, bevels and
 shading; component mirror/arrays; bounded convex-input Booleans; and Catmull–Clark
 refinement. Public JSONL workflows, OBJ interchange and an HTML viewer exercise these
-capabilities. See [solid modeling](solid-modeling.md) for the newest slice and its
-259-pass verification checkpoint.
+capabilities. The latest [modeling primitives](modeling-primitives.md) add rounded/slot/regular-polygon
+profiles, convex offsets, hollow extrusion, connected oblique chamfers, closed sweeps
+and bend/taper/twist. See the root README for current verification evidence.
 
 Useful modeling contracts are deliberately advancing before M1's performance gate
 closes. CPU topology planning, Boolean clipping/scratch operands, full readback
@@ -23,7 +24,8 @@ vertical slices; that does not make their full acceptance gates complete.
 
 [Composable solids](composable-solids.md) now support repeated Booleans on validated
 concave sources with convex named operands. Remaining modeling work includes
-concave operands, broader bevel junctions, closed sweeps, additional correspondence policies, semi-sharp or
+concave operands, rounded multi-edge fillet junctions, topology-changing profile offsets,
+additional correspondence policies, semi-sharp or
 limit-surface subdivision, and stronger assembly/edit composition. These need their
 own contracts and adversarial fixtures. No new optimization work is scheduled here.
 

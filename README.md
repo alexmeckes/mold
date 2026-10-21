@@ -16,8 +16,8 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | Area | Implemented capabilities | Main limits |
 | --- | --- | --- |
 | Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule | Explicit polygonal sampling |
-| Profiles and surfaces | Named holes, extrusion, revolve, transported sweep, section loft | Matched loft boundaries; open sweep paths; single-boundary revolve |
-| Local modeling | Extrude, inset, bridge, split, flip, collapse, delete, bounded bevels | Operation-specific topology and geometric preconditions |
+| Profiles and surfaces | Rounded/slot/polygon profiles, named holes, offsets, hollow extrusion, revolve, open/closed sweep, loft | Convex offsets; explicit path sampling; matched loft boundaries |
+| Local modeling | Extrude, inset, bridge, split, flip, collapse, delete, connected oblique chamfers, bend/taper/twist | Operation-specific topology and geometric preconditions |
 | Quads and shading | Loop/ring queries, cuts, slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
 | Repetition | Mirror, linear and radial arrays | Complete components, no implicit welding, at most 16 array instances |
 | Solid operations | Repeated union, difference, intersection; named edited-body operands | Valid closed concave sources, convex operands; bounded f32 conversion |
@@ -25,8 +25,9 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | Documents | Parameters, named outputs, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
 | Inspection | JSONL commands, queries, ray/nearest hits, OBJ import/export, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
 
-The newest [composable-solid workflow](docs/composable-solids.md) builds a mounting
-bracket with a pocket, four bolt holes and an edited reinforcing boss.
+The newest [modeling primitives](docs/modeling-primitives.md) add hollow bodies,
+closed gaskets, connected chamfers and sampled deformations. A faceted enclosure
+combines controlled wall/floor thickness, two bosses and slotted mounting tabs.
 
 See the [documentation index](docs/README.md) for exact contracts and examples.
 “AI-first” describes the explicit command and recovery interface; this project does
@@ -75,12 +76,15 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
-The latest October 21, 2026 checkpoint recorded **270 passed, 0 failed, 1 ignored**
+The latest October 21, 2026 checkpoint recorded **286 passed, 0 failed, 1 ignored**
 (the pre-existing manual Metal diagnostic). Strict Clippy, formatting and the release
-build passed. The recorded GPU bracket workflow completed 70 requests with four
-intentional rejections and no unexpected failures; isometric and top views were reviewed.
-[Verification report](artifacts/composable-bracket/verification.md) ·
-[Test log](artifacts/composable-bracket/validation/workspace-tests.log).
+build passed. Five recorded GPU API workflows completed 98 requests with three
+intentional rejections and no unexpected failures. Enclosure isometric/top views and
+the hollow cup, gasket, chamfer and deformed column were visually reviewed.
+[Verification report](artifacts/modeling-primitives/verification.md) ·
+[Test log](artifacts/modeling-primitives/validation/workspace-final.log).
+The [previous 270-test checkpoint](artifacts/composable-bracket/verification.md)
+retains the composable-solid bracket workflow evidence.
 The [earlier 259-test checkpoint](artifacts/solid-modeling-verification/report.json)
 retains the preceding loft, Boolean, repetition and subdivision workflow evidence.
 

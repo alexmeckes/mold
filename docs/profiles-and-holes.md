@@ -1,5 +1,8 @@
 # Planar profiles, holes and closed extrusion
 
+Rounded rectangles, slots, regular polygons, convex offsets and hollow extrusion are
+documented in [the newer modeling-primitives guide](modeling-primitives.md).
+
 The engine now supports a logical planar face with one outer boundary and named
 inner boundaries. The mounting-plate workflow builds a four-hole plate, extrudes
 closed thickness, bevels its exterior bottom ring, assigns materials, changes

@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "parameters": {
+    "width": {
+      "value": 0.2,
+      "min": 0.05,
+      "max": 1
+    }
+  },
+  "steps": [
+    {
+      "name": "block",
+      "action": {
+        "kind": "box",
+        "size": [
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "name": "skew",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "block",
+            "role": "vertices.created"
+          },
+          "entity_kind": "vertex",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0.3,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "face_edges",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "chamfer_network",
+          "width": {
+            "parameter": "width",
+            "scale": 1,
+            "offset": 0
+          }
+        }
+      }
+    }
+  ]
+}

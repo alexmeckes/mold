@@ -132,6 +132,25 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    ProfileOffset {
+        distance: Scalar,
+    },
+    HollowExtrude {
+        height: Scalar,
+        wall: Scalar,
+        floor: Scalar,
+    },
+    ClosedSweep {
+        path: Vec<[Scalar; 3]>,
+        initial_up: [Scalar; 3],
+        twist_degrees: Scalar,
+    },
+    ChamferNetwork {
+        width: Scalar,
+    },
+    Deform {
+        deformation: Deformation,
+    },
     Mirror {
         origin: [Scalar; 3],
         normal: [Scalar; 3],
@@ -212,6 +231,24 @@ pub enum Edit {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ProfileShape {
+    RoundedRectangle {
+        center: [Scalar; 2],
+        size: [Scalar; 2],
+        radius: Scalar,
+        segments: u32,
+    },
+    Slot {
+        center: [Scalar; 2],
+        length: Scalar,
+        width: Scalar,
+        segments: u32,
+    },
+    RegularPolygon {
+        center: [Scalar; 2],
+        radius: Scalar,
+        sides: u32,
+        rotation_degrees: Scalar,
+    },
     Rectangle {
         center: [Scalar; 2],
         size: [Scalar; 2],
@@ -320,10 +357,96 @@ impl Constructor {
         })
     }
 }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Deformation {
+    Bend {
+        origin: [Scalar; 3],
+        length: Scalar,
+        angle_degrees: Scalar,
+    },
+    Twist {
+        origin: [Scalar; 3],
+        length: Scalar,
+        angle_degrees: Scalar,
+    },
+    Taper {
+        origin: [Scalar; 3],
+        length: Scalar,
+        factor: Scalar,
+    },
+}
+impl Deformation {
+    fn compile(&self, p: &Program) -> Result<mesh_model::deform::Deformation> {
+        use mesh_model::deform::Deformation as D;
+        Ok(match self {
+            Self::Bend {
+                origin,
+                length,
+                angle_degrees,
+            } => D::Bend {
+                origin: values(origin, p)?,
+                length: length.evaluate(p)?,
+                angle_degrees: angle_degrees.evaluate(p)?,
+            },
+            Self::Twist {
+                origin,
+                length,
+                angle_degrees,
+            } => D::Twist {
+                origin: values(origin, p)?,
+                length: length.evaluate(p)?,
+                angle_degrees: angle_degrees.evaluate(p)?,
+            },
+            Self::Taper {
+                origin,
+                length,
+                factor,
+            } => D::Taper {
+                origin: values(origin, p)?,
+                length: length.evaluate(p)?,
+                factor: factor.evaluate(p)?,
+            },
+        })
+    }
+}
 impl ProfileShape {
     fn compile(&self, p: &Program) -> Result<mesh_model::profile::ProfileShape> {
         use mesh_model::profile::ProfileShape as Shape;
         Ok(match self {
+            Self::RoundedRectangle {
+                center,
+                size,
+                radius,
+                segments,
+            } => Shape::RoundedRectangle {
+                center: values(center, p)?,
+                size: values(size, p)?,
+                radius: radius.evaluate(p)?,
+                segments: *segments,
+            },
+            Self::Slot {
+                center,
+                length,
+                width,
+                segments,
+            } => Shape::Slot {
+                center: values(center, p)?,
+                length: length.evaluate(p)?,
+                width: width.evaluate(p)?,
+                segments: *segments,
+            },
+            Self::RegularPolygon {
+                center,
+                radius,
+                sides,
+                rotation_degrees,
+            } => Shape::RegularPolygon {
+                center: values(center, p)?,
+                radius: radius.evaluate(p)?,
+                sides: *sides,
+                rotation_degrees: rotation_degrees.evaluate(p)?,
+            },
             Self::Rectangle { center, size } => Shape::Rectangle {
                 center: values(center, p)?,
                 size: values(size, p)?,
@@ -435,6 +558,36 @@ fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f32; N]> {
 impl Edit {
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::ProfileOffset { distance } => SelectionOperation::ProfileOffset {
+                distance: distance.evaluate(p)?,
+            },
+            Self::HollowExtrude {
+                height,
+                wall,
+                floor,
+            } => SelectionOperation::HollowExtrude {
+                height: height.evaluate(p)?,
+                wall: wall.evaluate(p)?,
+                floor: floor.evaluate(p)?,
+            },
+            Self::ClosedSweep {
+                path,
+                initial_up,
+                twist_degrees,
+            } => SelectionOperation::ClosedSweep {
+                path: path
+                    .iter()
+                    .map(|pnt| values(pnt, p))
+                    .collect::<Result<_>>()?,
+                initial_up: values(initial_up, p)?,
+                twist_degrees: twist_degrees.evaluate(p)?,
+            },
+            Self::ChamferNetwork { width } => SelectionOperation::ChamferNetwork {
+                width: width.evaluate(p)?,
+            },
+            Self::Deform { deformation } => SelectionOperation::Deform {
+                deformation: deformation.compile(p)?,
+            },
             Self::Mirror {
                 origin,
                 normal,

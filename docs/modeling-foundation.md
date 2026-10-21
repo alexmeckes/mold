@@ -93,6 +93,7 @@ rejected after the revision changes.
 
 This table describes the original foundation slice. The current engine also includes
 [profiles](profiles-and-holes.md), [revolve](revolve.md), [constructors/sweep](sweep-and-constructors.md),
+[new modeling primitives](modeling-primitives.md),
 [quad tools](quad-and-hard-surface-modeling.md) and [solid tools](solid-modeling.md).
 
 | Operation | Supported contract |

@@ -65,7 +65,8 @@ on invalid patches.
 Steps have unique names of at most 64 ASCII letters, digits or underscores. Actions
 include the primitive constructors, `profile`, `loft`, legacy `boolean`, `body`,
 `boolean_body`, and `edit`.
-Parameterized edits include extrusion/revolve/sweep, inset and bevels, transforms,
+Parameterized edits include profile offsets/hollow extrusion, open/closed sweep,
+bend/taper/twist, connected chamfers, extrusion/revolve, inset and bevels, transforms,
 loop cuts/slides, mirror/arrays, subdivision and attribute changes. Material IDs,
 segment/instance counts, UV arrays, seam flags and query descriptions are literals.
 The `Action` and `Edit` enums in `mesh-document/src/program.rs` are the exact vocabulary;

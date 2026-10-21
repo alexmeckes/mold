@@ -1,0 +1,556 @@
+{
+  "version": 1,
+  "parameters": {
+    "width": {
+      "value": 10,
+      "min": 9,
+      "max": 12
+    },
+    "height": {
+      "value": 3,
+      "min": 2,
+      "max": 4
+    },
+    "wall": {
+      "value": 0.5,
+      "min": 0.01,
+      "max": 3
+    },
+    "floor": {
+      "value": 0.5,
+      "min": 0.01,
+      "max": 2
+    }
+  },
+  "steps": [
+    {
+      "name": "boss_tool",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "outline",
+            "action": {
+              "kind": "profile",
+              "outer": {
+                "kind": "rectangle",
+                "center": [
+                  0,
+                  0
+                ],
+                "size": [
+                  1,
+                  1
+                ]
+              },
+              "holes": []
+            }
+          },
+          {
+            "name": "rise",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "outline",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 4096
+              },
+              "operation": {
+                "kind": "extrude_profile",
+                "height": 1.3
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "wall_tool",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "outline",
+            "action": {
+              "kind": "profile",
+              "outer": {
+                "kind": "rounded_rectangle",
+                "center": [
+                  0,
+                  0
+                ],
+                "size": [
+                  {
+                    "parameter": "width",
+                    "scale": 1,
+                    "offset": 0
+                  },
+                  6
+                ],
+                "radius": 1,
+                "segments": 1
+              },
+              "holes": []
+            }
+          },
+          {
+            "name": "rise",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "outline",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 4096
+              },
+              "operation": {
+                "kind": "extrude_profile",
+                "height": {
+                  "parameter": "height",
+                  "scale": 1,
+                  "offset": 0
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "cavity_tool",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "outline",
+            "action": {
+              "kind": "profile",
+              "outer": {
+                "kind": "rounded_rectangle",
+                "center": [
+                  0,
+                  0
+                ],
+                "size": [
+                  {
+                    "parameter": "width",
+                    "scale": 1,
+                    "offset": 0
+                  },
+                  6
+                ],
+                "radius": 1,
+                "segments": 1
+              },
+              "holes": []
+            }
+          },
+          {
+            "name": "inset",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "outline",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 4096
+              },
+              "operation": {
+                "kind": "profile_offset",
+                "distance": {
+                  "parameter": "wall",
+                  "scale": -1,
+                  "offset": 0
+                }
+              }
+            }
+          },
+          {
+            "name": "rise",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "inset",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 4096
+              },
+              "operation": {
+                "kind": "extrude_profile",
+                "height": {
+                  "parameter": "height",
+                  "scale": 1,
+                  "offset": 0
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "base_outline",
+      "action": {
+        "kind": "profile",
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              {
+                "parameter": "width",
+                "scale": 0.5,
+                "offset": 0
+              },
+              2
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": 0.5,
+                "offset": -1
+              },
+              3
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": -0.5,
+                "offset": 1
+              },
+              3
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": -0.5,
+                "offset": 0
+              },
+              2
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": -0.5,
+                "offset": 0
+              },
+              1
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": -0.5,
+                "offset": -1.75
+              },
+              1
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": -0.5,
+                "offset": -1.75
+              },
+              -1
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": -0.5,
+                "offset": 0
+              },
+              -1
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": -0.5,
+                "offset": 0
+              },
+              -2
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": -0.5,
+                "offset": 1
+              },
+              -3
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": 0.5,
+                "offset": -1
+              },
+              -3
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": 0.5,
+                "offset": 0
+              },
+              -2
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": 0.5,
+                "offset": 0
+              },
+              -1
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": 0.5,
+                "offset": 1.75
+              },
+              -1
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": 0.5,
+                "offset": 1.75
+              },
+              1
+            ],
+            [
+              {
+                "parameter": "width",
+                "scale": 0.5,
+                "offset": 0
+              },
+              1
+            ]
+          ]
+        },
+        "holes": [
+          {
+            "name": "left_slot",
+            "shape": {
+              "kind": "slot",
+              "center": [
+                {
+                  "parameter": "width",
+                  "scale": -0.5,
+                  "offset": -1
+                },
+                0
+              ],
+              "length": 1.25,
+              "width": 0.5,
+              "segments": 2
+            }
+          },
+          {
+            "name": "right_slot",
+            "shape": {
+              "kind": "slot",
+              "center": [
+                {
+                  "parameter": "width",
+                  "scale": 0.5,
+                  "offset": 1
+                },
+                0
+              ],
+              "length": 1.25,
+              "width": 0.5,
+              "segments": 2
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "base",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "base_outline",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "extrude_profile",
+          "height": {
+            "parameter": "floor",
+            "scale": 1,
+            "offset": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "walls",
+      "action": {
+        "kind": "boolean_body",
+        "body": "wall_tool",
+        "mode": "union",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          0,
+          0,
+          0
+        ],
+        "material": 0
+      }
+    },
+    {
+      "name": "cavity",
+      "action": {
+        "kind": "boolean_body",
+        "body": "cavity_tool",
+        "mode": "difference",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          0,
+          0,
+          {
+            "parameter": "floor",
+            "scale": 1,
+            "offset": 0
+          }
+        ],
+        "material": 0
+      }
+    },
+    {
+      "name": "boss_left",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "union",
+        "body": "boss_tool",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          -3,
+          0,
+          0
+        ],
+        "material": 4
+      }
+    },
+    {
+      "name": "boss_right",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "union",
+        "body": "boss_tool",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          3,
+          0,
+          0
+        ],
+        "material": 4
+      }
+    },
+    {
+      "name": "floor_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "cavity",
+            "role": "operand.rise.bottom"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 2
+        }
+      }
+    }
+  ]
+}

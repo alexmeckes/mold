@@ -1,0 +1,1 @@
+This successful 98-request recording preceded the tiny-angle bend correction. The final recording in the parent directory uses the corrected build. Fixtures and driver are unchanged. Original screenshots and transcripts are retained.

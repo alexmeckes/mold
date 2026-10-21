@@ -1,0 +1,416 @@
+{
+  "version": 1,
+  "parameters": {
+    "width": {
+      "value": 10,
+      "min": 9,
+      "max": 12
+    },
+    "height": {
+      "value": 3,
+      "min": 2,
+      "max": 4
+    },
+    "wall": {
+      "value": 0.5,
+      "min": 0,
+      "max": 3
+    },
+    "floor": {
+      "value": 0.5,
+      "min": 0,
+      "max": 2
+    }
+  },
+  "steps": [
+    {
+      "name": "boss_tool",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "hex",
+            "action": {
+              "kind": "profile",
+              "outer": {
+                "kind": "regular_polygon",
+                "center": [
+                  0,
+                  0
+                ],
+                "radius": 0.5,
+                "sides": 4,
+                "rotation_degrees": 0
+              },
+              "holes": []
+            }
+          },
+          {
+            "name": "rise",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "hex",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 4096
+              },
+              "operation": {
+                "kind": "extrude_profile",
+                "height": 1.3
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "tab_tool",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "blank",
+            "action": {
+              "kind": "box",
+              "size": [
+                2,
+                2,
+                0.5
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "slot_tool",
+      "action": {
+        "kind": "body",
+        "steps": [
+          {
+            "name": "slot",
+            "action": {
+              "kind": "profile",
+              "outer": {
+                "kind": "slot",
+                "center": [
+                  0,
+                  0
+                ],
+                "length": 1.25,
+                "width": 0.5,
+                "segments": 2
+              },
+              "holes": []
+            }
+          },
+          {
+            "name": "rise",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "slot",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 4096
+              },
+              "operation": {
+                "kind": "extrude_profile",
+                "height": 1
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "outline",
+      "action": {
+        "kind": "profile",
+        "outer": {
+          "kind": "rounded_rectangle",
+          "center": [
+            0,
+            0
+          ],
+          "size": [
+            {
+              "parameter": "width",
+              "scale": 1,
+              "offset": 0
+            },
+            6
+          ],
+          "radius": 1,
+          "segments": 2
+        },
+        "holes": []
+      }
+    },
+    {
+      "name": "shell",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "outline",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "hollow_extrude",
+          "height": {
+            "parameter": "height",
+            "scale": 1,
+            "offset": 0
+          },
+          "wall": {
+            "parameter": "wall",
+            "scale": 1,
+            "offset": 0
+          },
+          "floor": {
+            "parameter": "floor",
+            "scale": 1,
+            "offset": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "tab_left",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "union",
+        "body": "tab_tool",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          {
+            "parameter": "width",
+            "scale": -0.5,
+            "offset": -0.75
+          },
+          0,
+          0.25
+        ],
+        "material": 4
+      }
+    },
+    {
+      "name": "tab_right",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "union",
+        "body": "tab_tool",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          {
+            "parameter": "width",
+            "scale": 0.5,
+            "offset": 0.75
+          },
+          0,
+          0.25
+        ],
+        "material": 4
+      }
+    },
+    {
+      "name": "slot_left",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "difference",
+        "body": "slot_tool",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          {
+            "parameter": "width",
+            "scale": -0.5,
+            "offset": -1.0
+          },
+          0,
+          -0.25
+        ],
+        "material": 3
+      }
+    },
+    {
+      "name": "slot_right",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "difference",
+        "body": "slot_tool",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          {
+            "parameter": "width",
+            "scale": 0.5,
+            "offset": 1.0
+          },
+          0,
+          -0.25
+        ],
+        "material": 3
+      }
+    },
+    {
+      "name": "boss_left",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "union",
+        "body": "boss_tool",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          -3,
+          0,
+          0
+        ],
+        "material": 4
+      }
+    },
+    {
+      "name": "boss_right",
+      "action": {
+        "kind": "boolean_body",
+        "mode": "union",
+        "body": "boss_tool",
+        "matrix": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ]
+        ],
+        "offset": [
+          3,
+          0,
+          0
+        ],
+        "material": 4
+      }
+    },
+    {
+      "name": "floor_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "shell",
+            "role": "floor"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 2
+        }
+      }
+    }
+  ]
+}

@@ -9,12 +9,15 @@ from its longer-term target architecture. The [README](../README.md) and
 The logical polygon path (`mesh-model`, `mesh-document`, `mesh-cli`) supports primitives,
 profiles with named holes, extrusion/revolve/sweep/loft, bounded local and quad edits,
 bevels, mirror/arrays, convex-input Booleans, composable Booleans with concave sources
-and convex named operands, and Catmull–Clark refinement. It includes
+and convex named operands, convex profile offsets/hollow extrusion, closed sweeps,
+oblique connected chamfers, bend/taper/twist, and Catmull–Clark refinement. It includes
 parameterized programs, semantic outputs, atomic previews/publication, history, native
 checkpoints, OBJ interchange and an HTML snapshot viewer.
 
 CPU code plans topology, triangulates, prepares primitive constants and clips Booleans.
-Boolean program operands are also built/transformed in a CPU scratch mesh. GPU recipes
+Primitive Boolean operands use a CPU scratch mesh; named edited bodies use the configured
+executor, with placement on the CPU. Profile offsets, frame transport and nonlinear
+deformation setup also run on the host. GPU recipes
 construct positions and corners; actual output is read back and validated before
 publication. There is no implicit CPU executor fallback. Retained GPU snapshots can
 reuse source buffers, but the document does not keep an entire edit sequence resident.
@@ -31,7 +34,7 @@ its speed. See [prototype usage](prototype-usage.md) and the
 GPU scaling gate closes. Exact represented-f32 surface-contact checks are implemented
 in the polygon path; certified GPU predicates and broad backend portability remain open.
 See [solid modeling](solid-modeling.md) and [quad modeling](quad-and-hard-surface-modeling.md)
-for the latest bounded contracts and verification.
+and [new modeling primitives](modeling-primitives.md) for bounded contracts and verification.
 
 ## Target architecture
 
@@ -292,8 +295,9 @@ Generate capability listings and transport schemas from this registry. Advertise
 | Extrude | Connected face region translation and isolated holed-profile extrusion | Individual-normal and curved-region behavior |
 | Inset | Single planar convex face, offset below collapse | Concave regions, holes, topology-changing offsets |
 | Bridge | Two simple ordered boundary loops, equal counts, explicit pairing | Explicit resampling and broader correspondence |
-| Bevel | Connected orthogonal networks; isolated circular convex prismatic profile | General rounded multi-edge junctions |
-| Profiles | Named holes, straight extrusion, revolve, open sweep, matched section loft | Closed-path transport, automatic correspondence |
+| Bevel | Orthogonal bevels, oblique connected chamfers; isolated circular convex prismatic profile | General rounded multi-edge junctions |
+| Profiles | Rounded/slot/polygon profiles, holes, convex offsets, hollow extrusion, revolve, open/closed sweep, loft | Topology-changing offsets, automatic correspondence |
+| Deformation | Sampled complete-component bend/taper/twist around local Z | Automatic resampling and broader local deformations |
 | Repetition | Complete-component mirror and linear/radial arrays | Explicit seam joining and broader assembly semantics |
 | Surface processing | One-pass Catmull–Clark, boundary and binary crease masks | Limit surfaces, semi-sharp creases, remeshing |
 | Booleans | Exact rational clipping; repeated edits with concave sources and convex named operands; checked f32 conversion | Arbitrary concave operands and broader exact output representations |

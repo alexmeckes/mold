@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "parameters": {},
+  "steps": [
+    {
+      "name": "column",
+      "action": {
+        "kind": "loft",
+        "sections": [
+          {
+            "outer": {
+              "kind": "circle",
+              "center": [
+                0,
+                0
+              ],
+              "radius": 0.5,
+              "segments": 8
+            },
+            "holes": [],
+            "origin": [
+              0,
+              0,
+              -1
+            ],
+            "axis_u": [
+              1,
+              0,
+              0
+            ],
+            "axis_v": [
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "outer": {
+              "kind": "circle",
+              "center": [
+                0,
+                0
+              ],
+              "radius": 0.5,
+              "segments": 8
+            },
+            "holes": [],
+            "origin": [
+              0,
+              0,
+              -0.5
+            ],
+            "axis_u": [
+              1,
+              0,
+              0
+            ],
+            "axis_v": [
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "outer": {
+              "kind": "circle",
+              "center": [
+                0,
+                0
+              ],
+              "radius": 0.5,
+              "segments": 8
+            },
+            "holes": [],
+            "origin": [
+              0,
+              0,
+              0
+            ],
+            "axis_u": [
+              1,
+              0,
+              0
+            ],
+            "axis_v": [
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "outer": {
+              "kind": "circle",
+              "center": [
+                0,
+                0
+              ],
+              "radius": 0.5,
+              "segments": 8
+            },
+            "holes": [],
+            "origin": [
+              0,
+              0,
+              0.5
+            ],
+            "axis_u": [
+              1,
+              0,
+              0
+            ],
+            "axis_v": [
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "outer": {
+              "kind": "circle",
+              "center": [
+                0,
+                0
+              ],
+              "radius": 0.5,
+              "segments": 8
+            },
+            "holes": [],
+            "origin": [
+              0,
+              0,
+              1
+            ],
+            "axis_u": [
+              1,
+              0,
+              0
+            ],
+            "axis_v": [
+              0,
+              1,
+              0
+            ]
+          }
+        ],
+        "material": 0
+      }
+    },
+    {
+      "name": "taper",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "face_vertices",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 40,
+          "max_count": 40
+        },
+        "operation": {
+          "kind": "deform",
+          "deformation": {
+            "kind": "taper",
+            "origin": [
+              0,
+              0,
+              0
+            ],
+            "length": 2,
+            "factor": 0.6
+          }
+        }
+      }
+    },
+    {
+      "name": "twist",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "face_vertices",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 40,
+          "max_count": 40
+        },
+        "operation": {
+          "kind": "deform",
+          "deformation": {
+            "kind": "twist",
+            "origin": [
+              0,
+              0,
+              0
+            ],
+            "length": 2,
+            "angle_degrees": 90
+          }
+        }
+      }
+    },
+    {
+      "name": "bend",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "face_vertices",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 40,
+          "max_count": 40
+        },
+        "operation": {
+          "kind": "deform",
+          "deformation": {
+            "kind": "bend",
+            "origin": [
+              0,
+              0,
+              0
+            ],
+            "length": 2,
+            "angle_degrees": 60
+          }
+        }
+      }
+    }
+  ]
+}
