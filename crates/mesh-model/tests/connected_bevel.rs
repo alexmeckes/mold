@@ -129,3 +129,142 @@ fn u_outline_mixed_sign_three_way_and_open_chain() {
         assert!(!p.output_roles["junction_faces"].is_empty());
     }
 }
+
+#[test]
+fn invalid_width_precision_and_protected_neighborhoods_reject_without_mutation() {
+    let source = cube();
+    let edge = *source.edges.keys().next().unwrap();
+    for width in [0., -0.1, f32::NAN, f32::INFINITY, 0.6] {
+        assert!(
+            plan(
+                &source,
+                &Operation::ConnectedBevel {
+                    edges: vec![edge],
+                    width
+                }
+            )
+            .is_err()
+        );
+    }
+    let mut shifted = source.clone();
+    for p in shifted.vertices.values_mut() {
+        for value in p {
+            *value += 10000.;
+        }
+    }
+    assert!(
+        plan(
+            &shifted,
+            &Operation::ConnectedBevel {
+                edges: vec![edge],
+                width: 0.1
+            }
+        )
+        .is_err()
+    );
+    let mut creased = source.clone();
+    creased.edges.get_mut(&edge).unwrap().crease = 0.5;
+    assert!(
+        plan(
+            &creased,
+            &Operation::ConnectedBevel {
+                edges: vec![edge],
+                width: 0.1
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(source, cube());
+}
+
+#[test]
+fn reentrant_fill_reaching_a_remote_component_rejects_exactly() {
+    let profile = Profile {
+        outer: ProfileShape::Polygon {
+            points: vec![
+                [-3., -2.],
+                [3., -2.],
+                [3., 2.],
+                [2., 2.],
+                [2., -1.],
+                [-2., -1.],
+                [-2., 2.],
+                [-3., 2.],
+            ],
+        },
+        holes: vec![],
+    };
+    let flat = evaluate_reference(
+        &plan(
+            &PolyMesh::default(),
+            &Operation::Primitive(Primitive::Profile { profile }),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let mut source = evaluate_reference(
+        &plan(
+            &flat,
+            &Operation::ExtrudeProfile {
+                face: *flat.faces.keys().next().unwrap(),
+                height: 0.5,
+            },
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let edge = *source
+        .edges
+        .iter()
+        .find(|(_, e)| {
+            e.vertices.iter().all(|v| {
+                let p = source.vertices[v];
+                p[0] == 2. && p[1] == -1.
+            })
+        })
+        .unwrap()
+        .0;
+    let remote = evaluate_reference(
+        &plan(
+            &PolyMesh::default(),
+            &Operation::Primitive(Primitive::Box {
+                size: [0.01, 0.01, 0.1],
+            }),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let offset = source.next_id;
+    for (id, mut p) in remote.vertices {
+        for k in 0..3 {
+            p[k] += [1.95, -0.95, 0.25][k];
+        }
+        source.vertices.insert(VertexId(id.0 + offset), p);
+    }
+    for (id, mut f) in remote.faces {
+        for v in &mut f.vertices {
+            v.0 += offset;
+        }
+        source.faces.insert(FaceId(id.0 + offset), f);
+    }
+    for (id, mut e) in remote.edges {
+        for v in &mut e.vertices {
+            v.0 += offset;
+        }
+        source.edges.insert(EdgeId(id.0 + offset), e);
+    }
+    source.next_id += remote.next_id;
+    validate(&source).unwrap();
+    let before = source.clone();
+    let error = plan(
+        &source,
+        &Operation::ConnectedBevel {
+            edges: vec![edge],
+            width: 0.1,
+        },
+    )
+    .err()
+    .expect("remote faces must cross the new chamfer");
+    assert!(matches!(error, ModelError::Intersection { .. }), "{error}");
+    assert_eq!(source, before);
+}
