@@ -2573,5 +2573,25 @@
         }
       }
     }
+  },
+  "profile_offset_miter": {
+    "selection": "one isolated ordinary CCW XY face at z=0; simple concave outer and up to 16 named CW holes",
+    "constraints": [
+      "3..64 finite corners per loop; straight miter corners with no collinear or near-parallel edges",
+      "positive expands material: outline outward, holes inward",
+      "same IDs, loop counts, names, order, UVs and attributes; no topology repair",
+      "reject continuous boundary collision, hole merger, split, collapse, corner reversal or unsupported f32 precision"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "example": {
+      "kind": "profile_offset_miter",
+      "parameters": {
+        "face": 1,
+        "distance": 0.1
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
   }
 }

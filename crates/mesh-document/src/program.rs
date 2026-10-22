@@ -185,6 +185,9 @@ pub enum Edit {
         radius: Scalar,
         segments: u32,
     },
+    ProfileOffsetMiter {
+        distance: Scalar,
+    },
     ProfileOffset {
         distance: Scalar,
     },
@@ -823,6 +826,9 @@ impl Edit {
             Self::FilletEdges { radius, segments } => SelectionOperation::FilletEdges {
                 radius: radius.evaluate(p)?,
                 segments: *segments,
+            },
+            Self::ProfileOffsetMiter { distance } => SelectionOperation::ProfileOffsetMiter {
+                distance: distance.evaluate(p)?,
             },
             Self::ProfileOffset { distance } => SelectionOperation::ProfileOffset {
                 distance: distance.evaluate(p)?,

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "parameters": {"distance": {"value": 0.125, "min": -2, "max": 2}},
+  "steps": [
+    {"name":"outline","action":{"kind":"profile","outer":{"kind":"polygon","points":[[0,0],[6,0],[6,2],[2,2],[2,6],[0,6]]},"holes":[{"name":"bore","shape":{"kind":"rectangle","center":[1,3],"size":[0.5,1]}}]}},
+    {"name":"offset","action":{"kind":"edit","target":{"source":{"kind":"output","step":"outline","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"profile_offset_miter","distance":{"parameter":"distance"}}}},
+    {"name":"solid","action":{"kind":"edit","target":{"source":{"kind":"output","step":"offset","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"extrude_profile","height":1}}}
+  ]
+}

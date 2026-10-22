@@ -391,7 +391,7 @@ pub fn offset_profile_loops(
                 [output[r][i], output[r][j], output[s][k], output[s][l]].map(|p| p.map(f64::from));
             if moving_edges_touch(before, after) {
                 return Err(unsupported(
-                    "miter offset crosses a topology event (boundary collision, split or hole merger)",
+                    "miter offset cannot certify collision-free topology (boundary collision, split, hole merger or unresolved interval)",
                 ));
             }
         }
@@ -516,4 +516,52 @@ mod motion_tests {
         let shifted = p.map(|p| [p[0] + 1e7, p[1]]);
         assert!(!moving_edges_touch(shifted, shifted));
     }
+}
+pub(crate) fn offset_miter(
+    source: &PolyMesh,
+    face: FaceId,
+    distance: f32,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+) -> Result<(), ModelError> {
+    let f = source
+        .faces
+        .get(&face)
+        .ok_or_else(|| invalid("missing profile"))?;
+    if f.quad_diagonal.is_some()
+        || f.vertices.iter().any(|id| source.vertices[id][2] != 0.)
+        || source
+            .faces
+            .iter()
+            .any(|(id, g)| *id != face && g.vertices.iter().any(|v| f.vertices.contains(v)))
+    {
+        return Err(unsupported(
+            "miter profile offset requires an isolated ordinary XY face at z=0",
+        ));
+    }
+    let ranges = f.ring_ranges()?;
+    let loops = ranges
+        .iter()
+        .map(|range| {
+            range
+                .clone()
+                .map(|i| {
+                    let p = source.vertices[&f.vertices[i]];
+                    [p[0], p[1]]
+                })
+                .collect()
+        })
+        .collect::<Vec<_>>();
+    let output = offset_profile_loops(&loops, distance)?;
+    for (id, p) in f.vertices.iter().zip(output.iter().flatten()) {
+        recipes.insert(
+            *id,
+            PositionRecipe {
+                vertex: *id,
+                terms: vec![],
+                matrix: IDENTITY,
+                offset: [p[0], p[1], 0.],
+            },
+        );
+    }
+    Ok(())
 }
