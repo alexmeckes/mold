@@ -134,6 +134,10 @@ pub enum Action {
         segments: u32,
         hemisphere_rings: u32,
     },
+    AppendProfile {
+        outer: ProfileShape,
+        holes: Vec<ProfileHole>,
+    },
     Profile {
         outer: ProfileShape,
         holes: Vec<ProfileHole>,
@@ -1373,8 +1377,35 @@ impl Target {
     }
 }
 impl Step {
+    fn compile_profile(
+        &self,
+        outer: &ProfileShape,
+        holes: &[ProfileHole],
+        p: &Program,
+    ) -> Result<mesh_model::Profile> {
+        if holes.len() > 16 {
+            return Err(failure(Some(&self.name), "profile exceeds 16 hole budget"));
+        }
+        Ok(mesh_model::Profile {
+            outer: outer.compile(p)?,
+            holes: holes
+                .iter()
+                .map(|h| {
+                    Ok(mesh_model::ProfileHole {
+                        name: h.name.clone(),
+                        shape: h.shape.compile(p)?,
+                    })
+                })
+                .collect::<Result<_>>()?,
+        })
+    }
     fn constructor(&self, p: &Program) -> Result<Constructor> {
         match &self.action {
+            Action::AppendProfile { outer, holes } => {
+                Ok(Constructor::Mechanical(Operation::AppendProfile {
+                    profile: self.compile_profile(outer, holes, p)?,
+                }))
+            }
             Action::MultiSweep { params } => Ok(Constructor::Mechanical(Operation::MultiSweep {
                 params: params.compile(p)?,
             })),
@@ -1511,25 +1542,9 @@ impl Step {
                 segments: *segments,
                 hemisphere_rings: *hemisphere_rings,
             },
-            Action::Profile { outer, holes } => {
-                if holes.len() > 16 {
-                    return Err(failure(Some(&self.name), "profile exceeds 16 hole budget"));
-                }
-                Primitive::Profile {
-                    profile: mesh_model::profile::Profile {
-                        outer: outer.compile(p)?,
-                        holes: holes
-                            .iter()
-                            .map(|h| {
-                                Ok(mesh_model::profile::ProfileHole {
-                                    name: h.name.clone(),
-                                    shape: h.shape.compile(p)?,
-                                })
-                            })
-                            .collect::<Result<_>>()?,
-                    },
-                }
-            }
+            Action::Profile { outer, holes } => Primitive::Profile {
+                profile: self.compile_profile(outer, holes, p)?,
+            },
             Action::Box { size } => Primitive::Box {
                 size: values(size, p)?,
             },
@@ -1545,7 +1560,8 @@ impl Step {
                 height: height.evaluate(p)?,
                 segments: *segments,
             },
-            Action::GameConnect { .. }
+            Action::AppendProfile { .. }
+            | Action::GameConnect { .. }
             | Action::GameSurface { .. }
             | Action::MultiSweep { .. }
             | Action::PlaneCut { .. }

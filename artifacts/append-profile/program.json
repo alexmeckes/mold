@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "parameters": {"x":{"value":4,"min":0.75,"max":6},"distance":{"value":0.125,"min":0,"max":0.25}},
+  "steps": [
+    {"name":"body","action":{"kind":"box","size":[2,2,2]}},
+    {"name":"sketch","action":{"kind":"append_profile","outer":{"kind":"rectangle","center":[{"parameter":"x"},0],"size":[2,2]},"holes":[{"name":"bore","shape":{"kind":"rectangle","center":[{"parameter":"x"},0],"size":[0.5,0.5]}}]}},
+    {"name":"offset","action":{"kind":"edit","target":{"source":{"kind":"output","step":"sketch","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"profile_offset_miter","distance":{"parameter":"distance"}}}}
+  ]
+}
