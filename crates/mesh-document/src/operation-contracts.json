@@ -2692,5 +2692,33 @@
         }
       }
     }
+  },
+  "connected_bevel": {
+    "selection": "1..64 unique connected interior edges; closed trivalent selected endpoint neighborhoods",
+    "constraints": [
+      "Positive finite uniform tangent-travel width; chamfer only; no segments field or circular/rolling-ball profile",
+      "Simple planar touched faces; arbitrary remote nonconvex components; convex and concave dihedrals; no incident creases",
+      "Each selected edge longer than four widths; corner affine coefficients abs <0.4; explicit 2-edge miter panels and 3-edge central triangle; degree1 splice into retained cap",
+      "Retained UV0/UV1/colors use independent affine source-corner stencils, including signed extrapolation at reflex face corners; invalid channel ranges reject atomically",
+      "Generated UV0 is a local planar chart; UV1 equals UV0 when all incident parent charts carry UV1; generated colors use constant arithmetic corner mean of lowest-ID parent face; no averaging between source charts; optional channels all-or-none across incident parents",
+      "Generated edges are explicit seams; remote face/vertex/edge IDs and attributes remain unchanged; source at most8192 vertices/faces; f32 literal error at most width*1e-5; full exact intersection validation before publication"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "bevel_faces",
+      "junction_faces",
+      "termination_faces"
+    ],
+    "example": {
+      "kind": "connected_bevel",
+      "parameters": {
+        "edges": [
+          1,
+          2
+        ],
+        "width": 0.05
+      }
+    }
   }
 }
