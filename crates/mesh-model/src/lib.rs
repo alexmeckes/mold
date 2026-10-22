@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 //! Logical polygon modeling and bounded GPU construction recipes.
+mod append_profile;
 pub mod articulated;
 pub mod assembly;
 mod attribute_transfer;
@@ -328,6 +329,9 @@ pub enum Operation {
     ExtrudeRegion {
         faces: Vec<FaceId>,
         distance: f32,
+    },
+    AppendProfile {
+        profile: Profile,
     },
     ProfileOffsetMiter {
         face: FaceId,
@@ -1193,6 +1197,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::ChamferNetwork { .. }
                 | Operation::Boolean { .. }
                 | Operation::BooleanSolid { .. }
+                | Operation::AppendProfile { .. }
                 | Operation::ProfileOffsetMiter { .. }
                 | Operation::Transform { .. }
                 | Operation::SetMaterial { .. }
@@ -1285,6 +1290,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_) => unreachable!("handled above"),
+        Operation::AppendProfile { profile } => return append_profile::build(source, profile),
         Operation::PlaneCut {
             origin,
             normal,

@@ -679,7 +679,7 @@ fn uses_shaped_opening_rim<T: Serialize>(data: &T) -> bool {
     }
     visit(&serde_json::to_value(data).expect("typed capability data serializes"))
 }
-fn capabilities() -> Vec<String> {
+fn pre_profile_append_capabilities() -> Vec<String> {
     let mut c = pre_panel_seat_capabilities();
     c.push("panel_seats_v1".into());
     c
@@ -696,6 +696,24 @@ fn uses_panel_seats<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed panel seat data serializes"))
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_profile_append_capabilities();
+    c.push("profile_append_v1".into());
+    c
+}
+fn uses_profile_append<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("append_profile")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed profile append serializes"))
 }
 fn uses_fitted_panels<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -2290,6 +2308,17 @@ impl Document {
             {
                 return Err(DocumentError::Invalid(
                     "panel seat data requires panel_seats_v1 capability".into(),
+                ));
+            }
+            state.capabilities = pre_profile_append_capabilities();
+        }
+        if state.capabilities == pre_profile_append_capabilities() {
+            if uses_profile_append(&state.content)
+                || state.history.iter().any(uses_profile_append)
+                || state.requests.values().any(uses_profile_append)
+            {
+                return Err(DocumentError::Invalid(
+                    "profile append data requires profile_append_v1 capability".into(),
                 ));
             }
             state.capabilities = capabilities();
@@ -4444,6 +4473,50 @@ mod persistence_tests {
                     .to_string()
                     .contains("panel_seats_v1")
             );
+        }
+    }
+    #[test]
+    fn profile_append_capability_guards_current_history_and_abandoned_receipts() {
+        let mut clean = checkpoint();
+        clean.capabilities = pre_profile_append_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(clean))
+                .unwrap()
+                .capabilities()
+                .contains(&"profile_append_v1".into())
+        );
+        let program = serde_json::from_str(include_str!(
+            "../../../artifacts/append-profile/program.json"
+        ))
+        .unwrap();
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            "append",
+            vec![Command::DefineProgram { program }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [1.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_profile_append_capabilities();
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap();
+            assert!(error.to_string().contains("profile_append_v1"), "{error}");
         }
     }
 }

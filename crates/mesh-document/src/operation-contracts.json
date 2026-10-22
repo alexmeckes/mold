@@ -2660,5 +2660,37 @@
         }
       }
     }
+  },
+  "append_profile": {
+    "selection": "constructor; no selected target, existing components retained",
+    "constraints": [
+      "Explicit append to empty or populated mesh; legacy Primitive::Profile still requires empty mesh",
+      "Simple XY z=0 profile with up to 16 named holes; existing profile corner/winding/precision limits",
+      "8192 source/output vertices and faces; fresh IDs; preserve all existing IDs, geometry, attributes and edge policies",
+      "Full document exact represented-triangle intersection validation; reject overlap/contact atomically; no implicit weld, union or containment test",
+      "Raw operation and program append_profile constructor; scalar profile shapes; no selection edit variant; profile_append_v1 native capability"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "example": {
+      "kind": "append_profile",
+      "parameters": {
+        "profile": {
+          "outer": {
+            "kind": "rectangle",
+            "center": [
+              4,
+              0
+            ],
+            "size": [
+              2,
+              2
+            ]
+          },
+          "holes": []
+        }
+      }
+    }
   }
 }
