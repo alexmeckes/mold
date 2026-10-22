@@ -229,11 +229,12 @@ fn build_impl(
                 [dot(d, u), dot(d, v)]
             })
             .collect();
-        let scale = cap
-            .vertices
+        // Bore alignment and corner resolution are local to this opening;
+        // a large outer cap must not hide skew or unresolved small port edges.
+        let scale = p
             .iter()
-            .map(|id| {
-                let d = sub(source.vertices[id], origin);
+            .map(|q| {
+                let d = sub(*q, p[0]);
                 dot(d, d).sqrt()
             })
             .fold(width as f64, f64::max);
