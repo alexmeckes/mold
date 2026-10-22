@@ -164,6 +164,22 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    DissolveVertices {},
+    DissolveEdgesRegion {},
+    DissolveFaces {},
+    KnifePath {
+        points: Vec<[Scalar; 3]>,
+    },
+    SubdivideFaces {
+        segments: u32,
+    },
+    InsetFacesIndividual {
+        distance: Scalar,
+    },
+    ExtrudeFacesIndividual {
+        distance: Scalar,
+        scale: Scalar,
+    },
     SplitEdges {
         fractions: Vec<Scalar>,
     },
@@ -905,6 +921,24 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::DissolveVertices {} => SelectionOperation::DissolveVertices {},
+            Self::DissolveEdgesRegion {} => SelectionOperation::DissolveEdgesRegion {},
+            Self::DissolveFaces {} => SelectionOperation::DissolveFaces {},
+            Self::KnifePath { points } => SelectionOperation::KnifePath {
+                points: points.iter().map(|v| values(v, p)).collect::<Result<_>>()?,
+            },
+            Self::SubdivideFaces { segments } => SelectionOperation::SubdivideFaces {
+                segments: *segments,
+            },
+            Self::InsetFacesIndividual { distance } => SelectionOperation::InsetFacesIndividual {
+                distance: distance.evaluate(p)?,
+            },
+            Self::ExtrudeFacesIndividual { distance, scale } => {
+                SelectionOperation::ExtrudeFacesIndividual {
+                    distance: distance.evaluate(p)?,
+                    scale: scale.evaluate(p)?,
+                }
+            }
             Self::SplitEdges { fractions } => SelectionOperation::SplitEdges {
                 fractions: fractions
                     .iter()

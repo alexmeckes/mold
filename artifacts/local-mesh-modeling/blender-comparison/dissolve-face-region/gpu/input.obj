@@ -1,0 +1,17 @@
+# Bounded comparison fixture; one OBJ UV per polygon corner.
+v 0 0 0
+v 2 0 0
+v 4 0 0
+v 0 2 0
+v 2 2 0
+v 4 2 0
+vt 0 0
+vt 2 0
+vt 2 2
+vt 0 2
+vt 2 0
+vt 4 0
+vt 4 2
+vt 2 2
+f 1/1 2/2 5/3 4/4
+f 2/5 3/6 6/7 5/8

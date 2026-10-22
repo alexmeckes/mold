@@ -168,6 +168,22 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    DissolveVertices {},
+    DissolveEdgesRegion {},
+    DissolveFaces {},
+    KnifePath {
+        points: Vec<[f32; 3]>,
+    },
+    SubdivideFaces {
+        segments: u32,
+    },
+    InsetFacesIndividual {
+        distance: f32,
+    },
+    ExtrudeFacesIndividual {
+        distance: f32,
+        scale: f32,
+    },
     SplitEdges {
         fractions: Vec<f32>,
     },
@@ -1456,6 +1472,32 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::DissolveVertices {} => Operation::DissolveVertices {
+            vertices: vertices()?,
+        },
+        SelectionOperation::DissolveEdgesRegion {} => {
+            Operation::DissolveEdgesRegion { edges: edges()? }
+        }
+        SelectionOperation::DissolveFaces {} => Operation::DissolveFaces { faces: faces()? },
+        SelectionOperation::KnifePath { points } => Operation::KnifePath {
+            faces: faces()?,
+            points: points.clone(),
+        },
+        SelectionOperation::SubdivideFaces { segments } => Operation::SubdivideFaces {
+            faces: faces()?,
+            segments: *segments,
+        },
+        SelectionOperation::InsetFacesIndividual { distance } => Operation::InsetFacesIndividual {
+            faces: faces()?,
+            distance: *distance,
+        },
+        SelectionOperation::ExtrudeFacesIndividual { distance, scale } => {
+            Operation::ExtrudeFacesIndividual {
+                faces: faces()?,
+                distance: *distance,
+                scale: *scale,
+            }
+        }
         SelectionOperation::SplitEdges { fractions } => Operation::SplitEdges {
             edges: edges()?,
             fractions: fractions.clone(),

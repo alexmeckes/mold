@@ -1,0 +1,8 @@
+{"command":"describe_operation","operation":"knife_path"}
+{"command":"apply","request_id":"knife-path","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"height":{"value":0.25,"min":-0.5,"max":0.5}},"steps":[{"name":"body","action":{"kind":"box","size":[2,2,2]}},{"name":"grid","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"subdivide_faces","segments":2}}},{"name":"knife","action":{"kind":"edit","target":{"source":{"kind":"output","step":"grid","role":"faces"},"entity_kind":"face","min_count":4,"max_count":4},"operation":{"kind":"knife_path","points":[[-1,{"parameter":"height"},1],[-0.5,0.5,1],[0.5,0.25,1],[1,{"parameter":"height"},1]]}}}]}}]}
+{"command":"resolve","name":"knife.cut_faces"}
+{"command":"resolve","name":"knife.edges.cut"}
+{"command":"resolve","name":"knife.vertices.inserted"}
+{"command":"apply","request_id":"bend-knife","expected_revision":1,"commands":[{"command":"set_parameters","values":{"height":-0.25}}]}
+{"command":"resolve","name":"knife.cut_faces"}
+{"command":"inspect"}

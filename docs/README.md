@@ -16,6 +16,10 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Selective face subdivision](face-subdivision.md): triangle lattices and quad grids with conforming neighbors and per-face field sampling.
+- [Individual face inset and extrusion](individual-faces.md): independent planar panels using their own normals and area-centroid scaling.
+- [Dissolve](dissolve.md): field-preserving redundant vertex removal and coplanar edge/face region merging.
+- [Surface-space knife paths](knife-path.md): bounded planar-face polyline cuts, noncoplanar transitions and closed islands.
 - [Edge subdivision and vertex welds](edge-split-merge.md): shared polygon boundary cuts and explicit target/position merges.
 - [Vertex bevel](vertex-bevel.md): convex corner truncation with editable planar cap rings.
 - [Extrusion primitives](extrusion-primitives.md): connected boundary strips and segmented region scale/twist/translation.
@@ -86,6 +90,8 @@ full bundle. Add `--reference` for discovery without a GPU.
 - [Research notes](research-notes.md): the three papers and the limits of their relevance.
 
 ## Recorded verification
+
+- [Blender comparison suite](blender-comparison.md): bounded native BMesh geometry/field comparisons, explicit policy differences and coverage limits.
 
 The [modeling verification history](verification-history.md) indexes retained workflow
 reports, exact test counts and engine-import evidence by milestone. These are results

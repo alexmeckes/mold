@@ -1,15 +1,14 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [closed path grooves/ribs](closed-path-features.md),
-[attached straight-edge flanges](edge-flanges.md), [integrated feature patterns](feature-patterns.md),
-and [live component selections](live-component-selections.md). These extend
-[pocket/lip finishing](pocket-finishing.md), [raised profiles](raised-profiles.md),
-[open path features](path-features.md), [profile pockets](profile-pockets.md), and
-[integrated panel seats](integrated-panel-seats.md). Peripheral groove islands can
-carry vent patterns, attached flanges can carry paired-face mounting holes, and live
-component selections resolve against the evolving topology for later whole-body edits.
-Each operation retains explicit topology, chart, collision, nesting and precision
-bounds. Optimization remains paused; historical performance targets below are unchanged.
+Current modeling milestone: [selective face subdivision](face-subdivision.md),
+[individual-face inset/extrusion](individual-faces.md), [broader dissolve](dissolve.md)
+and [surface-space knife paths](knife-path.md). Seven new operation variants are
+available through typed Rust operations, document selections, parameterized programs
+and JSONL discovery. The [combined editable fixture](../artifacts/local-mesh-modeling/program.json)
+subdivides a box top, dissolves the grid, cuts panels, then insets and raises them.
+The [Blender comparison suite](blender-comparison.md) checks bounded geometry and
+attribute behavior against native BMesh; it does not measure MCP or agent success.
+Optimization remains paused; historical performance targets below are unchanged.
 
 Status reviewed October 22, 2026. This is a roadmap with partial implementations,
 not a claim that every milestone below has passed. The [README](../README.md) is the

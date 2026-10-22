@@ -1,0 +1,9 @@
+{"command":"describe_operation","operation":"subdivide_faces"}
+{"command":"apply","request_id":"selective-grid","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"width":{"value":2,"min":1,"max":4}},"steps":[{"name":"body","action":{"kind":"box","size":[{"parameter":"width"},2,2]}},{"name":"grid","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"subdivide_faces","segments":3}}}]}}]}
+{"command":"resolve","name":"grid.faces"}
+{"command":"resolve","name":"grid.conformed"}
+{"command":"resolve","name":"grid.vertices.inserted"}
+{"command":"resolve","name":"grid.edges.descendants"}
+{"command":"apply","request_id":"resize-grid","expected_revision":1,"commands":[{"command":"set_parameters","values":{"width":3}}]}
+{"command":"resolve","name":"grid.faces"}
+{"command":"inspect"}

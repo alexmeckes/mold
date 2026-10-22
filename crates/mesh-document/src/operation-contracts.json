@@ -3591,5 +3591,357 @@
       }
     },
     "example_context": "Direct example applies to a fresh box primitive (size [2,2,2]), whose upward face is 10. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets."
+  },
+  "inset_faces_individual": {
+    "selection": "1..1024 distinct faces; ordinary planar simple polygons independently edited atomically",
+    "constraints": [
+      "1..1024 distinct ordinary planar simple selected faces, each with 3..64 corners; holes and explicit quad diagonals rejected",
+      "selected faces may be disconnected or noncoplanar; each uses its own oriented normal",
+      "source and generated budgets checked before geometric validation and construction",
+      "whole-candidate topology/contact validation; closed-source solid orientation certified before and after",
+      "represented placement error <= 2e-6 times minimum relevant feature dimension; coordinate magnitude <= 1e8 times that dimension",
+      "positive finite distance; topology-preserving inward miter offsets only; cap targets must remain inside the source polygon"
+    ],
+    "face_roles": [
+      "cap",
+      "sides",
+      "inset",
+      "rim",
+      "source_<index>.cap",
+      "source_<index>.sides"
+    ],
+    "edge_roles": [
+      "top",
+      "root"
+    ],
+    "vertex_roles": [
+      "top"
+    ],
+    "example": {
+      "kind": "inset_faces_individual",
+      "parameters": {
+        "faces": [
+          10
+        ],
+        "distance": 0.25
+      }
+    },
+    "example_context": "Create an empty-document box of size [2,2,2]; its upward face has ID 10. Generated IDs in this illustrative fixture are not persistent construction dependencies; prefer semantic selection or named count-checked outputs. See docs/examples/individual-faces.jsonl.",
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "selected_faces": {
+        "min": 1,
+        "max": 1024
+      },
+      "corners_per_face": {
+        "min": 3,
+        "max": 64
+      },
+      "generated_faces": 16384,
+      "generated_vertices": 65536,
+      "placement_relative_rounding_error": 2e-06,
+      "placement_relative_coordinate_bound": 100000000.0
+    },
+    "attribute_policy": "Inset cap UV0/optional UV1/colors are barycentrically sampled at represented inward positions in the source triangulation; only corner samples, not the complete retriangulated interior field, are guaranteed. Each source independently preserves material/shading and optional-channel presence. Generated rims/walls own unit UV0 and optional matching UV1 charts. Inset rim colors interpolate boundary to sampled cap colors; extrusion wall colors repeat boundary endpoint samples. Generated face perimeters are seams; surviving source and mapped cap edges preserve crease values; new connecting edges default to zero crease. Remote geometry/channels remain unchanged. Per-source roles use ascending selected source FaceId order and are revision scoped."
+  },
+  "extrude_faces_individual": {
+    "selection": "1..1024 distinct faces; ordinary planar simple polygons independently edited atomically",
+    "constraints": [
+      "1..1024 distinct ordinary planar simple selected faces, each with 3..64 corners; holes and explicit quad diagonals rejected",
+      "selected faces may be disconnected or noncoplanar; each uses its own oriented normal",
+      "source and generated budgets checked before geometric validation and construction",
+      "whole-candidate topology/contact validation; closed-source solid orientation certified before and after",
+      "represented placement error <= 2e-6 times minimum relevant feature dimension; coordinate magnitude <= 1e8 times that dimension",
+      "finite nonzero signed distance; positive finite uniform scale about the source surface-area centroid",
+      "adjacent coplanar scale-one walls coincide and are rejected; inset first to separate panel caps"
+    ],
+    "face_roles": [
+      "cap",
+      "sides",
+      "top",
+      "side_faces",
+      "source_<index>.cap",
+      "source_<index>.sides"
+    ],
+    "edge_roles": [
+      "top",
+      "root"
+    ],
+    "vertex_roles": [
+      "top"
+    ],
+    "example": {
+      "kind": "extrude_faces_individual",
+      "parameters": {
+        "faces": [
+          10
+        ],
+        "distance": 0.25,
+        "scale": 0.75
+      }
+    },
+    "example_context": "Create an empty-document box of size [2,2,2]; its upward face has ID 10. Generated IDs in this illustrative fixture are not persistent construction dependencies; prefer semantic selection or named count-checked outputs. See docs/examples/individual-faces.jsonl.",
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "selected_faces": {
+        "min": 1,
+        "max": 1024
+      },
+      "corners_per_face": {
+        "min": 3,
+        "max": 64
+      },
+      "generated_faces": 16384,
+      "generated_vertices": 65536,
+      "placement_relative_rounding_error": 2e-06,
+      "placement_relative_coordinate_bound": 100000000.0
+    },
+    "attribute_policy": "Cap UV0/optional UV1/colors are transported exactly with each source face. Each source independently preserves material/shading and optional-channel presence. Generated rims/walls own unit UV0 and optional matching UV1 charts. Inset rim colors interpolate boundary to sampled cap colors; extrusion wall colors repeat boundary endpoint samples. Generated face perimeters are seams; surviving source and mapped cap edges preserve crease values; new connecting edges default to zero crease. Remote geometry/channels remain unchanged. Per-source roles use ascending selected source FaceId order and are revision scoped."
+  },
+  "subdivide_faces": {
+    "selection": "1..256 distinct ordinary planar triangle or strictly convex quad faces",
+    "constraints": [
+      "segments 2..32; triangles use barycentric lattices and quads bilinear grids",
+      "no selected holes or explicit quad diagonals; affected explicitly split neighbors rejected",
+      "shared boundary samples are inserted once and conformed into every incident neighbor",
+      "source and generated budgets checked before geometric allocation; result validation covers all source and generated geometry",
+      "planarity <= 2e-7 times longest edge; placement error <= 2e-6 times local interval; conformed neighbor rings remain <=64 corners",
+      "quad UV/color fields are interpreted bilinearly; this intentionally may differ from the original triangulated interior field",
+      "conformed-neighbor transfer guarantees retained and inserted boundary samples; retriangulation may change a nonaffine neighbor interior field"
+    ],
+    "face_roles": [
+      "faces",
+      "conformed"
+    ],
+    "edge_roles": [
+      "descendants",
+      "interior"
+    ],
+    "vertex_roles": [
+      "inserted"
+    ],
+    "example": {
+      "kind": "subdivide_faces",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "segments": 3
+      }
+    },
+    "example_context": "After creating an empty-document plane of size [2,2], its face has ID 5. Prefer semantic count-checked targets; see docs/examples/face-subdivision.jsonl.",
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "source_edges": 32768,
+      "selected_faces": {
+        "min": 1,
+        "max": 256
+      },
+      "segments": {
+        "min": 2,
+        "max": 32
+      },
+      "result_faces": 8192,
+      "result_vertices": 32768,
+      "result_triangles": 32768,
+      "neighbor_ring_corners": 64,
+      "relative_planarity": 2e-07,
+      "relative_placement_error": 2e-06
+    },
+    "attribute_policy": "Preserve per-face material/shading, UV0 and independently present optional UV1/colors. Triangle children sample barycentric fields; quad children sample bilinear fields, intentionally reinterpreting nonaffine quad interiors. Conformed neighbors preserve retained corner samples and interpolate their own boundary fields linearly; their retriangulated nonaffine interiors may change. Shared geometric samples do not merge independent incident corner charts. Split source edge seam/crease policies are inherited; new internal edges default to seam=false and crease=0. Remote faces and attributes remain unchanged."
+  },
+  "dissolve_vertices": {
+    "selection": "1..256 distinct redundant vertices",
+    "constraints": [
+      "source <=4096 faces, 16384 vertices, 16384 derived triangles; source budgets precede geometry validation",
+      "whole-candidate topology and contact validation; atomic failure",
+      "every removed corner must be strictly collinear within 1e-7 relative residual, preserving >=3 corners per ring",
+      "all incident faces must be ordinary planar polygons; protected seam/crease incident edges rejected",
+      "removal must preserve each incident corner field within 8*f32::EPSILON times channel scale",
+      "each incident face must independently have affine UV0 and authored UV1/color fields so retriangulation preserves its interior; charts may differ across faces"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "edge_roles": [
+      "boundary"
+    ],
+    "example": {
+      "kind": "dissolve_vertices",
+      "parameters": {
+        "vertices": [
+          10
+        ]
+      }
+    },
+    "example_context": "On a new size-[2,2] plane (face 5), split edge 6 with fractions [0.5] to create vertex 10, then execute this operation. These IDs describe only this fixture; see docs/examples/dissolve.jsonl for semantic selection.",
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "selected_vertices": {
+        "min": 1,
+        "max": 256
+      }
+    },
+    "attribute_policy": "Retain every surviving per-face corner sample exactly, preserving material/shading and independent incident charts. Each incident face must independently have affine UV0 and authored UV1/color fields; removed samples must also agree with surviving-neighbor linear interpolation, within 8*f32::EPSILON times channel scale. This protects the interior field after retriangulation. Protected incident seam/crease edges cannot be removed."
+  },
+  "dissolve_edges_region": {
+    "selection": "1..256 distinct interior edges whose incident regions merge",
+    "constraints": [
+      "source <=4096 faces, 16384 vertices, 16384 derived triangles; source budgets precede geometry validation",
+      "whole-candidate topology and contact validation; atomic failure",
+      "ordinary coplanar polygons with consistent winding, matching material/shading; connected face regions",
+      "removed internal protected seam/crease edges rejected; exact shared-vertex channel agreement",
+      "single affine UV0 and optional UV1/color fields over each merged region; optional channels all-or-none",
+      "one outer boundary with 3..64 corners and up to 16 named holes, each 3..64 corners",
+      "edge-region dissolution merges all internal edges within each selected-edge-connected incident face region"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "edge_roles": [
+      "boundary"
+    ],
+    "example": {
+      "kind": "dissolve_edges_region",
+      "parameters": {
+        "edges": [
+          27
+        ]
+      }
+    },
+    "example_context": "On a new size-[2,2] plane (face 5), run subdivide_faces with faces [5], segments 2 to create faces 15..18 and interior edge 27, then execute this operation. These IDs describe only this fixture; prefer the semantic session in docs/examples/dissolve.jsonl.",
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "selected_edges": {
+        "min": 1,
+        "max": 256
+      },
+      "corners_per_boundary": {
+        "min": 3,
+        "max": 64
+      },
+      "holes": 16
+    },
+    "attribute_policy": "Merged faces preserve matching material/shading and one affine UV0/optional UV1/color field, with exact shared-vertex sample agreement. Optional channels must be uniformly present or absent within each region. Protected internal seams/creases cannot be removed; surviving boundary metadata and unrelated faces/channels remain unchanged. Preserve matching source hole names or generate region_hole_<index> names."
+  },
+  "dissolve_faces": {
+    "selection": "2..256 connected coplanar faces",
+    "constraints": [
+      "source <=4096 faces, 16384 vertices, 16384 derived triangles; source budgets precede geometry validation",
+      "whole-candidate topology and contact validation; atomic failure",
+      "ordinary coplanar polygons with consistent winding, matching material/shading; connected face regions",
+      "removed internal protected seam/crease edges rejected; exact shared-vertex channel agreement",
+      "single affine UV0 and optional UV1/color fields over each merged region; optional channels all-or-none",
+      "one outer boundary with 3..64 corners and up to 16 named holes, each 3..64 corners",
+      "edge-region dissolution merges all internal edges within each selected-edge-connected incident face region"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "edge_roles": [
+      "boundary"
+    ],
+    "example": {
+      "kind": "dissolve_faces",
+      "parameters": {
+        "faces": [
+          15,
+          16
+        ]
+      }
+    },
+    "example_context": "On a new size-[2,2] plane (face 5), run subdivide_faces with faces [5], segments 2 to create faces 15..18 and interior edge 27, then execute this operation. These IDs describe only this fixture; prefer the semantic session in docs/examples/dissolve.jsonl.",
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "selected_faces": {
+        "min": 2,
+        "max": 256
+      },
+      "corners_per_boundary": {
+        "min": 3,
+        "max": 64
+      },
+      "holes": 16
+    },
+    "attribute_policy": "Merged faces preserve matching material/shading and one affine UV0/optional UV1/color field, with exact shared-vertex sample agreement. Optional channels must be uniformly present or absent within each region. Protected internal seams/creases cannot be removed; surviving boundary metadata and unrelated faces/channels remain unchanged. Preserve matching source hole names or generate region_hole_<index> names."
+  },
+  "knife_path": {
+    "selection": "1..128 distinct ordinary planar faces carrying a simple surface-space polyline",
+    "constraints": [
+      "2..65 finite world-space points; a closed path repeats the first point and has at least four entries",
+      "path must lie on selected surfaces; noncoplanar transitions require an explicit point on their shared edge",
+      "reject input-vertex contacts, boundary-overlapping segments, tangencies, self-crossings and dangling internal ends",
+      "open ends terminate on boundaries; wholly internal closed paths can create an island and holed remainder",
+      "shared edge intersections are inserted once and conform every incident face, including unselected neighbors",
+      "source budgets precede geometry validation; <=1024 face pieces and inserted vertices; result <=8192 faces,32768 vertices,32768 triangles",
+      "output rings <=64 corners and <=16 named holes; whole-candidate validation before publication",
+      "all affected face UV0/optional UV1/color charts, including unselected conformed neighbors, must be independently affine; separate incident charts are supported",
+      "plane residual <= 1e-8 times local face scale; dimension-relative placement and cell-clearance audits reject poorly represented cuts"
+    ],
+    "face_roles": [
+      "faces",
+      "cut_faces"
+    ],
+    "edge_roles": [
+      "cut"
+    ],
+    "vertex_roles": [
+      "inserted"
+    ],
+    "example": {
+      "kind": "knife_path",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "points": [
+          [
+            -1,
+            0,
+            0
+          ],
+          [
+            1,
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "example_context": "After creating an empty-document plane of size [2,2], its face has ID 5. Prefer semantic count-checked targets; see docs/examples/knife-path.jsonl.",
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "selected_faces": {
+        "min": 1,
+        "max": 128
+      },
+      "points": {
+        "min": 2,
+        "max": 65
+      },
+      "face_pieces": 1024,
+      "inserted_vertices": 1024,
+      "result_faces": 8192,
+      "result_vertices": 32768,
+      "result_triangles": 32768,
+      "corners_per_boundary": 64,
+      "holes": 16,
+      "relative_plane_residual": 1e-08
+    },
+    "attribute_policy": "Cut children sample their affine source UV0/optional UV1/color fields and preserve owner material/shading. Every affected face, including an unselected conformed neighbor, must independently have affine authored fields so retriangulation preserves its interior. Optional channel presence is per face; separate incident charts remain separate. Conformed neighbors interpolate their own boundary fields linearly. Split source edge seam/crease metadata is inherited; generated interior cut edges default to false/zero. Remote faces and attributes remain unchanged; descendants record source-face ancestry."
   }
 }

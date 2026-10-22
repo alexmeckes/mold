@@ -1,0 +1,528 @@
+{
+  "name": "inset-individual-adjacent",
+  "status": "match_with_documented_policy_difference",
+  "operation": "inset_faces_individual",
+  "baseline": "bmesh.ops.inset_individual(thickness=.25,depth=0,use_even_offset=True,use_interpolate=True)",
+  "policy": "unit_rim_charts",
+  "reference_backend": "explicit-reference",
+  "gpu_backend": "wgpu recipe construction + CPU logical planning/validation",
+  "gpu_adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "gpu_reference_full_mesh_equal": true,
+  "same_source_geometry_topology_fields": true,
+  "source_metrics": {
+    "vertices": 6,
+    "edges": 7,
+    "faces": 2,
+    "triangles": 4,
+    "area": 8.0,
+    "signed_volume": 0.0,
+    "boundary_edges": 6,
+    "nonmanifold_edges": 0,
+    "loose_edges": 0,
+    "euler": 1,
+    "bounds": {
+      "min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max": [
+        4.0,
+        2.0,
+        0.0
+      ]
+    },
+    "corner_channels": {
+      "uv0": 2,
+      "uv1": 2,
+      "colors": 2
+    }
+  },
+  "blender_metrics": {
+    "vertices": 14,
+    "edges": 23,
+    "faces": 10,
+    "triangles": 20,
+    "area": 8.0,
+    "signed_volume": 0.0,
+    "boundary_edges": 6,
+    "nonmanifold_edges": 0,
+    "loose_edges": 0,
+    "euler": 1,
+    "bounds": {
+      "min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max": [
+        4.0,
+        2.0,
+        0.0
+      ]
+    },
+    "corner_channels": {
+      "uv0": 10,
+      "uv1": 10,
+      "colors": 10
+    }
+  },
+  "independent_expectations": {
+    "vertices": 14,
+    "faces": 10,
+    "area": 8,
+    "signed_volume": 0,
+    "boundary_edges": 6,
+    "euler": 1,
+    "triangles": 20,
+    "bounds": {
+      "min": [
+        0,
+        0,
+        0
+      ],
+      "max": [
+        4,
+        2,
+        0
+      ]
+    }
+  },
+  "kernel_metrics": {
+    "vertices": 14,
+    "edges": 23,
+    "faces": 10,
+    "triangles": 20,
+    "area": 8.0,
+    "signed_volume": 0.0,
+    "boundary_edges": 6,
+    "nonmanifold_edges": 0,
+    "loose_edges": 0,
+    "euler": 1,
+    "bounds": {
+      "min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max": [
+        4.0,
+        2.0,
+        0.0
+      ]
+    },
+    "corner_channels": {
+      "uv0": 10,
+      "uv1": 10,
+      "colors": 10
+    }
+  },
+  "comparison": {
+    "geometry_and_oriented_polygon_topology_match": true,
+    "maximum_position_error": 1.4901161193847656e-08,
+    "corner_field_mismatch_faces": {
+      "uv0": 8,
+      "uv1": 8,
+      "colors": 0,
+      "material": 0,
+      "smooth": 0
+    },
+    "edge_policy_mismatch_count": 23,
+    "mismatch_faces": {
+      "uv0": [
+        [
+          0,
+          5,
+          2,
+          1
+        ],
+        [
+          2,
+          5,
+          12,
+          3
+        ],
+        [
+          3,
+          12,
+          11,
+          4
+        ],
+        [
+          0,
+          1,
+          4,
+          11
+        ],
+        [
+          5,
+          10,
+          7,
+          6
+        ],
+        [
+          7,
+          10,
+          13,
+          8
+        ],
+        [
+          8,
+          13,
+          12,
+          9
+        ],
+        [
+          5,
+          6,
+          9,
+          12
+        ]
+      ],
+      "uv1": [
+        [
+          0,
+          5,
+          2,
+          1
+        ],
+        [
+          2,
+          5,
+          12,
+          3
+        ],
+        [
+          3,
+          12,
+          11,
+          4
+        ],
+        [
+          0,
+          1,
+          4,
+          11
+        ],
+        [
+          5,
+          10,
+          7,
+          6
+        ],
+        [
+          7,
+          10,
+          13,
+          8
+        ],
+        [
+          8,
+          13,
+          12,
+          9
+        ],
+        [
+          5,
+          6,
+          9,
+          12
+        ]
+      ],
+      "colors": [],
+      "material": [],
+      "smooth": []
+    },
+    "mismatch_edges": [
+      [
+        1,
+        4
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        5,
+        12
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        0,
+        5
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        3,
+        12
+      ],
+      [
+        11,
+        12
+      ],
+      [
+        4,
+        11
+      ],
+      [
+        0,
+        11
+      ],
+      [
+        6,
+        9
+      ],
+      [
+        5,
+        10
+      ],
+      [
+        5,
+        6
+      ],
+      [
+        7,
+        10
+      ],
+      [
+        10,
+        13
+      ],
+      [
+        8,
+        13
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        9,
+        12
+      ]
+    ],
+    "seam_changes": [
+      {
+        "vertices": [
+          1,
+          4
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          1,
+          2
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          5,
+          12
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          3,
+          4
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          6,
+          7
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          7,
+          8
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          8,
+          9
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          2,
+          3
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          0,
+          5
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          0,
+          1
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          2,
+          5
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          3,
+          12
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          11,
+          12
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          4,
+          11
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          0,
+          11
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          6,
+          9
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          5,
+          10
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          5,
+          6
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          7,
+          10
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          10,
+          13
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          8,
+          13
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          12,
+          13
+        ],
+        "native": false,
+        "kernel": true
+      },
+      {
+        "vertices": [
+          9,
+          12
+        ],
+        "native": false,
+        "kernel": true
+      }
+    ],
+    "crease_changes": []
+  },
+  "differences": [
+    "Native BMesh interpolates UV0/UV1; kernel caps retain/sample their source charts and each generated rim/side owns a unit chart.",
+    "Kernel marks every generated rim/side boundary seam; native BMesh retains source seam defaults."
+  ]
+}

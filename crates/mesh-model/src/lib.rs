@@ -5,7 +5,11 @@ pub mod articulated;
 pub mod assembly;
 mod attribute_transfer;
 pub mod boundary_extrude;
+pub mod dissolve;
 pub mod edge_split;
+pub mod face_subdivide;
+pub mod individual_faces;
+pub mod knife_path;
 pub mod merge_vertices;
 pub mod region_extrude_transform;
 pub mod vertex_bevel;
@@ -305,6 +309,32 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    DissolveVertices {
+        vertices: Vec<VertexId>,
+    },
+    DissolveEdgesRegion {
+        edges: Vec<EdgeId>,
+    },
+    DissolveFaces {
+        faces: Vec<FaceId>,
+    },
+    KnifePath {
+        faces: Vec<FaceId>,
+        points: Vec<[f32; 3]>,
+    },
+    SubdivideFaces {
+        faces: Vec<FaceId>,
+        segments: u32,
+    },
+    InsetFacesIndividual {
+        faces: Vec<FaceId>,
+        distance: f32,
+    },
+    ExtrudeFacesIndividual {
+        faces: Vec<FaceId>,
+        distance: f32,
+        scale: f32,
+    },
     SplitEdges {
         edges: Vec<EdgeId>,
         fractions: Vec<f32>,
@@ -1240,6 +1270,23 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::DissolveVertices { vertices } => {
+            return dissolve::build_vertices(source, vertices);
+        }
+        Operation::DissolveEdgesRegion { edges } => return dissolve::build_edges(source, edges),
+        Operation::DissolveFaces { faces } => return dissolve::build_faces(source, faces),
+        Operation::KnifePath { faces, points } => return knife_path::build(source, faces, points),
+        Operation::SubdivideFaces { faces, segments } => {
+            return face_subdivide::build(source, faces, *segments);
+        }
+        Operation::InsetFacesIndividual { faces, distance } => {
+            return individual_faces::inset(source, faces, *distance);
+        }
+        Operation::ExtrudeFacesIndividual {
+            faces,
+            distance,
+            scale,
+        } => return individual_faces::extrude(source, faces, *distance, *scale),
         Operation::SplitEdges { edges, fractions } => {
             return edge_split::build(source, edges, fractions);
         }
@@ -1423,6 +1470,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::DissolveVertices { .. }
+        | Operation::DissolveEdgesRegion { .. }
+        | Operation::DissolveFaces { .. }
+        | Operation::KnifePath { .. }
+        | Operation::SubdivideFaces { .. }
+        | Operation::InsetFacesIndividual { .. }
+        | Operation::ExtrudeFacesIndividual { .. }
         | Operation::SplitEdges { .. }
         | Operation::MergeVertices { .. }
         | Operation::BevelVertices { .. }

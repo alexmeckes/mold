@@ -9,6 +9,18 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [local modeling and Blender comparison milestone](../artifacts/local-mesh-modeling/verification.md)
+passed **791 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus formatting, strict Clippy, 15 Python checks and reference/actual-GPU smoke. It adds
+selective face subdivision, individual-face inset/extrusion, broader dissolve
+and surface-space knife paths through all three operation layers and JSONL. Its
+combined 31-face solid matches analytic volumes and exact reference/Metal meshes
+through regeneration and native continuation. Twenty schemas and 85 operation
+contracts are checked. Eleven native Blender 5.1.1 comparisons distinguish six
+geometry/field matches, two generated UV/seam policy differences and three intentional
+support differences. This is bounded BMesh evidence, not overall Blender parity or
+an MCP/agent-success comparison. Optimization remains paused.
+
 The [mesh editing primitive milestone](../artifacts/mesh-edit-primitives/verification.md)
 passed **745 workspace tests, zero failures and one existing ignored manual diagnostic**,
 plus formatting, strict Clippy and reference/actual-GPU smoke. Edge subdivision,

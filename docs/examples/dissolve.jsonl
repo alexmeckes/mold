@@ -1,0 +1,9 @@
+{"command":"describe_operation","operation":"dissolve_vertices"}
+{"command":"describe_operation","operation":"dissolve_edges_region"}
+{"command":"describe_operation","operation":"dissolve_faces"}
+{"command":"apply","request_id":"dissolve-region","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"width":{"value":2,"min":1,"max":4}},"steps":[{"name":"body","action":{"kind":"box","size":[{"parameter":"width"},2,2]}},{"name":"grid","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"subdivide_faces","segments":2}}},{"name":"edge_union","action":{"kind":"edit","target":{"source":{"kind":"output","step":"grid","role":"edges.interior"},"entity_kind":"edge","min_count":4,"max_count":4},"operation":{"kind":"dissolve_edges_region"}}},{"name":"corners","action":{"kind":"edit","target":{"source":{"kind":"output","step":"grid","role":"vertices.inserted"},"entity_kind":"vertex","min_count":4,"max_count":4},"operation":{"kind":"dissolve_vertices"}}},{"name":"grid_again","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"subdivide_faces","segments":2}}},{"name":"merged","action":{"kind":"edit","target":{"source":{"kind":"output","step":"grid_again","role":"faces"},"entity_kind":"face","min_count":4,"max_count":4},"operation":{"kind":"dissolve_faces"}}}]}}]}
+{"command":"resolve","name":"merged.faces"}
+{"command":"resolve","name":"merged.edges.boundary"}
+{"command":"apply","request_id":"resize-dissolve","expected_revision":1,"commands":[{"command":"set_parameters","values":{"width":3}}]}
+{"command":"resolve","name":"merged.faces"}
+{"command":"inspect"}

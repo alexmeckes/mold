@@ -309,6 +309,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "local_mesh_modeling_v1",
+        diagnostic: "selective face subdivision, individual faces, broader dissolve and knife paths require local_mesh_modeling_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_local_mesh_modeling,
+                uses_local_mesh_modeling,
+                uses_local_mesh_modeling,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1200,4 +1212,28 @@ fn uses_mesh_edit_primitives<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed mesh editing data serializes"))
+}
+
+fn uses_local_mesh_modeling<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "subdivide_faces"
+                            | "inset_faces_individual"
+                            | "extrude_faces_individual"
+                            | "dissolve_vertices"
+                            | "dissolve_edges_region"
+                            | "dissolve_faces"
+                            | "knife_path"
+                    )
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(array) => array.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed local modeling data serializes"))
 }

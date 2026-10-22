@@ -1,0 +1,892 @@
+{
+  "schema_version": 1,
+  "description": "Bounded native BMesh versus kernel fixtures; right-handed coordinates, arbitrary consistent model units, Z up, no render/UI interaction.",
+  "fields": {
+    "material": 7,
+    "smooth": true,
+    "uv0": "per-corner XY unless fixture overrides",
+    "uv1": "per-corner XY",
+    "color": [
+      0.2,
+      0.4,
+      0.8,
+      1
+    ]
+  },
+  "fixtures": [
+    {
+      "name": "subdivide-quad",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          2,
+          3
+        ]
+      ],
+      "operation": {
+        "kind": "subdivide_faces",
+        "segments": 3
+      },
+      "expected": {
+        "vertices": 16,
+        "faces": 9,
+        "area": 4,
+        "signed_volume": 0,
+        "boundary_edges": 12,
+        "euler": 1,
+        "triangles": 18,
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            2,
+            2,
+            0
+          ]
+        }
+      },
+      "comparison": "exact",
+      "baseline": "bmesh.ops.subdivide_edges(cuts=2,use_grid_fill=True,smooth=0)"
+    },
+    {
+      "name": "subdivide-mixed",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          1,
+          4,
+          2
+        ]
+      ],
+      "operation": {
+        "kind": "subdivide_faces",
+        "segments": 2
+      },
+      "expected": {
+        "vertices": 12,
+        "faces": 8,
+        "area": 6,
+        "signed_volume": 0,
+        "boundary_edges": 10,
+        "euler": 1,
+        "triangles": 12,
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            4,
+            2,
+            0
+          ]
+        }
+      },
+      "comparison": "exact",
+      "baseline": "bmesh.ops.subdivide_edges(cuts=1,use_grid_fill=True,smooth=0); mixed triangle/quad selection"
+    },
+    {
+      "name": "inset-individual-adjacent",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          4,
+          2,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          4,
+          3
+        ],
+        [
+          1,
+          2,
+          5,
+          4
+        ]
+      ],
+      "operation": {
+        "kind": "inset_faces_individual",
+        "distance": 0.25
+      },
+      "expected": {
+        "vertices": 14,
+        "faces": 10,
+        "area": 8,
+        "signed_volume": 0,
+        "boundary_edges": 6,
+        "euler": 1,
+        "triangles": 20,
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            4,
+            2,
+            0
+          ]
+        }
+      },
+      "comparison": "unit_rim_charts",
+      "baseline": "bmesh.ops.inset_individual(thickness=.25,depth=0,use_even_offset=True,use_interpolate=True)",
+      "expected_uv_difference_faces": 8
+    },
+    {
+      "name": "extrude-individual-scaled",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ],
+        [
+          6,
+          0,
+          0
+        ],
+        [
+          6,
+          2,
+          0
+        ],
+        [
+          4,
+          2,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          4,
+          5,
+          6,
+          7
+        ]
+      ],
+      "operation": {
+        "kind": "extrude_faces_individual",
+        "distance": 1,
+        "scale": 0.5
+      },
+      "expected": {
+        "vertices": 16,
+        "faces": 10,
+        "area": 15.416407864998739,
+        "signed_volume": 4.666666666666667,
+        "boundary_edges": 8,
+        "euler": 2,
+        "triangles": 20,
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            6,
+            2,
+            1
+          ]
+        }
+      },
+      "comparison": "unit_side_charts",
+      "baseline": "bmesh.ops.extrude_discrete_faces plus per-cap normal translation and center scaling (symmetric square area centroid)",
+      "expected_uv_difference_faces": 8
+    },
+    {
+      "name": "dissolve-collinear-vertex",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "operation": {
+        "kind": "dissolve_vertices",
+        "vertex_indices": [
+          1
+        ]
+      },
+      "expected": {
+        "vertices": 4,
+        "faces": 1,
+        "area": 4,
+        "signed_volume": 0,
+        "boundary_edges": 4,
+        "euler": 1,
+        "triangles": 2,
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            2,
+            2,
+            0
+          ]
+        }
+      },
+      "comparison": "exact",
+      "baseline": "bmesh.ops.dissolve_verts(use_face_split=False,use_boundary_tear=False)"
+    },
+    {
+      "name": "dissolve-region-edge",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          4,
+          2,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          4,
+          3
+        ],
+        [
+          1,
+          2,
+          5,
+          4
+        ]
+      ],
+      "operation": {
+        "kind": "dissolve_edges_region",
+        "edge_indices": [
+          [
+            1,
+            4
+          ]
+        ]
+      },
+      "expected": {
+        "vertices": 6,
+        "faces": 1,
+        "area": 8,
+        "signed_volume": 0,
+        "boundary_edges": 6,
+        "euler": 1,
+        "triangles": 4,
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            4,
+            2,
+            0
+          ]
+        }
+      },
+      "comparison": "exact",
+      "baseline": "bmesh.ops.dissolve_edges(use_verts=False,use_face_split=False)"
+    },
+    {
+      "name": "dissolve-face-region",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          4,
+          2,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          4,
+          3
+        ],
+        [
+          1,
+          2,
+          5,
+          4
+        ]
+      ],
+      "operation": {
+        "kind": "dissolve_faces"
+      },
+      "expected": {
+        "vertices": 6,
+        "faces": 1,
+        "area": 8,
+        "signed_volume": 0,
+        "boundary_edges": 6,
+        "euler": 1,
+        "triangles": 4,
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            4,
+            2,
+            0
+          ]
+        }
+      },
+      "comparison": "exact",
+      "baseline": "bmesh.ops.dissolve_faces(use_verts=False)"
+    },
+    {
+      "name": "knife-straight-multiface",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          4,
+          2,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          4,
+          3
+        ],
+        [
+          1,
+          2,
+          5,
+          4
+        ]
+      ],
+      "operation": {
+        "kind": "knife_path",
+        "points": [
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            4,
+            1,
+            0
+          ]
+        ]
+      },
+      "expected": {
+        "vertices": 9,
+        "faces": 4,
+        "area": 8,
+        "signed_volume": 0,
+        "boundary_edges": 8,
+        "euler": 1,
+        "triangles": 8,
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            4,
+            2,
+            0
+          ]
+        }
+      },
+      "comparison": "exact",
+      "baseline": "bmesh.ops.bisect_plane plane_co=[0,1,0],plane_no=[0,1,0],clear_inner=False,clear_outer=False; native straight-plane cut, not interactive Knife"
+    },
+    {
+      "name": "difference-dissolve-shape-changing",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          -0.5,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "operation": {
+        "kind": "dissolve_vertices",
+        "vertex_indices": [
+          1
+        ]
+      },
+      "expected": {
+        "vertices": 4,
+        "faces": 1,
+        "area": 4,
+        "signed_volume": 0,
+        "boundary_edges": 4,
+        "euler": 1,
+        "triangles": 2,
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            2,
+            2,
+            0
+          ]
+        }
+      },
+      "comparison": "kernel_rejects",
+      "baseline": "bmesh.ops.dissolve_verts permits changing the polygon silhouette",
+      "kernel_error": "strictly collinear",
+      "difference": "Kernel rejects removal of noncollinear corners to preserve shape; BMesh removes the corner and changes area from 4.5 to 4."
+    },
+    {
+      "name": "difference-dissolve-uv-discontinuity",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          4,
+          0,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          4,
+          2,
+          0
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          4,
+          3
+        ],
+        [
+          1,
+          2,
+          5,
+          4
+        ]
+      ],
+      "operation": {
+        "kind": "dissolve_faces"
+      },
+      "expected": {
+        "vertices": 6,
+        "faces": 1,
+        "area": 8,
+        "signed_volume": 0,
+        "boundary_edges": 6,
+        "euler": 1,
+        "triangles": 4,
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            4,
+            2,
+            0
+          ]
+        }
+      },
+      "comparison": "kernel_rejects",
+      "baseline": "bmesh.ops.dissolve_faces(use_verts=False) merges discontinuous corner charts",
+      "uv0": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            0,
+            2
+          ]
+        ],
+        [
+          [
+            12,
+            0
+          ],
+          [
+            14,
+            0
+          ],
+          [
+            14,
+            2
+          ],
+          [
+            12,
+            2
+          ]
+        ]
+      ],
+      "kernel_error": "discontinuity",
+      "difference": "Authored UV0 discontinuity marks the shared seam; kernel refuses to dissolve a protected/discontinuous chart, whereas BMesh can merge it."
+    },
+    {
+      "name": "difference-subdivide-warped",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          0.5
+        ]
+      ],
+      "faces": [
+        [
+          0,
+          1,
+          2,
+          3
+        ]
+      ],
+      "operation": {
+        "kind": "subdivide_faces",
+        "segments": 2
+      },
+      "expected": {
+        "vertices": 9,
+        "faces": 4,
+        "boundary_edges": 8,
+        "euler": 1,
+        "triangles": 8,
+        "bounds": {
+          "min": [
+            0,
+            0,
+            0
+          ],
+          "max": [
+            2,
+            2,
+            0.5
+          ]
+        }
+      },
+      "comparison": "kernel_rejects",
+      "baseline": "bmesh.ops.subdivide_edges(cuts=1,use_grid_fill=True,smooth=0) accepts a warped quad",
+      "import_points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ],
+        [
+          0,
+          2,
+          0
+        ]
+      ],
+      "quad_diagonal": "zero_two",
+      "kernel_error": "ordinary planar",
+      "difference": "Kernel rejects selected explicit warped quads to preserve the declared triangulated surface; BMesh constructs a subdivided nonplanar grid."
+    }
+  ]
+}

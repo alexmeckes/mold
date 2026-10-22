@@ -56,6 +56,7 @@ fn native_capability_order_is_stable() {
             "feature_finishing_v1",
             "closed_features_v1",
             "mesh_edit_primitives_v1",
+            "local_mesh_modeling_v1",
         ]
     );
 }
@@ -1918,4 +1919,148 @@ fn mesh_edit_capability_recognizes_each_independent_wire_kind() {
     assert!(!uses_mesh_edit_primitives(
         &serde_json::json!({"kind":"extrude_region"})
     ));
+}
+
+#[test]
+fn local_mesh_modeling_capability_guards_independent_operations_in_all_ledgers() {
+    use serde_json::json;
+    let eval = |m: &PolyMesh, op: Operation| {
+        mesh_model::evaluate_reference(&mesh_model::plan(m, &op).unwrap()).unwrap()
+    };
+    let plane = eval(
+        &PolyMesh::default(),
+        Operation::Primitive(mesh_model::Primitive::Plane { size: [2.; 2] }),
+    );
+    let face = *plane.faces.keys().next().unwrap();
+    let grid = eval(
+        &plane,
+        Operation::SubdivideFaces {
+            faces: vec![face],
+            segments: 2,
+        },
+    );
+    let edge = *plane.edges.keys().next().unwrap();
+    let split = eval(
+        &plane,
+        Operation::SplitEdges {
+            edges: vec![edge],
+            fractions: vec![0.5],
+        },
+    );
+    let midpoint = split
+        .vertices
+        .iter()
+        .find(|(v, _)| !plane.vertices.contains_key(v))
+        .unwrap()
+        .1;
+    let face_target = |n| json!({"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":n,"max_count":n});
+    let edge_target = json!({"source":{"kind":"query","query":{"kind":"edge_bounds","min":[0,-1,0],"max":[0,0,0],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1});
+    let vertex_target = json!({"source":{"kind":"query","query":{"kind":"vertex_bounds","min":midpoint,"max":midpoint}},"entity_kind":"vertex","min_count":1,"max_count":1});
+    // Each program contains only one new operation. Fixture construction is outside
+    // the document so another operation cannot accidentally satisfy its usage guard.
+    let cases = vec![
+        (
+            plane.clone(),
+            face_target(1),
+            json!({"kind":"subdivide_faces","segments":2}),
+        ),
+        (
+            plane.clone(),
+            face_target(1),
+            json!({"kind":"inset_faces_individual","distance":0.2}),
+        ),
+        (
+            plane.clone(),
+            face_target(1),
+            json!({"kind":"extrude_faces_individual","distance":0.5,"scale":0.8}),
+        ),
+        (split, vertex_target, json!({"kind":"dissolve_vertices"})),
+        (
+            grid.clone(),
+            edge_target,
+            json!({"kind":"dissolve_edges_region"}),
+        ),
+        (grid, face_target(4), json!({"kind":"dissolve_faces"})),
+        (
+            plane,
+            face_target(1),
+            json!({"kind":"knife_path","points":[[-1,-0.25,0],[1,0.25,0]]}),
+        ),
+    ];
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before("local_mesh_modeling_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&"local_mesh_modeling_v1".into())
+    );
+    for (base, target, operation) in cases {
+        let label = operation["kind"].as_str().unwrap().to_owned();
+        assert!(uses_local_mesh_modeling(&operation), "{label}");
+        let program = json!({"version":1,"parameters":{},"steps":[{"name":"detail","action":{"kind":"edit","target":target,"operation":operation}}]});
+        let mut document = Document::new(base).unwrap();
+        document
+            .apply_commands(
+                "feature",
+                vec![Command::DefineProgram {
+                    program: serde_json::from_value(program).unwrap(),
+                }],
+                &mut Reference,
+            )
+            .unwrap_or_else(|e| panic!("{label}: {e}"));
+        for stage in 0..3 {
+            if stage == 1 {
+                document.undo().unwrap();
+            }
+            if stage == 2 {
+                document
+                    .apply_commands(
+                        "branch",
+                        vec![Command::SetSelection {
+                            name: "branch".into(),
+                            selection: Selection::faces(document.mesh().faces.keys().copied()),
+                        }],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&document.state).unwrap()).unwrap();
+            match stage {
+                0 => {
+                    assert!(uses_local_mesh_modeling(&state.content), "{label}");
+                    state.history.clear();
+                    state.requests.clear();
+                }
+                1 => {
+                    assert!(!uses_local_mesh_modeling(&state.content));
+                    assert!(
+                        state.history.iter().any(uses_local_mesh_modeling),
+                        "{label}"
+                    );
+                    state.requests.clear();
+                }
+                2 => {
+                    assert!(!uses_local_mesh_modeling(&state.content));
+                    assert!(!state.history.iter().any(uses_local_mesh_modeling));
+                    assert!(
+                        state.requests.values().any(uses_local_mesh_modeling),
+                        "{label}"
+                    );
+                }
+                _ => unreachable!(),
+            }
+            state.capabilities = capabilities_before("local_mesh_modeling_v1");
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("local_mesh_modeling_v1"),
+                "{label} stage {stage}"
+            );
+        }
+    }
+    assert!(!uses_local_mesh_modeling(&json!({"kind":"extrude_region"})));
 }

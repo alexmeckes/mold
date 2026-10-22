@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "parameters": {
+    "height": {
+      "value": 0.5,
+      "min": 0.125,
+      "max": 1.5
+    },
+    "scale": {
+      "value": 1,
+      "min": 0.5,
+      "max": 1
+    },
+    "cut_y": {
+      "value": 0.25,
+      "min": -0.25,
+      "max": 0.25
+    }
+  },
+  "steps": [
+    {
+      "name": "body",
+      "action": {
+        "kind": "box",
+        "size": [
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "name": "grid",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "normal",
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "min_dot": 0.999
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "subdivide_faces",
+          "segments": 2
+        }
+      }
+    },
+    {
+      "name": "clean",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "grid",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "dissolve_faces"
+        }
+      }
+    },
+    {
+      "name": "cut",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "clean",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "knife_path",
+          "points": [
+            [
+              -1,
+              {
+                "parameter": "cut_y"
+              },
+              1
+            ],
+            [
+              1,
+              {
+                "parameter": "cut_y"
+              },
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "panels",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "cut",
+            "role": "cut_faces"
+          },
+          "entity_kind": "face",
+          "min_count": 2,
+          "max_count": 2
+        },
+        "operation": {
+          "kind": "inset_faces_individual",
+          "distance": 0.125
+        }
+      }
+    },
+    {
+      "name": "raised",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "panels",
+            "role": "cap"
+          },
+          "entity_kind": "face",
+          "min_count": 2,
+          "max_count": 2
+        },
+        "operation": {
+          "kind": "extrude_faces_individual",
+          "distance": {
+            "parameter": "height"
+          },
+          "scale": {
+            "parameter": "scale"
+          }
+        }
+      }
+    }
+  ]
+}

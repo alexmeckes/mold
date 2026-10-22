@@ -396,9 +396,9 @@ Generate capability listings and transport schemas from this registry. Advertise
 | Family | Implemented bounded contract | Further work |
 | --- | --- | --- |
 | Primitives | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; explicit sampling | Broader constructor vocabulary |
-| Local topology | Polygon split, triangle flip/collapse, deletion, loop cut/slide/dissolve | General remeshing and arbitrary mixed-topology edits |
-| Extrude | Connected face region translation and isolated holed-profile extrusion | Individual-normal and curved-region behavior |
-| Inset | Single convex face or connected coplanar concave/holed region, offset below collapse | Topology-changing offsets |
+| Local topology | Polygon split, conforming triangle/quad face grids, boundary edge subdivision, bounded surface-space knife paths, shape/field-preserving dissolve, flip/collapse/delete and loop cut/slide | General remeshing and arbitrary mixed-topology edits |
+| Extrude | Connected regions, segmented boundary and scale/twist extrusion, individual planar-face normal extrusion with centroid scaling, holed profiles and bounded curved-region edits | Broader topology and collision resolution |
+| Inset | Individual simple planar faces and connected coplanar concave/holed regions, miter offsets below collapse | Topology-changing offsets |
 | Bridge | Two simple ordered boundary loops, equal counts, explicit pairing | Explicit resampling and broader correspondence |
 | Bevel | Orthogonal bevels, oblique connected chamfers; isolated circular profiles; complete orthogonal rounded networks | Partial/nonorthogonal rounded junctions, variable radii |
 | Profiles | Rounded/slot/polygon profiles, holes, convex offsets, hollow extrusion, revolve, open/closed sweep, loft | Topology-changing offsets, automatic correspondence |

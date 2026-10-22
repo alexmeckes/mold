@@ -27,6 +27,17 @@ welds accept a separately count-checked vertex target in programs; resolve that 
 again during regeneration. Vertex bevel `segments` refines a planar cut cap, not a
 rounded fillet. Split fractions follow each edge's stored endpoint order.
 
+For local topology work, use [selective face subdivision](face-subdivision.md) for
+conforming triangle/quad grids and [individual faces](individual-faces.md) for
+independent inset panels and signed normal extrusion with area-centroid scaling.
+[Dissolve](dissolve.md) removes redundant collinear vertices or merges compatible
+coplanar edge/face regions while preserving the documented corner fields.
+[Knife paths](knife-path.md) cut simple surface-space polylines with shared boundary
+samples; a noncoplanar transition requires an explicit path point on the shared
+edge. These are bounded atomic polygon operations, separate from triangle/candidate
+experiments. Consume count-checked named outputs; individual source-indexed roles
+are ordered by the current source FaceIds and are revision scoped.
+
 For integrated enclosure features, consult [closed path features](closed-path-features.md),
 [edge flanges](edge-flanges.md), and [feature patterns](feature-patterns.md). These
 edit the existing surface with shared topology and explicit bounds. They do not
