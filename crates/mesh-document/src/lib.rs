@@ -220,6 +220,10 @@ pub enum SelectionOperation {
     ShellFinish {
         params: mesh_model::shell_finish::ShellParams,
     },
+    SurfaceAttach {
+        target_selection: String,
+        params: mesh_model::surface_attach::SurfaceAttachParams,
+    },
     CurveRepeat {
         params: mesh_model::curve_repeat::CurveRepeatParams,
     },
@@ -533,10 +537,28 @@ fn pre_shell_capabilities() -> Vec<String> {
     c.push("surface_detailing_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_attachment_capabilities() -> Vec<String> {
     let mut c = pre_shell_capabilities();
     c.push("shell_finishing_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_attachment_capabilities();
+    c.push("surface_attachments_v1".into());
+    c
+}
+fn uses_attachments<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("surface_attach")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed attachment serializes"))
 }
 fn uses_shell_finishing<T: Serialize>(data: &T) -> bool {
     fn nonempty_holes(v: &serde_json::Value) -> bool {
@@ -1973,6 +1995,17 @@ impl Document {
                     "shell finishing data requires shell_finishing_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_attachment_capabilities();
+        }
+        if state.capabilities == pre_attachment_capabilities() {
+            if uses_attachments(&state.content)
+                || state.history.iter().any(uses_attachments)
+                || state.requests.values().any(uses_attachments)
+            {
+                return Err(DocumentError::Invalid(
+                    "surface attachment data requires surface_attachments_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2220,6 +2253,23 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
         },
         SelectionOperation::ShellFinish { params } => Operation::ShellFinish {
             faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::SurfaceAttach {
+            target_selection,
+            params,
+        } => Operation::SurfaceAttach {
+            faces: faces()?,
+            target_faces: resolve(c, target_selection)?
+                .entities
+                .iter()
+                .map(|r| match r {
+                    EntityRef::Face(f) => Ok(*f),
+                    _ => Err(DocumentError::Invalid(
+                        "surface attachment target requires face selection".into(),
+                    )),
+                })
+                .collect::<Result<Vec<_>>>()?,
             params: params.clone(),
         },
         SelectionOperation::CurveRepeat { params } => Operation::CurveRepeat {
@@ -3149,6 +3199,98 @@ mod persistence_tests {
             ));
         }
         assert!(!uses_articulated(&serde_json::json!({"kind":"grid"})));
+    }
+    #[test]
+    fn attachment_capability_covers_current_history_and_abandoned_receipts() {
+        use mesh_model::{conform, surface_attach::SurfaceAttachParams};
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply(
+            "box",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [0.2; 3],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        let faces = d.mesh().faces.keys().copied().collect::<Vec<_>>();
+        d.apply(
+            "target",
+            vec![Operation::LinearArray {
+                faces: faces.clone(),
+                offset: [0., 0., -3.],
+                count: 2,
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        let target_faces = d
+            .mesh()
+            .faces
+            .iter()
+            .filter(|(id, f)| {
+                !faces.contains(id)
+                    && f.vertices
+                        .iter()
+                        .all(|v| (d.mesh().vertices[v][2] + 2.9).abs() < 1e-5)
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        d.apply(
+            "attach",
+            vec![Operation::SurfaceAttach {
+                faces,
+                target_faces,
+                params: SurfaceAttachParams {
+                    samples: vec![[0., 0., -2.]],
+                    projection: conform::Projection::Nearest,
+                    max_distance: 2.,
+                    normal_offset: 0.01,
+                    anchor: [0., 0., -0.1],
+                    source_forward: [1., 0., 0.],
+                    source_up: [0., 0., 1.],
+                    target_forward: [1., 0., 0.],
+                    normal_policy: conform::NormalPolicy::HitTriangle,
+                    ambiguity: conform::AmbiguityPolicy::Canonical,
+                    keep_original: false,
+                },
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "branch",
+                    vec![Operation::SetMaterial {
+                        faces: d.mesh().faces.keys().copied().collect(),
+                        material: 2,
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_attachment_capabilities();
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("surface_attachments_v1")
+            );
+        }
+        let mut legacy = checkpoint();
+        legacy.capabilities = pre_attachment_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(legacy))
+                .unwrap()
+                .capabilities()
+                .contains(&"surface_attachments_v1".into())
+        );
     }
     #[test]
     fn shell_capability_checks_current_history_and_abandoned_receipts() {

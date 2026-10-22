@@ -164,3 +164,42 @@ impl CurveRepeat {
         })
     }
 }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SurfaceAttach {
+    pub samples: Vec<[Scalar; 3]>,
+    pub projection: super::program::ConformProjection,
+    pub max_distance: Scalar,
+    pub normal_offset: Scalar,
+    pub anchor: [Scalar; 3],
+    pub source_forward: [Scalar; 3],
+    pub source_up: [Scalar; 3],
+    pub target_forward: [Scalar; 3],
+    pub normal_policy: mesh_model::conform::NormalPolicy,
+    pub ambiguity: mesh_model::conform::AmbiguityPolicy,
+    pub keep_original: bool,
+}
+impl SurfaceAttach {
+    pub(crate) fn compile(
+        &self,
+        p: &Program,
+    ) -> Result<mesh_model::surface_attach::SurfaceAttachParams> {
+        Ok(mesh_model::surface_attach::SurfaceAttachParams {
+            samples: self
+                .samples
+                .iter()
+                .map(|v| values(v, p))
+                .collect::<Result<_>>()?,
+            projection: self.projection.compile(p)?,
+            max_distance: self.max_distance.evaluate(p)?,
+            normal_offset: self.normal_offset.evaluate(p)?,
+            anchor: values(&self.anchor, p)?,
+            source_forward: values(&self.source_forward, p)?,
+            source_up: values(&self.source_up, p)?,
+            target_forward: values(&self.target_forward, p)?,
+            normal_policy: self.normal_policy,
+            ambiguity: self.ambiguity,
+            keep_original: self.keep_original,
+        })
+    }
+}

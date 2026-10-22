@@ -2347,5 +2347,70 @@
       }
     },
     "example_context": "Illustrative IDs; requires complete source components small enough that copies are disjoint."
+  },
+  "surface_attach": {
+    "selection": "complete source components; separate named target face selection",
+    "constraints": [
+      "1..16 explicit sample origins, nearest or positive directional rays, max_distance in (0,1e6] document model units",
+      "Each sample must hit selected triangles; all misses reject atomically",
+      "source_up maps onto explicit hit_triangle or interpolated_smooth normal; source_forward and target_forward are projected to their normal planes; degenerate frames reject",
+      "normal_offset in document model units; positive follows oriented target normal; anchor is seated at actual hit plus offset",
+      "Disjoint copies preserve UV0/UV1/colors, material, shading, diagonals and creases; no weld or collision avoidance; existing intersection rejection includes contact when enabled",
+      "Regeneration reprojects sample origins onto current named target; no baked contacts"
+    ],
+    "face_roles": [
+      "faces",
+      "copies",
+      "instance_<i>"
+    ],
+    "example": {
+      "kind": "surface_attach",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "target_faces": [
+          2
+        ],
+        "params": {
+          "samples": [
+            [
+              0,
+              0,
+              2
+            ]
+          ],
+          "projection": {
+            "kind": "nearest"
+          },
+          "max_distance": 5,
+          "normal_offset": 0.01,
+          "anchor": [
+            0,
+            0,
+            0
+          ],
+          "source_forward": [
+            1,
+            0,
+            0
+          ],
+          "source_up": [
+            0,
+            0,
+            1
+          ],
+          "target_forward": [
+            1,
+            0,
+            0
+          ],
+          "normal_policy": "hit_triangle",
+          "ambiguity": "canonical",
+          "keep_original": false
+        }
+      }
+    },
+    "example_context": "Illustrative disjoint complete source and target IDs"
   }
 }
