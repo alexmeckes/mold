@@ -95,7 +95,7 @@ fn program_reprojects_named_target_and_roundtrips() {
     .unwrap();
     let mut value = serde_json::to_value(p).unwrap();
     value["steps"][0]["action"]["target"]["source"]["query"]["material"] = json!(7);
-    value["steps"].as_array_mut().unwrap().insert(0,json!({"name":"target_surface","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"material","material":0}},"entity_kind":"face","min_count":6,"max_count":6},"operation":{"kind":"set_material","material":3}}}));
+    value["steps"].as_array_mut().unwrap().insert(0,json!({"name":"target_surface","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"material","material":0}},"entity_kind":"face","min_count":6,"max_count":6},"operation":{"kind":"curve_repeat","params":{"path":[[0,0,-3],[0,0,-4]],"distribution":{"Count":{"count":1}},"start_margin":0,"end_margin":0,"anchor":[0,0,-3],"source_forward":[1,0,0],"source_up":[0,0,1],"orientation":"Fixed","keep_original":false}}}}));
     let p = serde_json::from_value(value).unwrap();
     d.apply_commands(
         "define",
