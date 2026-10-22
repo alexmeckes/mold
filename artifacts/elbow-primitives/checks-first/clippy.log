@@ -1,0 +1,57 @@
+    Checking mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+error: the loop variable `i` is only used to index `profiles`
+   --> crates/mesh-model/src/attached_loft.rs:228:18
+    |
+228 |         for i in 0..n {
+    |                  ^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_range_loop
+    = note: `-D clippy::needless-range-loop` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::needless_range_loop)]`
+help: consider using an iterator
+    |
+228 -         for i in 0..n {
+228 +         for <item> in profiles.iter().take(n) {
+    |
+
+error: you don't need to add `&` to all patterns
+   --> crates/mesh-model/src/variable_shell.rs:204:9
+    |
+204 | /         match entries.as_slice() {
+205 | |             &[(f, i, j)] => {
+206 | |                 let sf = &source.faces[&f];
+207 | |                 if next.insert(sf.vertices[i], sf.vertices[j]).is_some()
+...   |
+223 | |             _ => return Err(unsupported("variable shell source is nonmanifold")),
+224 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#match_ref_pats
+    = note: `-D clippy::match-ref-pats` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::match_ref_pats)]`
+help: instead of prefixing all patterns with `&`, you can dereference the expression
+    |
+204 ~         match *entries.as_slice() {
+205 ~             [(f, i, j)] => {
+206 |                 let sf = &source.faces[&f];
+...
+213 |             }
+214 ~             [(a, i, j), (b, k, l)] => {
+    |
+
+error: the loop variable `side` is only used to index `positions`
+   --> crates/mesh-model/src/variable_shell.rs:336:25
+    |
+336 |             for side in 0..2 {
+    |                         ^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_range_loop
+help: consider using an iterator
+    |
+336 -             for side in 0..2 {
+336 +             for <item> in positions.iter().take(2) {
+    |
+
+error: could not compile `mesh-model` (lib test) due to 3 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `mesh-model` (lib) due to 3 previous errors

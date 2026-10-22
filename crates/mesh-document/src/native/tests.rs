@@ -62,6 +62,7 @@ fn native_capability_order_is_stable() {
             "edge_frame_primitives_v1",
             "loop_connections_v1",
             "boundary_shape_primitives_v1",
+            "elbow_modeling_primitives_v1",
         ]
     );
 }
@@ -2660,4 +2661,100 @@ fn boundary_shape_capability_guards_current_history_and_abandoned_receipts() {
         }
     }
     assert!(!uses_boundary_shapes(&json!({"kind":"wireframe"})));
+}
+
+fn elbow_modeling_fixtures() -> [(&'static str, &'static str); 4] {
+    [
+        (
+            "attached_loft",
+            include_str!("../../../../docs/examples/attached-loft.jsonl"),
+        ),
+        (
+            "variable_shell",
+            include_str!("../../../../docs/examples/variable-shell.jsonl"),
+        ),
+        (
+            "angled_profile_bevel",
+            include_str!("../../../../docs/examples/angled-profile-bevel.jsonl"),
+        ),
+        (
+            "nonplanar_quad_fill",
+            include_str!("../../../../docs/examples/nonplanar-quad-fill.jsonl"),
+        ),
+    ]
+}
+
+#[test]
+fn elbow_modeling_capability_guards_current_history_and_abandoned_receipts() {
+    use serde_json::json;
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("elbow_modeling_primitives_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"elbow_modeling_primitives_v1".into())
+    );
+    for (name, session) in elbow_modeling_fixtures() {
+        let program = session
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find_map(|r| r["commands"][0].get("program").cloned())
+            .unwrap();
+        assert!(uses_elbow_modeling(&program));
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            name,
+            vec![Command::DefineProgram {
+                program: serde_json::from_value(program).unwrap(),
+            }],
+            &mut Reference,
+        )
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply_commands(
+                    "branch",
+                    vec![Command::SetSelection {
+                        name: "branch".into(),
+                        selection: Selection::faces(d.mesh().faces.keys().copied()),
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            match stage {
+                0 => {
+                    assert!(uses_elbow_modeling(&state.content));
+                    state.history.clear();
+                    state.requests.clear();
+                }
+                1 => {
+                    assert!(!uses_elbow_modeling(&state.content));
+                    assert!(state.history.iter().any(uses_elbow_modeling));
+                    state.requests.clear();
+                }
+                _ => {
+                    assert!(!uses_elbow_modeling(&state.content));
+                    assert!(!state.history.iter().any(uses_elbow_modeling));
+                    assert!(state.requests.values().any(uses_elbow_modeling));
+                }
+            }
+            state.capabilities = capabilities_before("elbow_modeling_primitives_v1");
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("elbow_modeling_primitives_v1"),
+                "{name} ledger{stage}"
+            );
+        }
+    }
+    assert!(!uses_elbow_modeling(&json!({"kind":"wireframe"})));
 }

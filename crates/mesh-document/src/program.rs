@@ -164,6 +164,23 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    AttachedLoft {
+        second: Target,
+        params: crate::program_attached_loft::Params,
+    },
+    NonplanarQuadFill {
+        params: Box<crate::program_attached_loft::PatchParams>,
+    },
+    VariableShell {
+        thickness: Scalar,
+        placement: mesh_model::variable_shell::ShellPlacement,
+        weights: Vec<crate::program_variable_shell::ProgramThicknessWeight>,
+    },
+    AngledProfileBevel {
+        reference_face: Target,
+        width: Scalar,
+        profile: Vec<[Scalar; 2]>,
+    },
     CustomProfileBevel {
         reference_face: Target,
         width: Scalar,
@@ -1005,7 +1022,8 @@ pub(crate) fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f3
 impl Edit {
     fn reference_face_target(&self) -> Option<&Target> {
         match self {
-            Self::CustomProfileBevel { reference_face, .. } => Some(reference_face),
+            Self::CustomProfileBevel { reference_face, .. }
+            | Self::AngledProfileBevel { reference_face, .. } => Some(reference_face),
             _ => None,
         }
     }
@@ -1017,7 +1035,7 @@ impl Edit {
     }
     fn bridge_target(&self) -> Option<&Target> {
         match self {
-            Self::CurvedBridge { second, .. } => Some(second),
+            Self::CurvedBridge { second, .. } | Self::AttachedLoft { second, .. } => Some(second),
             _ => None,
         }
     }
@@ -1054,6 +1072,40 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::AttachedLoft { params, .. } => SelectionOperation::AttachedLoft {
+                second: String::new(),
+                params: params.compile(p)?,
+            },
+            Self::NonplanarQuadFill { params } => SelectionOperation::NonplanarQuadFill {
+                params: params.compile(p)?,
+            },
+            Self::VariableShell {
+                thickness,
+                placement,
+                weights,
+            } => SelectionOperation::VariableShell {
+                thickness: thickness.evaluate(p)?,
+                placement: *placement,
+                weights: weights
+                    .iter()
+                    .map(|weight| {
+                        Ok(crate::program_variable_shell::SelectionThicknessWeight {
+                            selection: String::new(),
+                            weight: weight.weight.evaluate(p)?,
+                        })
+                    })
+                    .collect::<Result<_>>()?,
+            },
+            Self::AngledProfileBevel { width, profile, .. } => {
+                SelectionOperation::AngledProfileBevel {
+                    reference_face: String::new(),
+                    width: width.evaluate(p)?,
+                    profile: profile
+                        .iter()
+                        .map(|point| values(point, p))
+                        .collect::<Result<_>>()?,
+                }
+            }
             Self::CustomProfileBevel { width, profile, .. } => {
                 SelectionOperation::CustomProfileBevel {
                     reference_face: String::new(),
@@ -1729,6 +1781,29 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        if let Edit::VariableShell { weights, .. } = operation {
+                            if weights.len() > 256 {
+                                return Err(failure(
+                                    None,
+                                    "variable shell accepts at most 256 weight groups",
+                                ));
+                            }
+                            for weight in weights {
+                                if weight.target.entity_kind != EntityKind::Vertex
+                                    || weight.target.min_count < 1
+                                    || weight.target.max_count > 16384
+                                {
+                                    return Err(failure(
+                                        None,
+                                        "shell weights require count-checked vertex targets with 1..16384 vertices",
+                                    ));
+                                }
+                                weight
+                                    .target
+                                    .validate(&names.difference(&body_names).cloned().collect())?;
+                                dependencies.push(&weight.target);
+                            }
+                        }
                         if let Some(reference_face) = operation.reference_face_target() {
                             if reference_face.entity_kind != EntityKind::Face
                                 || reference_face.min_count != 1
@@ -1736,7 +1811,7 @@ impl Program {
                             {
                                 return Err(failure(
                                     None,
-                                    "custom bevel reference requires exactly one count-checked face",
+                                    "profile bevel reference requires exactly one count-checked face",
                                 ));
                             }
                             reference_face
@@ -1763,7 +1838,7 @@ impl Program {
                             {
                                 return Err(failure(
                                     None,
-                                    "curved bridge second loop requires a count-checked edge target with 3..64 edges",
+                                    "bridge/loft second loop requires a count-checked edge target with 3..64 edges",
                                 ));
                             }
                             second.validate(&names.difference(&body_names).cloned().collect())?;
@@ -2341,13 +2416,31 @@ impl Step {
                 let name = format!("target:{}", self.name);
                 c.selections.insert(name.clone(), selection);
                 let mut compiled = operation.compile(p)?;
+                if let (
+                    Edit::VariableShell { weights, .. },
+                    SelectionOperation::VariableShell {
+                        weights: resolved, ..
+                    },
+                ) = (operation, &mut compiled)
+                {
+                    for (index, (weight, result)) in weights.iter().zip(resolved).enumerate() {
+                        let selected = weight
+                            .target
+                            .resolve(c, &self.name)
+                            .map_err(|e| attach_step(&self.name, e))?;
+                        let selection_name = format!("shell_weight:{}:{index}", self.name);
+                        c.selections.insert(selection_name.clone(), selected);
+                        result.selection = selection_name;
+                    }
+                }
                 if let Some(reference_face) = operation.reference_face_target() {
                     let selected = reference_face
                         .resolve(c, &self.name)
                         .map_err(|e| attach_step(&self.name, e))?;
                     let reference_name = format!("bevel_reference:{}", self.name);
                     c.selections.insert(reference_name.clone(), selected);
-                    if let SelectionOperation::CustomProfileBevel { reference_face, .. } =
+                    if let SelectionOperation::CustomProfileBevel { reference_face, .. }
+                    | SelectionOperation::AngledProfileBevel { reference_face, .. } =
                         &mut compiled
                     {
                         *reference_face = reference_name;
@@ -2369,7 +2462,9 @@ impl Step {
                         .map_err(|e| attach_step(&self.name, e))?;
                     let second_name = format!("bridge_second:{}", self.name);
                     c.selections.insert(second_name.clone(), selected);
-                    if let SelectionOperation::CurvedBridge { second, .. } = &mut compiled {
+                    if let SelectionOperation::CurvedBridge { second, .. }
+                    | SelectionOperation::AttachedLoft { second, .. } = &mut compiled
+                    {
                         *second = second_name;
                     }
                 }

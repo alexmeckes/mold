@@ -1,0 +1,8 @@
+{"command":"describe_operation","operation":"variable_shell"}
+{"command":"apply","request_id":"variable-shell","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"thickness":{"value":0.1,"min":0.05,"max":0.3},"reinforcement":{"value":2,"min":1,"max":3}},"steps":[{"name":"sheet","action":{"kind":"plane","size":[4,2]}},{"name":"armor","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"variable_shell","thickness":{"parameter":"thickness"},"placement":"inward","weights":[{"target":{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[2,-1,0],"max":[2,1,0]}},"entity_kind":"vertex","min_count":2,"max_count":2},"weight":{"parameter":"reinforcement"}}]}}}]}}]}
+{"command":"resolve","name":"armor.front"}
+{"command":"resolve","name":"armor.back"}
+{"command":"resolve","name":"armor.rim"}
+{"command":"apply","request_id":"regenerate-variable-shell","expected_revision":1,"commands":[{"command":"set_parameters","values":{"thickness":0.15,"reinforcement":2.5}}]}
+{"command":"resolve","name":"armor.vertices.back"}
+{"command":"inspect"}

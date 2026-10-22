@@ -16,12 +16,14 @@ pub mod mesh_edit;
 mod native;
 pub mod program;
 pub mod program_attached_curve;
+pub mod program_attached_loft;
 pub mod program_boundary;
 pub mod program_detail;
 pub mod program_features;
 pub mod program_game;
 pub mod program_mesh_edit;
 pub mod program_pockets;
+pub mod program_variable_shell;
 pub mod schema;
 use native::capabilities;
 const SCHEMA: u32 = 1;
@@ -170,6 +172,23 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    AttachedLoft {
+        second: String,
+        params: mesh_model::AttachedLoftParameters,
+    },
+    NonplanarQuadFill {
+        params: mesh_model::NonplanarQuadFillParameters,
+    },
+    VariableShell {
+        thickness: f32,
+        placement: mesh_model::variable_shell::ShellPlacement,
+        weights: Vec<program_variable_shell::SelectionThicknessWeight>,
+    },
+    AngledProfileBevel {
+        reference_face: String,
+        width: f32,
+        profile: Vec<[f32; 2]>,
+    },
     CustomProfileBevel {
         reference_face: String,
         width: f32,
@@ -1574,6 +1593,37 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::AttachedLoft { second, params } => Operation::AttachedLoft {
+            first: edges()?,
+            second: mesh_edit::selected_edges(c, second)?,
+            params: params.clone(),
+        },
+        SelectionOperation::NonplanarQuadFill { params } => Operation::NonplanarQuadFill {
+            edges: edges()?,
+            params: params.clone(),
+        },
+        SelectionOperation::VariableShell {
+            thickness,
+            placement,
+            weights,
+        } => Operation::VariableShell {
+            faces: faces()?,
+            params: mesh_model::variable_shell::VariableShellParams {
+                thickness: *thickness,
+                placement: *placement,
+                weights: program_variable_shell::resolve_weights(c, weights)?,
+            },
+        },
+        SelectionOperation::AngledProfileBevel {
+            reference_face,
+            width,
+            profile,
+        } => Operation::AngledProfileBevel {
+            edges: edges()?,
+            reference_face: mesh_edit::single_face(c, reference_face)?,
+            width: *width,
+            profile: profile.clone(),
+        },
         SelectionOperation::CustomProfileBevel {
             reference_face,
             width,

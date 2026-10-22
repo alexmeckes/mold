@@ -307,3 +307,7 @@ native Blender equivalence.
 Their focused geometry, attribute, transaction and execution checks are separate
 from the retained Blender fixtures and do not extend the native-match counts or
 establish parity with Blender's curve extrusion, bevel or grid-fill tools.
+
+`attached_loft`, `nonplanar_quad_fill`, `variable_shell` and `angled_profile_bevel`
+also remain outside the retained native Blender comparison. Their analytic tests
+and CPU/Metal acceptance do not extend the native-match counts.

@@ -1,6 +1,12 @@
 #![forbid(unsafe_code)]
 //! Logical polygon modeling and bounded GPU construction recipes.
+pub mod angled_profile_bevel;
 mod append_profile;
+pub mod attached_loft;
+pub mod nonplanar_quad_fill;
+pub mod variable_shell;
+pub use attached_loft::{Parameters as AttachedLoftParameters, Section as AttachedLoftSection};
+pub use nonplanar_quad_fill::Parameters as NonplanarQuadFillParameters;
 pub mod articulated;
 pub mod assembly;
 pub mod attached_curve_extrude;
@@ -327,6 +333,25 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    AttachedLoft {
+        first: Vec<EdgeId>,
+        second: Vec<EdgeId>,
+        params: AttachedLoftParameters,
+    },
+    NonplanarQuadFill {
+        edges: Vec<EdgeId>,
+        params: NonplanarQuadFillParameters,
+    },
+    VariableShell {
+        faces: Vec<FaceId>,
+        params: variable_shell::VariableShellParams,
+    },
+    AngledProfileBevel {
+        edges: Vec<EdgeId>,
+        reference_face: FaceId,
+        width: f32,
+        profile: Vec<[f32; 2]>,
+    },
     CustomProfileBevel {
         edges: Vec<EdgeId>,
         reference_face: FaceId,
@@ -1410,6 +1435,23 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::AttachedLoft {
+            first,
+            second,
+            params,
+        } => return attached_loft::build(source, first, second, params),
+        Operation::NonplanarQuadFill { edges, params } => {
+            return nonplanar_quad_fill::build(source, edges, params);
+        }
+        Operation::VariableShell { faces, params } => {
+            return variable_shell::plan(source, faces, params);
+        }
+        Operation::AngledProfileBevel {
+            edges,
+            reference_face,
+            width,
+            profile,
+        } => return angled_profile_bevel::build(source, edges, *reference_face, *width, profile),
         Operation::CustomProfileBevel {
             edges,
             reference_face,
@@ -1769,6 +1811,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::AttachedLoft { .. }
+        | Operation::NonplanarQuadFill { .. }
+        | Operation::VariableShell { .. }
+        | Operation::AngledProfileBevel { .. }
         | Operation::CustomProfileBevel { .. }
         | Operation::GuidedQuadFill { .. }
         | Operation::ExtrudeAlongCurve { .. }

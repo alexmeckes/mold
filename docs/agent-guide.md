@@ -45,6 +45,18 @@ for correspondence. [Surface wireframes](surface-wireframe.md) support developab
 faceted cages with bounded junction angles, not arbitrary doubly curved meshes.
 All secondary targets resolve again during parameter regeneration.
 
+Use [attached multi-section lofts](attached-loft.md) to connect existing endpoint
+loops through authored world-space guide rings. Resolve the separate `second` edge
+target on each regeneration. [Nonplanar quad patches](nonplanar-quad-fill.md) retain
+spatial boundaries and require an explicit positive projection normal.
+[Variable shells](variable-shell.md) consume complete open components, triangulate
+skins and support polygon holes. Thickness groups use count-checked vertex targets
+in programs and named vertex selections in selection edits; overlaps reject.
+[Angled profile bevels](angled-profile-bevel.md) use a separate exactly-one-face
+reference target and measure width as signed plane offset, with bounded convex
+trivalent neighborhoods. All four expose typed operations, selection edits, scalar
+programs and JSONL discovery.
+
 Use [attached curve extrusion](attached-curve-extrude.md) to extend an existing
 closed planar boundary through sampled cubic spans with scale/twist controls.
 Use [open-chain offsets](open-edge-offset.md) for physical parallel strips with

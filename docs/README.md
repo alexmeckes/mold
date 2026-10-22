@@ -16,6 +16,12 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Editable robot elbow housing](elbow-housing.md): all four spatial modeling tools, weighted shell, regeneration and native continuation.
+- [Attached multi-section lofts](attached-loft.md): reuse two endpoint loops through authored intermediate cross-sections.
+- [Nonplanar quad patches](nonplanar-quad-fill.md): spatial boundary grids with explicit projection, side controls and center bulge.
+- [Variable shells](variable-shell.md): vertex thickness weights, three placement modes and logical polygon holes.
+- [Angled profile bevels](angled-profile-bevel.md): stepped profiles measured from unequal adjoining face planes.
+
 - [Attached curve extrusion](attached-curve-extrude.md): existing planar boundaries transported through explicit cubic spans with scale/twist controls.
 - [Open-chain boundary offsets](open-edge-offset.md): attached physical-distance mitered strips with explicit butt or tangent-extension endpoints.
 - [Custom profile bevels](custom-profile-bevel.md): authored monotone stepped bands on convex planar reference-face rims.

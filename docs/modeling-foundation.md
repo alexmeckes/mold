@@ -221,3 +221,9 @@ actual backend rather than presenting reference execution as GPU execution.
 
 Generated input schemas and operation contracts are available through `schema`; see
 [mechanical modeling and API discovery](mechanical-modeling.md#discovering-the-api).
+
+The `elbow_modeling_primitives_v1` native capability covers `attached_loft`,
+`nonplanar_quad_fill`, `variable_shell` and `angled_profile_bevel`. It is appended
+to the historical capability list. Its guard checks programs, history and retained
+request receipts, including operations hidden by undo followed by a new branch.
+Compatible older prefixes upgrade only when they contain no use of these operations.

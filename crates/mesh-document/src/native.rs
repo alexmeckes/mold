@@ -381,6 +381,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "elbow_modeling_primitives_v1",
+        diagnostic: "attached lofts, nonplanar patches, variable shells and angled profiles require elbow_modeling_primitives_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_elbow_modeling,
+                uses_elbow_modeling,
+                uses_elbow_modeling,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1392,4 +1404,25 @@ fn uses_boundary_shapes<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed boundary-shape data serializes"))
+}
+
+fn uses_elbow_modeling<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "attached_loft"
+                            | "nonplanar_quad_fill"
+                            | "variable_shell"
+                            | "angled_profile_bevel"
+                    )
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed modeling data serializes"))
 }

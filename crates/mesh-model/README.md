@@ -145,3 +145,10 @@ The contracts bound planar roots, convex perpendicular bevel neighborhoods and
 four-sided grids; they do not provide arbitrary remeshing or general bevel junctions.
 Original f64 targets and operands are audited against final local feature dimensions.
 Topology/attribute planning remains CPU work with configured recipe execution.
+
+[Attached lofts](../../docs/attached-loft.md), [spatial quad patches](../../docs/nonplanar-quad-fill.md),
+[variable shells](../../docs/variable-shell.md) and [angled profile bevels](../../docs/angled-profile-bevel.md)
+add authored intermediate shape, nonplanar boundaries, vertex-weighted thickness
+with holes and nonorthogonal convex rim profiles. Each module bounds work before
+validation and audits original f64 targets against final represented features.
+Variable shells explicitly publish triangle skins; lofts and patches publish quads.

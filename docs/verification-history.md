@@ -9,6 +9,18 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [spatial surface primitives milestone](../artifacts/elbow-primitives/verification.md)
+passed **1,018 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus formatting, strict Clippy, 24 Python checks and reference/actual-Metal smoke. It adds attached multi-section lofts, nonplanar Coons patches, variable shells with
+logical holes, and angled custom-profile bevels through all public API layers.
+Its elbow housing has 304 triangles, one closed connected shell and editable
+thickness reinforcement. All 18 full CPU/Metal snapshots and both GLBs match
+exactly; GLB validation reports zero errors or warnings. Independent geometry,
+attribute, regeneration, recovery and native continuation checks pass. Twenty
+schemas, 110 operation contracts and 237 example requests are validated. Shell
+skins explicitly triangulate; sampled geometry and convex/trivalent bevel bounds
+remain. Optimization stays paused; the native Blender comparison counts do not change.
+
 The [boundary shape primitives milestone](../artifacts/forearm-primitives/verification.md)
 passed **981 workspace tests, zero failures and one existing ignored manual diagnostic**,
 plus formatting, strict Clippy, 24 Python checks and reference/actual-Metal smoke. It adds attached curve extrusion, open-chain physical offsets, authored custom-profile

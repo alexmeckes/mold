@@ -1,0 +1,1047 @@
+{
+  "version": 1,
+  "parameters": {
+    "bevel_width": {
+      "value": 0.4,
+      "min": 0.35,
+      "max": 0.45
+    },
+    "cover_bulge": {
+      "value": 0.15,
+      "min": 0.08,
+      "max": 0.22
+    },
+    "loft_width": {
+      "value": 1.4,
+      "min": 1.3,
+      "max": 1.6
+    },
+    "wall_thickness": {
+      "value": 0.12,
+      "min": 0.1,
+      "max": 0.14
+    }
+  },
+  "steps": [
+    {
+      "name": "housing",
+      "action": {
+        "kind": "box",
+        "size": [
+          4,
+          3,
+          2
+        ]
+      }
+    },
+    {
+      "name": "housing_uv1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "housing",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 6,
+          "max_count": 6
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "project_uv",
+            "channel": 1,
+            "projection": {
+              "kind": "planar",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "u": [
+                0.25,
+                0,
+                0
+              ],
+              "v": [
+                0,
+                0,
+                0.25
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "housing_colors",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "housing",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 6,
+          "max_count": 6
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.15,
+              0.22,
+              0.28,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "shear",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -2,
+                -1.5,
+                -1
+              ],
+              "max": [
+                2,
+                1.5,
+                1
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 8,
+          "max_count": 8
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0.2
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "stepped_rim",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -2,
+                -1.5,
+                1
+              ],
+              "max": [
+                2.3,
+                1.5,
+                1
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "angled_profile_bevel",
+          "reference_face": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "face_bounds",
+                "min": [
+                  -2,
+                  -1.5,
+                  1
+                ],
+                "max": [
+                  2.3,
+                  1.5,
+                  1
+                ],
+                "mode": "contained"
+              }
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "width": {
+            "parameter": "bevel_width",
+            "scale": 1,
+            "offset": 0
+          },
+          "profile": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              0.5
+            ],
+            [
+              0.5,
+              0.5
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "open_roof",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -2,
+                -1.5,
+                1
+              ],
+              "max": [
+                2.3,
+                1.5,
+                1
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "delete_faces"
+        }
+      }
+    },
+    {
+      "name": "roof_samples",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -2,
+                -1.5,
+                1
+              ],
+              "max": [
+                2.3,
+                1.5,
+                1
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "split_edges",
+          "fractions": [
+            0.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "faceted_housing",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -3,
+                -2,
+                -1
+              ],
+              "max": [
+                3,
+                2,
+                1
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 17,
+          "max_count": 32
+        },
+        "operation": {
+          "kind": "triangulate_faces"
+        }
+      }
+    },
+    {
+      "name": "roof_corner",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                1,
+                0.6,
+                1
+              ],
+              "max": [
+                2.2,
+                1.5,
+                1
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            0.12
+          ]
+        }
+      }
+    },
+    {
+      "name": "nonplanar_cover",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -2,
+                -1.5,
+                1
+              ],
+              "max": [
+                2.3,
+                1.5,
+                1.13
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 8,
+          "max_count": 8
+        },
+        "operation": {
+          "kind": "nonplanar_quad_fill",
+          "params": {
+            "corners": [
+              [
+                {
+                  "parameter": "bevel_width",
+                  "scale": 1.019803902718557,
+                  "offset": -1.8
+                },
+                {
+                  "parameter": "bevel_width",
+                  "scale": 1,
+                  "offset": -1.5
+                },
+                1
+              ],
+              [
+                {
+                  "parameter": "bevel_width",
+                  "scale": -1.019803902718557,
+                  "offset": 2.2
+                },
+                {
+                  "parameter": "bevel_width",
+                  "scale": 1,
+                  "offset": -1.5
+                },
+                1
+              ],
+              [
+                {
+                  "parameter": "bevel_width",
+                  "scale": -1.019803902718557,
+                  "offset": 2.2
+                },
+                {
+                  "parameter": "bevel_width",
+                  "scale": -1,
+                  "offset": 1.5
+                },
+                1.12
+              ],
+              [
+                {
+                  "parameter": "bevel_width",
+                  "scale": 1.019803902718557,
+                  "offset": -1.8
+                },
+                {
+                  "parameter": "bevel_width",
+                  "scale": -1,
+                  "offset": 1.5
+                },
+                1
+              ]
+            ],
+            "anchor_tolerance": 0.005,
+            "projection_normal": [
+              0,
+              0,
+              1
+            ],
+            "bulge": [
+              0,
+              0,
+              {
+                "parameter": "cover_bulge",
+                "scale": 1,
+                "offset": 0
+              }
+            ],
+            "tangents": [
+              [
+                0,
+                0,
+                0.1
+              ],
+              [
+                0,
+                0,
+                0.05
+              ],
+              [
+                0,
+                0,
+                0.05
+              ],
+              [
+                0,
+                0,
+                0.1
+              ]
+            ],
+            "material": 6
+          }
+        }
+      }
+    },
+    {
+      "name": "open_wrist_side",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -2.3,
+                -1.5,
+                -1
+              ],
+              "max": [
+                2,
+                1.5,
+                -1
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 2,
+          "max_count": 2
+        },
+        "operation": {
+          "kind": "delete_faces"
+        }
+      }
+    },
+    {
+      "name": "wrist_samples",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -2.3,
+                -1.5,
+                -1
+              ],
+              "max": [
+                2,
+                1.5,
+                -1
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "split_edges",
+          "fractions": [
+            0.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "wrist_end",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "grid",
+          "size": [
+            2,
+            2
+          ],
+          "divisions": [
+            1,
+            1
+          ]
+        },
+        "origin": [
+          0.7,
+          0,
+          -3
+        ],
+        "material": 5
+      }
+    },
+    {
+      "name": "wrist_end_uv1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "wrist_end",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "project_uv",
+            "channel": 1,
+            "projection": {
+              "kind": "planar",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "u": [
+                0.25,
+                0,
+                0
+              ],
+              "v": [
+                0,
+                0,
+                0.25
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "wrist_end_colors",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "wrist_end",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.15,
+              0.22,
+              0.28,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "orient_wrist",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -0.31,
+                -1,
+                -3
+              ],
+              "max": [
+                1.71,
+                1,
+                -3
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            -6
+          ]
+        }
+      }
+    },
+    {
+      "name": "wrist_end_samples",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -0.31,
+                -1,
+                -3
+              ],
+              "max": [
+                1.71,
+                1,
+                -3
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "split_edges",
+          "fractions": [
+            0.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "attached_transition",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -2.3,
+                -1.5,
+                -1
+              ],
+              "max": [
+                2,
+                1.5,
+                -1
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 8,
+          "max_count": 8
+        },
+        "operation": {
+          "kind": "attached_loft",
+          "second": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "edge_bounds",
+                "min": [
+                  -0.31,
+                  -1,
+                  -3
+                ],
+                "max": [
+                  1.71,
+                  1,
+                  -3
+                ],
+                "mode": "contained"
+              }
+            },
+            "entity_kind": "edge",
+            "min_count": 8,
+            "max_count": 8
+          },
+          "params": {
+            "first_anchor": [
+              -2.2,
+              -1.5,
+              -1
+            ],
+            "second_anchor": [
+              -0.3,
+              -1,
+              -3
+            ],
+            "anchor_tolerance": 0.005,
+            "sections": [
+              {
+                "points": [
+                  [
+                    -1.7,
+                    -1.4,
+                    -1.5
+                  ],
+                  [
+                    0,
+                    -1.4,
+                    -1.5
+                  ],
+                  [
+                    {
+                      "parameter": "loft_width",
+                      "scale": 1,
+                      "offset": 0
+                    },
+                    -1.4,
+                    -1.5
+                  ],
+                  [
+                    {
+                      "parameter": "loft_width",
+                      "scale": 1,
+                      "offset": 0
+                    },
+                    0,
+                    -1.5
+                  ],
+                  [
+                    {
+                      "parameter": "loft_width",
+                      "scale": 1,
+                      "offset": 0
+                    },
+                    1.4,
+                    -1.5
+                  ],
+                  [
+                    0,
+                    1.4,
+                    -1.5
+                  ],
+                  [
+                    -1.7,
+                    1.4,
+                    -1.5
+                  ],
+                  [
+                    -1.7,
+                    0,
+                    -1.5
+                  ]
+                ]
+              },
+              {
+                "points": [
+                  [
+                    -1.2,
+                    -1.1,
+                    -2.3
+                  ],
+                  [
+                    0,
+                    -1.1,
+                    -2.3
+                  ],
+                  [
+                    {
+                      "parameter": "loft_width",
+                      "scale": 1,
+                      "offset": 0
+                    },
+                    -1.1,
+                    -2.3
+                  ],
+                  [
+                    {
+                      "parameter": "loft_width",
+                      "scale": 1,
+                      "offset": 0
+                    },
+                    0,
+                    -2.3
+                  ],
+                  [
+                    {
+                      "parameter": "loft_width",
+                      "scale": 1,
+                      "offset": 0
+                    },
+                    1.1,
+                    -2.3
+                  ],
+                  [
+                    0,
+                    1.1,
+                    -2.3
+                  ],
+                  [
+                    -1.2,
+                    1.1,
+                    -2.3
+                  ],
+                  [
+                    -1.2,
+                    0,
+                    -2.3
+                  ]
+                ]
+              }
+            ],
+            "segments_per_span": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "open_wrist",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "wrist_end",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "delete_faces"
+        }
+      }
+    },
+    {
+      "name": "shell_triangles",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -3,
+                -3,
+                -3.1
+              ],
+              "max": [
+                4,
+                3,
+                2
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 60,
+          "max_count": 200
+        },
+        "operation": {
+          "kind": "triangulate_faces"
+        }
+      }
+    },
+    {
+      "name": "wall",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -3,
+                -3,
+                -3.1
+              ],
+              "max": [
+                4,
+                3,
+                2
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 100,
+          "max_count": 200
+        },
+        "operation": {
+          "kind": "variable_shell",
+          "thickness": {
+            "parameter": "wall_thickness",
+            "scale": 1,
+            "offset": 0
+          },
+          "placement": "centered",
+          "weights": [
+            {
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "nonplanar_cover",
+                  "role": "vertices.interior"
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "weight": 1.2
+            },
+            {
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "attached_transition",
+                  "role": "vertices.second"
+                },
+                "entity_kind": "vertex",
+                "min_count": 8,
+                "max_count": 8
+              },
+              "weight": 1.5
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

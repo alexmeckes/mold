@@ -108,3 +108,10 @@ exactly-one-face `reference_face` target along with the edge target on every
 regeneration. Boundary/frontier roles provide revision-scoped continuation.
 Capability guards inspect current programs, history and retained request receipts,
 including use hidden by undo and a new branch.
+
+The `elbow_modeling_primitives_v1` capability guards attached lofts, nonplanar quad
+fills, variable shells and angled profile bevels across current content, history
+and retained receipts. Loft `second` loops and bevel `reference_face` selections
+resolve again on replay. Shell weights use explicit named vertex groups or
+count-checked program targets, reject overlaps and resolve again on regeneration.
+See the [agent guide](../../docs/agent-guide.md) for all four API contracts.
