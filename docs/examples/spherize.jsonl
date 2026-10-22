@@ -1,0 +1,5 @@
+{"command":"describe_operation","operation":"spherize"}
+{"command":"apply","request_id":"spherize","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"amount":{"value":2,"min":0.1,"max":4}},"steps":[{"name":"base","action":{"kind":"plane","size":[2,2]}},{"name":"shape","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[-1,-1,0],"max":[1,1,0]}},"entity_kind":"vertex","min_count":4,"max_count":4},"operation":{"kind":"spherize","center":[0,0,0],"radii":[{"parameter":"amount"},2,2],"strength":1}}}]}}]}
+{"command":"resolve","name":"shape.vertices.moved"}
+{"command":"apply","request_id":"regenerate-spherize","expected_revision":1,"commands":[{"command":"set_parameters","values":{"amount":2.5}}]}
+{"command":"inspect"}

@@ -59,6 +59,7 @@ fn native_capability_order_is_stable() {
             "local_mesh_modeling_v1",
             "topology_editing_v1",
             "mesh_shaping_v1",
+            "edge_frame_primitives_v1",
         ]
     );
 }
@@ -2333,4 +2334,136 @@ fn mesh_shaping_capability_guards_current_history_and_abandoned_receipts() {
         }
     }
     assert!(!uses_mesh_shaping(&json!({"kind":"edge_slide"})));
+}
+
+#[test]
+fn edge_frame_capability_guards_current_history_and_abandoned_receipts() {
+    use serde_json::json;
+    let plane = mesh_model::evaluate_reference(
+        &mesh_model::plan(
+            &PolyMesh::default(),
+            &Operation::Primitive(mesh_model::Primitive::Plane { size: [2.; 2] }),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let target = |kind, query, n| json!({"source":{"kind":"query","query":query},"entity_kind":kind,"min_count":n,"max_count":n});
+    let vertices = target(
+        "vertex",
+        json!({"kind":"vertex_bounds","min":[-1,-1,0],"max":[1,1,0]}),
+        4,
+    );
+    let edges = target(
+        "edge",
+        json!({"kind":"edge_bounds","min":[-1,-1,0],"max":[1,1,0],"mode":"contained"}),
+        4,
+    );
+    let cube = mesh_model::evaluate_reference(
+        &mesh_model::plan(
+            &PolyMesh::default(),
+            &Operation::Primitive(mesh_model::Primitive::Box { size: [2.; 3] }),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let corner = target(
+        "vertex",
+        json!({"kind":"vertex_bounds","min":[-1,-1,-1],"max":[-1,-1,-1]}),
+        1,
+    );
+    let faces = target(
+        "face",
+        json!({"kind":"normal","direction":[0,0,1],"min_dot":0.999}),
+        1,
+    );
+    let cases = vec![
+        (
+            plane.clone(),
+            edges,
+            json!({"kind":"offset_edge_loop","distance":0.25,"miter_limit":4}),
+        ),
+        (
+            plane.clone(),
+            faces,
+            json!({"kind":"wireframe","width":0.2,"thickness":0.1}),
+        ),
+        (
+            cube,
+            corner,
+            json!({"kind":"rounded_bevel_vertices","width":0.3,"segments":4}),
+        ),
+        (
+            plane,
+            vertices,
+            json!({"kind":"spherize","center":[0,0,0],"radii":[2,2,2],"strength":1}),
+        ),
+    ];
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("edge_frame_primitives_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"edge_frame_primitives_v1".into())
+    );
+    for (base, target, operation) in cases {
+        let name = operation["kind"].as_str().unwrap().to_owned();
+        assert!(uses_edge_frame_primitives(&operation), "{name}");
+        let program = json!({"version":1,"parameters":{},"steps":[{"name":"edit","action":{"kind":"edit","target":target,"operation":operation}}]});
+        let mut d = Document::new(base).unwrap();
+        d.apply_commands(
+            "edit",
+            vec![Command::DefineProgram {
+                program: serde_json::from_value(program).unwrap(),
+            }],
+            &mut Reference,
+        )
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply_commands(
+                    "branch",
+                    vec![Command::SetSelection {
+                        name: "branch".into(),
+                        selection: Selection::faces(d.mesh().faces.keys().copied()),
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            match stage {
+                0 => {
+                    assert!(uses_edge_frame_primitives(&state.content));
+                    state.history.clear();
+                    state.requests.clear();
+                }
+                1 => {
+                    assert!(!uses_edge_frame_primitives(&state.content));
+                    assert!(state.history.iter().any(uses_edge_frame_primitives));
+                    state.requests.clear();
+                }
+                2 => {
+                    assert!(!uses_edge_frame_primitives(&state.content));
+                    assert!(!state.history.iter().any(uses_edge_frame_primitives));
+                    assert!(state.requests.values().any(uses_edge_frame_primitives));
+                }
+                _ => unreachable!(),
+            }
+            state.capabilities = capabilities_before("edge_frame_primitives_v1");
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("edge_frame_primitives_v1"),
+                "{name} ledger {stage}"
+            );
+        }
+    }
+    assert!(!uses_edge_frame_primitives(&json!({"kind":"edge_slide"})));
 }

@@ -16,6 +16,11 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Boundary edge offsets](edge-offset.md): physical-distance mitered strips attached to existing planar loops.
+- [Wireframes](wireframe.md): connected planar bars and apertures with independently controlled width and thickness.
+- [Rounded vertex bevels](rounded-vertex-bevel.md): sampled quadratic patches at isolated convex trihedral corners.
+- [Spherize](spherize.md): explicit sphere/ellipsoid projection with blend strength and retained topology.
+
 - [Shrink/fatten](shrink-fatten.md): signed vertex offsets with explicit source-normal weighting and retained topology.
 - [Loop shaping](loop-shaping.md): circle/ellipse projection and pinned arc-length spacing of existing loops and chains.
 - [Spin/screw extrusion](spin-extrude.md): attached segmented boundary rotation with optional axial travel and named frontier edges.
@@ -123,3 +128,6 @@ Raw trials live in [`benchmarks/`](../benchmarks/). Workflow fixtures, native fi
 exports, logs and verification reports live in [`artifacts/`](../artifacts/).
 Absolute paths in historical recordings identify the original machine; live tests
 and drivers resolve their checkout or temporary output directories at runtime.
+
+The [editable vent housing](../artifacts/edge-frame-primitives/README.md) combines
+edge offsets, rounded corners, a connected wireframe grille and ellipsoid shaping.

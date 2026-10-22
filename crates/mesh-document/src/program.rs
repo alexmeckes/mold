@@ -164,6 +164,24 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    OffsetEdgeLoop {
+        distance: Scalar,
+        miter_limit: Scalar,
+    },
+    Wireframe {
+        width: Scalar,
+        thickness: Scalar,
+    },
+    RoundedBevelVertices {
+        width: Scalar,
+        segments: u32,
+    },
+    Spherize {
+        center: [Scalar; 3],
+        radii: [Scalar; 3],
+        strength: Scalar,
+    },
+
     ShrinkFatten {
         distance: Scalar,
         normal_mode: mesh_model::shrink_fatten::NormalMode,
@@ -972,6 +990,32 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::OffsetEdgeLoop {
+                distance,
+                miter_limit,
+            } => SelectionOperation::OffsetEdgeLoop {
+                distance: distance.evaluate(p)?,
+                miter_limit: miter_limit.evaluate(p)?,
+            },
+            Self::Wireframe { width, thickness } => SelectionOperation::Wireframe {
+                width: width.evaluate(p)?,
+                thickness: thickness.evaluate(p)?,
+            },
+            Self::RoundedBevelVertices { width, segments } => {
+                SelectionOperation::RoundedBevelVertices {
+                    width: width.evaluate(p)?,
+                    segments: *segments,
+                }
+            }
+            Self::Spherize {
+                center,
+                radii,
+                strength,
+            } => SelectionOperation::Spherize {
+                center: values(center, p)?,
+                radii: values(radii, p)?,
+                strength: strength.evaluate(p)?,
+            },
             Self::ShrinkFatten {
                 distance,
                 normal_mode,

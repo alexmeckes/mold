@@ -291,3 +291,8 @@ The mesh-shaping extension does not establish general normal-mode equivalence,
 area-weighted shrink/fatten or even-offset parity, circularize/spacing parity,
 axis-pole spin fans or welded full-turn seam closure. Focused Rust tests cover additional kernel contracts; those tests are separate
 from this Blender evidence.
+
+The edge-frame primitives (`offset_edge_loop`, `wireframe`,
+`rounded_bevel_vertices` and `spherize`) are not covered by these retained native
+Blender fixtures. Their analytic geometry tests and CPU/Metal workflow checks are
+separate evidence; the earlier 23 classified cases do not establish parity for them.

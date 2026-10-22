@@ -1,0 +1,7 @@
+{"command":"describe_operation","operation":"wireframe"}
+{"command":"apply","request_id":"build-grille","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"bar_width":{"value":0.2,"min":0.1,"max":0.3},"depth":{"value":0.3,"min":0.1,"max":0.5}},"steps":[{"name":"sheet","action":{"kind":"plane","size":[2,2]}},{"name":"grid","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"subdivide_faces","segments":2}}},{"name":"grille","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":4,"max_count":4},"operation":{"kind":"wireframe","width":{"parameter":"bar_width"},"thickness":{"parameter":"depth"}}}}]}}]}
+{"command":"resolve","name":"grille.wireframe"}
+{"command":"resolve","name":"grille.edges.apertures"}
+{"command":"apply","request_id":"resize-grille","expected_revision":1,"commands":[{"command":"set_parameters","values":{"bar_width":0.25,"depth":0.4}}]}
+{"command":"resolve","name":"grille.front"}
+{"command":"inspect"}

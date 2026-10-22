@@ -1,13 +1,13 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [signed vertex normal offsets](shrink-fatten.md),
-[circle/ellipse shaping and pinned loop spacing](loop-shaping.md), and
-[attached spin/screw extrusion](spin-extrude.md). All four operations are exposed
-through Rust operations, named document selections, scalar-parameterized programs
-and JSONL discovery. Position-only edits retain topology and attached attributes;
-spin publishes frontier edges for subsequent modeling. Ordinary polygons remain
-planar, explicit quad diagonals remain authored, and unsupported results reject
-atomically. Native checkpoints gate these operations with `mesh_shaping_v1`.
+Current modeling milestone: [attached planar boundary offsets](edge-offset.md),
+[connected planar wireframes](wireframe.md), [sampled trihedral corner rounding](rounded-vertex-bevel.md)
+and [sphere/ellipsoid shaping](spherize.md). All four operations are exposed through
+Rust, named selections, scalar programs and JSONL discovery. Offset miters and
+wireframes have explicit planar contracts; corner rounding is a quadratic patch,
+not a rolling-ball fillet. Native content/history/requests require
+`edge_frame_primitives_v1`. The previous [signed normal offsets](shrink-fatten.md),
+[loop shaping](loop-shaping.md) and [spin extrusion](spin-extrude.md) remain available.
 The preceding [face conversion](face-conversion.md), [vertex slide](vertex-slide.md)
 and [edge/vertex rip](rip.md) milestone remains available.
 The [Blender comparison suite](blender-comparison.md) checks bounded geometry and
@@ -26,8 +26,8 @@ truncation, boundary extrusion and segmented region scale/twist/translation. The
 [contracts](edge-split-merge.md), [corner limits](vertex-bevel.md) and
 [extrusion limits](extrusion-primitives.md) define supported topology and fields.
 The combined [editable fixture](../artifacts/mesh-edit-primitives/program.json) chains
-all five operations. Rounded vertex fillets, arbitrary nonplanar vertex truncation
-and topology-changing weld repair remain separate future work. Optimization is paused.
+all five operations. General rounded vertex fans beyond convex trihedral corners, arbitrary nonplanar
+vertex truncation and topology-changing weld repair remain separate future work. Optimization is paused.
 
 ## Current priority: core modeling
 

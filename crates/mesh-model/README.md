@@ -120,3 +120,11 @@ normal weighting, circle/ellipse frames, pinned source-arc redistribution and
 segmented axial rotation. All four are available through direct operations,
 named selections and parameterized programs. `mesh_shaping_v1` guards current,
 historical and retained-request use in native checkpoints. Optimization is paused.
+
+[Boundary offsets](../../docs/edge-offset.md), [wireframes](../../docs/wireframe.md),
+[rounded trihedral corners](../../docs/rounded-vertex-bevel.md) and
+[spherize](../../docs/spherize.md) provide bounded edge-derived and radial modeling.
+All four are available as direct operations, named selection edits and scalar
+program edits. Native programs/history/requests require `edge_frame_primitives_v1`.
+Offset and wireframe inputs are planar; rounded corners use sampled quadratic
+patches. CPU planning/validation and configured recipe execution remain explicit.

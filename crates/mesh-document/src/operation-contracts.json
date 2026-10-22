@@ -4469,5 +4469,262 @@
       "dimension_relative_frame_operand_bound": 100000000.0
     },
     "attribute_policy": "Source faces, UV0/UV1/colors, material/shading, source edge seam/crease and unrelated components remain intact. Generated side inherits incident owner material/shading, independent unit UV0 and owner-presence unit UV1, endpoint colors and owner provenance. Generated edges are seams; parallel ring edges inherit source crease. Explicit quad diagonals; top/frontier identify the separate terminal boundary."
+  },
+  "offset_edge_loop": {
+    "selection": "3..256 distinct live edges forming one simple connected closed boundary loop, exactly one incident face per edge",
+    "constraints": [
+      "positive finite distance; explicit sole miter policy, finite miter_limit in [1,64] caps corner displacement / distance",
+      "extends away from incident face surface; aperture boundaries grow material into opening; no interior edges, implicit closure, welding or topology-changing offsets",
+      "loop and incident faces coplanar within 2e-6 times minimum distance/original/frontier edge length; incident faces have 3..64 corners, no holes, consistently oriented triangle normals",
+      "source/selection/incident-corner/derived-triangle budgets checked before expensive validation; at most 256 side quads and vertices",
+      "f64 miter targets; source and displacement operand scales rechecked <=1e8 times FINAL minimum distance/source/frontier edge dimension before representation, including cancellation; represented coordinates obey same bound and f32 error <=2e-6 times dimension; f64 and represented endpoint outward distance and plane residual <=2e-6 times final dimension",
+      "all generated strip triangles face incident normal; whole-source/candidate topology/field/triangulation/contact checks; collapsed/overrun/intersecting/unstable miters reject atomically"
+    ],
+    "face_roles": [
+      "sides",
+      "side_faces"
+    ],
+    "edge_roles": [
+      "root",
+      "frontier"
+    ],
+    "vertex_roles": [
+      "frontier"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "relative_planarity": 2e-06,
+      "relative_placement_error": 2e-06,
+      "relative_coordinate_bound": 100000000.0,
+      "selected_edges": {
+        "min": 3,
+        "max": 256
+      },
+      "corners_per_incident_face": {
+        "min": 3,
+        "max": 64
+      },
+      "miter_limit": {
+        "min": 1,
+        "max": 64
+      },
+      "generated_faces": 256,
+      "generated_vertices": 256,
+      "relative_miter_operand_bound": 100000000.0,
+      "relative_physical_offset_residual": 2e-06
+    },
+    "attribute_policy": "Source vertices, faces, UV0/UV1/colors, material/shading, seam/crease and unrelated components remain intact. Each new side inherits incident material/shading/provenance, independent unit UV0 and optional owner-presence unit UV1, and source edge endpoint colors. Generated edges are seams; frontier edges inherit parallel source crease. Source edge metadata preserved exactly. Explicit side quad diagonals; root/frontier identify attached source and terminal loop.",
+    "example": {
+      "kind": "offset_edge_loop",
+      "parameters": {
+        "edges": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "distance": 0.25,
+        "miter_limit": 4
+      }
+    },
+    "example_context": "Create an empty-document size-[2,2] plane. Boundary edge IDs 6..9 apply only to this fixture. Produces square frontier at +/-1.25 and connected area 6.25. Prefer named/count-checked edge selections. See docs/edge-offset.md."
+  },
+  "spherize": {
+    "selection": "1..4096 distinct live vertices",
+    "constraints": [
+      "finite explicit center and positive finite radii along world X/Y/Z; equal radii sphere; no implicit fitting",
+      "radial target center + d/L with d=source-center and L=hypot(d.x/r.x,d.y/r.y,d.z/r.z); preserves center ray",
+      "finite strength in (0,1]; source + strength*(target-source) evaluated simultaneously",
+      "source vertex must be farther than shortest incident source edge * 1e-8 from center",
+      "source/selection/affected-face/derived-triangle budgets precede expensive source validation; 1..1024 affected faces, 3..64 corners and no holes",
+      "ordinary affected polygons remain planar within 2e-7 local extent; explicit quad diagonals retained and existing fold validation passes; old affected triangle old/new normal dot strictly positive",
+      "largest absolute center coordinate, radius and source-minus-center coordinate plus direction error scale max(radii)*max(abs(d))/min(radii)/L <=1e8 times local dimension; guard precedes no-op acceptance",
+      "f64 targets round within 2e-6 times minimum meaningful travel and source/result incident edge lengths; represented coordinate magnitude <=1e8 times dimension; motion <=1e-12 times incident edge length treated as noise, otherwise must survive f32 representation",
+      "whole source/candidate field/topology/triangulation/contact checks; no topology/ID changes and failure is atomic"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "vertex_roles": [
+      "selected",
+      "moved"
+    ],
+    "edge_roles": [],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "relative_planarity": 2e-07,
+      "relative_placement_error": 2e-06,
+      "relative_coordinate_bound": 100000000.0,
+      "selected_vertices": {
+        "min": 1,
+        "max": 4096
+      },
+      "affected_faces": 1024,
+      "corners_per_affected_face": {
+        "min": 3,
+        "max": 64
+      },
+      "relative_projection_operand_bound": 100000000.0,
+      "relative_center_clearance": 1e-08,
+      "relative_arithmetic_noise": 1e-12
+    },
+    "attribute_policy": "UV0, optional UV1, colors, material, shading, seams, creases and stored quad diagonals remain exactly attached to existing corners/faces/edges. Fields are not resampled in world space. Topology, IDs and unrelated positions remain unchanged. Affected faces retain self ancestry. selected includes all selected vertices; moved includes only changed represented positions.",
+    "example": {
+      "kind": "spherize",
+      "parameters": {
+        "vertices": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "radii": [
+          2,
+          2,
+          2
+        ],
+        "strength": 1
+      }
+    },
+    "example_context": "Create an empty-document size-[2,2] plane. Vertex IDs 1..4 apply only to this fixture. Corners move to (+/-sqrt(2),+/-sqrt(2),0). Prefer named/count-checked vertex selections. See docs/spherize.md."
+  },
+  "wireframe": {
+    "selection": "one complete edge-connected planar surface component of ordinary strictly convex unholed faces",
+    "constraints": [
+      "positive finite width and thickness",
+      "shared-edge bars have full width; exterior perimeter has full inward width",
+      "centered thickness, source-normal front and opposite back",
+      "3..64 corners per selected face; no stored quad diagonals",
+      "source component must be consistently oriented and manifold with nonbranching boundaries",
+      "unselected faces may not share selected vertices",
+      "source and full candidate geometry validated; no collapsed/reversed aperture or retained-component collision",
+      "miter displacement <= 10000 * width; conditioned convex corners and source sampling triangles",
+      "coordinate bound 1e8 * feature and f32 rounding <= 2e-6 * feature",
+      "feature=min(source edge, width/2, thickness/2, aperture edge)"
+    ],
+    "face_roles": [
+      "front",
+      "back",
+      "outer_walls",
+      "aperture_walls",
+      "walls",
+      "wireframe",
+      "source_N.front",
+      "source_N.back",
+      "source_N.aperture_walls"
+    ],
+    "edge_roles": [
+      "outer_perimeter",
+      "apertures"
+    ],
+    "vertex_roles": [
+      "front",
+      "back"
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 512
+      },
+      "selected_corners": 2048,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles_plus_8_times_selected_corners": 16384,
+      "generated_faces": 8192,
+      "corners_per_face": {
+        "min": 3,
+        "max": 64
+      },
+      "miter_width_ratio": 10000,
+      "feature_relative_coordinate_bound": 100000000.0,
+      "feature_relative_rounding_error": 2e-06,
+      "source_edges": 32768
+    },
+    "attribute_policy": "Each generated face has one source-face owner. Preserve material/shading and source-chart samples at front/back corners (UV0, optional UV1/colors); no cross-chart averaging or promise of an identical interior field after retriangulation. Walls use separate unit UV0/UV1 charts and repeat owner boundary endpoint colors through depth. Optional channel presence follows each owner. Wall edges are seams; copy original edge seam/crease to front/back descendants. Retain unrelated geometry and attributes exactly.",
+    "example": {
+      "kind": "wireframe",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "width": 0.2,
+        "thickness": 0.1
+      }
+    },
+    "example_context": "After a 2x2 plane on an empty document (face 5). Prefer count-checked targets in docs/examples/wireframe.jsonl."
+  },
+  "rounded_bevel_vertices": {
+    "selection": "1..32 unique existing vertices on a validated closed consistently oriented manifold solid; selected vertices cannot share a source face",
+    "constraints": [
+      "positive finite physical edge setback width strictly below one quarter every incident edge length; 2..16 segments",
+      "exactly three incident edges and three planar faces per selected vertex; outward convex trihedral fan; absolute determinant of unit incident-edge directions >=0.1",
+      "incident faces have no holes or stored quad diagonals and at most 64 corners after trimming; every incident-face corner has local plane residual <=width*2e-6 relative to the selected corner and its two neighbors, independent of global polygon extent; nonlocal source-face corners remain outside containing cut tetrahedron and within the convex local wedge",
+      "conservative support check rejects any remote source face whose AABB touches the containing edit AABB; remote geometry is not moved or repaired",
+      "analytic quadratic patch p=o+width*(a^2*e0+b^2*e1+c^2*e2), a+b+c=1; boundary parabolas tangent source planes away from singular sharp-edge endpoints; not spherical-radius rounding",
+      "segments barycentric sampling creates segments^2 triangles and (segments+1)*(segments+2)/2 vertices per corner; finite sampled normals approximate analytic tangency",
+      "f32 conversion error <=width*1e-6 and <=width/segments^2*1e-3 per coordinate; finite channel-relative f32 interpolation audit1e-6 with scale floor1",
+      "all-or-none colors on three incident faces; full source and candidate topology, attribute, triangulation, intersection and exact closed-shell orientation/nesting validation; atomic rejection",
+      "source resource checks before expensive validation; conservative output estimates before source validation; selected neighborhoods may be composed sequentially if still supported"
+    ],
+    "limits": {
+      "selected_vertices": {
+        "min": 1,
+        "max": 32
+      },
+      "segments": {
+        "min": 2,
+        "max": 16
+      },
+      "valence": {
+        "min": 3,
+        "max": 3
+      },
+      "minimum_absolute_unit_edge_determinant": 0.1,
+      "width_relative_rounding_error": 1e-06,
+      "sample_scale_relative_rounding_error": 0.001,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "result_faces": 16384,
+      "result_vertices": 32768,
+      "result_triangles": 32768,
+      "width_relative_source_plane_residual": 2e-06
+    },
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "bevel_faces"
+    ],
+    "edge_roles": [
+      "bevel_boundary",
+      "trimmed_edges"
+    ],
+    "vertex_roles": [
+      "cut_vertices"
+    ],
+    "attribute_policy": "Retained face IDs/material/shading and unchanged fields preserved. New boundary UV0/UV1/RGBA interpolate from source corner and its two source neighbors in f64. Generated patch: continuous barycentric UV0, matching UV1 if any incident source face has UV1; lowest incident FaceId material; smooth shading. Patch colors average three source corner colors and two source-chart edge slopes per direction, blending source color seams only on generated patch. Trimmed original edges inherit policy; patch boundary seam=true crease=0, interior seam=false crease=0. Remote entities and fields unchanged.",
+    "example": {
+      "kind": "rounded_bevel_vertices",
+      "parameters": {
+        "vertices": [
+          1
+        ],
+        "width": 0.3,
+        "segments": 4
+      }
+    },
+    "example_context": "Direct example applies to a fresh box primitive size[2,2,2], cutting vertex1. Resolve IDs against current revision; prefer count-checked semantic targets in docs/examples/rounded-vertex-bevel.jsonl."
   }
 }

@@ -74,6 +74,7 @@ fn without_solid_capability(d: &Document) -> String {
             && c != "local_mesh_modeling_v1"
             && c != "topology_editing_v1"
             && c != "mesh_shaping_v1"
+            && c != "edge_frame_primitives_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
             && c != "finishing_attributes_v1"

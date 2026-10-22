@@ -1,0 +1,7 @@
+{"command":"describe_operation","operation":"rounded_bevel_vertices"}
+{"command":"apply","request_id":"rounded-vertex-bevel-example","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"width":{"value":0.3,"min":0.05,"max":0.45}},"steps":[{"name":"box","action":{"kind":"box","size":[2,2,2]}},{"name":"rounded","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[0.99,0.99,0.99],"max":[1.01,1.01,1.01]}},"entity_kind":"vertex","min_count":1,"max_count":1},"operation":{"kind":"rounded_bevel_vertices","width":{"parameter":"width"},"segments":8}}}]}}]}
+{"command":"resolve","name":"rounded.bevel_faces"}
+{"command":"inspect"}
+{"command":"apply","request_id":"regenerate-rounded-corner","expected_revision":1,"commands":[{"command":"set_parameters","values":{"width":0.4}}]}
+{"command":"resolve","name":"rounded.bevel_faces"}
+{"command":"inspect"}

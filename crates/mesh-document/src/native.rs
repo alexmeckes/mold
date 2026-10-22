@@ -345,6 +345,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "edge_frame_primitives_v1",
+        diagnostic: "edge loop offsets, wireframes, rounded vertex bevels and spherize require edge_frame_primitives_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_edge_frame_primitives,
+                uses_edge_frame_primitives,
+                uses_edge_frame_primitives,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1298,4 +1310,20 @@ fn uses_mesh_shaping<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed mesh shaping data serializes"))
+}
+
+fn uses_edge_frame_primitives<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some("offset_edge_loop" | "wireframe" | "rounded_bevel_vertices" | "spherize")
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed edge-frame data serializes"))
 }

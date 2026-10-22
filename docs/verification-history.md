@@ -9,6 +9,17 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [edge and frame primitives milestone](../artifacts/edge-frame-primitives/verification.md)
+passed **924 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus formatting, strict Clippy, 24 Python checks and reference/actual-Metal smoke.
+It adds physical boundary offsets, connected planar wireframe struts, sampled rounded
+trihedral corners and radial ellipsoid shaping through Rust, selections, programs
+and JSONL. Its editable vent has 1192 triangles, four closed components and 24
+connected-grille apertures. Independent geometry/attribute audits, exact CPU/Metal
+snapshots, native continuation and error-free GLB validation pass. Twenty schemas
+and 98 operation contracts are checked. The four new operations are not included
+in the retained native Blender fixtures. Optimization remains paused.
+
 The [mesh shaping and grip milestone](../artifacts/mesh-shaping/verification.md)
 passed **873 workspace tests, zero failures and one existing ignored manual diagnostic**,
 plus formatting, strict Clippy, 24 Python checks and reference/actual-Metal smoke. It adds signed normal offsets, circle/ellipse loop shaping, pinned source-arc spacing

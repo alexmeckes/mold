@@ -6,6 +6,7 @@ pub mod assembly;
 mod attribute_transfer;
 pub mod boundary_extrude;
 pub mod dissolve;
+pub mod edge_offset;
 pub mod edge_split;
 pub mod face_conversion;
 pub mod face_subdivide;
@@ -15,10 +16,13 @@ pub mod loop_shaping;
 pub mod merge_vertices;
 pub mod region_extrude_transform;
 pub mod rip;
+pub mod rounded_vertex_bevel;
 pub mod shrink_fatten;
+pub mod spherize;
 pub mod spin_extrude;
 pub mod vertex_bevel;
 pub mod vertex_slide;
+pub mod wireframe;
 /// Attribute policy for newly generated isolated prismatic bevel strips.
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
@@ -315,6 +319,28 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    OffsetEdgeLoop {
+        edges: Vec<EdgeId>,
+        distance: f32,
+        miter_limit: f32,
+    },
+    Wireframe {
+        faces: Vec<FaceId>,
+        width: f32,
+        thickness: f32,
+    },
+    RoundedBevelVertices {
+        vertices: Vec<VertexId>,
+        width: f32,
+        segments: u32,
+    },
+    Spherize {
+        vertices: Vec<VertexId>,
+        center: [f32; 3],
+        radii: [f32; 3],
+        strength: f32,
+    },
+
     ShrinkFatten {
         vertices: Vec<VertexId>,
         distance: f32,
@@ -1323,6 +1349,27 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::OffsetEdgeLoop {
+            edges,
+            distance,
+            miter_limit,
+        } => return edge_offset::build(source, edges, *distance, *miter_limit),
+        Operation::Wireframe {
+            faces,
+            width,
+            thickness,
+        } => return wireframe::build(source, faces, *width, *thickness),
+        Operation::RoundedBevelVertices {
+            vertices,
+            width,
+            segments,
+        } => return rounded_vertex_bevel::build(source, vertices, *width, *segments),
+        Operation::Spherize {
+            vertices,
+            center,
+            radii,
+            strength,
+        } => return spherize::build(source, vertices, *center, *radii, *strength),
         Operation::ShrinkFatten {
             vertices,
             distance,
@@ -1583,6 +1630,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::OffsetEdgeLoop { .. }
+        | Operation::Wireframe { .. }
+        | Operation::RoundedBevelVertices { .. }
+        | Operation::Spherize { .. }
         | Operation::ShrinkFatten { .. }
         | Operation::CircularizeLoop { .. }
         | Operation::SpaceLoop { .. }

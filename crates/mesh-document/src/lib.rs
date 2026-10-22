@@ -168,6 +168,24 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    OffsetEdgeLoop {
+        distance: f32,
+        miter_limit: f32,
+    },
+    Wireframe {
+        width: f32,
+        thickness: f32,
+    },
+    RoundedBevelVertices {
+        width: f32,
+        segments: u32,
+    },
+    Spherize {
+        center: [f32; 3],
+        radii: [f32; 3],
+        strength: f32,
+    },
+
     ShrinkFatten {
         distance: f32,
         normal_mode: mesh_model::shrink_fatten::NormalMode,
@@ -1509,6 +1527,36 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::OffsetEdgeLoop {
+            distance,
+            miter_limit,
+        } => Operation::OffsetEdgeLoop {
+            edges: edges()?,
+            distance: *distance,
+            miter_limit: *miter_limit,
+        },
+        SelectionOperation::Wireframe { width, thickness } => Operation::Wireframe {
+            faces: faces()?,
+            width: *width,
+            thickness: *thickness,
+        },
+        SelectionOperation::RoundedBevelVertices { width, segments } => {
+            Operation::RoundedBevelVertices {
+                vertices: vertices()?,
+                width: *width,
+                segments: *segments,
+            }
+        }
+        SelectionOperation::Spherize {
+            center,
+            radii,
+            strength,
+        } => Operation::Spherize {
+            vertices: vertices()?,
+            center: *center,
+            radii: *radii,
+            strength: *strength,
+        },
         SelectionOperation::ShrinkFatten {
             distance,
             normal_mode,

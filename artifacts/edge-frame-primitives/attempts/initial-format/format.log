@@ -1,0 +1,95 @@
+Diff in /Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model/tests/spherize.rs:172:
+         vec![VertexId(u64::MAX)],
+         vec![id; 4097],
+     ] {
+-        assert!(plan(
+-            &mesh,
+-            &Operation::Spherize {
+-                vertices,
+-                center: [0.; 3],
+-                radii: [1.; 3],
+-                strength: 1.
+-            }
+-        )
+-        .is_err());
++        assert!(
++            plan(
++                &mesh,
++                &Operation::Spherize {
++                    vertices,
++                    center: [0.; 3],
++                    radii: [1.; 3],
++                    strength: 1.
++                }
++            )
++            .is_err()
++        );
+     }
+     assert_eq!(mesh, before);
+ }
+Diff in /Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model/tests/spherize.rs:190:
+     for tiny in [0., 1e-10] {
+         let mesh = import(&format!("v {tiny} 0 0\nv 1 1 0\nv -1 1 0\nf 1 2 3\n"));
+         let before = mesh.clone();
+-        assert!(plan(&mesh, &shape(&mesh, [0.; 3], [1.; 3], 1.))
+-            .unwrap_err()
+-            .to_string()
+-            .contains("center"));
++        assert!(
++            plan(&mesh, &shape(&mesh, [0.; 3], [1.; 3], 1.))
++                .unwrap_err()
++                .to_string()
++                .contains("center")
++        );
+         assert_eq!(mesh, before);
+     }
+ }
+Diff in /Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model/tests/spherize.rs:208:
+         .find(|(_, p)| **p == [2., 0., 0.])
+         .unwrap()
+         .0;
+-    assert!(plan(
+-        &mesh,
+-        &Operation::Spherize {
+-            vertices: vec![id],
+-            center: [0.; 3],
+-            radii: [0.5; 3],
+-            strength: 1.
+-        }
+-    )
+-    .unwrap_err()
+-    .to_string()
+-    .contains("invert"));
++    assert!(
++        plan(
++            &mesh,
++            &Operation::Spherize {
++                vertices: vec![id],
++                center: [0.; 3],
++                radii: [0.5; 3],
++                strength: 1.
++            }
++        )
++        .unwrap_err()
++        .to_string()
++        .contains("invert")
++    );
+ }
+ #[test]
+ fn distant_frames_tiny_motion_and_extreme_anisotropy_reject() {
+Diff in /Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model/tests/spherize.rs:266:
+         f.corner_uvs = vec![[0.; 2]; 64];
+         mesh.faces.insert(FaceId(1000 + i), f);
+     }
+-    assert!(plan(&mesh, &shape(&mesh, [0.; 3], [2.; 3], 1.))
+-        .unwrap_err()
+-        .to_string()
+-        .contains("16384 triangles"));
++    assert!(
++        plan(&mesh, &shape(&mesh, [0.; 3], [2.; 3], 1.))
++            .unwrap_err()
++            .to_string()
++            .contains("16384 triangles")
++    );
+ }
+ 
