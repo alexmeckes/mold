@@ -9,6 +9,17 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [closed features and live component milestone](../artifacts/closed-features/verification.md)
+passed **704 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus formatting, strict Clippy and reference/actual-GPU smoke. Closed-loop grooves/ribs,
+attached edge flanges and atomic feature patterns compose into a wall-mounted power
+unit with 112 logical faces and 432 triangles. A live component selection defined
+before the details includes all later faces in edits and assembly export. Default
+and resized GPU/reference meshes match exactly; independent volume, topology,
+attribute, GLB and aperture-ray audits pass. Khronos validation reports no errors or
+warnings, and actual Godot 4.7 import passes. Seed retirement/disconnection and
+precision failures reject atomically. Optimization remains paused.
+
 The [feature finishing and reinforcement milestone](../artifacts/feature-finishing/verification.md)
 passed **664 workspace tests, zero failures and one existing ignored manual diagnostic**,
 plus formatting, strict Clippy and reference/actual-GPU smoke. Pocket/lip finishing,

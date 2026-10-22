@@ -1,0 +1,10 @@
+{"command":"describe_operation","operation":"closed_path_feature"}
+{"command":"apply","request_id":"body","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[10,8,4]}},"output_prefix":"body"}]}
+{"command":"select_normal","request_id":"top","expected_revision":1,"name":"top","normal":[0,0,1],"min_dot":0.999}
+{"command":"apply","request_id":"perimeter","expected_revision":2,"commands":[{"command":"apply_to_selection","name":"$top","operation":{"kind":"closed_path_feature","params":{"anchor":[0,0,2],"tangent":[1,0,0],"path":[[-2,-1],[2,-1],[2,1],[-2,1]],"width":0.5,"corner":"miter","feature":{"kind":"groove","depth":0.5},"name":"perimeter"}},"output_prefix":"channel"}]}
+{"command":"resolve","name":"channel.island"}
+{"command":"apply","request_id":"inner-vent","expected_revision":3,"commands":[{"command":"apply_to_selection","name":"$channel.island","operation":{"kind":"profile_pocket","params":{"anchor":[0,0,2],"tangent":[1,0,0],"profile":{"kind":"rectangle","center":[0,0],"size":[1,0.5]},"termination":{"kind":"blind","depth":0.25},"name":"vent"}},"output_prefix":"vent"}]}
+{"command":"apply","request_id":"inner-rib","expected_revision":4,"commands":[{"command":"apply_to_selection","name":"$vent.rim","operation":{"kind":"path_feature","params":{"anchor":[0,0,2],"tangent":[1,0,0],"path":[[-1.25,-0.4],[-1.25,0.4]],"width":0.15,"feature":{"kind":"rib","height":0.25},"name":"brace"}},"output_prefix":"brace"}]}
+{"command":"resolve","name":"channel.floor"}
+{"command":"resolve","name":"brace.cap"}
+{"command":"inspect"}

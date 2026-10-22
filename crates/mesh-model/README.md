@@ -98,3 +98,11 @@ and reprojected rigid surface attachments with contact diagnostics. Rust operati
 JSONL selection edits and parameterized programs share the same geometry contracts.
 Native capability guards cover current content, history and abandoned requests.
 Optimization remains paused; topology and projection planning remain on the host.
+
+[Closed path features](../../docs/closed-path-features.md),
+[edge flanges](../../docs/edge-flanges.md), and
+[feature patterns](../../docs/feature-patterns.md) add integrated enclosure details.
+Cyclic grooves/ribs retain a separately editable island; bounded orthogonal edge
+attachments extend the footprint; patterns repeat face-local edits atomically.
+All retain operation-specific collision, shell nesting, attribute and f32 audits.
+Topology planning remains CPU work; the configured executor constructs the recipe.

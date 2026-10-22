@@ -1,0 +1,47 @@
+{
+  "parts": [
+    {
+      "name": "power_unit",
+      "selection": "power_body",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "power_unit",
+      "part": "power_unit",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

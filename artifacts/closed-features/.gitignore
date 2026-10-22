@@ -1,0 +1,15 @@
+# Local Godot import cache; source assets, settings and reports remain versioned.
+/verified/godot01/.godot/
+# Raw originals retained locally; lossless archives and hashes are versioned.
+/verified/attempt03/document.json
+/verified/attempt03/resized-document.json
+/verified/attempt03/sessions/continued/protocol.json
+/verified/attempt03/sessions/gpu/protocol.json
+/verified/attempt03/sessions/reference/protocol.json
+/verified/attempt04/document.json
+/verified/attempt04/resized-document.json
+/verified/attempt04/sessions/continued/protocol.json
+/verified/attempt04/sessions/gpu/protocol.json
+/verified/attempt04/sessions/reference/protocol.json
+/verified/schema01/executed-examples.json
+/verified/schema02/executed-examples.json

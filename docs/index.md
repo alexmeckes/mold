@@ -2,7 +2,11 @@
 
 See the [documentation guide](README.md) for the complete index.
 
-The newest [curved surface detailing contracts](curved-surface-detailing.md) cover
+The current core modeling guides cover [closed path grooves/ribs](closed-path-features.md),
+[attached edge flanges](edge-flanges.md), [integrated feature patterns](feature-patterns.md),
+and [live component selections](live-component-selections.md). Optimization is paused.
+
+The [curved surface detailing contracts](curved-surface-detailing.md) cover
 curved-region edits, conforming normal policies, projected paths/cuts and multi-span sweeps.
 The [articulated asset contracts](articulated-game-assets.md) cover region
 edits, prismatic fillets, nonplanar disk UV charts, diagnostics and rigid animation.

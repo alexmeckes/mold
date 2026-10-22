@@ -139,7 +139,7 @@ pub fn mesh(m: &PolyMesh) -> Result<Value> {
 }
 pub fn document(d: &Document) -> Result<Value> {
     Ok(
-        json!({"document_id":d.id(),"revision":d.revision(),"mesh":mesh(d.mesh())?,"selections":d.content().selections,"outputs":d.content().outputs,"program":d.content().program.as_ref().map(|p| &p.definition),"can_undo":d.can_undo(),"can_redo":d.can_redo()}),
+        json!({"document_id":d.id(),"revision":d.revision(),"mesh":mesh(d.mesh())?,"components":d.content().components,"selections":d.content().selections,"outputs":d.content().outputs,"program":d.content().program.as_ref().map(|p| &p.definition),"can_undo":d.can_undo(),"can_redo":d.can_redo()}),
     )
 }
 pub fn write_obj(m: &PolyMesh, path: &Path) -> Result<()> {

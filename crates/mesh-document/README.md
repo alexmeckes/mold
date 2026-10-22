@@ -57,3 +57,14 @@ and reprojected rigid surface attachments with contact diagnostics. Rust operati
 JSONL selection edits and parameterized programs share the same geometry contracts.
 Native capability guards cover current content, history and abandoned requests.
 Optimization remains paused; topology and projection planning remain on the host.
+
+[Closed path features](../../docs/closed-path-features.md),
+[edge flanges](../../docs/edge-flanges.md), and
+[feature patterns](../../docs/feature-patterns.md) support direct operations,
+selection edits and scalar-parameterized programs. The `closed_features_v1` native
+capability also covers [live component selections](../../docs/live-component-selections.md).
+These store a count-checked face output/query seed and resolve its currently connected
+face component each time, allowing later whole-body edits to include newly generated
+walls and feature faces. Component definitions are transactional content and persist
+through previews, native save/load and history. They are separate from static named
+output sets and read-only assembly manifests. Optimization remains paused.

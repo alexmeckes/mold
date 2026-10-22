@@ -57,6 +57,9 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    DefineComponent {
+        selection: crate::components::ComponentSelection,
+    },
     GameConnect {
         connect: crate::program_game::Connect,
     },
@@ -235,6 +238,16 @@ pub enum Edit {
         axis_direction: [Scalar; 3],
         step_degrees: Scalar,
         count: u32,
+    },
+    ClosedPathFeature {
+        params: Box<crate::program_features::ClosedPathFeature>,
+    },
+    EdgeFlange {
+        edge: Box<Target>,
+        params: Box<crate::program_features::EdgeFlange>,
+    },
+    FeaturePattern {
+        params: Box<crate::program_features::FeaturePattern>,
     },
     RaisedProfile {
         params: Box<crate::program_pockets::RaisedProfile>,
@@ -780,6 +793,9 @@ pub struct Target {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Source {
+    Component {
+        name: String,
+    },
     Output {
         step: String,
         role: String,
@@ -856,6 +872,7 @@ pub(crate) fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f3
 impl Edit {
     fn exit_target(&self) -> Option<&Target> {
         match self {
+            Self::FeaturePattern { params } => params.exit(),
             Self::ProfilePocket { params } => params.exit(),
             Self::IntegratedPanelSeat { params } => Some(&params.exit),
             _ => None,
@@ -1036,6 +1053,16 @@ impl Edit {
             Self::LocalBevel { width, segments } => SelectionOperation::LocalBevel {
                 width: width.evaluate(p)?,
                 segments: *segments,
+            },
+            Self::ClosedPathFeature { params } => SelectionOperation::ClosedPathFeature {
+                params: params.compile(p)?,
+            },
+            Self::EdgeFlange { params, .. } => SelectionOperation::EdgeFlange {
+                edge_selection: String::new(),
+                params: params.compile(p)?,
+            },
+            Self::FeaturePattern { params } => SelectionOperation::FeaturePattern {
+                params: params.compile(p)?,
             },
             Self::RaisedProfile { params } => SelectionOperation::RaisedProfile {
                 params: params.compile(p)?,
@@ -1252,12 +1279,17 @@ impl Program {
         }
         let mut body_names = BTreeSet::new();
         let mut names = BTreeSet::new();
+        let mut component_names = BTreeSet::new();
         for step in &self.steps {
             let result = (|| {
                 if !name_valid(&step.name) || names.contains(&step.name) {
                     return Err(failure(Some(&step.name), "duplicate or invalid step name"));
                 }
                 match &step.action {
+                    Action::DefineComponent { selection } => {
+                        selection
+                            .validate(Some(&names.difference(&body_names).cloned().collect()))?;
+                    }
                     Action::Body { steps, outputs } => {
                         if steps.iter().any(|s| {
                             matches!(s.action, Action::Body { .. } | Action::BooleanBody { .. })
@@ -1309,6 +1341,30 @@ impl Program {
                         values(offset, self)?;
                     }
                     Action::Edit { target, operation } => {
+                        let mut dependencies = vec![target];
+                        if let Some(exit) = operation.exit_target() {
+                            dependencies.push(exit);
+                        }
+                        if let Edit::EdgeFlange { edge, .. } = operation {
+                            dependencies.push(edge);
+                        }
+                        for dependency in dependencies {
+                            match &dependency.source {
+                                Source::Component { name } if !component_names.contains(name) => {
+                                    return Err(failure(
+                                        None,
+                                        "component target must name an earlier component definition",
+                                    ));
+                                }
+                                Source::Output { step, .. } if component_names.contains(step) => {
+                                    return Err(failure(
+                                        None,
+                                        "component definitions do not produce static output roles",
+                                    ));
+                                }
+                                _ => {}
+                            }
+                        }
                         target.validate(&names.difference(&body_names).cloned().collect())?;
                         if let Some(exit) = operation.exit_target() {
                             if exit.entity_kind != EntityKind::Face
@@ -1322,6 +1378,18 @@ impl Program {
                             }
                             exit.validate(&names.difference(&body_names).cloned().collect())?;
                         }
+                        if let Edit::EdgeFlange { edge, .. } = operation {
+                            if edge.entity_kind != EntityKind::Edge
+                                || edge.min_count != 1
+                                || edge.max_count != 1
+                            {
+                                return Err(failure(
+                                    None,
+                                    "edge flange requires exactly one edge target",
+                                ));
+                            }
+                            edge.validate(&names.difference(&body_names).cloned().collect())?;
+                        }
                         operation.compile(self)?;
                     }
                     _ => {
@@ -1331,6 +1399,9 @@ impl Program {
                 Ok(())
             })();
             result.map_err(|e| attach_step(&step.name, e))?;
+            if matches!(step.action, Action::DefineComponent { .. }) {
+                component_names.insert(step.name.clone());
+            }
             names.insert(step.name.clone());
         }
         Ok(())
@@ -1371,7 +1442,7 @@ fn attach_step(name: &str, e: DocumentError) -> DocumentError {
     }
 }
 impl Target {
-    fn validate(&self, previous: &BTreeSet<String>) -> Result<()> {
+    pub(crate) fn validate(&self, previous: &BTreeSet<String>) -> Result<()> {
         if self.min_count == 0 || self.min_count > self.max_count || self.max_count > 100_000 {
             return Err(failure(
                 None,
@@ -1379,6 +1450,14 @@ impl Target {
             ));
         }
         match &self.source {
+            Source::Component { name } => {
+                if !previous.contains(name) || self.entity_kind != EntityKind::Face {
+                    return Err(failure(
+                        None,
+                        "component dependency requires an earlier definition and face target",
+                    ));
+                }
+            }
             Source::Output { step, role } => {
                 if !previous.contains(step) || !valid_name(role) || role.starts_with('.') {
                     return Err(failure(
@@ -1405,6 +1484,15 @@ impl Target {
     }
     pub(super) fn resolve(&self, c: &Content, step: &str) -> Result<Selection> {
         let mut entities = match &self.source {
+            Source::Component { name } => {
+                c.components
+                    .get(name)
+                    .ok_or_else(|| {
+                        failure(Some(step), format!("missing component dependency: {name}"))
+                    })?
+                    .resolve(c, name)?
+                    .entities
+            }
             Source::Output {
                 step: producer,
                 role,
@@ -1696,6 +1784,7 @@ impl Step {
             | Action::Body { .. }
             | Action::BooleanBody { .. }
             | Action::Edit { .. }
+            | Action::DefineComponent { .. }
             | Action::Loft { .. }
             | Action::Boolean { .. } => {
                 return Err(failure(Some(&self.name), "expected primitive step"));
@@ -1708,6 +1797,12 @@ impl Step {
         c: &mut Content,
         bodies: &BTreeMap<String, Content>,
     ) -> Result<Command> {
+        if let Action::DefineComponent { selection } = &self.action {
+            return Ok(Command::DefineComponent {
+                name: self.name.clone(),
+                selection: selection.clone(),
+            });
+        }
         let operation = match &self.action {
             Action::Body { .. } => {
                 return Err(failure(
@@ -1781,6 +1876,14 @@ impl Step {
                 let name = format!("target:{}", self.name);
                 c.selections.insert(name.clone(), selection);
                 let mut compiled = operation.compile(p)?;
+                if let Edit::EdgeFlange { edge, .. } = operation {
+                    let selected = edge.resolve(c, &self.name)?;
+                    let edge_name = format!("edge:{}", self.name);
+                    c.selections.insert(edge_name.clone(), selected);
+                    if let SelectionOperation::EdgeFlange { edge_selection, .. } = &mut compiled {
+                        *edge_selection = edge_name;
+                    }
+                }
                 if let Some(exit) = operation.exit_target() {
                     let selected = exit.resolve(c, &self.name)?;
                     let refs = selected.entities.iter().collect::<Vec<_>>();
@@ -1791,6 +1894,16 @@ impl Step {
                         ));
                     };
                     match &mut compiled {
+                        SelectionOperation::FeaturePattern { params } => {
+                            if let mesh_model::feature_pattern::Feature::Pocket { params } =
+                                &mut params.feature
+                            {
+                                params.termination =
+                                    mesh_model::profile_pocket::Termination::Through {
+                                        exit_face: *face,
+                                    };
+                            }
+                        }
                         SelectionOperation::ProfilePocket { params } => {
                             params.termination = mesh_model::profile_pocket::Termination::Through {
                                 exit_face: *face,

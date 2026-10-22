@@ -1,12 +1,15 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [pocket/lip finishing](pocket-finishing.md),
-[integrated raised profiles](raised-profiles.md), and
-[planar path grooves/ribs](path-features.md). These compose with
-[profile pockets](profile-pockets.md) and [integrated panel seats](integrated-panel-seats.md)
-on an attributed equipment housing. The acceptance workflow varies hatch size,
-clearance, finishing width, pad height and groove width. Optimization remains paused;
-historical performance targets below are unchanged.
+Current modeling milestone: [closed path grooves/ribs](closed-path-features.md),
+[attached straight-edge flanges](edge-flanges.md), [integrated feature patterns](feature-patterns.md),
+and [live component selections](live-component-selections.md). These extend
+[pocket/lip finishing](pocket-finishing.md), [raised profiles](raised-profiles.md),
+[open path features](path-features.md), [profile pockets](profile-pockets.md), and
+[integrated panel seats](integrated-panel-seats.md). Peripheral groove islands can
+carry vent patterns, attached flanges can carry paired-face mounting holes, and live
+component selections resolve against the evolving topology for later whole-body edits.
+Each operation retains explicit topology, chart, collision, nesting and precision
+bounds. Optimization remains paused; historical performance targets below are unchanged.
 
 Status reviewed October 22, 2026. This is a roadmap with partial implementations,
 not a claim that every milestone below has passed. The [README](../README.md) is the

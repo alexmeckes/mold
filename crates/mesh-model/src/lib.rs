@@ -27,12 +27,15 @@ use serde::{Deserialize, Serialize};
 pub mod bevel;
 pub mod bevel_profile;
 pub mod boolean;
+pub mod closed_path_feature;
 pub mod conform;
 mod connected_bevel;
 mod connected_bevel_junction;
 pub mod curve_repeat;
 pub mod deform;
 mod detail_plan;
+pub mod edge_flange;
+pub mod feature_pattern;
 mod fillet;
 pub mod fitted_panel;
 pub mod game;
@@ -456,6 +459,19 @@ pub enum Operation {
         segments: u32,
         #[serde(default, skip_serializing_if = "BevelAttributePolicy::is_legacy")]
         attribute_policy: BevelAttributePolicy,
+    },
+    ClosedPathFeature {
+        face: FaceId,
+        params: closed_path_feature::Params,
+    },
+    EdgeFlange {
+        face: FaceId,
+        edge: EdgeId,
+        params: edge_flange::Params,
+    },
+    FeaturePattern {
+        face: FaceId,
+        params: feature_pattern::Params,
     },
     RaisedProfile {
         face: FaceId,
@@ -1242,6 +1258,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::ShellFinish { .. }
                 | Operation::FittedPanel { .. }
                 | Operation::PanelSeat { .. }
+                | Operation::ClosedPathFeature { .. }
+                | Operation::EdgeFlange { .. }
+                | Operation::FeaturePattern { .. }
                 | Operation::RaisedProfile { .. }
                 | Operation::PocketFinish { .. }
                 | Operation::PathFeature { .. }
@@ -1723,6 +1742,15 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 *attribute_policy,
                 true,
             );
+        }
+        Operation::ClosedPathFeature { face, params } => {
+            return closed_path_feature::build(source, *face, params);
+        }
+        Operation::EdgeFlange { face, edge, params } => {
+            return edge_flange::build(source, *face, *edge, params);
+        }
+        Operation::FeaturePattern { face, params } => {
+            return feature_pattern::build(source, *face, params);
         }
         Operation::RaisedProfile { face, params } => {
             return raised_profile::build(source, *face, params);

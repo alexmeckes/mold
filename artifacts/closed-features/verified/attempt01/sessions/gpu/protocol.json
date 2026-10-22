@@ -1,0 +1,744 @@
+[
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "enclosure",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "command": "define_program",
+          "program": {
+            "version": 1,
+            "parameters": {
+              "body_width": {
+                "value": 8,
+                "min": 8,
+                "max": 9
+              },
+              "vent_spacing": {
+                "value": 0.8,
+                "min": 0.5,
+                "max": 2
+              },
+              "flange_reach": {
+                "value": 0.7,
+                "min": 0.5,
+                "max": 1
+              }
+            },
+            "steps": [
+              {
+                "name": "body",
+                "action": {
+                  "kind": "box",
+                  "size": [
+                    {
+                      "parameter": "body_width",
+                      "scale": 1,
+                      "offset": 0
+                    },
+                    6,
+                    3
+                  ]
+                }
+              },
+              {
+                "name": "power_body",
+                "action": {
+                  "kind": "define_component",
+                  "selection": {
+                    "seed": {
+                      "source": {
+                        "kind": "output",
+                        "step": "body",
+                        "role": "faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 1,
+                      "max_count": 6
+                    },
+                    "min_count": 6,
+                    "max_count": 4096
+                  }
+                }
+              },
+              {
+                "name": "uv1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "project_uv",
+                      "projection": {
+                        "kind": "planar",
+                        "origin": [
+                          0,
+                          0,
+                          0
+                        ],
+                        "u": [
+                          1,
+                          0.125,
+                          0.25
+                        ],
+                        "v": [
+                          0.125,
+                          1,
+                          0.25
+                        ]
+                      },
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "color",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.22,
+                        0.3,
+                        0.38,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "cavity_inset",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "normal",
+                        "direction": [
+                          0,
+                          0,
+                          -1
+                        ],
+                        "min_dot": 0.999
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "inset_region",
+                    "distance": 0.5,
+                    "attribute_policy": "generated_charts"
+                  }
+                }
+              },
+              {
+                "name": "cavity",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "cavity_inset",
+                      "role": "cap"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "extrude_region",
+                    "distance": -2.5,
+                    "attribute_policy": "generated_charts"
+                  }
+                }
+              },
+              {
+                "name": "channel",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "normal",
+                        "direction": [
+                          0,
+                          0,
+                          1
+                        ],
+                        "min_dot": 0.999
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "closed_path_feature",
+                    "params": {
+                      "anchor": [
+                        0,
+                        0,
+                        1.5
+                      ],
+                      "tangent": [
+                        1,
+                        0,
+                        0
+                      ],
+                      "path": [
+                        [
+                          {
+                            "parameter": "body_width",
+                            "scale": -0.5,
+                            "offset": 1
+                          },
+                          -2
+                        ],
+                        [
+                          {
+                            "parameter": "body_width",
+                            "scale": 0.5,
+                            "offset": -1
+                          },
+                          -2
+                        ],
+                        [
+                          {
+                            "parameter": "body_width",
+                            "scale": 0.5,
+                            "offset": -1
+                          },
+                          2
+                        ],
+                        [
+                          {
+                            "parameter": "body_width",
+                            "scale": -0.5,
+                            "offset": 1
+                          },
+                          2
+                        ]
+                      ],
+                      "width": 0.2,
+                      "corner": "miter",
+                      "feature": {
+                        "kind": "groove",
+                        "depth": 0.1
+                      },
+                      "name": "perimeter"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "vents",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "channel",
+                      "role": "island"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "feature_pattern",
+                    "params": {
+                      "feature": {
+                        "kind": "pocket",
+                        "params": {
+                          "anchor": [
+                            {
+                              "parameter": "vent_spacing",
+                              "scale": -2,
+                              "offset": 0
+                            },
+                            0,
+                            1.5
+                          ],
+                          "tangent": [
+                            1,
+                            0,
+                            0
+                          ],
+                          "profile": {
+                            "kind": "rectangle",
+                            "center": [
+                              0,
+                              0
+                            ],
+                            "size": [
+                              0.22,
+                              2.4
+                            ]
+                          },
+                          "termination": {
+                            "kind": "through",
+                            "exit": {
+                              "source": {
+                                "kind": "output",
+                                "step": "cavity",
+                                "role": "cap"
+                              },
+                              "entity_kind": "face",
+                              "min_count": 1,
+                              "max_count": 1
+                            }
+                          },
+                          "name": "vent"
+                        }
+                      },
+                      "placement": {
+                        "kind": "linear",
+                        "step": [
+                          {
+                            "parameter": "vent_spacing",
+                            "scale": 1,
+                            "offset": 0
+                          },
+                          0
+                        ],
+                        "count": 5
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "name": "reinforcement",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "cavity",
+                      "role": "cap"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "closed_path_feature",
+                    "params": {
+                      "anchor": [
+                        0,
+                        0,
+                        1
+                      ],
+                      "tangent": [
+                        1,
+                        0,
+                        0
+                      ],
+                      "path": [
+                        [
+                          -2.7,
+                          -1.7
+                        ],
+                        [
+                          2.7,
+                          -1.7
+                        ],
+                        [
+                          2.7,
+                          1.7
+                        ],
+                        [
+                          -2.7,
+                          1.7
+                        ]
+                      ],
+                      "width": 0.15,
+                      "corner": "miter",
+                      "feature": {
+                        "kind": "rib",
+                        "height": 0.15
+                      },
+                      "name": "reinforcement"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "left_flange",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "channel",
+                      "role": "rim"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "edge_flange",
+                    "edge": {
+                      "source": {
+                        "kind": "query",
+                        "query": {
+                          "kind": "edge_bounds",
+                          "min": [
+                            -4.51,
+                            -3,
+                            1.5
+                          ],
+                          "max": [
+                            -3.99,
+                            3,
+                            1.5
+                          ],
+                          "mode": "contained"
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 1,
+                      "max_count": 1
+                    },
+                    "params": {
+                      "span": [
+                        0.8,
+                        5.2
+                      ],
+                      "reach": {
+                        "parameter": "flange_reach",
+                        "scale": 1,
+                        "offset": 0
+                      },
+                      "thickness": 0.25
+                    }
+                  }
+                }
+              },
+              {
+                "name": "left_mounts",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "left_flange",
+                      "role": "top"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "feature_pattern",
+                    "params": {
+                      "feature": {
+                        "kind": "pocket",
+                        "params": {
+                          "anchor": [
+                            {
+                              "parameter": "body_width",
+                              "scale": -0.5,
+                              "offset": -0.35
+                            },
+                            -1.5,
+                            1.5
+                          ],
+                          "tangent": [
+                            1,
+                            0,
+                            0
+                          ],
+                          "profile": {
+                            "kind": "circle",
+                            "center": [
+                              0,
+                              0
+                            ],
+                            "radius": 0.12,
+                            "segments": 12
+                          },
+                          "termination": {
+                            "kind": "through",
+                            "exit": {
+                              "source": {
+                                "kind": "output",
+                                "step": "left_flange",
+                                "role": "bottom"
+                              },
+                              "entity_kind": "face",
+                              "min_count": 1,
+                              "max_count": 1
+                            }
+                          },
+                          "name": "left_mount"
+                        }
+                      },
+                      "placement": {
+                        "kind": "linear",
+                        "step": [
+                          0,
+                          3
+                        ],
+                        "count": 2
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "name": "right_flange",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "channel",
+                      "role": "rim"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "edge_flange",
+                    "edge": {
+                      "source": {
+                        "kind": "query",
+                        "query": {
+                          "kind": "edge_bounds",
+                          "min": [
+                            3.99,
+                            -3,
+                            1.5
+                          ],
+                          "max": [
+                            4.51,
+                            3,
+                            1.5
+                          ],
+                          "mode": "contained"
+                        }
+                      },
+                      "entity_kind": "edge",
+                      "min_count": 1,
+                      "max_count": 1
+                    },
+                    "params": {
+                      "span": [
+                        0.8,
+                        5.2
+                      ],
+                      "reach": {
+                        "parameter": "flange_reach",
+                        "scale": 1,
+                        "offset": 0
+                      },
+                      "thickness": 0.25
+                    }
+                  }
+                }
+              },
+              {
+                "name": "right_mounts",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "right_flange",
+                      "role": "top"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "feature_pattern",
+                    "params": {
+                      "feature": {
+                        "kind": "pocket",
+                        "params": {
+                          "anchor": [
+                            {
+                              "parameter": "body_width",
+                              "scale": 0.5,
+                              "offset": 0.35
+                            },
+                            -1.5,
+                            1.5
+                          ],
+                          "tangent": [
+                            1,
+                            0,
+                            0
+                          ],
+                          "profile": {
+                            "kind": "circle",
+                            "center": [
+                              0,
+                              0
+                            ],
+                            "radius": 0.12,
+                            "segments": 12
+                          },
+                          "termination": {
+                            "kind": "through",
+                            "exit": {
+                              "source": {
+                                "kind": "output",
+                                "step": "right_flange",
+                                "role": "bottom"
+                              },
+                              "entity_kind": "face",
+                              "min_count": 1,
+                              "max_count": 1
+                            }
+                          },
+                          "name": "right_mount"
+                        }
+                      },
+                      "placement": {
+                        "kind": "linear",
+                        "step": [
+                          0,
+                          3
+                        ],
+                        "count": 2
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "name": "finish",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "component",
+                      "name": "power_body"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 50,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.18,
+                        0.24,
+                        0.32,
+                        1
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "response": {
+      "diagnostic": {
+        "candidate_count": 0,
+        "candidates": [],
+        "cause": {
+          "code": "unsupported_operation",
+          "condition": "pocket dimension-relative f32 precision bound",
+          "operation": {
+            "kind": "feature_pattern",
+            "parameters": {
+              "face": 288,
+              "params": {
+                "feature": {
+                  "kind": "pocket",
+                  "params": {
+                    "anchor": [
+                      -4.349999904632568,
+                      -1.5,
+                      1.5
+                    ],
+                    "name": "left_mount",
+                    "profile": {
+                      "center": [
+                        0.0,
+                        0.0
+                      ],
+                      "kind": "circle",
+                      "radius": 0.11999999731779099,
+                      "segments": 12
+                    },
+                    "tangent": [
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    "termination": {
+                      "exit_face": 289,
+                      "kind": "through"
+                    }
+                  }
+                },
+                "placement": {
+                  "count": 2,
+                  "kind": "linear",
+                  "step": [
+                    0.0,
+                    3.0
+                  ]
+                }
+              }
+            }
+          },
+          "operation_index": 0
+        },
+        "code": "program_failed",
+        "condition": "step_execution_failed",
+        "entity_scope": "unpublished_candidate",
+        "remedy": "revise parameters or the named step; the published document is unchanged",
+        "step": "left_mounts"
+      },
+      "error": "construction program Some(\"left_mounts\"): step_execution_failed",
+      "ok": false,
+      "revision": 0
+    }
+  }
+]

@@ -183,6 +183,19 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "surface_requires_empty_mesh": false,
             "execution": "CPU topology/sampling/attributes; GPU position and UV0 recipe materialization; CPU LOD/collision/export"
         },
+        "closed_features": {
+            "closed_path_feature": "cyclic constant-width miter grooves/ribs with independently editable retained islands; 3..32 samples",
+            "edge_flange": "shared-topology rectangular ears on one straight support edge and orthogonal incident side",
+            "feature_pattern": "atomic local pocket/pad/open-path repetitions; linear/radial/explicit placements; 1..32 requested instances subject to16hole support limit",
+            "native_capability": "closed_features_v1"
+        },
+        "component_selections": {
+            "commands": ["define_component", "remove_component"],
+            "program_action": "define_component",
+            "program_source": "component",
+            "maximum_definitions": 128,
+            "semantics": "Live edge-connected face component from an output/query seed; resolve and enforce seed/component counts against current topology after edits; no recursive component seeds"
+        },
         "operations": operation_names(),
         "queries": [
             "edge_loop",
@@ -303,7 +316,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "max_steps": mesh_document::program::MAX_STEPS,
             "max_parameters": mesh_document::program::MAX_PARAMETERS,
             "generated_ids": "fresh_per_regeneration",
-            "references": "ordered_named_outputs_or_count_checked_queries",
+            "references": "ordered_named_outputs_count_checked_queries_or_live_components",
             "evaluation": "full_replay_from_immutable_base"
         },
         "query_arithmetic": "approximate_f64_with_explicit_fallback_flag",

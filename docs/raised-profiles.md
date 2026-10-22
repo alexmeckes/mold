@@ -17,8 +17,9 @@ schema shapes and [parameterized modeling](parameterized-modeling.md) for target
 projected onto the support plane; the normalized projected tangent defines local
 X, and outward normal cross X defines local Y. Height is finite, strictly positive
 and measured outward from that plane. The same projected anchor can place a pad
-on a recessed pocket floor. A tab in this first version must remain inside its
-support boundary; edge-attached tabs and overhanging footprints are unsupported.
+on a recessed pocket floor. A raised-profile tab must remain inside its
+support boundary. For a rectangular mounting ear beyond the outline, use the separate
+[attached edge flange](edge-flanges.md) operation and its orthogonal local contract.
 
 Footprints use the existing [profile shapes](profiles-and-holes.md), with one
 simple loop of 3–64 sampled corners, including concave polygons and rounded shapes.

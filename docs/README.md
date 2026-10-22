@@ -11,6 +11,7 @@ retain the conclusions and test counts from their recorded revisions.
 - [Contributing and verification](../CONTRIBUTING.md): setup, checks, evidence, and safe reruns.
 - [Modeling foundation and JSONL protocol](modeling-foundation.md): execution, transactions, selections, persistence and demo.
 - [Parameterized programs](parameterized-modeling.md): bounded scalars, named dependencies, regeneration and bake.
+- [Live component selections](live-component-selections.md): count-checked semantic seeds expanded against current topology.
 - [Enclosure workflow](enclosure-workflow.md): semantic queries, attributes, spatial rejection and OBJ import.
 
 ## Modeling contracts
@@ -18,6 +19,9 @@ retain the conclusions and test counts from their recorded revisions.
 - [Pocket and lip finishing](pocket-finishing.md): complete mitered mouth, floor and support-lip edge profiles.
 - [Integrated raised profiles](raised-profiles.md): strictly contained planar pads, ribs and tabs.
 - [Planar path features](path-features.md): open-polyline grooves and ribs with explicit miter joins and butt caps.
+- [Closed path features](closed-path-features.md): constant-width cyclic grooves/ribs and retained editable islands.
+- [Attached edge flanges](edge-flanges.md): bounded mounting ears beyond the body outline with shared topology.
+- [Integrated feature patterns](feature-patterns.md): atomic linear, radial or explicit repetitions of face-local edits.
 
 - [Attributed planar regions](attributed-planar-regions.md): explicit transfer for inset and extrusion on finished meshes.
 - [Profile pockets](profile-pockets.md): face-local blind recesses and paired-face through-openings.

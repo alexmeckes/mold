@@ -11,9 +11,11 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 pub mod assembly;
+pub mod components;
 mod native;
 pub mod program;
 pub mod program_detail;
+pub mod program_features;
 pub mod program_game;
 pub mod program_pockets;
 pub mod schema;
@@ -108,6 +110,13 @@ impl Selection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    DefineComponent {
+        name: String,
+        selection: components::ComponentSelection,
+    },
+    RemoveComponent {
+        name: String,
+    },
     DefineProgram {
         program: program::Program,
     },
@@ -231,6 +240,16 @@ pub enum SelectionOperation {
         axis_direction: [f32; 3],
         step_degrees: f32,
         count: u32,
+    },
+    ClosedPathFeature {
+        params: mesh_model::closed_path_feature::Params,
+    },
+    EdgeFlange {
+        edge_selection: String,
+        params: mesh_model::edge_flange::Params,
+    },
+    FeaturePattern {
+        params: mesh_model::feature_pattern::Params,
     },
     RaisedProfile {
         params: mesh_model::raised_profile::Params,
@@ -427,6 +446,8 @@ impl From<Operation> for Command {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Content {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub components: BTreeMap<String, components::ComponentSelection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub program: Option<program::ProgramState>,
     pub mesh: PolyMesh,
@@ -576,6 +597,7 @@ fn check_content(c: &Content) -> Result<()> {
         }
         check_selection(&c.mesh, s)?;
     }
+    components::check(c)?;
     Ok(())
 }
 fn prune(c: &mut Content) {
@@ -597,6 +619,7 @@ impl Document {
                 revision: 0,
                 next_id,
                 content: Content {
+                    components: BTreeMap::new(),
                     program: None,
                     mesh,
                     selections: BTreeMap::new(),
@@ -795,6 +818,24 @@ impl Document {
             command
         };
         match command {
+            Command::DefineComponent { name, selection } => {
+                if !valid_name(name)
+                    || candidate.components.contains_key(name)
+                    || candidate.selections.contains_key(name)
+                    || candidate.outputs.contains_key(name)
+                {
+                    return Err(DocumentError::Invalid(
+                        "invalid or already used component selection name".into(),
+                    ));
+                }
+                selection.resolve(candidate, name)?;
+                candidate.components.insert(name.clone(), selection.clone());
+            }
+            Command::RemoveComponent { name } => {
+                if candidate.components.remove(name).is_none() {
+                    return Err(DocumentError::Invalid("unknown component selection".into()));
+                }
+            }
             Command::Operation {
                 operation,
                 output_prefix,
@@ -1047,6 +1088,7 @@ impl Document {
         let previous = refs(&candidate.mesh);
         let base_refs = refs(&state.base);
         *candidate = Content {
+            components: BTreeMap::new(),
             program: None,
             mesh: state.base.clone(),
             selections: BTreeMap::new(),
@@ -1334,6 +1376,14 @@ impl Document {
 
 fn resolve(c: &Content, name: &str) -> Result<Selection> {
     let name = name.strip_prefix('$').unwrap_or(name);
+    if let Some(component) = c.components.get(name) {
+        if c.selections.contains_key(name) || c.outputs.contains_key(name) {
+            return Err(DocumentError::Invalid(
+                "ambiguous component selection name".into(),
+            ));
+        }
+        return component.resolve(c, name);
+    }
     let selection = match (c.selections.get(name), c.outputs.get(name)) {
         (Some(a), Some(b)) if a != b => {
             return Err(DocumentError::Invalid(
@@ -1524,6 +1574,53 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             width: *width,
             segments: *segments,
         },
+        SelectionOperation::ClosedPathFeature { params } => {
+            let fs = faces()?;
+            if fs.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "ClosedPathFeature requires exactly one face".into(),
+                ));
+            }
+            Operation::ClosedPathFeature {
+                face: fs[0],
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::FeaturePattern { params } => {
+            let fs = faces()?;
+            if fs.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "FeaturePattern requires exactly one face".into(),
+                ));
+            }
+            Operation::FeaturePattern {
+                face: fs[0],
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::EdgeFlange {
+            edge_selection,
+            params,
+        } => {
+            let fs = faces()?;
+            let selected = resolve(c, edge_selection)?;
+            let refs = selected.entities.iter().collect::<Vec<_>>();
+            let [EntityRef::Edge(edge)] = refs.as_slice() else {
+                return Err(DocumentError::Invalid(
+                    "EdgeFlange requires exactly one edge".into(),
+                ));
+            };
+            if fs.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "EdgeFlange requires exactly one face".into(),
+                ));
+            }
+            Operation::EdgeFlange {
+                face: fs[0],
+                edge: *edge,
+                params: params.clone(),
+            }
+        }
         SelectionOperation::RaisedProfile { params } => {
             let fs = faces()?;
             if fs.len() != 1 {

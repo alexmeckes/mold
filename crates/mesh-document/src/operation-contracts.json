@@ -3050,5 +3050,242 @@
     },
     "example_context": "Illustrative IDs only; requires compatible current mesh and a count-checked face selection.",
     "attribute_policy": "Retained face/wall charts are transferred per source face. Generated strips have separate charts; optional UV1/colors must uniformly cover touched faces or be absent. Selected feature creases may be consumed under the documented boundary policy."
+  },
+  "closed_path_feature": {
+    "selection": "exactly one ordinary planar face on a closed oriented solid",
+    "constraints": [
+      "3..32 simple cyclic centerline points; implicit closure, no repeated endpoint; positive finite width and groove depth or rib height",
+      "corner=miter; miter reach <=4 half-widths; inner/outer offset collapse, reversal, crossing or touching reject",
+      "source <=4096 faces and <=16384 triangles; <=16 named holes per retained rim/island; <=64 corners per boundary",
+      "outer footprint strictly contained in support; existing holes strictly inside inner loop move to island, outside outer stay rim; annulus intersections, contact and enclosed holes reject",
+      "dimension-relative f32 coordinates <=1e8 * scale and rounding <=2e-6 * scale; full intermediate/final geometry, orientation and shell-nesting validation",
+      "closed_features_v1 native capability"
+    ],
+    "limits": {
+      "cyclic_samples": {
+        "min": 3,
+        "max": 32
+      },
+      "source_faces": 4096,
+      "source_triangles": 16384,
+      "holes_per_face": 16,
+      "miter_half_widths": 4
+    },
+    "face_roles": [
+      "rim",
+      "island",
+      "floor",
+      "cap",
+      "walls",
+      "outer_walls",
+      "inner_walls",
+      "faces"
+    ],
+    "vertex_roles": [
+      "outer_rim",
+      "inner_rim",
+      "outer_floor",
+      "inner_floor",
+      "outer_cap",
+      "inner_cap"
+    ],
+    "edge_roles": [
+      "outer_rim",
+      "inner_rim",
+      "outer_floor",
+      "inner_floor",
+      "outer_cap",
+      "inner_cap"
+    ],
+    "attribute_policy": "Original corners and moved hole fields retained exactly; new corners sample audited source affine UV0/UV1/RGBA fields, residual <=2e-6 * max(1,max absolute source channel). Island and annular cap/floor inherit source material/shading; generated walls flat, metric UV0 and optional matching UV1, source endpoint colors. Generated edges seam=true crease=1; unrelated data retained.",
+    "example": {
+      "kind": "closed_path_feature",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "anchor": [
+            0,
+            0,
+            2
+          ],
+          "tangent": [
+            1,
+            0,
+            0
+          ],
+          "path": [
+            [
+              -2,
+              -1
+            ],
+            [
+              2,
+              -1
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              -2,
+              1
+            ]
+          ],
+          "width": 0.5,
+          "corner": "miter",
+          "feature": {
+            "kind": "groove",
+            "depth": 0.5
+          },
+          "name": "perimeter"
+        }
+      }
+    },
+    "example_context": "Illustrative revision-scoped IDs only; requires a compatible validated solid and count-checked semantic selections. Program targets resolve again on regeneration."
+  },
+  "edge_flange": {
+    "selection": "exactly one support face and one outer-boundary edge on a closed oriented solid; selection wrapper takes a second named edge_selection; program takes a count-checked edge target",
+    "constraints": [
+      "ordinary planar support and simple incident side, outward orthogonal side; exactly two edge incidents",
+      "span physical distances in support boundary winding; 0 < start < end < edge length; positive finite outward reach and inward thickness",
+      "rectangular attachment strip strictly inside side except chosen edge; remote geometry contact/intersections and swallowed shells reject",
+      "source <=4096 faces and <=16384 triangles; support outer <=62 corners, side <=60 before insertion; support named holes allowed; side holes unsupported",
+      "adds eight vertices and five faces; split-edge remnants retain source seam/crease; full geometry/orientation/nesting and dimension-relative f32 placement/represented-dimension audits",
+      "closed_features_v1 native capability"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_triangles": 16384,
+      "support_outer_corners": 62,
+      "side_corners": 60,
+      "generated_vertices": 8,
+      "generated_faces": 5
+    },
+    "face_roles": [
+      "support",
+      "attachment",
+      "top",
+      "bottom",
+      "walls",
+      "faces"
+    ],
+    "edge_roles": [
+      "root",
+      "outer",
+      "remaining"
+    ],
+    "vertex_roles": [
+      "flange"
+    ],
+    "attribute_policy": "Original support/side corners retain exact material/shading/UV0/UV1/RGBA; new corners evaluate each independently audited affine chart. Five generated faces use metric UV0 and optional matching UV1, support material and flat shading; source root-edge RGBA repeats across reach/thickness. Generated edges seam=true crease=1; remaining original-edge segments inherit policies; unrelated data retained.",
+    "example": {
+      "kind": "edge_flange",
+      "parameters": {
+        "face": 1,
+        "edge": 2,
+        "params": {
+          "span": [
+            1,
+            3
+          ],
+          "reach": 2,
+          "thickness": 1
+        }
+      }
+    },
+    "example_context": "Illustrative revision-scoped IDs only; requires a compatible validated solid and count-checked semantic selections. Program targets resolve again on regeneration."
+  },
+  "feature_pattern": {
+    "selection": "exactly one retained ordinary planar support face on a closed oriented solid; paired through pockets also require one distinct parallel opposite exit face",
+    "constraints": [
+      "repeat pocket, raised_profile or open path_feature as local edits of one body; no whole-body duplication",
+      "linear, radial or explicit offsets in original anchor/tangent frame; radial rotates anchor/tangent and footprint about relative center; finite degrees reduced modulo360 before trigonometry, exact cardinal axes",
+      "placement frame translation plus basis error times generated footprint lever arm <=2e-6 * smallest generated feature edge, in addition to underlying dimension-relative precision audits",
+      "1..32 requested placements; existing 16-hole face topology bound limits successful footprint count to available support holes and paired exit holes",
+      "underlying profile/path, precision, source (<=4096 faces/16384 triangles per instance) and attribute budgets enforced at every intermediate; full final orientation/nesting and intersection validation",
+      "strictly interior disjoint footprints; overlapping/contacting/repeated/out-of-bounds instances reject atomically including a failing middle instance",
+      "base name1..48 ASCII alphanumeric/_.- bytes; footprint names append _instance_N starting at0",
+      "stable instance_N.ROLE plus deduplicated aggregate ROLE for face/vertex/edge roles; ancestry composed to original input",
+      "closed_features_v1 native capability"
+    ],
+    "limits": {
+      "requested_placements": {
+        "min": 1,
+        "max": 32
+      },
+      "holes_per_support_face": 16,
+      "name_bytes": 48
+    },
+    "face_roles": [
+      "rim",
+      "cap",
+      "floor",
+      "exit_rim",
+      "walls",
+      "faces",
+      "instance_N.ROLE"
+    ],
+    "edge_roles": [
+      "rim",
+      "cap",
+      "floor",
+      "exit_rim",
+      "instance_N.ROLE"
+    ],
+    "vertex_roles": [
+      "created",
+      "border",
+      "rim",
+      "cap",
+      "floor",
+      "exit_rim",
+      "instance_N.ROLE"
+    ],
+    "attribute_policy": "Delegated feature policies apply independently to every instance: retained charts/source materials and optional channels survive; generated walls use explicit charts with entrance colors and seam/crease policies. Provenance composes intermediate parents back to original source. Earlier instance roles are retained and checked against final topology.",
+    "example": {
+      "kind": "feature_pattern",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "feature": {
+            "kind": "raised_profile",
+            "params": {
+              "anchor": [
+                -3,
+                0,
+                2
+              ],
+              "tangent": [
+                1,
+                0,
+                0
+              ],
+              "profile": {
+                "kind": "rectangle",
+                "center": [
+                  0,
+                  0
+                ],
+                "size": [
+                  1,
+                  2
+                ]
+              },
+              "height": 0.75,
+              "name": "pads"
+            }
+          },
+          "placement": {
+            "kind": "linear",
+            "step": [
+              3,
+              0
+            ],
+            "count": 3
+          }
+        }
+      }
+    },
+    "example_context": "Illustrative revision-scoped IDs only; requires a compatible validated solid and count-checked semantic selections. Program targets resolve again on regeneration."
   }
 }

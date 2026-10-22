@@ -1,0 +1,10 @@
+{
+  "target/release/mesh-cli": "e1fcf7101610caa12fc3ddbbe82ffd85f1a4f415bf87961f6a139990e25ec86c",
+  "artifacts/closed-features/audit-export.py": "4dc3c39ccbb3c0dd27f63794cbd8c3ef63549084f6710f7c972b5dddafbbdb0b",
+  "artifacts/closed-features/build-fixtures.py": "d6fd272c3bd0a6ed74df4ab46a26cdb09014586677731d74f8a1eb86a27dc471",
+  "artifacts/closed-features/verify.py": "2b5bb534da3ecab18793098427492a72f3309fdb1ea64148e54724a9a5c0c005",
+  "artifacts/closed-features/assembly.json": "b260e3f09f7020aaecd0d5c142b1f309d40810a6d948bf99c5465f34be1646f1",
+  "artifacts/closed-features/export-options.json": "b59c21a3f5ab8923d4e62f57e30ceec4b4e166f40fc22cd5adbb4f26acb0f1a5",
+  "artifacts/closed-features/geometry-contract.json": "30b11829590b78ae10b6489485ad0098933a9b4dbdfa2bfacd37e5c2a05d4d76",
+  "artifacts/closed-features/power-unit-program.json": "286b1e07ff6dc411f47a12d82758d417556a1503b67522db5aa862f6e00cea99"
+}

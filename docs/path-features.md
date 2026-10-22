@@ -91,3 +91,7 @@ atomic failure, request replay, undo/redo and native persistence follow the norm
 recipe; the configured executor evaluates the complete recipe, followed by CPU
 publication validation. Reference/GPU agreement is checked separately from the
 analytical volume, corner and attribute expectations in the focused tests.
+
+For cyclic perimeter channels with an editable central island, use the separate
+[closed path feature](closed-path-features.md) operation. It checks inner and outer
+offset progression and constructs an annular floor/cap with shared topology.

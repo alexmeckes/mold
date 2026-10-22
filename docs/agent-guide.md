@@ -11,6 +11,7 @@ Use this guide to find the correct interface and make a bounded edit. Start with
 | Drive a modeling session or inspect/export a document | JSONL `mesh-cli run`; requests in [`mesh-cli/src/protocol.rs`](../crates/mesh-cli/src/protocol.rs) |
 | Build an editable parameterized asset | [`Program`, `Action`, `Edit`, `Target`](../crates/mesh-document/src/program.rs), [program guide](parameterized-modeling.md) |
 | Change atomicity, named selections, persistence or replay | [`mesh-document/src/lib.rs`](../crates/mesh-document/src/lib.rs), [document overview](../crates/mesh-document/README.md) |
+| Add or change live whole-component selections | [`components.rs`](../crates/mesh-document/src/components.rs), [component contracts](live-component-selections.md) |
 | Change checkpoint validation or native capability upgrades | [`mesh-document/src/native.rs`](../crates/mesh-document/src/native.rs) and its `native/` modules |
 | Implement geometry or topology and recipe planning | [`Operation`, `plan`, `PolyMesh`](../crates/mesh-model/src/lib.rs), [model overview](../crates/mesh-model/README.md) and operation-specific modules |
 | Change configured GPU recipe execution | [`mesh-gpu/src/modeling.rs`](../crates/mesh-gpu/src/modeling.rs), [execution boundary](modeling-foundation.md#execution-and-publication) |
@@ -19,11 +20,17 @@ Use this guide to find the correct interface and make a bounded edit. Start with
 CLI orchestration stays in [`main.rs`](../crates/mesh-cli/src/main.rs); runtime
 capability assembly lives in [`capabilities.rs`](../crates/mesh-cli/src/capabilities.rs).
 
+For integrated enclosure features, consult [closed path features](closed-path-features.md),
+[edge flanges](edge-flanges.md), and [feature patterns](feature-patterns.md). These
+edit the existing surface with shared topology and explicit bounds. They do not
+implicitly Boolean-union separate parts. [Live component selections](live-component-selections.md)
+provide current whole-component faces for subsequent operations.
+
 The direct model operation, document selection operation and program edit are
 separate types. An operation supported by one layer need not have a wrapper in the
 others. A direct `Operation` accepts typed entity IDs; `apply_to_selection` resolves
-named document selections; program edits resolve named outputs or semantic queries
-again on each regeneration. Do not transplant an example between these shapes.
+named document selections; program edits resolve named outputs, semantic queries or
+live components again on each regeneration. Do not transplant an example between these shapes.
 
 ## Extend an operation across layers
 
@@ -104,6 +111,14 @@ roles such as `raised.cap`; `apply_to_selection` can consume `"$raised.cap"`.
 `resolve` returns revision-qualified references. Roles may be empty and are specific
 to the operation; face roles do not automatically imply vertex or edge groups.
 Document outputs prefix vertex roles with `vertices.` and edge roles with `edges.`.
+A stored face output is a set of tracked descendants, not a promise to include every
+face added later. For a whole body that keeps changing, define a live component
+selection from a count-checked semantic face query or face output. Resolution expands
+the seed to the currently connected face component, checks the final count, and
+rejects seeds spanning disconnected components. Component seeds cannot recursively
+reference other components or project edge/vertex targets. Programs can consume
+`{"kind":"component","name":"body"}` as a target source; keep both seed and final
+component counts bounded. See [component selection contracts](live-component-selections.md).
 
 For interactive commands, resolve/query, verify entity kind and expected count in the
 controller, then submit the edit at that same revision. `select_normal` itself does

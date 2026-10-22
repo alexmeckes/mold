@@ -1,0 +1,11 @@
+{
+  "target/release/mesh-cli": "a558cc0c76b3a6dd39574837c67ef628417ba97fb04f7cdf552d1e0ed48ac171",
+  "artifacts/closed-features/audit-export.py": "4dc3c39ccbb3c0dd27f63794cbd8c3ef63549084f6710f7c972b5dddafbbdb0b",
+  "artifacts/closed-features/audit-geometry.py": "3229f0090c3dfdce2e2fb3ef27f44ed408204e1a8315565557a11e951982da0f",
+  "artifacts/closed-features/build-fixtures.py": "54aacacd460ce356912b00d4a34d2b3e86f513c460d50460285cf2b4f8c831ac",
+  "artifacts/closed-features/verify.py": "2b5bb534da3ecab18793098427492a72f3309fdb1ea64148e54724a9a5c0c005",
+  "artifacts/closed-features/assembly.json": "b260e3f09f7020aaecd0d5c142b1f309d40810a6d948bf99c5465f34be1646f1",
+  "artifacts/closed-features/export-options.json": "b59c21a3f5ab8923d4e62f57e30ceec4b4e166f40fc22cd5adbb4f26acb0f1a5",
+  "artifacts/closed-features/geometry-contract.json": "e8df12e21f44b1a461caac0a272609ecd8c9213bbf8db110a4d34fa9f186075b",
+  "artifacts/closed-features/power-unit-program.json": "68adbfef33fe1429b14692b0eb46e4756c9f4f6b2086554f86241fdb7f2d5ac1"
+}

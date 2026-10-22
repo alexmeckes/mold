@@ -1,0 +1,6 @@
+{"command":"describe_operation","operation":"edge_flange"}
+{"command":"apply","request_id":"define-ear","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"reach":{"value":2,"min":0.5,"max":4}},"steps":[{"name":"body","action":{"kind":"box","size":[8,6,4]}},{"name":"ear","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"edge_flange","edge":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-4,-3,2],"max":[4,-3,2],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"params":{"span":[1,3],"reach":{"parameter":"reach"},"thickness":1}}}}]}}]}
+{"command":"resolve","name":"ear.top"}
+{"command":"resolve","name":"ear.edges.root"}
+{"command":"apply","request_id":"extend-ear","expected_revision":1,"commands":[{"command":"set_parameters","values":{"reach":3}}]}
+{"command":"inspect"}

@@ -1,0 +1,6 @@
+{"command":"apply","request_id":"pattern-body","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[12,10,4]}},"output_prefix":"body"}]}
+{"command":"select_normal","request_id":"pattern-support","expected_revision":1,"name":"support","normal":[0,0,1],"min_dot":0.999}
+{"command":"apply","request_id":"pattern-pads","expected_revision":2,"commands":[{"command":"apply_to_selection","name":"support","operation":{"kind":"feature_pattern","params":{"feature":{"kind":"raised_profile","params":{"anchor":[-3,0,2],"tangent":[1,0,0],"profile":{"kind":"rectangle","center":[0,0],"size":[1,2]},"height":0.75,"name":"pads"}},"placement":{"kind":"linear","step":[3,0],"count":3}}},"output_prefix":"pads"}]}
+{"command":"resolve","name":"pads.cap"}
+{"command":"resolve","name":"pads.edges.instance_0.cap"}
+{"command":"inspect"}

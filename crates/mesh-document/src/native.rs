@@ -285,6 +285,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "closed_features_v1",
+        diagnostic: "closed path features, edge flanges, feature patterns and live component selections require closed_features_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_closed_features,
+                uses_closed_features,
+                uses_closed_features,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1124,4 +1136,33 @@ fn uses_feature_finishing<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed feature finishing data serializes"))
+}
+
+fn uses_closed_features<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "closed_path_feature"
+                            | "edge_flange"
+                            | "feature_pattern"
+                            | "define_component"
+                            | "component"
+                    )
+                ) || matches!(
+                    object.get("command").and_then(|v| v.as_str()),
+                    Some("define_component" | "remove_component")
+                ) || object
+                    .get("components")
+                    .and_then(|v| v.as_object())
+                    .is_some_and(|v| !v.is_empty())
+                    || object.values().any(visit)
+            }
+            serde_json::Value::Array(array) => array.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed closed feature data serializes"))
 }

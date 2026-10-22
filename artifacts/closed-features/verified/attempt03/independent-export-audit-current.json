@@ -1,0 +1,28 @@
+{
+  "status": "pass",
+  "glb_sha256": "57e8c4d83de433cf0ae24a9e260282d97c1b6f7eb01d08cfec34d9e258a211b5",
+  "meshes": [
+    {
+      "mesh": "power_unit",
+      "triangles": 432,
+      "source_faces": 112,
+      "max_oriented_area_vector_error": 0.0,
+      "smooth_corners": 0,
+      "flat_corners": 1296,
+      "max_split_normal_error": 2.996275713809702e-08
+    }
+  ],
+  "corner_records": 1296,
+  "all_exported_position_uv0_uv1_color_tuples_match_source_after_f32": true,
+  "all_source_corner_records_present": true,
+  "all_triangles_belong_to_one_source_face": true,
+  "all_triangles_follow_source_face_winding": true,
+  "per_face_oriented_areas_match_source_boundaries_including_holes": true,
+  "max_oriented_area_vector_error": 0.0,
+  "pbr_materials_match_options": true,
+  "normal_tangent_frames_valid": true,
+  "source_shading_split_normals_independently_verified": true,
+  "max_split_normal_error": 2.996275713809702e-08,
+  "no_collapsed_uv_triangles": true,
+  "scope": "source-corner association, source-face triangle ownership/winding, oriented boundary area including holes and triangle counts; no atlas nonoverlap or uniform-density claim"
+}

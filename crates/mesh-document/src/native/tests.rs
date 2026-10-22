@@ -54,6 +54,7 @@ fn native_capability_order_is_stable() {
             "rounded_bevel_v1",
             "integrated_pockets_v1",
             "feature_finishing_v1",
+            "closed_features_v1",
         ]
     );
 }
@@ -1729,4 +1730,88 @@ fn feature_finishing_capability_guards_each_operation_in_isolated_ledgers() {
             );
         }
     }
+}
+
+#[test]
+fn closed_features_capability_guards_current_history_and_abandoned_requests() {
+    use serde_json::json;
+    let target = json!({"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1});
+    let edits = [
+        json!({"kind":"closed_path_feature","params":{"anchor":[0,0,1],"tangent":[1,0,0],"path":[[-2,-1],[2,-1],[2,1],[-2,1]],"width":0.2,"corner":"miter","feature":{"kind":"groove","depth":0.1},"name":"loop"}}),
+        json!({"kind":"edge_flange","edge":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-4,-3,1],"max":[4,-3,1],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"params":{"span":[1,3],"reach":0.5,"thickness":0.2}}),
+        json!({"kind":"feature_pattern","params":{"feature":{"kind":"raised_profile","params":{"anchor":[-1,0,1],"tangent":[1,0,0],"profile":{"kind":"rectangle","center":[0,0],"size":[0.5,0.5]},"height":0.2,"name":"pads"}},"placement":{"kind":"linear","step":[2,0],"count":2}}}),
+    ];
+    let mut programs=edits.into_iter().map(|operation|json!({"version":1,"parameters":{},"steps":[{"name":"box","action":{"kind":"box","size":[8,6,2]}},{"name":"detail","action":{"kind":"edit","target":target,"operation":operation}}]})).collect::<Vec<_>>();
+    programs.push(json!({"version":1,"parameters":{},"steps":[{"name":"box","action":{"kind":"box","size":[8,6,2]}},{"name":"body","action":{"kind":"define_component","selection":{"seed":target,"min_count":6,"max_count":100}}}]}));
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before("closed_features_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&"closed_features_v1".into())
+    );
+    for p in programs {
+        let mut document = Document::new(PolyMesh::default()).unwrap();
+        document
+            .apply_commands(
+                "feature",
+                vec![Command::DefineProgram {
+                    program: serde_json::from_value(p).unwrap(),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                document.undo().unwrap();
+            }
+            if stage == 2 {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&document.state).unwrap()).unwrap();
+            match stage {
+                0 => {
+                    assert!(uses_closed_features(&state.content));
+                    state.history.clear();
+                    state.requests.clear();
+                }
+                1 => {
+                    assert!(!uses_closed_features(&state.content));
+                    assert!(state.history.iter().any(uses_closed_features));
+                    state.requests.clear();
+                }
+                2 => {
+                    assert!(!uses_closed_features(&state.content));
+                    assert!(!state.history.iter().any(uses_closed_features));
+                    assert!(state.requests.values().any(uses_closed_features));
+                }
+                _ => unreachable!(),
+            }
+            state.capabilities = capabilities_before("closed_features_v1");
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("closed_features_v1")
+            );
+        }
+    }
+    assert!(uses_closed_features(
+        &json!({"command":"remove_component","name":"body"})
+    ));
+    assert!(uses_closed_features(
+        &json!({"kind":"component","name":"body"})
+    ));
+    assert!(!uses_closed_features(&json!({"components":{}})));
 }

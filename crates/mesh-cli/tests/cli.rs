@@ -56,6 +56,14 @@ fn focused_discovery_preserves_catalog_and_private_preview_state() {
     assert!(advertised.contains(&json!("rounded_bevel")));
     assert!(advertised.contains(&json!("profile_pocket")));
     assert!(advertised.contains(&json!("integrated_panel_seat")));
+    for name in ["closed_path_feature", "edge_flange", "feature_pattern"] {
+        assert!(advertised.contains(&json!(name)));
+    }
+    assert!(bundle["result"]["schemas"]["component_selection"].is_object());
+    assert_eq!(
+        capabilities["result"]["component_selections"]["program_source"],
+        "component"
+    );
     let variants = bundle["result"]["schemas"]["operation"]["oneOf"]
         .as_array()
         .unwrap();
@@ -77,6 +85,9 @@ fn focused_discovery_preserves_catalog_and_private_preview_state() {
         "rounded_bevel",
         "profile_pocket",
         "integrated_panel_seat",
+        "closed_path_feature",
+        "edge_flange",
+        "feature_pattern",
     ] {
         let focused = c.send(json!({"command":"describe_operation","operation":name}));
         assert_eq!(focused["ok"], true, "{focused}");
@@ -409,4 +420,60 @@ fn reference_rounded_bevel_prepare_parameter_replay_and_recovery() {
         client.send(json!({"command":"describe_operation","operation":"rounded_bevel"}))["ok"],
         true
     );
+}
+
+#[test]
+fn reference_closed_feature_examples_and_live_component_commands_continue_after_errors() {
+    for example in [
+        include_str!("../../../docs/examples/closed-path-features.jsonl"),
+        include_str!("../../../docs/examples/edge-flanges.jsonl"),
+        include_str!("../../../docs/examples/feature-patterns.jsonl"),
+    ] {
+        let mut client = Client::reference();
+        for line in example.lines().filter(|line| !line.trim().is_empty()) {
+            let response = client.send(serde_json::from_str(line).unwrap());
+            assert_eq!(response["ok"], true, "{line}: {response}");
+        }
+    }
+    let mut client = Client::reference();
+    let body = client.send(json!({"command":"apply","request_id":"body","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[12,10,4]}}}]}));
+    assert_eq!(body["ok"], true, "{body}");
+    let component = json!({"seed":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,-1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"min_count":1,"max_count":100});
+    let definition = client.send(json!({"command":"apply","request_id":"component","expected_revision":1,"commands":[{"command":"define_component","name":"housing","selection":component}]}));
+    assert_eq!(definition["ok"], true, "{definition}");
+    let initial = client.send(json!({"command":"resolve","name":"housing"}));
+    assert_eq!(initial["ok"], true, "{initial}");
+    let selected = client.send(json!({"command":"select_normal","request_id":"support","expected_revision":2,"name":"support","normal":[0,0,1],"min_dot":0.999}));
+    assert_eq!(selected["ok"], true, "{selected}");
+    let mut edit: Value = serde_json::from_str(
+        include_str!("../../../docs/examples/feature-patterns.jsonl")
+            .lines()
+            .nth(2)
+            .unwrap(),
+    )
+    .unwrap();
+    edit["expected_revision"] = json!(3);
+    let edited = client.send(edit);
+    assert_eq!(edited["ok"], true, "{edited}");
+    let grown = client.send(json!({"command":"resolve","name":"housing"}));
+    assert_eq!(grown["ok"], true, "{grown}");
+    assert_eq!(initial["result"]["references"].as_array().unwrap().len(), 6);
+    assert_eq!(grown["result"]["references"].as_array().unwrap().len(), 21);
+    let mut impossible = component;
+    impossible["min_count"] = json!(22);
+    impossible["max_count"] = json!(22);
+    let rejected = client.send(json!({"command":"apply","request_id":"bad-component-count","expected_revision":4,"commands":[{"command":"define_component","name":"impossible","selection":impossible}]}));
+    assert_eq!(rejected["ok"], false, "{rejected}");
+    assert_eq!(rejected["revision"], 4);
+    assert_eq!(
+        client.send(json!({"command":"resolve","name":"housing"})),
+        grown
+    );
+    let removed = client.send(json!({"command":"apply","request_id":"remove-component","expected_revision":4,"commands":[{"command":"remove_component","name":"housing"}]}));
+    assert_eq!(removed["ok"], true, "{removed}");
+    assert_eq!(
+        client.send(json!({"command":"resolve","name":"housing"}))["ok"],
+        false
+    );
+    assert_eq!(client.send(json!({"command":"inspect"}))["ok"], true);
 }
