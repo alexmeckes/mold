@@ -245,3 +245,55 @@ corner can make the f32 Mikk angle weight produce a zero vector despite positive
 world/UV triangle areas. Non-normal-textured materials emit labeled deterministic
 orthogonal fallback frames in that case; normal-textured materials reject. See
 the [tangent finishing policy](modular-game-assets.md#uv-tangent-and-material-finishing).
+
+## Bounded bevels on nonconvex prismatic neighborhoods
+
+`prismatic_bevel` accepts 1..32 unique interior edges with disjoint endpoints,
+positive tangent-travel `width`, and 1..16 circular chord `segments`. The body need
+not be convex: a convex corner removes material; a reentrant corner fills material
+into a recess or bore. The same local circular construction handles both signs.
+At a right angle, tangent travel equals circle radius. Other supported angles use
+`radius = width * tan(smaller_cross_section_angle / 2)`.
+
+Each selected edge must have trivalent endpoints, two simple planar side faces,
+matching perpendicular cross-section rays at both ends, and perpendicular planar
+end caps. End caps can contain named holes; their ring boundaries and names remain
+intact. This supports longitudinal corners of rectangular openings and recessed
+prismatic housings. It does not bevel the whole opening rim or support connected
+edge chains, selected-edge junctions, arbitrary endpoint valence, rolling-ball
+blends, or curved/nonplanar side faces. The smaller cross-section angle must be
+approximately 11..169 degrees. The legacy `local_bevel`, `bevel_profile`, and
+`prismatic_fillet` contracts retain their existing convex restrictions.
+
+Edges are solved in sorted ID order against the current retained cross-section
+segments. Width must be less than half each incident current cross-section edge;
+this conservative bound rejects overlapping neighboring trims. Selected endpoint
+neighborhoods cannot contain seams or nonzero creases. The full output undergoes
+represented-mesh and intersection validation. Source input is unchanged on error.
+The source budget is 8192 vertices and 8192 faces. Each new position uses a local
+f64 displacement, an audited f32 literal (error at most `width * 1e-5`), and explicit
+GPU materialization; affine stencils separately transfer corner channels.
+
+Retained faces preserve material/shading and interpolate UV0, UV1 and colors from
+their source chart. New strips use explicit UV0 charts and the lower-ID incident
+side face's material/shading. Optional UV1/colors on strips must be absent on both
+side faces or the same constant on both. Nonconstant end-cap channels are allowed.
+New chart discontinuities become seams; remote surviving edge policies and face
+IDs remain intact. Author new UV charts after beveling when the side channels
+cannot meet this transfer rule. Output roles are `bevel_faces`, `modified_faces`,
+and `faces` (their union). Native documents require `prismatic_bevel_v1`, including
+when the operation is retained only in undo history or request receipts.
+
+Selection/program edit:
+
+```json
+{"kind":"prismatic_bevel","width":0.04,"segments":4}
+```
+
+A rectangular profile with outer size `[8,6]`, named opening `[4,2]`, and extrusion
+height `3` can select all four longitudinal opening corners with the count-checked
+edge query below. Its narrow middle-height slab excludes cap edges.
+
+```json
+{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-2.01,-1.01,1.4],"max":[2.01,1.01,1.6],"mode":"intersects"}},"entity_kind":"edge","min_count":4,"max_count":4}
+```

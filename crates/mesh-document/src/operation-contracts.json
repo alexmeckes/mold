@@ -2412,5 +2412,31 @@
       }
     },
     "example_context": "Illustrative disjoint complete source and target IDs"
+  },
+  "prismatic_bevel": {
+    "selection": "1..32 unique endpoint-disjoint interior edges on planar prismatic neighborhoods; source need not be convex",
+    "constraints": [
+      "Positive finite tangent-travel width, 1..16 circular chord segments; convex trims and reentrant fills",
+      "Trivalent endpoints, matching perpendicular cross-section rays, perpendicular planar end caps (named holes supported); incident side faces simple",
+      "No selected-edge junctions, connected chains or rolling-ball blends; no protected seams/creases incident at selected endpoints",
+      "Width less than half both current incident cross-section edge lengths; sequential sorted edge solve; full candidate mesh and intersection validation",
+      "Retained UV0/UV1/colors use affine source-face stencils; new strips use explicit UV0 and require shared constant optional UV1/colors on both side charts; material/shading from lower-ID side face",
+      "Source at most 8192 vertices/faces; width-relative f32 local literal error <=1e-5; source unchanged on rejection"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "bevel_faces"
+    ],
+    "example": {
+      "kind": "prismatic_bevel",
+      "parameters": {
+        "edges": [
+          1
+        ],
+        "width": 0.1,
+        "segments": 4
+      }
+    }
   }
 }

@@ -231,6 +231,10 @@ pub enum SelectionOperation {
     SubdivideSemiSharp {
         decay: f32,
     },
+    PrismaticBevel {
+        width: f32,
+        segments: u32,
+    },
     LocalBevel {
         width: f32,
         segments: u32,
@@ -542,10 +546,28 @@ fn pre_attachment_capabilities() -> Vec<String> {
     c.push("shell_finishing_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_prismatic_capabilities() -> Vec<String> {
     let mut c = pre_attachment_capabilities();
     c.push("surface_attachments_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_prismatic_capabilities();
+    c.push("prismatic_bevel_v1".into());
+    c
+}
+fn uses_prismatic_bevel<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("prismatic_bevel")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed prismatic bevel data serializes"))
 }
 fn uses_attachments<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -2006,6 +2028,17 @@ impl Document {
                     "surface attachment data requires surface_attachments_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_prismatic_capabilities();
+        }
+        if state.capabilities == pre_prismatic_capabilities() {
+            if uses_prismatic_bevel(&state.content)
+                || state.history.iter().any(uses_prismatic_bevel)
+                || state.requests.values().any(uses_prismatic_bevel)
+            {
+                return Err(DocumentError::Invalid(
+                    "prismatic bevel data requires prismatic_bevel_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2281,6 +2314,12 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             faces: faces()?,
             decay: *decay,
         },
+        SelectionOperation::PrismaticBevel { width, segments } => Operation::PrismaticBevel {
+            edges: edges()?,
+            width: *width,
+            segments: *segments,
+        },
+
         SelectionOperation::LocalBevel { width, segments } => Operation::LocalBevel {
             edges: edges()?,
             width: *width,
@@ -3498,6 +3537,101 @@ mod persistence_tests {
                     .contains("curved_hard_surface_v1")
             );
         }
+    }
+    #[test]
+    fn prismatic_program_parameter_replay_and_native_roundtrip() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../../docs/examples/prismatic-bevel.jsonl"))
+                .unwrap();
+        let commands: Vec<Command> = serde_json::from_value(fixture["commands"].clone()).unwrap();
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands("opening", commands, &mut Reference)
+            .unwrap();
+        assert_eq!(
+            d.state.content.outputs["opening_bevel.bevel_faces"]
+                .entities
+                .len(),
+            16
+        );
+        let saved = d.to_json().unwrap();
+        let mut loaded = Document::from_json(&saved).unwrap();
+        assert_eq!(loaded.mesh(), d.mesh());
+        let command: Command = serde_json::from_value(
+            serde_json::json!({"command":"set_parameters","values":{"width":0.035}}),
+        )
+        .unwrap();
+        loaded
+            .apply_commands("resize", vec![command], &mut Reference)
+            .unwrap();
+        mesh_model::validate(loaded.mesh()).unwrap();
+        assert_ne!(loaded.mesh(), d.mesh());
+        assert_eq!(
+            loaded.state.content.outputs["opening_bevel.bevel_faces"]
+                .entities
+                .len(),
+            16
+        );
+    }
+    #[test]
+    fn prismatic_capability_checks_current_history_and_abandoned_receipts() {
+        let mut old = checkpoint();
+        old.capabilities = pre_prismatic_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .capabilities()
+                .contains(&"prismatic_bevel_v1".into())
+        );
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply(
+            "box",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        let edge = *d.mesh().edges.keys().next().unwrap();
+        d.apply(
+            "bevel",
+            vec![Operation::PrismaticBevel {
+                edges: vec![edge],
+                width: 0.1,
+                segments: 3,
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "new-branch",
+                    vec![Operation::SetMaterial {
+                        faces: d.mesh().faces.keys().copied().collect(),
+                        material: 2,
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_prismatic_capabilities();
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("prismatic_bevel_v1")
+            );
+        }
+        assert!(uses_prismatic_bevel(
+            &serde_json::json!({"nested":[{"kind":"prismatic_bevel"}]})
+        ));
+        assert!(!uses_curved(&serde_json::json!({"kind":"prismatic_bevel"})));
     }
     #[test]
     fn curved_classifier_covers_nested_program_and_selection_payloads() {
