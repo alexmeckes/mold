@@ -268,3 +268,86 @@ fn reentrant_fill_reaching_a_remote_component_rejects_exactly() {
     assert!(matches!(error, ModelError::Intersection { .. }), "{error}");
     assert_eq!(source, before);
 }
+
+#[test]
+fn source_seam_does_not_spread_to_a_near_collinear_disconnected_component() {
+    let mut source = cube();
+    let selected = *source
+        .edges
+        .iter()
+        .find(|(_, e)| {
+            e.vertices.iter().all(|v| {
+                let p = source.vertices[v];
+                p[1] == 1. && p[2] == 1.
+            })
+        })
+        .unwrap()
+        .0;
+    let seam = *source
+        .edges
+        .iter()
+        .find(|(_, e)| {
+            e.vertices.iter().all(|v| {
+                let p = source.vertices[v];
+                p[0] == 1. && p[1] == 1.
+            })
+        })
+        .unwrap()
+        .0;
+    source.edges.get_mut(&seam).unwrap().seam = true;
+    let remote = evaluate_reference(
+        &plan(
+            &PolyMesh::default(),
+            &Operation::Primitive(Primitive::Box {
+                size: [0.0001, 0.0001, 1.],
+            }),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let offset_id = source.next_id;
+    let offset = 1.000_000_1_f32 + 0.00005;
+    for (id, mut p) in remote.vertices {
+        p[0] += offset;
+        p[1] += offset;
+        source.vertices.insert(VertexId(id.0 + offset_id), p);
+    }
+    for (id, mut f) in remote.faces {
+        for v in &mut f.vertices {
+            v.0 += offset_id;
+        }
+        source.faces.insert(FaceId(id.0 + offset_id), f);
+    }
+    for (id, mut e) in remote.edges {
+        for v in &mut e.vertices {
+            v.0 += offset_id;
+        }
+        source.edges.insert(EdgeId(id.0 + offset_id), e);
+    }
+    source.next_id += remote.next_id;
+    validate(&source).unwrap();
+    let before = source
+        .edges
+        .iter()
+        .filter(|(id, _)| id.0 >= offset_id)
+        .map(|(&id, e)| (id, e.clone()))
+        .collect::<BTreeMap<_, _>>();
+    let result = evaluate_reference(
+        &plan(
+            &source,
+            &Operation::ConnectedBevel {
+                edges: vec![selected],
+                width: 0.25,
+            },
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    for (id, edge) in before {
+        assert_eq!(
+            result.edges[&id], edge,
+            "a disconnected edge must keep its original flags"
+        );
+    }
+    closed(&result);
+}
