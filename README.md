@@ -15,9 +15,9 @@ steps use the configured executor. There is no silent CPU execution fallback and
 
 | Area | Implemented capabilities | Main limits |
 | --- | --- | --- |
-| Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; quad grids, segmented boxes, discs/rings, wedges, icospheres, ribbons, cubic variable sweeps | Explicit polygonal sampling and per-constructor budgets |
+| Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; quad grids, segmented boxes, discs/rings, wedges, icospheres, ribbons, cubic variable sweeps, multi-span arbitrary-profile sweeps | Explicit polygonal sampling and per-constructor budgets |
 | Profiles and surfaces | Rounded/slot/polygon profiles, named holes, offsets, hollow extrusion, revolve, open/closed sweep, loft | Convex offsets; explicit path sampling; matched loft boundaries |
-| Local modeling | Attributed extract/duplicate/separate, conforming regional cuts, corner connects, region inset/extrusion, bridge/split/flip/collapse/delete, chamfers, orthogonal/prismatic fillets, convex local bevel networks, bend/taper/twist, lattice FFD and vertex conforming | Operation-specific topology, field and geometry audits |
+| Local modeling | Attributed extract/duplicate/separate, conforming regional cuts, corner connects, region inset/extrusion, bridge/split/flip/collapse/delete, chamfers, orthogonal/prismatic fillets, convex local bevel networks, bend/taper/twist, lattice FFD and vertex conforming with explicit normal policies, curved-region edits and projected surface cuts | Operation-specific topology, field and geometry audits |
 | Quads and shading | Loop/ring queries, cuts, slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
 | Repetition and joining | Mirror, welded mirror, linear/radial arrays, boundary weld, atomic mesh stitch, unequal-loop bridge, boundary caps, solidify | Explicit tolerances and topology contracts; arrays do not weld implicitly |
 | Solid operations | Concave-input CSG, plane cut/cap/bisect, named bodies; axial and face-local screw features | Closed oriented inputs; bounded clipping and f32 conversion |
@@ -27,7 +27,10 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | Documents | Parameters, named outputs, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
 | Inspection | JSONL commands and generated schemas, queries, ray/nearest hits, OBJ import/export, GLB export, complete mesh/shading reads, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
 
-The newest [curved hard-surface tools](docs/curved-hard-surface.md) add fractional
+The newest [curved surface detailing tools](docs/curved-surface-detailing.md) add
+connected curved-region inset/depth, crease-aware conforming policies and diagnostics,
+projected polyline traces and topology cuts, and multi-span polygon-profile sweeps.
+The [curved hard-surface tools](docs/curved-hard-surface.md) add fractional
 crease refinement, bounded lattice deformation and vertex conforming, convex
 local bevel networks, pinned conformal UV charts, stitching and density-aware atlases.
 The [articulated game asset tools](docs/articulated-game-assets.md) add

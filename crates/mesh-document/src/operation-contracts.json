@@ -1729,7 +1729,8 @@
     "selection": "faces",
     "constraints": [
       "removes unreferenced vertices",
-      "remaining mesh must validate"
+      "remaining mesh must validate",
+      "Remove deleted face UV1/color entries; retain surviving face corner channels exactly"
     ],
     "face_roles": [],
     "example": {
@@ -2033,6 +2034,218 @@
         "max_distance": 1,
         "offset": 0.01,
         "miss": "reject"
+      }
+    }
+  },
+  "surface_region": {
+    "selection": "connected orientable disk face patch",
+    "constraints": [
+      "1..256 triangle/quad faces and <=512 selected vertices; one boundary3..128; source<=2048faces/4096triangles",
+      "Selected triangle normals within75degrees of common mean; manifold vertex fans; no holes",
+      "Inset is boundary-vertex tangent travel, not constant geodesic width; depth follows area-weighted selected normals; travel<=0.2shortest selected edge",
+      "Cap corner channels retained exactly (geometric stretch); new strips use owner material/shading, per-edge UV0/UV1 if authored and endpoint colors; full geometry audit"
+    ],
+    "face_roles": [
+      "faces",
+      "cap",
+      "border"
+    ],
+    "example": {
+      "kind": "surface_region",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "spec": {
+          "inset": 0.05,
+          "depth": 0.05
+        }
+      }
+    }
+  },
+  "surface_cut": {
+    "selection": "single-valued selected curved disk patch",
+    "constraints": [
+      "1..128 unique selected faces with <=128 derived triangles; source<=2048 faces/4096 derived triangles; selected orientable single-valued disk",
+      "Directional projection of simple strictly convex closed loop3..16 points in plane perpendicular to direction; strictly interior footprint; max_distance in(0,1e6]",
+      "Actual face splitting and neighbor edge conformance; barycentric UV0/UV1/colors, per-parent shading/material/ancestry; original edge protections survive splitting; cut edge role is edges.cut",
+      "Reject uncovered, multilayer/grazing/ambiguous projections and invalid topology/geometry; output<=4096 faces and4096 vertices",
+      "Relative plane tolerance1e-6, projected triangle area scale\u00b2*1e-10, tiny segment scale*1e-7, f32 position error scale*1e-6, attribute barycentric clamp2e-6; near-degenerate configurations reject"
+    ],
+    "face_roles": [
+      "faces",
+      "inside",
+      "outside"
+    ],
+    "example": {
+      "kind": "surface_cut",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "path": [
+          [
+            -0.2,
+            -0.2,
+            1
+          ],
+          [
+            0.2,
+            -0.2,
+            1
+          ],
+          [
+            0.2,
+            0.2,
+            1
+          ],
+          [
+            -0.2,
+            0.2,
+            1
+          ]
+        ],
+        "direction": [
+          0,
+          0,
+          -1
+        ],
+        "max_distance": 2
+      }
+    }
+  },
+  "conform_surface": {
+    "selection": "complete source vertex components; independent target mesh",
+    "constraints": [
+      "1..1024 unique source vertices selecting complete components;<=8192source faces; independent validated target with1..2048triangles",
+      "Finite nearest or forward directional projection, max_distance in(0,1e6], offset magnitude<=1e6, explicit reject/keep misses",
+      "Offsets follow the selected normal policy; distance applies to pre-offset hit; deterministic nearest ties; f32 error<=2e-6*max(distance,abs(offset))",
+      "Vertex sampling does not certify whole-edge or whole-face offset distance. Candidate topology/geometry/intersections validated; quad diagonals declared; attrs/IDs retained",
+      "Selection/program target_selection resolves disjoint named target faces in current document; low-level independent target mesh need not be resident",
+      "Explicit normal_policy hit_triangle/interpolated_smooth; crease-aware split corner normals interpolated barycentrically",
+      "Near-feature barycentric threshold1e-5, selected-policy incident normal disagreement>1e-3 ambiguous; reject or canonical lowestface/triangle feature normal for either normal policy, actual hitpoint retained; inspector exposes candidates/disagreement"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "conform_surface",
+      "parameters": {
+        "vertices": [
+          1,
+          2,
+          3
+        ],
+        "target": {
+          "vertices": {},
+          "edges": {},
+          "faces": {},
+          "next_id": 1
+        },
+        "projection": {
+          "kind": "nearest"
+        },
+        "max_distance": 1,
+        "offset": 0.01,
+        "miss": "reject",
+        "normal_policy": "interpolated_smooth",
+        "ambiguity": "reject"
+      }
+    }
+  },
+  "multi_sweep": {
+    "selection": "constructor; appends independent component to current mesh",
+    "constraints": [
+      "Simple CCW closed polygon profile3..64points, no holes; 1..16 open cubic spans",
+      "2..128segments/span, <=512total,<=8192sampledvertices; sharedjoinrings, matchingendposition/scale/twist; tangent dot>=1-1e-6",
+      "Positive cubic anisotropic scale, cubic twist radians<=32pi; sample tangentstep<90deg/twiststep<=pi/2; explicit sampling only",
+      "UV0 perimeter times sampled arclength; caps optional; explicit warpedquad diagonals; full representedmesh validation, no unsampledcurve guarantee"
+    ],
+    "face_roles": [
+      "faces",
+      "side_faces",
+      "start_cap",
+      "end_cap"
+    ],
+    "example": {
+      "kind": "multi_sweep",
+      "parameters": {
+        "params": {
+          "profile": [
+            [
+              -0.1,
+              -0.1
+            ],
+            [
+              0.1,
+              -0.1
+            ],
+            [
+              0.1,
+              0.1
+            ],
+            [
+              -0.1,
+              0.1
+            ]
+          ],
+          "spans": [
+            {
+              "control_points": [
+                [
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ],
+                [
+                  0,
+                  0,
+                  2
+                ],
+                [
+                  0,
+                  0,
+                  3
+                ]
+              ],
+              "segments": 4,
+              "scale": [
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ]
+              ],
+              "twist": [
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          ],
+          "up": [
+            1,
+            0,
+            0
+          ],
+          "capped": true,
+          "material": 0
+        }
       }
     }
   }

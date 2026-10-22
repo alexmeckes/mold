@@ -10,17 +10,21 @@ pub mod bevel_profile;
 pub mod boolean;
 pub mod conform;
 pub mod deform;
+mod detail_plan;
 mod fillet;
 pub mod game;
 mod lattice;
 mod local_bevel;
 pub mod loft;
 pub mod mechanical;
+pub mod multi_sweep;
 mod profile_tools;
 mod region;
 pub mod repetition;
 mod solid_orientation;
 pub mod subdivision;
+pub mod surface_path;
+pub mod surface_region;
 pub use boolean::BooleanKind;
 pub use loft::LoftSection;
 pub mod constructors;
@@ -366,6 +370,29 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         width: f32,
         segments: u32,
+    },
+    MultiSweep {
+        params: multi_sweep::Params,
+    },
+    SurfaceRegion {
+        faces: Vec<FaceId>,
+        spec: surface_region::Spec,
+    },
+    SurfaceCut {
+        faces: Vec<FaceId>,
+        path: Vec<[f32; 3]>,
+        direction: [f32; 3],
+        max_distance: f32,
+    },
+    ConformSurface {
+        vertices: Vec<VertexId>,
+        target: Box<PolyMesh>,
+        projection: conform::Projection,
+        max_distance: f32,
+        offset: f32,
+        miss: conform::MissPolicy,
+        normal_policy: conform::NormalPolicy,
+        ambiguity: conform::AmbiguityPolicy,
     },
     Conform {
         vertices: Vec<VertexId>,
@@ -1037,6 +1064,11 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::SubdivideSemiSharp { .. }
                 | Operation::LocalBevel { .. }
                 | Operation::Conform { .. }
+                | Operation::ConformSurface { .. }
+                | Operation::MultiSweep { .. }
+                | Operation::SurfaceRegion { .. }
+                | Operation::SurfaceCut { .. }
+                | Operation::DeleteFaces { .. }
                 | Operation::Deform {
                     deformation: deform::Deformation::Lattice { .. },
                     ..
@@ -1433,6 +1465,64 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             )?;
             roles.extend(result.roles);
             revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::MultiSweep { params } => return detail_plan::sweep(source, params),
+        Operation::SurfaceRegion { faces, spec } => {
+            let out = surface_region::build(source, faces, spec)?;
+            return detail_plan::finish(source, out.mesh, out.roles, out.provenance);
+        }
+        Operation::SurfaceCut {
+            faces,
+            path,
+            direction,
+            max_distance,
+        } => {
+            let out = surface_path::cut(source, faces, path, *direction, *max_distance)?;
+            let mut p = detail_plan::finish(
+                source,
+                out.mesh,
+                BTreeMap::from([
+                    ("inside".into(), out.inside.clone()),
+                    ("outside".into(), out.outside.clone()),
+                    (
+                        "faces".into(),
+                        out.inside.into_iter().chain(out.outside).collect(),
+                    ),
+                ]),
+                out.provenance,
+            )?;
+            p.edge_roles.insert("cut".into(), out.boundary);
+            return Ok(p);
+        }
+        Operation::ConformSurface {
+            vertices,
+            target,
+            projection,
+            max_distance,
+            offset,
+            miss,
+            normal_policy,
+            ambiguity,
+        } => {
+            conform::apply_with_normals(
+                source,
+                vertices,
+                target,
+                projection,
+                *max_distance,
+                *offset,
+                *miss,
+                *normal_policy,
+                *ambiguity,
+                &mut recipes,
+            )?;
+            for f in m.faces.values_mut().filter(|f| {
+                f.vertices.len() == 4
+                    && f.hole_starts.is_empty()
+                    && f.vertices.iter().any(|v| vertices.contains(v))
+            }) {
+                f.quad_diagonal.get_or_insert(QuadDiagonal::ZeroTwo);
+            }
         }
         Operation::Conform {
             vertices,
@@ -1867,6 +1957,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             let selected = select_faces(source, faces)?;
             for f in selected {
                 m.faces.remove(&f);
+                m.game_attributes.uv1.remove(&f);
+                m.game_attributes.colors.remove(&f);
             }
             prune(&mut m);
         }

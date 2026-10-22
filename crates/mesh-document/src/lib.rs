@@ -13,6 +13,7 @@ use std::{
 };
 pub mod assembly;
 pub mod program;
+pub mod program_detail;
 pub mod program_game;
 pub mod schema;
 const SCHEMA: u32 = 1;
@@ -223,6 +224,24 @@ pub enum SelectionOperation {
     LocalBevel {
         width: f32,
         segments: u32,
+    },
+    SurfaceRegion {
+        inset: f32,
+        depth: f32,
+    },
+    SurfaceCut {
+        path: Vec<[f32; 3]>,
+        direction: [f32; 3],
+        max_distance: f32,
+    },
+    ConformSurface {
+        target_selection: String,
+        projection: mesh_model::conform::Projection,
+        max_distance: f32,
+        offset: f32,
+        miss: mesh_model::conform::MissPolicy,
+        normal_policy: mesh_model::conform::NormalPolicy,
+        ambiguity: mesh_model::conform::AmbiguityPolicy,
     },
     Conform {
         target_selection: String,
@@ -498,10 +517,32 @@ fn pre_curved_capabilities() -> Vec<String> {
     c.push("articulated_game_assets_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_detailing_capabilities() -> Vec<String> {
     let mut c = pre_curved_capabilities();
     c.push("curved_hard_surface_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_detailing_capabilities();
+    c.push("surface_detailing_v1".into());
+    c
+}
+fn uses_detailing<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "surface_region" | "surface_cut" | "conform_surface" | "multi_sweep"
+                    )
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed detailing data serializes"))
 }
 fn uses_curved<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -1872,6 +1913,17 @@ impl Document {
                     "curved modeling data requires curved_hard_surface_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_detailing_capabilities();
+        }
+        if state.capabilities == pre_detailing_capabilities() {
+            if uses_detailing(&state.content)
+                || state.history.iter().any(uses_detailing)
+                || state.requests.values().any(uses_detailing)
+            {
+                return Err(DocumentError::Invalid(
+                    "surface detailing data requires surface_detailing_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2127,6 +2179,79 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             width: *width,
             segments: *segments,
         },
+        SelectionOperation::SurfaceRegion { inset, depth } => Operation::SurfaceRegion {
+            faces: faces()?,
+            spec: mesh_model::surface_region::Spec {
+                inset: *inset,
+                depth: *depth,
+            },
+        },
+        SelectionOperation::SurfaceCut {
+            path,
+            direction,
+            max_distance,
+        } => Operation::SurfaceCut {
+            faces: faces()?,
+            path: path.clone(),
+            direction: *direction,
+            max_distance: *max_distance,
+        },
+        SelectionOperation::ConformSurface {
+            target_selection,
+            projection,
+            max_distance,
+            offset,
+            miss,
+            normal_policy,
+            ambiguity,
+        } => {
+            let vertices = s
+                .entities
+                .iter()
+                .map(|r| match r {
+                    EntityRef::Vertex(v) => Ok(*v),
+                    _ => Err(DocumentError::Invalid(
+                        "conform requires vertex selection".into(),
+                    )),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let target_faces = resolve(c, target_selection)?
+                .entities
+                .iter()
+                .map(|r| match r {
+                    EntityRef::Face(f) => Ok(*f),
+                    _ => Err(DocumentError::Invalid(
+                        "conform target requires face selection".into(),
+                    )),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            if target_faces.iter().any(|f| {
+                c.mesh.faces[f]
+                    .vertices
+                    .iter()
+                    .any(|v| vertices.contains(v))
+            }) {
+                return Err(DocumentError::Invalid(
+                    "conform source and target must be disjoint".into(),
+                ));
+            }
+            let target = mesh_model::game::extract(
+                &c.mesh,
+                &target_faces,
+                mesh_model::game::RegionCap::Open,
+            )
+            .map_err(|e| DocumentError::Invalid(e.to_string()))?;
+            Operation::ConformSurface {
+                vertices,
+                target: Box::new(target),
+                projection: projection.clone(),
+                max_distance: *max_distance,
+                offset: *offset,
+                miss: *miss,
+                normal_policy: *normal_policy,
+                ambiguity: *ambiguity,
+            }
+        }
         SelectionOperation::Conform {
             target_selection,
             projection,
@@ -2967,6 +3092,78 @@ mod persistence_tests {
             ));
         }
         assert!(!uses_articulated(&serde_json::json!({"kind":"grid"})));
+    }
+    #[test]
+    fn detailing_capability_checks_current_history_and_abandoned_receipts() {
+        let mut old = checkpoint();
+        old.capabilities = pre_detailing_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .capabilities()
+                .contains(&"surface_detailing_v1".into())
+        );
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply(
+            "plane",
+            vec![Operation::Primitive(mesh_model::Primitive::Plane {
+                size: [2.; 2],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        d.apply(
+            "refine",
+            vec![Operation::SurfaceRegion {
+                faces: d.mesh().faces.keys().copied().collect(),
+                spec: mesh_model::surface_region::Spec {
+                    inset: 0.05,
+                    depth: 0.05,
+                },
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "new-branch",
+                    vec![Operation::SetMaterial {
+                        faces: d.mesh().faces.keys().copied().collect(),
+                        material: 2,
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_detailing_capabilities();
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("surface_detailing_v1")
+            );
+        }
+    }
+    #[test]
+    fn detailing_classifier_covers_all_new_payloads() {
+        for kind in [
+            "surface_region",
+            "surface_cut",
+            "conform_surface",
+            "multi_sweep",
+        ] {
+            assert!(uses_detailing(
+                &serde_json::json!({"nested":[{"kind":kind}]})
+            ));
+        }
+        assert!(!uses_detailing(&serde_json::json!({"kind":"conform"})));
     }
     #[test]
     fn curved_capability_checks_current_history_and_abandoned_receipts() {

@@ -1,0 +1,20 @@
+{
+  "binary_sha256": "f48aa7bb2aea99e27b487f379e194a223b23652d1e4afaa6195a114742124118",
+  "program_sha256": "78a3c04dd2b91dfb5ba1f97d08d88a561460f850a03a108fd839950b65e13ad4",
+  "vertices": 293,
+  "faces": 339,
+  "assembly_triangles": 521,
+  "maxima": {
+    "position": 0.0,
+    "uv0": 0.0,
+    "uv1": 0.0
+  },
+  "tolerance": 2e-06,
+  "other_mesh_fields_exact": true,
+  "vent_apertures": 2,
+  "connected_recess": true,
+  "smooth_center_feature": true,
+  "source_open_shell": true,
+  "undo_redo_native_continue": true,
+  "precut_channels_preserved": true
+}

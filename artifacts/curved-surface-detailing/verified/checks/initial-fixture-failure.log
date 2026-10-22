@@ -1,0 +1,176 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+   Compiling mesh-prototype v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-prototype)
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `release` profile [optimized] target(s) in 6m 34s
+     Running unittests src/main.rs (target/release/deps/mesh_cli-365f055d73055fb7)
+
+running 5 tests
+test tests::strict_request_schema ... ok
+test tests::oversized_request_is_drained ... ok
+test inspect::tests::analytic_measurements_and_boundary_loops ... ok
+test inspect::tests::export_preserves_large_ids_and_escapes_embedded_json ... ok
+test inspect::shading_export_tests::obj_and_viewer_use_derived_normals_and_declared_diagonal ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/angled_workflow.rs (target/release/deps/angled_workflow-6d2cf9d5612b1fcf)
+
+running 1 test
+test gpu_angled_duct_api_preserves_features_geometry_and_persistence has been running for over 60 seconds
+test gpu_angled_duct_api_preserves_features_geometry_and_persistence ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 128.52s
+
+     Running tests/boolean_workflow.rs (target/release/deps/boolean_workflow-9f092451e6b0c076)
+
+running 1 test
+test gpu_boolean_pocket_cavity_union_intersection_native_obj_and_viewer ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.60s
+
+     Running tests/cli.rs (target/release/deps/cli-2575647088fd19f1)
+
+running 6 tests
+test malformed_usage_exits_two ... ok
+test obj_import_is_atomic_and_preserves_polygon_uvs_and_material_groups ... ok
+test private_previews_publish_once_and_reject_stale_candidates ... ok
+test reference_protocol_revision_guards_replay_persistence_and_recovery ... ok
+test spatial_queries_report_intersection_targets_and_recover_atomically ... ok
+test actual_gpu_demo_creates_validated_artifacts ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/composable_workflow.rs (target/release/deps/composable_workflow-c0d83c7181288d43)
+
+running 1 test
+test gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports has been running for over 60 seconds
+test gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 138.06s
+
+     Running tests/game_assets.rs (target/release/deps/game_assets-66ecb5c74b770f88)
+
+running 5 tests
+test articulated_read_api_is_discoverable_strict_and_revision_preserving ... ok
+test curved_program_named_conform_lattice_and_uv_are_gpu_cpu_equal_and_atomic ... ok
+test game_kit_api_exports_and_preserves_attributes ... ok
+test lod_api_reports_real_reduction_without_replacing_document ... ok
+test parameterized_nonorthogonal_fillets_match_gpu_and_reopen ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.50s
+
+     Running tests/loft_workflow.rs (target/release/deps/loft_workflow-b4e6040485468e88)
+
+running 2 tests
+test reference_hollow_loft_parameters_rejection_history_native_and_obj ... ok
+test gpu_hollow_loft_parameters_rejection_history_native_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.51s
+
+     Running tests/mechanical_workflow.rs (target/release/deps/mechanical_workflow-d3d8399d5b281119)
+
+running 2 tests
+test schemas_cover_advertised_operations_and_parameterized_input ... ok
+test gpu_mechanical_parts_preserve_named_features_and_export_native_obj has been running for over 60 seconds
+test gpu_mechanical_parts_preserve_named_features_and_export_native_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 70.39s
+
+     Running tests/modeling_primitives_workflow.rs (target/release/deps/modeling_primitives_workflow-0f93b900cc957f79)
+
+running 2 tests
+test gpu_gasket_chamfer_and_deformation_programs_publish ... ok
+test gpu_rounded_enclosure_resizes_rejects_invalid_thickness_and_exports ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 41.67s
+
+     Running tests/profile_consumers.rs (target/release/deps/profile_consumers-3801ebdcca7c44fb)
+
+running 2 tests
+test rotated_profile_extrudes_along_normal_and_query_void_stays_open ... ok
+test queries_and_bevel_follow_boundaries_and_preserve_hole_attributes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/profile_workflow.rs (target/release/deps/profile_workflow-021066bdd4044dd5)
+
+running 2 tests
+test actual_gpu_mounting_plate_keeps_holes_after_resize ... ok
+test reference_mounting_plate_regenerates_rejects_unsafe_holes_and_reopens has been running for over 60 seconds
+test reference_mounting_plate_regenerates_rejects_unsafe_holes_and_reopens ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 104.45s
+
+     Running tests/program.rs (target/release/deps/program-479ba497a4a1aefc)
+
+running 2 tests
+test actual_gpu_program_regeneration_preserves_named_intent ... ok
+test reference_program_edits_atomic_failure_preview_save_and_second_shape ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.82s
+
+     Running tests/program_gpu.rs (target/release/deps/program_gpu-b74254af322ca15f)
+
+running 1 test
+test device_regeneration_matches_reference_on_cylinder_and_imported_plane ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.74s
+
+     Running tests/quad_workflow.rs (target/release/deps/quad_workflow-d576ed6ddb2713cb)
+
+running 3 tests
+test explicit_nonplanar_quad_requires_diagonal_and_exports_two_triangles ... ok
+test reference_quad_enclosure_loop_slide_inset_chamfer_recovery ... ok
+test gpu_quad_enclosure_loop_slide_inset_chamfer_recovery ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.48s
+
+     Running tests/repetition_subdivision_workflow.rs (target/release/deps/repetition_subdivision_workflow-4caa721da8050fc7)
+
+running 2 tests
+test reference_repetition_subdivision_programs ... ok
+test gpu_repetition_subdivision_programs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.38s
+
+     Running tests/revolve_workflow.rs (target/release/deps/revolve_workflow-4e35ac1eb10af101)
+
+running 2 tests
+test actual_gpu_full_and_capped_partial_revolve ... ok
+test reference_bushing_parameter_recovery_persistence_partial_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.44s
+
+     Running tests/surface_detailing_api.rs (target/release/deps/surface_detailing_api-018103d7a5fffe20)
+
+running 2 tests
+test explicit_smooth_projection_diagnostics_and_surface_cut_preserve_channels ... FAILED
+test curved_region_and_cubic_section_program_replay_attrs_and_atomicity ... FAILED
+
+failures:
+
+---- explicit_smooth_projection_diagnostics_and_surface_cut_preserve_channels stdout ----
+
+thread 'explicit_smooth_projection_diagnostics_and_surface_cut_preserve_channels' (63324173) panicked at crates/mesh-cli/tests/surface_detailing_api.rs:49:9:
+assertion `left == right` failed: {"diagnostic":{"candidate_count":0,"candidates":[],"cause":{"code":"document_error","condition":"invalid document: deformation requires vertex selection"},"code":"program_failed","condition":"step_execution_failed","entity_scope":"unpublished_candidate","remedy":"revise parameters or the named step; the published document is unchanged","step":"curve"},"error":"construction program Some(\"curve\"): step_execution_failed","ok":false,"revision":0}
+  left: Bool(false)
+ right: true
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- curved_region_and_cubic_section_program_replay_attrs_and_atomicity stdout ----
+
+thread 'curved_region_and_cubic_section_program_replay_attrs_and_atomicity' (63324172) panicked at crates/mesh-cli/tests/surface_detailing_api.rs:49:9:
+assertion `left == right` failed: {"diagnostic":{"candidate_count":0,"candidates":[],"cause":{"code":"document_error","condition":"invalid document: deformation requires vertex selection"},"code":"program_failed","condition":"step_execution_failed","entity_scope":"unpublished_candidate","remedy":"revise parameters or the named step; the published document is unchanged","step":"curve"},"error":"construction program Some(\"curve\"): step_execution_failed","ok":false,"revision":0}
+  left: Bool(false)
+ right: true
+
+
+failures:
+    curved_region_and_cubic_section_program_replay_attrs_and_atomicity
+    explicit_smooth_projection_diagnostics_and_surface_cut_preserve_channels
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+error: test failed, to rerun pass `-p mesh-cli --test surface_detailing_api`

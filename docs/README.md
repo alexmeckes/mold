@@ -14,6 +14,8 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Curved surface detailing: regions, conform policies, projected cuts and multi-span sweeps](curved-surface-detailing.md)
+
 - [Curved hard surfaces: fractional creases, lattice FFD, conforming, convex bevels and pinned UVs](curved-hard-surface.md)
 
 - [Articulated game assets: regions, prismatic fillets, curved UVs, rigid joints and clips](articulated-game-assets.md)

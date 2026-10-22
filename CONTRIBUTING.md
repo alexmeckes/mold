@@ -18,6 +18,12 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
+The curved surface detailing acceptance used `CARGO_PROFILE_RELEASE_LTO=off` for
+release builds/tests after the pinned compiler spent several minutes in LLVM's
+`ConstraintEliminationPass` on a sweep test binary. This is an explicit verification
+build setting; the repository's Cargo profiles and engine algorithms are unchanged.
+Use the same setting to reproduce that milestone's recorded checks.
+
 Use targeted crate/integration tests during implementation. Run relevant GPU tests
 on an actual adapter and record it. If no adapter is available, report GPU validation
 as unexecuted. The ignored manual Metal diagnostic is not part of routine acceptance.

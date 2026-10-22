@@ -60,6 +60,9 @@ pub enum Action {
     GameConnect {
         connect: crate::program_game::Connect,
     },
+    MultiSweep {
+        params: crate::program_detail::MultiSweep,
+    },
     GameSurface {
         surface: crate::program_game::Surface,
         origin: [Scalar; 3],
@@ -223,6 +226,24 @@ pub enum Edit {
     LocalBevel {
         width: Scalar,
         segments: u32,
+    },
+    SurfaceRegion {
+        inset: Scalar,
+        depth: Scalar,
+    },
+    SurfaceCut {
+        path: Vec<[Scalar; 3]>,
+        direction: [Scalar; 3],
+        max_distance: Scalar,
+    },
+    ConformSurface {
+        target_selection: String,
+        projection: ConformProjection,
+        max_distance: Scalar,
+        offset: Scalar,
+        miss: mesh_model::conform::MissPolicy,
+        normal_policy: mesh_model::conform::NormalPolicy,
+        ambiguity: mesh_model::conform::AmbiguityPolicy,
     },
     Conform {
         target_selection: String,
@@ -833,6 +854,36 @@ impl Edit {
                 width: width.evaluate(p)?,
                 segments: *segments,
             },
+            Self::SurfaceRegion { inset, depth } => SelectionOperation::SurfaceRegion {
+                inset: inset.evaluate(p)?,
+                depth: depth.evaluate(p)?,
+            },
+            Self::SurfaceCut {
+                path,
+                direction,
+                max_distance,
+            } => SelectionOperation::SurfaceCut {
+                path: path.iter().map(|x| values(x, p)).collect::<Result<_>>()?,
+                direction: values(direction, p)?,
+                max_distance: max_distance.evaluate(p)?,
+            },
+            Self::ConformSurface {
+                target_selection,
+                projection,
+                max_distance,
+                offset,
+                miss,
+                normal_policy,
+                ambiguity,
+            } => SelectionOperation::ConformSurface {
+                target_selection: target_selection.clone(),
+                projection: projection.compile(p)?,
+                max_distance: max_distance.evaluate(p)?,
+                offset: offset.evaluate(p)?,
+                miss: *miss,
+                normal_policy: *normal_policy,
+                ambiguity: *ambiguity,
+            },
             Self::Conform {
                 target_selection,
                 projection,
@@ -1218,6 +1269,9 @@ impl Target {
 impl Step {
     fn constructor(&self, p: &Program) -> Result<Constructor> {
         match &self.action {
+            Action::MultiSweep { params } => Ok(Constructor::Mechanical(Operation::MultiSweep {
+                params: params.compile(p)?,
+            })),
             Action::GameConnect { connect } => Ok(Constructor::Mechanical(Operation::Game(
                 connect.compile(p)?,
             ))),
@@ -1387,6 +1441,7 @@ impl Step {
             },
             Action::GameConnect { .. }
             | Action::GameSurface { .. }
+            | Action::MultiSweep { .. }
             | Action::PlaneCut { .. }
             | Action::MechanicalFeature { .. }
             | Action::Body { .. }

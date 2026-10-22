@@ -1,0 +1,2506 @@
+[
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "repro",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "command": "define_program",
+          "program": {
+            "version": 1,
+            "parameters": {},
+            "steps": [
+              {
+                "name": "sheet",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "grid",
+                    "size": [
+                      2,
+                      2
+                    ],
+                    "divisions": [
+                      2,
+                      2
+                    ]
+                  },
+                  "origin": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "material": 2
+                }
+              },
+              {
+                "name": "curve",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 9,
+                    "max_count": 9
+                  },
+                  "operation": {
+                    "kind": "deform",
+                    "deformation": {
+                      "kind": "lattice",
+                      "min": [
+                        -1,
+                        -1,
+                        -1
+                      ],
+                      "max": [
+                        1,
+                        1,
+                        1
+                      ],
+                      "resolution": [
+                        2,
+                        2,
+                        2
+                      ],
+                      "control_points": [
+                        [
+                          -1,
+                          -1,
+                          -0.9
+                        ],
+                        [
+                          1,
+                          -1,
+                          -1.1
+                        ],
+                        [
+                          -1,
+                          1,
+                          -1.1
+                        ],
+                        [
+                          1,
+                          1,
+                          -0.9
+                        ],
+                        [
+                          -1,
+                          -1,
+                          1.1
+                        ],
+                        [
+                          1,
+                          -1,
+                          0.9
+                        ],
+                        [
+                          -1,
+                          1,
+                          0.9
+                        ],
+                        [
+                          1,
+                          1,
+                          1.1
+                        ]
+                      ],
+                      "outside": "reject"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "smooth",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "sheet",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 4,
+                    "max_count": 4
+                  },
+                  "operation": {
+                    "kind": "set_face_shading",
+                    "shading": "smooth"
+                  }
+                }
+              },
+              {
+                "name": "contour",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "sheet",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 4,
+                    "max_count": 4
+                  },
+                  "operation": {
+                    "kind": "surface_cut",
+                    "path": [
+                      [
+                        -0.63,
+                        -0.41,
+                        1
+                      ],
+                      [
+                        0.57,
+                        -0.41,
+                        1
+                      ],
+                      [
+                        0.57,
+                        0.49,
+                        1
+                      ],
+                      [
+                        -0.63,
+                        0.49,
+                        1
+                      ]
+                    ],
+                    "direction": [
+                      0,
+                      0,
+                      -1
+                    ],
+                    "max_distance": 2
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "response": {
+      "ok": true,
+      "result": {
+        "current_revision": 1,
+        "receipt": {
+          "backend": "explicit-reference",
+          "outputs": {
+            "contour.edges.boundary": {
+              "entities": [
+                {
+                  "id": 14,
+                  "kind": "edge"
+                },
+                {
+                  "id": 18,
+                  "kind": "edge"
+                },
+                {
+                  "id": 24,
+                  "kind": "edge"
+                },
+                {
+                  "id": 25,
+                  "kind": "edge"
+                },
+                {
+                  "id": 82,
+                  "kind": "edge"
+                },
+                {
+                  "id": 86,
+                  "kind": "edge"
+                },
+                {
+                  "id": 88,
+                  "kind": "edge"
+                },
+                {
+                  "id": 90,
+                  "kind": "edge"
+                },
+                {
+                  "id": 94,
+                  "kind": "edge"
+                },
+                {
+                  "id": 106,
+                  "kind": "edge"
+                },
+                {
+                  "id": 108,
+                  "kind": "edge"
+                },
+                {
+                  "id": 114,
+                  "kind": "edge"
+                }
+              ]
+            },
+            "contour.edges.cut": {
+              "entities": [
+                {
+                  "id": 117,
+                  "kind": "edge"
+                },
+                {
+                  "id": 120,
+                  "kind": "edge"
+                },
+                {
+                  "id": 121,
+                  "kind": "edge"
+                },
+                {
+                  "id": 123,
+                  "kind": "edge"
+                },
+                {
+                  "id": 124,
+                  "kind": "edge"
+                },
+                {
+                  "id": 127,
+                  "kind": "edge"
+                },
+                {
+                  "id": 129,
+                  "kind": "edge"
+                },
+                {
+                  "id": 130,
+                  "kind": "edge"
+                },
+                {
+                  "id": 132,
+                  "kind": "edge"
+                },
+                {
+                  "id": 134,
+                  "kind": "edge"
+                },
+                {
+                  "id": 136,
+                  "kind": "edge"
+                },
+                {
+                  "id": 139,
+                  "kind": "edge"
+                }
+              ]
+            },
+            "contour.faces": {
+              "entities": [
+                {
+                  "id": 45,
+                  "kind": "face"
+                },
+                {
+                  "id": 50,
+                  "kind": "face"
+                },
+                {
+                  "id": 51,
+                  "kind": "face"
+                },
+                {
+                  "id": 59,
+                  "kind": "face"
+                },
+                {
+                  "id": 60,
+                  "kind": "face"
+                },
+                {
+                  "id": 63,
+                  "kind": "face"
+                },
+                {
+                  "id": 64,
+                  "kind": "face"
+                },
+                {
+                  "id": 65,
+                  "kind": "face"
+                },
+                {
+                  "id": 71,
+                  "kind": "face"
+                },
+                {
+                  "id": 76,
+                  "kind": "face"
+                },
+                {
+                  "id": 77,
+                  "kind": "face"
+                },
+                {
+                  "id": 80,
+                  "kind": "face"
+                },
+                {
+                  "id": 43,
+                  "kind": "face"
+                },
+                {
+                  "id": 44,
+                  "kind": "face"
+                },
+                {
+                  "id": 46,
+                  "kind": "face"
+                },
+                {
+                  "id": 47,
+                  "kind": "face"
+                },
+                {
+                  "id": 48,
+                  "kind": "face"
+                },
+                {
+                  "id": 49,
+                  "kind": "face"
+                },
+                {
+                  "id": 52,
+                  "kind": "face"
+                },
+                {
+                  "id": 53,
+                  "kind": "face"
+                },
+                {
+                  "id": 54,
+                  "kind": "face"
+                },
+                {
+                  "id": 55,
+                  "kind": "face"
+                },
+                {
+                  "id": 56,
+                  "kind": "face"
+                },
+                {
+                  "id": 57,
+                  "kind": "face"
+                },
+                {
+                  "id": 58,
+                  "kind": "face"
+                },
+                {
+                  "id": 61,
+                  "kind": "face"
+                },
+                {
+                  "id": 62,
+                  "kind": "face"
+                },
+                {
+                  "id": 66,
+                  "kind": "face"
+                },
+                {
+                  "id": 67,
+                  "kind": "face"
+                },
+                {
+                  "id": 68,
+                  "kind": "face"
+                },
+                {
+                  "id": 69,
+                  "kind": "face"
+                },
+                {
+                  "id": 70,
+                  "kind": "face"
+                },
+                {
+                  "id": 72,
+                  "kind": "face"
+                },
+                {
+                  "id": 73,
+                  "kind": "face"
+                },
+                {
+                  "id": 74,
+                  "kind": "face"
+                },
+                {
+                  "id": 75,
+                  "kind": "face"
+                },
+                {
+                  "id": 78,
+                  "kind": "face"
+                },
+                {
+                  "id": 79,
+                  "kind": "face"
+                }
+              ]
+            },
+            "contour.inside": {
+              "entities": [
+                {
+                  "id": 45,
+                  "kind": "face"
+                },
+                {
+                  "id": 50,
+                  "kind": "face"
+                },
+                {
+                  "id": 51,
+                  "kind": "face"
+                },
+                {
+                  "id": 59,
+                  "kind": "face"
+                },
+                {
+                  "id": 60,
+                  "kind": "face"
+                },
+                {
+                  "id": 63,
+                  "kind": "face"
+                },
+                {
+                  "id": 64,
+                  "kind": "face"
+                },
+                {
+                  "id": 65,
+                  "kind": "face"
+                },
+                {
+                  "id": 71,
+                  "kind": "face"
+                },
+                {
+                  "id": 76,
+                  "kind": "face"
+                },
+                {
+                  "id": 77,
+                  "kind": "face"
+                },
+                {
+                  "id": 80,
+                  "kind": "face"
+                }
+              ]
+            },
+            "contour.outside": {
+              "entities": [
+                {
+                  "id": 43,
+                  "kind": "face"
+                },
+                {
+                  "id": 44,
+                  "kind": "face"
+                },
+                {
+                  "id": 46,
+                  "kind": "face"
+                },
+                {
+                  "id": 47,
+                  "kind": "face"
+                },
+                {
+                  "id": 48,
+                  "kind": "face"
+                },
+                {
+                  "id": 49,
+                  "kind": "face"
+                },
+                {
+                  "id": 52,
+                  "kind": "face"
+                },
+                {
+                  "id": 53,
+                  "kind": "face"
+                },
+                {
+                  "id": 54,
+                  "kind": "face"
+                },
+                {
+                  "id": 55,
+                  "kind": "face"
+                },
+                {
+                  "id": 56,
+                  "kind": "face"
+                },
+                {
+                  "id": 57,
+                  "kind": "face"
+                },
+                {
+                  "id": 58,
+                  "kind": "face"
+                },
+                {
+                  "id": 61,
+                  "kind": "face"
+                },
+                {
+                  "id": 62,
+                  "kind": "face"
+                },
+                {
+                  "id": 66,
+                  "kind": "face"
+                },
+                {
+                  "id": 67,
+                  "kind": "face"
+                },
+                {
+                  "id": 68,
+                  "kind": "face"
+                },
+                {
+                  "id": 69,
+                  "kind": "face"
+                },
+                {
+                  "id": 70,
+                  "kind": "face"
+                },
+                {
+                  "id": 72,
+                  "kind": "face"
+                },
+                {
+                  "id": 73,
+                  "kind": "face"
+                },
+                {
+                  "id": 74,
+                  "kind": "face"
+                },
+                {
+                  "id": 75,
+                  "kind": "face"
+                },
+                {
+                  "id": 78,
+                  "kind": "face"
+                },
+                {
+                  "id": 79,
+                  "kind": "face"
+                }
+              ]
+            },
+            "contour.vertices.border": {
+              "entities": [
+                {
+                  "id": 1,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 2,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 3,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 4,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 6,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 7,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 8,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 9,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 28,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 31,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 38,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 40,
+                  "kind": "vertex"
+                }
+              ]
+            },
+            "contour.vertices.created": {
+              "entities": [
+                {
+                  "id": 26,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 27,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 28,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 29,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 30,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 31,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 32,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 33,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 34,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 35,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 36,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 37,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 38,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 39,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 40,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 41,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 42,
+                  "kind": "vertex"
+                }
+              ]
+            },
+            "curve.edges.boundary": {
+              "entities": [
+                {
+                  "id": 14,
+                  "kind": "edge"
+                },
+                {
+                  "id": 18,
+                  "kind": "edge"
+                },
+                {
+                  "id": 24,
+                  "kind": "edge"
+                },
+                {
+                  "id": 25,
+                  "kind": "edge"
+                }
+              ]
+            },
+            "curve.vertices.created": {
+              "entities": []
+            },
+            "sheet.edges.boundary": {
+              "entities": [
+                {
+                  "id": 14,
+                  "kind": "edge"
+                },
+                {
+                  "id": 18,
+                  "kind": "edge"
+                },
+                {
+                  "id": 24,
+                  "kind": "edge"
+                },
+                {
+                  "id": 25,
+                  "kind": "edge"
+                }
+              ]
+            },
+            "sheet.faces": {
+              "entities": []
+            },
+            "sheet.vertices.border": {
+              "entities": [
+                {
+                  "id": 1,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 2,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 3,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 4,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 6,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 7,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 8,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 9,
+                  "kind": "vertex"
+                }
+              ]
+            },
+            "sheet.vertices.created": {
+              "entities": [
+                {
+                  "id": 1,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 2,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 3,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 4,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 5,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 6,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 7,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 8,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 9,
+                  "kind": "vertex"
+                }
+              ]
+            },
+            "smooth.edges.boundary": {
+              "entities": [
+                {
+                  "id": 14,
+                  "kind": "edge"
+                },
+                {
+                  "id": 18,
+                  "kind": "edge"
+                },
+                {
+                  "id": 24,
+                  "kind": "edge"
+                },
+                {
+                  "id": 25,
+                  "kind": "edge"
+                }
+              ]
+            },
+            "smooth.vertices.created": {
+              "entities": []
+            }
+          },
+          "provenance": [
+            {
+              "backend": "explicit-reference",
+              "created": [],
+              "face_ancestry": {},
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {},
+              "program_step": "$base",
+              "removed": []
+            },
+            {
+              "backend": "explicit-reference",
+              "created": [
+                {
+                  "id": 1,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 2,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 3,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 4,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 5,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 6,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 7,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 8,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 9,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 14,
+                  "kind": "edge"
+                },
+                {
+                  "id": 15,
+                  "kind": "edge"
+                },
+                {
+                  "id": 16,
+                  "kind": "edge"
+                },
+                {
+                  "id": 17,
+                  "kind": "edge"
+                },
+                {
+                  "id": 18,
+                  "kind": "edge"
+                },
+                {
+                  "id": 19,
+                  "kind": "edge"
+                },
+                {
+                  "id": 20,
+                  "kind": "edge"
+                },
+                {
+                  "id": 21,
+                  "kind": "edge"
+                },
+                {
+                  "id": 22,
+                  "kind": "edge"
+                },
+                {
+                  "id": 23,
+                  "kind": "edge"
+                },
+                {
+                  "id": 24,
+                  "kind": "edge"
+                },
+                {
+                  "id": 25,
+                  "kind": "edge"
+                },
+                {
+                  "id": 10,
+                  "kind": "face"
+                },
+                {
+                  "id": 11,
+                  "kind": "face"
+                },
+                {
+                  "id": 12,
+                  "kind": "face"
+                },
+                {
+                  "id": 13,
+                  "kind": "face"
+                }
+              ],
+              "face_ancestry": {
+                "10": [],
+                "11": [],
+                "12": [],
+                "13": []
+              },
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {
+                "sheet.edges.boundary": {
+                  "entities": [
+                    {
+                      "id": 14,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 15,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 16,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 18,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 20,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 23,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 24,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 25,
+                      "kind": "edge"
+                    }
+                  ]
+                },
+                "sheet.faces": {
+                  "entities": [
+                    {
+                      "id": 10,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 11,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 12,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 13,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "sheet.vertices.border": {
+                  "entities": [
+                    {
+                      "id": 1,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 2,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 3,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 4,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 6,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 7,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 8,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 9,
+                      "kind": "vertex"
+                    }
+                  ]
+                },
+                "sheet.vertices.created": {
+                  "entities": [
+                    {
+                      "id": 1,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 2,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 3,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 4,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 5,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 6,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 7,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 8,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 9,
+                      "kind": "vertex"
+                    }
+                  ]
+                }
+              },
+              "program_step": "sheet",
+              "removed": []
+            },
+            {
+              "backend": "explicit-reference",
+              "created": [],
+              "face_ancestry": {
+                "10": [
+                  10
+                ],
+                "11": [
+                  11
+                ],
+                "12": [
+                  12
+                ],
+                "13": [
+                  13
+                ]
+              },
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {
+                "curve.edges.boundary": {
+                  "entities": [
+                    {
+                      "id": 14,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 15,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 16,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 18,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 20,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 23,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 24,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 25,
+                      "kind": "edge"
+                    }
+                  ]
+                },
+                "curve.vertices.created": {
+                  "entities": []
+                }
+              },
+              "program_step": "curve",
+              "removed": []
+            },
+            {
+              "backend": "explicit-reference",
+              "created": [],
+              "face_ancestry": {
+                "10": [
+                  10
+                ],
+                "11": [
+                  11
+                ],
+                "12": [
+                  12
+                ],
+                "13": [
+                  13
+                ]
+              },
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {
+                "smooth.edges.boundary": {
+                  "entities": [
+                    {
+                      "id": 14,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 15,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 16,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 18,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 20,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 23,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 24,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 25,
+                      "kind": "edge"
+                    }
+                  ]
+                },
+                "smooth.vertices.created": {
+                  "entities": []
+                }
+              },
+              "program_step": "smooth",
+              "removed": []
+            },
+            {
+              "backend": "explicit-reference",
+              "created": [
+                {
+                  "id": 26,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 27,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 28,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 29,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 30,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 31,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 32,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 33,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 34,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 35,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 36,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 37,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 38,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 39,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 40,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 41,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 42,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 81,
+                  "kind": "edge"
+                },
+                {
+                  "id": 82,
+                  "kind": "edge"
+                },
+                {
+                  "id": 83,
+                  "kind": "edge"
+                },
+                {
+                  "id": 84,
+                  "kind": "edge"
+                },
+                {
+                  "id": 85,
+                  "kind": "edge"
+                },
+                {
+                  "id": 86,
+                  "kind": "edge"
+                },
+                {
+                  "id": 87,
+                  "kind": "edge"
+                },
+                {
+                  "id": 88,
+                  "kind": "edge"
+                },
+                {
+                  "id": 89,
+                  "kind": "edge"
+                },
+                {
+                  "id": 90,
+                  "kind": "edge"
+                },
+                {
+                  "id": 91,
+                  "kind": "edge"
+                },
+                {
+                  "id": 92,
+                  "kind": "edge"
+                },
+                {
+                  "id": 93,
+                  "kind": "edge"
+                },
+                {
+                  "id": 94,
+                  "kind": "edge"
+                },
+                {
+                  "id": 95,
+                  "kind": "edge"
+                },
+                {
+                  "id": 96,
+                  "kind": "edge"
+                },
+                {
+                  "id": 97,
+                  "kind": "edge"
+                },
+                {
+                  "id": 98,
+                  "kind": "edge"
+                },
+                {
+                  "id": 99,
+                  "kind": "edge"
+                },
+                {
+                  "id": 100,
+                  "kind": "edge"
+                },
+                {
+                  "id": 101,
+                  "kind": "edge"
+                },
+                {
+                  "id": 102,
+                  "kind": "edge"
+                },
+                {
+                  "id": 103,
+                  "kind": "edge"
+                },
+                {
+                  "id": 104,
+                  "kind": "edge"
+                },
+                {
+                  "id": 105,
+                  "kind": "edge"
+                },
+                {
+                  "id": 106,
+                  "kind": "edge"
+                },
+                {
+                  "id": 107,
+                  "kind": "edge"
+                },
+                {
+                  "id": 108,
+                  "kind": "edge"
+                },
+                {
+                  "id": 109,
+                  "kind": "edge"
+                },
+                {
+                  "id": 110,
+                  "kind": "edge"
+                },
+                {
+                  "id": 111,
+                  "kind": "edge"
+                },
+                {
+                  "id": 112,
+                  "kind": "edge"
+                },
+                {
+                  "id": 113,
+                  "kind": "edge"
+                },
+                {
+                  "id": 114,
+                  "kind": "edge"
+                },
+                {
+                  "id": 115,
+                  "kind": "edge"
+                },
+                {
+                  "id": 116,
+                  "kind": "edge"
+                },
+                {
+                  "id": 117,
+                  "kind": "edge"
+                },
+                {
+                  "id": 118,
+                  "kind": "edge"
+                },
+                {
+                  "id": 119,
+                  "kind": "edge"
+                },
+                {
+                  "id": 120,
+                  "kind": "edge"
+                },
+                {
+                  "id": 121,
+                  "kind": "edge"
+                },
+                {
+                  "id": 122,
+                  "kind": "edge"
+                },
+                {
+                  "id": 123,
+                  "kind": "edge"
+                },
+                {
+                  "id": 124,
+                  "kind": "edge"
+                },
+                {
+                  "id": 125,
+                  "kind": "edge"
+                },
+                {
+                  "id": 126,
+                  "kind": "edge"
+                },
+                {
+                  "id": 127,
+                  "kind": "edge"
+                },
+                {
+                  "id": 128,
+                  "kind": "edge"
+                },
+                {
+                  "id": 129,
+                  "kind": "edge"
+                },
+                {
+                  "id": 130,
+                  "kind": "edge"
+                },
+                {
+                  "id": 131,
+                  "kind": "edge"
+                },
+                {
+                  "id": 132,
+                  "kind": "edge"
+                },
+                {
+                  "id": 133,
+                  "kind": "edge"
+                },
+                {
+                  "id": 134,
+                  "kind": "edge"
+                },
+                {
+                  "id": 135,
+                  "kind": "edge"
+                },
+                {
+                  "id": 136,
+                  "kind": "edge"
+                },
+                {
+                  "id": 137,
+                  "kind": "edge"
+                },
+                {
+                  "id": 138,
+                  "kind": "edge"
+                },
+                {
+                  "id": 139,
+                  "kind": "edge"
+                },
+                {
+                  "id": 43,
+                  "kind": "face"
+                },
+                {
+                  "id": 44,
+                  "kind": "face"
+                },
+                {
+                  "id": 45,
+                  "kind": "face"
+                },
+                {
+                  "id": 46,
+                  "kind": "face"
+                },
+                {
+                  "id": 47,
+                  "kind": "face"
+                },
+                {
+                  "id": 48,
+                  "kind": "face"
+                },
+                {
+                  "id": 49,
+                  "kind": "face"
+                },
+                {
+                  "id": 50,
+                  "kind": "face"
+                },
+                {
+                  "id": 51,
+                  "kind": "face"
+                },
+                {
+                  "id": 52,
+                  "kind": "face"
+                },
+                {
+                  "id": 53,
+                  "kind": "face"
+                },
+                {
+                  "id": 54,
+                  "kind": "face"
+                },
+                {
+                  "id": 55,
+                  "kind": "face"
+                },
+                {
+                  "id": 56,
+                  "kind": "face"
+                },
+                {
+                  "id": 57,
+                  "kind": "face"
+                },
+                {
+                  "id": 58,
+                  "kind": "face"
+                },
+                {
+                  "id": 59,
+                  "kind": "face"
+                },
+                {
+                  "id": 60,
+                  "kind": "face"
+                },
+                {
+                  "id": 61,
+                  "kind": "face"
+                },
+                {
+                  "id": 62,
+                  "kind": "face"
+                },
+                {
+                  "id": 63,
+                  "kind": "face"
+                },
+                {
+                  "id": 64,
+                  "kind": "face"
+                },
+                {
+                  "id": 65,
+                  "kind": "face"
+                },
+                {
+                  "id": 66,
+                  "kind": "face"
+                },
+                {
+                  "id": 67,
+                  "kind": "face"
+                },
+                {
+                  "id": 68,
+                  "kind": "face"
+                },
+                {
+                  "id": 69,
+                  "kind": "face"
+                },
+                {
+                  "id": 70,
+                  "kind": "face"
+                },
+                {
+                  "id": 71,
+                  "kind": "face"
+                },
+                {
+                  "id": 72,
+                  "kind": "face"
+                },
+                {
+                  "id": 73,
+                  "kind": "face"
+                },
+                {
+                  "id": 74,
+                  "kind": "face"
+                },
+                {
+                  "id": 75,
+                  "kind": "face"
+                },
+                {
+                  "id": 76,
+                  "kind": "face"
+                },
+                {
+                  "id": 77,
+                  "kind": "face"
+                },
+                {
+                  "id": 78,
+                  "kind": "face"
+                },
+                {
+                  "id": 79,
+                  "kind": "face"
+                },
+                {
+                  "id": 80,
+                  "kind": "face"
+                }
+              ],
+              "face_ancestry": {
+                "43": [
+                  10
+                ],
+                "44": [
+                  10
+                ],
+                "45": [
+                  10
+                ],
+                "46": [
+                  10
+                ],
+                "47": [
+                  10
+                ],
+                "48": [
+                  10
+                ],
+                "49": [
+                  10
+                ],
+                "50": [
+                  10
+                ],
+                "51": [
+                  10
+                ],
+                "52": [
+                  11
+                ],
+                "53": [
+                  11
+                ],
+                "54": [
+                  11
+                ],
+                "55": [
+                  11
+                ],
+                "56": [
+                  11
+                ],
+                "57": [
+                  11
+                ],
+                "58": [
+                  11
+                ],
+                "59": [
+                  11
+                ],
+                "60": [
+                  11
+                ],
+                "61": [
+                  12
+                ],
+                "62": [
+                  12
+                ],
+                "63": [
+                  12
+                ],
+                "64": [
+                  12
+                ],
+                "65": [
+                  12
+                ],
+                "66": [
+                  12
+                ],
+                "67": [
+                  12
+                ],
+                "68": [
+                  12
+                ],
+                "69": [
+                  12
+                ],
+                "70": [
+                  12
+                ],
+                "71": [
+                  12
+                ],
+                "72": [
+                  13
+                ],
+                "73": [
+                  13
+                ],
+                "74": [
+                  13
+                ],
+                "75": [
+                  13
+                ],
+                "76": [
+                  13
+                ],
+                "77": [
+                  13
+                ],
+                "78": [
+                  13
+                ],
+                "79": [
+                  13
+                ],
+                "80": [
+                  13
+                ]
+              },
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {
+                "contour.edges.boundary": {
+                  "entities": [
+                    {
+                      "id": 14,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 18,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 24,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 25,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 82,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 86,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 88,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 90,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 94,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 106,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 108,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 114,
+                      "kind": "edge"
+                    }
+                  ]
+                },
+                "contour.edges.cut": {
+                  "entities": [
+                    {
+                      "id": 117,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 120,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 121,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 123,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 124,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 127,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 129,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 130,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 132,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 134,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 136,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 139,
+                      "kind": "edge"
+                    }
+                  ]
+                },
+                "contour.faces": {
+                  "entities": [
+                    {
+                      "id": 45,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 50,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 51,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 59,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 60,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 63,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 64,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 65,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 71,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 76,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 77,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 80,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 43,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 44,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 46,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 47,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 48,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 49,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 52,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 53,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 54,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 55,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 56,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 57,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 58,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 61,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 62,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 66,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 67,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 68,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 69,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 70,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 72,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 73,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 74,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 75,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 78,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 79,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "contour.inside": {
+                  "entities": [
+                    {
+                      "id": 45,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 50,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 51,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 59,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 60,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 63,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 64,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 65,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 71,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 76,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 77,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 80,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "contour.outside": {
+                  "entities": [
+                    {
+                      "id": 43,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 44,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 46,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 47,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 48,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 49,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 52,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 53,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 54,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 55,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 56,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 57,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 58,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 61,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 62,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 66,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 67,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 68,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 69,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 70,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 72,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 73,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 74,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 75,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 78,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 79,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "contour.vertices.border": {
+                  "entities": [
+                    {
+                      "id": 1,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 2,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 3,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 4,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 6,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 7,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 8,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 9,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 28,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 31,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 38,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 40,
+                      "kind": "vertex"
+                    }
+                  ]
+                },
+                "contour.vertices.created": {
+                  "entities": [
+                    {
+                      "id": 26,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 27,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 28,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 29,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 30,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 31,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 32,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 33,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 34,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 35,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 36,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 37,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 38,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 39,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 40,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 41,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 42,
+                      "kind": "vertex"
+                    }
+                  ]
+                }
+              },
+              "program_step": "contour",
+              "removed": [
+                {
+                  "id": 15,
+                  "kind": "edge"
+                },
+                {
+                  "id": 16,
+                  "kind": "edge"
+                },
+                {
+                  "id": 17,
+                  "kind": "edge"
+                },
+                {
+                  "id": 19,
+                  "kind": "edge"
+                },
+                {
+                  "id": 20,
+                  "kind": "edge"
+                },
+                {
+                  "id": 21,
+                  "kind": "edge"
+                },
+                {
+                  "id": 22,
+                  "kind": "edge"
+                },
+                {
+                  "id": 23,
+                  "kind": "edge"
+                },
+                {
+                  "id": 10,
+                  "kind": "face"
+                },
+                {
+                  "id": 11,
+                  "kind": "face"
+                },
+                {
+                  "id": 12,
+                  "kind": "face"
+                },
+                {
+                  "id": 13,
+                  "kind": "face"
+                }
+              ]
+            }
+          ],
+          "replayed": false,
+          "request_id": "repro",
+          "revision": 1
+        }
+      }
+    }
+  },
+  {
+    "request": {
+      "command": "save",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-surface-detailing/verified/api-shared-edge-repro/document.json"
+    },
+    "response": {
+      "ok": true,
+      "result": {
+        "document_id": "8c663e095fcc19ea486a1c1cbd42a9c4",
+        "revision": 1,
+        "saved": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-surface-detailing/verified/api-shared-edge-repro/document.json"
+      }
+    }
+  },
+  {
+    "request": {
+      "command": "project_surface_path",
+      "selection": "contour.inside",
+      "path": [
+        [
+          -0.2,
+          -0.2,
+          1
+        ],
+        [
+          0.2,
+          0.2,
+          1
+        ]
+      ],
+      "closed": false,
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "max_distance": 2
+    },
+    "response": {
+      "diagnostic": {
+        "code": "unsupported_operation",
+        "condition": "surface path uncovered or multiply-covered segment interval"
+      },
+      "error": "unsupported operation: surface path uncovered or multiply-covered segment interval",
+      "ok": false,
+      "revision": 1
+    }
+  }
+]

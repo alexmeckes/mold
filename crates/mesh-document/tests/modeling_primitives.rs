@@ -173,6 +173,7 @@ fn without_new(d: &Document) -> String {
             && c != "modular_game_assets_v1"
             && c != "articulated_game_assets_v1"
             && c != "curved_hard_surface_v1"
+            && c != "surface_detailing_v1"
     });
     let hash = serde_json::to_vec(&s)
         .unwrap()

@@ -1,0 +1,442 @@
+[
+  {
+    "source": "README.md",
+    "target": "docs/curved-surface-detailing.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/curved-hard-surface.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/articulated-game-assets.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/modular-game-assets.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/game-assets.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/angled-modeling.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/mechanical-modeling.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/README.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/modeling-foundation.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/parameterized-modeling.md"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/curved-hard-surface/verification.md"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/articulated-game-assets/verification.md"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/modular-game-assets/verification.md"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/game-assets/verification.md"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/game-assets/validation/workspace.log"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/game-assets/validation/targeted-final.log"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/angled-modeling/verification.md"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/mechanical-modeling/verification.md"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/modeling-primitives/verification.md"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/composable-bracket/verification.md"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/solid-modeling-verification/report.json"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/loft-duct/report.json"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/repetition-subdivision/report.json"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/solid-booleans/report.json"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/mounting-plate/verification.md"
+  },
+  {
+    "source": "README.md",
+    "target": "artifacts/bent-hollow-tube/verification.md"
+  },
+  {
+    "source": "README.md",
+    "target": "CONTRIBUTING.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/architecture.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/implementation-plan.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/research-notes.md"
+  },
+  {
+    "source": "README.md",
+    "target": "docs/reuse-profiling-benchmark.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "../README.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "../CONTRIBUTING.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "modeling-foundation.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "parameterized-modeling.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "enclosure-workflow.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "curved-surface-detailing.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "curved-hard-surface.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "articulated-game-assets.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "modular-game-assets.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "game-assets.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "angled-modeling.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "mechanical-modeling.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "profiles-and-holes.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "revolve.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "sweep-and-constructors.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "quad-and-hard-surface-modeling.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "solid-modeling.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "composable-solids.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "modeling-primitives.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "../crates/mesh-model/README.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "../crates/mesh-document/README.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "architecture.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "implementation-plan.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "research-notes.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "prototype-usage.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "scaling-benchmark.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "winner-benchmark.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "incidence-benchmark.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "validation-benchmark.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "changed-region-benchmark.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "surface-scoring-benchmark.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "reuse-profiling-benchmark.md"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "../benchmarks/"
+  },
+  {
+    "source": "docs/README.md",
+    "target": "../artifacts/"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "../README.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "README.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "prototype-usage.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "reuse-profiling-benchmark.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "solid-modeling.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "quad-and-hard-surface-modeling.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "modeling-primitives.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "curved-surface-detailing.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "articulated-game-assets.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "modular-game-assets.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "../artifacts/modular-game-assets/verification.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "research-notes.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "implementation-plan.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "game-assets.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "incidence-benchmark.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "validation-benchmark.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "changed-region-benchmark.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "surface-scoring-benchmark.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "reuse-profiling-benchmark.md"
+  },
+  {
+    "source": "docs/architecture.md",
+    "target": "mechanical-modeling.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "curved-surface-detailing.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "../README.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "README.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "modeling-primitives.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "game-assets.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "angled-modeling.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "mechanical-modeling.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "composable-solids.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "articulated-game-assets.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "modular-game-assets.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "../artifacts/modular-game-assets/verification.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "architecture.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "research-notes.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "scaling-benchmark.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "winner-benchmark.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "incidence-benchmark.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "validation-benchmark.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "changed-region-benchmark.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "surface-scoring-benchmark.md"
+  },
+  {
+    "source": "docs/implementation-plan.md",
+    "target": "reuse-profiling-benchmark.md"
+  },
+  {
+    "source": "docs/index.md",
+    "target": "README.md"
+  },
+  {
+    "source": "docs/index.md",
+    "target": "curved-surface-detailing.md"
+  },
+  {
+    "source": "docs/index.md",
+    "target": "articulated-game-assets.md"
+  },
+  {
+    "source": "docs/index.md",
+    "target": "modular-game-assets.md"
+  },
+  {
+    "source": "docs/index.md",
+    "target": "game-assets.md"
+  }
+]

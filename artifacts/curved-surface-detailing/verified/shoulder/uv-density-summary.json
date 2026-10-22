@@ -1,0 +1,129 @@
+{
+  "target": 128,
+  "texture_size": [
+    2048,
+    2048
+  ],
+  "materials": [
+    {
+      "material": 0,
+      "channel": 0,
+      "charts": 3,
+      "aggregate_density": 127.99999779952644,
+      "chart_density_min": 127.66073523565812,
+      "chart_density_max": 128.20699756796452,
+      "triangle_density_min": 126.52081623856036,
+      "triangle_density_max": 129.8515970274669
+    },
+    {
+      "material": 0,
+      "channel": 1,
+      "charts": 3,
+      "aggregate_density": 127.99999747184415,
+      "chart_density_min": 127.9999973933649,
+      "chart_density_max": 127.99999760440421,
+      "triangle_density_min": 126.31672260761266,
+      "triangle_density_max": 130.19664565742818
+    },
+    {
+      "material": 1,
+      "channel": 0,
+      "charts": 1,
+      "aggregate_density": 127.9999991266519,
+      "chart_density_min": 127.9999991266519,
+      "chart_density_max": 127.9999991266519,
+      "triangle_density_min": 124.57745871702042,
+      "triangle_density_max": 132.96612815274716
+    },
+    {
+      "material": 1,
+      "channel": 1,
+      "charts": 1,
+      "aggregate_density": 127.99999793239283,
+      "chart_density_min": 127.99999793239283,
+      "chart_density_max": 127.99999793239283,
+      "triangle_density_min": 124.57746793997428,
+      "triangle_density_max": 132.96611174026066
+    },
+    {
+      "material": 2,
+      "channel": 0,
+      "charts": 26,
+      "aggregate_density": 128.00000162804028,
+      "chart_density_min": 127.99984450604823,
+      "chart_density_max": 128.00014134384372,
+      "triangle_density_min": 125.22643930340591,
+      "triangle_density_max": 130.96638905723714
+    },
+    {
+      "material": 2,
+      "channel": 1,
+      "charts": 26,
+      "aggregate_density": 128.00000162804028,
+      "chart_density_min": 127.99984450604823,
+      "chart_density_max": 128.00014134384372,
+      "triangle_density_min": 125.22643930340591,
+      "triangle_density_max": 130.96638905723714
+    },
+    {
+      "material": 3,
+      "channel": 0,
+      "charts": 1,
+      "aggregate_density": 128.00000349206974,
+      "chart_density_min": 128.00000349206974,
+      "chart_density_max": 128.00000349206974,
+      "triangle_density_min": 127.72458562900161,
+      "triangle_density_max": 128.23150276326754
+    },
+    {
+      "material": 3,
+      "channel": 1,
+      "charts": 1,
+      "aggregate_density": 128.00000001916666,
+      "chart_density_min": 128.00000001916666,
+      "chart_density_max": 128.00000001916666,
+      "triangle_density_min": 127.72455623364391,
+      "triangle_density_max": 128.23149449032869
+    },
+    {
+      "material": 4,
+      "channel": 0,
+      "charts": 3,
+      "aggregate_density": 128.00000068261411,
+      "chart_density_min": 127.99998298217153,
+      "chart_density_max": 128.00012490279352,
+      "triangle_density_min": 12.497063700076358,
+      "triangle_density_max": 190.3615678999496
+    },
+    {
+      "material": 4,
+      "channel": 1,
+      "charts": 3,
+      "aggregate_density": 128.00000068261411,
+      "chart_density_min": 127.99998298217153,
+      "chart_density_max": 128.00012490279352,
+      "triangle_density_min": 12.497063700076358,
+      "triangle_density_max": 190.3615678999496
+    },
+    {
+      "material": 5,
+      "channel": 0,
+      "charts": 3,
+      "aggregate_density": 128.00000088463136,
+      "chart_density_min": 127.99995635251197,
+      "chart_density_max": 128.00002169582612,
+      "triangle_density_min": 23.64352067818168,
+      "triangle_density_max": 215.4666999223777
+    },
+    {
+      "material": 5,
+      "channel": 1,
+      "charts": 3,
+      "aggregate_density": 128.00000088463136,
+      "chart_density_min": 127.99995635251197,
+      "chart_density_max": 128.00002169582612,
+      "triangle_density_min": 23.64352067818168,
+      "triangle_density_max": 215.4666999223777
+    }
+  ]
+}

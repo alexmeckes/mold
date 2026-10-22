@@ -2,7 +2,9 @@
 
 See the [documentation guide](README.md) for the complete index.
 
-The newest [articulated asset contracts](articulated-game-assets.md) cover region
+The newest [curved surface detailing contracts](curved-surface-detailing.md) cover
+curved-region edits, conforming normal policies, projected paths/cuts and multi-span sweeps.
+The [articulated asset contracts](articulated-game-assets.md) cover region
 edits, prismatic fillets, nonplanar disk UV charts, diagnostics and rigid animation.
 The [modular game asset contracts](modular-game-assets.md) cover quad
 construction, variable cubic cables, UV/material finishing, attribute transfer,

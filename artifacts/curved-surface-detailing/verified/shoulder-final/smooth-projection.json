@@ -1,0 +1,32 @@
+{
+  "samples": [
+    {
+      "ambiguous": false,
+      "barycentric": [
+        0.0,
+        0.6086955394997358,
+        0.3913044605002643
+      ],
+      "face": 259,
+      "feature_candidates": 2,
+      "feature_vertices": [
+        32,
+        147
+      ],
+      "normal": [
+        -0.007816047725966014,
+        -0.014693695709671986,
+        0.9998614927600407
+      ],
+      "normal_disagreement": 0.0,
+      "normal_face": 249,
+      "normal_triangle": 80,
+      "point": [
+        0.0,
+        1.0199999809265137,
+        0.32499998807907104
+      ],
+      "triangle": 90
+    }
+  ]
+}

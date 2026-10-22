@@ -3,6 +3,7 @@
 No connected editor, existing project, network resource, or global setting is used.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -20,10 +21,12 @@ parser.add_argument("--disable-animation-optimization", action="store_true", hel
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[2]
 allowed = [(repo / "artifacts" / milestone / "verified").resolve()
-           for milestone in ["articulated-game-assets", "curved-hard-surface"]]
+           for milestone in ["articulated-game-assets", "curved-hard-surface", "curved-surface-detailing"]]
 project = args.project.resolve()
 if not any(project.is_relative_to(root) and project != root for root in allowed):
-    parser.error("--project must be a child of an articulated-game-assets or curved-hard-surface verified directory")
+    parser.error("--project must be a child of an articulated-game-assets, curved-hard-surface, or curved-surface-detailing verified directory")
+if project.exists() and (not project.is_dir() or any(project.iterdir())):
+    parser.error("Use a fresh empty --project directory; prior import evidence is immutable")
 project.mkdir(parents=True, exist_ok=True)
 (project / "project.godot").write_text('[application]\nconfig/name="Geometry isolated import verification"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n')
 shutil.copy2(args.glb.resolve(), project / "asset.glb")
@@ -58,18 +61,27 @@ run("import", editor)
 # Godot 4.7 ResourceImporterScene::_post_fix_animations reads optimizer settings
 # from the AnimationPlayer node, keyed by PATH:AnimationPlayer for our GLB scenes.
 # https://github.com/godotengine/godot/blob/4.7/editor/import/3d/resource_importer_scene.cpp
-policy = {"optimizer/enabled": not args.disable_animation_optimization, "compression/enabled": False,
-          "node": "PATH:AnimationPlayer", "animation/fps": 30}
-config = project / "asset.glb.import"
-settings = '_subresources={\n"nodes": {\n"PATH:AnimationPlayer": {\n"optimizer/enabled": ' + ('false' if args.disable_animation_optimization else 'true') + ',\n"compression/enabled": false\n}\n}\n}\n'
-text = config.read_text()
-text, replaced = re.subn(r'_subresources=.*?(?=\ngltf/|\Z)', lambda _: settings, text, count=1, flags=re.S)
-if replaced != 1:
-    raise SystemExit("Godot did not generate expected scene import configuration")
-config.write_text(text)
+if root.get("animations"):
+    policy = {"optimizer/enabled": not args.disable_animation_optimization, "compression/enabled": False,
+              "node": "PATH:AnimationPlayer", "animation/fps": 30}
+    config = project / "asset.glb.import"
+    settings = '_subresources={\n"nodes": {\n"PATH:AnimationPlayer": {\n"optimizer/enabled": ' + ('false' if args.disable_animation_optimization else 'true') + ',\n"compression/enabled": false\n}\n}\n}\n'
+    text = config.read_text()
+    text, replaced = re.subn(r'_subresources=.*?(?=\ngltf/|\Z)', lambda _: settings, text, count=1, flags=re.S)
+    if replaced != 1:
+        raise SystemExit("Godot did not generate expected scene import configuration")
+    config.write_text(text)
+else:
+    policy = {"mode": "static", "animation_optimization": "not_applicable"}
 expected = json.loads((project / "expectations.json").read_text())
 expected["verification_import_policy"] = policy
 (project / "expectations.json").write_text(json.dumps(expected, indent=2))
-run("import-policy", editor)
+if root.get("animations"):
+    run("import-policy", editor)
 run("verify", [args.godot, "--headless", "--path", str(project), "--script", "res://verify.gd"])
+source_hash = hashlib.sha256(args.glb.read_bytes()).hexdigest()
+copy_hash = hashlib.sha256((project / "asset.glb").read_bytes()).hexdigest()
+if source_hash != copy_hash:
+    raise SystemExit("Canonical source GLB changed during verification")
+(project / "source-hash.json").write_text(json.dumps({"canonical": str(args.glb.resolve()), "imported_copy": str(project / "asset.glb"), "sha256": source_hash, "matched": True}, indent=2) + "\n")
 print(json.dumps(json.loads((project / "report.json").read_text()), indent=2))

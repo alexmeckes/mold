@@ -1,0 +1,280 @@
+{
+  "passed": false,
+  "distance_tolerance": 2e-06,
+  "max_distance": 0.01162588590254383,
+  "document": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-surface-detailing/verified/attempt-005/resized-document.json",
+  "document_sha256": "3e3c615f34de552d97bb25c1beb6087d3d8915c8d1f4eabc932d2ebaac138467",
+  "manifest_sha256": "8189e0079eba4a4c58542457decd45b564a9d973c22f1bdedd07dcdc9013c2a7",
+  "cli_sha256": "4a7461ef9c5f726e96c041ef5ca1c713882caf419cc52cdee9a834854b53b09b",
+  "revision": 4,
+  "parameter_values": {
+    "panel_depth": 0.022,
+    "width": 3.3
+  },
+  "caps": [
+    {
+      "face": "2687",
+      "vertex_mean": [
+        -1.1507893403371174,
+        -1.022499958674113,
+        0.1520765076080958
+      ],
+      "samples": [
+        {
+          "vertex": 2542,
+          "position": [
+            -1.154736042022705,
+            -1.0749999284744263,
+            0.15074029564857483
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.011255371830063733,
+            "face": 1575,
+            "point": [
+              -1.1582466577598636,
+              -1.074999928322797,
+              0.16143417110039338
+            ],
+            "triangle": 0
+          }
+        },
+        {
+          "vertex": 2541,
+          "position": [
+            -1.1926231384277344,
+            -1.0549999475479126,
+            0.13791264593601227
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.011625883663998313,
+            "face": 1575,
+            "point": [
+              -1.19624931895428,
+              -1.0549999473912914,
+              0.14895854950963286
+            ],
+            "triangle": 0
+          }
+        },
+        {
+          "vertex": 2540,
+          "position": [
+            -1.1878876686096191,
+            -0.9799999594688416,
+            0.13951610028743744
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.011579440273178209,
+            "face": 1575,
+            "point": [
+              -1.1914993631732695,
+              -0.9799999593128461,
+              0.15051787739020586
+            ],
+            "triangle": 0
+          }
+        },
+        {
+          "vertex": 2539,
+          "position": [
+            -1.1405282020568848,
+            -0.9649999737739563,
+            0.15555065870285034
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.011116490433068367,
+            "face": 1576,
+            "point": [
+              -1.143995500365603,
+              -0.9649999737739563,
+              0.166112580970452
+            ],
+            "triangle": 1
+          }
+        },
+        {
+          "vertex": 2538,
+          "position": [
+            -1.1121125221252441,
+            -0.9900000095367432,
+            0.16517139971256256
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.010838715738631762,
+            "face": 1576,
+            "point": [
+              -1.115493180884005,
+              -0.9900000095367432,
+              0.17546940462709218
+            ],
+            "triangle": 1
+          }
+        },
+        {
+          "vertex": 2537,
+          "position": [
+            -1.1168484687805176,
+            -1.0699999332427979,
+            0.1635679453611374
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.010885009161406589,
+            "face": 1576,
+            "point": [
+              -1.1202435667282886,
+              -1.069999933242798,
+              0.17390993425926266
+            ],
+            "triangle": 1
+          }
+        }
+      ],
+      "max_distance": 0.011625883663998313
+    },
+    {
+      "face": "2688",
+      "vertex_mean": [
+        1.1507893403371174,
+        -1.022499958674113,
+        0.1520765076080958
+      ],
+      "samples": [
+        {
+          "vertex": 2609,
+          "position": [
+            1.1168484687805176,
+            -1.0699999332427979,
+            0.1635679453611374
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.0108850102907404,
+            "face": 1894,
+            "point": [
+              1.1202435665323678,
+              -1.069999933242798,
+              0.17390993551221112
+            ],
+            "triangle": 130
+          }
+        },
+        {
+          "vertex": 2610,
+          "position": [
+            1.1121125221252441,
+            -0.9900000095367432,
+            0.16517139971256256
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.010838716602955625,
+            "face": 1894,
+            "point": [
+              1.1154931806077573,
+              -0.9900000095367432,
+              0.17546940562748592
+            ],
+            "triangle": 130
+          }
+        },
+        {
+          "vertex": 2611,
+          "position": [
+            1.1405282020568848,
+            -0.9649999737739563,
+            0.15555065870285034
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.011116492887452003,
+            "face": 1894,
+            "point": [
+              1.1439955005713154,
+              -0.9649999737739564,
+              0.16611258348617455
+            ],
+            "triangle": 130
+          }
+        },
+        {
+          "vertex": 2612,
+          "position": [
+            1.1878876686096191,
+            -0.9799999594688416,
+            0.13951610028743744
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.011579443923087861,
+            "face": 1894,
+            "point": [
+              1.191499364233315,
+              -0.9799999594688416,
+              0.15051788088376425
+            ],
+            "triangle": 130
+          }
+        },
+        {
+          "vertex": 2613,
+          "position": [
+            1.1926231384277344,
+            -1.0549999475479126,
+            0.13791264593601227
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.01162588590254383,
+            "face": 1893,
+            "point": [
+              1.196249319734107,
+              -1.0549999476307856,
+              0.1489585516097124
+            ],
+            "triangle": 129
+          }
+        },
+        {
+          "vertex": 2614,
+          "position": [
+            1.154736042022705,
+            -1.0749999284744263,
+            0.15074029564857483
+          ],
+          "hit": {
+            "approximate": true,
+            "boundary_fallback": false,
+            "distance": 0.011255373950806532,
+            "face": 1894,
+            "point": [
+              1.1582466583451465,
+              -1.0749999284744265,
+              0.1614341731403503
+            ],
+            "triangle": 130
+          }
+        }
+      ],
+      "max_distance": 0.01162588590254383
+    }
+  ],
+  "query_backend": "reference session for read-only native loading and queries; no geometry regeneration",
+  "claim": "Approximate nearest-point contact at represented f32 assembled cable cap vertices; every hit belongs to body_part.faces. No global clearance, solid containment or penetration-depth guarantee."
+}

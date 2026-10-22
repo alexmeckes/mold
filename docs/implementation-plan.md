@@ -1,5 +1,11 @@
 # Implementation plan for the Rust mesh kernel
 
+Current modeling milestone: [curved surface detailing](curved-surface-detailing.md),
+covering curved-region inset/depth, explicit conform normal policies, projected
+surface paths/cuts and multi-span polygon-profile sweeps. Acceptance uses a sci-fi
+shoulder armor workflow with attributed vent openings and reusable routing parts.
+Optimization remains paused; the historical performance targets below are unchanged.
+
 Status reviewed October 21, 2026. This is a roadmap with partial implementations,
 not a claim that every milestone below has passed. The [README](../README.md) is the
 current runnable entry point; [feature guides](README.md) specify supported contracts.

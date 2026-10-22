@@ -1,0 +1,93 @@
+{
+  "status": "pass",
+  "scope": "syntax, catalogue completeness and local Markdown links; no geometry execution claim",
+  "backend": "explicit-reference",
+  "cli_sha256": "f5fb0756f47ab93957b7305b073cf0b633b6325c7eb689744dde52a736264080",
+  "driver_sha256": "07053fc9bfa46d5d9032a65ffed660caf1029e0f2b3affc9177fbf3fba109608",
+  "git_head": "aa5eda7108f350cf145b2eb9425518d72470bafa",
+  "capabilities": [
+    "polygon_mesh_v1",
+    "stable_ids_v1",
+    "transactions_v1",
+    "named_selections_v1",
+    "linear_history_v1",
+    "construction_program_v1",
+    "profiles_with_holes_v1",
+    "revolve_v1",
+    "rotational_primitives_v1",
+    "sweep_v1",
+    "quad_modeling_v1",
+    "solid_tools_v1",
+    "composable_solids_v1",
+    "modeling_primitives_v1",
+    "mechanical_modeling_v1",
+    "angled_modeling_v1",
+    "game_assets_v1",
+    "modular_game_assets_v1",
+    "articulated_game_assets_v1",
+    "curved_hard_surface_v1",
+    "surface_detailing_v1"
+  ],
+  "schema_count": 18,
+  "schema_names": [
+    "assembly",
+    "assembly_output",
+    "collision",
+    "collision_output",
+    "command",
+    "glb_options",
+    "mesh",
+    "operation",
+    "posed_assembly",
+    "program",
+    "projection_report",
+    "query",
+    "request",
+    "revision_ref",
+    "rig",
+    "selection_operation",
+    "surface_path_report",
+    "uv_diagnostics"
+  ],
+  "operation_contract_count": 50,
+  "game_contract_count": 36,
+  "validated_request_count": 16,
+  "validated_inputs": [
+    {
+      "path": "artifacts/curved-surface-detailing/shoulder-program.json",
+      "schema": "program",
+      "sha256": "ffb800c9da161802ad9c45491dbd015326184e54fd41e966865882be3a2d9314"
+    },
+    {
+      "path": "artifacts/curved-surface-detailing/assembly.json",
+      "schema": "assembly",
+      "sha256": "8189e0079eba4a4c58542457decd45b564a9d973c22f1bdedd07dcdc9013c2a7"
+    },
+    {
+      "path": "artifacts/curved-surface-detailing/export-options.json",
+      "schema": "glb_options",
+      "sha256": "27bd0693b5eba2bd695655d4c5361d37f24b39d06fbe03dc230c3d986f4a1b07"
+    },
+    {
+      "path": "docs/examples/curved-hard-surface.jsonl",
+      "schema": "request",
+      "sha256": "7c4afc7602b621d8d066cad32c7191a9c9082d2b1a4c9f84c3f699cfd958b09b",
+      "count": 5
+    },
+    {
+      "path": "docs/examples/modeling.jsonl",
+      "schema": "request",
+      "sha256": "b702a1f32121cd7ae4780098c5def33063992a89c3380178195ec3f9ae12f7f7",
+      "count": 8
+    }
+  ],
+  "documentation_files": [
+    "README.md",
+    "docs/README.md",
+    "docs/architecture.md",
+    "docs/curved-surface-detailing.md",
+    "docs/implementation-plan.md",
+    "docs/index.md"
+  ],
+  "local_link_count": 110
+}

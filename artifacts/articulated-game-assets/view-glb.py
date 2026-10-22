@@ -33,6 +33,6 @@ def visit(index,parent):
 for i in g['scenes'][g.get('scene',0)]['nodes']:visit(i,identity)
 s['edge_count']=len(s['edges'])
 template=(Path(__file__).resolve().parents[2]/'crates/mesh-cli/assets/viewer.html').read_text()
-html=template.replace('__MESH_SNAPSHOT__',json.dumps(s).replace('<','\\u003c')).replace('Geometry inspection',html.escape(args.title)).replace('This is an immutable snapshot. Edits run through the headless command interface.','Exported rigid parts in their initial pose. Geometry-only inspection; animation is verified independently in Godot.')
+html=template.replace('__MESH_SNAPSHOT__',json.dumps(s).replace('<','\\u003c')).replace('Geometry inspection',html.escape(args.title)).replace('This is an immutable snapshot. Edits run through the headless command interface.','Actual exported geometry with color-coded material groups. This viewer shows static geometry; use an engine import to inspect textures or animation.')
 (file.parent/(file.stem+'-viewer.html')).write_text(html)
 print(json.dumps({'instances':len([n for n in g['nodes'] if 'mesh' in n]),'meshes':len(g['meshes']),'triangles':len(s['triangles'])}))

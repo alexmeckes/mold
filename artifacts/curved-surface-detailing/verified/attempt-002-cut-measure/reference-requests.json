@@ -1,0 +1,527 @@
+[
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "shoulder",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "command": "define_program",
+          "program": {
+            "version": 1,
+            "parameters": {
+              "width": {
+                "value": 3.2,
+                "min": 3.1,
+                "max": 3.4
+              },
+              "panel_depth": {
+                "value": 0.012,
+                "min": 0.006,
+                "max": 0.016
+              }
+            },
+            "steps": [
+              {
+                "name": "plate_grid",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "grid",
+                    "size": [
+                      {
+                        "parameter": "width",
+                        "scale": 1,
+                        "offset": 0
+                      },
+                      2.4
+                    ],
+                    "divisions": [
+                      6,
+                      4
+                    ]
+                  },
+                  "origin": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "material": 0
+                }
+              },
+              {
+                "name": "arch_plate",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "deform",
+                    "deformation": {
+                      "kind": "lattice",
+                      "min": [
+                        {
+                          "parameter": "width",
+                          "scale": -0.5,
+                          "offset": 0
+                        },
+                        -1.2,
+                        -0.1
+                      ],
+                      "max": [
+                        {
+                          "parameter": "width",
+                          "scale": 0.5,
+                          "offset": 0
+                        },
+                        1.2,
+                        0.1
+                      ],
+                      "resolution": [
+                        3,
+                        2,
+                        2
+                      ],
+                      "control_points": [
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -1.2,
+                          -0.1
+                        ],
+                        [
+                          0,
+                          -1.2,
+                          0.55
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -1.2,
+                          -0.1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          1.2,
+                          -0.1
+                        ],
+                        [
+                          0,
+                          1.2,
+                          0.55
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          1.2,
+                          -0.1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -1.2,
+                          0.1
+                        ],
+                        [
+                          0,
+                          -1.2,
+                          0.75
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -1.2,
+                          0.1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          1.2,
+                          0.1
+                        ],
+                        [
+                          0,
+                          1.2,
+                          0.75
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          1.2,
+                          0.1
+                        ]
+                      ],
+                      "outside": "reject"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "author_uv1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "project_uv",
+                      "projection": {
+                        "kind": "planar",
+                        "origin": [
+                          -2,
+                          -1.2,
+                          0
+                        ],
+                        "u": [
+                          1,
+                          0,
+                          0
+                        ],
+                        "v": [
+                          0,
+                          1,
+                          0
+                        ]
+                      },
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "author_colors",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.6,
+                        0.66,
+                        0.75,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "paint_upper_band",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          -2,
+                          0.59,
+                          -0.1
+                        ],
+                        "max": [
+                          2,
+                          1.21,
+                          0.8
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.8,
+                        0.84,
+                        0.9,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "panel_loop",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "surface_cut",
+                    "path": [
+                      [
+                        -0.82,
+                        -0.74,
+                        1
+                      ],
+                      [
+                        0.82,
+                        -0.74,
+                        1
+                      ],
+                      [
+                        0.82,
+                        0.74,
+                        1
+                      ],
+                      [
+                        -0.82,
+                        0.74,
+                        1
+                      ]
+                    ],
+                    "direction": [
+                      0,
+                      0,
+                      -1
+                    ],
+                    "max_distance": 2
+                  }
+                }
+              },
+              {
+                "name": "right_vent_loop",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          1.0,
+                          -0.61,
+                          -0.1
+                        ],
+                        "max": [
+                          2,
+                          0.61,
+                          0.8
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "surface_cut",
+                    "path": [
+                      [
+                        1.12,
+                        -0.42,
+                        1
+                      ],
+                      [
+                        1.38,
+                        -0.42,
+                        1
+                      ],
+                      [
+                        1.38,
+                        0.42,
+                        1
+                      ],
+                      [
+                        1.12,
+                        0.42,
+                        1
+                      ]
+                    ],
+                    "direction": [
+                      0,
+                      0,
+                      -1
+                    ],
+                    "max_distance": 2
+                  }
+                }
+              },
+              {
+                "name": "right_vent_aperture",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "right_vent_loop",
+                      "role": "inside"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "delete_faces"
+                  }
+                }
+              },
+              {
+                "name": "left_vent_loop",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          -2,
+                          -0.61,
+                          -0.1
+                        ],
+                        "max": [
+                          -1.0,
+                          0.61,
+                          0.8
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "surface_cut",
+                    "path": [
+                      [
+                        -1.38,
+                        -0.42,
+                        1
+                      ],
+                      [
+                        -1.12,
+                        -0.42,
+                        1
+                      ],
+                      [
+                        -1.12,
+                        0.42,
+                        1
+                      ],
+                      [
+                        -1.38,
+                        0.42,
+                        1
+                      ]
+                    ],
+                    "direction": [
+                      0,
+                      0,
+                      -1
+                    ],
+                    "max_distance": 2
+                  }
+                }
+              },
+              {
+                "name": "left_vent_aperture",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "left_vent_loop",
+                      "role": "inside"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "delete_faces"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  }
+]

@@ -1,0 +1,47 @@
+{
+  "diagnosis": "Valid first-half path follows shared diagonal; cancellation in barycentric weight0=1-b-c creates a tiny negative delta and clips hi to zero.",
+  "faces": [
+    {
+      "face": 45,
+      "wa": [
+        0.0,
+        0.5121951104274184,
+        0.4878048895725816
+      ],
+      "wb": [
+        -1.1102230246251565e-16,
+        1.4878048895725817,
+        -0.4878048895725816
+      ],
+      "expected_interval": [
+        0,
+        0.5
+      ],
+      "computed_interval": [
+        0,
+        0
+      ]
+    },
+    {
+      "face": 50,
+      "wa": [
+        0.0,
+        0.4878048895725816,
+        0.5121951104274184
+      ],
+      "wb": [
+        -2.220446049250313e-16,
+        -0.4878048895725816,
+        1.4878048895725817
+      ],
+      "expected_interval": [
+        0,
+        0.5
+      ],
+      "computed_interval": [
+        0,
+        0
+      ]
+    }
+  ]
+}

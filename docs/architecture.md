@@ -37,6 +37,15 @@ in the polygon path; certified GPU predicates and broad backend portability rema
 See [solid modeling](solid-modeling.md) and [quad modeling](quad-and-hard-surface-modeling.md)
 and [new modeling primitives](modeling-primitives.md) for bounded contracts and verification.
 
+## Curved surface detailing status
+
+The [surface detailing tools](curved-surface-detailing.md) add connected disk-region
+inset/depth, explicit smooth/triangle conform normals with feature ambiguity reports,
+projected polyline tracing and conforming convex-footprint cuts, and multi-span
+arbitrary-profile sweeps. These retain bounded CPU geometry planning and configured
+GPU recipe materialization. Attribute transfer and native/API discovery are part of
+the operation contracts; this does not change the optimization pause.
+
 ## Articulated game asset status
 
 [Articulated tools](articulated-game-assets.md) add attributed region extraction,

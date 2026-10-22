@@ -1,6 +1,6 @@
 //! Deterministic approximate surface projection onto an immutable external mesh.
 //! Target queries use the owned BVH; positive offsets follow oriented triangle
-//! normals, never vertex normals or an unrelated nearest face's attributes.
+//! normals by default. Explicit smooth projection uses crease-aware corner normals.
 use super::*;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -14,6 +14,227 @@ pub enum MissPolicy {
     Reject,
     Keep,
 }
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum NormalPolicy {
+    HitTriangle,
+    #[default]
+    InterpolatedSmooth,
+}
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum AmbiguityPolicy {
+    #[default]
+    Reject,
+    Canonical,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct ProjectionSample {
+    pub face: FaceId,
+    pub triangle: usize,
+    pub normal_face: FaceId,
+    pub normal_triangle: usize,
+    pub point: [f64; 3],
+    pub barycentric: [f64; 3],
+    pub normal: [f64; 3],
+    pub feature_vertices: Vec<VertexId>,
+    pub feature_candidates: usize,
+    pub normal_disagreement: f64,
+    pub ambiguous: bool,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct ProjectionReport {
+    pub samples: Vec<Option<ProjectionSample>>,
+}
+/// Bounded read-only projection. At barycentric distance <=1e-5 from a feature,
+/// diagnostics compare incident normals evaluated ON that feature. Canonical
+/// resolution uses the lowest (face, triangle) incident frame; the actual
+/// BVH hit point is retained. Vector disagreement >1e-3 is ambiguous.
+pub fn inspect_projection(
+    target: &PolyMesh,
+    points: &[[f32; 3]],
+    projection: &Projection,
+    max_distance: f32,
+    normal_policy: NormalPolicy,
+    ambiguity: AmbiguityPolicy,
+) -> Result<ProjectionReport, ModelError> {
+    validate(target)?;
+    if points.is_empty()
+        || points.len() > 1024
+        || points.iter().flatten().any(|x| !x.is_finite())
+        || !max_distance.is_finite()
+        || max_distance <= 0.
+        || max_distance > 1e6
+    {
+        return Err(invalid(
+            "projection requires1..1024 finite points and distance in(0,1e6]",
+        ));
+    }
+    let t = triangulate(target)?;
+    if t.mesh.triangles.is_empty() || t.mesh.triangles.len() > 2048 {
+        return Err(unsupported("projection target requires1..2048 triangles"));
+    }
+    let normals = shading::corner_normals(target)?;
+    let index = spatial::SpatialIndex::new(target)?;
+    let mut samples = Vec::new();
+    for (point_index, point) in points.iter().enumerate() {
+        let hit = match projection {
+            Projection::Nearest => index.nearest(point.map(f64::from))?,
+            Projection::Directional { direction } => {
+                index.ray_cast(point.map(f64::from), direction.map(f64::from))?
+            }
+        };
+        let Some(hit) = hit.filter(|h| h.distance <= f64::from(max_distance)) else {
+            samples.push(None);
+            continue;
+        };
+        let tri = t.mesh.triangles[hit.triangle];
+        let xyz = tri.map(|v| t.mesh.positions[v as usize].map(f64::from));
+        let weights = barycentric(hit.point, xyz)?;
+        let feature = (0..3)
+            .filter(|&k| weights[k] > 1e-5)
+            .map(|k| tri[k])
+            .collect::<Vec<_>>();
+        let mut candidates = Vec::new();
+        if feature.len() < 3 {
+            // Feature weights are normalized, nonnegative, and never extrapolated
+            // into an incident triangle which the selected ray did not hit.
+            let total: f64 = (0..3)
+                .filter(|k| feature.contains(&tri[*k]))
+                .map(|k| weights[k].max(0.))
+                .sum();
+            for (i, other) in t.mesh.triangles.iter().enumerate() {
+                if feature.iter().all(|v| other.contains(v)) {
+                    let w = other.map(|v| {
+                        tri.iter()
+                            .position(|x| *x == v)
+                            .filter(|_| feature.contains(&v))
+                            .map_or(0., |k| weights[k].max(0.) / total)
+                    });
+                    let n = match normal_policy {
+                        NormalPolicy::InterpolatedSmooth => interpolate_normal(normals[i], w)?,
+                        NormalPolicy::HitTriangle => {
+                            let p = other.map(|v| t.mesh.positions[v as usize]);
+                            unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))?
+                        }
+                    };
+                    candidates.push((t.triangle_faces[i], i, n));
+                }
+            }
+        }
+        candidates.sort_by_key(|c| (c.0, c.1));
+        let smooth = interpolate_normal(normals[hit.triangle], weights)?;
+        let disagreement = candidates
+            .iter()
+            .flat_map(|a| {
+                candidates
+                    .iter()
+                    .map(move |b| dot(dsub(a.2, b.2), dsub(a.2, b.2)).sqrt())
+            })
+            .fold(0., f64::max);
+        let ambiguous = disagreement > 1e-3;
+        if ambiguous && ambiguity == AmbiguityPolicy::Reject {
+            return Err(unsupported(format!(
+                "projection normal ambiguity at sample{point_index}, face{}, triangle{}, feature{:?}, disagreement{disagreement}",
+                hit.face.0,
+                hit.triangle,
+                feature
+                    .iter()
+                    .map(|v| t.vertex_ids[*v as usize].0)
+                    .collect::<Vec<_>>()
+            )));
+        }
+        let normal = match normal_policy {
+            _ if !candidates.is_empty() => candidates[0].2,
+            NormalPolicy::HitTriangle => unit(cross(dsub(xyz[1], xyz[0]), dsub(xyz[2], xyz[0])))?,
+            NormalPolicy::InterpolatedSmooth => smooth,
+        };
+        samples.push(Some(ProjectionSample {
+            face: hit.face,
+            triangle: hit.triangle,
+            normal_face: candidates.first().map_or(hit.face, |x| x.0),
+            normal_triangle: candidates.first().map_or(hit.triangle, |x| x.1),
+            point: hit.point,
+            barycentric: weights,
+            normal,
+            feature_vertices: if feature.len() < 3 {
+                feature.iter().map(|v| t.vertex_ids[*v as usize]).collect()
+            } else {
+                vec![]
+            },
+            feature_candidates: candidates.len(),
+            normal_disagreement: disagreement,
+            ambiguous,
+        }));
+    }
+    Ok(ProjectionReport { samples })
+}
+fn unit(n: [f64; 3]) -> Result<[f64; 3], ModelError> {
+    let length = dot(n, n).sqrt();
+    if !length.is_finite() || length <= 0. {
+        return Err(unsupported("projection has degenerate normal frame"));
+    }
+    Ok(n.map(|x| x / length))
+}
+fn interpolate_normal(n: [[f32; 3]; 3], w: [f64; 3]) -> Result<[f64; 3], ModelError> {
+    unit(std::array::from_fn(|k| {
+        (0..3).map(|j| f64::from(n[j][k]) * w[j]).sum()
+    }))
+}
+pub(crate) fn barycentric(p: [f64; 3], t: [[f64; 3]; 3]) -> Result<[f64; 3], ModelError> {
+    let a = dsub(t[1], t[0]);
+    let b = dsub(t[2], t[0]);
+    let v = dsub(p, t[0]);
+    let aa = dot(a, a);
+    let ab = dot(a, b);
+    let bb = dot(b, b);
+    let va = dot(v, a);
+    let vb = dot(v, b);
+    let det = aa * bb - ab * ab;
+    if !det.is_finite() || det <= 0. {
+        return Err(unsupported("projection degenerate triangle"));
+    }
+    let y = (va * bb - vb * ab) / det;
+    let z = (vb * aa - va * ab) / det;
+    let w = [1. - y - z, y, z];
+    if w.iter()
+        .any(|x| !x.is_finite() || *x < -1e-8 || *x > 1. + 1e-8)
+    {
+        return Err(unsupported("projection barycentric frame outside triangle"));
+    }
+    let w = w.map(|x| x.clamp(0., 1.));
+    let total: f64 = w.iter().sum();
+    Ok(w.map(|x| x / total))
+}
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_with_normals(
+    source: &PolyMesh,
+    vertices: &[VertexId],
+    target: &PolyMesh,
+    projection: &Projection,
+    max_distance: f32,
+    offset: f32,
+    miss: MissPolicy,
+    normal_policy: NormalPolicy,
+    ambiguity: AmbiguityPolicy,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+) -> Result<(), ModelError> {
+    apply_internal(
+        source,
+        vertices,
+        target,
+        projection,
+        max_distance,
+        offset,
+        miss,
+        Some((normal_policy, ambiguity)),
+        recipes,
+    )
+}
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply(
     source: &PolyMesh,
@@ -23,6 +244,30 @@ pub(crate) fn apply(
     max_distance: f32,
     offset: f32,
     miss: MissPolicy,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+) -> Result<(), ModelError> {
+    apply_internal(
+        source,
+        vertices,
+        target,
+        projection,
+        max_distance,
+        offset,
+        miss,
+        None,
+        recipes,
+    )
+}
+#[allow(clippy::too_many_arguments)]
+fn apply_internal(
+    source: &PolyMesh,
+    vertices: &[VertexId],
+    target: &PolyMesh,
+    projection: &Projection,
+    max_distance: f32,
+    offset: f32,
+    miss: MissPolicy,
+    policies: Option<(NormalPolicy, AmbiguityPolicy)>,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
 ) -> Result<(), ModelError> {
     validate(source)?;
@@ -69,7 +314,38 @@ pub(crate) fn apply(
     let index = spatial::SpatialIndex::new(target)?;
     let mut candidate = source.clone();
     let mut staged = BTreeMap::new();
-    for &id in &selected {
+    let explicit = if let Some((normal, _ambiguity)) = policies {
+        let points = selected
+            .iter()
+            .map(|id| source.vertices[id])
+            .collect::<Vec<_>>();
+        Some(inspect_projection(
+            target,
+            &points,
+            projection,
+            max_distance,
+            normal,
+            AmbiguityPolicy::Canonical,
+        )?)
+    } else {
+        None
+    };
+    for (sample_index, &id) in selected.iter().enumerate() {
+        if let Some(sample) = explicit
+            .as_ref()
+            .and_then(|r| r.samples[sample_index].as_ref())
+            && sample.ambiguous
+            && policies.is_some_and(|(_, a)| a == AmbiguityPolicy::Reject)
+        {
+            return Err(unsupported(format!(
+                "conform normal ambiguity at vertex{}, face{}, triangle{}, feature{:?}, disagreement{}",
+                id.0,
+                sample.face.0,
+                sample.triangle,
+                sample.feature_vertices,
+                sample.normal_disagreement
+            )));
+        }
         let p = source.vertices[&id].map(f64::from);
         let hit = match projection {
             Projection::Nearest => index.nearest(p)?,
@@ -91,9 +367,12 @@ pub(crate) fn apply(
         if length <= 0. || !length.is_finite() {
             return Err(unsupported("conform hit degenerate target triangle"));
         }
-        let expected = std::array::from_fn::<_, 3, _>(|k| {
-            hit.point[k] + normal[k] / length * f64::from(offset)
-        });
+        let normal = explicit
+            .as_ref()
+            .and_then(|r| r.samples[sample_index].as_ref())
+            .map_or(normal.map(|x| x / length), |s| s.normal);
+        let expected =
+            std::array::from_fn::<_, 3, _>(|k| hit.point[k] + normal[k] * f64::from(offset));
         let position = expected.map(|x| x as f32);
         let tolerance = f64::from(max_distance).max(f64::from(offset.abs())) * 2e-6;
         if expected
@@ -121,4 +400,8 @@ pub(crate) fn apply(
     spatial::reject_intersections(&candidate)?;
     recipes.extend(staged);
     Ok(())
+}
+
+fn dsub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|k| a[k] - b[k])
 }

@@ -1,0 +1,495 @@
+{
+  "channel": 1,
+  "charts": [
+    {
+      "bounds_fill_ratio": 0.9999999930792347,
+      "density_max": 132.96611174026066,
+      "density_min": 124.57746793997428,
+      "density_ratio": 1.0673367659417217,
+      "faces": [
+        3002,
+        3007,
+        3008,
+        3011,
+        3013,
+        3014,
+        3017,
+        3019,
+        3020,
+        3028,
+        3029,
+        3035,
+        3036,
+        3039,
+        3040,
+        3041,
+        3042,
+        3043,
+        3046,
+        3048,
+        3049,
+        3055,
+        3056,
+        3059,
+        3060,
+        3061,
+        3062,
+        3063,
+        3066,
+        3068,
+        3069,
+        3082,
+        3083,
+        3088,
+        3089,
+        3092,
+        3094,
+        3095,
+        3098,
+        3103,
+        3104,
+        3107
+      ],
+      "summed_unit_tile_area": 0.009358844928586282,
+      "summed_uv_area": 0.009358844928586282,
+      "uv_max": [
+        0.103789322078228,
+        0.09385409206151962
+      ],
+      "uv_min": [
+        0.001953125,
+        0.001953125
+      ]
+    }
+  ],
+  "density_max": 132.96611174026066,
+  "density_min": 124.57746793997428,
+  "density_ratio": 1.0673367659417217,
+  "overlaps": [],
+  "texture_size": [
+    2048,
+    2048
+  ],
+  "triangles": [
+    {
+      "chart": 0,
+      "face": 3002,
+      "signed_uv_area": 3.3588447357423e-05,
+      "stretch_max": 0.06491487915021964,
+      "stretch_min": 0.05952543430187649,
+      "texels_per_unit": 127.3073168954166,
+      "triangle": 0,
+      "world_area": 0.008692468052167012
+    },
+    {
+      "chart": 0,
+      "face": 3007,
+      "signed_uv_area": 4.378494926897056e-05,
+      "stretch_max": 0.0660550431008512,
+      "stretch_min": 0.06151393884941901,
+      "texels_per_unit": 130.54784607224437,
+      "triangle": 0,
+      "world_area": 0.010775696081094202
+    },
+    {
+      "chart": 0,
+      "face": 3008,
+      "signed_uv_area": 7.737342901158531e-05,
+      "stretch_max": 0.06303215748194253,
+      "stretch_min": 0.06291046310394352,
+      "texels_per_unit": 128.9651832741424,
+      "triangle": 0,
+      "world_area": 0.019512224740301346
+    },
+    {
+      "chart": 0,
+      "face": 3011,
+      "signed_uv_area": 3.3588447357423e-05,
+      "stretch_max": 0.06481680102544102,
+      "stretch_min": 0.05800861472318349,
+      "texels_per_unit": 125.57986042078647,
+      "triangle": 0,
+      "world_area": 0.008933257268723271
+    },
+    {
+      "chart": 0,
+      "face": 3013,
+      "signed_uv_area": 0.00011036213500298028,
+      "stretch_max": 0.06681702254015781,
+      "stretch_min": 0.0630818573114365,
+      "texels_per_unit": 132.96145153699516,
+      "triangle": 0,
+      "world_area": 0.02618354845605962
+    },
+    {
+      "chart": 0,
+      "face": 3014,
+      "signed_uv_area": 0.00014395058236040328,
+      "stretch_max": 0.06455837460625946,
+      "stretch_min": 0.06120551621299686,
+      "texels_per_unit": 128.73644990975927,
+      "triangle": 0,
+      "world_area": 0.03643093129998375
+    },
+    {
+      "chart": 0,
+      "face": 3017,
+      "signed_uv_area": 3.358846355001888e-05,
+      "stretch_max": 0.0650318826400856,
+      "stretch_min": 0.0588440697224694,
+      "texels_per_unit": 126.69062142721452,
+      "triangle": 0,
+      "world_area": 0.008777303387583498
+    },
+    {
+      "chart": 0,
+      "face": 3019,
+      "signed_uv_area": 0.00011036211071408647,
+      "stretch_max": 0.06689276838668921,
+      "stretch_min": 0.06301484375752046,
+      "texels_per_unit": 132.96611174026066,
+      "triangle": 0,
+      "world_area": 0.02618170736129538
+    },
+    {
+      "chart": 0,
+      "face": 3020,
+      "signed_uv_area": 0.00014395057426410535,
+      "stretch_max": 0.06449627756360352,
+      "stretch_min": 0.061221535299862795,
+      "texels_per_unit": 128.691358516323,
+      "triangle": 0,
+      "world_area": 0.036456463353261886
+    },
+    {
+      "chart": 0,
+      "face": 3028,
+      "signed_uv_area": 7.737343710788325e-05,
+      "stretch_max": 0.06428761618339278,
+      "stretch_min": 0.06362729497418142,
+      "texels_per_unit": 130.9831237571607,
+      "triangle": 0,
+      "world_area": 0.018915642929532798
+    },
+    {
+      "chart": 0,
+      "face": 3029,
+      "signed_uv_area": 7.737343710788325e-05,
+      "stretch_max": 0.06509069060779589,
+      "stretch_min": 0.06213953347107404,
+      "texels_per_unit": 130.2486966527049,
+      "triangle": 0,
+      "world_area": 0.019129561805585102
+    },
+    {
+      "chart": 0,
+      "face": 3035,
+      "signed_uv_area": 0.00015336518668758285,
+      "stretch_max": 0.06296571003139798,
+      "stretch_min": 0.062249915391615465,
+      "texels_per_unit": 128.2187053953537,
+      "triangle": 0,
+      "world_area": 0.03912766369943214
+    },
+    {
+      "chart": 0,
+      "face": 3036,
+      "signed_uv_area": 0.0003316004574157455,
+      "stretch_max": 0.06295241162227319,
+      "stretch_min": 0.06208452758323844,
+      "texels_per_unit": 128.03474142054333,
+      "triangle": 0,
+      "world_area": 0.08484365476867836
+    },
+    {
+      "chart": 0,
+      "face": 3039,
+      "signed_uv_area": 0.00017823527072816266,
+      "stretch_max": 0.06294671204927084,
+      "stretch_min": 0.062382420526117595,
+      "texels_per_unit": 128.3357309073191,
+      "triangle": 0,
+      "world_area": 0.04538981137805449
+    },
+    {
+      "chart": 0,
+      "face": 3040,
+      "signed_uv_area": 0.0006169311553818474,
+      "stretch_max": 0.062243869034336194,
+      "stretch_min": 0.06209383179386762,
+      "texels_per_unit": 127.32171295113548,
+      "triangle": 0,
+      "world_area": 0.15962160075794418
+    },
+    {
+      "chart": 0,
+      "face": 3041,
+      "signed_uv_area": 0.0006169311553818474,
+      "stretch_max": 0.06222005526051892,
+      "stretch_min": 0.06209508476795464,
+      "texels_per_unit": 127.29863906693912,
+      "triangle": 0,
+      "world_area": 0.15967947135503366
+    },
+    {
+      "chart": 0,
+      "face": 3042,
+      "signed_uv_area": 0.0006169311206834227,
+      "stretch_max": 0.06220120524663539,
+      "stretch_min": 0.0620948985663386,
+      "texels_per_unit": 127.27916375298985,
+      "triangle": 0,
+      "world_area": 0.1597283320474743
+    },
+    {
+      "chart": 0,
+      "face": 3043,
+      "signed_uv_area": 0.0006169311206834227,
+      "stretch_max": 0.06222154593563721,
+      "stretch_min": 0.062093579366389345,
+      "texels_per_unit": 127.29862086592156,
+      "triangle": 0,
+      "world_area": 0.15967950803567946
+    },
+    {
+      "chart": 0,
+      "face": 3046,
+      "signed_uv_area": 0.00017823525622229913,
+      "stretch_max": 0.06291726003742719,
+      "stretch_min": 0.06213753716720031,
+      "texels_per_unit": 128.05362316860973,
+      "triangle": 0,
+      "world_area": 0.04559001944640713
+    },
+    {
+      "chart": 0,
+      "face": 3048,
+      "signed_uv_area": 0.0003316004921141702,
+      "stretch_max": 0.06292995191129633,
+      "stretch_min": 0.06208460209712817,
+      "texels_per_unit": 128.011976543536,
+      "triangle": 0,
+      "world_area": 0.08487384249958942
+    },
+    {
+      "chart": 0,
+      "face": 3049,
+      "signed_uv_area": 0.00015336523589187107,
+      "stretch_max": 0.06294118534468078,
+      "stretch_min": 0.061751265892931013,
+      "texels_per_unit": 127.67925607016863,
+      "triangle": 0,
+      "world_area": 0.039459006320817704
+    },
+    {
+      "chart": 0,
+      "face": 3055,
+      "signed_uv_area": 0.00015336513695318396,
+      "stretch_max": 0.06294115149076626,
+      "stretch_min": 0.061751245362431116,
+      "texels_per_unit": 127.67920050819222,
+      "triangle": 0,
+      "world_area": 0.03945901520772399
+    },
+    {
+      "chart": 0,
+      "face": 3056,
+      "signed_uv_area": 0.00033160049057201144,
+      "stretch_max": 0.06291128016131445,
+      "stretch_min": 0.06208623422013927,
+      "texels_per_unit": 127.994666490299,
+      "triangle": 0,
+      "world_area": 0.08489680040635603
+    },
+    {
+      "chart": 0,
+      "face": 3059,
+      "signed_uv_area": 0.00017823535361882747,
+      "stretch_max": 0.06300385310053844,
+      "stretch_min": 0.0625333957230754,
+      "texels_per_unit": 128.54924010368808,
+      "triangle": 0,
+      "world_area": 0.04523918051023642
+    },
+    {
+      "chart": 0,
+      "face": 3060,
+      "signed_uv_area": 0.0006169312170679307,
+      "stretch_max": 0.06222343552686946,
+      "stretch_min": 0.06209171763598205,
+      "texels_per_unit": 127.29864538327853,
+      "triangle": 0,
+      "world_area": 0.15967947147511907
+    },
+    {
+      "chart": 0,
+      "face": 3061,
+      "signed_uv_area": 0.0006169312170679307,
+      "stretch_max": 0.062206780900679895,
+      "stretch_min": 0.06209333671657483,
+      "texels_per_unit": 127.28326742943662,
+      "triangle": 0,
+      "world_area": 0.15971805772336464
+    },
+    {
+      "chart": 0,
+      "face": 3062,
+      "signed_uv_area": 0.0006169311823695026,
+      "stretch_max": 0.062220496839032746,
+      "stretch_min": 0.062094632552187536,
+      "texels_per_unit": 127.29862725102527,
+      "triangle": 0,
+      "world_area": 0.15967950798325098
+    },
+    {
+      "chart": 0,
+      "face": 3063,
+      "signed_uv_area": 0.0006169311823695026,
+      "stretch_max": 0.062250863577401436,
+      "stretch_min": 0.06209234698864798,
+      "texels_per_unit": 127.3273441536735,
+      "triangle": 0,
+      "world_area": 0.1596074891436477
+    },
+    {
+      "chart": 0,
+      "face": 3066,
+      "signed_uv_area": 0.00017823527280043383,
+      "stretch_max": 0.06294674547388363,
+      "stretch_min": 0.062382426526831715,
+      "texels_per_unit": 128.33577115281986,
+      "triangle": 0,
+      "world_area": 0.045389783437720696
+    },
+    {
+      "chart": 0,
+      "face": 3068,
+      "signed_uv_area": 0.0003316005252704396,
+      "stretch_max": 0.06296130086570668,
+      "stretch_min": 0.06208556552960067,
+      "texels_per_unit": 128.04485105450757,
+      "triangle": 0,
+      "world_area": 0.0848302751898186
+    },
+    {
+      "chart": 0,
+      "face": 3069,
+      "signed_uv_area": 0.00015336525247000576,
+      "stretch_max": 0.06297395948640923,
+      "stretch_min": 0.06160458908577122,
+      "texels_per_unit": 127.56072680309958,
+      "triangle": 0,
+      "world_area": 0.039532375181601215
+    },
+    {
+      "chart": 0,
+      "face": 3082,
+      "signed_uv_area": 7.737339585531938e-05,
+      "stretch_max": 0.06288859117128046,
+      "stretch_min": 0.06248409619160499,
+      "texels_per_unit": 128.38096367812457,
+      "triangle": 0,
+      "world_area": 0.01969020782478449
+    },
+    {
+      "chart": 0,
+      "face": 3083,
+      "signed_uv_area": 7.737339585531938e-05,
+      "stretch_max": 0.06593417070871886,
+      "stretch_min": 0.0628872588876075,
+      "texels_per_unit": 131.87624084744738,
+      "triangle": 0,
+      "world_area": 0.018660292399188032
+    },
+    {
+      "chart": 0,
+      "face": 3088,
+      "signed_uv_area": 0.00014395052067431996,
+      "stretch_max": 0.06483494881335637,
+      "stretch_min": 0.061501374449733644,
+      "texels_per_unit": 129.32335095018556,
+      "triangle": 0,
+      "world_area": 0.03610100117143677
+    },
+    {
+      "chart": 0,
+      "face": 3089,
+      "signed_uv_area": 0.00011036204722883469,
+      "stretch_max": 0.06578211867143506,
+      "stretch_min": 0.06292674813812663,
+      "texels_per_unit": 131.7654426722975,
+      "triangle": 0,
+      "world_area": 0.026661010253198503
+    },
+    {
+      "chart": 0,
+      "face": 3092,
+      "signed_uv_area": 3.3588441060307395e-05,
+      "stretch_max": 0.06528025727480583,
+      "stretch_min": 0.05779694440272103,
+      "texels_per_unit": 125.79787946029303,
+      "triangle": 0,
+      "world_area": 0.008902318155039174
+    },
+    {
+      "chart": 0,
+      "face": 3094,
+      "signed_uv_area": 0.0001439505125780255,
+      "stretch_max": 0.06475758860357424,
+      "stretch_min": 0.06161749288362603,
+      "texels_per_unit": 129.36812934452684,
+      "triangle": 0,
+      "world_area": 0.03607601207477124
+    },
+    {
+      "chart": 0,
+      "face": 3095,
+      "signed_uv_area": 0.00011036204722883469,
+      "stretch_max": 0.0658242690235229,
+      "stretch_min": 0.06289347768017386,
+      "texels_per_unit": 131.77280162904268,
+      "triangle": 0,
+      "world_area": 0.026658032525770453
+    },
+    {
+      "chart": 0,
+      "face": 3098,
+      "signed_uv_area": 3.35884653491908e-05,
+      "stretch_max": 0.06477215825182839,
+      "stretch_min": 0.057125593629251674,
+      "texels_per_unit": 124.57746793997428,
+      "triangle": 0,
+      "world_area": 0.009077600526480087
+    },
+    {
+      "chart": 0,
+      "face": 3103,
+      "signed_uv_area": 7.737340395161385e-05,
+      "stretch_max": 0.06640667724494051,
+      "stretch_min": 0.0626229296815243,
+      "texels_per_unit": 132.06949526034649,
+      "triangle": 0,
+      "world_area": 0.018605723903145722
+    },
+    {
+      "chart": 0,
+      "face": 3104,
+      "signed_uv_area": 4.3784922409834115e-05,
+      "stretch_max": 0.06562281576171142,
+      "stretch_min": 0.0633062882692275,
+      "texels_per_unit": 132.00209029402626,
+      "triangle": 0,
+      "world_area": 0.01053956950334163
+    },
+    {
+      "chart": 0,
+      "face": 3107,
+      "signed_uv_area": 3.3588481541779736e-05,
+      "stretch_max": 0.0651936733308252,
+      "stretch_min": 0.05802615891601443,
+      "texels_per_unit": 125.96346243434975,
+      "triangle": 0,
+      "world_area": 0.008878939479055367
+    }
+  ]
+}

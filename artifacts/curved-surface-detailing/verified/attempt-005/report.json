@@ -1,0 +1,15 @@
+{
+  "maxima": {
+    "position": 0.0,
+    "uv0": 0.0,
+    "uv1": 0.0
+  },
+  "tolerance": 2e-06,
+  "other_mesh_fields_exact": true,
+  "vent_apertures": 2,
+  "connected_recess": true,
+  "smooth_center_feature": true,
+  "source_open_shell": true,
+  "undo_redo_native_continue": true,
+  "precut_channels_preserved": true
+}
