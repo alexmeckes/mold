@@ -2351,7 +2351,7 @@
   "surface_attach": {
     "selection": "complete source components; separate named target face selection",
     "constraints": [
-      "1..16 explicit sample origins, nearest or positive directional rays, max_distance in (0,1e6] document model units",
+      "1..16 explicit sample origins, target 1..2048 derived triangles, nearest or positive directional rays, max_distance in (0,1e6] document model units",
       "Each sample must hit selected triangles; all misses reject atomically",
       "source_up maps onto explicit hit_triangle or interpolated_smooth normal; source_forward and target_forward are projected to their normal planes; degenerate frames reject",
       "normal_offset in document model units; positive follows oriented target normal; anchor is seated at actual hit plus offset",
