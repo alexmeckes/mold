@@ -57,6 +57,7 @@ fn native_capability_order_is_stable() {
             "closed_features_v1",
             "mesh_edit_primitives_v1",
             "local_mesh_modeling_v1",
+            "topology_editing_v1",
         ]
     );
 }
@@ -2063,4 +2064,148 @@ fn local_mesh_modeling_capability_guards_independent_operations_in_all_ledgers()
         }
     }
     assert!(!uses_local_mesh_modeling(&json!({"kind":"extrude_region"})));
+}
+
+#[test]
+fn topology_editing_capability_guards_each_operation_in_current_history_and_receipts() {
+    use serde_json::json;
+    let eval = |mesh: &PolyMesh, op: Operation| {
+        mesh_model::evaluate_reference(&mesh_model::plan(mesh, &op).unwrap()).unwrap()
+    };
+    let plane = eval(
+        &PolyMesh::default(),
+        Operation::Primitive(mesh_model::Primitive::Plane { size: [2.; 2] }),
+    );
+    let face = *plane.faces.keys().next().unwrap();
+    let triangles = eval(&plane, Operation::TriangulateFaces { faces: vec![face] });
+    let grid = eval(
+        &plane,
+        Operation::SubdivideFaces {
+            faces: vec![face],
+            segments: 2,
+        },
+    );
+    let target = |kind, query, n| json!({"source":{"kind":"query","query":query},"entity_kind":kind,"min_count":n,"max_count":n});
+    let all = target(
+        "face",
+        json!({"kind":"normal","direction":[0,0,1],"min_dot":0.999}),
+        1,
+    );
+    let diagonal = target(
+        "edge",
+        json!({"kind":"edge_bounds","min":[0,0,0],"max":[0,0,0],"mode":"intersects"}),
+        1,
+    );
+    let corner = target(
+        "vertex",
+        json!({"kind":"vertex_bounds","min":[-1,-1,0],"max":[-1,-1,0]}),
+        1,
+    );
+    let seam = target(
+        "edge",
+        json!({"kind":"edge_bounds","min":[0,-1,0],"max":[0,1,0],"mode":"contained"}),
+        2,
+    );
+    let side = target(
+        "face",
+        json!({"kind":"face_bounds","min":[-1,-1,0],"max":[0,1,0],"mode":"contained"}),
+        2,
+    );
+    let endpoint = target(
+        "vertex",
+        json!({"kind":"vertex_bounds","min":[0,-1,0],"max":[0,-1,0]}),
+        1,
+    );
+    let one_side = target(
+        "face",
+        json!({"kind":"face_bounds","min":[-1,-1,0],"max":[0,0,0],"mode":"contained"}),
+        1,
+    );
+    let cases = vec![
+        (plane.clone(), all, json!({"kind":"triangulate_faces"})),
+        (triangles, diagonal, json!({"kind":"triangles_to_quads"})),
+        (
+            plane,
+            corner,
+            json!({"kind":"vertex_slide","direction":[1,0,0],"min_dot":0.999,"factor":0.25}),
+        ),
+        (
+            grid.clone(),
+            seam,
+            json!({"kind":"rip_edges","side_faces":side,"offset":[-0.2,0,0]}),
+        ),
+        (
+            grid,
+            endpoint,
+            json!({"kind":"rip_vertices","side_faces":one_side,"offset":[-0.2,0,0]}),
+        ),
+    ];
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("topology_editing_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"topology_editing_v1".into())
+    );
+    for (base, target, operation) in cases {
+        let name = operation["kind"].as_str().unwrap().to_owned();
+        assert!(uses_topology_editing(&operation), "{name}");
+        let program = json!({"version":1,"parameters":{},"steps":[{"name":"edit","action":{"kind":"edit","target":target,"operation":operation}}]});
+        let mut d = Document::new(base).unwrap();
+        d.apply_commands(
+            "edit",
+            vec![Command::DefineProgram {
+                program: serde_json::from_value(program).unwrap(),
+            }],
+            &mut Reference,
+        )
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply_commands(
+                    "branch",
+                    vec![Command::SetSelection {
+                        name: "branch".into(),
+                        selection: Selection::faces(d.mesh().faces.keys().copied()),
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            match stage {
+                0 => {
+                    assert!(uses_topology_editing(&state.content));
+                    state.history.clear();
+                    state.requests.clear();
+                }
+                1 => {
+                    assert!(!uses_topology_editing(&state.content));
+                    assert!(state.history.iter().any(uses_topology_editing));
+                    state.requests.clear();
+                }
+                2 => {
+                    assert!(!uses_topology_editing(&state.content));
+                    assert!(!state.history.iter().any(uses_topology_editing));
+                    assert!(state.requests.values().any(uses_topology_editing));
+                }
+                _ => unreachable!(),
+            }
+            state.capabilities = capabilities_before("topology_editing_v1");
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("topology_editing_v1"),
+                "{name} ledger {stage}"
+            );
+        }
+    }
+    assert!(!uses_topology_editing(&json!({"kind":"edge_slide"})));
 }

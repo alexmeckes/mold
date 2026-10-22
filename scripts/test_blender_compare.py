@@ -1,5 +1,6 @@
 """Acceptance-boundary regressions for the native comparison, without Blender."""
 import copy
+import json
 import unittest
 
 import blender_compare
@@ -78,6 +79,70 @@ class BlenderComparisonTests(unittest.TestCase):
         kernel['edges'][0]['seam'] = False
         with self.assertRaises(AssertionError):
             self.unit_policy(mesh(), kernel)
+
+
+    def test_derived_triangle_mismatch_is_separate_from_polygon_match(self):
+        native = mesh()
+        kernel = copy.deepcopy(native)
+        native['triangles'] = [[0, 1, 3], [1, 2, 3]]
+        comparison = blender_compare.compare(native, kernel)
+        self.assertTrue(comparison['geometry_and_oriented_polygon_topology_match'])
+        self.assertFalse(comparison['derived_triangle_topology_match'])
+        differences = blender_compare.assert_field_policy(
+            dict(comparison='affine_join_diagonal', representation_note='Stored diagonal differs from native derived tessellation.'),
+            comparison, kernel)
+        self.assertTrue(differences)
+
+    def test_affine_join_cannot_claim_warped_tessellation_parity(self):
+        kernel = mesh()
+        kernel['vertices'][2][2] = 0.25
+        comparison = blender_compare.compare(copy.deepcopy(kernel), kernel)
+        with self.assertRaisesRegex(AssertionError, 'warped'):
+            blender_compare.assert_field_policy(
+                dict(comparison='affine_join_diagonal', representation_note='n/a'), comparison, kernel)
+
+    def test_affine_join_cannot_claim_nonaffine_field_tessellation_parity(self):
+        kernel = mesh()
+        kernel['faces'][0]['uv0'][2][0] += 0.25
+        comparison = blender_compare.compare(copy.deepcopy(kernel), kernel)
+        with self.assertRaisesRegex(AssertionError, 'non-affine'):
+            blender_compare.assert_field_policy(
+                dict(comparison='affine_join_diagonal', representation_note='n/a'), comparison, kernel)
+
+    def test_forced_triangle_diagonal_is_checked_by_oriented_faces(self):
+        original = mesh()
+        def triangles(indices):
+            result = copy.deepcopy(original)
+            face = original['faces'][0]
+            result['faces'] = []
+            for triangle in indices:
+                child = dict(vertices=triangle, material=face['material'], smooth=face['smooth'])
+                for channel in ['uv0', 'uv1', 'colors']:
+                    child[channel] = [face[channel][i] for i in triangle]
+                result['faces'].append(child)
+            return result
+        with self.assertRaisesRegex(AssertionError, 'oriented face topology'):
+            blender_compare.compare(triangles([[0, 1, 2], [0, 2, 3]]),
+                                    triangles([[0, 1, 3], [1, 2, 3]]))
+
+    def test_nonzero_source_crease_inheritance_must_match(self):
+        native = mesh(seams=True)
+        for edge in native['edges']:
+            edge['crease'] = 0.625
+        kernel = copy.deepcopy(native)
+        self.exact(native, kernel)
+        kernel['edges'][0]['crease'] = 0.
+        with self.assertRaises(AssertionError):
+            self.exact(native, kernel)
+
+    def test_topology_extension_preserves_all_eleven_original_fixtures(self):
+        original = json.loads((blender_compare.ROOT / 'artifacts/local-mesh-modeling/blender-fixtures.json').read_text())
+        extended = json.loads((blender_compare.ROOT / 'artifacts/topology-editing/blender-fixtures.json').read_text())
+        self.assertEqual(len(original['fixtures']), 11)
+        self.assertEqual(extended['fixtures'][:11], original['fixtures'])
+        self.assertEqual(len(extended['fixtures']), 18)
+        operations = {fixture['operation']['kind'] for fixture in extended['fixtures'][11:]}
+        self.assertEqual(operations, {'triangulate_faces', 'triangles_to_quads', 'vertex_slide', 'rip_edges', 'rip_vertices'})
 
 
 if __name__ == '__main__':

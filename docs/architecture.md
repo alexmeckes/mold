@@ -1,6 +1,6 @@
 # Architecture for an AI first mesh kernel in Rust
 
-Status reviewed October 21, 2026. This document separates the implemented engine
+Status reviewed October 22, 2026. This document separates the implemented engine
 from its longer-term target architecture. The [README](../README.md) and
 [feature guides](README.md) are the current capability reference.
 
@@ -36,6 +36,21 @@ GPU scaling gate closes. Exact represented-f32 surface-contact checks are implem
 in the polygon path; certified GPU predicates and broad backend portability remain open.
 See [solid modeling](solid-modeling.md) and [quad modeling](quad-and-hard-surface-modeling.md)
 and [new modeling primitives](modeling-primitives.md) for bounded contracts and verification.
+
+## Explicit topology editing
+
+[Face conversion](face-conversion.md) publishes the existing surface triangulation as
+editable logical faces, or joins explicitly selected triangle pairs into diagonal
+quads without changing their represented surface or corner fields. [Vertex slide](vertex-slide.md)
+moves corners on adjacent source-edge rails. [Rip](rip.md) duplicates vertices on an
+explicitly chosen face fan and opens only the requested seam or implied vertex-fan
+boundaries. It does not add closing walls. These operations use the existing CPU
+planner, configured construction executor and complete publication validation.
+
+Programs resolve both rip selections again on regeneration and check their cardinality
+and dependencies. The append-only `topology_editing_v1` native capability guards each
+new operation in current content, history and retained requests. Named output roles
+and provenance retain the same revision-scoped API contract. Optimization is paused.
 
 ## Connected edge-finishing status
 

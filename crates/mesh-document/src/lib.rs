@@ -168,6 +168,21 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    TriangulateFaces {},
+    TrianglesToQuads {},
+    VertexSlide {
+        direction: [f32; 3],
+        min_dot: f32,
+        factor: f32,
+    },
+    RipEdges {
+        side_faces: String,
+        offset: [f32; 3],
+    },
+    RipVertices {
+        side_faces: String,
+        offset: [f32; 3],
+    },
     DissolveVertices {},
     DissolveEdgesRegion {},
     DissolveFaces {},
@@ -1472,6 +1487,32 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::TriangulateFaces {} => Operation::TriangulateFaces { faces: faces()? },
+        SelectionOperation::TrianglesToQuads {} => Operation::TrianglesToQuads { edges: edges()? },
+        SelectionOperation::VertexSlide {
+            direction,
+            min_dot,
+            factor,
+        } => {
+            let selected = vertices()?;
+            let moving = selected.iter().copied().collect();
+            let rails = mesh_edit::slide_rails(&c.mesh, &moving, direction, *min_dot)?;
+            Operation::VertexSlide {
+                vertices: selected,
+                rails,
+                factor: *factor,
+            }
+        }
+        SelectionOperation::RipEdges { side_faces, offset } => Operation::RipEdges {
+            edges: edges()?,
+            side_faces: mesh_edit::side_faces(c, side_faces)?,
+            offset: *offset,
+        },
+        SelectionOperation::RipVertices { side_faces, offset } => Operation::RipVertices {
+            vertices: vertices()?,
+            side_faces: mesh_edit::side_faces(c, side_faces)?,
+            offset: *offset,
+        },
         SelectionOperation::DissolveVertices {} => Operation::DissolveVertices {
             vertices: vertices()?,
         },

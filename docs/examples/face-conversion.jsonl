@@ -1,0 +1,7 @@
+{"command":"describe_operation","operation":"triangulate_faces"}
+{"command":"describe_operation","operation":"triangles_to_quads"}
+{"command":"apply","request_id":"convert-sheet","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"width":{"value":2,"min":1,"max":4}},"steps":[{"name":"sheet","action":{"kind":"plane","size":[{"parameter":"width"},2]}},{"name":"triangulated","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"triangulate_faces"}}},{"name":"paired","action":{"kind":"edit","target":{"source":{"kind":"output","step":"triangulated","role":"edges.diagonals"},"entity_kind":"edge","min_count":1,"max_count":1},"operation":{"kind":"triangles_to_quads"}}}]}}]}
+{"command":"resolve","name":"paired.quads"}
+{"command":"apply","request_id":"resize-sheet","expected_revision":1,"commands":[{"command":"set_parameters","values":{"width":3}}]}
+{"command":"resolve","name":"paired.quads"}
+{"command":"inspect"}

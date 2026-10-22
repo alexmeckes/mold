@@ -164,6 +164,21 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    TriangulateFaces {},
+    TrianglesToQuads {},
+    VertexSlide {
+        direction: [Scalar; 3],
+        min_dot: f32,
+        factor: Scalar,
+    },
+    RipEdges {
+        side_faces: Target,
+        offset: [Scalar; 3],
+    },
+    RipVertices {
+        side_faces: Target,
+        offset: [Scalar; 3],
+    },
     DissolveVertices {},
     DissolveEdgesRegion {},
     DissolveFaces {},
@@ -903,6 +918,14 @@ pub(crate) fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f3
     Ok(result)
 }
 impl Edit {
+    fn rip_target(&self) -> Option<&Target> {
+        match self {
+            Self::RipEdges { side_faces, .. } | Self::RipVertices { side_faces, .. } => {
+                Some(side_faces)
+            }
+            _ => None,
+        }
+    }
     fn merge_target(&self) -> Option<&Target> {
         match self {
             Self::MergeVertices {
@@ -921,6 +944,25 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::TriangulateFaces {} => SelectionOperation::TriangulateFaces {},
+            Self::TrianglesToQuads {} => SelectionOperation::TrianglesToQuads {},
+            Self::VertexSlide {
+                direction,
+                min_dot,
+                factor,
+            } => SelectionOperation::VertexSlide {
+                direction: values(direction, p)?,
+                min_dot: *min_dot,
+                factor: factor.evaluate(p)?,
+            },
+            Self::RipEdges { offset, .. } => SelectionOperation::RipEdges {
+                side_faces: String::new(),
+                offset: values(offset, p)?,
+            },
+            Self::RipVertices { offset, .. } => SelectionOperation::RipVertices {
+                side_faces: String::new(),
+                offset: values(offset, p)?,
+            },
             Self::DissolveVertices {} => SelectionOperation::DissolveVertices {},
             Self::DissolveEdgesRegion {} => SelectionOperation::DissolveEdgesRegion {},
             Self::DissolveFaces {} => SelectionOperation::DissolveFaces {},
@@ -1432,6 +1474,17 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        if let Some(side) = operation.rip_target() {
+                            if side.entity_kind != EntityKind::Face || side.min_count < 1 {
+                                return Err(failure(
+                                    None,
+                                    "rip side_faces requires a nonempty count-checked face target",
+                                ));
+                            }
+                            side.validate(&names.difference(&body_names).cloned().collect())?;
+                            dependencies.push(side);
+                        }
+
                         if let Some(merge_target) = operation.merge_target() {
                             dependencies.push(merge_target);
                             if merge_target.entity_kind != EntityKind::Vertex
@@ -1980,6 +2033,21 @@ impl Step {
                 let name = format!("target:{}", self.name);
                 c.selections.insert(name.clone(), selection);
                 let mut compiled = operation.compile(p)?;
+                if let Some(side) = operation.rip_target() {
+                    let selected = side
+                        .resolve(c, &self.name)
+                        .map_err(|e| attach_step(&self.name, e))?;
+                    let side_name = format!("rip_side:{}", self.name);
+                    c.selections.insert(side_name.clone(), selected);
+                    match &mut compiled {
+                        SelectionOperation::RipEdges { side_faces, .. }
+                        | SelectionOperation::RipVertices { side_faces, .. } => {
+                            *side_faces = side_name
+                        }
+                        _ => unreachable!("rip target only exists on rip operations"),
+                    }
+                }
+
                 if let Some(target) = operation.merge_target() {
                     let selected = target.resolve(c, &self.name)?;
                     let target_name = format!("merge_target:{}", self.name);

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run fixture-native BMesh operators in a private background Blender process."""
 import json
+import math
 from pathlib import Path
 import sys
 import traceback
@@ -61,11 +62,57 @@ def run(fixture, fields):
                     chart[corner.vert] = (tuple(corner[layers['uv0']].uv), tuple(corner[layers['uv1']].uv))
                 charts.append(chart)
             edge.seam = len(charts) == 2 and charts[0] != charts[1]
+        if 'source_edge_policy' in fixture:
+            for edge in bm.edges:
+                edge.seam = fixture['source_edge_policy']['seam']
+                edge[layers['crease']] = fixture['source_edge_policy']['crease']
+        for a, b in fixture.get('protected_edge_indices', []):
+            bm.edges.get((verts[a], verts[b])).seam = True
         bm.normal_update()
         source = mesh_record(bm, layers)
         operation = fixture['operation']
         kind = operation['kind']
-        if kind == 'subdivide_faces':
+        if kind == 'triangulate_faces':
+            bmesh.ops.triangulate(bm, faces=faces,
+                                  quad_method=fixture['blender_quad_method'],
+                                  ngon_method='EAR_CLIP')
+        elif kind == 'triangles_to_quads':
+            assert len(faces) == 2 and len(operation['edge_indices']) == 1, 'bounded explicit pair only'
+            bmesh.ops.join_triangles(bm, faces=faces,
+                                    cmp_seam=fixture['comparison'] != 'kernel_rejects',
+                                    cmp_uvs=True, cmp_vcols=True, cmp_materials=True,
+                                    angle_face_threshold=math.pi,
+                                    angle_shape_threshold=math.pi)
+        elif kind == 'vertex_slide':
+            assert {a for a, _ in operation['rail_indices']} == set(operation['vertex_indices'])
+            deltas = [(verts[a], (verts[b].co-verts[a].co)*operation['factor'])
+                      for a, b in operation['rail_indices']]
+            for vertex, delta in deltas:
+                bmesh.ops.translate(bm, verts=[vertex], vec=delta)
+        elif kind in ['rip_edges', 'rip_vertices']:
+            side = [faces[i] for i in operation['side_face_indices']]
+            if kind == 'rip_edges':
+                pairs = operation['edge_indices']
+                split_vertices = sorted({v for pair in pairs for v in pair})
+                bmesh.ops.split_edges(bm, edges=[bm.edges.get((verts[a], verts[b])) for a, b in pairs])
+            else:
+                split_vertices = operation['vertex_indices']
+                for index in split_vertices:
+                    vertex = verts[index]
+                    frontier = [edge for edge in vertex.link_edges
+                                if len(edge.link_faces) == 2 and
+                                sum(face in side for face in edge.link_faces) == 1]
+                    assert len(frontier) == 2, 'bounded one-fan native separation baseline'
+                    bmesh.utils.vert_separate(vertex, frontier)
+            moved = set()
+            for index in split_vertices:
+                point = Vector(fixture['points'][index])
+                copies = {vertex for face in side for vertex in face.verts
+                          if (vertex.co-point).length < 1e-7}
+                assert len(copies) == 1, ('ambiguous moved-side copy', index, len(copies))
+                moved.update(copies)
+            bmesh.ops.translate(bm, verts=list(moved), vec=Vector(operation['offset']))
+        elif kind == 'subdivide_faces':
             bmesh.ops.subdivide_edges(bm, edges=list(bm.edges),
                                       cuts=operation['segments'] - 1,
                                       smooth=0., use_grid_fill=True)

@@ -56,12 +56,16 @@ crossings/touches. Numerically ambiguous projection cases may reject. This bound
 contract excludes folds near or beyond 90 degrees. It does not define a bilinear
 patch or a subdivision limit surface.
 
-Changing the diagonal explicitly changes the surface of a warped quad. Clearing it
-is permitted only when the face passes ordinary planar validation. Legacy topology
+Changing the diagonal explicitly changes the surface of a warped quad. UV0, optional
+UV1 and color corner arrays stay attached exactly, but interior interpolation can
+change even on a planar quad. Clearing the diagonal is permitted only when the face
+passes ordinary planar validation. Legacy topology
 operations reject affected explicit-diagonal faces rather than silently changing
 their surface definition. Transform, deletion and metadata edits remain available;
 quad tools retain their own planar eligibility checks. There is no automatic
-triangle-to-quad conversion or all-quad sweep option in this milestone.
+triangle-to-quad conversion or all-quad sweep option in this milestone. The later
+[face-conversion tools](face-conversion.md) provide explicit, disjoint triangle-pair
+joining while retaining the original shared diagonal.
 
 ## Broader bevels
 

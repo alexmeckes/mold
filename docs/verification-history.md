@@ -9,6 +9,18 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [topology editing and armor-panel milestone](../artifacts/topology-editing/verification.md)
+passed **831 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus formatting, strict Clippy, 21 Python checks and reference/actual-Metal smoke.
+Explicit triangulation, compatible triangle-pair quads, vertex slide and edge/vertex
+rip are available through Rust, selections, programs and JSONL. The editable two-piece
+armor panel has 36 logical faces and 72 triangles; independent area, winding, channel,
+attribute, recovery and native-continuation checks pass, with exact CPU/Metal meshes.
+The GLB has no validation errors or warnings. Twenty schemas and 90 operation contracts
+are checked. Eighteen native Blender cases pass their declared classifications: eleven
+direct matches, two UV/seam policy differences, one quad representation difference and
+four support differences. This remains bounded comparison evidence. Optimization is paused.
+
 The [local modeling and Blender comparison milestone](../artifacts/local-mesh-modeling/verification.md)
 passed **791 workspace tests, zero failures and one existing ignored manual diagnostic**,
 plus formatting, strict Clippy, 15 Python checks and reference/actual-GPU smoke. It adds

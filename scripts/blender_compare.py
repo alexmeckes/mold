@@ -170,6 +170,8 @@ def compare(a, b):
     face_b = {cycle(f['vertices']): f for f in b['faces']}
     assert len(face_a) == len(a['faces']) and len(face_b) == len(b['faces']), 'duplicate faces'
     assert face_a.keys() == face_b.keys(), ('oriented face topology mismatch', sorted(face_a), sorted(face_b))
+    triangles_a = {cycle([mapping[i] for i in triangle]) for triangle in a.get('triangles', [])}
+    triangles_b = {cycle(triangle) for triangle in b.get('triangles', [])}
     edges_a = {tuple(sorted(mapping[i] for i in e['vertices'])): e for e in a['edges']}
     edges_b = {tuple(sorted(e['vertices'])): e for e in b['edges']}
     assert len(edges_a) == len(a['edges']) and len(edges_b) == len(b['edges']), 'duplicate edges'
@@ -202,6 +204,7 @@ def compare(a, b):
             policies.append(list(edge_key))
     return dict(geometry_and_oriented_polygon_topology_match=True,
                 maximum_position_error=maximum,
+                derived_triangle_topology_match=triangles_a == triangles_b,
                 corner_field_mismatch_faces={k: len(v) for k, v in mismatches.items()},
                 edge_policy_mismatch_count=len(policies),
                 mismatch_faces=mismatches, mismatch_edges=policies, seam_changes=seam_changes, crease_changes=crease_changes)
@@ -258,16 +261,29 @@ def kernel_fixture(binary, output, fixture, fields, reference):
                 if any(delta):
                     geometry_setup.append(dict(kind='transform', parameters=dict(vertices=[vertices[i]],
                                  matrix=[[1, 0, 0], [0, 1, 0], [0, 0, 1]], offset=delta)))
+        if 'source_edge_policy' in fixture:
+            setup.append(dict(kind='set_edge_attributes', parameters=dict(
+                edges=list(edge_map.values()), **fixture['source_edge_policy'])))
+        if 'protected_edge_indices' in fixture:
+            setup.append(dict(kind='set_edge_attributes', parameters=dict(
+                edges=[edge_map[tuple(sorted((vertices[a], vertices[b])))]
+                       for a, b in fixture['protected_edge_indices']], seam=True, crease=0.)))
         apply(geometry_setup + setup)
         source = client.call(dict(command='get_mesh'))['mesh']
         save(output / 'source.json', source)
         operation = dict(fixture['operation'])
         kind = operation.pop('kind')
-        if kind == 'dissolve_vertices':
+        if kind in ['vertex_slide', 'rip_vertices', 'dissolve_vertices']:
             operation['vertices'] = [vertices[i] for i in operation.pop('vertex_indices')]
-        elif kind == 'dissolve_edges_region':
+            if kind == 'vertex_slide':
+                operation['rails'] = [[vertices[a], vertices[b]] for a, b in operation.pop('rail_indices')]
+            if kind == 'rip_vertices':
+                operation['side_faces'] = [faces[i] for i in operation.pop('side_face_indices')]
+        elif kind in ['rip_edges', 'triangles_to_quads', 'dissolve_edges_region']:
             operation['edges'] = [edge_map[tuple(sorted((vertices[a], vertices[b])))]
                                   for a, b in operation.pop('edge_indices')]
+            if kind == 'rip_edges':
+                operation['side_faces'] = [faces[i] for i in operation.pop('side_face_indices')]
         else:
             operation['faces'] = faces
         before_revision = client.call(dict(command='inspect'))['revision']
@@ -287,13 +303,40 @@ def kernel_fixture(binary, output, fixture, fields, reference):
         client.close()
 
 
+def affine_join_domain(mesh):
+    """Keep native free-tessellation joins limited to planar affine fixtures."""
+    for face in mesh['faces']:
+        assert len(face['vertices']) == 4, 'Native join baseline requires quads'
+        points = [mesh['vertices'][v] for v in face['vertices']]
+        a, b, c = points[:3]
+        ab = [q-p for p, q in zip(a, b)]
+        ac = [q-p for p, q in zip(a, c)]
+        aa, bb, cc = sum(v*v for v in ab), sum(v*v for v in ac), sum(u*v for u, v in zip(ab, ac))
+        determinant = aa*bb-cc*cc
+        assert determinant > 0, 'Degenerate join fixture'
+        normal = [ab[1]*ac[2]-ab[2]*ac[1], ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0]]
+        for i, point in enumerate(points):
+            q = [x-y for x, y in zip(point, a)]
+            assert abs(sum(x*y for x, y in zip(q, normal))) <= POSITION_TOLERANCE*math.sqrt(determinant), 'Native join baseline cannot prove warped tessellation parity'
+            qa, qb = sum(x*y for x, y in zip(q, ab)), sum(x*y for x, y in zip(q, ac))
+            u, v = (qa*bb-qb*cc)/determinant, (qb*aa-qa*cc)/determinant
+            for channel in ['uv0', 'uv1', 'colors']:
+                values = face.get(channel)
+                if values is not None:
+                    predicted = [(1-u-v)*x+u*y+v*z for x, y, z in zip(values[0], values[1], values[2])]
+                    assert all(abs(x-y) <= FIELD_TOLERANCE for x, y in zip(predicted, values[i])), 'Native join baseline cannot prove non-affine field tessellation parity'
+
+
 def assert_field_policy(fixture, comparison, kernel_mesh):
     fields = comparison['corner_field_mismatch_faces']
     assert not comparison['crease_changes'], comparison
     assert fields['colors'] == fields['material'] == fields['smooth'] == 0, comparison
-    if fixture['comparison'] == 'exact':
+    if fixture['comparison'] in ['exact', 'affine_join_diagonal']:
         assert fields['uv0'] == fields['uv1'] == 0, comparison
         assert comparison['edge_policy_mismatch_count'] == 0, comparison
+        if fixture['comparison'] == 'affine_join_diagonal':
+            affine_join_domain(kernel_mesh)
+            return [fixture['representation_note']]
         return []
     assert fixture['comparison'] in ['unit_rim_charts', 'unit_side_charts']
     expected = fixture['expected_uv_difference_faces']
@@ -325,6 +368,12 @@ def run(args, output):
     binary = args.binary.resolve()
     blender = args.blender.resolve()
     payload = json.loads(fixture_path.read_text())
+    lineage = None
+    if 'source_suite' in payload:
+        prior_path = ROOT / payload['source_suite']
+        prior = json.loads(prior_path.read_text())
+        assert payload['fixtures'][:len(prior['fixtures'])] == prior['fixtures'], 'Prior comparison fixtures were altered'
+        lineage = dict(path=str(prior_path), sha256=digest(prior_path), preserved_cases=len(prior['fixtures']))
     save(output / 'fixtures.json', payload)
     summary = dict(status='running', timestamp_utc=datetime.now(timezone.utc).isoformat(),
                    optimization='paused', purpose='bounded geometry/topology/field comparison; no performance or agent-success inference',
@@ -337,7 +386,7 @@ def run(args, output):
                    environment=dict(python=sys.version, platform=platform.platform(),
                                     rust_toolchain=(ROOT / 'rust-toolchain.toml').read_text(),
                                     git_parent=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()),
-                   fixtures=[])
+                   fixture_lineage=lineage, fixtures=[])
     save(output / 'summary.json', summary)
     try:
         command = [str(blender), '--background', '--factory-startup', '--disable-autoexec',
@@ -374,7 +423,9 @@ def run(args, output):
                 native_metrics = measures(native['result'])
                 expected_metrics(native_metrics, fixture['expected'])
                 row.update(reference_backend=reference['backend'], gpu_backend=gpu['backend'], gpu_adapter=gpu['adapter'],
-                           gpu_reference_full_mesh_equal=True, same_source_geometry_topology_fields=True,
+                           gpu_reference_full_mesh_equal=True,
+                           same_source_vertices_oriented_polygons_corner_samples_and_edge_policies=True,
+                           source_derived_triangle_topology_match=source_comparison['derived_triangle_topology_match'],
                            source_metrics=measures(source), blender_metrics=native_metrics,
                            independent_expectations=fixture['expected'])
                 if reference['rejected']:
@@ -387,7 +438,7 @@ def run(args, output):
                     expected_metrics(kernel_metrics, fixture['expected'])
                     comparison = compare(native['result'], kernel_mesh)
                     differences = assert_field_policy(fixture, comparison, kernel_mesh)
-                    row.update(status='match_with_documented_policy_difference' if differences else 'match',
+                    row.update(status=('match_with_documented_representation_difference' if fixture['comparison'] == 'affine_join_diagonal' else 'match_with_documented_policy_difference') if differences else 'match',
                                kernel_metrics=kernel_metrics, comparison=comparison, differences=differences)
                 save(directory / 'comparison.json', row)
             except Exception as error:
@@ -402,10 +453,12 @@ def run(args, output):
         summary['coverage'] = dict(total=len(summary['fixtures']),
             exact_matches=sum(r['status'] == 'match' for r in summary['fixtures']),
             documented_field_policy_differences=sum(r['status'] == 'match_with_documented_policy_difference' for r in summary['fixtures']),
+            documented_representation_differences=sum(r['status'] == 'match_with_documented_representation_difference' for r in summary['fixtures']),
             controlled_support_differences=sum(r['status'] == 'intentional_support_difference' for r in summary['fixtures']),
             not_covered=['interactive Knife UI', 'bent or closed knife paths against an independent Blender baseline',
                          'general nonplanar subdivision', 'arbitrary meshes or exhaustive numerical inputs',
-                         'timing, performance or agent-success comparisons'])
+                         'interactive vertex slide/rip UI', 'non-affine or warped joined-quad tessellation parity',
+                         'interior-tip or closed-loop rip baselines', 'timing, performance or agent-success comparisons'])
     except BaseException as error:
         summary.update(status='fail', error=str(error) or type(error).__name__)
         raise

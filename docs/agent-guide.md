@@ -27,6 +27,15 @@ welds accept a separately count-checked vertex target in programs; resolve that 
 again during regeneration. Vertex bevel `segments` refines a planar cut cap, not a
 rounded fillet. Split fractions follow each edge's stored endpoint order.
 
+Use [face conversion](face-conversion.md) to publish existing polygon triangles or
+join explicitly selected triangle pairs into quads retaining their original diagonal.
+[Vertex slide](vertex-slide.md) moves selected vertices along adjacent unselected
+rails; semantic direction resolution must identify one unique rail per vertex.
+[Edge and vertex rip](rip.md) require a second explicit side-face selection: direct
+operations take face IDs, selection operations name a face selection, and programs
+use a separate count-checked face `Target`. Resolve both targets again on parameter
+regeneration; a rip opens boundaries without adding closing walls or caps.
+
 For local topology work, use [selective face subdivision](face-subdivision.md) for
 conforming triangle/quad grids and [individual faces](individual-faces.md) for
 independent inset panels and signed normal extrusion with area-centroid scaling.

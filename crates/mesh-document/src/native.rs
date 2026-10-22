@@ -321,6 +321,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "topology_editing_v1",
+        diagnostic: "face triangulation, triangle-to-quad conversion, vertex slide and ripping require topology_editing_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_topology_editing,
+                uses_topology_editing,
+                uses_topology_editing,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1236,4 +1248,26 @@ fn uses_local_mesh_modeling<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed local modeling data serializes"))
+}
+
+fn uses_topology_editing<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "triangulate_faces"
+                            | "triangles_to_quads"
+                            | "vertex_slide"
+                            | "rip_edges"
+                            | "rip_vertices"
+                    )
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed topology editing data serializes"))
 }

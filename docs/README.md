@@ -16,6 +16,10 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Face conversion](face-conversion.md): deterministic polygon triangulation and explicit triangle-pair quads preserving the source diagonal.
+- [Vertex slide](vertex-slide.md): simultaneous vertex motion on explicit or uniquely resolved adjacent edge rails.
+- [Local edge and vertex rip](rip.md): displaced fan separation with a separate count-checked side-face target.
+- [Editable armor panel](armor-panel.md): all five topology edits combined with raised panels, analytic area checks and native continuation.
 - [Selective face subdivision](face-subdivision.md): triangle lattices and quad grids with conforming neighbors and per-face field sampling.
 - [Individual face inset and extrusion](individual-faces.md): independent planar panels using their own normals and area-centroid scaling.
 - [Dissolve](dissolve.md): field-preserving redundant vertex removal and coplanar edge/face region merging.

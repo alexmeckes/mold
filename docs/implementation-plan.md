@@ -1,11 +1,12 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [selective face subdivision](face-subdivision.md),
-[individual-face inset/extrusion](individual-faces.md), [broader dissolve](dissolve.md)
-and [surface-space knife paths](knife-path.md). Seven new operation variants are
-available through typed Rust operations, document selections, parameterized programs
-and JSONL discovery. The [combined editable fixture](../artifacts/local-mesh-modeling/program.json)
-subdivides a box top, dissolves the grid, cuts panels, then insets and raises them.
+Current modeling milestone: [explicit triangulation and triangle-pair quads](face-conversion.md),
+[vertex slide](vertex-slide.md), and [edge/vertex rip](rip.md). Five operation variants
+are exposed through Rust operations, named document selections, parameterized programs
+and JSONL discovery. Triangle-pair quads retain the original diagonal and corner fields;
+slides follow explicit or uniquely resolved adjacent rails; rips require a separate
+count-checked face-side target. The [editable armor panel](../artifacts/topology-editing/program.json)
+composes these with existing local modeling tools.
 The [Blender comparison suite](blender-comparison.md) checks bounded geometry and
 attribute behavior against native BMesh; it does not measure MCP or agent success.
 Optimization remains paused; historical performance targets below are unchanged.

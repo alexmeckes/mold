@@ -1,0 +1,21 @@
+{
+  "status": "pass",
+  "scope": "Manual visual inspection of the generated immutable HTML snapshot via the in-app browser; not an independent geometry proof",
+  "views": {
+    "armor-isometric.png": {
+      "sha256": "120f8b61a22dcf168832af292e3a4d21492676d84d0d35006ca2c94f85ce4704"
+    },
+    "armor-top.png": {
+      "sha256": "8aacdc73cc7d80304969829454a9e68b8835b2b893a40ff18232d022a2b08ac2"
+    }
+  },
+  "observations": [
+    "Four raised caps are visible with surrounding inset rims and vertical side faces.",
+    "Top view shows tapered outer top corners and a continuous open center channel separating two plate sections.",
+    "Wireframe shows the expected polygon boundaries; no unexpected bridging faces across the channel are visible.",
+    "Viewer reports 44 vertices, 36 logical faces, 72 triangles and 78 edges, and names CPU planning/validation with wgpu recipe construction."
+  ],
+  "limitations": [
+    "Open surface fixture; no closed-solid, rendered-shading parity or engine-import claim."
+  ]
+}

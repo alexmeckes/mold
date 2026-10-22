@@ -1,0 +1,23 @@
+{
+  "status": "pass",
+  "entries": [
+    {
+      "path": "gpu/protocol.json",
+      "archive": "gpu/protocol.json.gz",
+      "raw_bytes": 5140027,
+      "gzip_bytes": 210243,
+      "raw_sha256": "8af4185f88273210f247c5c3a05351e7acd06d80841cf94c414267c078359cc1",
+      "gzip_sha256": "c32cf9e02a13b61379009d73bb822501b71b1209a204b5c53e889d87631620a3",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "reference/protocol.json",
+      "archive": "reference/protocol.json.gz",
+      "raw_bytes": 5134934,
+      "gzip_bytes": 209695,
+      "raw_sha256": "f8d31f49b64ba2c12b34ef4dbe56d4d523887fd1a1e3126f84b425dcb1d4f813",
+      "gzip_sha256": "58d2a264028c5e3fc5e9b56f6fa688a4f7a9cdbff53f6d1cb89d49672f4b70b2",
+      "exact_roundtrip": true
+    }
+  ]
+}

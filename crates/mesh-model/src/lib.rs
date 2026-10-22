@@ -7,12 +7,15 @@ mod attribute_transfer;
 pub mod boundary_extrude;
 pub mod dissolve;
 pub mod edge_split;
+pub mod face_conversion;
 pub mod face_subdivide;
 pub mod individual_faces;
 pub mod knife_path;
 pub mod merge_vertices;
 pub mod region_extrude_transform;
+pub mod rip;
 pub mod vertex_bevel;
+pub mod vertex_slide;
 /// Attribute policy for newly generated isolated prismatic bevel strips.
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
@@ -309,6 +312,27 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    TriangulateFaces {
+        faces: Vec<FaceId>,
+    },
+    TrianglesToQuads {
+        edges: Vec<EdgeId>,
+    },
+    VertexSlide {
+        vertices: Vec<VertexId>,
+        rails: Vec<[VertexId; 2]>,
+        factor: f32,
+    },
+    RipEdges {
+        edges: Vec<EdgeId>,
+        side_faces: Vec<FaceId>,
+        offset: [f32; 3],
+    },
+    RipVertices {
+        vertices: Vec<VertexId>,
+        side_faces: Vec<FaceId>,
+        offset: [f32; 3],
+    },
     DissolveVertices {
         vertices: Vec<VertexId>,
     },
@@ -1270,6 +1294,25 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::TriangulateFaces { faces } => {
+            return face_conversion::triangulate(source, faces);
+        }
+        Operation::TrianglesToQuads { edges } => return face_conversion::join(source, edges),
+        Operation::VertexSlide {
+            vertices,
+            rails,
+            factor,
+        } => return vertex_slide::build(source, vertices, rails, *factor),
+        Operation::RipEdges {
+            edges,
+            side_faces,
+            offset,
+        } => return rip::edges(source, edges, side_faces, *offset),
+        Operation::RipVertices {
+            vertices,
+            side_faces,
+            offset,
+        } => return rip::vertices(source, vertices, side_faces, *offset),
         Operation::DissolveVertices { vertices } => {
             return dissolve::build_vertices(source, vertices);
         }
@@ -1382,6 +1425,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::Transform { .. }
                 | Operation::SetMaterial { .. }
                 | Operation::SetFaceShading { .. }
+                | Operation::SetQuadDiagonal { .. }
                 | Operation::SetEdgeAttributes { .. }
                 | Operation::SetCornerUvs { .. }
         )
@@ -1470,6 +1514,11 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::TriangulateFaces { .. }
+        | Operation::TrianglesToQuads { .. }
+        | Operation::VertexSlide { .. }
+        | Operation::RipEdges { .. }
+        | Operation::RipVertices { .. }
         | Operation::DissolveVertices { .. }
         | Operation::DissolveEdgesRegion { .. }
         | Operation::DissolveFaces { .. }

@@ -1,0 +1,6 @@
+{"command":"describe_operation","operation":"vertex_slide"}
+{"command":"apply","request_id":"slide-panel","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"factor":{"value":0.25,"min":0.125,"max":0.75}},"steps":[{"name":"panel","action":{"kind":"plane","size":[2,2]}},{"name":"slide","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[-1,-1,0],"max":[-1,1,0]}},"entity_kind":"vertex","min_count":2,"max_count":2},"operation":{"kind":"vertex_slide","direction":[1,0,0],"min_dot":0.999,"factor":{"parameter":"factor"}}}}]}}]}
+{"command":"resolve","name":"slide.vertices.moved"}
+{"command":"apply","request_id":"resize-slide","expected_revision":1,"commands":[{"command":"set_parameters","values":{"factor":0.5}}]}
+{"command":"resolve","name":"slide.edges.rails"}
+{"command":"inspect"}
