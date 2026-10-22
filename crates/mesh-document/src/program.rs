@@ -266,6 +266,14 @@ pub enum Edit {
         min_dot: f32,
         factor: Scalar,
     },
+    CurvedLoopCutReprofile {
+        factor: Scalar,
+    },
+    CurvedEdgeSlide {
+        direction: [Scalar; 3],
+        min_dot: f32,
+        factor: Scalar,
+    },
     DissolveEdges {},
     BevelProfile {
         width: Scalar,
@@ -917,6 +925,18 @@ impl Edit {
                 min_dot,
                 factor,
             } => SelectionOperation::EdgeSlide {
+                direction: values(direction, p)?,
+                min_dot: *min_dot,
+                factor: factor.evaluate(p)?,
+            },
+            Self::CurvedLoopCutReprofile { factor } => SelectionOperation::CurvedLoopCutReprofile {
+                factor: factor.evaluate(p)?,
+            },
+            Self::CurvedEdgeSlide {
+                direction,
+                min_dot,
+                factor,
+            } => SelectionOperation::CurvedEdgeSlide {
                 direction: values(direction, p)?,
                 min_dot: *min_dot,
                 factor: factor.evaluate(p)?,

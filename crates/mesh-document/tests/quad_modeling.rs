@@ -60,6 +60,7 @@ fn without_quad_capability(d: &Document) -> String {
             && c != "curved_hard_surface_v1"
             && c != "surface_detailing_v1"
             && c != "shell_finishing_v1"
+            && c != "curved_quad_editing_v1"
     });
     let hash = serde_json::to_vec(&s)
         .unwrap()
@@ -323,4 +324,140 @@ fn seed_ids_are_forbidden_in_programs_and_ambiguous_slide_direction_rejects() {
         )
         .is_err()
     );
+}
+
+fn curved_quad_base() -> PolyMesh {
+    let mut m = PolyMesh::default();
+    m.vertices = [
+        (1, [0., 0., 0.]),
+        (2, [1., 0., 0.]),
+        (3, [1., 1., 0.6]),
+        (4, [0., 1., 0.]),
+    ]
+    .into_iter()
+    .map(|(id, p)| (VertexId(id), p))
+    .collect();
+    m.faces.insert(
+        FaceId(5),
+        PolyFace {
+            vertices: vec![VertexId(1), VertexId(2), VertexId(3), VertexId(4)],
+            corner_uvs: vec![[0., 0.], [1., 0.], [1., 1.], [0., 1.]],
+            material: 3,
+            hole_starts: vec![],
+            hole_names: vec![],
+            quad_diagonal: Some(QuadDiagonal::ZeroTwo),
+            shading: FaceShading::Smooth,
+        },
+    );
+    for (i, [a, b]) in [[1, 2], [2, 3], [3, 4], [4, 1]].into_iter().enumerate() {
+        m.edges.insert(
+            EdgeId(6 + i as u64),
+            PolyEdge {
+                vertices: [VertexId(a), VertexId(b)],
+                seam: i == 0,
+                crease: if i == 0 { 0.75 } else { 0. },
+            },
+        );
+    }
+    m.game_attributes
+        .uv1
+        .insert(FaceId(5), vec![[0., 0.], [2., 0.], [2., 2.], [0., 2.]]);
+    m.game_attributes.colors.insert(
+        FaceId(5),
+        vec![
+            [1., 0., 0., 1.],
+            [0., 1., 0., 1.],
+            [0., 0., 1., 1.],
+            [1., 1., 1., 1.],
+        ],
+    );
+    m.next_id = 10;
+    validate(&m).unwrap();
+    m
+}
+fn remove_curved_quad_capability(d: &Document) -> String {
+    let mut state: State = serde_json::from_value(
+        serde_json::from_str::<serde_json::Value>(&d.to_json().unwrap()).unwrap()["payload"]
+            .clone(),
+    )
+    .unwrap();
+    state.capabilities.retain(|c| c != "curved_quad_editing_v1");
+    let hash = serde_json::to_vec(&state)
+        .unwrap()
+        .iter()
+        .fold(0xcbf29ce484222325u64, |h, b| {
+            (h ^ u64::from(*b)).wrapping_mul(0x100000001b3)
+        });
+    serde_json::to_string(
+        &json!({"schema":1,"checksum":format!("fnv1a64:{hash:016x}"),"payload":state}),
+    )
+    .unwrap()
+}
+#[test]
+fn curved_support_program_regenerates_retains_attributes_and_guards_history_capability() {
+    let mut d = Document::new(curved_quad_base()).unwrap();
+    let mut e = Reference::default();
+    assert!(Document::from_json(&remove_curved_quad_capability(&d)).is_ok());
+    let definition: Program = serde_json::from_str(include_str!(
+        "../../../artifacts/curved-quad-editing/support-program.json"
+    ))
+    .unwrap();
+    d.apply_commands(
+        "curved-define",
+        vec![Command::DefineProgram {
+            program: definition,
+        }],
+        &mut e,
+    )
+    .unwrap();
+    assert_eq!(d.mesh().faces.len(), 4);
+    assert_eq!(d.mesh().game_attributes.uv1.len(), 4);
+    assert_eq!(d.mesh().game_attributes.colors.len(), 4);
+    assert!(Document::from_json(&remove_curved_quad_capability(&d)).is_err());
+    let stored = d.to_json().unwrap();
+    let reopened = Document::from_json(&stored).unwrap();
+    assert_eq!(reopened.content(), d.content());
+    d.apply_commands(
+        "curved-params",
+        vec![Command::SetParameters {
+            values: BTreeMap::from([
+                ("cut".into(), 0.3),
+                ("slide".into(), 0.1),
+                ("support".into(), 0.3),
+            ]),
+        }],
+        &mut e,
+    )
+    .unwrap();
+    assert_eq!(d.mesh().faces.len(), 4);
+    let before = d.content().clone();
+    assert!(
+        d.apply_commands(
+            "bad-curved",
+            vec![Command::SetParameters {
+                values: BTreeMap::from([("cut".into(), 1.)])
+            }],
+            &mut e
+        )
+        .is_err()
+    );
+    assert_eq!(d.content(), &before);
+    d.undo().unwrap();
+    d.undo().unwrap();
+    // New commands survive in abandoned history/request receipts even though
+    // current geometry is again the original declared quad.
+    assert!(Document::from_json(&remove_curved_quad_capability(&d)).is_err());
+    d.apply(
+        "abandon-curved",
+        vec![Operation::SetMaterial {
+            faces: d.mesh().faces.keys().copied().collect(),
+            material: 8,
+        }],
+        &mut e,
+    )
+    .unwrap();
+    assert!(d.content().program.is_none());
+    // Truncating redo history still leaves the original definition in request
+    // deduplication data, which must independently retain the capability.
+    assert!(Document::from_json(&remove_curved_quad_capability(&d)).is_err());
 }

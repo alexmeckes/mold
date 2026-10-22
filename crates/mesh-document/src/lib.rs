@@ -264,6 +264,14 @@ pub enum SelectionOperation {
         min_dot: f32,
         factor: f32,
     },
+    CurvedLoopCutReprofile {
+        factor: f32,
+    },
+    CurvedEdgeSlide {
+        direction: [f32; 3],
+        min_dot: f32,
+        factor: f32,
+    },
     DissolveEdges {},
     BevelProfile {
         width: f32,
@@ -533,10 +541,30 @@ fn pre_shell_capabilities() -> Vec<String> {
     c.push("surface_detailing_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_curved_quad_capabilities() -> Vec<String> {
     let mut c = pre_shell_capabilities();
     c.push("shell_finishing_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_curved_quad_capabilities();
+    c.push("curved_quad_editing_v1".into());
+    c
+}
+fn uses_curved_quad_editing<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind")
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|k| matches!(k, "curved_loop_cut_reprofile" | "curved_edge_slide"))
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed curved quad data serializes"))
 }
 fn uses_shell_finishing<T: Serialize>(data: &T) -> bool {
     fn nonempty_holes(v: &serde_json::Value) -> bool {
@@ -813,6 +841,8 @@ fn program_uses_quads(p: &program::Program) -> bool {
             matches!(
                 operation,
                 program::Edit::LoopCut { .. }
+                    | program::Edit::CurvedLoopCutReprofile { .. }
+                    | program::Edit::CurvedEdgeSlide { .. }
                     | program::Edit::EdgeSlide { .. }
                     | program::Edit::DissolveEdges { .. }
                     | program::Edit::BevelProfile { .. }
@@ -836,6 +866,8 @@ fn command_uses_quads(c: &Command) -> bool {
         Command::Operation { operation, .. } => matches!(
             operation,
             Operation::LoopCut { .. }
+                | Operation::CurvedLoopCutReprofile { .. }
+                | Operation::CurvedEdgeSlide { .. }
                 | Operation::EdgeSlide { .. }
                 | Operation::DissolveEdges { .. }
                 | Operation::BevelProfile { .. }
@@ -845,6 +877,8 @@ fn command_uses_quads(c: &Command) -> bool {
         Command::ApplyToSelection { operation, .. } => matches!(
             operation,
             SelectionOperation::LoopCut { .. }
+                | SelectionOperation::CurvedLoopCutReprofile { .. }
+                | SelectionOperation::CurvedEdgeSlide { .. }
                 | SelectionOperation::EdgeSlide { .. }
                 | SelectionOperation::DissolveEdges { .. }
                 | SelectionOperation::BevelProfile { .. }
@@ -1973,6 +2007,17 @@ impl Document {
                     "shell finishing data requires shell_finishing_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_curved_quad_capabilities();
+        }
+        if state.capabilities == pre_curved_quad_capabilities() {
+            if uses_curved_quad_editing(&state.content)
+                || state.history.iter().any(uses_curved_quad_editing)
+                || state.requests.values().any(uses_curved_quad_editing)
+            {
+                return Err(DocumentError::Invalid(
+                    "curved quad editing data requires curved_quad_editing_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2436,6 +2481,86 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 rails.push([v, targets[0]]);
             }
             Operation::EdgeSlide {
+                edges: selected,
+                rails,
+                factor: *factor,
+            }
+        }
+        SelectionOperation::CurvedLoopCutReprofile { factor } => {
+            let e = edges()?;
+            if e.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "loop_cut requires exactly one seed edge".into(),
+                ));
+            }
+            Operation::CurvedLoopCutReprofile {
+                edge: e[0],
+                factor: *factor,
+            }
+        }
+        SelectionOperation::CurvedEdgeSlide {
+            direction,
+            min_dot,
+            factor,
+        } => {
+            let selected = edges()?;
+            let length = direction
+                .iter()
+                .map(|&v| f64::from(v).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            if !length.is_finite()
+                || length <= 0.
+                || !min_dot.is_finite()
+                || !(0.0..=1.0).contains(min_dot)
+            {
+                return Err(DocumentError::Invalid(
+                    "slide direction must be finite nonzero and min_dot in [0,1]".into(),
+                ));
+            }
+            let moving = selected
+                .iter()
+                .flat_map(|id| c.mesh.edges[id].vertices)
+                .collect::<BTreeSet<_>>();
+            let mut rails = Vec::new();
+            for &v in &moving {
+                let targets = c
+                    .mesh
+                    .edges
+                    .values()
+                    .filter_map(|e| {
+                        let target = if e.vertices[0] == v {
+                            e.vertices[1]
+                        } else if e.vertices[1] == v {
+                            e.vertices[0]
+                        } else {
+                            return None;
+                        };
+                        if moving.contains(&target) {
+                            return None;
+                        }
+                        let delta = std::array::from_fn::<_, 3, _>(|k| {
+                            f64::from(c.mesh.vertices[&target][k])
+                                - f64::from(c.mesh.vertices[&v][k])
+                        });
+                        let distance = delta.iter().map(|d| d * d).sum::<f64>().sqrt();
+                        let alignment = (0..3)
+                            .map(|k| delta[k] * f64::from(direction[k]))
+                            .sum::<f64>()
+                            / (distance * length);
+                        (alignment >= f64::from(*min_dot)).then_some(target)
+                    })
+                    .collect::<Vec<_>>();
+                if targets.len() != 1 {
+                    return Err(DocumentError::Invalid(format!(
+                        "slide rail direction must resolve exactly one neighbor at vertex {}; found {}",
+                        v.0,
+                        targets.len()
+                    )));
+                }
+                rails.push([v, targets[0]]);
+            }
+            Operation::CurvedEdgeSlide {
                 edges: selected,
                 rails,
                 factor: *factor,

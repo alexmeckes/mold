@@ -329,3 +329,213 @@ fn cut_is_orientation_independent_and_closed_box_strip_is_watertight() {
         .sum::<f64>();
     assert!((volume - 8.).abs() < 1e-7);
 }
+
+fn warped_attributed_quad() -> PolyMesh {
+    let mut m = grid(1, 1);
+    m.vertices.get_mut(&VertexId(4)).unwrap()[2] = 0.6;
+    let f = m.faces.get_mut(&FaceId(1000)).unwrap();
+    f.quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+    f.corner_uvs = vec![[0., 0.], [2., 0.], [6., 4.], [0., 2.]];
+    m.game_attributes
+        .uv1
+        .insert(FaceId(1000), vec![[0., 0.], [4., 0.], [8., 8.], [0., 4.]]);
+    m.game_attributes.colors.insert(
+        FaceId(1000),
+        vec![
+            [0., 0., 0., 1.],
+            [1., 0., 0., 1.],
+            [1., 1., 0., 1.],
+            [0., 1., 0., 1.],
+        ],
+    );
+    validate(&m).unwrap();
+    m
+}
+#[test]
+fn curved_reprofile_cut_preserves_actual_edge_stencils_and_measures_surface_change() {
+    let mut m = warped_attributed_quad();
+    let seed = edge(&m, [0., 0., 0.], [1., 0., 0.]);
+    m.edges.get_mut(&seed).unwrap().crease = 0.75;
+    m.edges.get_mut(&seed).unwrap().seam = true;
+    let before = m.clone();
+    assert!(
+        plan(
+            &m,
+            &Operation::LoopCut {
+                edge: seed,
+                factor: 0.5
+            }
+        )
+        .is_err()
+    );
+    let p = plan(
+        &m,
+        &Operation::CurvedLoopCutReprofile {
+            edge: seed,
+            factor: 0.5,
+        },
+    )
+    .unwrap();
+    let out = evaluate_reference(&p).unwrap();
+    assert_eq!(m, before);
+    assert_eq!(out.faces.len(), 2);
+    assert_eq!(out.game_attributes.uv1.len(), 2);
+    assert_eq!(out.game_attributes.colors.len(), 2);
+    assert_eq!(
+        out.edges
+            .values()
+            .filter(|e| e.crease == 0.75 && e.seam)
+            .count(),
+        2
+    );
+    for (&id, f) in &out.faces {
+        assert_eq!(f.quad_diagonal, Some(QuadDiagonal::ZeroTwo));
+        assert_eq!(p.provenance[&id], vec![FaceId(1000)]);
+        for (k, v) in f.vertices.iter().enumerate() {
+            if m.vertices.contains_key(v) {
+                continue;
+            }
+            let recipe = p.positions.iter().find(|r| r.vertex == *v).unwrap();
+            let uv = |values: &Vec<[f32; 2]>| {
+                std::array::from_fn::<_, 2, _>(|axis| {
+                    recipe
+                        .terms
+                        .iter()
+                        .map(|t| {
+                            let index = m.faces[&FaceId(1000)]
+                                .vertices
+                                .iter()
+                                .position(|x| *x == t.source)
+                                .unwrap();
+                            t.weight * values[index][axis]
+                        })
+                        .sum::<f32>()
+                })
+            };
+            assert_eq!(f.corner_uvs[k], uv(&m.faces[&FaceId(1000)].corner_uvs));
+            assert_eq!(
+                out.game_attributes.uv1[&id][k],
+                uv(&m.game_attributes.uv1[&FaceId(1000)])
+            );
+            let color = std::array::from_fn::<_, 4, _>(|axis| {
+                recipe
+                    .terms
+                    .iter()
+                    .map(|t| {
+                        let index = m.faces[&FaceId(1000)]
+                            .vertices
+                            .iter()
+                            .position(|x| *x == t.source)
+                            .unwrap();
+                        t.weight * m.game_attributes.colors[&FaceId(1000)][index][axis]
+                    })
+                    .sum::<f32>()
+            });
+            assert_eq!(out.game_attributes.colors[&id][k], color);
+        }
+    }
+    // Original zero_two triangle surface at x=y=.5 lies on its diagonal:
+    // z=.3. New cut-edge midpoint has z=.15. This intentionally measures the
+    // interior change instead of claiming that a bilinear sample preserves it.
+    let points = out.edges[&p.edge_roles["cut_edges"][0]]
+        .vertices
+        .map(|v| out.vertices[&v]);
+    let midpoint = std::array::from_fn::<_, 3, _>(|i| (points[0][i] + points[1][i]) * 0.5);
+    assert_eq!([midpoint[0], midpoint[1]], [0.5, 0.5]);
+    assert!((midpoint[2] - 0.15).abs() < 1e-6);
+    assert!((0.3 - midpoint[2] - 0.15).abs() < 1e-6);
+    // A second transverse cut adds another support loop to the curved cage.
+    let second_seed = out
+        .edges
+        .iter()
+        .find(|(_, e)| e.vertices.contains(&VertexId(1)) && e.vertices.contains(&VertexId(3)))
+        .unwrap()
+        .0;
+    let second = plan(
+        &out,
+        &Operation::CurvedLoopCutReprofile {
+            edge: *second_seed,
+            factor: 0.2,
+        },
+    )
+    .unwrap();
+    assert_eq!(evaluate_reference(&second).unwrap().faces.len(), 4);
+}
+#[test]
+fn curved_slide_retains_attributes_and_rejects_inverted_neighbors_atomically() {
+    let m = warped_attributed_quad();
+    let seed = edge(&m, [0., 0., 0.], [1., 0., 0.]);
+    let cut = plan(
+        &m,
+        &Operation::CurvedLoopCutReprofile {
+            edge: seed,
+            factor: 0.5,
+        },
+    )
+    .unwrap();
+    let source = evaluate_reference(&cut).unwrap();
+    let rails = cut.vertex_roles["cut_vertices"]
+        .iter()
+        .map(|&v| {
+            let to = source
+                .vertices
+                .iter()
+                .find(|(_, p)| p[0] == 1. && p[1] == source.vertices[&v][1])
+                .unwrap()
+                .0;
+            [v, *to]
+        })
+        .collect::<Vec<_>>();
+    let p = plan(
+        &source,
+        &Operation::CurvedEdgeSlide {
+            edges: cut.edge_roles["cut_edges"].clone(),
+            rails: rails.clone(),
+            factor: 0.25,
+        },
+    )
+    .unwrap();
+    let out = evaluate_reference(&p).unwrap();
+    assert_eq!(source.faces, out.faces);
+    assert_eq!(source.edges, out.edges);
+    assert_eq!(source.game_attributes, out.game_attributes);
+    for [a, b] in rails {
+        for i in 0..3 {
+            assert!(
+                (out.vertices[&a][i]
+                    - (source.vertices[&a][i] * 0.75 + source.vertices[&b][i] * 0.25))
+                    .abs()
+                    < 1e-6
+            );
+        }
+    }
+    let mut invalid = grid(1, 2);
+    invalid.vertices.get_mut(&VertexId(5)).unwrap()[0] = 2.;
+    invalid.vertices.get_mut(&VertexId(6)).unwrap()[0] = 3.;
+    for f in invalid.faces.values_mut() {
+        f.quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+    }
+    let moving = edge(&invalid, [0., 1., 0.], [1., 1., 0.]);
+    let snapshot = invalid.clone();
+    assert!(
+        plan(
+            &invalid,
+            &Operation::CurvedEdgeSlide {
+                edges: vec![moving],
+                rails: vec![[VertexId(3), VertexId(1)], [VertexId(4), VertexId(6)]],
+                factor: 0.9
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(invalid, snapshot);
+    for factor in [0., 1., f32::NAN, f32::INFINITY] {
+        assert!(
+            plan(
+                &m,
+                &Operation::CurvedLoopCutReprofile { edge: seed, factor }
+            )
+            .is_err()
+        );
+    }
+}

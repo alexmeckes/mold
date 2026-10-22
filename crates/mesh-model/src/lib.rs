@@ -421,6 +421,19 @@ pub enum Operation {
         rails: Vec<[VertexId; 2]>,
         factor: f32,
     },
+    /// Sample actual boundary edges and replace interiors by explicit zero_two
+    /// child quads. This intentionally changes the represented triangle surface.
+    CurvedLoopCutReprofile {
+        edge: EdgeId,
+        factor: f32,
+    },
+    /// Deform a bounded quad neighborhood along explicit source-edge rails.
+    /// Keep authored corner attributes; preserve or declare triangle diagonals.
+    CurvedEdgeSlide {
+        edges: Vec<EdgeId>,
+        rails: Vec<[VertexId; 2]>,
+        factor: f32,
+    },
     DissolveEdges {
         edges: Vec<EdgeId>,
     },
@@ -1069,7 +1082,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     if !source.game_attributes.is_empty()
         && !matches!(
             operation,
-            Operation::Extrude { .. }
+            Operation::CurvedLoopCutReprofile { .. }
+                | Operation::CurvedEdgeSlide { .. }
+                | Operation::Extrude { .. }
                 | Operation::Subdivide { .. }
                 | Operation::SubdivideSemiSharp { .. }
                 | Operation::LocalBevel { .. }
@@ -1585,6 +1600,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 *factor,
                 &mut recipes,
                 &mut provenance,
+                false,
             )?;
             roles.extend(result.roles);
             revolve_edge_attributes = result.edge_attributes;
@@ -1603,6 +1619,40 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 *factor,
                 &mut recipes,
                 &mut provenance,
+                false,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+            named_edge_pairs = result.edge_roles;
+        }
+        Operation::CurvedLoopCutReprofile { edge, factor } => {
+            let result = quad_edit::loop_cut(
+                source,
+                &mut m,
+                *edge,
+                *factor,
+                &mut recipes,
+                &mut provenance,
+                true,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+            named_edge_pairs = result.edge_roles;
+        }
+        Operation::CurvedEdgeSlide {
+            edges,
+            rails,
+            factor,
+        } => {
+            let result = quad_edit::edge_slide(
+                source,
+                &mut m,
+                edges,
+                rails,
+                *factor,
+                &mut recipes,
+                &mut provenance,
+                true,
             )?;
             roles.extend(result.roles);
             revolve_edge_attributes = result.edge_attributes;

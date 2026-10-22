@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "parameters": {
+    "cut": {"value": 0.5, "min": 0.05, "max": 0.8},
+    "slide": {"value": 0.25, "min": 0.01, "max": 0.5},
+    "support": {"value": 0.2, "min": 0.05, "max": 0.4}
+  },
+  "steps": [
+    {"name": "cut", "action": {"kind": "edit", "target": {"source": {"kind": "query", "query": {"kind": "edge_bounds", "min": [0,0,0], "max": [1,0,0], "mode": "contained"}}, "entity_kind": "edge", "min_count": 1, "max_count": 1}, "operation": {"kind": "curved_loop_cut_reprofile", "factor": {"parameter": "cut"}}}},
+    {"name": "slide", "action": {"kind": "edit", "target": {"source": {"kind": "output", "step": "cut", "role": "edges.cut_edges"}, "entity_kind": "edge", "min_count": 1, "max_count": 1}, "operation": {"kind": "curved_edge_slide", "direction": [1,0,0.3], "min_dot": 0.8, "factor": {"parameter": "slide"}}}},
+    {"name": "support", "action": {"kind": "edit", "target": {"source": {"kind": "query", "query": {"kind": "edge_bounds", "min": [0,0,0], "max": [0,1,0], "mode": "contained"}}, "entity_kind": "edge", "min_count": 1, "max_count": 1}, "operation": {"kind": "curved_loop_cut_reprofile", "factor": {"parameter": "support"}}}}
+  ]
+}

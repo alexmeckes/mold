@@ -130,3 +130,60 @@ scaling claim is made.
 See [verification](../artifacts/quad-enclosure/verification.md), the
 [program](../artifacts/quad-enclosure/enclosure-program.json), and
 [recorded report](../artifacts/quad-enclosure/report.json).
+
+## Curved control-cage editing (explicit reprofile)
+
+`curved_loop_cut_reprofile { edge, factor }` and `curved_edge_slide { edges,
+rails, factor }` add an explicit curved editing contract. The legacy planar tools
+keep their existing behavior. Their semantic selection counterparts take one seed
+edge plus `factor`, or selected edges plus `direction`, `min_dot`, and `factor`.
+Programs accept parameterized factors and directions with the same count-checked
+queries and named output roles as the planar operations.
+
+The cut traverses up to 128 simple quads. Undeclared faces must be strictly convex
+and planar; explicit-diagonal faces must satisfy the represented-triangle fold
+contract. Each new boundary point is an affine sample of an actual source edge.
+Each parent is replaced by two logical quads with `zero_two` diagonals in their
+new local corner order. Shared source edges receive shared points; old split
+edges' seam and crease values propagate to both descendants. Material, shading,
+UV0, optional UV1 and colors use the parent face's actual edge stencil, separately
+on each chart. New interior cut edges have default seam/crease values.
+
+**This operation changes the represented interior surface.** A straight cut edge
+joins the two boundary samples; it need not follow the old diagonal's crease.
+It is neither exact subdivision of the old triangles nor a bilinear surface
+sampler. On the example warped quad `(0,0,0), (1,0,0), (1,1,0.6), (0,1,0)` with
+`zero_two`, the old surface at `(0.5,0.5)` has height `0.3`; a halfway cut along
+the first edge produces a cut-edge midpoint at height `0.15`. The difference is
+intentional and tested. The same replacement of interior triangulation also
+changes interior attribute interpolation; the boundary corner values are the
+preservation guarantee. Repeated cuts can construct support loops on an already
+curved control cage before a further finite subdivision pass.
+
+The slide moves the endpoints of 1–128 selected edges along explicit adjacent
+unselected rails, covering every moving vertex once. All incident faces (at most
+256) must be eligible simple quads. Declared diagonals remain; formerly planar
+quads receive `zero_two` so that rail movement can warp them. UV0/UV1/colors remain
+attached to their original corners, and topology, IDs and seam/crease metadata
+remain. Slide is an explicit deformation, not projection onto an old surface.
+
+Both tools validate the resulting explicit diagonals with the exact represented-f32
+fold predicate (normal cosine strictly greater than `1e-6`) and projected-boundary
+checks. Child triangles must have positive orientation against both actual source
+triangles; slides additionally compare every affected triangle's original and moved
+normal. Final complete mesh validation checks neighboring geometry and rejects
+intersections. Nonfinite/out-of-range factors, ambiguous traversal/rails, collapse,
+inversion, folds outside the bound and full-validation failures reject atomically.
+
+Native content requires `curved_quad_editing_v1`, including uses in stored programs,
+history, and deduplication receipts. Genuine previous checkpoints migrate; removing
+the capability from a document containing these operations rejects. The operation
+schema and CLI capabilities publish both new names.
+
+The executable test fixture is
+[`support-program.json`](../artifacts/curved-quad-editing/support-program.json).
+It expects the four-corner example base above (the document test supplies optional
+UV1/colors and a protected boundary), performs a cut, semantic slide and transverse
+support cut, then tests parameter regeneration, rollback and native reopen. See
+`mesh-model/tests/quad_edit.rs` and `mesh-document/tests/quad_modeling.rs` for the
+independent stencil, interior height, attributes, topology and migration checks.
