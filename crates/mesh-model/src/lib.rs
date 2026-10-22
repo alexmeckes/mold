@@ -28,6 +28,8 @@ pub mod bevel;
 pub mod bevel_profile;
 pub mod boolean;
 pub mod conform;
+mod connected_bevel;
+mod connected_bevel_junction;
 pub mod curve_repeat;
 pub mod deform;
 mod detail_plan;
@@ -399,6 +401,10 @@ pub enum Operation {
     SubdivideSemiSharp {
         faces: Vec<FaceId>,
         decay: f32,
+    },
+    ConnectedBevel {
+        edges: Vec<EdgeId>,
+        width: f32,
     },
     LocalBevel {
         edges: Vec<EdgeId>,
@@ -1182,6 +1188,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::Subdivide { .. }
                 | Operation::SubdivideSemiSharp { .. }
                 | Operation::LocalBevel { .. }
+                | Operation::ConnectedBevel { .. }
                 | Operation::PrismaticBevel { .. }
                 | Operation::OpeningRim { .. }
                 | Operation::ShapedOpeningRim { .. }
@@ -1584,6 +1591,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             )?;
             roles.extend(result.roles);
             revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::ConnectedBevel { edges, width } => {
+            return connected_bevel::build(source, edges, *width);
         }
         Operation::LocalBevel {
             edges,
