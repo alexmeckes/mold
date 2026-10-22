@@ -263,6 +263,9 @@ pub enum SelectionOperation {
         )]
         attribute_policy: mesh_model::BevelAttributePolicy,
     },
+    ConnectedBevel {
+        width: f32,
+    },
     LocalBevel {
         width: f32,
         segments: u32,
@@ -697,10 +700,28 @@ fn uses_panel_seats<T: Serialize>(data: &T) -> bool {
     }
     visit(&serde_json::to_value(data).expect("typed panel seat data serializes"))
 }
-fn capabilities() -> Vec<String> {
+fn pre_connected_bevel_capabilities() -> Vec<String> {
     let mut c = pre_profile_append_capabilities();
     c.push("profile_append_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_connected_bevel_capabilities();
+    c.push("connected_bevel_v1".into());
+    c
+}
+fn uses_connected_bevel<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("connected_bevel")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed connected bevel data serializes"))
 }
 fn uses_profile_append<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -2321,6 +2342,17 @@ impl Document {
                     "profile append data requires profile_append_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_connected_bevel_capabilities();
+        }
+        if state.capabilities == pre_connected_bevel_capabilities() {
+            if uses_connected_bevel(&state.content)
+                || state.history.iter().any(uses_connected_bevel)
+                || state.requests.values().any(uses_connected_bevel)
+            {
+                return Err(DocumentError::Invalid(
+                    "connected bevel data requires connected_bevel_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2649,6 +2681,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             attribute_policy: *attribute_policy,
         },
 
+        SelectionOperation::ConnectedBevel { width } => Operation::ConnectedBevel {
+            edges: edges()?,
+            width: *width,
+        },
         SelectionOperation::LocalBevel { width, segments } => Operation::LocalBevel {
             edges: edges()?,
             width: *width,

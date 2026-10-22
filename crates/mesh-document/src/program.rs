@@ -269,6 +269,9 @@ pub enum Edit {
         )]
         attribute_policy: mesh_model::BevelAttributePolicy,
     },
+    ConnectedBevel {
+        width: Scalar,
+    },
     LocalBevel {
         width: Scalar,
         segments: u32,
@@ -959,6 +962,9 @@ impl Edit {
                 attribute_policy: *attribute_policy,
             },
 
+            Self::ConnectedBevel { width } => SelectionOperation::ConnectedBevel {
+                width: width.evaluate(p)?,
+            },
             Self::LocalBevel { width, segments } => SelectionOperation::LocalBevel {
                 width: width.evaluate(p)?,
                 segments: *segments,
