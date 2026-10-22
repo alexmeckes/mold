@@ -1,15 +1,18 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [internal support-loop offsets](internal-edge-offset.md),
-[pinned boundary resampling](loop-connections.md), [curved quad bridges](loop-connections.md)
-and [developable surface wireframes](surface-wireframe.md). All four are exposed
-through model operations, named selections, scalar programs and JSONL discovery.
-Native content/history/requests require `loop_connections_v1`. These remain bounded
-modeling tools: explicit planar collars, supported boundary reconstruction, sampled
-cubic bridge sections and developable faceted cages. The preceding
-[boundary offsets](edge-offset.md), [planar wireframes](wireframe.md),
-[trihedral corner rounding](rounded-vertex-bevel.md) and [ellipsoid shaping](spherize.md)
-remain available.
+Current modeling milestone: [attached curve extrusion](attached-curve-extrude.md),
+[open-chain physical offsets](open-edge-offset.md), [custom profile bevels](custom-profile-bevel.md)
+and [guided quad patch fill](guided-quad-fill.md). All four expose model operations,
+named selections, scalar programs and JSONL discovery. Native programs, history
+and retained requests require `boundary_shape_primitives_v1`. These are bounded
+sampled tools: planar boundary roots with transported cubic sections, mitered open
+strips with explicit endpoint treatment, monotone authored bevel bands on convex
+reference-face rims, and four-sided planar boundaries filled with controlled curved
+quad grids. Arbitrary remeshing, nonorthogonal bevel junctions and implicit tangent
+matching remain outside these contracts. The preceding [loop connections](loop-connections.md),
+[developable surface wireframes](surface-wireframe.md), [closed boundary offsets](edge-offset.md),
+[planar wireframes](wireframe.md), [trihedral corner rounding](rounded-vertex-bevel.md)
+and [ellipsoid shaping](spherize.md) remain available.
 The [Blender comparison suite](blender-comparison.md) checks bounded geometry and
 attribute behavior against native BMesh; it does not measure MCP or agent success.
 Optimization remains paused; historical performance targets below are unchanged.

@@ -15,6 +15,8 @@ pub mod components;
 pub mod mesh_edit;
 mod native;
 pub mod program;
+pub mod program_attached_curve;
+pub mod program_boundary;
 pub mod program_detail;
 pub mod program_features;
 pub mod program_game;
@@ -168,6 +170,26 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    CustomProfileBevel {
+        reference_face: String,
+        width: f32,
+        profile: Vec<[f32; 2]>,
+    },
+    GuidedQuadFill {
+        corners: [[f32; 3]; 4],
+        anchor_tolerance: f32,
+        bulge: [f32; 3],
+        tangents: [[f32; 3]; 4],
+        material: u32,
+    },
+    ExtrudeAlongCurve {
+        params: mesh_model::attached_curve_extrude::Params,
+    },
+    OffsetEdgeChain {
+        distance: f32,
+        miter_limit: f32,
+        endpoints: mesh_model::open_edge_offset::EndpointTreatment,
+    },
     OffsetInternalEdgeLoop {
         side_faces: String,
         distance: f32,
@@ -1552,6 +1574,44 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::CustomProfileBevel {
+            reference_face,
+            width,
+            profile,
+        } => Operation::CustomProfileBevel {
+            edges: edges()?,
+            reference_face: mesh_edit::single_face(c, reference_face)?,
+            width: *width,
+            profile: profile.clone(),
+        },
+        SelectionOperation::GuidedQuadFill {
+            corners,
+            anchor_tolerance,
+            bulge,
+            tangents,
+            material,
+        } => Operation::GuidedQuadFill {
+            edges: edges()?,
+            corners: *corners,
+            anchor_tolerance: *anchor_tolerance,
+            bulge: *bulge,
+            tangents: *tangents,
+            material: *material,
+        },
+        SelectionOperation::ExtrudeAlongCurve { params } => Operation::ExtrudeAlongCurve {
+            edges: edges()?,
+            params: params.clone(),
+        },
+        SelectionOperation::OffsetEdgeChain {
+            distance,
+            miter_limit,
+            endpoints,
+        } => Operation::OffsetEdgeChain {
+            edges: edges()?,
+            distance: *distance,
+            miter_limit: *miter_limit,
+            endpoints: endpoints.clone(),
+        },
         SelectionOperation::OffsetInternalEdgeLoop {
             side_faces,
             distance,

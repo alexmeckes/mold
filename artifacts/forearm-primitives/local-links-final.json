@@ -1,0 +1,388 @@
+{
+  "status": "pass",
+  "scope": "Final local Markdown links after verification/history updates",
+  "documentation_files": 95,
+  "local_links": 697,
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "feb668528a16291d7305b6defe91bc6c65b0ff2f44efc4a140b49c6805755964"
+    },
+    {
+      "path": "CONTRIBUTING.md",
+      "sha256": "7f01b1775d57c88910170314287b69465f7d9477249175d1bd05b3ab5695faf6"
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "eb7b5c63ff976bb5d32a1ccf4d9b6d4120dec74164a02ea908e9b53766ff2347"
+    },
+    {
+      "path": "crates/mesh-document/README.md",
+      "sha256": "ef5bc87a23c2e97e7b45a7eb9b4c96263d86ec601eafb2834ee95f63cfac3bff"
+    },
+    {
+      "path": "crates/mesh-gpu/README.md",
+      "sha256": "b3cd5362f0f7503ea88f5824d866c4edd6a44ccd52bf716b60f43aea131bacaa"
+    },
+    {
+      "path": "crates/mesh-model/README.md",
+      "sha256": "9c728b2981442e8abed9f0dde78d8e72173e670453ae3e0186a2ae88a3560e3e"
+    },
+    {
+      "path": "docs/README.md",
+      "sha256": "fd9b189b432ab6e663a95f3922c2fdd8fba5dd3f19618284ef0884cb642753ed"
+    },
+    {
+      "path": "docs/agent-guide.md",
+      "sha256": "7f0380b3d20c9e2e1705348078d95a0ee954c54e02891314b02339bce3b20a54"
+    },
+    {
+      "path": "docs/angled-modeling.md",
+      "sha256": "bbe1723125ade540eee3c27b3e9f6b010d331ac38d31c2b450c70376c615c1fb"
+    },
+    {
+      "path": "docs/append-profiles.md",
+      "sha256": "2d43485d54312267322bbf39c55e20fab9b66ed8ea9e43a304879990678794b5"
+    },
+    {
+      "path": "docs/architecture.md",
+      "sha256": "7efeddaf9aab498736fef551940859ba3762b4f379ccdc9d71f610a25e9eeb54"
+    },
+    {
+      "path": "docs/armor-panel.md",
+      "sha256": "84da1c17c5b8df9517514e4fb73c5801eaf4bea1d19b5507a11fd4552ec3e1e2"
+    },
+    {
+      "path": "docs/articulated-game-assets.md",
+      "sha256": "b2ce606904af94c6cc9d9bbac36670d0baa02f7d3c14b1173b76bc3a42c1c901"
+    },
+    {
+      "path": "docs/attached-curve-extrude.md",
+      "sha256": "a8990191245c0855c32a7c49dceecb8243c16ccc5ef068cb456d747a67f25186"
+    },
+    {
+      "path": "docs/attributed-planar-regions.md",
+      "sha256": "5928a63b81a4eb03c14eb75d8896469ef41bf6fc7819168d56db95d4c4116c5a"
+    },
+    {
+      "path": "docs/blender-comparison.md",
+      "sha256": "bde6e4303072f3deb7aa2d15edbb77841642639752ed3eb3675b2903979958a9"
+    },
+    {
+      "path": "docs/changed-region-benchmark.md",
+      "sha256": "a3464e48747c61e26371dd26c7c42ac38e5c13044bd82ffc50115d645fb123fd"
+    },
+    {
+      "path": "docs/closed-path-features.md",
+      "sha256": "a757993f87ce990173b3d8c28bb929e1a751c6b02103b5b189823db0b145cee4"
+    },
+    {
+      "path": "docs/composable-solids.md",
+      "sha256": "a357e0b7831b71dd6f6741ee8ebeaffa6e8d7b3fa9b717c5d9fb4d4831249393"
+    },
+    {
+      "path": "docs/concave-profile-offsets.md",
+      "sha256": "db6c3a2df629061041d6d6cdd041af583f16ea779c5b591d464c5446508f84e5"
+    },
+    {
+      "path": "docs/connected-bevel.md",
+      "sha256": "ab6f488e90eef23597830aa1cfcdaf5d1ede14fb1a80c9e8c82632ea57897e0d"
+    },
+    {
+      "path": "docs/connected-edge-finishing.md",
+      "sha256": "8d90e49f2baadaca4922e7b88c495a913ae0914c3ed48b95d340248f9dd146aa"
+    },
+    {
+      "path": "docs/curved-bridge.md",
+      "sha256": "0d40501182e95909195983225f1780f9e2fa3e9f483e9e5537fecd6907f33a82"
+    },
+    {
+      "path": "docs/curved-hard-surface.md",
+      "sha256": "cedf9c66ffdec6b0baa912892bdc38f5c597355feafbea8661acfd63a2d4bfff"
+    },
+    {
+      "path": "docs/curved-surface-detailing.md",
+      "sha256": "cc0c3d5b0e07f8ab612cf96170f9b018892447044f124852be1bc13bc3b71077"
+    },
+    {
+      "path": "docs/custom-profile-bevel.md",
+      "sha256": "f9a565770bf2f991312a23e21904bb6a025ddd0fba141c2cf74cfd454e8c7944"
+    },
+    {
+      "path": "docs/dissolve.md",
+      "sha256": "6178e0c3f248c1c1b84e339d3f25a22a10944209ae7e0e29e3ed7854e8c39a71"
+    },
+    {
+      "path": "docs/edge-flanges.md",
+      "sha256": "660d42a7daf0723fbc53217c2cd5ff702476dffddd214db7cbd07489c716daf6"
+    },
+    {
+      "path": "docs/edge-offset.md",
+      "sha256": "2727ff46f50d746657cc6fc825592a2b4f42165e8ad5d192677d420a8bb7d179"
+    },
+    {
+      "path": "docs/edge-split-merge.md",
+      "sha256": "72793ac5d58daf8824b523364499b656c99edbe0f67536175f6f8a15119cb278"
+    },
+    {
+      "path": "docs/edited-opening-rims.md",
+      "sha256": "e536dfe2da52efecfd209804d8d9c5fa2a77e3136429ad8b06e1450beb9b54b3"
+    },
+    {
+      "path": "docs/enclosure-workflow.md",
+      "sha256": "d4a1986b074eb01653b8aab3424ed407093a5c3672e38208d0c65466d9291f30"
+    },
+    {
+      "path": "docs/extrusion-primitives.md",
+      "sha256": "a7def714046b7364569cf41f45bbf30f4787f98e74a940bc9269ce408ae23968"
+    },
+    {
+      "path": "docs/face-conversion.md",
+      "sha256": "00ceab1d4f4f99b1edf3b8c013315e016805ade30e14769d236a14b270a4be26"
+    },
+    {
+      "path": "docs/face-subdivision.md",
+      "sha256": "7ba758254d5c0e2e486fdf1e0b6e606bdef356ac17453f5eb9e22934dc6e61ef"
+    },
+    {
+      "path": "docs/feature-patterns.md",
+      "sha256": "22bc7a473d673aa0c7c2cb84049f9e97f22c05c5ac0c0cbe2579aee844eacf85"
+    },
+    {
+      "path": "docs/finished-asset-editing.md",
+      "sha256": "dfdb10df2a6fc316ada57656c0378218e886d99bb1486797618042aaa8724920"
+    },
+    {
+      "path": "docs/finishing-attributes.md",
+      "sha256": "13bc90f1312cf55e26eb1cb411ef898cc856ba74192d3fbe48b752710b1a2790"
+    },
+    {
+      "path": "docs/fitted-panels.md",
+      "sha256": "94b1d38b8a7bf75081724a2103adb0fc7dfe4159ed7d7ac8749815ba79320e9e"
+    },
+    {
+      "path": "docs/game-assets.md",
+      "sha256": "c2f00e678e74ac72866b1140a0490121ebf4db3cb8e23dfded4fc8d468a77ae8"
+    },
+    {
+      "path": "docs/guided-quad-fill.md",
+      "sha256": "662b5172e0f0b6e99deacc11fdd1758391cc0ea3d6d68d34d6ee6dd3d783a31f"
+    },
+    {
+      "path": "docs/implementation-plan.md",
+      "sha256": "a9bf68b9a2d813ea1476037810b8d7132e8954fc0c7eb307feca1b9c68ab7ed6"
+    },
+    {
+      "path": "docs/incidence-benchmark.md",
+      "sha256": "dc34dec191ce43999f515bdfa15a6dec8cc93144bca943a0cd7ef39b7c32c879"
+    },
+    {
+      "path": "docs/index.md",
+      "sha256": "0aadf01e491fb21482561b30d35339e42c009d5ec35a389e2745f71ed5411f5a"
+    },
+    {
+      "path": "docs/individual-faces.md",
+      "sha256": "fec4530165a18d044139333d7a11137ebd4c959ae3958421adf46a0e0de3d6e5"
+    },
+    {
+      "path": "docs/integrated-panel-seats.md",
+      "sha256": "a4992cae27c77abd1ac89f788a108654a3784d79b70bb06da792a621a138ba1c"
+    },
+    {
+      "path": "docs/internal-edge-offset.md",
+      "sha256": "c65a5e709c7d283f61d408e87ded0cf310339429cf1b8bb16df3bb1ad4bd01dc"
+    },
+    {
+      "path": "docs/knife-path.md",
+      "sha256": "eb5d93717c5a1598bd43626ea9fd85cf313a38d39ff0f081387dc87e266b9c2b"
+    },
+    {
+      "path": "docs/live-component-selections.md",
+      "sha256": "f53d60f6604dc5fbffaf539feac089e929ac81c6dc1f13774622359f765af92a"
+    },
+    {
+      "path": "docs/loop-connections.md",
+      "sha256": "dd076b5f5d88ce6ad87698ecdba7a0f2caf9de97ca1318c2901311c1baaa3ae5"
+    },
+    {
+      "path": "docs/loop-shaping.md",
+      "sha256": "21de33d2fbab9da958c2177c2f9aa4371b76f13f410fbf32ea9d94a3518d9e30"
+    },
+    {
+      "path": "docs/mechanical-modeling.md",
+      "sha256": "ebac3d665f5326700b7ee54c7e1770603bcd34e157bf5a01e82a280161f2c7d3"
+    },
+    {
+      "path": "docs/mesh-shaping-workflow.md",
+      "sha256": "69b0630f41f18d09ef5f128772f13f6ac1fe6e678263f1e55854d81b2ae69d1f"
+    },
+    {
+      "path": "docs/modeling-foundation.md",
+      "sha256": "0ffbc2e77e3ecd69d6c4c14f8a816150d975b48fae6edddaae5410a3186a19de"
+    },
+    {
+      "path": "docs/modeling-primitives.md",
+      "sha256": "3e72e9f1a712c18cdda905bcc26a52853a6bd238e56633e5c44056743cd5e5aa"
+    },
+    {
+      "path": "docs/modular-game-assets.md",
+      "sha256": "0e7bfe5fedb6ab87354afc056cb533018b3d1d780caa60f8d267c278eab8e625"
+    },
+    {
+      "path": "docs/open-edge-offset.md",
+      "sha256": "71a1811622dff66fd1b3e777fdd5732f89dbe2ad9cd2a82f094d8ee8f6b86cd6"
+    },
+    {
+      "path": "docs/opening-rims.md",
+      "sha256": "8f4748a4a8ba64819cf99b8f6e93f75caec809f1be8055c330100a3edf628ad3"
+    },
+    {
+      "path": "docs/openings-fitted-panels.md",
+      "sha256": "af78d8211e164f22a37798915834e56ab4075717a55fd02d159f6394170112a6"
+    },
+    {
+      "path": "docs/panel-seats.md",
+      "sha256": "1aa2e908340a63894e684e30bd55ff852e171ce38b366fa40da86f3e4e68559a"
+    },
+    {
+      "path": "docs/parameterized-modeling.md",
+      "sha256": "5a586afefffc46f1f352d6c71f6aab7943e2bc79125265d1e4136f5dc1ef4def"
+    },
+    {
+      "path": "docs/path-features.md",
+      "sha256": "cac0130372b3f02bc4895cbb580f70419718c2bee32ca47060d0b07edff1276c"
+    },
+    {
+      "path": "docs/pocket-finishing.md",
+      "sha256": "f3cabac07ea6eb54ebb5a209103fdd2d2f30eec42306feba74695494ab2388b9"
+    },
+    {
+      "path": "docs/profile-pockets.md",
+      "sha256": "85e8fe3a5f7002b9fcda77a173e581df5b69d3f05127f5b68b3896d15e515ae5"
+    },
+    {
+      "path": "docs/profiles-and-holes.md",
+      "sha256": "97c2a65a2091a6a20bc99b6a8dc667d20f16b8b1b7df5122db2f9ba332c05c9c"
+    },
+    {
+      "path": "docs/prototype-usage.md",
+      "sha256": "957e43f365786f79ff7105e6696c28b4470fba49bd0ce2197e33ffeedc83396e"
+    },
+    {
+      "path": "docs/quad-and-hard-surface-modeling.md",
+      "sha256": "85b31b4b06012dcb037343d36e096fd83cfafcb502a5075689a7d8270b3e0cc8"
+    },
+    {
+      "path": "docs/raised-profiles.md",
+      "sha256": "391af6b5090316b02d9c29a2fc08fe103899055d05c6f2b133388a34a9f404cb"
+    },
+    {
+      "path": "docs/resample-boundary.md",
+      "sha256": "73a1e8a1ae80954927d7015e9a8aab07f7a59dc87816c3c7118c8aecce7bd0c7"
+    },
+    {
+      "path": "docs/research-notes.md",
+      "sha256": "59ea5b7982fd8226c9c6653964a1ec99248f784b560701f5c4fe85a28c47bdd7"
+    },
+    {
+      "path": "docs/reuse-profiling-benchmark.md",
+      "sha256": "2efa8d960360ce438047296fb184698dd0943b1faf83b90c4819e79a7adc4001"
+    },
+    {
+      "path": "docs/revolve.md",
+      "sha256": "97a7137430de9950a14cda14b60dab4aaf8920e7ed4c2444f4e61a8021573acb"
+    },
+    {
+      "path": "docs/rip.md",
+      "sha256": "88e7085f87498fa3cda8372218b29af7111d22cda4cea15a251f17204e71f544"
+    },
+    {
+      "path": "docs/rounded-connected-bevels.md",
+      "sha256": "38b518ed34f616e29bff3c9c2528f48b0c6050d7d2ba3997cc5fb11cbafde301"
+    },
+    {
+      "path": "docs/rounded-vertex-bevel.md",
+      "sha256": "5d2a6bef5f682b6d0fe7babbee2e04f559f96763d32d9aa4325765cff8d7679b"
+    },
+    {
+      "path": "docs/scaling-benchmark.md",
+      "sha256": "0b2ad039f7cf7624d0fdcb4b4b5a5ec70ea1d5b2f9f94d6e15ebb711a142e63a"
+    },
+    {
+      "path": "docs/shaped-opening-rims.md",
+      "sha256": "b3b6660c8a356a168b46d84e18672240c44b368a7deb3124f9470494833dd544"
+    },
+    {
+      "path": "docs/shaped-openings-panel-seats.md",
+      "sha256": "89f27685b1d7327bcc08757a6ad364cf69b76a34bbd417676833cd554f99b4db"
+    },
+    {
+      "path": "docs/shell-finishing.md",
+      "sha256": "1d3629468dc6edb9c71d30ac2246f760db1327cf6dbd91c73399fae47477aae8"
+    },
+    {
+      "path": "docs/shrink-fatten.md",
+      "sha256": "8f9ac77aefc1502afdeb7cb164a188007b568e3f0b56262c55fec892f990528c"
+    },
+    {
+      "path": "docs/solid-modeling.md",
+      "sha256": "0b6a5c72cbd14eeb2bc20977824ddd82202c495a5c4a2aa691eafead41e414fa"
+    },
+    {
+      "path": "docs/spherize.md",
+      "sha256": "f63eec5119850a4b049d3623d9ff84a1bbea7d4bf62a5879c1c411c1458f7d93"
+    },
+    {
+      "path": "docs/spin-extrude.md",
+      "sha256": "6ff10430c4c43ae80c1c395cc4f986b78cf1626e9a0245e07c92bea665f56f09"
+    },
+    {
+      "path": "docs/surface-attachments.md",
+      "sha256": "815160ad52d89efb083e30058216a65afcd40ecaeb8a50656c2aca3930a36be7"
+    },
+    {
+      "path": "docs/surface-scoring-benchmark.md",
+      "sha256": "93a18a4d66d6ace19b1e99f34b3948a6308fc11db0ec2e677040dd2c787e73a1"
+    },
+    {
+      "path": "docs/surface-wireframe.md",
+      "sha256": "a5be2db530b979bebbb2aee1a7ff88b73878786a6ea07eb8a492e9582e92ccda"
+    },
+    {
+      "path": "docs/sweep-and-constructors.md",
+      "sha256": "86e03259674a8a4def5e33462132f79f38d20bd0bbac08d7cda7a27f32848ca5"
+    },
+    {
+      "path": "docs/validation-benchmark.md",
+      "sha256": "108c1b2e1012f19c9590421420d1d882b41ac87420fb3a6acd10ed86b872f216"
+    },
+    {
+      "path": "docs/verification-history.md",
+      "sha256": "b26e2cae71b794756b659d6c75da75654b50842eda34f9fb0ef770b8150301c6"
+    },
+    {
+      "path": "docs/vertex-bevel.md",
+      "sha256": "f1bdd8e9c6dd9e39ab1e6263c436a3b6478b4bcd0b7cad10ac1cc304c80d2964"
+    },
+    {
+      "path": "docs/vertex-slide.md",
+      "sha256": "40dc30277ae4a2480962e4cb49771ba7c331b2fcca80e6d8735b73183057587f"
+    },
+    {
+      "path": "docs/winner-benchmark.md",
+      "sha256": "29525cb525d3bd1938f868885361572f204b8596439332099b014ad485d072f8"
+    },
+    {
+      "path": "docs/wireframe.md",
+      "sha256": "677f54dc4002e4d508de387c74962398a2a420ae01602ce2f36b713c7cd89792"
+    },
+    {
+      "path": "artifacts/forearm-primitives/README.md",
+      "sha256": "942f11c8ed7f87ad665b89894717a668ddf479281bd504972e2ee98cbc8996d0"
+    },
+    {
+      "path": "artifacts/forearm-primitives/verification.md",
+      "sha256": "b9eadeef517711855f1cd3bddf0e918be375cb004fc9729795065f2f5952bef7"
+    }
+  ]
+}

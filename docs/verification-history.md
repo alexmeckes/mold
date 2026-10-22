@@ -9,6 +9,19 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [boundary shape primitives milestone](../artifacts/forearm-primitives/verification.md)
+passed **981 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus formatting, strict Clippy, 24 Python checks and reference/actual-Metal smoke. It adds attached curve extrusion, open-chain physical offsets, authored custom-profile
+bevels and guided quad fills through Rust, selections, programs and JSONL. Its
+editable forearm fixture has 173 triangles and one connected surface with open cuff
+and conduit outlet. Independent checks cover profile positions/charts, dome shape
+and tangent controls, physical offsets, sampled transport/scale/twist, source reuse,
+attributes and recovery. All 18 complete CPU/Metal mesh snapshots and both GLBs
+match exactly; GLB validation reports zero errors or warnings. Twenty schemas and
+106 operation contracts are checked. This is a surface housing without wall
+thickness, and these four operations are outside the native Blender fixtures.
+Optimization remains paused.
+
 The [loop connection primitives milestone](../artifacts/loop-connections/verification.md)
 passed **954 workspace tests, zero failures and one existing ignored manual diagnostic**,
 plus formatting, strict Clippy, 24 Python checks and reference/actual-Metal smoke.

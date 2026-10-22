@@ -16,6 +16,10 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Attached curve extrusion](attached-curve-extrude.md): existing planar boundaries transported through explicit cubic spans with scale/twist controls.
+- [Open-chain boundary offsets](open-edge-offset.md): attached physical-distance mitered strips with explicit butt or tangent-extension endpoints.
+- [Custom profile bevels](custom-profile-bevel.md): authored monotone stepped bands on convex planar reference-face rims.
+- [Guided quad patch fill](guided-quad-fill.md): four anchored sides, additive side tangents and independent center bulge with the full boundary retained.
 - [Boundary edge offsets](edge-offset.md): physical-distance mitered strips attached to existing planar loops.
 - [Wireframes](wireframe.md): connected planar bars and apertures with independently controlled width and thickness.
 - [Rounded vertex bevels](rounded-vertex-bevel.md): sampled quadratic patches at isolated convex trihedral corners.

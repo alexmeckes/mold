@@ -1,0 +1,130 @@
+{
+  "baseline_head": "d626af50954fb85ba3ecaf6dd6c96e87a112b67f",
+  "scope": "Changed implementation and test sources plus workspace/toolchain/lock manifests; uncommitted implementation built over baseline_head",
+  "files": [
+    {
+      "path": "Cargo.lock",
+      "sha256": "32a39cd3621cb02033b9696e29b0592a29ac25ffa9935fc5312d26433867f7af"
+    },
+    {
+      "path": "Cargo.toml",
+      "sha256": "9ea89927dd27689f6eb3163e6040569e1bdb8989991bf7f5e7c6073d5c808a3e"
+    },
+    {
+      "path": "crates/mesh-cli/tests/boundary_shape_primitives.rs",
+      "sha256": "cf0afd0fe4ace3ea041ff37efc6020b34ab5bf1253e99db5322114e7fd6ea988"
+    },
+    {
+      "path": "crates/mesh-document/README.md",
+      "sha256": "ef5bc87a23c2e97e7b45a7eb9b4c96263d86ec601eafb2834ee95f63cfac3bff"
+    },
+    {
+      "path": "crates/mesh-document/src/lib.rs",
+      "sha256": "667882e25030f42ffba390c79afaba2ebd50e60cfea09e5981816f7ea54035a2"
+    },
+    {
+      "path": "crates/mesh-document/src/mesh_edit.rs",
+      "sha256": "133502c1648620f32ca9a50aa65c4fcbbc97a426198c2df683d9fac3977ee3a0"
+    },
+    {
+      "path": "crates/mesh-document/src/native.rs",
+      "sha256": "688f54f21d3b90ba5b78bf83102fbaa6ac22607cddde7a6f76afab88b0bf36e6"
+    },
+    {
+      "path": "crates/mesh-document/src/native/tests.rs",
+      "sha256": "4208cce3cd7dce6f74d1a9efe1911e2909b0b20b5aed5a15b13c4813a76179b1"
+    },
+    {
+      "path": "crates/mesh-document/src/operation-contracts.json",
+      "sha256": "843d9fcf643688d8f6c23d7c71d6fafa2f79f28849b84b55f64645b5f0dcd110"
+    },
+    {
+      "path": "crates/mesh-document/src/program.rs",
+      "sha256": "7c8881989ae7e4392fd1824aee3a05228605484032d9035718a29129fe0dc9c9"
+    },
+    {
+      "path": "crates/mesh-document/src/program_attached_curve.rs",
+      "sha256": "4c0b9e787686f8ab942ce09a23c9b0da7036c4ba48e2b58852c6508012863e62"
+    },
+    {
+      "path": "crates/mesh-document/src/program_boundary.rs",
+      "sha256": "e233ba72e09ec8062d2c4900051beef7269910acf0310f9ee0ee4b98376bbb87"
+    },
+    {
+      "path": "crates/mesh-document/tests/boundary_shape_primitives.rs",
+      "sha256": "9f18587881a07e3c67859462bfad8bc95476c2efcf47c2c85952a5849b42df5f"
+    },
+    {
+      "path": "crates/mesh-document/tests/composable.rs",
+      "sha256": "0bc7dd06da5e842515960c62ea6846730ad9e69ed9cd20a2211467493db21bbb"
+    },
+    {
+      "path": "crates/mesh-document/tests/modeling_primitives.rs",
+      "sha256": "877106e910adcde7e8fe0056a6219fd5aad1c7a8358bc9977187625ec6ad96d8"
+    },
+    {
+      "path": "crates/mesh-document/tests/program_review.rs",
+      "sha256": "29e84193bd556919ad93c3b1c3a337ea02b7bf699a3792a06b1ae7195538b3b9"
+    },
+    {
+      "path": "crates/mesh-document/tests/quad_modeling.rs",
+      "sha256": "130f37b440c102bcbe31f81f2df8c5994894a7704ba22f84772a30fc1d54884e"
+    },
+    {
+      "path": "crates/mesh-document/tests/revolve.rs",
+      "sha256": "9afbcffff2bd772bae83187d11ee07f75955641adb08b8adb643858c444b9083"
+    },
+    {
+      "path": "crates/mesh-document/tests/solid_tools.rs",
+      "sha256": "4c544bb88cfe59135c48ed6d051b0e77e93537575406eee188c8df8419630d7c"
+    },
+    {
+      "path": "crates/mesh-document/tests/sweep_constructors.rs",
+      "sha256": "f9e4cba8e8d9b49fb12786b93118ce886e1e7ae782a6b1f604274c2f049cd5fd"
+    },
+    {
+      "path": "crates/mesh-model/README.md",
+      "sha256": "9c728b2981442e8abed9f0dde78d8e72173e670453ae3e0186a2ae88a3560e3e"
+    },
+    {
+      "path": "crates/mesh-model/src/attached_curve_extrude.rs",
+      "sha256": "09ab0330b23e87763708f991c3a09990c7087a33c45f4792bb5e640e8fc718ee"
+    },
+    {
+      "path": "crates/mesh-model/src/custom_profile_bevel.rs",
+      "sha256": "6c0a36f28c6ae1333d7b91b76d044e0fcafe77a785002ddd402650b736d4e849"
+    },
+    {
+      "path": "crates/mesh-model/src/guided_quad_fill.rs",
+      "sha256": "4faf5838d38f8837bda7981da75eed3ff4774563234b6d2afe65fe94c3e5a378"
+    },
+    {
+      "path": "crates/mesh-model/src/lib.rs",
+      "sha256": "0c465457d64d9d7a834129c55c243c05fd13b0e6863c37f7980de38a033f65a2"
+    },
+    {
+      "path": "crates/mesh-model/src/open_edge_offset.rs",
+      "sha256": "faa9b5efcbf6fd4057ad4b01c0301f636b4a0af223f9ed237b13602b14305737"
+    },
+    {
+      "path": "crates/mesh-model/tests/attached_curve_extrude.rs",
+      "sha256": "4f192d6ac21ddae2ad6075a8db1a5b8508b8481dea594acae91740a07ac81f89"
+    },
+    {
+      "path": "crates/mesh-model/tests/custom_profile_bevel.rs",
+      "sha256": "6198e164ac88f82693fb8f5400e1cbbe0a40fe8d864d7da0a9b6e07117fc3dc1"
+    },
+    {
+      "path": "crates/mesh-model/tests/guided_quad_fill.rs",
+      "sha256": "c3670787c048bbe2de722811314df783583a098b832668512e83053ebaad6306"
+    },
+    {
+      "path": "crates/mesh-model/tests/open_edge_offset.rs",
+      "sha256": "b1b6fc734272ca887313ae87c19947825fb80a4aa7c2b69a137f6c986e610a42"
+    },
+    {
+      "path": "rust-toolchain.toml",
+      "sha256": "887f9be066a15585a2c583578e84b0fcb541126d81546276bad3d2ff00d61167"
+    }
+  ]
+}

@@ -98,3 +98,13 @@ wireframes. Model, selection and program APIs expose explicit secondary targets;
 `loop_connections_v1` guards native programs, history and retained requests.
 See the [resampling contract](../../docs/loop-connections.md) for collar reconstruction
 and the [surface wireframe contract](../../docs/surface-wireframe.md) for junction bounds.
+
+The `boundary_shape_primitives_v1` native capability gates
+[attached curve extrusion](../../docs/attached-curve-extrude.md),
+[open-chain offsets](../../docs/open-edge-offset.md), [custom profile bevels](../../docs/custom-profile-bevel.md)
+and [guided quad fill](../../docs/guided-quad-fill.md). All four support direct,
+named-selection and scalar-program edits. Custom bevels resolve a separate
+exactly-one-face `reference_face` target along with the edge target on every
+regeneration. Boundary/frontier roles provide revision-scoped continuation.
+Capability guards inspect current programs, history and retained request receipts,
+including use hidden by undo and a new branch.

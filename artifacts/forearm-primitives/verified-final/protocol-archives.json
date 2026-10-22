@@ -1,0 +1,312 @@
+{
+  "status": "pass",
+  "originals_moved_to": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/forearm-final-uncompressed-__oam2_h",
+  "archives": [
+    {
+      "original_path": "gpu/prefixes/default-conduit-after/protocol.json",
+      "archive_path": "gpu/prefixes/default-conduit-after/protocol.json.gz",
+      "original_bytes": 427902,
+      "archive_bytes": 13891,
+      "original_sha256": "98f3ddccf9dc1f1456128f7730a39a41c5a43bffe1b800ea537c571935f90b54",
+      "archive_sha256": "e4a9fdd661cb6b50149127cea2cc8872e822d412f2b03ddf7c6fe64b2205909d",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/default-conduit-source/protocol.json",
+      "archive_path": "gpu/prefixes/default-conduit-source/protocol.json.gz",
+      "original_bytes": 265252,
+      "archive_bytes": 9356,
+      "original_sha256": "3e5a81d5ac2554facac91641b54fdf6353c7eec45a662628b9bf661ebffd2cf0",
+      "archive_sha256": "b0a76842a2a12be525f18c3a9578db61c6c1855716ad5c54d40a5e516f52f722",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/default-cuff_lip-after/protocol.json",
+      "archive_path": "gpu/prefixes/default-cuff_lip-after/protocol.json.gz",
+      "original_bytes": 248796,
+      "archive_bytes": 8940,
+      "original_sha256": "b803690814b0287ef4e8ecffb05b94ff29a8d47bc9b988473772f03b95d414b8",
+      "archive_sha256": "d60f62a57868db397c0b39d52546e1cbd415417d3851b3c8d24322e00de3844d",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/default-cuff_lip-source/protocol.json",
+      "archive_path": "gpu/prefixes/default-cuff_lip-source/protocol.json.gz",
+      "original_bytes": 217016,
+      "archive_bytes": 7819,
+      "original_sha256": "2d71505fc9c77fa727241b19249927dc8cfc60432c70cc5d4649d1296af11f6d",
+      "archive_sha256": "d10a1ec79a45c222c995fc5a8ba9a8c35ccaae14d5ceaf3fd0bb5c9a7128f4d5",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/default-dome-after/protocol.json",
+      "archive_path": "gpu/prefixes/default-dome-after/protocol.json.gz",
+      "original_bytes": 210354,
+      "archive_bytes": 7698,
+      "original_sha256": "8e8243f00132d11489865477447e7ebc1a4076826de920072e4cf89a18e27560",
+      "archive_sha256": "7fa4354f5568b35066264fa38b8336e37522c8fa532b1a28dca324ddc409ee0b",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/default-dome-source/protocol.json",
+      "archive_path": "gpu/prefixes/default-dome-source/protocol.json.gz",
+      "original_bytes": 146986,
+      "archive_bytes": 5335,
+      "original_sha256": "d3f474a2d4a8bc52d6cd4f150dcc7c63b942d36947cfa72d0d53c38ffc4eeb4e",
+      "archive_sha256": "4693aa680fa6908a55d7c51e40bf1976f0ead1ea6bd3a347db3893534d199366",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/default-profiled_rim-after/protocol.json",
+      "archive_path": "gpu/prefixes/default-profiled_rim-after/protocol.json.gz",
+      "original_bytes": 122353,
+      "archive_bytes": 4665,
+      "original_sha256": "b5dbaa87071afc38cef6ce0c2a2ca3fc43752aca8da6b16419b17f2b8f9fe796",
+      "archive_sha256": "4b8f2da2334a431b6ccd494b23f695c75b65fc0c94c8dee84cff958dee388a91",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/default-profiled_rim-source/protocol.json",
+      "archive_path": "gpu/prefixes/default-profiled_rim-source/protocol.json.gz",
+      "original_bytes": 29523,
+      "archive_bytes": 1802,
+      "original_sha256": "2e6161f9842f419d6d758bb054f05923770d608a2239be934a2255a61041a3b9",
+      "archive_sha256": "ad82171ceb9bea2a9d3d3c9b84d279044905a26e498efc7dd354c094f568fca5",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/regenerated-conduit-after/protocol.json",
+      "archive_path": "gpu/prefixes/regenerated-conduit-after/protocol.json.gz",
+      "original_bytes": 424681,
+      "archive_bytes": 13776,
+      "original_sha256": "040e6b7c5c8b0978c81d0c70c7b1fc82343d452af7d270383cfc4453e7d60843",
+      "archive_sha256": "c2d87702279a213f70c909f2f279595735a2b1b5260867611b28787b3b5eded2",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/regenerated-conduit-source/protocol.json",
+      "archive_path": "gpu/prefixes/regenerated-conduit-source/protocol.json.gz",
+      "original_bytes": 262032,
+      "archive_bytes": 9242,
+      "original_sha256": "5a37177c33f4cf408274f40dc26280866921797264147e3469570cd27f3b13e9",
+      "archive_sha256": "b9ff0c3da29774932d8463799c6ae4e6f81a05731c891e1818eb548a67e62971",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/regenerated-cuff_lip-after/protocol.json",
+      "archive_path": "gpu/prefixes/regenerated-cuff_lip-after/protocol.json.gz",
+      "original_bytes": 245562,
+      "archive_bytes": 8819,
+      "original_sha256": "108379a9e270dd4ed47abbb164611decac77c73c1c819474915df0dbd6f8e8e2",
+      "archive_sha256": "18a14177945076799abf8d86b6115bcad583cbebca1fe1d3700a1b430cef1fdb",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/regenerated-cuff_lip-source/protocol.json",
+      "archive_path": "gpu/prefixes/regenerated-cuff_lip-source/protocol.json.gz",
+      "original_bytes": 213777,
+      "archive_bytes": 7697,
+      "original_sha256": "5f898df872519bdd5c1c710b3cf19e90b1b3c3c2fa9dce0829cf09be708ad3bf",
+      "archive_sha256": "82c9342d1f9c503abd0b0f81e1c0224f00e4266ecac7dfbd83bf3d7d7af61965",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/regenerated-dome-after/protocol.json",
+      "archive_path": "gpu/prefixes/regenerated-dome-after/protocol.json.gz",
+      "original_bytes": 207115,
+      "archive_bytes": 7574,
+      "original_sha256": "16e5aaccd8dbc50eb0960cd7933de5abdc3b44e27ad654dbcf46dda601fbb422",
+      "archive_sha256": "345bbe999f24aa6961b58db8fee42f51715bb731f9d1436feb623bb658c03730",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/regenerated-dome-source/protocol.json",
+      "archive_path": "gpu/prefixes/regenerated-dome-source/protocol.json.gz",
+      "original_bytes": 143904,
+      "archive_bytes": 5257,
+      "original_sha256": "6c74dec37691afa9b662c490e0a89a8bf40500db0f83601a3e2c7534a945cac0",
+      "archive_sha256": "586536becf5f86f6324bf331a9026d9a57047c0d90e4891a45b563fcfa92b5b2",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/regenerated-profiled_rim-after/protocol.json",
+      "archive_path": "gpu/prefixes/regenerated-profiled_rim-after/protocol.json.gz",
+      "original_bytes": 119657,
+      "archive_bytes": 4576,
+      "original_sha256": "e0adab1b8b0249bef50565b7127bc405a19c6eb690fe7712c07b0c12b8c5f5d1",
+      "archive_sha256": "3a2c2e395681c76c6710e13a014bf474ced70d03c7a7ed7a229c0c8caa5bc26a",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/prefixes/regenerated-profiled_rim-source/protocol.json",
+      "archive_path": "gpu/prefixes/regenerated-profiled_rim-source/protocol.json.gz",
+      "original_bytes": 29525,
+      "archive_bytes": 1803,
+      "original_sha256": "d67c5a8e4499a2d8ed13683e8f7ee3149bd1ecaa6a57b992b264b3790daf2a84",
+      "archive_sha256": "306fba76d34718ea109d8500e1f6839a5b6af2df2342d3a032e9b0212c788e65",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "gpu/protocol.json",
+      "archive_path": "gpu/protocol.json.gz",
+      "original_bytes": 11762688,
+      "archive_bytes": 494680,
+      "original_sha256": "84de2a7b50b4651cf727e95b037af6243d09fbc8942b2d7036cc288479c2622c",
+      "archive_sha256": "de5269260e928b7328c93108c9b4ed42eb237370aefe64dc7b213f1b12cfaa04",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/default-conduit-after/protocol.json",
+      "archive_path": "reference/prefixes/default-conduit-after/protocol.json.gz",
+      "original_bytes": 427302,
+      "archive_bytes": 13802,
+      "original_sha256": "f88660c3134494ac235fb334cd801e1c00a87261e8d87704664b621c7c85682e",
+      "archive_sha256": "67ab8b90c3a87552b85d9d3eaea5e1ec0c5f135d9fcc783a7f4d26a4c978f010",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/default-conduit-source/protocol.json",
+      "archive_path": "reference/prefixes/default-conduit-source/protocol.json.gz",
+      "original_bytes": 264692,
+      "archive_bytes": 9270,
+      "original_sha256": "dca5289466ba1efb630159423f1404752dd68bba83adebdf6bdc32ef5b6472ff",
+      "archive_sha256": "8a462987500367221374329b77370895a68c0c3b8ba8471c36f0a8872be9e03a",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/default-cuff_lip-after/protocol.json",
+      "archive_path": "reference/prefixes/default-cuff_lip-after/protocol.json.gz",
+      "original_bytes": 248316,
+      "archive_bytes": 8855,
+      "original_sha256": "6c279fa73de720b4bb3d9444896ac41b82bb16f35e7d93d3f6a2abb3fef7e9c2",
+      "archive_sha256": "234f7cb7ec9f30506995c1b993db361e77826aa3d26a968cfca76c684e190020",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/default-cuff_lip-source/protocol.json",
+      "archive_path": "reference/prefixes/default-cuff_lip-source/protocol.json.gz",
+      "original_bytes": 216576,
+      "archive_bytes": 7769,
+      "original_sha256": "d07e29b656c15c3d57f7686ae0514c9f6d7b4336fb18879c1217c72036c74109",
+      "archive_sha256": "6477567a4733329d97221f29448fba8e02da14784a63a137bb1ead1b406b515e",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/default-dome-after/protocol.json",
+      "archive_path": "reference/prefixes/default-dome-after/protocol.json.gz",
+      "original_bytes": 209994,
+      "archive_bytes": 7646,
+      "original_sha256": "33b000972c86a4ad86ad0e32daaaf4fc2d3f8d23985d8d6c9208fe698902078e",
+      "archive_sha256": "607659de0807144a075832debbcf2dfb9b2a135149d1feb92ea35fd2546b9ac0",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/default-dome-source/protocol.json",
+      "archive_path": "reference/prefixes/default-dome-source/protocol.json.gz",
+      "original_bytes": 146666,
+      "archive_bytes": 5286,
+      "original_sha256": "4f81f26c8ff259bce939c9377edbda177ac0d2cd8d8acb74d0be47f06bcb9cc8",
+      "archive_sha256": "50f181d9a3d978d95fc8d0fa5af78c4c56b2d09cf739821559ae584e24e24229",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/default-profiled_rim-after/protocol.json",
+      "archive_path": "reference/prefixes/default-profiled_rim-after/protocol.json.gz",
+      "original_bytes": 122113,
+      "archive_bytes": 4618,
+      "original_sha256": "bea6e2581b21801bc84dd2ddca26296930ba13e593f5a45e78bead7abed5d3af",
+      "archive_sha256": "25bc864e315e85c3810e4beb99aec4998d2a3a7e0971941fadc0a5749fb7befe",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/default-profiled_rim-source/protocol.json",
+      "archive_path": "reference/prefixes/default-profiled_rim-source/protocol.json.gz",
+      "original_bytes": 29323,
+      "archive_bytes": 1761,
+      "original_sha256": "2f6d6d468c84a82967298a38b3a237c1720a054958f71537093f7d932cfa818e",
+      "archive_sha256": "76be4d44e48d6da2ee355bf1206117149837e77101e26c5cf6c52697de5b8059",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/regenerated-conduit-after/protocol.json",
+      "archive_path": "reference/prefixes/regenerated-conduit-after/protocol.json.gz",
+      "original_bytes": 424081,
+      "archive_bytes": 13686,
+      "original_sha256": "7e5971897f7e599f27e792bcf477a68f4d30be14c623f05a9df97700a8a8dd94",
+      "archive_sha256": "75ed079a8de526eacb06503bde4ca230ecbf58eec33aa57930f596eabba91076",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/regenerated-conduit-source/protocol.json",
+      "archive_path": "reference/prefixes/regenerated-conduit-source/protocol.json.gz",
+      "original_bytes": 261472,
+      "archive_bytes": 9157,
+      "original_sha256": "7eef7a453ddc425adb860c6e9738c0771a1cb947909e2f712a6065b35fa7cdae",
+      "archive_sha256": "ae91cdf8f658ab50073091405a463ff93e603ec89c196684b994961c886e7792",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/regenerated-cuff_lip-after/protocol.json",
+      "archive_path": "reference/prefixes/regenerated-cuff_lip-after/protocol.json.gz",
+      "original_bytes": 245082,
+      "archive_bytes": 8733,
+      "original_sha256": "55148ebefd895b8d94d73733a27c2054e20157a8fbfda4e0bd6f14475063f4c0",
+      "archive_sha256": "7781e371b0cf3596e9bdcb2c85fe3fe3958deca87bc752313f98423abf113f51",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/regenerated-cuff_lip-source/protocol.json",
+      "archive_path": "reference/prefixes/regenerated-cuff_lip-source/protocol.json.gz",
+      "original_bytes": 213337,
+      "archive_bytes": 7647,
+      "original_sha256": "6b9adf539d22595fdaa4dbabc9e092a4a81a3ade1524f813013f4170ff397625",
+      "archive_sha256": "0652703019562086a8609610297e87eb04002ff19db51ede4411ea698489c324",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/regenerated-dome-after/protocol.json",
+      "archive_path": "reference/prefixes/regenerated-dome-after/protocol.json.gz",
+      "original_bytes": 206755,
+      "archive_bytes": 7525,
+      "original_sha256": "b040fe29920dd56f36cb5e823316a4bc2ff3622fba01c5d1da7325cd84b07ccc",
+      "archive_sha256": "515eefda03f39115d6c26b505b7837f479b449e20c369066c88fd1861c6b0ec0",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/regenerated-dome-source/protocol.json",
+      "archive_path": "reference/prefixes/regenerated-dome-source/protocol.json.gz",
+      "original_bytes": 143584,
+      "archive_bytes": 5207,
+      "original_sha256": "228f7a3b58ee610250b665609de9c36c106d7bb8533e6d2e31409bafdb9b70e9",
+      "archive_sha256": "d3228d7a64c48959d71ce2c807779eb6879128f2ecdb623e1ab63b6516cb5596",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/regenerated-profiled_rim-after/protocol.json",
+      "archive_path": "reference/prefixes/regenerated-profiled_rim-after/protocol.json.gz",
+      "original_bytes": 119417,
+      "archive_bytes": 4531,
+      "original_sha256": "ae03b441bb1dd94c62b108db6cadda1d2a9dd164c5a0073a1c65127a177b37d1",
+      "archive_sha256": "02ed691433702e3c3762ee0d551130233a91b7c645a33a747d4f6118601333eb",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/prefixes/regenerated-profiled_rim-source/protocol.json",
+      "archive_path": "reference/prefixes/regenerated-profiled_rim-source/protocol.json.gz",
+      "original_bytes": 29325,
+      "archive_bytes": 1762,
+      "original_sha256": "d12342c6cf1653212f8048b44215ddfad3e88d814ac557d193acb0aad20a5168",
+      "archive_sha256": "8f3acfa9194c372c679aee55583ec4a8f8614507335b83d689806c72f6237735",
+      "roundtrip_exact": true
+    },
+    {
+      "original_path": "reference/protocol.json",
+      "archive_path": "reference/protocol.json.gz",
+      "original_bytes": 11759565,
+      "archive_bytes": 494084,
+      "original_sha256": "c68a9faa3b99b0d39093004fdb8c5bb051e714b88fe19d8007c35876f29e09c6",
+      "archive_sha256": "488f8e23160aa029f56df12ee7a4954cb92c0f70478e8c230681702311146d94",
+      "roundtrip_exact": true
+    }
+  ]
+}

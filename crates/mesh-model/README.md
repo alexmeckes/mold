@@ -135,3 +135,13 @@ wireframes. Model, selection and program APIs expose explicit secondary targets;
 `loop_connections_v1` guards native programs, history and retained requests.
 See the [resampling contract](../../docs/loop-connections.md) for collar reconstruction
 and the [surface wireframe contract](../../docs/surface-wireframe.md) for junction bounds.
+
+[Attached curve extrusion](../../docs/attached-curve-extrude.md),
+[open-chain offsets](../../docs/open-edge-offset.md), [custom profile bevels](../../docs/custom-profile-bevel.md)
+and [guided quad fill](../../docs/guided-quad-fill.md) extend existing boundaries
+with explicit path, endpoint, cross-section and patch controls. They reuse root
+or patch-boundary topology and expose operation-specific continuation roles.
+The contracts bound planar roots, convex perpendicular bevel neighborhoods and
+four-sided grids; they do not provide arbitrary remeshing or general bevel junctions.
+Original f64 targets and operands are audited against final local feature dimensions.
+Topology/attribute planning remains CPU work with configured recipe execution.

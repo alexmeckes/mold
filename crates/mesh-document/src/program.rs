@@ -164,6 +164,26 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    CustomProfileBevel {
+        reference_face: Target,
+        width: Scalar,
+        profile: Vec<[Scalar; 2]>,
+    },
+    GuidedQuadFill {
+        corners: Box<[[Scalar; 3]; 4]>,
+        anchor_tolerance: Scalar,
+        bulge: [Scalar; 3],
+        tangents: Box<[[Scalar; 3]; 4]>,
+        material: u32,
+    },
+    ExtrudeAlongCurve {
+        params: crate::program_attached_curve::Params,
+    },
+    OffsetEdgeChain {
+        distance: Scalar,
+        miter_limit: Scalar,
+        endpoints: crate::program_boundary::EndpointTreatment,
+    },
     OffsetInternalEdgeLoop {
         side_faces: Target,
         distance: Scalar,
@@ -983,6 +1003,12 @@ pub(crate) fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f3
     Ok(result)
 }
 impl Edit {
+    fn reference_face_target(&self) -> Option<&Target> {
+        match self {
+            Self::CustomProfileBevel { reference_face, .. } => Some(reference_face),
+            _ => None,
+        }
+    }
     fn seed_target(&self) -> Option<&Target> {
         match self {
             Self::ResampleBoundary { seed, .. } => Some(seed),
@@ -1028,6 +1054,51 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::CustomProfileBevel { width, profile, .. } => {
+                SelectionOperation::CustomProfileBevel {
+                    reference_face: String::new(),
+                    width: width.evaluate(p)?,
+                    profile: profile
+                        .iter()
+                        .map(|point| values(point, p))
+                        .collect::<Result<_>>()?,
+                }
+            }
+            Self::GuidedQuadFill {
+                corners,
+                anchor_tolerance,
+                bulge,
+                tangents,
+                material,
+            } => SelectionOperation::GuidedQuadFill {
+                corners: [
+                    values(&corners[0], p)?,
+                    values(&corners[1], p)?,
+                    values(&corners[2], p)?,
+                    values(&corners[3], p)?,
+                ],
+                anchor_tolerance: anchor_tolerance.evaluate(p)?,
+                bulge: values(bulge, p)?,
+                tangents: [
+                    values(&tangents[0], p)?,
+                    values(&tangents[1], p)?,
+                    values(&tangents[2], p)?,
+                    values(&tangents[3], p)?,
+                ],
+                material: *material,
+            },
+            Self::ExtrudeAlongCurve { params } => SelectionOperation::ExtrudeAlongCurve {
+                params: params.compile(p)?,
+            },
+            Self::OffsetEdgeChain {
+                distance,
+                miter_limit,
+                endpoints,
+            } => SelectionOperation::OffsetEdgeChain {
+                distance: distance.evaluate(p)?,
+                miter_limit: miter_limit.evaluate(p)?,
+                endpoints: endpoints.compile(p)?,
+            },
             Self::OffsetInternalEdgeLoop {
                 distance,
                 miter_limit,
@@ -1658,6 +1729,20 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        if let Some(reference_face) = operation.reference_face_target() {
+                            if reference_face.entity_kind != EntityKind::Face
+                                || reference_face.min_count != 1
+                                || reference_face.max_count != 1
+                            {
+                                return Err(failure(
+                                    None,
+                                    "custom bevel reference requires exactly one count-checked face",
+                                ));
+                            }
+                            reference_face
+                                .validate(&names.difference(&body_names).cloned().collect())?;
+                            dependencies.push(reference_face);
+                        }
                         if let Some(seed) = operation.seed_target() {
                             if seed.entity_kind != EntityKind::Vertex
                                 || seed.min_count != 1
@@ -2256,6 +2341,18 @@ impl Step {
                 let name = format!("target:{}", self.name);
                 c.selections.insert(name.clone(), selection);
                 let mut compiled = operation.compile(p)?;
+                if let Some(reference_face) = operation.reference_face_target() {
+                    let selected = reference_face
+                        .resolve(c, &self.name)
+                        .map_err(|e| attach_step(&self.name, e))?;
+                    let reference_name = format!("bevel_reference:{}", self.name);
+                    c.selections.insert(reference_name.clone(), selected);
+                    if let SelectionOperation::CustomProfileBevel { reference_face, .. } =
+                        &mut compiled
+                    {
+                        *reference_face = reference_name;
+                    }
+                }
                 if let Some(seed) = operation.seed_target() {
                     let selected = seed
                         .resolve(c, &self.name)

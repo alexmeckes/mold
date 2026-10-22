@@ -1,0 +1,694 @@
+{
+  "version": 1,
+  "parameters": {
+    "bevel_width": {
+      "value": 0.2,
+      "min": 0,
+      "max": 0.35
+    },
+    "cuff_distance": {
+      "value": 0.3,
+      "min": 0,
+      "max": 0.5
+    },
+    "dome_size": {
+      "value": 0.3,
+      "min": 0,
+      "max": 0.6
+    },
+    "conduit_scale": {
+      "value": 0.8,
+      "min": 0,
+      "max": 1.2
+    }
+  },
+  "steps": [
+    {
+      "name": "housing",
+      "action": {
+        "kind": "box",
+        "size": [
+          4,
+          3,
+          6
+        ]
+      }
+    },
+    {
+      "name": "authored_uv1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "housing",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 6,
+          "max_count": 6
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "project_uv",
+            "channel": 1,
+            "projection": {
+              "kind": "planar",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "u": [
+                0.25,
+                0,
+                0
+              ],
+              "v": [
+                0,
+                0,
+                0.25
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "authored_colors",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "housing",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 6,
+          "max_count": 6
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.15,
+              0.22,
+              0.28,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "profiled_rim",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -2,
+                -1.5,
+                3
+              ],
+              "max": [
+                2,
+                1.5,
+                3
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "custom_profile_bevel",
+          "reference_face": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "face_bounds",
+                "min": [
+                  -2,
+                  -1.5,
+                  3
+                ],
+                "max": [
+                  2,
+                  1.5,
+                  3
+                ],
+                "mode": "contained"
+              }
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "width": {
+            "parameter": "bevel_width"
+          },
+          "profile": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              0.75
+            ],
+            [
+              0.25,
+              0.75
+            ],
+            [
+              0.25,
+              0.25
+            ],
+            [
+              0.75,
+              0.25
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "dome_opening",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -2,
+                -1.5,
+                3
+              ],
+              "max": [
+                2,
+                1.5,
+                3
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "delete_faces"
+        }
+      }
+    },
+    {
+      "name": "dome_boundary_samples",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -2,
+                -1.5,
+                3
+              ],
+              "max": [
+                2,
+                1.5,
+                3
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "split_edges",
+          "fractions": [
+            0.25,
+            0.5,
+            0.75
+          ]
+        }
+      }
+    },
+    {
+      "name": "dome",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -2,
+                -1.5,
+                3
+              ],
+              "max": [
+                2,
+                1.5,
+                3
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "guided_quad_fill",
+          "corners": [
+            [
+              {
+                "parameter": "bevel_width",
+                "offset": -2
+              },
+              {
+                "parameter": "bevel_width",
+                "offset": -1.5
+              },
+              3
+            ],
+            [
+              {
+                "parameter": "bevel_width",
+                "scale": -1,
+                "offset": 2
+              },
+              {
+                "parameter": "bevel_width",
+                "offset": -1.5
+              },
+              3
+            ],
+            [
+              {
+                "parameter": "bevel_width",
+                "scale": -1,
+                "offset": 2
+              },
+              {
+                "parameter": "bevel_width",
+                "scale": -1,
+                "offset": 1.5
+              },
+              3
+            ],
+            [
+              {
+                "parameter": "bevel_width",
+                "offset": -2
+              },
+              {
+                "parameter": "bevel_width",
+                "scale": -1,
+                "offset": 1.5
+              },
+              3
+            ]
+          ],
+          "anchor_tolerance": 0.01,
+          "bulge": [
+            0,
+            0,
+            {
+              "parameter": "dome_size"
+            }
+          ],
+          "tangents": [
+            [
+              0,
+              0,
+              0.2
+            ],
+            [
+              0,
+              0,
+              0.1
+            ],
+            [
+              0,
+              0,
+              0.05
+            ],
+            [
+              0,
+              0,
+              0.15
+            ]
+          ],
+          "material": 9
+        }
+      }
+    },
+    {
+      "name": "open_cuff",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -2,
+                -1.5,
+                -3
+              ],
+              "max": [
+                2,
+                1.5,
+                -3
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "delete_faces"
+        }
+      }
+    },
+    {
+      "name": "cuff_boundary_samples",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -2,
+                -1.5,
+                -3
+              ],
+              "max": [
+                2,
+                -1.5,
+                -3
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "split_edges",
+          "fractions": [
+            0.25,
+            0.5,
+            0.75
+          ]
+        }
+      }
+    },
+    {
+      "name": "cuff_lip",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -2,
+                -1.5,
+                -3
+              ],
+              "max": [
+                2,
+                -1.5,
+                -3
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "offset_edge_chain",
+          "distance": {
+            "parameter": "cuff_distance"
+          },
+          "miter_limit": 4,
+          "endpoints": {
+            "kind": "tangent_extension",
+            "start": 0.08,
+            "end": 0.08
+          }
+        }
+      }
+    },
+    {
+      "name": "conduit_outline",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                2,
+                0,
+                0
+              ],
+              "max": [
+                2,
+                0,
+                0
+              ],
+              "mode": "intersects"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "knife_path",
+          "points": [
+            [
+              2,
+              -0.35,
+              -0.5
+            ],
+            [
+              2,
+              0.35,
+              -0.5
+            ],
+            [
+              2,
+              0.35,
+              0.5
+            ],
+            [
+              2,
+              -0.35,
+              0.5
+            ],
+            [
+              2,
+              -0.35,
+              -0.5
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "conduit_opening",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                2,
+                -0.351,
+                -0.501
+              ],
+              "max": [
+                2,
+                0.351,
+                0.501
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "delete_faces"
+        }
+      }
+    },
+    {
+      "name": "conduit",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "conduit_outline",
+            "role": "edges.cut"
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "extrude_along_curve",
+          "params": {
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "spans": [
+              {
+                "control_points": [
+                  [
+                    2,
+                    0,
+                    0
+                  ],
+                  [
+                    2.5,
+                    0,
+                    0
+                  ],
+                  [
+                    3,
+                    0,
+                    0
+                  ],
+                  [
+                    3.5,
+                    0,
+                    0
+                  ]
+                ],
+                "segments": 4,
+                "scale": [
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ]
+                ],
+                "twist": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "control_points": [
+                  [
+                    3.5,
+                    0,
+                    0
+                  ],
+                  [
+                    4,
+                    0,
+                    0
+                  ],
+                  [
+                    4.5,
+                    0,
+                    0.25
+                  ],
+                  [
+                    5,
+                    0,
+                    0.5
+                  ]
+                ],
+                "segments": 4,
+                "scale": [
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    1,
+                    1
+                  ],
+                  [
+                    0.9,
+                    0.9
+                  ],
+                  [
+                    {
+                      "parameter": "conduit_scale"
+                    },
+                    {
+                      "parameter": "conduit_scale"
+                    }
+                  ]
+                ],
+                "twist": [
+                  0,
+                  0,
+                  0.05,
+                  0.15
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

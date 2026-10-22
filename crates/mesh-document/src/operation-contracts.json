@@ -5030,5 +5030,386 @@
       "dimension_relative_rounding_error": 2e-06
     },
     "attribute_policy": "Retain source faces/fields and endpoint policies. Each strip uses first-loop incident owner material/shading; unit generated UV0 and UV1 charts when both corresponding owners haveUV1. Optional UV1/color presence must agree across corresponding owners. Colors blend corresponding source corner values by path fraction in f64. New edges are seams; intermediate circumferential crease is maximum corresponding source crease, new longitudinal creasezero. Each generated quad records both source incident owners."
+  },
+  "custom_profile_bevel": {
+    "selection": "1..64 unique connected edges on one explicit convex planar reference_face boundary; closed trivalent endpoint neighborhoods",
+    "constraints": [
+      "Positive finite uniform width is the side depth and perpendicular reference-face setback. The explicit reference face fixes asymmetric cross-section orientation; its normal points outward.",
+      "2..17 authored [x,y] samples in [0,1]^2, from [0,1] at the side setback to [1,0] on the inset reference face. x is nondecreasing, y nonincreasing, no duplicate consecutive samples. Horizontal and vertical steps are supported; crossing or reversing profiles reject. Smallest positive normalized coordinate change is at least 1e-6.",
+      "One open or closed connected reference-face boundary chain; sharp shared profile-preserving miters at two-edge corners and planar retained-face terminations at open ends. No circular resampling, rolling-ball corner, three-way junction, variable width, concave reference face or nonorthogonal side planes.",
+      "Touched faces are simple planar polygons. Side/termination faces are perpendicular to the reference face; touched planes must globally support the source envelope. No incident creases. Width is less than one quarter of every incident edge, and affine corner fractions remain below 0.4.",
+      "Source budgets before projection/validation: 8192 vertices/faces, 16384 edges, 32768 polygon corners; reference face at most 128 corners. At most 1105 added vertices and 1024 generated quads.",
+      "Retained identities/material/shading and UV0/UV1/colors use independent affine source-corner stencils. Generated material/shading and constant arithmetic mean color come from the explicit reference face. UV0 is a fresh local metric band chart; UV1 equals it when present. Optional UV1/colors must be all-or-none across each selected edge.",
+      "Generated band boundaries are seams; split retained seam rails inherit seams. Untouched edge metadata is retained. Generated provenance names both source incident faces; retained face provenance names itself.",
+      "Original f64 targets must round to f32 within 1e-5 times the minimum of the width-scaled positive profile coordinate changes and every affected triangle altitude. Final target triangle altitudes exceed width*1e-8; stored altitudes retain at least 99.9% of ideal and preserve winding. Maximum absolute touched source coordinates, uncancelled inset/depth operands and generated ideal coordinates are bounded by 1e8 times this final smallest feature. Miter strip reversal, collapsed bands, topology/planarity and represented-triangle intersections reject before publication. No width clamping or fallback; rejected transactions publish nothing."
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "bevel_faces",
+      "termination_faces",
+      "profile_band_<i>"
+    ],
+    "example": {
+      "kind": "custom_profile_bevel",
+      "parameters": {
+        "edges": [
+          1,
+          2
+        ],
+        "reference_face": 3,
+        "width": 0.125,
+        "profile": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            0.75
+          ],
+          [
+            0.25,
+            0.75
+          ],
+          [
+            0.25,
+            0.25
+          ],
+          [
+            0.75,
+            0.25
+          ],
+          [
+            1,
+            0
+          ]
+        ]
+      }
+    },
+    "edge_roles": [],
+    "vertex_roles": [],
+    "limits": {
+      "selected_edges": {
+        "min": 1,
+        "max": 64
+      },
+      "profile_samples": {
+        "min": 2,
+        "max": 17
+      },
+      "source_vertices": 8192,
+      "source_faces": 8192,
+      "source_edges": 16384,
+      "source_polygon_corners": 32768,
+      "reference_face_corners": 128,
+      "generated_vertices": 1105,
+      "generated_faces": 1024,
+      "minimum_normalized_profile_feature": 1e-06,
+      "maximum_width_to_incident_edge_ratio_exclusive": 0.25,
+      "maximum_retained_affine_fraction_exclusive": 0.4,
+      "relative_minimum_final_triangle_altitude_exclusive": 1e-08,
+      "minimum_retained_triangle_altitude_ratio": 0.999,
+      "relative_coordinate_bound": 100000000.0,
+      "relative_placement_error": 1e-05
+    },
+    "attribute_policy": "Retained material/shading and independently affine UV0/UV1/colors stay on source charts. Generated bands use reference-face material/shading and local orthonormal metric UV0; UV1 equals UV0 when present. Generated colors equal the reference-face arithmetic corner mean. Each optional channel must be present on both incident parents or absent on both. Band boundaries are seams; split retained seam rails inherit seams; untouched edges retain metadata. Modified faces retain self-provenance; each generated band names both incident parents.",
+    "example_context": "Illustrative current-revision edge and reference-face IDs. Use named selections or count-checked program targets for replay; see docs/examples/custom-profile-bevel.jsonl."
+  },
+  "extrude_along_curve": {
+    "selection": "3..64 distinct edges forming one connected oriented closed planar boundary; exactly one incident face per selected edge",
+    "constraints": [
+      "1..16 cubic spans; 2..128 intervals/span; <=256 total intervals and <=8192 generated vertices/side faces",
+      "finite position/scale/twist controls; positive anisotropic scales; twist controls within +/-32*pi radians",
+      "initial scale [1,1], twist zero; first center equals arithmetic boundary vertex mean within shortest root edge * 1e-6",
+      "initial tangent normal to boundary plane (absolute unit dot >=1-1e-6); explicit up projection exceeds relative 1e-8",
+      "spans share endpoint position/scale/twist with tangent dot >=1-1e-6; sampled turn <90 degrees and twist step <=pi/2",
+      "source <=4096 faces, <=16384 vertices, <=32768 edges, <=16384 estimated triangles; checked before source validation",
+      "minimal parallel transport; exact reused root topology; open terminal frontier; no implicit cap/weld",
+      "f64 targets audited using smallest final edge/displacement/triangle altitude across both quad diagonals and all intervals; controls/root/targets <=feature*1e8; f32 rounding error <=feature*2e-6",
+      "full candidate topology, attributes, triangulation and spatial intersection/contact rejection; global spatial work bounds apply",
+      "each sampled tangent length >1e-8 * longest span control edge to bound tangent normalization conditioning",
+      "source-relative centroid; final root plane/initial tangent axial residual and start-center distance <=smallest final feature * 1e-6 (early root-edge tolerance is rechecked)"
+    ],
+    "face_roles": [
+      "sides",
+      "side_faces",
+      "span_<N>"
+    ],
+    "edge_roles": [
+      "root",
+      "frontier",
+      "top"
+    ],
+    "vertex_roles": [
+      "frontier",
+      "top",
+      "ring_<N>"
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 3,
+        "max": 64
+      },
+      "spans": {
+        "min": 1,
+        "max": 16
+      },
+      "intervals_per_span": {
+        "min": 2,
+        "max": 128
+      },
+      "total_intervals": 256,
+      "generated_vertices": 8192,
+      "generated_faces": 8192,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06
+    },
+    "attribute_policy": "Source positions/faces/UV0/UV1/colors/material/shading/seam/crease preserved exactly. Generated side inherits incident root owner material/shading/provenance, independent unit UV0, unit UV1 only when owner has UV1, repeated source endpoint colors only when owner has colors. All generated side edges are seams; corresponding ring edges inherit source crease. Explicit stored quad diagonals.",
+    "example": {
+      "kind": "extrude_along_curve",
+      "parameters": {
+        "edges": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "params": {
+          "up": [
+            1,
+            0,
+            0
+          ],
+          "spans": [
+            {
+              "control_points": [
+                [
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ],
+                [
+                  0,
+                  0,
+                  2
+                ],
+                [
+                  0,
+                  0,
+                  3
+                ]
+              ],
+              "segments": 4,
+              "scale": [
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ]
+              ],
+              "twist": [
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "example_context": "Illustrative IDs for the four boundary edges of a 2x2 plane centered at the origin; see docs/examples/attached-curve-extrude.jsonl for editable semantic two-span construction and continuation."
+  },
+  "offset_edge_chain": {
+    "selection": "1..256 distinct live edges forming one simple connected open boundary chain, exactly one incident face per edge",
+    "constraints": [
+      "positive finite distance; explicit miter_limit in [1,64] caps interior corner displacement / distance",
+      "mandatory endpoints policy: butt, or tangent_extension with finite nonnegative physical start/end extension along oriented terminal tangents; root endpoints never move",
+      "incident faces 3..64 corners, no holes, common plane and consistent triangle normals; outward offset direction t cross n",
+      "source resource and incident face bounds precede expensive source validation; at most 257 vertices and 256 quads",
+      "f64 targets and uncancelled source/displacement/endpoint-extension operands checked against FINAL minimum distance, root/frontier edge lengths and generated triangle altitudes; operands <=1e8 times scale, f32 error <=2e-6 times scale",
+      "original and represented endpoint outward distance and plane residual <=2e-6 times final scale; inverted/crossing/contacting strips, unstable miters and unsupported topology reject atomically"
+    ],
+    "face_roles": [
+      "sides",
+      "side_faces"
+    ],
+    "edge_roles": [
+      "root",
+      "frontier",
+      "ends"
+    ],
+    "vertex_roles": [
+      "frontier",
+      "endpoints"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "relative_planarity": 2e-06,
+      "relative_placement_error": 2e-06,
+      "relative_coordinate_bound": 100000000.0,
+      "selected_edges": {
+        "min": 1,
+        "max": 256
+      },
+      "corners_per_incident_face": {
+        "min": 3,
+        "max": 64
+      },
+      "miter_limit": {
+        "min": 1,
+        "max": 64
+      },
+      "generated_faces": 256,
+      "generated_vertices": 257,
+      "relative_physical_offset_residual": 2e-06
+    },
+    "attribute_policy": "Source vertices, connectivity, IDs and UV0/UV1/colors/material/shading/seam/crease retained. New sides inherit owner material/shading/ancestry; independent unit UV0 and owner-presence unit UV1; colors sample root edge endpoints. Generated edges are seams; frontier crease copies parallel root; source edge fields exact. Explicit quad diagonals.",
+    "example": {
+      "kind": "offset_edge_chain",
+      "parameters": {
+        "edges": [
+          6
+        ],
+        "distance": 0.25,
+        "miter_limit": 4,
+        "endpoints": {
+          "kind": "butt"
+        }
+      }
+    },
+    "example_context": "Illustrative fixture edge ID only: first create empty-document size-[2,2] plane, then select one boundary edge. Use named/count-checked targets for regeneration. Runnable example: docs/examples/offset-edge-chain.jsonl; guide docs/open-edge-offset.md."
+  },
+  "guided_quad_fill": {
+    "selection": "8..256 distinct live edges forming one simple connected closed boundary with exactly one incident face per edge; four explicit geometric corner anchors in fill winding",
+    "constraints": [
+      "four finite corners each match exactly one boundary vertex within positive finite anchor_tolerance; distinct anchors ordered opposite source face boundary winding; no inferred corner choice",
+      "opposite side segment counts equal, each side 2..64; dimensions derived from anchors; all original boundary samples and edges reused, no arbitrary remeshing",
+      "boundary planar at final feature scale; resolved anchor plane; every original f64 and represented f32 target triangle has strictly positive projected area; crossings/folds/contacts reject atomically",
+      "interior Coons interpolation plus independent center bulge vector and four additive inward side derivative vectors tangents ordered bottom/right/top/left; finite world-space vectors; boundary corrections zero, bulge derivative zero on boundary, tangent bases zero at center and derivative zero on other sides; sampled controls, not implicit adjacent-surface tangent matching",
+      "source/selection and generated work budgets precede heavy validation; at most 3969 new vertices and 4096 quads",
+      "f64 target min edge lengths and triangle altitudes bound source/control coordinates and uncancelled Coons/control operands <=1e8 times final scale; f32 placement and boundary plane residual <=2e-6 times scale",
+      "UV1 and colors each require uniform channel presence across boundary owners; mixed presence rejects; ordinary bounded warped-quad validation and whole-source/candidate topology/attribute/contact checks"
+    ],
+    "face_roles": [
+      "fill"
+    ],
+    "edge_roles": [
+      "boundary"
+    ],
+    "vertex_roles": [
+      "interior"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "relative_planarity": 2e-06,
+      "relative_placement_error": 2e-06,
+      "relative_coordinate_bound": 100000000.0,
+      "selected_edges": {
+        "min": 8,
+        "max": 256
+      },
+      "segments_per_side": {
+        "min": 2,
+        "max": 64
+      },
+      "generated_faces": 4096,
+      "generated_vertices": 3969
+    },
+    "attribute_policy": "All source positions/connectivity/IDs/UV0/UV1/colors/material/shading/seam/crease exact. New quads use explicit material, flat shading, ZeroTwo diagonal and continuous unit parametric UV0. Uniform owner UV1 presence generates matching UV1; uniform owner colors presence generates opaque white corner colors. Missing optional channels stay absent. Generated patch ancestry contains all boundary owners.",
+    "example": {
+      "kind": "guided_quad_fill",
+      "parameters": {
+        "edges": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "corners": [
+          [
+            -1,
+            -1,
+            1
+          ],
+          [
+            1,
+            -1,
+            1
+          ],
+          [
+            1,
+            1,
+            1
+          ],
+          [
+            -1,
+            1,
+            1
+          ]
+        ],
+        "anchor_tolerance": 0.01,
+        "bulge": [
+          0,
+          0,
+          0.3
+        ],
+        "tangents": [
+          [
+            0,
+            0,
+            0.2
+          ],
+          [
+            0,
+            0,
+            0.1
+          ],
+          [
+            0,
+            0,
+            0.05
+          ],
+          [
+            0,
+            0,
+            0.15
+          ]
+        ],
+        "material": 9
+      }
+    },
+    "example_context": "Illustrative IDs only; requires an existing compatible planar aperture with 2..64 segments per side. Runnable closed enclosure program uses four segments per side: docs/examples/guided-quad-fill.jsonl; guide docs/guided-quad-fill.md. Two-segment sides have insufficient interior samples to display independent center-zero tangent controls."
   }
 }

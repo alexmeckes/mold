@@ -3,20 +3,24 @@
 mod append_profile;
 pub mod articulated;
 pub mod assembly;
+pub mod attached_curve_extrude;
 mod attribute_transfer;
 pub mod boundary_extrude;
 pub mod boundary_resample;
 pub mod curved_bridge;
+pub mod custom_profile_bevel;
 pub mod dissolve;
 pub mod edge_offset;
 pub mod edge_split;
 pub mod face_conversion;
 pub mod face_subdivide;
+pub mod guided_quad_fill;
 pub mod individual_faces;
 pub mod internal_edge_offset;
 pub mod knife_path;
 pub mod loop_shaping;
 pub mod merge_vertices;
+pub mod open_edge_offset;
 pub mod region_extrude_transform;
 pub mod rip;
 pub mod rounded_vertex_bevel;
@@ -323,6 +327,30 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    CustomProfileBevel {
+        edges: Vec<EdgeId>,
+        reference_face: FaceId,
+        width: f32,
+        profile: Vec<[f32; 2]>,
+    },
+    GuidedQuadFill {
+        edges: Vec<EdgeId>,
+        corners: [[f32; 3]; 4],
+        anchor_tolerance: f32,
+        bulge: [f32; 3],
+        tangents: [[f32; 3]; 4],
+        material: u32,
+    },
+    ExtrudeAlongCurve {
+        edges: Vec<EdgeId>,
+        params: attached_curve_extrude::Params,
+    },
+    OffsetEdgeChain {
+        edges: Vec<EdgeId>,
+        distance: f32,
+        miter_limit: f32,
+        endpoints: open_edge_offset::EndpointTreatment,
+    },
     OffsetInternalEdgeLoop {
         edges: Vec<EdgeId>,
         side_faces: Vec<FaceId>,
@@ -1382,6 +1410,41 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::CustomProfileBevel {
+            edges,
+            reference_face,
+            width,
+            profile,
+        } => return custom_profile_bevel::build(source, edges, *reference_face, *width, profile),
+        Operation::GuidedQuadFill {
+            edges,
+            corners,
+            anchor_tolerance,
+            bulge,
+            tangents,
+            material,
+        } => {
+            return guided_quad_fill::build(
+                source,
+                edges,
+                &guided_quad_fill::Parameters {
+                    corners: *corners,
+                    anchor_tolerance: *anchor_tolerance,
+                    bulge: *bulge,
+                    tangents: *tangents,
+                    material: *material,
+                },
+            );
+        }
+        Operation::ExtrudeAlongCurve { edges, params } => {
+            return attached_curve_extrude::build(source, edges, params);
+        }
+        Operation::OffsetEdgeChain {
+            edges,
+            distance,
+            miter_limit,
+            endpoints,
+        } => return open_edge_offset::build(source, edges, *distance, *miter_limit, endpoints),
         Operation::OffsetInternalEdgeLoop {
             edges,
             side_faces,
@@ -1706,6 +1769,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::CustomProfileBevel { .. }
+        | Operation::GuidedQuadFill { .. }
+        | Operation::ExtrudeAlongCurve { .. }
+        | Operation::OffsetEdgeChain { .. }
         | Operation::OffsetInternalEdgeLoop { .. }
         | Operation::ResampleBoundary { .. }
         | Operation::CurvedBridge { .. }

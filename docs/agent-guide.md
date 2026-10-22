@@ -45,6 +45,19 @@ for correspondence. [Surface wireframes](surface-wireframe.md) support developab
 faceted cages with bounded junction angles, not arbitrary doubly curved meshes.
 All secondary targets resolve again during parameter regeneration.
 
+Use [attached curve extrusion](attached-curve-extrude.md) to extend an existing
+closed planar boundary through sampled cubic spans with scale/twist controls.
+Use [open-chain offsets](open-edge-offset.md) for physical parallel strips with
+explicit butt or tangent-extension ends. Both publish `edges.frontier` for continuation.
+[Custom profile bevel](custom-profile-bevel.md) takes authored monotone samples
+on a convex reference-face rim: direct operations use one `reference_face` FaceId,
+selection edits name a separate face selection, and programs use a separate
+exactly-one-face `reference_face` target. Resolve both edge and face targets on
+regeneration. [Guided quad fill](guided-quad-fill.md) takes a closed edge boundary
+and four geometric corner anchors; opposite side counts must match. Its additive
+side-tangent and center-bulge controls preserve all boundary samples and do not
+implicitly match adjacent surface derivatives.
+
 Use [boundary edge offsets](edge-offset.md) for connected parallel mitered strips;
 consume `edges.frontier` for continuation. [Wireframe](wireframe.md) replaces one
 complete connected planar surface component with a closed grille, keeping one

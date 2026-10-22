@@ -369,6 +369,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "boundary_shape_primitives_v1",
+        diagnostic: "attached curve extrusion, open offsets, custom-profile bevels and guided fills require boundary_shape_primitives_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_boundary_shapes,
+                uses_boundary_shapes,
+                uses_boundary_shapes,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1359,4 +1371,25 @@ fn uses_loop_connections<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed loop-connection data serializes"))
+}
+
+fn uses_boundary_shapes<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "extrude_along_curve"
+                            | "offset_edge_chain"
+                            | "custom_profile_bevel"
+                            | "guided_quad_fill"
+                    )
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed boundary-shape data serializes"))
 }

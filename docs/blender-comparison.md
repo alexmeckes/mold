@@ -301,3 +301,9 @@ The later `offset_internal_edge_loop`, `resample_boundary`, `curved_bridge` and
 `surface_wireframe` operations are also outside the retained native Blender
 comparison fixtures. Their model/API tests and intake workflow do not establish
 native Blender equivalence.
+
+`extrude_along_curve`, `offset_edge_chain`, `custom_profile_bevel` and
+`guided_quad_fill` have not been differentially compared with native Blender.
+Their focused geometry, attribute, transaction and execution checks are separate
+from the retained Blender fixtures and do not extend the native-match counts or
+establish parity with Blender's curve extrusion, bevel or grid-fill tools.

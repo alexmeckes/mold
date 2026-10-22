@@ -129,3 +129,13 @@ pub(crate) fn selected_edges(
         })
         .collect()
 }
+
+pub(crate) fn single_face(c: &crate::Content, name: &str) -> crate::Result<mesh_model::FaceId> {
+    let faces = side_faces(c, name)?;
+    match faces.as_slice() {
+        [face] => Ok(*face),
+        _ => Err(crate::DocumentError::Invalid(
+            "reference_face requires exactly one face".into(),
+        )),
+    }
+}

@@ -1,0 +1,5 @@
+{"command":"describe_operation","operation":"offset_edge_chain"}
+{"command":"apply","request_id":"define-offset-edge-chain","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"amount":{"value":0.25,"min":0.125,"max":0.5}},"steps":[{"name":"base","action":{"kind":"plane","size":[2,2]}},{"name":"strip","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-1,-1,0],"max":[1,-1,0],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"operation":{"kind":"offset_edge_chain","distance":{"parameter":"amount"},"miter_limit":4,"endpoints":{"kind":"tangent_extension","start":0.125,"end":0.125}}}}]}}]}
+{"command":"resolve","name":"strip.edges.frontier"}
+{"command":"apply","request_id":"regenerate-offset-edge-chain","expected_revision":1,"commands":[{"command":"set_parameters","values":{"amount":0.375}}]}
+{"command":"inspect"}
