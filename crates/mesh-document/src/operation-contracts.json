@@ -2692,5 +2692,33 @@
         }
       }
     }
+  },
+  "edited_opening_rim": {
+    "selection": "one untrimmed planar named polygonal cap mouth on a closed matching quad-band bore",
+    "constraints": [
+      "edited_opening_rims_v1; required corners:miter; legacy opening_rim and shaped_opening_rim behavior unchanged",
+      "Positive finite width; round 1..16 segments; chamfer exactly one; source <=8192 vertices/faces, cap <=16 holes and <=1024 corners, selected hole 3..64 noncollinear corners",
+      "Up to 128 complete matching planar quad wall bands with shared corner rails; parallel ring planes and strictly increasing depth; first bands perpendicular to selected cap. Opposite mouth must end at one same-named cap; an existing opposite finished mouth may be preserved",
+      "Width trims all covered straight bands and must leave strict positive straight-wall clearance before the opposite rim; repeated finishing of the selected mouth, skew, partial bands, nonplanar faces, protected creases on trimmed endpoint vertices or removed faces, and invalid candidates reject atomically",
+      "Cap ID and untrimmed wall/far-rim faces, vertices and charts retained. Covered source bands removed; modified_faces includes cap and retained shortened band; rim_faces has selected_corner_count*segments faces",
+      "Retained charts interpolate their own represented source triangles; optional channels cover all consumed source charts or none. Generated strips use independent perimeter/profile UV0/UV1 and selected cap edge colors; all generated edges seams. Swallowed subdivision seams become generated seam charts; surviving rail seams follow shortened descendants; untouched creases retained",
+      "Local f64 offsets; bounded 64x miter reach and no edge reversal; per-coordinate f32 error <=width*1e-5; full topology/intersection validation before publication"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "rim_faces"
+    ],
+    "example": {
+      "kind": "edited_opening_rim",
+      "parameters": {
+        "face": 1,
+        "hole": "port",
+        "width": 0.1,
+        "segments": 4,
+        "profile": "round",
+        "corners": "miter"
+      }
+    }
   }
 }

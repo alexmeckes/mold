@@ -72,7 +72,7 @@ pub(crate) fn build(
     segments: u32,
     profile: Profile,
 ) -> Result<OperationPlan, ModelError> {
-    build_impl(source, face, hole, width, segments, profile, false)
+    build_impl(source, face, hole, width, segments, profile, false, false)
 }
 pub(crate) fn build_shaped(
     source: &PolyMesh,
@@ -83,7 +83,198 @@ pub(crate) fn build_shaped(
     profile: Profile,
     _corners: Corners,
 ) -> Result<OperationPlan, ModelError> {
-    build_impl(source, face, hole, width, segments, profile, true)
+    build_impl(source, face, hole, width, segments, profile, true, false)
+}
+pub(crate) fn build_edited(
+    source: &PolyMesh,
+    face: FaceId,
+    hole: &str,
+    width: f32,
+    segments: u32,
+    profile: Profile,
+    _corners: Corners,
+) -> Result<OperationPlan, ModelError> {
+    build_impl(source, face, hole, width, segments, profile, true, true)
+}
+
+// Walk matching quad bands, including an untouched finished far mouth. Every
+// layer shares its exact corner IDs; no coordinate weld or chart inference.
+fn edited_bands(
+    source: &PolyMesh,
+    face: FaceId,
+    hole: &str,
+    ids: &[VertexId],
+    n: [f64; 3],
+    width: f32,
+    eps: f64,
+) -> Result<
+    (
+        Vec<FaceId>,
+        BTreeMap<VertexId, VertexId>,
+        BTreeMap<VertexId, usize>,
+        BTreeSet<FaceId>,
+        Vec<Vec<FaceId>>,
+    ),
+    ModelError,
+> {
+    let count = ids.len();
+    let mut ring = ids.to_vec();
+    let mut previous = vec![face; count];
+    let mut visited = BTreeSet::new();
+    let mut walls = vec![face; count];
+    let mut bottoms = BTreeMap::new();
+    let mut replace = BTreeMap::new();
+    let mut removed = BTreeSet::new();
+    let mut consumed = vec![vec![]; count];
+    let mut cut = false;
+    let mut straight = true;
+    let mut last_z = 0.;
+    for _ in 0..=128 {
+        let mut layer = vec![];
+        let mut next = vec![None; count];
+        let mut opposite = None;
+        for i in 0..count {
+            let j = (i + 1) % count;
+            let pair = key([ring[i], ring[j]]);
+            let adjacent = source
+                .faces
+                .iter()
+                .filter(|(id, f)| {
+                    **id != previous[i]
+                        && f.boundary_corner_pairs().is_ok_and(|ps| {
+                            ps.iter()
+                                .any(|&(a, b)| key([f.vertices[a], f.vertices[b]]) == pair)
+                        })
+                })
+                .collect::<Vec<_>>();
+            if adjacent.len() != 1 {
+                return Err(unsupported(
+                    "edited opening rim requires closed matching quad bands",
+                ));
+            }
+            let (&id, f) = adjacent[0];
+            if f.rings()?.iter().skip(1).enumerate().any(|(h, r)| {
+                f.hole_names[h] == hole && r.len() == count && r.iter().all(|v| ring.contains(v))
+            }) {
+                if opposite.is_some_and(|other| other != id) {
+                    return Err(unsupported(
+                        "edited opening rim needs one opposite named cap",
+                    ));
+                }
+                opposite = Some(id);
+                continue;
+            }
+            if f.vertices.len() != 4
+                || !f.hole_starts.is_empty()
+                || f.quad_diagonal.is_some()
+                || visited.contains(&id)
+            {
+                return Err(unsupported(
+                    "edited opening rim requires planar matching quad bands",
+                ));
+            }
+            let a = f.vertices.iter().position(|v| *v == ring[i]).unwrap();
+            let b = f.vertices.iter().position(|v| *v == ring[j]).unwrap();
+            if (a + 1) % 4 != b && (b + 1) % 4 != a {
+                return Err(unsupported(
+                    "edited opening rim band edge is not consecutive",
+                ));
+            }
+            for (k, index, other) in [(i, a, b), (j, b, a)] {
+                let q = f.vertices[if (index + 1) % 4 == other {
+                    (index + 3) % 4
+                } else {
+                    (index + 1) % 4
+                }];
+                if next[k].is_some_and(|v| v != q) {
+                    return Err(unsupported(
+                        "edited opening rim bands need shared corner rails",
+                    ));
+                }
+                next[k] = Some(q);
+            }
+            layer.push(id);
+        }
+        let expected_incidence = if visited.is_empty() || opposite.is_some() {
+            3
+        } else {
+            4
+        };
+        if ring.iter().any(|v| {
+            source
+                .faces
+                .values()
+                .filter(|f| f.vertices.contains(v))
+                .count()
+                != expected_incidence
+        }) {
+            return Err(unsupported(
+                "edited opening rim requires isolated cap and wall-band vertices",
+            ));
+        }
+        if opposite.is_some() {
+            if opposite == Some(face) || !layer.is_empty() || !cut {
+                return Err(unsupported(
+                    "edited opening rim needs straight bore clearance deeper than width",
+                ));
+            }
+            return Ok((walls, bottoms, replace, removed, consumed));
+        }
+        if visited.len() >= 128 * count {
+            return Err(unsupported("edited opening rim exceeds 128 wall bands"));
+        }
+        if layer.len() != count || layer.iter().collect::<BTreeSet<_>>().len() != count {
+            return Err(unsupported("edited opening rim incomplete band"));
+        }
+        let next = next
+            .into_iter()
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| unsupported("edited opening rim incomplete corner rails"))?;
+        let z = -dot(sub(source.vertices[&next[0]], source.vertices[&ids[0]]), n);
+        if !z.is_finite()
+            || z <= last_z + eps
+            || next.iter().enumerate().any(|(i, v)| {
+                (-dot(sub(source.vertices[v], source.vertices[&ids[i]]), n) - z).abs() > eps
+            })
+        {
+            return Err(unsupported(
+                "edited opening rim bands need parallel planes and monotonic depth",
+            ));
+        }
+        let aligned = next.iter().enumerate().all(|(i, v)| {
+            near(
+                sub(source.vertices[v], source.vertices[&ids[i]]),
+                n.map(|x| -x * z),
+                eps,
+            )
+        });
+        if !cut {
+            if !straight || !aligned {
+                return Err(unsupported(
+                    "edited opening rim selected mouth must be untrimmed with perpendicular bore clearance",
+                ));
+            }
+            for i in 0..count {
+                consumed[i].push(layer[i]);
+            }
+            if z > width as f64 + eps {
+                for i in 0..count {
+                    walls[i] = layer[i];
+                    bottoms.insert(ids[i], next[i]);
+                    replace.insert(ring[i], i);
+                }
+                cut = true;
+            } else {
+                removed.extend(layer.iter().copied());
+            }
+        }
+        straight &= aligned;
+        visited.extend(layer.iter().copied());
+        previous = layer;
+        ring = next;
+        last_z = z;
+    }
+    Err(unsupported("edited opening rim exceeds 128 wall bands"))
 }
 fn build_impl(
     source: &PolyMesh,
@@ -93,6 +284,7 @@ fn build_impl(
     segments: u32,
     profile: Profile,
     shaped: bool,
+    edited: bool,
 ) -> Result<OperationPlan, ModelError> {
     if !width.is_finite()
         || width <= 0.
@@ -290,101 +482,113 @@ fn build_impl(
         }
         (n, miters, eps)
     };
-    let mut walls = vec![];
-    let mut bottoms = BTreeMap::new();
-    let mut depth = None;
-    for i in 0..count {
-        let j = (i + 1) % count;
-        let adjacent = source
+    let (_walls, bottoms, replacements, removed, consumed) = if edited {
+        edited_bands(source, face, hole, ids, n, width, eps)?
+    } else {
+        let mut walls = vec![];
+        let mut bottoms = BTreeMap::new();
+        let mut depth = None;
+        for i in 0..count {
+            let j = (i + 1) % count;
+            let adjacent = source
+                .faces
+                .iter()
+                .filter(|(id, f)| {
+                    **id != face
+                        && f.boundary_corner_pairs().is_ok_and(|pairs| {
+                            pairs.iter().any(|&(a, b)| {
+                                key([f.vertices[a], f.vertices[b]]) == key([ids[i], ids[j]])
+                            })
+                        })
+                })
+                .collect::<Vec<_>>();
+            if adjacent.len() != 1 {
+                return Err(unsupported(
+                    "opening rim requires closed cap/bore adjacency",
+                ));
+            }
+            let (&id, f) = adjacent[0];
+            if f.vertices.len() != 4 || !f.hole_starts.is_empty() || f.quad_diagonal.is_some() {
+                return Err(unsupported(
+                    "opening rim bore walls must be full planar rectangles",
+                ));
+            }
+            let mut found = vec![];
+            for k in [i, j] {
+                let candidate = f
+                    .vertices
+                    .iter()
+                    .filter(|q| !ids.contains(q))
+                    .filter_map(|q| {
+                        let d = sub(source.vertices[q], p[k]);
+                        let z = -dot(d, n);
+                        (z > width as f64 + eps && near(d, n.map(|x| -x * z), eps))
+                            .then_some((*q, z))
+                    })
+                    .collect::<Vec<_>>();
+                if candidate.len() != 1 {
+                    return Err(unsupported(
+                        "opening rim needs perpendicular bore walls deeper than width",
+                    ));
+                }
+                let (q, z) = candidate[0];
+                if depth.is_some_and(|d: f64| (d - z).abs() > eps) {
+                    return Err(unsupported("opening rim bore depth must be uniform"));
+                }
+                depth = Some(z);
+                bottoms.insert(ids[k], q);
+                found.push(q);
+            }
+            if found[0] == found[1] {
+                return Err(unsupported("collapsed opening rim wall"));
+            }
+            walls.push(id);
+        }
+        if walls.iter().collect::<BTreeSet<_>>().len() != count
+            || bottoms.len() != count
+            || ids.iter().any(|v| {
+                source
+                    .faces
+                    .values()
+                    .filter(|f| f.vertices.contains(v))
+                    .count()
+                    != 3
+            })
+        {
+            return Err(unsupported(
+                "opening rim requires an isolated prismatic aperture neighborhood",
+            ));
+        }
+        // The far mouth must remain a genuine cap boundary, not an uncapped sheet.
+        let opposite = source
             .faces
             .iter()
             .filter(|(id, f)| {
                 **id != face
-                    && f.boundary_corner_pairs().is_ok_and(|pairs| {
-                        pairs.iter().any(|&(a, b)| {
-                            key([f.vertices[a], f.vertices[b]]) == key([ids[i], ids[j]])
+                    && (shaped || f.hole_names == [hole])
+                    && f.hole_names.iter().any(|name| name == hole)
+                    && f.rings().is_ok_and(|rs| {
+                        rs.iter().skip(1).enumerate().any(|(i, r)| {
+                            f.hole_names[i] == hole
+                                && r.len() == count
+                                && r.iter().all(|v| bottoms.values().any(|q| q == v))
                         })
                     })
             })
-            .collect::<Vec<_>>();
-        if adjacent.len() != 1 {
+            .count();
+        if opposite != 1 {
             return Err(unsupported(
-                "opening rim requires closed cap/bore adjacency",
+                "opening rim needs an opposite cap with the same named prismatic bore",
             ));
         }
-        let (&id, f) = adjacent[0];
-        if f.vertices.len() != 4 || !f.hole_starts.is_empty() || f.quad_diagonal.is_some() {
-            return Err(unsupported(
-                "opening rim bore walls must be full planar rectangles",
-            ));
-        }
-        let mut found = vec![];
-        for k in [i, j] {
-            let candidate = f
-                .vertices
-                .iter()
-                .filter(|q| !ids.contains(q))
-                .filter_map(|q| {
-                    let d = sub(source.vertices[q], p[k]);
-                    let z = -dot(d, n);
-                    (z > width as f64 + eps && near(d, n.map(|x| -x * z), eps)).then_some((*q, z))
-                })
-                .collect::<Vec<_>>();
-            if candidate.len() != 1 {
-                return Err(unsupported(
-                    "opening rim needs perpendicular bore walls deeper than width",
-                ));
-            }
-            let (q, z) = candidate[0];
-            if depth.is_some_and(|d: f64| (d - z).abs() > eps) {
-                return Err(unsupported("opening rim bore depth must be uniform"));
-            }
-            depth = Some(z);
-            bottoms.insert(ids[k], q);
-            found.push(q);
-        }
-        if found[0] == found[1] {
-            return Err(unsupported("collapsed opening rim wall"));
-        }
-        walls.push(id);
-    }
-    if walls.iter().collect::<BTreeSet<_>>().len() != count
-        || bottoms.len() != count
-        || ids.iter().any(|v| {
-            source
-                .faces
-                .values()
-                .filter(|f| f.vertices.contains(v))
-                .count()
-                != 3
-        })
-    {
-        return Err(unsupported(
-            "opening rim requires an isolated prismatic aperture neighborhood",
-        ));
-    }
-    // The far mouth must remain a genuine cap boundary, not an uncapped sheet.
-    let opposite = source
-        .faces
-        .iter()
-        .filter(|(id, f)| {
-            **id != face
-                && (shaped || f.hole_names == [hole])
-                && f.hole_names.iter().any(|name| name == hole)
-                && f.rings().is_ok_and(|rs| {
-                    rs.iter().skip(1).enumerate().any(|(i, r)| {
-                        f.hole_names[i] == hole
-                            && r.len() == count
-                            && r.iter().all(|v| bottoms.values().any(|q| q == v))
-                    })
-                })
-        })
-        .count();
-    if opposite != 1 {
-        return Err(unsupported(
-            "opening rim needs an opposite cap with the same named prismatic bore",
-        ));
-    }
+        (
+            walls.clone(),
+            bottoms,
+            ids.iter().enumerate().map(|(i, v)| (*v, i)).collect(),
+            BTreeSet::new(),
+            walls.iter().map(|id| vec![*id]).collect::<Vec<_>>(),
+        )
+    };
     // Other disconnected assets may be open, but the housing component is closed.
     let mut incidence = BTreeMap::<[VertexId; 2], Vec<FaceId>>::new();
     for (&id, f) in &source.faces {
@@ -416,7 +620,7 @@ fn build_impl(
         }
     }
     let touched = std::iter::once(face)
-        .chain(walls.iter().copied())
+        .chain(consumed.iter().flatten().copied())
         .collect::<BTreeSet<_>>();
     for present in [
         touched
@@ -428,17 +632,26 @@ fn build_impl(
             .filter(|id| source.game_attributes.colors.contains_key(id))
             .count(),
     ] {
-        if present != 0 && present != count + 1 {
+        if present != 0 && present != touched.len() {
             return Err(unsupported(
                 "opening rim optional channels must cover all touched source charts or none",
             ));
         }
     }
-    if source
-        .edges
-        .values()
-        .any(|e| e.crease > 0. && e.vertices.iter().any(|v| ids.contains(v)))
-    {
+    if source.edges.values().any(|e| {
+        e.crease > 0.
+            && e.vertices
+                .iter()
+                .any(|v| ids.contains(v) || replacements.contains_key(v))
+            || (edited
+                && e.crease > 0.
+                && removed.iter().any(|id| {
+                    source.faces[id]
+                        .vertices
+                        .iter()
+                        .any(|v| e.vertices.contains(v))
+                }))
+    }) {
         return Err(unsupported(
             "opening rim cannot trim protected crease edges",
         ));
@@ -477,12 +690,22 @@ fn build_impl(
         .keys()
         .map(|&f| (f, vec![f]))
         .collect::<BTreeMap<_, _>>();
-    for &id in &touched {
+    for &id in &removed {
+        mesh.faces.remove(&id);
+        mesh.game_attributes.uv1.remove(&id);
+        mesh.game_attributes.colors.remove(&id);
+        provenance.remove(&id);
+    }
+    for &id in touched.iter().filter(|id| !removed.contains(id)) {
         let sf = &source.faces[&id];
         let mut f = sf.clone();
         let mut ws = vec![];
         for (k, v) in f.vertices.iter_mut().enumerate() {
-            if let Some(i) = ids.iter().position(|q| q == v) {
+            if let Some(i) = if id == face {
+                ids.iter().position(|q| q == v)
+            } else {
+                replacements.get(v).copied()
+            } {
                 *v = if id == face {
                     rings[0][i]
                 } else {
@@ -561,7 +784,9 @@ fn build_impl(
                     vec![c[start + j], c[start + i], c[start + i], c[start + j]],
                 );
             }
-            provenance.insert(id, vec![face, walls[i]]);
+            let mut origins = vec![face];
+            origins.extend(consumed[i].iter().copied());
+            provenance.insert(id, origins);
             rim.push(id);
         }
         distance += length;
@@ -573,7 +798,7 @@ fn build_impl(
         let mut pair = old.vertices;
         let mut changed = false;
         for v in &mut pair {
-            if let Some(i) = ids.iter().position(|q| q == v) {
+            if let Some(i) = replacements.get(v).copied() {
                 *v = rings[segments as usize][i];
                 changed = true;
             }
@@ -598,7 +823,10 @@ fn build_impl(
             e.seam = true;
         }
     }
-    let modified = touched.into_iter().collect::<Vec<_>>();
+    let modified = touched
+        .into_iter()
+        .filter(|id| !removed.contains(id))
+        .collect::<Vec<_>>();
     let mut all = modified.clone();
     all.extend(&rim);
     detail_plan::finish(
