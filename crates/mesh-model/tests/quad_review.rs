@@ -32,7 +32,8 @@ fn narrow_bevel_at_large_world_offset_must_not_silently_change_requested_width()
             &Operation::BevelProfile {
                 edges: vec![edge],
                 width: 0.3,
-                segments: 1
+                segments: 1,
+                attribute_policy: Default::default(),
             }
         )
         .is_err(),

@@ -242,6 +242,11 @@ pub enum Edit {
     PrismaticBevel {
         width: Scalar,
         segments: u32,
+        #[serde(
+            default,
+            skip_serializing_if = "mesh_model::BevelAttributePolicy::is_legacy"
+        )]
+        attribute_policy: mesh_model::BevelAttributePolicy,
     },
     LocalBevel {
         width: Scalar,
@@ -292,6 +297,11 @@ pub enum Edit {
     BevelProfile {
         width: Scalar,
         segments: u32,
+        #[serde(
+            default,
+            skip_serializing_if = "mesh_model::BevelAttributePolicy::is_legacy"
+        )]
+        attribute_policy: mesh_model::BevelAttributePolicy,
     },
     SetQuadDiagonal {
         diagonal: Option<QuadDiagonal>,
@@ -902,9 +912,14 @@ impl Edit {
                 segments: *segments,
                 profile: *profile,
             },
-            Self::PrismaticBevel { width, segments } => SelectionOperation::PrismaticBevel {
+            Self::PrismaticBevel {
+                width,
+                segments,
+                attribute_policy,
+            } => SelectionOperation::PrismaticBevel {
                 width: width.evaluate(p)?,
                 segments: *segments,
+                attribute_policy: *attribute_policy,
             },
 
             Self::LocalBevel { width, segments } => SelectionOperation::LocalBevel {
@@ -979,9 +994,14 @@ impl Edit {
                 factor: factor.evaluate(p)?,
             },
             Self::DissolveEdges {} => SelectionOperation::DissolveEdges {},
-            Self::BevelProfile { width, segments } => SelectionOperation::BevelProfile {
+            Self::BevelProfile {
+                width,
+                segments,
+                attribute_policy,
+            } => SelectionOperation::BevelProfile {
                 width: width.evaluate(p)?,
                 segments: *segments,
+                attribute_policy: *attribute_policy,
             },
             Self::SetQuadDiagonal { diagonal } => SelectionOperation::SetQuadDiagonal {
                 diagonal: *diagonal,

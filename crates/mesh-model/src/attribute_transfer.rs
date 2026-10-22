@@ -39,9 +39,77 @@ pub(crate) fn bevel(
     recipes: &BTreeMap<VertexId, PositionRecipe>,
     provenance: &BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<(), ModelError> {
+    bevel_with_policy(
+        source,
+        out,
+        recipes,
+        provenance,
+        BevelAttributePolicy::Legacy,
+    )
+}
+
+/// New charts are an explicit opt-in; retained faces always use their own stencils.
+pub(crate) fn bevel_with_policy(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    recipes: &BTreeMap<VertexId, PositionRecipe>,
+    provenance: &BTreeMap<FaceId, Vec<FaceId>>,
+    policy: BevelAttributePolicy,
+) -> Result<(), ModelError> {
     let mut attrs = game::Attributes::default();
     for (&id, f) in &out.faces {
         let parents = provenance.get(&id).cloned().unwrap_or_else(|| vec![id]);
+        if !policy.is_legacy() && parents.len() > 1 {
+            // A generated strip owns a new UV1 chart, never an average of its
+            // unrelated source charts. Missing channels must agree on both sides.
+            let uv1 = parents
+                .iter()
+                .filter(|p| source.game_attributes.uv1.contains_key(p))
+                .count();
+            let colors = parents
+                .iter()
+                .filter(|p| source.game_attributes.colors.contains_key(p))
+                .count();
+            if (uv1 != 0 && uv1 != parents.len()) || (colors != 0 && colors != parents.len()) {
+                return Err(unsupported(
+                    "generated bevel charts require all-or-none UV1/colors on both incident side faces",
+                ));
+            }
+            if uv1 != 0 {
+                attrs.uv1.insert(id, f.corner_uvs.clone());
+            }
+            if colors != 0 {
+                let parent = *parents.iter().min().unwrap();
+                let sf = &source.faces[&parent];
+                let values = &source.game_attributes.colors[&parent];
+                let samples =
+                    f.vertices
+                        .iter()
+                        .map(|v| {
+                            // The profile builder's first term names the original edge
+                            // endpoint at this ring. Repeat that endpoint's color across
+                            // the profile; interpolation along the strip is linear RGBA.
+                            let anchor = recipes
+                                .get(v)
+                                .and_then(|r| r.terms.first())
+                                .map(|t| t.source)
+                                .ok_or_else(|| {
+                                    unsupported("missing generated bevel endpoint ancestor")
+                                })?;
+                            let i = sf.vertices.iter().position(|&v| v == anchor).ok_or_else(
+                                || {
+                                    unsupported(
+                                        "generated bevel color ancestor leaves chosen side chart",
+                                    )
+                                },
+                            )?;
+                            Ok(values[i])
+                        })
+                        .collect::<Result<Vec<_>, ModelError>>()?;
+                attrs.colors.insert(id, samples);
+            }
+            continue;
+        }
         transfer_channel(
             source,
             &source.game_attributes.uv1,
@@ -171,4 +239,59 @@ pub(crate) fn boolean_face(
         child,
         n,
     )
+}
+
+/// Preserve surviving source edge policies and explicitly separate each fresh
+/// bevel chart from retained side/cap charts. Internal strips share one chart.
+pub(crate) fn bevel_edge_policies(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    recipes: &BTreeMap<VertexId, PositionRecipe>,
+    generated: &[FaceId],
+) {
+    let support = |v: VertexId| -> BTreeSet<VertexId> {
+        recipes
+            .get(&v)
+            .map(|r| {
+                r.terms
+                    .iter()
+                    .filter(|t| t.weight != 0.)
+                    .map(|t| t.source)
+                    .collect()
+            })
+            .unwrap_or_else(|| BTreeSet::from([v]))
+    };
+    let old = source
+        .edges
+        .values()
+        .filter(|e| e.seam || e.crease != 0.)
+        .map(|e| (BTreeSet::from(e.vertices), e.seam, e.crease))
+        .collect::<Vec<_>>();
+    let generated = generated.iter().copied().collect::<BTreeSet<_>>();
+    let mut boundaries = BTreeMap::<[VertexId; 2], (bool, bool)>::new();
+    for (&id, face) in &out.faces {
+        for (i, j) in face.boundary_corner_pairs().expect("validated bevel face") {
+            let e = boundaries
+                .entry(key([face.vertices[i], face.vertices[j]]))
+                .or_default();
+            if generated.contains(&id) {
+                e.0 = true;
+            } else {
+                e.1 = true;
+            }
+        }
+    }
+    for edge in out.edges.values_mut() {
+        let a = support(edge.vertices[0]);
+        let b = support(edge.vertices[1]);
+        for (pair, seam, crease) in &old {
+            if a.is_subset(pair) && b.is_subset(pair) {
+                edge.seam |= seam;
+                edge.crease = edge.crease.max(*crease);
+            }
+        }
+        if boundaries.get(&key(edge.vertices)) == Some(&(true, true)) {
+            edge.seam = true;
+        }
+    }
 }

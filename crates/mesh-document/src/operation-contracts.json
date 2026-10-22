@@ -1389,7 +1389,10 @@
     "constraints": [
       "width > 0",
       "1..16 circular segments",
-      "no multi-edge corner joins"
+      "no multi-edge corner joins",
+      "Optional attribute_policy=generated_charts preserves varying retained UV0/UV1/colors and explicitly charts generated strips; legacy default omitted",
+      "Generated UV1 equals strip UV0 if present on both side charts; colors sample lower-ID side face edge endpoints, repeat across profile, linear RGBA along length; no cross-chart blending",
+      "generated_charts permits authored seams, preserves surviving descendants and marks fresh strip boundaries; incident creases remain unsupported; requires finishing_attributes_v1"
     ],
     "face_roles": [
       "bevel_faces",
@@ -2418,9 +2421,11 @@
     "constraints": [
       "Positive finite tangent-travel width, 1..16 circular chord segments; convex trims and reentrant fills",
       "Trivalent endpoints, matching perpendicular cross-section rays, perpendicular planar end caps (named holes supported); incident side faces simple",
-      "No selected-edge junctions, connected chains or rolling-ball blends; no protected seams/creases incident at selected endpoints",
+      "No selected-edge junctions, connected chains or rolling-ball blends; no incident creases; incident seams require attribute_policy=generated_charts",
       "Width less than half both current incident cross-section edge lengths; sequential sorted edge solve; full candidate mesh and intersection validation",
-      "Retained UV0/UV1/colors use affine source-face stencils; new strips use explicit UV0 and require shared constant optional UV1/colors on both side charts; material/shading from lower-ID side face",
+      "Retained UV0/UV1/colors use affine source-face stencils; legacy default requires shared constant optional UV1/colors on generated strips; material/shading from lower-ID side face",
+      "Optional attribute_policy=generated_charts assigns generated UV1 the explicit strip UV0 chart when UV1 is present on both side faces; all-or-none UV1/colors per channel on those sides; retained face charts independent",
+      "Generated colors sample the lower-ID side face original edge endpoint at each ring, repeat across the profile and interpolate linearly along the strip; no averaging unrelated charts; fresh strip boundaries explicit seams; requires finishing_attributes_v1",
       "Source at most 8192 vertices/faces; width-relative f32 local literal error <=1e-5; source unchanged on rejection"
     ],
     "face_roles": [

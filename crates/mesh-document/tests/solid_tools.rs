@@ -62,6 +62,7 @@ fn without_solid_capability(d: &Document) -> String {
             && c != "opening_rims_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
+            && c != "finishing_attributes_v1"
             && c != "prismatic_bevel_v1"
     });
     let hash = serde_json::to_vec(&s)

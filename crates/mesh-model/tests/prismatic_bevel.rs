@@ -52,6 +52,7 @@ fn run(m: &PolyMesh, edges: Vec<EdgeId>, width: f32, segments: u32) -> Operation
             edges,
             width,
             segments,
+            attribute_policy: Default::default(),
         },
     )
     .unwrap()
@@ -192,21 +193,25 @@ fn overlapping_or_protected_or_junction_edits_reject_atomically() {
             edges: vec![e, e],
             width: 0.1,
             segments: 4,
+            attribute_policy: Default::default(),
         },
         Operation::PrismaticBevel {
             edges: vec![e, junction],
             width: 0.1,
             segments: 4,
+            attribute_policy: Default::default(),
         },
         Operation::PrismaticBevel {
             edges: vec![e, edge_at(&m, 2., -1.)],
             width: 0.8,
             segments: 4,
+            attribute_policy: Default::default(),
         },
         Operation::PrismaticBevel {
             edges: vec![e],
             width: 0.1,
             segments: 0,
+            attribute_policy: Default::default(),
         },
     ] {
         let before = m.clone();
@@ -221,7 +226,8 @@ fn overlapping_or_protected_or_junction_edits_reject_atomically() {
             &Operation::PrismaticBevel {
                 edges: vec![e],
                 width: 0.1,
-                segments: 4
+                segments: 4,
+                attribute_policy: Default::default(),
             }
         )
         .is_err()
@@ -243,7 +249,8 @@ fn overlapping_or_protected_or_junction_edits_reject_atomically() {
             &Operation::PrismaticBevel {
                 edges: vec![e],
                 width: 0.1,
-                segments: 4
+                segments: 4,
+                attribute_policy: Default::default(),
             }
         )
         .is_err()
@@ -260,7 +267,8 @@ fn overlapping_or_protected_or_junction_edits_reject_atomically() {
             &Operation::PrismaticBevel {
                 edges: vec![e],
                 width: 0.1,
-                segments: 4
+                segments: 4,
+                attribute_policy: Default::default(),
             }
         )
         .is_err()
@@ -272,9 +280,86 @@ fn overlapping_or_protected_or_junction_edits_reject_atomically() {
             &Operation::BevelProfile {
                 edges: vec![e],
                 width: 0.1,
-                segments: 4
+                segments: 4,
+                attribute_policy: Default::default(),
             }
         )
         .is_err()
     );
+}
+
+#[test]
+fn generated_charts_finish_four_reentrant_bore_edges_after_varying_attribute_authoring() {
+    let mut m = housing();
+    for (&id, face) in &mut m.faces {
+        face.corner_uvs = face
+            .vertices
+            .iter()
+            .map(|v| {
+                let p = m.vertices[v];
+                [id.0 as f32 + p[0], p[1] + 2. * p[2]]
+            })
+            .collect();
+        m.game_attributes.uv1.insert(
+            id,
+            face.corner_uvs
+                .iter()
+                .map(|p| [p[0] * 2., p[1] * 3.])
+                .collect(),
+        );
+        m.game_attributes.colors.insert(
+            id,
+            face.vertices
+                .iter()
+                .map(|v| {
+                    let p = m.vertices[v];
+                    [
+                        0.3 + p[0] * 0.01,
+                        0.4 + p[1] * 0.02,
+                        0.5 + p[2] * 0.03,
+                        0.8 + p[2] * 0.01,
+                    ]
+                })
+                .collect(),
+        );
+    }
+    let edges = vec![
+        edge_at(&m, 2., 1.),
+        edge_at(&m, -2., 1.),
+        edge_at(&m, -2., -1.),
+        edge_at(&m, 2., -1.),
+    ];
+    let p = plan(
+        &m,
+        &Operation::PrismaticBevel {
+            edges,
+            width: 0.2,
+            segments: 4,
+            attribute_policy: BevelAttributePolicy::GeneratedCharts,
+        },
+    )
+    .unwrap();
+    let out = evaluate_reference(&p).unwrap();
+    closed(&out);
+    assert_eq!(p.output_roles["bevel_faces"].len(), 16);
+    for (&id, face) in &out.faces {
+        if let Some(source) = m.faces.get(&id) {
+            for (i, v) in face.vertices.iter().enumerate() {
+                if let Some(j) = source.vertices.iter().position(|x| x == v) {
+                    assert_eq!(face.corner_uvs[i], source.corner_uvs[j]);
+                    assert_eq!(
+                        out.game_attributes.uv1[&id][i],
+                        m.game_attributes.uv1[&id][j]
+                    );
+                    assert_eq!(
+                        out.game_attributes.colors[&id][i],
+                        m.game_attributes.colors[&id][j]
+                    );
+                }
+            }
+        } else {
+            assert_eq!(out.game_attributes.uv1[&id], face.corner_uvs);
+        }
+    }
+    assert!(out.faces.values().any(|f| f.hole_names == vec!["opening"]));
 }

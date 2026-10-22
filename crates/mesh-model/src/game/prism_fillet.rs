@@ -101,6 +101,7 @@ pub(super) fn apply(
                 edges: vec![*edge],
                 width,
                 segments,
+                attribute_policy: Default::default(),
             },
         )?;
         let mut output = evaluate_reference(&plan)?;

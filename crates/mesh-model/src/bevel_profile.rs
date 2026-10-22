@@ -50,9 +50,18 @@ pub(crate) fn apply_edges(
     segments: u32,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+    attribute_policy: BevelAttributePolicy,
 ) -> Result<ProfileOutput, ModelError> {
     apply_impl(
-        source, out, ids, width, segments, recipes, provenance, false,
+        source,
+        out,
+        ids,
+        width,
+        segments,
+        recipes,
+        provenance,
+        false,
+        attribute_policy,
     )
 }
 
@@ -66,8 +75,19 @@ pub(crate) fn apply_bounded(
     segments: u32,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+    attribute_policy: BevelAttributePolicy,
 ) -> Result<ProfileOutput, ModelError> {
-    apply_impl(source, out, ids, width, segments, recipes, provenance, true)
+    apply_impl(
+        source,
+        out,
+        ids,
+        width,
+        segments,
+        recipes,
+        provenance,
+        true,
+        attribute_policy,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -80,6 +100,7 @@ fn apply_impl(
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
     bounded: bool,
+    attribute_policy: BevelAttributePolicy,
 ) -> Result<ProfileOutput, ModelError> {
     if ids.len() != 1 {
         return Err(unsupported(
@@ -154,7 +175,10 @@ fn apply_impl(
                 ));
             }
         }
-        if edges.iter().any(|e| e.seam || e.crease != 0.) {
+        if edges
+            .iter()
+            .any(|e| e.crease != 0. || (e.seam && attribute_policy.is_legacy()))
+        {
             return Err(unsupported(
                 "profile bevel neighborhood has protected seam or crease",
             ));

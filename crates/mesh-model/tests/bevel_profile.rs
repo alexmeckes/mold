@@ -51,6 +51,7 @@ fn arbitrary_dihedral_circular_profile_has_independent_polygonal_cut_volume() {
                     edges: vec![edge],
                     width,
                     segments,
+                    attribute_policy: Default::default(),
                 },
             )
             .unwrap();
@@ -103,7 +104,8 @@ fn rejects_unsupported_joins_tapers_protected_edges_and_parameter_ranges() {
                 &Operation::BevelProfile {
                     edges,
                     width,
-                    segments
+                    segments,
+                    attribute_policy: Default::default(),
                 }
             )
             .is_err()
@@ -118,7 +120,8 @@ fn rejects_unsupported_joins_tapers_protected_edges_and_parameter_ranges() {
             &Operation::BevelProfile {
                 edges: vec![edge],
                 width: 0.4,
-                segments: 4
+                segments: 4,
+                attribute_policy: Default::default(),
             }
         )
         .is_err()
@@ -135,7 +138,8 @@ fn rejects_unsupported_joins_tapers_protected_edges_and_parameter_ranges() {
             &Operation::BevelProfile {
                 edges: vec![edge],
                 width: 0.4,
-                segments: 4
+                segments: 4,
+                attribute_policy: Default::default(),
             }
         )
         .is_err()
@@ -171,7 +175,8 @@ fn old_connected_bevel_keeps_its_existing_scope() {
             &Operation::BevelProfile {
                 edges: vec![edge],
                 width: 0.2,
-                segments: 4
+                segments: 4,
+                attribute_policy: Default::default(),
             }
         )
         .is_ok()
@@ -196,6 +201,7 @@ fn shading_and_material_policies_are_preserved_without_invented_creases() {
             edges: vec![edge],
             width: 0.3,
             segments: 4,
+            attribute_policy: Default::default(),
         },
     )
     .unwrap();

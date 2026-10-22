@@ -62,6 +62,7 @@ fn gpu_materializes_nonconvex_bore_profiles_with_named_holes_and_channels() {
             edges,
             width: 0.045,
             segments: 4,
+            attribute_policy: Default::default(),
         },
     )
     .unwrap();
