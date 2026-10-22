@@ -15,6 +15,10 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Pocket and lip finishing](pocket-finishing.md): complete mitered mouth, floor and support-lip edge profiles.
+- [Integrated raised profiles](raised-profiles.md): strictly contained planar pads, ribs and tabs.
+- [Planar path features](path-features.md): open-polyline grooves and ribs with explicit miter joins and butt caps.
+
 - [Attributed planar regions](attributed-planar-regions.md): explicit transfer for inset and extrusion on finished meshes.
 - [Profile pockets](profile-pockets.md): face-local blind recesses and paired-face through-openings.
 - [Integrated panel seats](integrated-panel-seats.md): cut-in support lips, matching covers and optional gaskets.

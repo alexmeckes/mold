@@ -53,6 +53,7 @@ fn native_capability_order_is_stable() {
             "connected_bevel_v1",
             "rounded_bevel_v1",
             "integrated_pockets_v1",
+            "feature_finishing_v1",
         ]
     );
 }
@@ -1641,5 +1642,91 @@ fn integrated_pockets_capability_guards_each_operation_in_isolated_ledgers() {
         assert!(uses_integrated_pockets(
             &json!({"nested":[{"kind":kind,"attribute_policy":"generated_charts"}]})
         ));
+    }
+}
+
+#[test]
+fn feature_finishing_capability_guards_each_operation_in_isolated_ledgers() {
+    use serde_json::json;
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before("feature_finishing_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&"feature_finishing_v1".into())
+    );
+    let edits = [
+        json!({"kind":"raised_profile","params":{"anchor":[0,0,1],"tangent":[1,0,0],"profile":{"kind":"rectangle","center":[0,0],"size":[3,2]},"height":0.5,"name":"pad"}}),
+        json!({"kind":"path_feature","params":{"anchor":[0,0,1],"tangent":[1,0,0],"path":[[-2,0],[0,0],[0,1]],"width":0.2,"feature":{"kind":"groove","depth":0.1},"name":"line"}}),
+        json!({"kind":"path_feature","params":{"anchor":[0,0,1],"tangent":[1,0,0],"path":[[-2,0],[0,0],[0,1]],"width":0.2,"feature":{"kind":"rib","height":0.1},"name":"rib"}}),
+        json!({"kind":"pocket_finish","params":{"boundary":{"kind":"hole","name":"service"},"width":0.1,"segments":3,"profile":"round"}}),
+    ];
+    for edit in edits {
+        let kind = edit["kind"].as_str().unwrap().to_owned();
+        let target = json!({"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1});
+        let mut steps = vec![json!({"name":"body","action":{"kind":"box","size":[8,6,2]}})];
+        let mut feature_target = target.clone();
+        if kind == "pocket_finish" {
+            steps.push(json!({"name":"pocket","action":{"kind":"edit","target":target,"operation":{"kind":"profile_pocket","params":{"anchor":[0,0,1],"tangent":[1,0,0],"profile":{"kind":"rectangle","center":[0,0],"size":[3,2]},"termination":{"kind":"blind","depth":0.5},"name":"service"}}}}));
+            feature_target = json!({"source":{"kind":"output","step":"pocket","role":"rim"},"entity_kind":"face","min_count":1,"max_count":1});
+        }
+        steps.push(json!({"name":"feature","action":{"kind":"edit","target":feature_target,"operation":edit}}));
+        let p = serde_json::from_value(json!({"version":1,"parameters":{},"steps":steps})).unwrap();
+        let mut document = Document::new(PolyMesh::default()).unwrap();
+        document
+            .apply_commands(
+                "feature",
+                vec![Command::DefineProgram { program: p }],
+                &mut Reference,
+            )
+            .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                document.undo().unwrap();
+            }
+            if stage == 2 {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&document.state).unwrap()).unwrap();
+            match stage {
+                0 => {
+                    assert!(uses_feature_finishing(&state.content), "{kind}");
+                    state.history.clear();
+                    state.requests.clear();
+                }
+                1 => {
+                    assert!(!uses_feature_finishing(&state.content), "{kind}");
+                    assert!(state.history.iter().any(uses_feature_finishing), "{kind}");
+                    state.requests.clear();
+                }
+                2 => {
+                    assert!(!uses_feature_finishing(&state.content), "{kind}");
+                    assert!(!state.history.iter().any(uses_feature_finishing), "{kind}");
+                    assert!(
+                        state.requests.values().any(uses_feature_finishing),
+                        "{kind}"
+                    );
+                }
+                _ => unreachable!(),
+            }
+            state.capabilities = capabilities_before("feature_finishing_v1");
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap();
+            assert!(
+                error.to_string().contains("feature_finishing_v1"),
+                "{kind}, stage {stage}: {error}"
+            );
+        }
     }
 }

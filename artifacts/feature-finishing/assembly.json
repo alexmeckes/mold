@@ -1,0 +1,129 @@
+{
+  "parts": [
+    {
+      "name": "body",
+      "selection": "body_finish.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cover",
+      "selection": "hatch.cover",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "gasket",
+      "selection": "hatch.gasket",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "body",
+      "part": "body",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cover",
+      "part": "cover",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            -2
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "gasket",
+      "part": "gasket",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            -4
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

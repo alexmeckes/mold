@@ -1,0 +1,33 @@
+{
+  "diagnostic": {
+    "candidate_count": 0,
+    "candidates": [],
+    "cause": {
+      "code": "unsupported_operation",
+      "condition": "pocket finish needs straight perpendicular wall clearance strictly greater than width",
+      "operation": {
+        "kind": "pocket_finish",
+        "parameters": {
+          "face": 1958,
+          "params": {
+            "boundary": {
+              "kind": "outer"
+            },
+            "profile": "round",
+            "segments": 3,
+            "width": 0.07999999821186066
+          }
+        }
+      },
+      "operation_index": 0
+    },
+    "code": "program_failed",
+    "condition": "step_execution_failed",
+    "entity_scope": "unpublished_candidate",
+    "remedy": "revise parameters or the named step; the published document is unchanged",
+    "step": "status_floor"
+  },
+  "error": "construction program Some(\"status_floor\"): step_execution_failed",
+  "ok": false,
+  "revision": 2
+}

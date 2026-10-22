@@ -6,6 +6,86 @@ use crate::{
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RaisedProfile {
+    pub anchor: [Scalar; 3],
+    pub tangent: [Scalar; 3],
+    pub profile: crate::program::ProfileShape,
+    pub height: Scalar,
+    pub name: String,
+}
+impl RaisedProfile {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::raised_profile::Params> {
+        Ok(mesh_model::raised_profile::Params {
+            anchor: values(&self.anchor, p)?,
+            tangent: values(&self.tangent, p)?,
+            profile: self.profile.compile(p)?,
+            height: self.height.evaluate(p)?,
+            name: self.name.clone(),
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PocketFinish {
+    pub boundary: mesh_model::pocket_finish::Boundary,
+    pub width: Scalar,
+    pub segments: u32,
+    pub profile: mesh_model::opening_rim::Profile,
+}
+impl PocketFinish {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::pocket_finish::Params> {
+        Ok(mesh_model::pocket_finish::Params {
+            boundary: self.boundary.clone(),
+            width: self.width.evaluate(p)?,
+            segments: self.segments,
+            profile: self.profile,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PathFeatureKind {
+    Groove { depth: Scalar },
+    Rib { height: Scalar },
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PathFeature {
+    pub anchor: [Scalar; 3],
+    pub tangent: [Scalar; 3],
+    pub path: Vec<[Scalar; 2]>,
+    pub width: Scalar,
+    pub feature: PathFeatureKind,
+    pub name: String,
+}
+impl PathFeature {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::path_feature::Params> {
+        Ok(mesh_model::path_feature::Params {
+            anchor: values(&self.anchor, p)?,
+            tangent: values(&self.tangent, p)?,
+            path: self
+                .path
+                .iter()
+                .map(|v| values(v, p))
+                .collect::<Result<_>>()?,
+            width: self.width.evaluate(p)?,
+            feature: match &self.feature {
+                PathFeatureKind::Groove { depth } => mesh_model::path_feature::Feature::Groove {
+                    depth: depth.evaluate(p)?,
+                },
+                PathFeatureKind::Rib { height } => mesh_model::path_feature::Feature::Rib {
+                    height: height.evaluate(p)?,
+                },
+            },
+            name: self.name.clone(),
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Termination {
     Blind { depth: Scalar },

@@ -1,0 +1,10 @@
+{
+  "status": "pass",
+  "part_buffers_identical": true,
+  "meshes_and_materials_identical": true,
+  "only_cover_and_gasket_translated": true,
+  "binary_sha256": "b8f2f4db6dcc01bfc1e78b3a2d246d0c747ec548375e845d58273e9e1d1e46a2",
+  "driver_sha256": "1350a722535867411cf1dff158a5318ade576448f80fef92d4c88131c18005df",
+  "buffer_sha256": "1eaedd4c43338b45876aa9a4eb4b41f887ecfad16945936d606c8df839931204",
+  "purpose": "Inspection only: explicit instance translation lifts cover and gasket above the integrated lip."
+}

@@ -9,6 +9,18 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [feature finishing and reinforcement milestone](../artifacts/feature-finishing/verification.md)
+passed **664 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus formatting, strict Clippy and reference/actual-GPU smoke. Pocket/lip finishing,
+integrated raised profiles and planar path grooves/ribs compose on an attributed
+housing with three parts and 476 triangles. Default/resized GPU/reference meshes
+match exactly; independent volume, fit, field and GLB audits pass, as do schema
+examples, native continuation, Khronos validation and actual Godot 4.7 import.
+A shared hole-bridge correction handles multiple holes meeting at duplicated bridge
+endpoints, covered by permutation/winding/area/overlap regressions. Operations remain
+bounded to documented planar topology, miter corners and explicit generated charts.
+Optimization stays paused.
+
 The [integrated pockets and panel-seat milestone](../artifacts/integrated-pockets-panels/verification.md)
 passed **632 workspace tests, zero failures and one existing ignored manual diagnostic**,
 plus strict Clippy, formatting, reference/GPU smoke and schema checks. A finished

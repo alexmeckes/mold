@@ -1,0 +1,8 @@
+{"command":"capabilities"}
+{"command":"describe_operation","operation":"pocket_finish"}
+{"command":"apply","request_id":"body","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[8,6,4]}},"output_prefix":"body"}]}
+{"command":"select_normal","request_id":"top","expected_revision":1,"name":"entry","normal":[0,0,1],"min_dot":0.999}
+{"command":"apply","request_id":"pocket","expected_revision":2,"commands":[{"command":"apply_to_selection","name":"$entry","operation":{"kind":"profile_pocket","params":{"anchor":[0,0,2],"tangent":[1,0,0],"profile":{"kind":"rectangle","center":[0,0],"size":[2,2]},"termination":{"kind":"blind","depth":1},"name":"service"}},"output_prefix":"service"}]}
+{"command":"apply","request_id":"mouth","expected_revision":3,"commands":[{"command":"apply_to_selection","name":"$service.rim","operation":{"kind":"pocket_finish","params":{"boundary":{"kind":"hole","name":"service"},"width":0.125,"segments":4,"profile":"round"}},"output_prefix":"mouth"}]}
+{"command":"apply","request_id":"floor","expected_revision":4,"commands":[{"command":"apply_to_selection","name":"$service.floor","operation":{"kind":"pocket_finish","params":{"boundary":{"kind":"outer"},"width":0.125,"segments":1,"profile":"chamfer"}},"output_prefix":"floor"}]}
+{"command":"inspect"}

@@ -232,6 +232,15 @@ pub enum SelectionOperation {
         step_degrees: f32,
         count: u32,
     },
+    RaisedProfile {
+        params: mesh_model::raised_profile::Params,
+    },
+    PocketFinish {
+        params: mesh_model::pocket_finish::Params,
+    },
+    PathFeature {
+        params: mesh_model::path_feature::Params,
+    },
     ProfilePocket {
         params: mesh_model::profile_pocket::Params,
     },
@@ -1515,6 +1524,42 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             width: *width,
             segments: *segments,
         },
+        SelectionOperation::RaisedProfile { params } => {
+            let fs = faces()?;
+            if fs.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "RaisedProfile requires exactly one face".into(),
+                ));
+            }
+            Operation::RaisedProfile {
+                face: fs[0],
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::PocketFinish { params } => {
+            let fs = faces()?;
+            if fs.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "PocketFinish requires exactly one face".into(),
+                ));
+            }
+            Operation::PocketFinish {
+                face: fs[0],
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::PathFeature { params } => {
+            let fs = faces()?;
+            if fs.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "PathFeature requires exactly one face".into(),
+                ));
+            }
+            Operation::PathFeature {
+                face: fs[0],
+                params: params.clone(),
+            }
+        }
         SelectionOperation::ProfilePocket { params } => {
             let fs = faces()?;
             if fs.len() != 1 {

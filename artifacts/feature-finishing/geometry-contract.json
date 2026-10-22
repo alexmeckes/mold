@@ -1,0 +1,50 @@
+{
+  "profile_points": [
+    [
+      -1,
+      -1.5
+    ],
+    [
+      -0.85,
+      -1.7
+    ],
+    [
+      0.85,
+      -1.7
+    ],
+    [
+      1,
+      -1.5
+    ],
+    [
+      1,
+      1.5
+    ],
+    [
+      0.85,
+      1.7
+    ],
+    [
+      -0.85,
+      1.7
+    ],
+    [
+      -1,
+      1.5
+    ]
+  ],
+  "changed_parameters": {
+    "half_width": 2.5,
+    "clearance": 0.075,
+    "finish_width": 0.025,
+    "pad_height": 0.3,
+    "groove_width": 0.18
+  },
+  "wall_thickness": 0.5,
+  "recess_depth": 0.25,
+  "lip_width": 0.3,
+  "cover_thickness": 0.15,
+  "gasket_width": 0.12,
+  "gasket_thickness": 0.05,
+  "part_spacing": 2
+}

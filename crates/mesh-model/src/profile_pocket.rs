@@ -205,7 +205,7 @@ pub(crate) fn sample_weights(
         .collect()
 }
 
-fn append_hole(
+pub(crate) fn append_hole(
     source: &PolyMesh,
     mesh: &mut PolyMesh,
     face: FaceId,

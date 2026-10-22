@@ -273,6 +273,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "feature_finishing_v1",
+        diagnostic: "pocket finishing, raised profiles and path features require feature_finishing_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_feature_finishing,
+                uses_feature_finishing,
+                uses_feature_finishing,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1096,4 +1108,20 @@ fn uses_integrated_pockets<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed pocket data serializes"))
+}
+
+fn uses_feature_finishing<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some("pocket_finish" | "raised_profile" | "path_feature")
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(array) => array.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed feature finishing data serializes"))
 }

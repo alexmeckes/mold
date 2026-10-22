@@ -44,9 +44,12 @@ pub mod mechanical;
 pub mod multi_sweep;
 pub mod opening_rim;
 pub mod panel_seat;
+pub mod path_feature;
+pub mod pocket_finish;
 mod prismatic_bevel;
 pub mod profile_pocket;
 mod profile_tools;
+pub mod raised_profile;
 mod rounded_bevel;
 pub use profile_tools::offset_profile_loops;
 pub mod region;
@@ -453,6 +456,18 @@ pub enum Operation {
         segments: u32,
         #[serde(default, skip_serializing_if = "BevelAttributePolicy::is_legacy")]
         attribute_policy: BevelAttributePolicy,
+    },
+    RaisedProfile {
+        face: FaceId,
+        params: raised_profile::Params,
+    },
+    PocketFinish {
+        face: FaceId,
+        params: pocket_finish::Params,
+    },
+    PathFeature {
+        face: FaceId,
+        params: path_feature::Params,
     },
     ProfilePocket {
         face: FaceId,
@@ -1227,6 +1242,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::ShellFinish { .. }
                 | Operation::FittedPanel { .. }
                 | Operation::PanelSeat { .. }
+                | Operation::RaisedProfile { .. }
+                | Operation::PocketFinish { .. }
+                | Operation::PathFeature { .. }
                 | Operation::ProfilePocket { .. }
                 | Operation::IntegratedPanelSeat { .. }
                 | Operation::CurveRepeat { .. }
@@ -1705,6 +1723,15 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 *attribute_policy,
                 true,
             );
+        }
+        Operation::RaisedProfile { face, params } => {
+            return raised_profile::build(source, *face, params);
+        }
+        Operation::PocketFinish { face, params } => {
+            return pocket_finish::build(source, *face, params);
+        }
+        Operation::PathFeature { face, params } => {
+            return path_feature::build(source, *face, params);
         }
         Operation::ProfilePocket { face, params } => {
             return profile_pocket::build(source, *face, params);

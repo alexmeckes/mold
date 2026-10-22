@@ -1,13 +1,12 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [profile pockets](profile-pockets.md),
-[integrated panel seats](integrated-panel-seats.md), and
-[attributed planar regions](attributed-planar-regions.md). These edit an existing
-finished body with bounded recesses, paired-face openings and a supported removable
-cover/gasket. Acceptance uses a hollow sci-fi enclosure with parameterized hatch
-size and clearance. [Rounded connected bevels](rounded-connected-bevels.md) remain
-the preceding finishing milestone. Optimization is paused; historical performance
-targets below are unchanged.
+Current modeling milestone: [pocket/lip finishing](pocket-finishing.md),
+[integrated raised profiles](raised-profiles.md), and
+[planar path grooves/ribs](path-features.md). These compose with
+[profile pockets](profile-pockets.md) and [integrated panel seats](integrated-panel-seats.md)
+on an attributed equipment housing. The acceptance workflow varies hatch size,
+clearance, finishing width, pad height and groove width. Optimization remains paused;
+historical performance targets below are unchanged.
 
 Status reviewed October 22, 2026. This is a roadmap with partial implementations,
 not a claim that every milestone below has passed. The [README](../README.md) is the

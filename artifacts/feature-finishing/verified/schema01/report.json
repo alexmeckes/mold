@@ -1,0 +1,31 @@
+{
+  "status": "pass",
+  "binary_sha256": "b8f2f4db6dcc01bfc1e78b3a2d246d0c747ec548375e845d58273e9e1d1e46a2",
+  "driver_sha256": "b53d851b99062fc195541387c40c973cd1f0ef13ad64bae7df5d54b761e2dec0",
+  "schema_count": 19,
+  "operation_contract_count": 70,
+  "focused_schema_count": 130,
+  "request_count": 90,
+  "documented_examples": 14,
+  "local_link_count": 158,
+  "inputs": {
+    "artifacts/feature-finishing/enclosure-program.json": "fb4c5b5660b7476b3bd418dbc8637b11cbe26de9513c8b60e9469cc9771fb694",
+    "artifacts/feature-finishing/assembly.json": "542efbd9e509f33dfe0ab1400de29323f0c0b039778cdcd8187f2b8167f86f38",
+    "artifacts/feature-finishing/export-options.json": "50fc6f275fed9a896ce622725c1884151d2dc883109df3515efb99c9b4c0cdff",
+    "artifacts/feature-finishing/verified/attempt04/sessions/continued/protocol.json": "051590c76c9eeb8feab5dfc634f8a4b41f68c9c1e5bae4e119c8db05b665691b",
+    "artifacts/feature-finishing/verified/attempt04/sessions/gpu/protocol.json": "c5ff9614fa1906b24dbb2c4dda87c79f8b5f1fbe70c9b08926d68f17d88e4555",
+    "artifacts/feature-finishing/verified/attempt04/sessions/reference/protocol.json": "46048ff7d6fa0274674c033425d7188e9598e28e778bdf1d5bdd13501240553c"
+  },
+  "documents": {
+    "README.md": "c202c153fe0cc217378b8764b374f597b81a13e3ea5d3fbea8501706e1cb9f09",
+    "AGENTS.md": "eb7b5c63ff976bb5d32a1ccf4d9b6d4120dec74164a02ea908e9b53766ff2347",
+    "docs/README.md": "5d6cadca256cd62e3ae8ddddf0611b00fa8c97e232e324e7af7cd666124f6e6e",
+    "docs/implementation-plan.md": "512a50d937a6b87631a15797bcabbd3f9823afe33ca1704d389f10fc09027a96",
+    "docs/pocket-finishing.md": "f3cabac07ea6eb54ebb5a209103fdd2d2f30eec42306feba74695494ab2388b9",
+    "docs/raised-profiles.md": "a2396dd58d89f3ac967cdf1150ca84bd5092956e62c3794825c89d8a7f329e1c",
+    "docs/path-features.md": "bb8233a20aaaad782e1da7f9a3de4db5907fbbd01f0e7fc55421ac78509234c9",
+    "docs/verification-history.md": "21300785b4bb16a62bf0c32dd9b0fbf81be7cba095a54f199de27bbbc6f970ad",
+    "artifacts/feature-finishing/README.md": "bf0edc6ce5602c2d6d6201e7f16d1e7d4ce323f10ab59d3e4f28006a149ea3f7",
+    "artifacts/feature-finishing/verification.md": "adbd252f0d6df1ef9addce632d90493da9945be2b149e34239b5548eed8c650d"
+  }
+}

@@ -236,6 +236,15 @@ pub enum Edit {
         step_degrees: Scalar,
         count: u32,
     },
+    RaisedProfile {
+        params: Box<crate::program_pockets::RaisedProfile>,
+    },
+    PocketFinish {
+        params: Box<crate::program_pockets::PocketFinish>,
+    },
+    PathFeature {
+        params: Box<crate::program_pockets::PathFeature>,
+    },
     ProfilePocket {
         params: Box<crate::program_pockets::ProfilePocket>,
     },
@@ -1027,6 +1036,15 @@ impl Edit {
             Self::LocalBevel { width, segments } => SelectionOperation::LocalBevel {
                 width: width.evaluate(p)?,
                 segments: *segments,
+            },
+            Self::RaisedProfile { params } => SelectionOperation::RaisedProfile {
+                params: params.compile(p)?,
+            },
+            Self::PocketFinish { params } => SelectionOperation::PocketFinish {
+                params: params.compile(p)?,
+            },
+            Self::PathFeature { params } => SelectionOperation::PathFeature {
+                params: params.compile(p)?,
             },
             Self::ProfilePocket { params } => SelectionOperation::ProfilePocket {
                 params: params.compile(p)?,

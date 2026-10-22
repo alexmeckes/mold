@@ -417,6 +417,22 @@ fn visible(
             .skip(1)
             .all(|r| !midpoint_in(exact_points, r, &midpoint))
 }
+// A bridge endpoint may occur several times in the joined weakly-simple ring.
+// Geometric visibility alone cannot distinguish those occurrences: a new bridge
+// must enter the interior sector of this particular traversal occurrence.
+fn in_sector(p: &[[f32; 2]], polygon: &[usize], k: usize, target: usize) -> bool {
+    let a = p[polygon[(k + polygon.len() - 1) % polygon.len()]];
+    let b = p[polygon[k]];
+    let c = p[polygon[(k + 1) % polygon.len()]];
+    let q = p[target];
+    let after_incoming = orient(a, b, q) > 0;
+    let before_outgoing = orient(b, c, q) > 0;
+    if orient(a, b, c) > 0 {
+        after_incoming && before_outgoing
+    } else {
+        after_incoming || before_outgoing
+    }
+}
 pub(crate) fn triangulate_boundaries(
     p: &[[f32; 2]],
     ranges: &[Range<usize>],
@@ -455,7 +471,10 @@ pub(crate) fn triangulate_boundaries(
     for (hole, left) in holes {
         let h = hole[left];
         let candidate = (0..polygon.len())
-            .filter(|&k| visible(p, ranges, &exact_points, &polygon, h, polygon[k]))
+            .filter(|&k| {
+                in_sector(p, &polygon, k, h)
+                    && visible(p, ranges, &exact_points, &polygon, h, polygon[k])
+            })
             .min_by(|&i, &j| {
                 let dist = |k: usize| {
                     let a = p[polygon[k]];

@@ -2913,5 +2913,142 @@
       }
     },
     "example_context": "Illustrative entrance/exit IDs only. Programs use count-checked semantic exit Target; discover schemas before composing requests."
+  },
+  "raised_profile": {
+    "selection": "one ordinary planar face of a closed oriented solid",
+    "constraints": [
+      "strictly contained simple sampled footprint",
+      "positive finite height; full surface and shell validation",
+      "profile, source, precision and field budgets documented in raised-profiles.md",
+      "feature_finishing_v1 native capability"
+    ],
+    "face_roles": [
+      "rim",
+      "cap",
+      "walls",
+      "faces"
+    ],
+    "example": {
+      "kind": "raised_profile",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "anchor": [
+            0,
+            0,
+            1
+          ],
+          "tangent": [
+            1,
+            0,
+            0
+          ],
+          "profile": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              1,
+              1
+            ]
+          },
+          "height": 0.2,
+          "name": "pad"
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; requires compatible current mesh and a count-checked face selection.",
+    "attribute_policy": "Retained face samples and unrelated topology survive; new cap samples evaluate the source affine UV0/UV1/color field. Wall charts are generated explicitly, with source endpoint colors and marked chart boundaries."
+  },
+  "path_feature": {
+    "selection": "one ordinary planar face of a closed oriented solid",
+    "constraints": [
+      "open planar polyline, 2..32 points; miter joins and butt ends",
+      "positive width and explicit groove depth or rib height",
+      "miter reach <= 4 times half-width; offset collapse, crossing and touching reject",
+      "inherits profile pocket or raised profile budgets and attribute requirements",
+      "feature_finishing_v1 native capability"
+    ],
+    "face_roles": [
+      "rim",
+      "walls",
+      "floor",
+      "cap",
+      "faces"
+    ],
+    "example": {
+      "kind": "path_feature",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "anchor": [
+            0,
+            0,
+            1
+          ],
+          "tangent": [
+            1,
+            0,
+            0
+          ],
+          "path": [
+            [
+              -1,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "width": 0.2,
+          "feature": {
+            "kind": "groove",
+            "depth": 0.1
+          },
+          "name": "line"
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; requires compatible current mesh and a count-checked face selection.",
+    "attribute_policy": "Uses profile-pocket attribute transfer for grooves and raised-profile transfer for ribs; floor exists for groove, cap for rib. Source affine fields and generated strip charts follow the delegated operation; remote data is preserved."
+  },
+  "pocket_finish": {
+    "selection": "one planar face and a complete named hole or outer boundary",
+    "constraints": [
+      "bounded polygonal boundary with perpendicular planar quad walls",
+      "chamfer or sampled circular cross-section; mitered corners",
+      "positive width with strict wall and neighboring-feature clearance",
+      "selected boundary protection may be consumed explicitly; unrelated policies survive",
+      "feature_finishing_v1 native capability"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "finish_faces"
+    ],
+    "example": {
+      "kind": "pocket_finish",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "boundary": {
+            "kind": "hole",
+            "name": "service"
+          },
+          "width": 0.03,
+          "segments": 3,
+          "profile": "round"
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; requires compatible current mesh and a count-checked face selection.",
+    "attribute_policy": "Retained face/wall charts are transferred per source face. Generated strips have separate charts; optional UV1/colors must uniformly cover touched faces or be absent. Selected feature creases may be consumed under the documented boundary policy."
   }
 }

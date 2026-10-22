@@ -1,0 +1,25 @@
+{
+  "status": "pass",
+  "local_links": 161,
+  "lossless_archives": 12,
+  "documents": {
+    "README.md": "c202c153fe0cc217378b8764b374f597b81a13e3ea5d3fbea8501706e1cb9f09",
+    "docs/README.md": "5d6cadca256cd62e3ae8ddddf0611b00fa8c97e232e324e7af7cd666124f6e6e",
+    "docs/implementation-plan.md": "512a50d937a6b87631a15797bcabbd3f9823afe33ca1704d389f10fc09027a96",
+    "docs/verification-history.md": "a2c90cdb11cb57fb670208ba3b1d736d382a0723761db11486fae2e30ddbe3a6",
+    "docs/pocket-finishing.md": "f3cabac07ea6eb54ebb5a209103fdd2d2f30eec42306feba74695494ab2388b9",
+    "docs/raised-profiles.md": "a2396dd58d89f3ac967cdf1150ca84bd5092956e62c3794825c89d8a7f329e1c",
+    "docs/path-features.md": "bb8233a20aaaad782e1da7f9a3de4db5907fbbd01f0e7fc55421ac78509234c9",
+    "artifacts/feature-finishing/README.md": "a5d7b91e7af2078afd34a2816ec8797b8908dd776fa29a1a6b312bd602007a78",
+    "artifacts/feature-finishing/verification.md": "116e4f4f837eb2cbe6962ffc51358c94c445696d553af64a8fd111a4887d7c41"
+  },
+  "helper_inputs": {
+    "artifacts/feature-finishing/audit-geometry.py": "cc20c5d7ca04d52599d575433bfd54f9bfb228251cdf30f91d2c980f7db7aa26",
+    "artifacts/feature-finishing/build-fixtures.py": "1184285ea576d6deaa44a758b398b84b5c2af7ee96cba48033b4c7983ccf87fb",
+    "artifacts/feature-finishing/verify-schema.py": "b53d851b99062fc195541387c40c973cd1f0ef13ad64bae7df5d54b761e2dec0",
+    "artifacts/feature-finishing/archive-evidence.py": "32fdf22ff59caf7781e4e299977dd79771c2a8173f2f21e67388d974cf498245",
+    "artifacts/feature-finishing/export-exploded.py": "1350a722535867411cf1dff158a5318ade576448f80fef92d4c88131c18005df",
+    "artifacts/feature-finishing/audit-export.py": "77c94a99a4506ff0504fc003736e74af4f1f3333f8751d0e9b651f3bd37fbe05",
+    "artifacts/feature-finishing/verify.py": "64102029c617bd6bbec06940498256fe55026eb13fdef5178b7b4bc5c85b210a"
+  }
+}
