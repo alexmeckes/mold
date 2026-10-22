@@ -5,12 +5,15 @@ pub mod articulated;
 pub mod assembly;
 mod attribute_transfer;
 pub mod boundary_extrude;
+pub mod boundary_resample;
+pub mod curved_bridge;
 pub mod dissolve;
 pub mod edge_offset;
 pub mod edge_split;
 pub mod face_conversion;
 pub mod face_subdivide;
 pub mod individual_faces;
+pub mod internal_edge_offset;
 pub mod knife_path;
 pub mod loop_shaping;
 pub mod merge_vertices;
@@ -20,6 +23,7 @@ pub mod rounded_vertex_bevel;
 pub mod shrink_fatten;
 pub mod spherize;
 pub mod spin_extrude;
+pub mod surface_wireframe;
 pub mod vertex_bevel;
 pub mod vertex_slide;
 pub mod wireframe;
@@ -319,6 +323,35 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    OffsetInternalEdgeLoop {
+        edges: Vec<EdgeId>,
+        side_faces: Vec<FaceId>,
+        distance: f32,
+        miter_limit: f32,
+    },
+    ResampleBoundary {
+        edges: Vec<EdgeId>,
+        seed: VertexId,
+        pins: Vec<VertexId>,
+        count: u32,
+    },
+    CurvedBridge {
+        first: Vec<EdgeId>,
+        second: Vec<EdgeId>,
+        first_anchor: [f32; 3],
+        second_anchor: [f32; 3],
+        anchor_tolerance: f32,
+        controls: [[f32; 3]; 2],
+        segments: u32,
+        bulge_scale: f32,
+        twist_radians: f32,
+    },
+    SurfaceWireframe {
+        faces: Vec<FaceId>,
+        width: f32,
+        thickness: f32,
+    },
+
     OffsetEdgeLoop {
         edges: Vec<EdgeId>,
         distance: f32,
@@ -1349,6 +1382,49 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::OffsetInternalEdgeLoop {
+            edges,
+            side_faces,
+            distance,
+            miter_limit,
+        } => {
+            return internal_edge_offset::build(source, edges, side_faces, *distance, *miter_limit);
+        }
+        Operation::ResampleBoundary {
+            edges,
+            seed,
+            pins,
+            count,
+        } => return boundary_resample::build(source, edges, *seed, pins, *count),
+        Operation::CurvedBridge {
+            first,
+            second,
+            first_anchor,
+            second_anchor,
+            anchor_tolerance,
+            controls,
+            segments,
+            bulge_scale,
+            twist_radians,
+        } => {
+            return curved_bridge::build(
+                source,
+                first,
+                second,
+                *first_anchor,
+                *second_anchor,
+                *anchor_tolerance,
+                *controls,
+                *segments,
+                *bulge_scale,
+                *twist_radians,
+            );
+        }
+        Operation::SurfaceWireframe {
+            faces,
+            width,
+            thickness,
+        } => return surface_wireframe::build(source, faces, *width, *thickness),
         Operation::OffsetEdgeLoop {
             edges,
             distance,
@@ -1630,6 +1706,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::OffsetInternalEdgeLoop { .. }
+        | Operation::ResampleBoundary { .. }
+        | Operation::CurvedBridge { .. }
+        | Operation::SurfaceWireframe { .. }
         | Operation::OffsetEdgeLoop { .. }
         | Operation::Wireframe { .. }
         | Operation::RoundedBevelVertices { .. }

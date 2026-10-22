@@ -9,6 +9,19 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [loop connection primitives milestone](../artifacts/loop-connections/verification.md)
+passed **954 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus formatting, strict Clippy, 24 Python checks and reference/actual-Metal smoke.
+Internal support offsets, pinned boundary resampling, curved quad bridges and
+developable surface wireframes are exposed through Rust, selections, programs and
+JSONL. The editable intake has 332 triangles: one connected open panel/duct and a
+separate closed eight-aperture grille. Independent checks cover every vertex and
+all 172 UV charts, physical offsets, cubic samples, volume, incidence and recovery.
+Six complete CPU/Metal mesh snapshots and both GLBs match exactly; GLB validation
+has zero errors or warnings. Twenty schemas and 102 operation contracts are checked.
+These four operations are outside the retained native Blender fixtures.
+Optimization remains paused.
+
 The [edge and frame primitives milestone](../artifacts/edge-frame-primitives/verification.md)
 passed **924 workspace tests, zero failures and one existing ignored manual diagnostic**,
 plus formatting, strict Clippy, 24 Python checks and reference/actual-Metal smoke.

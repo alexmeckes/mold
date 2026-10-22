@@ -1,0 +1,76 @@
+{
+  "status": "pass",
+  "mode": "gpu",
+  "output": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/loop-connections/checks",
+  "checks": [
+    {
+      "name": "format",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--check"
+      ],
+      "exit_code": 0,
+      "seconds": 2.325
+    },
+    {
+      "name": "runner",
+      "command": [
+        "/Applications/Xcode.app/Contents/Developer/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts",
+        "-p",
+        "test_*.py"
+      ],
+      "exit_code": 0,
+      "seconds": 0.733
+    },
+    {
+      "name": "clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "seconds": 19.582
+    },
+    {
+      "name": "build",
+      "command": [
+        "cargo",
+        "build",
+        "--release",
+        "-p",
+        "mesh-cli"
+      ],
+      "exit_code": 0,
+      "seconds": 150.096
+    },
+    {
+      "name": "tests",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--workspace"
+      ],
+      "exit_code": 0,
+      "seconds": 1612.794
+    }
+  ],
+  "release_lto": "off",
+  "optimization": "paused",
+  "binary_sha256": "15cbbd66e4266f698e5a672a070494080f28e89d1f3c275874a2b0f5c441f7e0",
+  "reference_smoke": "pass",
+  "gpu_smoke": "pass",
+  "gpu_reference_mesh_exact": true
+}

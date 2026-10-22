@@ -1,15 +1,15 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [attached planar boundary offsets](edge-offset.md),
-[connected planar wireframes](wireframe.md), [sampled trihedral corner rounding](rounded-vertex-bevel.md)
-and [sphere/ellipsoid shaping](spherize.md). All four operations are exposed through
-Rust, named selections, scalar programs and JSONL discovery. Offset miters and
-wireframes have explicit planar contracts; corner rounding is a quadratic patch,
-not a rolling-ball fillet. Native content/history/requests require
-`edge_frame_primitives_v1`. The previous [signed normal offsets](shrink-fatten.md),
-[loop shaping](loop-shaping.md) and [spin extrusion](spin-extrude.md) remain available.
-The preceding [face conversion](face-conversion.md), [vertex slide](vertex-slide.md)
-and [edge/vertex rip](rip.md) milestone remains available.
+Current modeling milestone: [internal support-loop offsets](internal-edge-offset.md),
+[pinned boundary resampling](loop-connections.md), [curved quad bridges](loop-connections.md)
+and [developable surface wireframes](surface-wireframe.md). All four are exposed
+through model operations, named selections, scalar programs and JSONL discovery.
+Native content/history/requests require `loop_connections_v1`. These remain bounded
+modeling tools: explicit planar collars, supported boundary reconstruction, sampled
+cubic bridge sections and developable faceted cages. The preceding
+[boundary offsets](edge-offset.md), [planar wireframes](wireframe.md),
+[trihedral corner rounding](rounded-vertex-bevel.md) and [ellipsoid shaping](spherize.md)
+remain available.
 The [Blender comparison suite](blender-comparison.md) checks bounded geometry and
 attribute behavior against native BMesh; it does not measure MCP or agent success.
 Optimization remains paused; historical performance targets below are unchanged.

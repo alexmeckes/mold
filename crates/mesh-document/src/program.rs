@@ -164,6 +164,31 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    OffsetInternalEdgeLoop {
+        side_faces: Target,
+        distance: Scalar,
+        miter_limit: Scalar,
+    },
+    ResampleBoundary {
+        seed: Target,
+        pins: Target,
+        count: u32,
+    },
+    CurvedBridge {
+        second: Target,
+        first_anchor: [Scalar; 3],
+        second_anchor: [Scalar; 3],
+        anchor_tolerance: Scalar,
+        controls: Box<[[Scalar; 3]; 2]>,
+        segments: u32,
+        bulge_scale: Scalar,
+        twist_radians: Scalar,
+    },
+    SurfaceWireframe {
+        width: Scalar,
+        thickness: Scalar,
+    },
+
     OffsetEdgeLoop {
         distance: Scalar,
         miter_limit: Scalar,
@@ -958,17 +983,30 @@ pub(crate) fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f3
     Ok(result)
 }
 impl Edit {
+    fn seed_target(&self) -> Option<&Target> {
+        match self {
+            Self::ResampleBoundary { seed, .. } => Some(seed),
+            _ => None,
+        }
+    }
+    fn bridge_target(&self) -> Option<&Target> {
+        match self {
+            Self::CurvedBridge { second, .. } => Some(second),
+            _ => None,
+        }
+    }
     fn pin_target(&self) -> Option<&Target> {
         match self {
             Self::SpaceLoop { pins, .. } => pins.as_ref(),
+            Self::ResampleBoundary { pins, .. } => Some(pins),
             _ => None,
         }
     }
     fn rip_target(&self) -> Option<&Target> {
         match self {
-            Self::RipEdges { side_faces, .. } | Self::RipVertices { side_faces, .. } => {
-                Some(side_faces)
-            }
+            Self::OffsetInternalEdgeLoop { side_faces, .. }
+            | Self::RipEdges { side_faces, .. }
+            | Self::RipVertices { side_faces, .. } => Some(side_faces),
             _ => None,
         }
     }
@@ -990,6 +1028,43 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::OffsetInternalEdgeLoop {
+                distance,
+                miter_limit,
+                ..
+            } => SelectionOperation::OffsetInternalEdgeLoop {
+                side_faces: String::new(),
+                distance: distance.evaluate(p)?,
+                miter_limit: miter_limit.evaluate(p)?,
+            },
+            Self::ResampleBoundary { count, .. } => SelectionOperation::ResampleBoundary {
+                seed: String::new(),
+                pins: String::new(),
+                count: *count,
+            },
+            Self::CurvedBridge {
+                first_anchor,
+                second_anchor,
+                anchor_tolerance,
+                controls,
+                segments,
+                bulge_scale,
+                twist_radians,
+                ..
+            } => SelectionOperation::CurvedBridge {
+                second: String::new(),
+                first_anchor: values(first_anchor, p)?,
+                second_anchor: values(second_anchor, p)?,
+                anchor_tolerance: anchor_tolerance.evaluate(p)?,
+                controls: [values(&controls[0], p)?, values(&controls[1], p)?],
+                segments: *segments,
+                bulge_scale: bulge_scale.evaluate(p)?,
+                twist_radians: twist_radians.evaluate(p)?,
+            },
+            Self::SurfaceWireframe { width, thickness } => SelectionOperation::SurfaceWireframe {
+                width: width.evaluate(p)?,
+                thickness: thickness.evaluate(p)?,
+            },
             Self::OffsetEdgeLoop {
                 distance,
                 miter_limit,
@@ -1583,6 +1658,32 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        if let Some(seed) = operation.seed_target() {
+                            if seed.entity_kind != EntityKind::Vertex
+                                || seed.min_count != 1
+                                || seed.max_count != 1
+                            {
+                                return Err(failure(
+                                    None,
+                                    "resample seed requires exactly one count-checked vertex",
+                                ));
+                            }
+                            seed.validate(&names.difference(&body_names).cloned().collect())?;
+                            dependencies.push(seed);
+                        }
+                        if let Some(second) = operation.bridge_target() {
+                            if second.entity_kind != EntityKind::Edge
+                                || second.min_count < 3
+                                || second.max_count > 64
+                            {
+                                return Err(failure(
+                                    None,
+                                    "curved bridge second loop requires a count-checked edge target with 3..64 edges",
+                                ));
+                            }
+                            second.validate(&names.difference(&body_names).cloned().collect())?;
+                            dependencies.push(second);
+                        }
                         if let Some(pins) = operation.pin_target() {
                             if pins.entity_kind != EntityKind::Vertex
                                 || pins.min_count < 1
@@ -1590,7 +1691,7 @@ impl Program {
                             {
                                 return Err(failure(
                                     None,
-                                    "space loop pins requires a count-checked vertex target with 1..256 vertices",
+                                    "pins requires a count-checked vertex target with 1..256 vertices",
                                 ));
                             }
                             pins.validate(&names.difference(&body_names).cloned().collect())?;
@@ -1600,7 +1701,7 @@ impl Program {
                             if side.entity_kind != EntityKind::Face || side.min_count < 1 {
                                 return Err(failure(
                                     None,
-                                    "rip side_faces requires a nonempty count-checked face target",
+                                    "side_faces requires a nonempty count-checked face target",
                                 ));
                             }
                             side.validate(&names.difference(&body_names).cloned().collect())?;
@@ -2155,14 +2256,36 @@ impl Step {
                 let name = format!("target:{}", self.name);
                 c.selections.insert(name.clone(), selection);
                 let mut compiled = operation.compile(p)?;
+                if let Some(seed) = operation.seed_target() {
+                    let selected = seed
+                        .resolve(c, &self.name)
+                        .map_err(|e| attach_step(&self.name, e))?;
+                    let seed_name = format!("resample_seed:{}", self.name);
+                    c.selections.insert(seed_name.clone(), selected);
+                    if let SelectionOperation::ResampleBoundary { seed, .. } = &mut compiled {
+                        *seed = seed_name;
+                    }
+                }
+                if let Some(second) = operation.bridge_target() {
+                    let selected = second
+                        .resolve(c, &self.name)
+                        .map_err(|e| attach_step(&self.name, e))?;
+                    let second_name = format!("bridge_second:{}", self.name);
+                    c.selections.insert(second_name.clone(), selected);
+                    if let SelectionOperation::CurvedBridge { second, .. } = &mut compiled {
+                        *second = second_name;
+                    }
+                }
                 if let Some(pins) = operation.pin_target() {
                     let selected = pins
                         .resolve(c, &self.name)
                         .map_err(|e| attach_step(&self.name, e))?;
                     let pin_name = format!("space_pins:{}", self.name);
                     c.selections.insert(pin_name.clone(), selected);
-                    if let SelectionOperation::SpaceLoop { pins, .. } = &mut compiled {
-                        *pins = Some(pin_name);
+                    match &mut compiled {
+                        SelectionOperation::SpaceLoop { pins, .. } => *pins = Some(pin_name),
+                        SelectionOperation::ResampleBoundary { pins, .. } => *pins = pin_name,
+                        _ => unreachable!("pin target only exists on pin operations"),
                     }
                 }
                 if let Some(side) = operation.rip_target() {
@@ -2172,11 +2295,12 @@ impl Step {
                     let side_name = format!("rip_side:{}", self.name);
                     c.selections.insert(side_name.clone(), selected);
                     match &mut compiled {
-                        SelectionOperation::RipEdges { side_faces, .. }
+                        SelectionOperation::OffsetInternalEdgeLoop { side_faces, .. }
+                        | SelectionOperation::RipEdges { side_faces, .. }
                         | SelectionOperation::RipVertices { side_faces, .. } => {
                             *side_faces = side_name
                         }
-                        _ => unreachable!("rip target only exists on rip operations"),
+                        _ => unreachable!("side target only exists on side-face operations"),
                     }
                 }
 

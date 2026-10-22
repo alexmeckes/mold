@@ -4726,5 +4726,309 @@
       }
     },
     "example_context": "Direct example applies to a fresh box primitive size[2,2,2], cutting vertex1. Resolve IDs against current revision; prefer count-checked semantic targets in docs/examples/rounded-vertex-bevel.jsonl."
+  },
+  "offset_internal_edge_loop": {
+    "selection": "3..256 distinct internal loop edges plus equally many distinct live side faces; exactly one ordinary quad side face per edge, forming one conforming planar collar",
+    "constraints": [
+      "direct side_faces is a face-ID array; selection side_faces is a named face selection; program side_faces is a separate count-checked face Target resolved on regeneration",
+      "positive finite distance and explicit finite miter_limit in [1,64]; distance offsets into selected side faces",
+      "one simple connected closed internal loop, each edge with exactly two oppositely oriented incident faces and exactly one selected side face; no open, branching, disconnected or boundary loops",
+      "selected side faces are ordinary unholed quads with consistent normals and a shared simple opposite loop; each collar rail has exactly two selected incident faces",
+      "physical miter must lie strictly within each existing collar rail; incompatible rail direction, reaching opposite loop, overlap, reversal, collapse, unstable or excessive miters reject atomically",
+      "f64 targets, final feature is minimum distance, source loop edge length, new loop edge length and remaining collar rail length; collar planarity and f64/represented endpoint physical offset, plane and rail residuals <=2e-6 times final feature; source/displacement operands and represented coordinates <=1e8 times final feature; f32 conversion error <=2e-6 times final feature",
+      "source plus candidate bounded to 4096 faces, 16384 vertices, 32768 edges and 16384 derived triangles before expensive validation; generates N vertices and 2N replacement quads for N source quads",
+      "whole-source and candidate geometry/topology/attribute/contact validation; every child triangle faces original collar normal; original surface area and boundary geometry preserved"
+    ],
+    "face_roles": [
+      "strip",
+      "modified"
+    ],
+    "edge_roles": [
+      "root",
+      "loop"
+    ],
+    "vertex_roles": [
+      "loop"
+    ],
+    "limits": {
+      "candidate_faces": 4096,
+      "candidate_vertices": 16384,
+      "candidate_edges": 32768,
+      "candidate_triangles": 16384,
+      "selected_edges": {
+        "min": 3,
+        "max": 256
+      },
+      "side_faces": {
+        "min": 3,
+        "max": 256
+      },
+      "corners_per_side_face": 4,
+      "generated_vertices": 256,
+      "replacement_faces": 512,
+      "miter_limit": {
+        "min": 1,
+        "max": 64
+      },
+      "relative_planarity": 2e-06,
+      "relative_placement_error": 2e-06,
+      "relative_coordinate_bound": 100000000.0,
+      "relative_miter_operand_bound": 100000000.0,
+      "relative_physical_offset_residual": 2e-06
+    },
+    "attribute_policy": "Selected side faces are replaced by a strip and outer remainder with source material/shading and source-face provenance. UV0, optional independently authored UV1 and colors sample each face's original rail endpoints linearly at the new point; source corners remain exact, seams are not averaged across incident faces. Sample preservation does not promise unchanged piecewise-affine interior fields after retriangulation. Original vertex positions and all unselected faces remain unchanged. Surviving edges preserve IDs/seam/crease; split rail segments inherit rail seam/crease. New parallel edges default unseamed, crease zero. Face roles strip and modified identify replacement strips and remaining collar quads; loop edge/vertex roles identify the reusable new support loop and root identifies original selected edges.",
+    "example": {
+      "kind": "offset_internal_edge_loop",
+      "parameters": {
+        "edges": [
+          23,
+          24,
+          25,
+          26
+        ],
+        "side_faces": [
+          15,
+          16,
+          17,
+          18
+        ],
+        "distance": 0.25,
+        "miter_limit": 4
+      }
+    },
+    "example_context": "Create a fresh size-[4,4] plane, then inset_faces_individual on its sole face by distance 1. IDs describe only this deterministic fixture. The inset top edges and rim faces supply the two targets; see docs/examples/offset-internal-edge-loop.jsonl for the editable count-checked construction. New support loop is at x/y +/-1.25 and occupied area remains 16."
+  },
+  "surface_wireframe": {
+    "selection": "one complete edge-connected developable faceted surface component of ordinary convex planar unholed polygons; at most two incident normals per vertex",
+    "constraints": [
+      "positive finite width and thickness; width is original facet mid-surface inset, half width on shared edges and full width at exterior boundaries",
+      "centered front/back planes at +/- thickness/2 along every original facet normal; shared roots use exact offset-plane intersections",
+      "at most two distinct incident face normal groups per vertex; Euclidean grouping tolerance 1e-7; every normal-direction residual <= 1e-8; normals separated by at most 90 degrees",
+      "shared root tangential travel strictly less than width/4; root travel <= sqrt(2)*thickness/2",
+      "3..64 corners; no holes or stored source quad diagonals; all source facets strictly convex and planar within 2e-6 * final feature",
+      "oriented manifold connected source vertex fans; unselected faces cannot share selected vertices",
+      "full source/candidate validation and exact generated-solid orientation; collapsed/reversed apertures or collisions reject",
+      "miter displacement <= 10000 * width; conditioned convex corners and source sampling triangles",
+      "coordinate magnitude <= 1e8 * feature; f32 rounding <= 2e-6 * feature; feature=min(source edge,width/2,thickness/2,every generated layer edge)",
+      "every represented root and aperture independently checked against its incident layer planes at final feature scale; wall quads have explicit diagonals and standard bounded-fold checks",
+      "aperture layer targets use original f64 inset targets and a single f32 conversion; represented samples are audited against original inset and layer planes"
+    ],
+    "face_roles": [
+      "front",
+      "back",
+      "outer_walls",
+      "aperture_walls",
+      "walls",
+      "surface_wireframe",
+      "source_N.front",
+      "source_N.back",
+      "source_N.aperture_walls"
+    ],
+    "edge_roles": [
+      "outer_perimeter",
+      "apertures"
+    ],
+    "vertex_roles": [
+      "front",
+      "back"
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 512
+      },
+      "selected_corners": 2048,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles_plus_8_times_selected_corners": 16384,
+      "generated_faces": 8192,
+      "corners_per_face": {
+        "min": 3,
+        "max": 64
+      },
+      "miter_width_ratio": 10000,
+      "feature_relative_coordinate_bound": 100000000.0,
+      "feature_relative_rounding_error": 2e-06,
+      "source_edges": 32768,
+      "distinct_incident_normal_groups": 2,
+      "max_incident_normal_angle_degrees": 90,
+      "root_tangent_width_ratio_exclusive": 0.25
+    },
+    "attribute_policy": "Owner material/shading and optional channels follow each source independently. Front/back UV0/UV1/colors sample original mid-surface roots and aperture corners in the owner triangulation, with reversed back winding. Shared-root tangent motion does not change its original corner sample. Walls have independent unit UV0/UV1 charts and repeated endpoint colors; all wall edges are seams. Source seam/crease metadata transfers to both layer descendants. Retained components unchanged.",
+    "example": {
+      "kind": "surface_wireframe",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "width": 0.2,
+        "thickness": 0.1
+      }
+    },
+    "example_context": "After a 2x2 plane on empty document (face 5). Curved count-checked program: docs/examples/surface-wireframe.jsonl."
+  },
+  "resample_boundary": {
+    "selection": "3..64 distinct edges forming one oriented closed boundary; one explicit seed vertex included among 1..count distinct explicit pins",
+    "constraints": [
+      "3..64 output vertices; count >= pins.len(); seed-relative source winding determines stable sample order",
+      "One complete ordinary planar face without holes or external boundary-vertex attachments, or complete one-planar-quad-per-edge collar with disjoint fixed opposite ring",
+      "Planar explicit-diagonal source collar quads are supported; warped collars, triangular collars and arbitrary multi-face patches are unsupported",
+      "At least one edge per pin interval; remaining edges allocated by source arc length with largest remainder and seed-relative tie order",
+      "Pins retain IDs and positions; unpinned bends may become chords; unused old boundary vertices are removed",
+      "Collar faces are replaced with old_count + count zipper triangles attached to existing opposite ring; generated triangular collar cannot be resampled again by this scope",
+      "Merged boundary policies must agree; pin seam/crease discontinuities",
+      "Source <=4096 faces, <=16384 vertices, <=32768 edges, <=16384 derived triangles before geometry validation; at most128 generated collar triangles",
+      "Original f64 targets reaudited against actual resulting edge lengths and triangle altitudes; ordinary/source collar planarity audited relative to local features; full candidate spatial validation"
+    ],
+    "face_roles": [
+      "faces",
+      "resampled_faces"
+    ],
+    "edge_roles": [
+      "loop",
+      "opposite"
+    ],
+    "vertex_roles": [
+      "loop",
+      "pins",
+      "inserted",
+      "opposite"
+    ],
+    "example": {
+      "kind": "resample_boundary",
+      "parameters": {
+        "edges": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "seed": 1,
+        "pins": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "count": 8
+      }
+    },
+    "example_context": "Illustrative IDs only: complete boundary of one planar four-corner face; use docs/examples/resample-boundary.jsonl for a runnable no-generated-ID open-collar program. opposite roles exist only for collar mode.",
+    "limits": {
+      "selected_edges": {
+        "min": 3,
+        "max": 64
+      },
+      "count": {
+        "min": 3,
+        "max": 64
+      },
+      "pins": {
+        "min": 1,
+        "max": 64
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "generated_collar_triangles": 128,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06
+    },
+    "attribute_policy": "Single-face mode retains face ID/material/shading and f64 edge-interpolates UV0/UV1/colors with finite/channel-relative error and cancellation bounds. Collar mode requires uniform material/shading, all-or-none UV1/colors, and matching shared-vertex colors; fresh triangles own unit UV0/UV1 charts, interpolate source mouth colors and preserve fixed-ring colors. Existing opposite-edge policies survive, sampled mouth edges inherit compatible source seam/crease, fresh interior edges are seams with zero crease. Retained face self-provenance; every generated collar face records complete replaced collar ancestry."
+  },
+  "curved_bridge": {
+    "selection": "Two disjoint equal closed loops of 3..64 distinct existing boundary edges; separate first/second edge targets and unique world-space vertex anchors",
+    "constraints": [
+      "2..64 explicit cubic path intervals; endpoints are loop centroids and controls are two finite world-space Bezier points",
+      "Finite positive anchor_tolerance; each anchor uniquely selects its nearest boundary vertex within tolerance",
+      "First follows source face winding, second reverses source winding while retaining its anchor at indexzero; edge-array order does not affect correspondence",
+      "Finite 0 < bulge_scale <=16, neutral1; finite abs(twist_radians)<=4*pi, neutral0",
+      "Interior scale =1+(bulge_scale-1)*sin(pi*t); interior twist =twist_radians*sin(pi*t) about normalized cubic tangent; original endpoints reused exactly",
+      "Profiles linearly interpolate world-space relative endpoint vectors, then scale/twist; no implicit parallel transport; distinct centroids and nonzero sampled tangents required",
+      "Generated quads retain explicit valid diagonals; full candidate topology, fields and spatial validation; folds/contact reject atomically",
+      "Source <=4096 faces, <=16384 vertices, <=32768 edges, <=16384 derived triangles; result <=16384 faces and <=65536 vertices, before source validation",
+      "Original f64 targets reaudited using minimum actual circumferential/longitudinal edge, every center interval including last, and triangle altitude; path/source/rotation operands bounded relative to final feature"
+    ],
+    "face_roles": [
+      "faces",
+      "bridge"
+    ],
+    "edge_roles": [
+      "first",
+      "second"
+    ],
+    "vertex_roles": [
+      "first",
+      "second",
+      "inserted",
+      "ring_<N>"
+    ],
+    "example": {
+      "kind": "curved_bridge",
+      "parameters": {
+        "first": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "second": [
+          15,
+          16,
+          17,
+          18
+        ],
+        "first_anchor": [
+          -1,
+          -1,
+          0
+        ],
+        "second_anchor": [
+          -1,
+          -1,
+          4
+        ],
+        "anchor_tolerance": 0.01,
+        "controls": [
+          [
+            0.5,
+            0,
+            1
+          ],
+          [
+            0.5,
+            0,
+            3
+          ]
+        ],
+        "segments": 4,
+        "bulge_scale": 1,
+        "twist_radians": 0
+      }
+    },
+    "example_context": "Illustrative IDs only: square boundary loops at z=0 andz=4 with opposing source winding. See docs/examples/curved-bridge.jsonl for a runnable no-generated-ID editable program.",
+    "limits": {
+      "loop_edges": {
+        "min": 3,
+        "max": 64
+      },
+      "segments": {
+        "min": 2,
+        "max": 64
+      },
+      "maximum_bulge_scale": 16,
+      "maximum_absolute_twist_radians": 12.566370614359172,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "result_faces": 16384,
+      "result_vertices": 65536,
+      "generated_quads": 4096,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06
+    },
+    "attribute_policy": "Retain source faces/fields and endpoint policies. Each strip uses first-loop incident owner material/shading; unit generated UV0 and UV1 charts when both corresponding owners haveUV1. Optional UV1/color presence must agree across corresponding owners. Colors blend corresponding source corner values by path fraction in f64. New edges are seams; intermediate circumferential crease is maximum corresponding source crease, new longitudinal creasezero. Each generated quad records both source incident owners."
   }
 }

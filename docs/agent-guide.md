@@ -36,6 +36,15 @@ operations take face IDs, selection operations name a face selection, and progra
 use a separate count-checked face `Target`. Resolve both targets again on parameter
 regeneration; a rip opens boundaries without adding closing walls or caps.
 
+Use [internal support offsets](internal-edge-offset.md) to split a planar quad
+collar without moving its existing surface: `side_faces` is a separate face target.
+[Boundary resampling](loop-connections.md) takes an explicit one-vertex `seed`
+and nonempty `pins` target; consume its new `edges.loop` output after reconstruction.
+[Curved bridges](loop-connections.md) use a second edge target and geometric anchors
+for correspondence. [Surface wireframes](surface-wireframe.md) support developable
+faceted cages with bounded junction angles, not arbitrary doubly curved meshes.
+All secondary targets resolve again during parameter regeneration.
+
 Use [boundary edge offsets](edge-offset.md) for connected parallel mitered strips;
 consume `edges.frontier` for continuation. [Wireframe](wireframe.md) replaces one
 complete connected planar surface component with a closed grille, keeping one

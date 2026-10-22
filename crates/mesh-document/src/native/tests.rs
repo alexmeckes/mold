@@ -60,6 +60,7 @@ fn native_capability_order_is_stable() {
             "topology_editing_v1",
             "mesh_shaping_v1",
             "edge_frame_primitives_v1",
+            "loop_connections_v1",
         ]
     );
 }
@@ -2466,4 +2467,100 @@ fn edge_frame_capability_guards_current_history_and_abandoned_receipts() {
         }
     }
     assert!(!uses_edge_frame_primitives(&json!({"kind":"edge_slide"})));
+}
+
+fn loop_connection_fixtures() -> [(&'static str, &'static str); 4] {
+    [
+        (
+            "offset_internal_edge_loop",
+            include_str!("../../../../docs/examples/offset-internal-edge-loop.jsonl"),
+        ),
+        (
+            "resample_boundary",
+            include_str!("../../../../docs/examples/resample-boundary.jsonl"),
+        ),
+        (
+            "curved_bridge",
+            include_str!("../../../../docs/examples/curved-bridge.jsonl"),
+        ),
+        (
+            "surface_wireframe",
+            include_str!("../../../../docs/examples/surface-wireframe.jsonl"),
+        ),
+    ]
+}
+
+#[test]
+fn loop_connection_capability_guards_current_history_and_abandoned_receipts() {
+    use serde_json::json;
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("loop_connections_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"loop_connections_v1".into())
+    );
+    for (name, session) in loop_connection_fixtures() {
+        let program = session
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find_map(|r| r["commands"][0].get("program").cloned())
+            .unwrap();
+        assert!(uses_loop_connections(&program));
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            name,
+            vec![Command::DefineProgram {
+                program: serde_json::from_value(program).unwrap(),
+            }],
+            &mut Reference,
+        )
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply_commands(
+                    "branch",
+                    vec![Command::SetSelection {
+                        name: "branch".into(),
+                        selection: Selection::faces(d.mesh().faces.keys().copied()),
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            match stage {
+                0 => {
+                    assert!(uses_loop_connections(&state.content));
+                    state.history.clear();
+                    state.requests.clear();
+                }
+                1 => {
+                    assert!(!uses_loop_connections(&state.content));
+                    assert!(state.history.iter().any(uses_loop_connections));
+                    state.requests.clear();
+                }
+                _ => {
+                    assert!(!uses_loop_connections(&state.content));
+                    assert!(!state.history.iter().any(uses_loop_connections));
+                    assert!(state.requests.values().any(uses_loop_connections));
+                }
+            }
+            state.capabilities = capabilities_before("loop_connections_v1");
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("loop_connections_v1"),
+                "{name} ledger{stage}"
+            );
+        }
+    }
+    assert!(!uses_loop_connections(&json!({"kind":"wireframe"})));
 }

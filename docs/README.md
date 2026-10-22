@@ -131,3 +131,9 @@ and drivers resolve their checkout or temporary output directories at runtime.
 
 The [editable vent housing](../artifacts/edge-frame-primitives/README.md) combines
 edge offsets, rounded corners, a connected wireframe grille and ellipsoid shaping.
+
+Loop and connection tools: [internal support offsets](internal-edge-offset.md),
+[pinned boundary resampling](loop-connections.md), [curved quad bridges](loop-connections.md),
+and [developable surface wireframes](surface-wireframe.md).
+The [editable intake and cylindrical grille](../artifacts/loop-connections/README.md)
+combines all four with pinned mouths, a curved duct and eight grille apertures.

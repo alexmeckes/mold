@@ -1,0 +1,431 @@
+{
+  "status": "pass",
+  "timestamp_utc": "2026-10-22T19:37:52.398932+00:00",
+  "purpose": "editable connected panel/intake duct plus separate upstream cylindrical protective grille",
+  "optimization": "paused",
+  "inputs": {
+    "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/target/release/mesh-cli",
+    "binary_sha256": "15cbbd66e4266f698e5a672a070494080f28e89d1f3c275874a2b0f5c441f7e0",
+    "program_sha256": "f6209fd421fc4966f0458d73e448c28fdf013eb411b4d0475d209ccd32d72d77",
+    "driver_sha256": "023fba1d8fa1a21e6293443fd644fd2e94eb6cf6664ae2cc482a873bc5245bc3",
+    "runner_sha256": "084ea421835d11a8850699570c5be67eb99cb4cc00bbe7a919918455d4cc162c",
+    "git_head": "be9983aa642bbfe8341fb216dbdade7cbde09bb2"
+  },
+  "reference": {
+    "backend": "explicit-reference",
+    "adapter": null,
+    "default": {
+      "components": [
+        {
+          "material": 0,
+          "vertices": 60,
+          "edges": 120,
+          "faces": 60,
+          "euler": 0,
+          "boundary_edges": 12,
+          "boundary_rings": [
+            [
+              2357,
+              2358,
+              2359,
+              2360,
+              2361,
+              2362,
+              2363,
+              2364
+            ],
+            [
+              2230,
+              2231,
+              2232,
+              2233
+            ]
+          ]
+        },
+        {
+          "material": 1,
+          "vertices": 96,
+          "edges": 224,
+          "faces": 112,
+          "euler": -16,
+          "boundary_edges": 0,
+          "boundary_rings": []
+        }
+      ],
+      "intake_position_max_error": 0.0,
+      "cubic_samples": [
+        {
+          "sample": 0.25,
+          "center": [
+            0.28125,
+            0,
+            1.90625
+          ],
+          "scale": 1.0,
+          "max_error": 0.0
+        },
+        {
+          "sample": 0.5,
+          "center": [
+            0.375,
+            0,
+            3.0
+          ],
+          "scale": 1.0,
+          "max_error": 0.0
+        },
+        {
+          "sample": 0.75,
+          "center": [
+            0.28125,
+            0,
+            4.09375
+          ],
+          "scale": 1.0,
+          "max_error": 0.0
+        }
+      ],
+      "pinned_resampling": {
+        "old_count": 4,
+        "new_count": 8,
+        "pins": 4,
+        "inserted": 4,
+        "edge_length": 1
+      },
+      "support_distance": 0.25,
+      "panel_area": 12.0,
+      "support_faces_with_independent_uv0_uv1_color_samples": 8,
+      "all_faces_with_independent_uv0_uv1_expectations": 172,
+      "grille_position_max_error": 5.664738351685908e-07,
+      "grille_volume": 1.3980503844280607,
+      "expected_grille_volume": 1.3980502970952693,
+      "grille_apertures": 8,
+      "grille_thickness": 0.25,
+      "grille_axial_gap_to_panel": 0.25,
+      "all_faces_have_uv0_uv1_colors": true
+    },
+    "glb": {
+      "bytes": 74516,
+      "primitives": 2,
+      "uv0_uv1_colors_normals": true
+    },
+    "regenerated": {
+      "components": [
+        {
+          "material": 0,
+          "vertices": 60,
+          "edges": 120,
+          "faces": 60,
+          "euler": 0,
+          "boundary_edges": 12,
+          "boundary_rings": [
+            [
+              3110,
+              3111,
+              3112,
+              3113,
+              3114,
+              3115,
+              3116,
+              3117
+            ],
+            [
+              2983,
+              2984,
+              2985,
+              2986
+            ]
+          ]
+        },
+        {
+          "material": 1,
+          "vertices": 96,
+          "edges": 224,
+          "faces": 112,
+          "euler": -16,
+          "boundary_edges": 0,
+          "boundary_rings": []
+        }
+      ],
+      "intake_position_max_error": 3.3749420330068796e-08,
+      "cubic_samples": [
+        {
+          "sample": 0.25,
+          "center": [
+            0.421875,
+            0,
+            1.90625
+          ],
+          "scale": 1.0883883476483185,
+          "max_error": 3.3749420330068796e-08
+        },
+        {
+          "sample": 0.5,
+          "center": [
+            0.5625,
+            0,
+            3.0
+          ],
+          "scale": 1.125,
+          "max_error": 0.0
+        },
+        {
+          "sample": 0.75,
+          "center": [
+            0.421875,
+            0,
+            4.09375
+          ],
+          "scale": 1.0883883476483185,
+          "max_error": 3.3749420330068796e-08
+        }
+      ],
+      "pinned_resampling": {
+        "old_count": 4,
+        "new_count": 8,
+        "pins": 4,
+        "inserted": 4,
+        "edge_length": 1
+      },
+      "support_distance": 0.375,
+      "panel_area": 12.0,
+      "support_faces_with_independent_uv0_uv1_color_samples": 8,
+      "all_faces_with_independent_uv0_uv1_expectations": 172,
+      "grille_position_max_error": 5.56326731997046e-07,
+      "grille_volume": 1.669437943168614,
+      "expected_grille_volume": 1.6694378713690865,
+      "grille_apertures": 8,
+      "grille_thickness": 0.25,
+      "grille_axial_gap_to_panel": 0.25,
+      "all_faces_have_uv0_uv1_colors": true
+    },
+    "rejections": {
+      "support_distance": "construction program Some(\"support\"): step_execution_failed",
+      "grille_width": "construction program Some(\"grille\"): step_execution_failed",
+      "bulge": "construction program Some(\"duct\"): step_execution_failed",
+      "bend": "construction program None: invalid parameter or bounds: bend",
+      "pin_target_count": "construction program Some(\"matched_mouth\"): target mismatch: expected Vertex, 3..=3 entities"
+    },
+    "private_preview": true,
+    "exact_request_replay": true,
+    "stale_rejection": true,
+    "atomic_parameter_and_secondary_target_failures": true,
+    "undo_redo": true,
+    "native_continue_attributed_graph_equal": true,
+    "native_bytes": 7630687,
+    "intersections": []
+  },
+  "gpu": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "default": {
+      "components": [
+        {
+          "material": 0,
+          "vertices": 60,
+          "edges": 120,
+          "faces": 60,
+          "euler": 0,
+          "boundary_edges": 12,
+          "boundary_rings": [
+            [
+              2357,
+              2358,
+              2359,
+              2360,
+              2361,
+              2362,
+              2363,
+              2364
+            ],
+            [
+              2230,
+              2231,
+              2232,
+              2233
+            ]
+          ]
+        },
+        {
+          "material": 1,
+          "vertices": 96,
+          "edges": 224,
+          "faces": 112,
+          "euler": -16,
+          "boundary_edges": 0,
+          "boundary_rings": []
+        }
+      ],
+      "intake_position_max_error": 0.0,
+      "cubic_samples": [
+        {
+          "sample": 0.25,
+          "center": [
+            0.28125,
+            0,
+            1.90625
+          ],
+          "scale": 1.0,
+          "max_error": 0.0
+        },
+        {
+          "sample": 0.5,
+          "center": [
+            0.375,
+            0,
+            3.0
+          ],
+          "scale": 1.0,
+          "max_error": 0.0
+        },
+        {
+          "sample": 0.75,
+          "center": [
+            0.28125,
+            0,
+            4.09375
+          ],
+          "scale": 1.0,
+          "max_error": 0.0
+        }
+      ],
+      "pinned_resampling": {
+        "old_count": 4,
+        "new_count": 8,
+        "pins": 4,
+        "inserted": 4,
+        "edge_length": 1
+      },
+      "support_distance": 0.25,
+      "panel_area": 12.0,
+      "support_faces_with_independent_uv0_uv1_color_samples": 8,
+      "all_faces_with_independent_uv0_uv1_expectations": 172,
+      "grille_position_max_error": 5.664738351685908e-07,
+      "grille_volume": 1.3980503844280607,
+      "expected_grille_volume": 1.3980502970952693,
+      "grille_apertures": 8,
+      "grille_thickness": 0.25,
+      "grille_axial_gap_to_panel": 0.25,
+      "all_faces_have_uv0_uv1_colors": true
+    },
+    "glb": {
+      "bytes": 74516,
+      "primitives": 2,
+      "uv0_uv1_colors_normals": true
+    },
+    "regenerated": {
+      "components": [
+        {
+          "material": 0,
+          "vertices": 60,
+          "edges": 120,
+          "faces": 60,
+          "euler": 0,
+          "boundary_edges": 12,
+          "boundary_rings": [
+            [
+              3110,
+              3111,
+              3112,
+              3113,
+              3114,
+              3115,
+              3116,
+              3117
+            ],
+            [
+              2983,
+              2984,
+              2985,
+              2986
+            ]
+          ]
+        },
+        {
+          "material": 1,
+          "vertices": 96,
+          "edges": 224,
+          "faces": 112,
+          "euler": -16,
+          "boundary_edges": 0,
+          "boundary_rings": []
+        }
+      ],
+      "intake_position_max_error": 3.3749420330068796e-08,
+      "cubic_samples": [
+        {
+          "sample": 0.25,
+          "center": [
+            0.421875,
+            0,
+            1.90625
+          ],
+          "scale": 1.0883883476483185,
+          "max_error": 3.3749420330068796e-08
+        },
+        {
+          "sample": 0.5,
+          "center": [
+            0.5625,
+            0,
+            3.0
+          ],
+          "scale": 1.125,
+          "max_error": 0.0
+        },
+        {
+          "sample": 0.75,
+          "center": [
+            0.421875,
+            0,
+            4.09375
+          ],
+          "scale": 1.0883883476483185,
+          "max_error": 3.3749420330068796e-08
+        }
+      ],
+      "pinned_resampling": {
+        "old_count": 4,
+        "new_count": 8,
+        "pins": 4,
+        "inserted": 4,
+        "edge_length": 1
+      },
+      "support_distance": 0.375,
+      "panel_area": 12.0,
+      "support_faces_with_independent_uv0_uv1_color_samples": 8,
+      "all_faces_with_independent_uv0_uv1_expectations": 172,
+      "grille_position_max_error": 5.56326731997046e-07,
+      "grille_volume": 1.669437943168614,
+      "expected_grille_volume": 1.6694378713690865,
+      "grille_apertures": 8,
+      "grille_thickness": 0.25,
+      "grille_axial_gap_to_panel": 0.25,
+      "all_faces_have_uv0_uv1_colors": true
+    },
+    "rejections": {
+      "support_distance": "construction program Some(\"support\"): step_execution_failed",
+      "grille_width": "construction program Some(\"grille\"): step_execution_failed",
+      "bulge": "construction program Some(\"duct\"): step_execution_failed",
+      "bend": "construction program None: invalid parameter or bounds: bend",
+      "pin_target_count": "construction program Some(\"matched_mouth\"): target mismatch: expected Vertex, 3..=3 entities"
+    },
+    "private_preview": true,
+    "exact_request_replay": true,
+    "stale_rejection": true,
+    "atomic_parameter_and_secondary_target_failures": true,
+    "undo_redo": true,
+    "native_continue_attributed_graph_equal": true,
+    "native_bytes": 7637967,
+    "intersections": []
+  },
+  "gpu_reference_full_mesh_equal": true,
+  "all_four_modeling_operations": true,
+  "independent_geometry_topology_and_fields": true
+}

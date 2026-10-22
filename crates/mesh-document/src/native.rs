@@ -357,6 +357,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "loop_connections_v1",
+        diagnostic: "internal loop offsets, boundary resampling, curved bridges and surface wireframes require loop_connections_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_loop_connections,
+                uses_loop_connections,
+                uses_loop_connections,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1326,4 +1338,25 @@ fn uses_edge_frame_primitives<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed edge-frame data serializes"))
+}
+
+fn uses_loop_connections<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "offset_internal_edge_loop"
+                            | "resample_boundary"
+                            | "curved_bridge"
+                            | "surface_wireframe"
+                    )
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed loop-connection data serializes"))
 }

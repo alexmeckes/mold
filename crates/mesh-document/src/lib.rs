@@ -168,6 +168,31 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    OffsetInternalEdgeLoop {
+        side_faces: String,
+        distance: f32,
+        miter_limit: f32,
+    },
+    ResampleBoundary {
+        seed: String,
+        pins: String,
+        count: u32,
+    },
+    CurvedBridge {
+        second: String,
+        first_anchor: [f32; 3],
+        second_anchor: [f32; 3],
+        anchor_tolerance: f32,
+        controls: [[f32; 3]; 2],
+        segments: u32,
+        bulge_scale: f32,
+        twist_radians: f32,
+    },
+    SurfaceWireframe {
+        width: f32,
+        thickness: f32,
+    },
+
     OffsetEdgeLoop {
         distance: f32,
         miter_limit: f32,
@@ -1527,6 +1552,47 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::OffsetInternalEdgeLoop {
+            side_faces,
+            distance,
+            miter_limit,
+        } => Operation::OffsetInternalEdgeLoop {
+            edges: edges()?,
+            side_faces: mesh_edit::side_faces(c, side_faces)?,
+            distance: *distance,
+            miter_limit: *miter_limit,
+        },
+        SelectionOperation::ResampleBoundary { seed, pins, count } => Operation::ResampleBoundary {
+            edges: edges()?,
+            seed: mesh_edit::single_vertex(c, seed)?,
+            pins: mesh_edit::pin_vertices(c, pins)?,
+            count: *count,
+        },
+        SelectionOperation::CurvedBridge {
+            second,
+            first_anchor,
+            second_anchor,
+            anchor_tolerance,
+            controls,
+            segments,
+            bulge_scale,
+            twist_radians,
+        } => Operation::CurvedBridge {
+            first: edges()?,
+            second: mesh_edit::selected_edges(c, second)?,
+            first_anchor: *first_anchor,
+            second_anchor: *second_anchor,
+            anchor_tolerance: *anchor_tolerance,
+            controls: *controls,
+            segments: *segments,
+            bulge_scale: *bulge_scale,
+            twist_radians: *twist_radians,
+        },
+        SelectionOperation::SurfaceWireframe { width, thickness } => Operation::SurfaceWireframe {
+            faces: faces()?,
+            width: *width,
+            thickness: *thickness,
+        },
         SelectionOperation::OffsetEdgeLoop {
             distance,
             miter_limit,

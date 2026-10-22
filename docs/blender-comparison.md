@@ -296,3 +296,8 @@ The edge-frame primitives (`offset_edge_loop`, `wireframe`,
 `rounded_bevel_vertices` and `spherize`) are not covered by these retained native
 Blender fixtures. Their analytic geometry tests and CPU/Metal workflow checks are
 separate evidence; the earlier 23 classified cases do not establish parity for them.
+
+The later `offset_internal_edge_loop`, `resample_boundary`, `curved_bridge` and
+`surface_wireframe` operations are also outside the retained native Blender
+comparison fixtures. Their model/API tests and intake workflow do not establish
+native Blender equivalence.

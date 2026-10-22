@@ -128,3 +128,10 @@ All four are available as direct operations, named selection edits and scalar
 program edits. Native programs/history/requests require `edge_frame_primitives_v1`.
 Offset and wireframe inputs are planar; rounded corners use sampled quadratic
 patches. CPU planning/validation and configured recipe execution remain explicit.
+
+[Loop connections](../../docs/loop-connections.md) add internal planar collar offsets,
+pinned boundary reconstruction, sampled cubic bridges and developable surface
+wireframes. Model, selection and program APIs expose explicit secondary targets;
+`loop_connections_v1` guards native programs, history and retained requests.
+See the [resampling contract](../../docs/loop-connections.md) for collar reconstruction
+and the [surface wireframe contract](../../docs/surface-wireframe.md) for junction bounds.

@@ -15,7 +15,7 @@ pub(crate) fn side_faces(c: &crate::Content, name: &str) -> crate::Result<Vec<me
         .map(|e| match e {
             crate::EntityRef::Face(id) => Ok(id),
             _ => Err(crate::DocumentError::Invalid(
-                "rip side_faces requires only faces".into(),
+                "side_faces requires only faces".into(),
             )),
         })
         .collect()
@@ -99,7 +99,32 @@ pub(crate) fn pin_vertices(
         .map(|e| match e {
             crate::EntityRef::Vertex(id) => Ok(id),
             _ => Err(crate::DocumentError::Invalid(
-                "space loop pins requires only vertices".into(),
+                "pins requires only vertices".into(),
+            )),
+        })
+        .collect()
+}
+
+pub(crate) fn single_vertex(c: &crate::Content, name: &str) -> crate::Result<mesh_model::VertexId> {
+    let selected = pin_vertices(c, name)?;
+    match selected.as_slice() {
+        [vertex] => Ok(*vertex),
+        _ => Err(crate::DocumentError::Invalid(
+            "seed requires exactly one vertex".into(),
+        )),
+    }
+}
+pub(crate) fn selected_edges(
+    c: &crate::Content,
+    name: &str,
+) -> crate::Result<Vec<mesh_model::EdgeId>> {
+    crate::resolve(c, name)?
+        .entities
+        .into_iter()
+        .map(|e| match e {
+            crate::EntityRef::Edge(id) => Ok(id),
+            _ => Err(crate::DocumentError::Invalid(
+                "secondary loop requires only edges".into(),
             )),
         })
         .collect()
