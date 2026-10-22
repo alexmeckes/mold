@@ -243,6 +243,13 @@ pub enum Edit {
         segments: u32,
         profile: mesh_model::opening_rim::Profile,
     },
+    ShapedOpeningRim {
+        hole: String,
+        width: Scalar,
+        segments: u32,
+        profile: mesh_model::opening_rim::Profile,
+        corners: mesh_model::opening_rim::Corners,
+    },
     PrismaticBevel {
         width: Scalar,
         segments: u32,
@@ -915,6 +922,19 @@ impl Edit {
                 width: width.evaluate(p)?,
                 segments: *segments,
                 profile: *profile,
+            },
+            Self::ShapedOpeningRim {
+                hole,
+                width,
+                segments,
+                profile,
+                corners,
+            } => SelectionOperation::ShapedOpeningRim {
+                hole: hole.clone(),
+                width: width.evaluate(p)?,
+                segments: *segments,
+                profile: *profile,
+                corners: *corners,
             },
             Self::PrismaticBevel {
                 width,
