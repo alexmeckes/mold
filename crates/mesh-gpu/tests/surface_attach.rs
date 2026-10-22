@@ -97,8 +97,8 @@ fn gpu_rotates_attributed_scaled_source_onto_actual_selected_contact() {
     assert_eq!(actual.edges, expected.edges);
     assert_eq!(actual.game_attributes, expected.game_attributes);
     for (v, p) in &actual.vertices {
-        for k in 0..3 {
-            assert!((p[k] - expected.vertices[v][k]).abs() < 2e-6);
+        for (a, b) in p.iter().zip(expected.vertices[v]) {
+            assert!((a - b).abs() < 2e-6);
         }
     }
     let copies = &planned.output_roles["copies"];

@@ -1,0 +1,240 @@
+{
+  "samples": [
+    {
+      "hit": {
+        "ambiguous": false,
+        "barycentric": [
+          0.0503356557112275,
+          0.6987908038023799,
+          0.2508735404863926
+        ],
+        "face": 352,
+        "feature_candidates": 0,
+        "feature_vertices": [],
+        "normal": [
+          -0.364603965803762,
+          0.021962146320408327,
+          0.9309036535803102
+        ],
+        "normal_disagreement": 0.0,
+        "normal_face": 352,
+        "normal_triangle": 51,
+        "point": [
+          -0.8999999761581421,
+          -1.2300000190734863,
+          0.14820778181402938
+        ],
+        "triangle": 51
+      },
+      "anchor": [
+        -0.9029168080231142,
+        -1.229824321894578,
+        0.15565501139639626
+      ],
+      "actual_bottom_anchor": [
+        -0.9029168255033021,
+        -1.229824360170032,
+        0.155655124032236
+      ],
+      "minimum_plane_clearance": 0.008000106712863777,
+      "maximum_plane_distance": 0.05300011612784017
+    },
+    {
+      "hit": {
+        "ambiguous": false,
+        "barycentric": [
+          0.3012047500599189,
+          0.41546195303180344,
+          0.28333329690827763
+        ],
+        "face": 358,
+        "feature_candidates": 0,
+        "feature_vertices": [],
+        "normal": [
+          -0.3845699231092508,
+          0.01538280082757844,
+          0.9229676829003516
+        ],
+        "normal_disagreement": 0.0,
+        "normal_face": 358,
+        "normal_triangle": 62,
+        "point": [
+          -0.8999999761581421,
+          0.17000000178813934,
+          0.12216667939481318
+        ],
+        "triangle": 62
+      },
+      "anchor": [
+        -0.9030765356891448,
+        0.17012306420060513,
+        0.1295504212087249
+      ],
+      "actual_bottom_anchor": [
+        -0.903076512514954,
+        0.17012305648632,
+        0.1295504192123788
+      ],
+      "minimum_plane_clearance": 0.007999846162926337,
+      "maximum_plane_distance": 0.05300013282172612
+    },
+    {
+      "hit": {
+        "ambiguous": false,
+        "barycentric": [
+          0.30119619499897277,
+          0.5645728503674732,
+          0.13423095463355408
+        ],
+        "face": 362,
+        "feature_candidates": 0,
+        "feature_vertices": [],
+        "normal": [
+          -0.40396863058592347,
+          0.015244336930345565,
+          0.9146458088758116
+        ],
+        "normal_disagreement": 0.0,
+        "normal_face": 362,
+        "normal_triangle": 70,
+        "point": [
+          -0.8999999761581421,
+          1.2799999713897705,
+          0.10116666277767727
+        ],
+        "triangle": 70
+      },
+      "anchor": [
+        -0.9032317253563293,
+        1.2801219260910057,
+        0.10848382959623053
+      ],
+      "actual_bottom_anchor": [
+        -0.9032317369054141,
+        1.280121904939247,
+        0.10848389674856694
+      ],
+      "minimum_plane_clearance": 0.008000004852410612,
+      "maximum_plane_distance": 0.05300012698048496
+    },
+    {
+      "hit": {
+        "ambiguous": false,
+        "barycentric": [
+          0.050336732999833544,
+          0.31249658551678783,
+          0.6371666814833786
+        ],
+        "face": 390,
+        "feature_candidates": 0,
+        "feature_vertices": [],
+        "normal": [
+          0.40396860104957394,
+          -0.015244737996555024,
+          0.9146458152364043
+        ],
+        "normal_disagreement": 0.0,
+        "normal_face": 390,
+        "normal_triangle": 73,
+        "point": [
+          0.8999999761581421,
+          -1.2300000190734863,
+          0.10199999882747046
+        ],
+        "triangle": 73
+      },
+      "anchor": [
+        0.9032317251200385,
+        -1.2301219769832514,
+        0.10931716569690846
+      ],
+      "actual_bottom_anchor": [
+        0.903231737569982,
+        -1.230121943598973,
+        0.10931716953941356
+      ],
+      "minimum_plane_clearance": 0.007999962474668582,
+      "maximum_plane_distance": 0.05300005571824223
+    },
+    {
+      "hit": {
+        "ambiguous": false,
+        "barycentric": [
+          0.687500104773792,
+          0.02916659831793036,
+          0.2833332969082777
+        ],
+        "face": 396,
+        "feature_candidates": 0,
+        "feature_vertices": [],
+        "normal": [
+          0.3845262274893316,
+          -0.021533467669823572,
+          0.9228628772157518
+        ],
+        "normal_disagreement": 0.0,
+        "normal_face": 396,
+        "normal_triangle": 84,
+        "point": [
+          0.8999999761581421,
+          0.17000000178813934,
+          0.1289666835707105
+        ],
+        "triangle": 84
+      },
+      "anchor": [
+        0.9030761861241688,
+        0.16982773403859847,
+        0.1363495869391056
+      ],
+      "actual_bottom_anchor": [
+        0.9030761843642171,
+        0.16982773985638183,
+        0.13634967379795443
+      ],
+      "minimum_plane_clearance": 0.00800006713487773,
+      "maximum_plane_distance": 0.05300009249908329
+    },
+    {
+      "hit": {
+        "ambiguous": false,
+        "barycentric": [
+          0.6874878538285243,
+          0.17828406430040444,
+          0.13422808187107133
+        ],
+        "face": 400,
+        "feature_candidates": 0,
+        "feature_vertices": [],
+        "normal": [
+          0.3646058169887725,
+          -0.021728725286547707,
+          0.930908406190089
+        ],
+        "normal_disagreement": 0.0,
+        "normal_face": 400,
+        "normal_triangle": 92,
+        "point": [
+          0.8999999761581421,
+          1.2799999713897705,
+          0.1493673268675716
+        ],
+        "triangle": 92
+      },
+      "anchor": [
+        0.902916822832595,
+        1.2798261415792216,
+        0.15681459447081852
+      ],
+      "actual_bottom_anchor": [
+        0.9029168136539617,
+        1.279826108762299,
+        0.1568146254626212
+      ],
+      "minimum_plane_clearance": 0.007999915660809665,
+      "maximum_plane_distance": 0.053000136885615945
+    }
+  ],
+  "clearance": 0.008,
+  "scope": "anchor and rigid footprint relative to hit triangle; full mesh intersections separately rejected"
+}

@@ -14,6 +14,8 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Finished-asset editing: nonconvex bevels, curved quad support edits and surface attachments](finished-asset-editing.md)
+- [Surface attachment API and contact diagnostics](surface-attachments.md)
 - [Shell finishing: attributed thickness, profiled rims, hollow sweeps and curve repetition](shell-finishing.md)
 
 - [Curved surface detailing: regions, conform policies, projected cuts and multi-span sweeps](curved-surface-detailing.md)

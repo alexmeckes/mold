@@ -1,0 +1,54 @@
+{
+  "diagnostic": {
+    "candidate_count": 0,
+    "candidates": [],
+    "cause": {
+      "code": "unsupported_operation",
+      "condition": "operation has no game attribute transfer policy; apply topology edits before authoring colors/UV1",
+      "operation": {
+        "kind": "primitive",
+        "parameters": {
+          "kind": "profile",
+          "profile": {
+            "holes": [
+              {
+                "name": "arm_opening",
+                "shape": {
+                  "center": [
+                    4.0,
+                    0.0
+                  ],
+                  "kind": "rectangle",
+                  "size": [
+                    2.1500000953674316,
+                    0.6200000047683716
+                  ]
+                }
+              }
+            ],
+            "outer": {
+              "center": [
+                4.0,
+                0.0
+              ],
+              "kind": "rectangle",
+              "size": [
+                2.5999999046325684,
+                0.949999988079071
+              ]
+            }
+          }
+        }
+      },
+      "operation_index": 0
+    },
+    "code": "program_failed",
+    "condition": "step_execution_failed",
+    "entity_scope": "unpublished_candidate",
+    "remedy": "revise parameters or the named step; the published document is unchanged",
+    "step": "cuff_profile"
+  },
+  "error": "construction program Some(\"cuff_profile\"): step_execution_failed",
+  "ok": false,
+  "revision": 0
+}

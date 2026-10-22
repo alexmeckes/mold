@@ -91,3 +91,10 @@ region edits, conforming cuts, convex-prism multi-edge fillets, connected disk U
 and diagnostics. `assembly`, `articulated` and `collision` expose read-only derived
 assets; `game::assembly_export::glb_articulated` exports rigid hierarchies and clips.
 These utilities do not introduce skinning, dynamics or automatic collision fitting.
+
+[Finished-asset editing](../../docs/finished-asset-editing.md) adds bounded
+convex/concave prismatic bevels, explicit curved-quad reprofile cuts and rail slides,
+and reprojected rigid surface attachments with contact diagnostics. Rust operations,
+JSONL selection edits and parameterized programs share the same geometry contracts.
+Native capability guards cover current content, history and abandoned requests.
+Optimization remains paused; topology and projection planning remain on the host.

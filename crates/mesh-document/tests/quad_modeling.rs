@@ -61,6 +61,8 @@ fn without_quad_capability(d: &Document) -> String {
             && c != "surface_detailing_v1"
             && c != "shell_finishing_v1"
             && c != "curved_quad_editing_v1"
+            && c != "surface_attachments_v1"
+            && c != "prismatic_bevel_v1"
     });
     let hash = serde_json::to_vec(&s)
         .unwrap()
@@ -327,16 +329,19 @@ fn seed_ids_are_forbidden_in_programs_and_ambiguous_slide_direction_rejects() {
 }
 
 fn curved_quad_base() -> PolyMesh {
-    let mut m = PolyMesh::default();
-    m.vertices = [
-        (1, [0., 0., 0.]),
-        (2, [1., 0., 0.]),
-        (3, [1., 1., 0.6]),
-        (4, [0., 1., 0.]),
-    ]
-    .into_iter()
-    .map(|(id, p)| (VertexId(id), p))
-    .collect();
+    let mut m = PolyMesh {
+        vertices: [
+            (1, [0., 0., 0.]),
+            (2, [1., 0., 0.]),
+            (3, [1., 1., 0.6]),
+            (4, [0., 1., 0.]),
+        ]
+        .into_iter()
+        .map(|(id, p)| (VertexId(id), p))
+        .collect(),
+        next_id: 10,
+        ..PolyMesh::default()
+    };
     m.faces.insert(
         FaceId(5),
         PolyFace {
@@ -371,7 +376,6 @@ fn curved_quad_base() -> PolyMesh {
             [1., 1., 1., 1.],
         ],
     );
-    m.next_id = 10;
     validate(&m).unwrap();
     m
 }

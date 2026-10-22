@@ -1,0 +1,22 @@
+{
+  "vertices": 414,
+  "faces": 378,
+  "support_quads": 48,
+  "assembly_instances": 4,
+  "triangles": 896,
+  "maxima": {
+    "position": 2.980232238769531e-07,
+    "uv0": 1.1175870895385742e-07,
+    "uv1": 1.1175870895385742e-07
+  },
+  "tolerance": 2e-06,
+  "remaining_fields_exact": true,
+  "closed_parts": true,
+  "no_authoring_intersections": true,
+  "attachment_clearance": 0.008,
+  "attachment_checks": 24,
+  "source_channels_exact": true,
+  "all_faces_uv1_colors": true,
+  "undo_redo_native_continue": true,
+  "optimization": "paused"
+}

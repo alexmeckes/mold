@@ -1,0 +1,1181 @@
+[
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "forearm",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "command": "define_program",
+          "program": {
+            "version": 1,
+            "parameters": {
+              "width": {
+                "value": 2.4,
+                "min": 2.4,
+                "max": 2.5
+              },
+              "panel_depth": {
+                "value": 0.025,
+                "min": 0.02,
+                "max": 0.035
+              }
+            },
+            "steps": [
+              {
+                "name": "cuff_profile",
+                "action": {
+                  "kind": "profile",
+                  "outer": {
+                    "kind": "rectangle",
+                    "center": [
+                      4,
+                      0
+                    ],
+                    "size": [
+                      2.6,
+                      0.95
+                    ]
+                  },
+                  "holes": [
+                    {
+                      "name": "arm_opening",
+                      "shape": {
+                        "kind": "rectangle",
+                        "center": [
+                          4,
+                          0
+                        ],
+                        "size": [
+                          2.15,
+                          0.62
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "cuff_extrude",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "cuff_profile",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "extrude_profile",
+                    "height": 0.22
+                  }
+                }
+              },
+              {
+                "name": "cuff_material",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          2.6,
+                          -0.6,
+                          -0.01
+                        ],
+                        "max": [
+                          5.4,
+                          0.6,
+                          0.3
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_material",
+                    "material": 4
+                  }
+                }
+              },
+              {
+                "name": "cuff_color_before",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.12,
+                        0.17,
+                        0.22,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "cuff_bevel",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "edge_bounds",
+                        "min": [
+                          2.92499,
+                          -0.31001,
+                          0.1
+                        ],
+                        "max": [
+                          5.07501,
+                          0.31001,
+                          0.12
+                        ],
+                        "mode": "intersects"
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 4,
+                    "max_count": 4
+                  },
+                  "operation": {
+                    "kind": "prismatic_bevel",
+                    "width": 0.045,
+                    "segments": 4
+                  }
+                }
+              },
+              {
+                "name": "cuff_final_uv1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "project_uv",
+                      "projection": {
+                        "kind": "planar",
+                        "origin": [
+                          0,
+                          0,
+                          0
+                        ],
+                        "u": [
+                          1,
+                          0.17,
+                          0.21
+                        ],
+                        "v": [
+                          0.11,
+                          1,
+                          0.31
+                        ]
+                      },
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "cuff_final_color",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.12,
+                        0.17,
+                        0.22,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "cuff_part",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "flatten",
+                      "origin": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "normal": [
+                        0,
+                        0,
+                        1
+                      ],
+                      "strength": 0
+                    }
+                  }
+                }
+              },
+              {
+                "name": "cover_grid",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "grid",
+                    "size": [
+                      {
+                        "parameter": "width",
+                        "scale": 1,
+                        "offset": 0
+                      },
+                      3.6
+                    ],
+                    "divisions": [
+                      6,
+                      6
+                    ]
+                  },
+                  "origin": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "material": 0
+                }
+              },
+              {
+                "name": "curve_cover",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "deform",
+                    "deformation": {
+                      "kind": "lattice",
+                      "min": [
+                        {
+                          "parameter": "width",
+                          "scale": -0.5,
+                          "offset": 0
+                        },
+                        -1.8,
+                        -0.1
+                      ],
+                      "max": [
+                        {
+                          "parameter": "width",
+                          "scale": 0.5,
+                          "offset": 0
+                        },
+                        1.8,
+                        0.1
+                      ],
+                      "resolution": [
+                        3,
+                        2,
+                        2
+                      ],
+                      "control_points": [
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -1.8,
+                          -0.05500000000000001
+                        ],
+                        [
+                          0,
+                          -1.8,
+                          0.5
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -1.8,
+                          -0.14500000000000002
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          1.8,
+                          -0.14500000000000002
+                        ],
+                        [
+                          0,
+                          1.8,
+                          0.5
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          1.8,
+                          -0.05500000000000001
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -1.8,
+                          0.14500000000000002
+                        ],
+                        [
+                          0,
+                          -1.8,
+                          0.7
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -1.8,
+                          0.05500000000000001
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          1.8,
+                          0.05500000000000001
+                        ],
+                        [
+                          0,
+                          1.8,
+                          0.7
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          1.8,
+                          0.14500000000000002
+                        ]
+                      ],
+                      "outside": "reject"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "cover_uv1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "project_uv",
+                      "projection": {
+                        "kind": "planar",
+                        "origin": [
+                          0,
+                          0,
+                          0
+                        ],
+                        "u": [
+                          1,
+                          0.17,
+                          0.21
+                        ],
+                        "v": [
+                          0.11,
+                          1,
+                          0.31
+                        ]
+                      },
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "cover_color",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.42,
+                        0.52,
+                        0.61,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "left_support",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "edge_bounds",
+                        "min": [
+                          -1.3,
+                          -1.80001,
+                          -0.2
+                        ],
+                        "max": [
+                          -0.79,
+                          -1.79999,
+                          0.6
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "curved_loop_cut_reprofile",
+                    "factor": 0.2
+                  }
+                }
+              },
+              {
+                "name": "slide_left_support",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "left_support",
+                      "role": "edges.cut_edges"
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "curved_edge_slide",
+                    "direction": [
+                      -1,
+                      0,
+                      0
+                    ],
+                    "min_dot": 0.8,
+                    "factor": 0.15
+                  }
+                }
+              },
+              {
+                "name": "right_support",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "edge_bounds",
+                        "min": [
+                          0.79,
+                          -1.80001,
+                          -0.2
+                        ],
+                        "max": [
+                          1.3,
+                          -1.79999,
+                          0.6
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "curved_loop_cut_reprofile",
+                    "factor": 0.8
+                  }
+                }
+              },
+              {
+                "name": "panel_region",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          -0.43,
+                          -1.21,
+                          -0.1
+                        ],
+                        "max": [
+                          0.43,
+                          1.21,
+                          0.6
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "flatten",
+                      "origin": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "normal": [
+                        0,
+                        0,
+                        1
+                      ],
+                      "strength": 0
+                    }
+                  }
+                }
+              },
+              {
+                "name": "recess_panel",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "panel_region",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "surface_region",
+                    "inset": 0.01,
+                    "depth": {
+                      "parameter": "panel_depth",
+                      "scale": -1,
+                      "offset": 0
+                    }
+                  }
+                }
+              },
+              {
+                "name": "panel_material",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "recess_panel",
+                      "role": "cap"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_material",
+                    "material": 1
+                  }
+                }
+              },
+              {
+                "name": "panel_border",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "recess_panel",
+                      "role": "border"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_material",
+                    "material": 2
+                  }
+                }
+              },
+              {
+                "name": "finish_cover",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          -1.3,
+                          -1.81,
+                          -0.2
+                        ],
+                        "max": [
+                          1.3,
+                          1.81,
+                          0.6
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "shell_finish",
+                    "params": {
+                      "thickness": 0.025,
+                      "material": 2,
+                      "rim": {
+                        "kind": "round",
+                        "width": 0.004,
+                        "segments": 3
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "name": "head_blank",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "segmented_box",
+                    "size": [
+                      0.1,
+                      0.1,
+                      0.045
+                    ],
+                    "divisions": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "origin": [
+                    0,
+                    0,
+                    1.5
+                  ],
+                  "material": 3
+                }
+              },
+              {
+                "name": "head_uv1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "project_uv",
+                      "projection": {
+                        "kind": "planar",
+                        "origin": [
+                          0,
+                          0,
+                          0
+                        ],
+                        "u": [
+                          1,
+                          0.17,
+                          0.21
+                        ],
+                        "v": [
+                          0.11,
+                          1,
+                          0.31
+                        ]
+                      },
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "head_color",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.92,
+                        0.48,
+                        0.12,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "seated_heads",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "surface_attach",
+                    "target_selection": "finish_cover.faces",
+                    "params": {
+                      "samples": [
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.375,
+                            "offset": 0
+                          },
+                          -1.23,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.375,
+                            "offset": 0
+                          },
+                          0.17,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.375,
+                            "offset": 0
+                          },
+                          1.28,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.375,
+                            "offset": 0
+                          },
+                          -1.23,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.375,
+                            "offset": 0
+                          },
+                          0.17,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.375,
+                            "offset": 0
+                          },
+                          1.28,
+                          1
+                        ]
+                      ],
+                      "projection": {
+                        "kind": "directional",
+                        "direction": [
+                          0,
+                          0,
+                          -1
+                        ]
+                      },
+                      "max_distance": 2,
+                      "normal_offset": 0.008,
+                      "anchor": [
+                        0,
+                        0,
+                        1.4775
+                      ],
+                      "source_forward": [
+                        1,
+                        0,
+                        0
+                      ],
+                      "source_up": [
+                        0,
+                        0,
+                        1
+                      ],
+                      "target_forward": [
+                        1,
+                        0,
+                        0
+                      ],
+                      "normal_policy": "hit_triangle",
+                      "ambiguity": "reject",
+                      "keep_original": false
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "inspect_surface_attachments",
+      "selection": "finish_cover.faces",
+      "params": {
+        "samples": [
+          [
+            -0.8999999999999999,
+            -1.23,
+            1
+          ],
+          [
+            -0.8999999999999999,
+            0.17,
+            1
+          ],
+          [
+            -0.8999999999999999,
+            1.28,
+            1
+          ],
+          [
+            0.8999999999999999,
+            -1.23,
+            1
+          ],
+          [
+            0.8999999999999999,
+            0.17,
+            1
+          ],
+          [
+            0.8999999999999999,
+            1.28,
+            1
+          ]
+        ],
+        "projection": {
+          "kind": "directional",
+          "direction": [
+            0,
+            0,
+            -1
+          ]
+        },
+        "max_distance": 2,
+        "normal_offset": 0.008,
+        "anchor": [
+          0,
+          0,
+          1.4775
+        ],
+        "source_forward": [
+          1,
+          0,
+          0
+        ],
+        "source_up": [
+          0,
+          0,
+          1
+        ],
+        "target_forward": [
+          1,
+          0,
+          0
+        ],
+        "normal_policy": "hit_triangle",
+        "ambiguity": "reject",
+        "keep_original": false
+      }
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "resize",
+      "expected_revision": 1,
+      "commands": [
+        {
+          "command": "set_parameters",
+          "values": {
+            "width": 2.5,
+            "panel_depth": 0.03
+          }
+        }
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "inspect_surface_attachments",
+      "selection": "finish_cover.faces",
+      "params": {
+        "samples": [
+          [
+            -0.9375,
+            -1.23,
+            1
+          ],
+          [
+            -0.9375,
+            0.17,
+            1
+          ],
+          [
+            -0.9375,
+            1.28,
+            1
+          ],
+          [
+            0.9375,
+            -1.23,
+            1
+          ],
+          [
+            0.9375,
+            0.17,
+            1
+          ],
+          [
+            0.9375,
+            1.28,
+            1
+          ]
+        ],
+        "projection": {
+          "kind": "directional",
+          "direction": [
+            0,
+            0,
+            -1
+          ]
+        },
+        "max_distance": 2,
+        "normal_offset": 0.008,
+        "anchor": [
+          0,
+          0,
+          1.4775
+        ],
+        "source_forward": [
+          1,
+          0,
+          0
+        ],
+        "source_up": [
+          0,
+          0,
+          1
+        ],
+        "target_forward": [
+          1,
+          0,
+          0
+        ],
+        "normal_policy": "hit_triangle",
+        "ambiguity": "reject",
+        "keep_original": false
+      }
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "invalid",
+      "expected_revision": 2,
+      "commands": [
+        {
+          "command": "set_parameters",
+          "values": {
+            "width": 20
+          }
+        }
+      ]
+    },
+    "ok": false,
+    "error": "construction program None: invalid parameter or bounds: width"
+  }
+]

@@ -50,3 +50,10 @@ Native use of these operations requires `articulated_game_assets_v1`; loading ol
 checkpoints upgrades them only when current content, history and recorded requests
 do not contain unmarked newer operations. Assembly and rig manifests remain portable
 sidecars resolved against current named selections, outside document history.
+
+[Finished-asset editing](../../docs/finished-asset-editing.md) adds bounded
+convex/concave prismatic bevels, explicit curved-quad reprofile cuts and rail slides,
+and reprojected rigid surface attachments with contact diagnostics. Rust operations,
+JSONL selection edits and parameterized programs share the same geometry contracts.
+Native capability guards cover current content, history and abandoned requests.
+Optimization remains paused; topology and projection planning remain on the host.

@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 3m 28s
+     Running tests/quad_modeling.rs (target/release/deps/quad_modeling-97220a193af0842e)
+
+running 4 tests
+test declared_quad_surface_and_shading_survive_native_persistence_and_guard_old_edits ... ok
+test curved_support_program_regenerates_retains_attributes_and_guards_history_capability ... ok
+test seed_ids_are_forbidden_in_programs_and_ambiguous_slide_direction_rejects ... ok
+test quad_program_regenerates_semantic_rails_and_rejects_atomically ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s
+

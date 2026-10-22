@@ -15,3 +15,8 @@ Selection edits use the same shape with numeric scalar values. Low-level `Operat
 Read-only JSONL command `inspect_surface_attachments` accepts `selection` (target name) and numeric `params`. Response `contacts.samples` contains actual triangle hits and normals; `anchors` contains each hit plus `normal_offset * normal`. `coordinate_space` is `document_model_units`. The Rust equivalent is `surface_attach::inspect_contacts`.
 
 Copies remain disjoint topology. All existing exact geometric intersection validation remains active, including touching: a source underside seated with zero clearance can reject. Supply positive clearance and enough clearance for the curved surface under the entire source footprint. This operation does not deform the source, weld surfaces, avoid collisions or infer an attachment footprint. A finite normal offset can move the copy through other geometry and is still validated atomically. Native checkpoints require `surface_attachments_v1`, including operation data retained only in history or abandoned request receipts.
+
+The shared repetition precision audit rejects transforms whose f32 error exceeds
+`1e-5` times the shortest source edge. Small details authored far from the origin
+can fail this bound; authoring a reusable detail near the model origin reduces
+cancellation. This guard remains active for both backends.

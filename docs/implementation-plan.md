@@ -1,9 +1,11 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [curved surface detailing](curved-surface-detailing.md),
-covering curved-region inset/depth, explicit conform normal policies, projected
-surface paths/cuts and multi-span polygon-profile sweeps. Acceptance uses a sci-fi
-shoulder armor workflow with attributed vent openings and reusable routing parts.
+Current modeling milestone: [finished-asset editing](finished-asset-editing.md),
+covering bounded convex/concave prismatic bevels, curved-quad reprofile cuts and
+rail slides, and rigid reprojected surface attachments with readable contacts.
+Acceptance uses a parameterized robot forearm with a curved recessed cover,
+rounded cuff openings and six fasteners. The preceding [shell finishing](shell-finishing.md)
+milestone added attributed thickness, profiled rims, hollow sweeps and curve copies.
 Optimization remains paused; the historical performance targets below are unchanged.
 
 Status reviewed October 21, 2026. This is a roadmap with partial implementations,
@@ -45,9 +47,9 @@ vertical slices; that does not make their full acceptance gates complete.
 
 [Composable solids](composable-solids.md) now support repeated Booleans on validated
 concave sources with concave or convex named operands. Remaining modeling work includes
-nonorthogonal/concave rounded junctions beyond the implemented orthogonal
-chains and complete networks, topology-changing profile offsets,
-additional correspondence policies, semi-sharp or
+connected nonorthogonal/concave rounded junctions beyond the implemented orthogonal
+networks and endpoint-disjoint prismatic bevels, topology-changing profile offsets,
+additional correspondence policies,
 limit-surface subdivision, and stronger assembly/edit composition. These need their
 own contracts and adversarial fixtures. No new optimization work is scheduled here.
 

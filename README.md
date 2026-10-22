@@ -17,9 +17,9 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | --- | --- | --- |
 | Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; quad grids, segmented boxes, discs/rings, wedges, icospheres, ribbons, cubic variable sweeps, multi-span arbitrary-profile sweeps with named holes | Explicit polygonal sampling and per-constructor budgets |
 | Profiles and surfaces | Rounded/slot/polygon profiles, named holes, offsets, hollow extrusion, revolve, open/closed sweep, loft | Convex offsets; explicit path sampling; matched loft boundaries |
-| Local modeling | Attributed extract/duplicate/separate, conforming regional cuts, corner connects, region inset/extrusion, bridge/split/flip/collapse/delete, chamfers, orthogonal/prismatic fillets, convex local bevel networks, bend/taper/twist, lattice FFD and vertex conforming with explicit normal policies, curved-region edits and projected surface cuts | Operation-specific topology, field and geometry audits |
-| Quads and shading | Loop/ring queries, cuts, slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
-| Repetition and joining | Mirror, welded mirror, linear/radial arrays, curve-following copies, boundary weld, atomic mesh stitch, unequal-loop bridge, boundary caps, attributed solidify, profiled shell rims | Explicit tolerances and topology contracts; arrays do not weld implicitly |
+| Local modeling | Attributed extract/duplicate/separate, conforming regional cuts, corner connects, region inset/extrusion, bridge/split/flip/collapse/delete, chamfers, orthogonal/prismatic fillets, convex local bevel networks, bounded convex/concave prismatic bevels, bend/taper/twist, lattice FFD and vertex conforming with explicit normal policies, curved-region edits and projected surface cuts | Operation-specific topology, field and geometry audits |
+| Quads and shading | Loop/ring queries, planar and explicit curved reprofile cuts/slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
+| Repetition and joining | Mirror, welded mirror, linear/radial arrays, curve-following and surface-attached copies, boundary weld, atomic mesh stitch, unequal-loop bridge, boundary caps, attributed solidify, profiled shell rims | Explicit tolerances and topology contracts; arrays do not weld implicitly |
 | Solid operations | Concave-input CSG, plane cut/cap/bisect, named bodies; axial and face-local screw features | Closed oriented inputs; bounded clipping and f32 conversion |
 | Game shape/attributes | Falloff transforms, flatten, relax, seeded displacement, UV projection/packing/trim alignment, pinned conformal solves, stitching, density atlases, UV1, corner colors, tangent frames | Bounded seam charts and harmonic/LSCM solves; selected-triangle overlap audits |
 | Derived game assets | Seam-aware LODs, compound collision, GLB PBR/textures, named reusable assemblies, rigid hierarchy/joints/clips | CPU derivation; target counts can be protected; explicit proxies do not fit themselves |
@@ -27,7 +27,11 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | Documents | Parameters, named outputs, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
 | Inspection | JSONL commands and generated schemas, queries, ray/nearest hits, OBJ import/export, GLB export, complete mesh/shading reads, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
 
-The newest [shell finishing tools](docs/shell-finishing.md) add attributed solidify,
+The newest [finished-asset editing tools](docs/finished-asset-editing.md) add bounded
+nonconvex prismatic bevels, curved-quad support editing and reprojected surface
+attachments with readable contacts and explicit mounting clearance.
+
+The [shell finishing tools](docs/shell-finishing.md) add attributed solidify,
 profiled sheet shells, hollow multi-span conduits and curve-following component copies.
 The [curved surface detailing tools](docs/curved-surface-detailing.md) add
 connected curved-region inset/depth, crease-aware conforming policies and diagnostics,
@@ -98,9 +102,20 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
+The finished-asset editing milestone passes **476 workspace tests, 0 failed,
+1 existing ignored manual diagnostic**, plus strict Clippy and formatting. All
+18 schemas, 56 operation contracts and 36 game contracts are discoverable through
+the API. The robot forearm validates local convex/concave bevels, curved quad
+support editing and six surface-mounted details through parameter replay, native
+reopening and GPU/reference comparison (maximum position difference 2.98e-7
+under the unchanged 2e-6 policy). Its four assembled instances total 896 triangles;
+Khronos reports zero errors/warnings and actual Godot import passes. See
+[finished-asset verification](artifacts/finished-asset-editing/verification.md) for
+reproducible evidence and bounded contracts. Optimization remains paused.
+
 The shell-finishing milestone passed **460 workspace tests, 0 failed, 1 existing
 ignored manual diagnostic**, plus strict Clippy and formatting. Eighteen schemas,
-52 operation contracts and 36 game contracts are discoverable. The shoulder workflow
+52 operation contracts and 36 game contracts were discoverable at that revision. The shoulder workflow
 verifies attributed shell rims, a hollow conduit and seven seated curve-following
 fasteners through parameter replay, native reopening, GPU/reference comparison,
 Khronos validation and actual Godot import. Maximum position difference is
@@ -111,7 +126,7 @@ four-part, 1,576-triangle asset, reproducible checks and bounded claims.
 The curved hard-surface milestone records **410 workspace tests passed, 0 failed,
 1 existing ignored manual diagnostic**, followed by focused UV, tangent and JSONL
 regression checks after review fixes. Strict workspace Clippy and formatting pass.
-Sixteen schemas, 46 operation examples and 36 game contracts are discoverable.
+Sixteen schemas, 46 operation examples and 36 game contracts were discoverable at that revision.
 The helmet workflow exercises editable crease/lattice controls, conforming,
 bevels, two UV channels, regeneration, persistence, articulated export and Godot
 import. See [curved hard-surface verification](artifacts/curved-hard-surface/verification.md)
@@ -119,7 +134,7 @@ for measured GPU/reference tolerances, independent export checks and bounded cla
 
 The previous articulated game-asset milestone passed **386 tests, 0 failed, 1 existing
 ignored manual diagnostic**, plus strict workspace Clippy and formatting. Sixteen
-schemas and 33 game contracts are discoverable. Independent Godot import checks, with animation key reduction disabled, verify
+schemas and 33 game contracts were discoverable at that revision. Independent Godot import checks, with animation key reduction disabled, verify
 rigid animation, fixed hinge pivots and attached collision; one axis-parallel physics
 ray mismatch is retained as a known negative case. See
 [articulated verification](artifacts/articulated-game-assets/verification.md) for
@@ -130,7 +145,7 @@ manual diagnostic, plus strict workspace Clippy and formatting. The doorway
 matches GPU/CPU meshes and GLB bytes, preserves attributes through parameter
 regeneration and save/reopen, and keeps its collision aperture open. Khronos
 validation reports zero errors/warnings. Thirteen schemas and 27 game contracts
-are discoverable. See [modular verification](artifacts/modular-game-assets/verification.md)
+were discoverable at that revision. See [modular verification](artifacts/modular-game-assets/verification.md)
 for evidence, bounded contracts and final follow-up checks.
 
 The previous game asset checkpoint recorded **334 passed, 0 failed, 1 ignored**
@@ -140,7 +155,7 @@ matches the explicit CPU mesh exactly, including attributes, and survives parame
 changes, rejection, undo/redo and native reopening. Rock LODs reach 80→60→40 triangles.
 Both GLBs pass Khronos validation with zero errors and zero warnings. Eight generated
 schemas and all 43 operation examples pass independent schema validation; 22 game
-contracts are discoverable through the API.
+contracts were discoverable through the API at that revision.
 [Game verification](artifacts/game-assets/verification.md) ·
 [Workspace tests](artifacts/game-assets/validation/workspace.log) ·
 [Final game tests](artifacts/game-assets/validation/targeted-final.log).

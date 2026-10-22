@@ -37,6 +37,20 @@ in the polygon path; certified GPU predicates and broad backend portability rema
 See [solid modeling](solid-modeling.md) and [quad modeling](quad-and-hard-surface-modeling.md)
 and [new modeling primitives](modeling-primitives.md) for bounded contracts and verification.
 
+## Finished-asset editing status
+
+[Finished-asset tools](finished-asset-editing.md) add bounded convex/concave
+prismatic bevels on nonconvex bodies, explicitly shape-changing curved-quad cuts
+and rail slides, and attributed rigid copies reprojected to selected triangles.
+Read-only attachment diagnostics expose contacts, normal provenance and offset
+anchors. [Shell finishing](shell-finishing.md) provides attributed thickness,
+profiled sheet rims, hollow multi-span sweeps and sampled curve repetition.
+
+These retain CPU topology/projection/attribute planning, configured GPU recipe
+materialization and full output validation. They introduce no new residency,
+allocation or dispatch optimization. Bevel geometry and mounting-footprint limits
+are explicit contracts, and new operation families have native capability guards.
+
 ## Curved surface detailing status
 
 The [surface detailing tools](curved-surface-detailing.md) add connected disk-region
