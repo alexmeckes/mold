@@ -562,6 +562,15 @@ pub(crate) fn build(
             .values()
             .filter(|old| old.seam && old.vertices.iter().any(|v| degree.contains_key(v)))
         {
+            let pair = key(old.vertices);
+            if !e.vertices.iter().all(|v| {
+                old.vertices.contains(v)
+                    || retained_points
+                        .get(&pair)
+                        .is_some_and(|ids| ids.contains(v))
+            }) {
+                continue;
+            }
             let a = source.vertices[&old.vertices[0]];
             let d = sub(source.vertices[&old.vertices[1]], a);
             let l2 = dot(d, d);
