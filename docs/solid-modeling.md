@@ -114,7 +114,11 @@ and binary creases propagate to descendants. UV interpolation is per parent face
 it is not a separate smooth face-varying subdivision scheme.
 
 Use existing loop cuts and slides on planar control cages before subdivision to add
-support loops. Set smooth face shading when smooth rendered normals are desired.
+support loops. For already curved explicit-diagonal cages, use the opt-in
+`curved_loop_cut_reprofile` and `curved_edge_slide` contracts described in
+[quad editing](quad-and-hard-surface-modeling.md#curved-control-cage-editing-explicit-reprofile);
+these explicitly change the represented interior rather than preserving its old
+triangles. Set smooth face shading when smooth rendered normals are desired.
 Legacy topology edits that require planar faces can reject the resulting declared
 quad surfaces. This is finite refinement, not exact limit-surface evaluation, adaptive
 subdivision, or general quad remeshing. Roles are `faces` and `quads`.

@@ -2438,5 +2438,61 @@
         "segments": 4
       }
     }
+  },
+  "curved_loop_cut_reprofile": {
+    "selection": "simple planar or explicit-diagonal quad strip",
+    "constraints": [
+      "factor in (0,1)",
+      "strip must be unambiguous; seam/crease descendants are preserved",
+      "Explicit shape change: affine boundary-edge samples and zero_two child quads reprofile triangle interiors; no bilinear patch or exact old-surface preservation",
+      "UV0/UV1/colors follow actual source edge weights on cuts; face-local charts and seam/crease descendants preserved",
+      "Requires curved_quad_editing_v1; failed operations publish no changes"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces"
+    ],
+    "example": {
+      "kind": "curved_loop_cut_reprofile",
+      "parameters": {
+        "edge": 1,
+        "factor": 0.5
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "curved_edge_slide": {
+    "selection": "edges with explicit rails; affected faces simple planar or explicit-diagonal quads",
+    "constraints": [
+      "1..128 edges; factor in (0,1)",
+      "rails must resolve affected vertices without ambiguity",
+      "Rail deformation preserves authored corner attributes and diagonal; explicit fold and triangle orientation checks; no surface projection",
+      "UV0/UV1/colors follow actual source edge weights on cuts; face-local charts and seam/crease descendants preserved",
+      "Requires curved_quad_editing_v1; failed operations publish no changes"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces"
+    ],
+    "example": {
+      "kind": "curved_edge_slide",
+      "parameters": {
+        "edges": [
+          1
+        ],
+        "rails": [
+          [
+            2,
+            3
+          ],
+          [
+            4,
+            5
+          ]
+        ],
+        "factor": 0.25
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
   }
 }

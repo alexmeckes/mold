@@ -146,6 +146,7 @@ fn downgrade(d: &Document) -> String {
             && c != "curved_hard_surface_v1"
             && c != "surface_detailing_v1"
             && c != "shell_finishing_v1"
+            && c != "curved_quad_editing_v1"
     });
     checkpoint(s)
 }

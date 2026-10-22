@@ -86,6 +86,23 @@ fn convex_quad(m: &PolyMesh, f: &PolyFace) -> Result<(), ModelError> {
     }
     Ok(())
 }
+fn eligible_quad(m: &PolyMesh, f: &PolyFace, curved: bool) -> Result<(), ModelError> {
+    if !simple_quad(f) {
+        return Err(unsupported("quad edit requires simple four-corner faces"));
+    }
+    if curved {
+        // Undeclared faces still obey their planar contract. Declared faces use
+        // exact represented-f32 fold and projected-boundary validation.
+        if f.quad_diagonal.is_some() {
+            face_triangles(m, f)?;
+            Ok(())
+        } else {
+            convex_quad(m, f)
+        }
+    } else {
+        convex_quad(m, f)
+    }
+}
 fn position_on(f: &PolyFace, e: [VertexId; 2]) -> Option<usize> {
     (0..f.vertices.len())
         .find(|&i| key([f.vertices[i], f.vertices[(i + 1) % f.vertices.len()]]) == e)
@@ -250,6 +267,7 @@ pub(crate) fn loop_cut(
     factor: f32,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+    curved: bool,
 ) -> Result<QuadEditOutput, ModelError> {
     if !factor.is_finite() || factor <= 0. || factor >= 1. {
         return Err(invalid("loop cut factor must be finite in (0,1)"));
@@ -263,7 +281,7 @@ pub(crate) fn loop_cut(
     while let Some(e) = queue.pop() {
         for &id in &inc[&e] {
             let f = &source.faces[&id];
-            convex_quad(source, f)?;
+            eligible_quad(source, f, curved)?;
             faces.insert(id);
             if faces.len() > MAX_STRIP {
                 return Err(unsupported("loop cut exceeds 128 faces"));
@@ -306,6 +324,10 @@ pub(crate) fn loop_cut(
         let pair = key(e.vertices);
         let vertex = add_vertex(out, [0.; 3])?;
         recipes.insert(vertex, mixed(pair[0], pair[1], parameters[&pair], vertex));
+        out.vertices.insert(
+            vertex,
+            interpolation(source, pair[0], pair[1], parameters[&pair])?,
+        );
         inserted.insert(pair, vertex);
         for p in [key([pair[0], vertex]), key([vertex, pair[1]])] {
             attributes.insert(p, (e.seam, e.crease));
@@ -342,9 +364,51 @@ pub(crate) fn loop_cut(
             (vec![a, x, y, d], vec![ua, ux, uy, ud]),
             (vec![x, b, c, y], vec![ux, ub, uc, uy]),
         ] {
+            let weights = vertices
+                .iter()
+                .map(|v| {
+                    if let Some(k) = f.vertices.iter().position(|x| x == v) {
+                        vec![(k, 1.)]
+                    } else {
+                        recipes[v]
+                            .terms
+                            .iter()
+                            .map(|t| {
+                                (
+                                    f.vertices.iter().position(|x| *x == t.source).unwrap(),
+                                    t.weight,
+                                )
+                            })
+                            .collect()
+                    }
+                })
+                .collect::<Vec<_>>();
             let new = face_copy(out, f, vertices, uvs)?;
+            if curved {
+                out.faces.get_mut(&new).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+                eligible_quad(out, &out.faces[&new], true)?;
+                // Every child triangle must retain positive orientation against both
+                // actual source triangles, not an imagined bilinear patch.
+                for old in face_triangles(source, f)? {
+                    let p = old.map(|k| source.vertices[&f.vertices[k]]);
+                    let n = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+                    for tri in face_triangles(out, &out.faces[&new])? {
+                        let q = tri.map(|k| out.vertices[&out.faces[&new].vertices[k]]);
+                        if dot(n, cross(sub(q[1], q[0]), sub(q[2], q[0]))) <= 0. {
+                            return Err(unsupported(
+                                "curved cut would reverse a source triangle orientation",
+                            ));
+                        }
+                    }
+                }
+                attribute_transfer::corners(source, out, id, new, &weights);
+            }
             provenance.insert(new, vec![id]);
             created.push(new);
+        }
+        if curved {
+            out.game_attributes.uv1.remove(&id);
+            out.game_attributes.colors.remove(&id);
         }
         cut_edges.push(key([x, y]));
     }
@@ -363,6 +427,7 @@ pub(crate) fn edge_slide(
     factor: f32,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+    curved: bool,
 ) -> Result<QuadEditOutput, ModelError> {
     if edges.is_empty()
         || edges.len() > MAX_STRIP
@@ -426,18 +491,22 @@ pub(crate) fn edge_slide(
     for id in &affected {
         let f = &source.faces[id];
         if !simple_quad(f) {
-            return Err(unsupported(
-                "edge slide supports affected planar quads only",
-            ));
+            return Err(unsupported("edge slide requires simple affected quads"));
         }
-        convex_quad(source, f)?;
+        eligible_quad(source, f, curved)?;
         let mut moved = PolyMesh::default();
         for v in &f.vertices {
             moved
                 .vertices
                 .insert(*v, computed.get(v).copied().unwrap_or(source.vertices[v]));
         }
-        convex_quad(&moved, f)?;
+        let mut moved_face = f.clone();
+        if curved {
+            moved_face
+                .quad_diagonal
+                .get_or_insert(QuadDiagonal::ZeroTwo);
+        }
+        eligible_quad(&moved, &moved_face, curved)?;
         let original = face_triangles(source, f)?;
         for tri in original {
             let old = tri.map(|i| source.vertices[&f.vertices[i]]);
@@ -448,6 +517,16 @@ pub(crate) fn edge_slide(
                     .unwrap_or(source.vertices[&f.vertices[i]])
             });
             let before = cross(sub(old[1], old[0]), sub(old[2], old[0]));
+            if curved {
+                for represented in face_triangles(&moved, &moved_face)? {
+                    let q = represented.map(|k| moved.vertices[&f.vertices[k]]);
+                    if dot(before, cross(sub(q[1], q[0]), sub(q[2], q[0]))) <= 0. {
+                        return Err(unsupported(
+                            "curved slide would reverse a represented triangle orientation",
+                        ));
+                    }
+                }
+            }
             let after = cross(sub(new[1], new[0]), sub(new[2], new[0]));
             if dot(before, after) <= 0. {
                 return Err(unsupported(
@@ -464,7 +543,15 @@ pub(crate) fn edge_slide(
     }
     let mut result = output(affected);
     result.edge_roles.insert("slid_edges".into(), edge_pairs);
-    let _ = out;
+    if curved {
+        for id in &result.roles["faces"] {
+            out.faces
+                .get_mut(id)
+                .unwrap()
+                .quad_diagonal
+                .get_or_insert(QuadDiagonal::ZeroTwo);
+        }
+    }
     Ok(result)
 }
 pub(crate) fn dissolve(
