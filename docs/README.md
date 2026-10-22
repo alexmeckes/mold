@@ -16,6 +16,12 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Variable-width profile bevels](variable-profile-bevel.md): explicit endpoint widths on connected convex reference rims.
+- [Surface-matched bridges and fills](surface-blends.md): adjacent-face slope controls with a sampled join-angle acceptance bound.
+- [Quad shells](quad-shell.md): weighted thickness retaining logical quad skins and boundary walls.
+- [Three-port branch surfaces](branch-surface.md): shared topology through three authored junction paths.
+- [Robot shoulder housing](shoulder-housing.md): combined editable workflow and verification.
+
 - [Editable robot elbow housing](elbow-housing.md): all four spatial modeling tools, weighted shell, regeneration and native continuation.
 - [Attached multi-section lofts](attached-loft.md): reuse two endpoint loops through authored intermediate cross-sections.
 - [Nonplanar quad patches](nonplanar-quad-fill.md): spatial boundary grids with explicit projection, side controls and center bulge.

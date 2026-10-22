@@ -1,0 +1,730 @@
+{
+  "status": "pass",
+  "timestamp_utc": "2026-10-22T23:14:55.216416+00:00",
+  "optimization": "paused",
+  "binary_sha256": "84e47dbc2b23e245d50ded1a5de314ea5ea40701fd2dafbc208b8d6296fe3215",
+  "program_sha256": "075fd2cac9b2a56ce5ea1e5cdcf5618c158646030b48c8683671bcc4885db808",
+  "driver_sha256": "5262362f74804ab2aeadf05fba48f00c7743bdc1fdaae57281f7de4b6662974c",
+  "regenerated_values_sha256": "f6860223e42181262688819045daa415f98eb2d61c389686e2f1911e45cfbf64",
+  "helpers_sha256": "9847495413e9d80c53744078bf8de2e7ac977ec4fad8c9c5572e51e8defc28eb",
+  "reference": {
+    "backend": "explicit-reference",
+    "adapter": null,
+    "default_features": {
+      "tapered_ledge": {
+        "topology": {
+          "components": [
+            {
+              "faces": 10,
+              "vertices": 12,
+              "euler": 2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 12,
+          "edges": 20,
+          "faces": 10,
+          "quads": 10,
+          "triangles": 20,
+          "boundary_edges": 0
+        },
+        "independent_plane_offset_samples": 8,
+        "distinct_widths": [
+          0.125,
+          0.1875
+        ]
+      },
+      "shoulder_branch": {
+        "topology": {
+          "components": [
+            {
+              "faces": 28,
+              "vertices": 33,
+              "euler": -1,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 33,
+          "edges": 62,
+          "faces": 28,
+          "quads": 28,
+          "triangles": 56,
+          "boundary_edges": 12
+        },
+        "source_geometry_fields_retained": true,
+        "three_ports_joined_with_shared_quads": true
+      },
+      "shoulder_blend": {
+        "topology": {
+          "components": [
+            {
+              "faces": 40,
+              "vertices": 45,
+              "euler": -1,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 45,
+          "edges": 86,
+          "faces": 40,
+          "quads": 40,
+          "triangles": 80,
+          "boundary_edges": 12
+        },
+        "source_geometry_fields_retained": true,
+        "max_boundary_angle_radians": 0.612450462874022,
+        "allowed_boundary_angle_radians": 0.65,
+        "boundary_edges_audited": 8
+      },
+      "housing_shell": {
+        "topology": {
+          "components": [
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 90,
+          "edges": 184,
+          "faces": 92,
+          "quads": 92,
+          "triangles": 184,
+          "boundary_edges": 0
+        },
+        "quad_faces": 92,
+        "paired_thickness_samples": 45,
+        "base_thickness": 0.2
+      },
+      "matched_cover": {
+        "topology": {
+          "components": [
+            {
+              "faces": 64,
+              "vertices": 81,
+              "euler": 1,
+              "signed_volume": null
+            },
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 2,
+          "vertices": 171,
+          "edges": 328,
+          "faces": 156,
+          "quads": 156,
+          "triangles": 312,
+          "boundary_edges": 32
+        },
+        "source_geometry_fields_retained": true,
+        "max_boundary_angle_radians": 0.14189705460416438,
+        "allowed_boundary_angle_radians": 0.16,
+        "boundary_edges_audited": 16
+      },
+      "cover_shell": {
+        "topology": {
+          "components": [
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            },
+            {
+              "faces": 160,
+              "vertices": 162,
+              "euler": 2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 2,
+          "vertices": 252,
+          "edges": 504,
+          "faces": 252,
+          "quads": 252,
+          "triangles": 504,
+          "boundary_edges": 0
+        },
+        "quad_faces": 160,
+        "paired_thickness_samples": 81,
+        "base_thickness": 0.125
+      }
+    },
+    "regenerated_features": {
+      "tapered_ledge": {
+        "topology": {
+          "components": [
+            {
+              "faces": 10,
+              "vertices": 12,
+              "euler": 2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 12,
+          "edges": 20,
+          "faces": 10,
+          "quads": 10,
+          "triangles": 20,
+          "boundary_edges": 0
+        },
+        "independent_plane_offset_samples": 8,
+        "distinct_widths": [
+          0.15,
+          0.2
+        ]
+      },
+      "shoulder_branch": {
+        "topology": {
+          "components": [
+            {
+              "faces": 28,
+              "vertices": 33,
+              "euler": -1,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 33,
+          "edges": 62,
+          "faces": 28,
+          "quads": 28,
+          "triangles": 56,
+          "boundary_edges": 12
+        },
+        "source_geometry_fields_retained": true,
+        "three_ports_joined_with_shared_quads": true
+      },
+      "shoulder_blend": {
+        "topology": {
+          "components": [
+            {
+              "faces": 40,
+              "vertices": 45,
+              "euler": -1,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 45,
+          "edges": 86,
+          "faces": 40,
+          "quads": 40,
+          "triangles": 80,
+          "boundary_edges": 12
+        },
+        "source_geometry_fields_retained": true,
+        "max_boundary_angle_radians": 0.5997540998920328,
+        "allowed_boundary_angle_radians": 0.65,
+        "boundary_edges_audited": 8
+      },
+      "housing_shell": {
+        "topology": {
+          "components": [
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 90,
+          "edges": 184,
+          "faces": 92,
+          "quads": 92,
+          "triangles": 184,
+          "boundary_edges": 0
+        },
+        "quad_faces": 92,
+        "paired_thickness_samples": 45,
+        "base_thickness": 0.25
+      },
+      "matched_cover": {
+        "topology": {
+          "components": [
+            {
+              "faces": 64,
+              "vertices": 81,
+              "euler": 1,
+              "signed_volume": null
+            },
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 2,
+          "vertices": 171,
+          "edges": 328,
+          "faces": 156,
+          "quads": 156,
+          "triangles": 312,
+          "boundary_edges": 32
+        },
+        "source_geometry_fields_retained": true,
+        "max_boundary_angle_radians": 2.1073424255447017e-08,
+        "allowed_boundary_angle_radians": 0.16,
+        "boundary_edges_audited": 16
+      },
+      "cover_shell": {
+        "topology": {
+          "components": [
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            },
+            {
+              "faces": 160,
+              "vertices": 162,
+              "euler": 2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 2,
+          "vertices": 252,
+          "edges": 504,
+          "faces": 252,
+          "quads": 252,
+          "triangles": 504,
+          "boundary_edges": 0
+        },
+        "quad_faces": 160,
+        "paired_thickness_samples": 81,
+        "base_thickness": 0.15
+      }
+    },
+    "default": {
+      "components": [
+        {
+          "faces": 92,
+          "vertices": 90,
+          "euler": -2,
+          "signed_volume": 4.99071290663583
+        },
+        {
+          "faces": 160,
+          "vertices": 162,
+          "euler": 2,
+          "signed_volume": 2.251906787605366
+        }
+      ],
+      "component_count": 2,
+      "vertices": 252,
+      "edges": 504,
+      "faces": 252,
+      "quads": 252,
+      "triangles": 504,
+      "boundary_edges": 0
+    },
+    "regenerated": {
+      "components": [
+        {
+          "faces": 92,
+          "vertices": 90,
+          "euler": -2,
+          "signed_volume": 6.488754944026007
+        },
+        {
+          "faces": 160,
+          "vertices": 162,
+          "euler": 2,
+          "signed_volume": 2.7701017751203767
+        }
+      ],
+      "component_count": 2,
+      "vertices": 252,
+      "edges": 504,
+      "faces": 252,
+      "quads": 252,
+      "triangles": 504,
+      "boundary_edges": 0
+    },
+    "private_preview": true,
+    "replay": true,
+    "regeneration": true,
+    "atomic_geometry_rejection": true,
+    "undo_redo": true,
+    "native_continuation": true,
+    "intersection_free": true
+  },
+  "gpu": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "default_features": {
+      "tapered_ledge": {
+        "topology": {
+          "components": [
+            {
+              "faces": 10,
+              "vertices": 12,
+              "euler": 2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 12,
+          "edges": 20,
+          "faces": 10,
+          "quads": 10,
+          "triangles": 20,
+          "boundary_edges": 0
+        },
+        "independent_plane_offset_samples": 8,
+        "distinct_widths": [
+          0.125,
+          0.1875
+        ]
+      },
+      "shoulder_branch": {
+        "topology": {
+          "components": [
+            {
+              "faces": 28,
+              "vertices": 33,
+              "euler": -1,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 33,
+          "edges": 62,
+          "faces": 28,
+          "quads": 28,
+          "triangles": 56,
+          "boundary_edges": 12
+        },
+        "source_geometry_fields_retained": true,
+        "three_ports_joined_with_shared_quads": true
+      },
+      "shoulder_blend": {
+        "topology": {
+          "components": [
+            {
+              "faces": 40,
+              "vertices": 45,
+              "euler": -1,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 45,
+          "edges": 86,
+          "faces": 40,
+          "quads": 40,
+          "triangles": 80,
+          "boundary_edges": 12
+        },
+        "source_geometry_fields_retained": true,
+        "max_boundary_angle_radians": 0.612450462874022,
+        "allowed_boundary_angle_radians": 0.65,
+        "boundary_edges_audited": 8
+      },
+      "housing_shell": {
+        "topology": {
+          "components": [
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 90,
+          "edges": 184,
+          "faces": 92,
+          "quads": 92,
+          "triangles": 184,
+          "boundary_edges": 0
+        },
+        "quad_faces": 92,
+        "paired_thickness_samples": 45,
+        "base_thickness": 0.2
+      },
+      "matched_cover": {
+        "topology": {
+          "components": [
+            {
+              "faces": 64,
+              "vertices": 81,
+              "euler": 1,
+              "signed_volume": null
+            },
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 2,
+          "vertices": 171,
+          "edges": 328,
+          "faces": 156,
+          "quads": 156,
+          "triangles": 312,
+          "boundary_edges": 32
+        },
+        "source_geometry_fields_retained": true,
+        "max_boundary_angle_radians": 0.14189705460416438,
+        "allowed_boundary_angle_radians": 0.16,
+        "boundary_edges_audited": 16
+      },
+      "cover_shell": {
+        "topology": {
+          "components": [
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            },
+            {
+              "faces": 160,
+              "vertices": 162,
+              "euler": 2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 2,
+          "vertices": 252,
+          "edges": 504,
+          "faces": 252,
+          "quads": 252,
+          "triangles": 504,
+          "boundary_edges": 0
+        },
+        "quad_faces": 160,
+        "paired_thickness_samples": 81,
+        "base_thickness": 0.125
+      }
+    },
+    "regenerated_features": {
+      "tapered_ledge": {
+        "topology": {
+          "components": [
+            {
+              "faces": 10,
+              "vertices": 12,
+              "euler": 2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 12,
+          "edges": 20,
+          "faces": 10,
+          "quads": 10,
+          "triangles": 20,
+          "boundary_edges": 0
+        },
+        "independent_plane_offset_samples": 8,
+        "distinct_widths": [
+          0.15,
+          0.2
+        ]
+      },
+      "shoulder_branch": {
+        "topology": {
+          "components": [
+            {
+              "faces": 28,
+              "vertices": 33,
+              "euler": -1,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 33,
+          "edges": 62,
+          "faces": 28,
+          "quads": 28,
+          "triangles": 56,
+          "boundary_edges": 12
+        },
+        "source_geometry_fields_retained": true,
+        "three_ports_joined_with_shared_quads": true
+      },
+      "shoulder_blend": {
+        "topology": {
+          "components": [
+            {
+              "faces": 40,
+              "vertices": 45,
+              "euler": -1,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 45,
+          "edges": 86,
+          "faces": 40,
+          "quads": 40,
+          "triangles": 80,
+          "boundary_edges": 12
+        },
+        "source_geometry_fields_retained": true,
+        "max_boundary_angle_radians": 0.5997540998920328,
+        "allowed_boundary_angle_radians": 0.65,
+        "boundary_edges_audited": 8
+      },
+      "housing_shell": {
+        "topology": {
+          "components": [
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 1,
+          "vertices": 90,
+          "edges": 184,
+          "faces": 92,
+          "quads": 92,
+          "triangles": 184,
+          "boundary_edges": 0
+        },
+        "quad_faces": 92,
+        "paired_thickness_samples": 45,
+        "base_thickness": 0.25
+      },
+      "matched_cover": {
+        "topology": {
+          "components": [
+            {
+              "faces": 64,
+              "vertices": 81,
+              "euler": 1,
+              "signed_volume": null
+            },
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 2,
+          "vertices": 171,
+          "edges": 328,
+          "faces": 156,
+          "quads": 156,
+          "triangles": 312,
+          "boundary_edges": 32
+        },
+        "source_geometry_fields_retained": true,
+        "max_boundary_angle_radians": 2.1073424255447017e-08,
+        "allowed_boundary_angle_radians": 0.16,
+        "boundary_edges_audited": 16
+      },
+      "cover_shell": {
+        "topology": {
+          "components": [
+            {
+              "faces": 92,
+              "vertices": 90,
+              "euler": -2,
+              "signed_volume": null
+            },
+            {
+              "faces": 160,
+              "vertices": 162,
+              "euler": 2,
+              "signed_volume": null
+            }
+          ],
+          "component_count": 2,
+          "vertices": 252,
+          "edges": 504,
+          "faces": 252,
+          "quads": 252,
+          "triangles": 504,
+          "boundary_edges": 0
+        },
+        "quad_faces": 160,
+        "paired_thickness_samples": 81,
+        "base_thickness": 0.15
+      }
+    },
+    "default": {
+      "components": [
+        {
+          "faces": 92,
+          "vertices": 90,
+          "euler": -2,
+          "signed_volume": 4.99071290663583
+        },
+        {
+          "faces": 160,
+          "vertices": 162,
+          "euler": 2,
+          "signed_volume": 2.251906787605366
+        }
+      ],
+      "component_count": 2,
+      "vertices": 252,
+      "edges": 504,
+      "faces": 252,
+      "quads": 252,
+      "triangles": 504,
+      "boundary_edges": 0
+    },
+    "regenerated": {
+      "components": [
+        {
+          "faces": 92,
+          "vertices": 90,
+          "euler": -2,
+          "signed_volume": 6.488754944026007
+        },
+        {
+          "faces": 160,
+          "vertices": 162,
+          "euler": 2,
+          "signed_volume": 2.7701017751203767
+        }
+      ],
+      "component_count": 2,
+      "vertices": 252,
+      "edges": 504,
+      "faces": 252,
+      "quads": 252,
+      "triangles": 504,
+      "boundary_edges": 0
+    },
+    "private_preview": true,
+    "replay": true,
+    "regeneration": true,
+    "atomic_geometry_rejection": true,
+    "undo_redo": true,
+    "native_continuation": true,
+    "intersection_free": true
+  },
+  "actual_gpu_checked": true,
+  "complete_mesh_snapshots_equal": true,
+  "glb_bytes_equal": true,
+  "snapshots_per_backend": 26
+}

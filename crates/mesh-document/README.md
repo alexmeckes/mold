@@ -115,3 +115,11 @@ and retained receipts. Loft `second` loops and bevel `reference_face` selections
 resolve again on replay. Shell weights use explicit named vertex groups or
 count-checked program targets, reject overlaps and resolve again on regeneration.
 See the [agent guide](../../docs/agent-guide.md) for all four API contracts.
+
+The `shoulder_modeling_primitives_v1` capability guards variable-width profile
+bevels, surface-matched bridges/fills, quad shells and three-port branches across
+current content, history and retained receipts. All five expose direct, selection
+and scalar-program forms. Secondary loops, reference faces, endpoint-width groups
+and thickness groups resolve against the staged mesh on each regeneration, with
+explicit kind and cardinality checks. See the [shoulder workflow](../../docs/shoulder-housing.md)
+and [feature guides](../../docs/README.md) for contracts and runnable JSONL examples.

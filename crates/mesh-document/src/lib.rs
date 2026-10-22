@@ -23,6 +23,7 @@ pub mod program_features;
 pub mod program_game;
 pub mod program_mesh_edit;
 pub mod program_pockets;
+pub mod program_shoulders;
 pub mod program_variable_shell;
 pub mod schema;
 use native::capabilities;
@@ -172,6 +173,28 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    VariableProfileBevel {
+        reference_face: String,
+        widths: Vec<program_shoulders::SelectionBevelWidth>,
+        profile: Vec<[f32; 2]>,
+    },
+    QuadShell {
+        thickness: f32,
+        placement: mesh_model::variable_shell::ShellPlacement,
+        weights: Vec<program_variable_shell::SelectionThicknessWeight>,
+    },
+    SurfaceMatchedBridge {
+        second: String,
+        params: mesh_model::SurfaceMatchedBridgeParameters,
+    },
+    SurfaceMatchedFill {
+        params: mesh_model::SurfaceMatchedFillParameters,
+    },
+    BranchSurface {
+        second: String,
+        third: String,
+        params: mesh_model::branch_surface::BranchSurfaceParams,
+    },
     AttachedLoft {
         second: String,
         params: mesh_model::AttachedLoftParameters,
@@ -1593,6 +1616,51 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::VariableProfileBevel {
+            reference_face,
+            widths,
+            profile,
+        } => Operation::VariableProfileBevel {
+            edges: edges()?,
+            reference_face: mesh_edit::single_face(c, reference_face)?,
+            params: mesh_model::variable_profile_bevel::VariableProfileBevelParams {
+                widths: program_shoulders::resolve_widths(c, widths)?,
+                profile: profile.clone(),
+            },
+        },
+        SelectionOperation::QuadShell {
+            thickness,
+            placement,
+            weights,
+        } => Operation::QuadShell {
+            faces: faces()?,
+            params: mesh_model::quad_shell::QuadShellParams {
+                thickness: *thickness,
+                placement: *placement,
+                weights: program_variable_shell::resolve_weights(c, weights)?,
+            },
+        },
+        SelectionOperation::SurfaceMatchedBridge { second, params } => {
+            Operation::SurfaceMatchedBridge {
+                first: edges()?,
+                second: mesh_edit::selected_edges(c, second)?,
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::SurfaceMatchedFill { params } => Operation::SurfaceMatchedFill {
+            edges: edges()?,
+            params: params.clone(),
+        },
+        SelectionOperation::BranchSurface {
+            second,
+            third,
+            params,
+        } => Operation::BranchSurface {
+            first: edges()?,
+            second: mesh_edit::selected_edges(c, second)?,
+            third: mesh_edit::selected_edges(c, third)?,
+            params: params.clone(),
+        },
         SelectionOperation::AttachedLoft { second, params } => Operation::AttachedLoft {
             first: edges()?,
             second: mesh_edit::selected_edges(c, second)?,

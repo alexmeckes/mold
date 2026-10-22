@@ -1,5 +1,12 @@
 #![forbid(unsafe_code)]
 //! Logical polygon modeling and bounded GPU construction recipes.
+pub mod branch_surface;
+pub mod quad_shell;
+pub mod surface_matched_bridge;
+pub mod surface_matched_fill;
+pub mod variable_profile_bevel;
+pub use surface_matched_bridge::SurfaceMatchedBridgeParameters;
+pub use surface_matched_fill::SurfaceMatchedFillParameters;
 pub mod angled_profile_bevel;
 mod append_profile;
 pub mod attached_loft;
@@ -333,6 +340,30 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    VariableProfileBevel {
+        edges: Vec<EdgeId>,
+        reference_face: FaceId,
+        params: variable_profile_bevel::VariableProfileBevelParams,
+    },
+    QuadShell {
+        faces: Vec<FaceId>,
+        params: quad_shell::QuadShellParams,
+    },
+    SurfaceMatchedBridge {
+        first: Vec<EdgeId>,
+        second: Vec<EdgeId>,
+        params: SurfaceMatchedBridgeParameters,
+    },
+    SurfaceMatchedFill {
+        edges: Vec<EdgeId>,
+        params: SurfaceMatchedFillParameters,
+    },
+    BranchSurface {
+        first: Vec<EdgeId>,
+        second: Vec<EdgeId>,
+        third: Vec<EdgeId>,
+        params: branch_surface::BranchSurfaceParams,
+    },
     AttachedLoft {
         first: Vec<EdgeId>,
         second: Vec<EdgeId>,
@@ -1435,6 +1466,26 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::VariableProfileBevel {
+            edges,
+            reference_face,
+            params,
+        } => return variable_profile_bevel::build(source, edges, *reference_face, params),
+        Operation::QuadShell { faces, params } => return quad_shell::plan(source, faces, params),
+        Operation::SurfaceMatchedBridge {
+            first,
+            second,
+            params,
+        } => return surface_matched_bridge::build(source, first, second, params),
+        Operation::SurfaceMatchedFill { edges, params } => {
+            return surface_matched_fill::build(source, edges, params);
+        }
+        Operation::BranchSurface {
+            first,
+            second,
+            third,
+            params,
+        } => return branch_surface::build(source, first, second, third, params),
         Operation::AttachedLoft {
             first,
             second,
@@ -1811,6 +1862,11 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::VariableProfileBevel { .. }
+        | Operation::QuadShell { .. }
+        | Operation::SurfaceMatchedBridge { .. }
+        | Operation::SurfaceMatchedFill { .. }
+        | Operation::BranchSurface { .. }
         | Operation::AttachedLoft { .. }
         | Operation::NonplanarQuadFill { .. }
         | Operation::VariableShell { .. }

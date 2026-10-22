@@ -1,5 +1,19 @@
 # Recorded verification
 
+The [shoulder primitives milestone](../artifacts/shoulder-primitives/verification.md)
+adds variable-width profile bevels, surface-matched bridges/fills, quad-preserving
+shells and authored three-port surfaces through Rust, selections, programs and
+JSONL. The editable shoulder body and separate raised cover retain 252 quads
+(504 render triangles), forming two closed oriented components. All 26 complete
+CPU/Metal snapshots and both GLBs match exactly; GLB validation reports zero
+errors or warnings. Independent geometry, source fields, regeneration, recovery
+and native continuation checks pass. Twenty schemas, 115 contracts and 267
+example requests are validated. Sampled continuity, positive bevel widths,
+complete quad sheets and explicitly authored branch correspondence remain limits.
+Optimization is paused; there is no new Blender parity or scaling claim.
+The full workspace run passed **1,042 tests, zero failures and one existing ignored
+manual diagnostic**, plus formatting, strict Clippy, 24 Python checks and reference/Metal smoke.
+
 These results describe the recorded revisions, not a fresh run of the current checkout.
 Retained artifacts are evidence and, in some cases, test fixtures. Use disposable
 outputs and integration tests for routine reruns; see [contributing](../CONTRIBUTING.md).

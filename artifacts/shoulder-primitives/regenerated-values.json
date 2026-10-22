@@ -1,0 +1,9 @@
+{
+  "ledge_narrow": 0.15,
+  "ledge_wide": 0.2,
+  "junction_height": 0.55,
+  "blend_strength": 1,
+  "housing_thickness": 0.25,
+  "cover_match": 1,
+  "cover_thickness": 0.15
+}

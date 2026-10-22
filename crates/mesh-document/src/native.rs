@@ -393,6 +393,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "shoulder_modeling_primitives_v1",
+        diagnostic: "variable bevels, surface blends, quad shells and branch surfaces require shoulder_modeling_primitives_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_shoulder_modeling,
+                uses_shoulder_modeling,
+                uses_shoulder_modeling,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1417,6 +1429,28 @@ fn uses_elbow_modeling<T: Serialize>(data: &T) -> bool {
                             | "nonplanar_quad_fill"
                             | "variable_shell"
                             | "angled_profile_bevel"
+                    )
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed modeling data serializes"))
+}
+
+fn uses_shoulder_modeling<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "variable_profile_bevel"
+                            | "surface_matched_bridge"
+                            | "surface_matched_fill"
+                            | "quad_shell"
+                            | "branch_surface"
                     )
                 ) || object.values().any(visit)
             }

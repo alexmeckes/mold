@@ -1,0 +1,957 @@
+{
+  "version": 1,
+  "parameters": {
+    "ledge_narrow": {
+      "value": 0.125,
+      "min": 0.1,
+      "max": 0.16
+    },
+    "ledge_wide": {
+      "value": 0.1875,
+      "min": 0.17,
+      "max": 0.2
+    },
+    "junction_height": {
+      "value": 0.5,
+      "min": 0.45,
+      "max": 0.6
+    },
+    "blend_strength": {
+      "value": 0.75,
+      "min": 0.5,
+      "max": 1
+    },
+    "housing_thickness": {
+      "value": 0.2,
+      "min": 0.18,
+      "max": 0.3
+    },
+    "cover_match": {
+      "value": 0.75,
+      "min": 0.5,
+      "max": 1
+    },
+    "cover_thickness": {
+      "value": 0.125,
+      "min": 0.1,
+      "max": 0.17
+    }
+  },
+  "steps": [
+    {
+      "name": "collar_blank",
+      "action": {
+        "kind": "box",
+        "size": [
+          1,
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "name": "tapered_ledge",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -0.5,
+                -0.5,
+                0.5
+              ],
+              "max": [
+                0.5,
+                0.5,
+                0.5
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "variable_profile_bevel",
+          "reference_face": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "normal",
+                "direction": [
+                  0,
+                  0,
+                  1
+                ],
+                "min_dot": 0.999
+              }
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "widths": [
+            {
+              "target": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      -0.5,
+                      -0.5,
+                      0.5
+                    ],
+                    "max": [
+                      -0.5,
+                      0.5,
+                      0.5
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 2,
+                "max_count": 2
+              },
+              "width": {
+                "parameter": "ledge_narrow"
+              }
+            },
+            {
+              "target": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      0.5,
+                      -0.5,
+                      0.5
+                    ],
+                    "max": [
+                      0.5,
+                      0.5,
+                      0.5
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 2,
+                "max_count": 2
+              },
+              "width": {
+                "parameter": "ledge_wide"
+              }
+            }
+          ],
+          "profile": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "open_collar_bottom",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -0.5,
+                -0.5,
+                -0.5
+              ],
+              "max": [
+                0.5,
+                0.5,
+                -0.5
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "delete_faces"
+        }
+      }
+    },
+    {
+      "name": "open_collar_top",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -0.5,
+                -0.5,
+                0.5
+              ],
+              "max": [
+                0.5,
+                0.5,
+                0.5
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "delete_faces"
+        }
+      }
+    },
+    {
+      "name": "place_collar",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -0.5,
+                -0.5,
+                -0.5
+              ],
+              "max": [
+                0.5,
+                0.5,
+                0.5
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 12,
+          "max_count": 12
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              0,
+              0,
+              1
+            ],
+            [
+              0.5,
+              -0.5,
+              0
+            ],
+            [
+              0.5,
+              0.5,
+              0
+            ]
+          ],
+          "offset": [
+            2.5,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "tube1",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "bezier_sweep",
+          "control_points": [
+            [
+              -1.0,
+              1.7320508,
+              0
+            ],
+            [
+              -1.16666665,
+              2.02072590446582,
+              0.0
+            ],
+            [
+              -1.33333335,
+              2.30940109553418,
+              0.0
+            ],
+            [
+              -1.5,
+              2.5980762,
+              0
+            ]
+          ],
+          "segments": 1,
+          "sides": 4,
+          "radius": [
+            0.5,
+            0.5
+          ],
+          "width": [
+            0.5,
+            0.5
+          ],
+          "roll": [
+            0,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "capped": false
+        },
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "material": 2
+      }
+    },
+    {
+      "name": "tube2",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "bezier_sweep",
+          "control_points": [
+            [
+              -1.0,
+              -1.7320508,
+              0
+            ],
+            [
+              -1.16666665,
+              -2.02072590446582,
+              0.0
+            ],
+            [
+              -1.33333335,
+              -2.30940109553418,
+              0.0
+            ],
+            [
+              -1.5,
+              -2.5980762,
+              0
+            ]
+          ],
+          "segments": 1,
+          "sides": 4,
+          "radius": [
+            0.5,
+            0.5
+          ],
+          "width": [
+            0.5,
+            0.5
+          ],
+          "roll": [
+            0,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "capped": false
+        },
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "material": 3
+      }
+    },
+    {
+      "name": "shoulder_branch",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                1.99999,
+                -0.50001,
+                -0.50001
+              ],
+              "max": [
+                2.00001,
+                0.50001,
+                0.50001
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "branch_surface",
+          "second": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "edge_bounds",
+                "min": [
+                  -1.4330227,
+                  1.4820407999999998,
+                  -0.50001
+                ],
+                "max": [
+                  -0.5669773000000001,
+                  1.9820608,
+                  0.50001
+                ],
+                "mode": "contained"
+              }
+            },
+            "entity_kind": "edge",
+            "min_count": 4,
+            "max_count": 4
+          },
+          "third": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "edge_bounds",
+                "min": [
+                  -1.4330227,
+                  -1.9820608,
+                  -0.50001
+                ],
+                "max": [
+                  -0.5669773000000001,
+                  -1.4820407999999998,
+                  0.50001
+                ],
+                "mode": "contained"
+              }
+            },
+            "entity_kind": "edge",
+            "min_count": 4,
+            "max_count": 4
+          },
+          "params": {
+            "anchors": [
+              [
+                2,
+                0,
+                0.5
+              ],
+              [
+                -1.0,
+                1.7320508,
+                0.5
+              ],
+              [
+                -1.0,
+                -1.7320508,
+                0.5
+              ]
+            ],
+            "anchor_tolerance": 0.01,
+            "segments": 1,
+            "junction_paths": [
+              [
+                [
+                  0,
+                  0,
+                  {
+                    "parameter": "junction_height"
+                  }
+                ],
+                [
+                  0.5,
+                  -0.8660254,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  -0.5
+                ]
+              ],
+              [
+                [
+                  0,
+                  0,
+                  {
+                    "parameter": "junction_height"
+                  }
+                ],
+                [
+                  0.5,
+                  0.8660254,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  -0.5
+                ]
+              ],
+              [
+                [
+                  0,
+                  0,
+                  {
+                    "parameter": "junction_height"
+                  }
+                ],
+                [
+                  -1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  -0.5
+                ]
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "outlet",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "bezier_sweep",
+          "control_points": [
+            [
+              4,
+              0,
+              0
+            ],
+            [
+              4.1666665,
+              0,
+              0
+            ],
+            [
+              4.3333335,
+              0,
+              0
+            ],
+            [
+              4.5,
+              0,
+              0
+            ]
+          ],
+          "segments": 1,
+          "sides": 4,
+          "radius": [
+            0.4,
+            0.4
+          ],
+          "width": [
+            0.4,
+            0.4
+          ],
+          "roll": [
+            0,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "capped": false
+        },
+        "origin": [
+          0,
+          0,
+          0
+        ],
+        "material": 4
+      }
+    },
+    {
+      "name": "shoulder_blend",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                3,
+                -0.5,
+                -0.5
+              ],
+              "max": [
+                3,
+                0.5,
+                0.5
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "surface_matched_bridge",
+          "second": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "edge_bounds",
+                "min": [
+                  4,
+                  -0.40001,
+                  -0.40001
+                ],
+                "max": [
+                  4,
+                  0.40001,
+                  0.40001
+                ],
+                "mode": "contained"
+              }
+            },
+            "entity_kind": "edge",
+            "min_count": 4,
+            "max_count": 4
+          },
+          "params": {
+            "first_anchor": [
+              3,
+              0,
+              0.5
+            ],
+            "second_anchor": [
+              4,
+              0,
+              0.4
+            ],
+            "anchor_tolerance": 0.25,
+            "strength": [
+              {
+                "parameter": "blend_strength"
+              },
+              {
+                "parameter": "blend_strength"
+              }
+            ],
+            "segments": 2,
+            "max_boundary_angle_radians": 0.65
+          }
+        }
+      }
+    },
+    {
+      "name": "housing_shell",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -3,
+                -3,
+                -1
+              ],
+              "max": [
+                4.6,
+                3,
+                1
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 40,
+          "max_count": 40
+        },
+        "operation": {
+          "kind": "quad_shell",
+          "thickness": {
+            "parameter": "housing_thickness"
+          },
+          "placement": "outward",
+          "weights": []
+        }
+      }
+    },
+    {
+      "name": "cover_apron",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "grid",
+          "size": [
+            4,
+            4
+          ],
+          "divisions": [
+            8,
+            8
+          ]
+        },
+        "origin": [
+          0,
+          0,
+          2
+        ],
+        "material": 6
+      }
+    },
+    {
+      "name": "cover_opening",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -1,
+                -1,
+                2
+              ],
+              "max": [
+                1,
+                1,
+                2
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "delete_faces"
+        }
+      }
+    },
+    {
+      "name": "cover_diagonals",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -2,
+                -2,
+                2
+              ],
+              "max": [
+                2,
+                2,
+                2
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 48,
+          "max_count": 48
+        },
+        "operation": {
+          "kind": "set_quad_diagonal",
+          "diagonal": "zero_two"
+        }
+      }
+    },
+    {
+      "name": "cover_rise",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -1,
+                -1,
+                2
+              ],
+              "max": [
+                1,
+                1,
+                2
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            0.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "matched_cover",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -1,
+                -1,
+                2.5
+              ],
+              "max": [
+                1,
+                1,
+                2.5
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "surface_matched_fill",
+          "params": {
+            "corners": [
+              [
+                -1,
+                -1,
+                2.5
+              ],
+              [
+                1,
+                -1,
+                2.5
+              ],
+              [
+                1,
+                1,
+                2.5
+              ],
+              [
+                -1,
+                1,
+                2.5
+              ]
+            ],
+            "anchor_tolerance": 0.001,
+            "projection_normal": [
+              0,
+              0,
+              1
+            ],
+            "strength": {
+              "parameter": "cover_match"
+            },
+            "max_boundary_angle_radians": 0.16,
+            "material": 7
+          }
+        }
+      }
+    },
+    {
+      "name": "cover_shell",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -2,
+                -2,
+                1.5
+              ],
+              "max": [
+                2,
+                2,
+                4
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 64,
+          "max_count": 64
+        },
+        "operation": {
+          "kind": "quad_shell",
+          "thickness": {
+            "parameter": "cover_thickness"
+          },
+          "placement": "inward",
+          "weights": []
+        }
+      }
+    }
+  ]
+}

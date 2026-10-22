@@ -39,6 +39,11 @@ pub(crate) fn resolve_weights(
             ));
         }
         let selection = crate::resolve(c, &group.selection)?;
+        if selection.entities.is_empty() {
+            return Err(DocumentError::Invalid(
+                "shell weight selections must be nonempty".into(),
+            ));
+        }
         for entity in selection.entities {
             let EntityRef::Vertex(vertex) = entity else {
                 return Err(DocumentError::Invalid(

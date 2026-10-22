@@ -152,3 +152,12 @@ add authored intermediate shape, nonplanar boundaries, vertex-weighted thickness
 with holes and nonorthogonal convex rim profiles. Each module bounds work before
 validation and audits original f64 targets against final represented features.
 Variable shells explicitly publish triangle skins; lofts and patches publish quads.
+
+[Variable-width bevels](../../docs/variable-profile-bevel.md),
+[surface-matched bridges and fills](../../docs/surface-blends.md),
+[quad shells](../../docs/quad-shell.md) and [three-port branches](../../docs/branch-surface.md)
+add positive endpoint widths, sampled boundary-angle checks, quad-preserving
+thickness and shared junction topology. Branch correspondence and junction paths
+are authored; blend acceptance measures represented triangles rather than analytic
+continuity. The [shoulder workflow](../../docs/shoulder-housing.md) composes all five
+operations with semantic targets. Optimization remains paused.

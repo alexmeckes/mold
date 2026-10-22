@@ -1,17 +1,15 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [attached multi-section lofts](attached-loft.md),
-[nonplanar quad patches](nonplanar-quad-fill.md), [variable shells](variable-shell.md)
-and [angled profile bevels](angled-profile-bevel.md). All four expose model operations,
-named selections, scalar programs and JSONL discovery. Native programs, history
-and retained requests require `elbow_modeling_primitives_v1`. These are bounded
-sampled tools: matched endpoint loops through explicit guide sections, graph-like
-spatial quad grids, vertex-normal thickness with triangle skins and polygon holes,
-and dual-plane profiles on convex trivalent angled rims. Arbitrary remeshing,
-general bevel junctions and implicit tangent matching remain outside these contracts.
-The [robot elbow housing](elbow-housing.md) composes all four operations with
-semantic regeneration and native continuation. Earlier boundary, wireframe, rounding
-and shaping operations remain available.
+Current modeling milestone: [variable-width profile bevels](variable-profile-bevel.md),
+[surface-matched bridges and fills](surface-blends.md), [quad-preserving shells](quad-shell.md)
+and [three-port branch surfaces](branch-surface.md). All expose model operations,
+named selections, scalar programs and JSONL discovery, guarded by the native capability
+`shoulder_modeling_primitives_v1`. The [robot shoulder workflow](shoulder-housing.md)
+composes them with regeneration and native continuation. These remain bounded sampled
+operations: convex trivalent reference rims, explicit sampled join-angle acceptance,
+complete open quad sheets and equal even-count ports with authored junction paths.
+General junction remeshing, arbitrary bevel networks, and analytic surface continuity
+remain outside these contracts. Earlier [elbow primitives](elbow-housing.md) remain available.
 The [Blender comparison suite](blender-comparison.md) checks bounded geometry and
 attribute behavior against native BMesh; it does not measure MCP or agent success.
 Optimization remains paused; historical performance targets below are unchanged.

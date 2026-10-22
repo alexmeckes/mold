@@ -194,6 +194,7 @@ fn without_new(d: &Document) -> String {
             && c != "loop_connections_v1"
             && c != "boundary_shape_primitives_v1"
             && c != "elbow_modeling_primitives_v1"
+            && c != "shoulder_modeling_primitives_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
             && c != "finishing_attributes_v1"

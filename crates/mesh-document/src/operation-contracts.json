@@ -5826,5 +5826,523 @@
     },
     "attribute_policy": "Touched retained charts must be per-face affine UV0/UV1/colors; nonaffine charts reject. Retained identity/material/shading and independently interpolated fields remain on source charts. Generated bands inherit reference-face material/shading, use individual orthonormal metric UV0 and matching UV1 when present, and constant reference-face arithmetic mean color. Each optional channel is present on both incident parents or absent on both. Generated band boundaries are seams; split retained seam rails inherit seams; incident creases reject and untouched edge metadata remains. Modified faces retain self-provenance; generated faces name both incident source faces.",
     "example_context": "Illustrative current-revision edges/reference face; use named selections or count-checked program targets for replay. The executable docs/examples/angled-profile-bevel.jsonl constructs a box, applies a count-checked vertex shear, projects affine source UV charts, selects its angled top rim semantically and regenerates width."
+  },
+  "variable_profile_bevel": {
+    "selection": "1..64 unique connected edges on one explicit convex planar reference_face rim; positive explicit widths cover every selected-edge vertex exactly once; closed uncreased trivalent selected neighborhoods",
+    "constraints": [
+      "Widths are strictly positive finite perpendicular inward plane offsets, one explicit vertex/width entry per selected-edge vertex; unique exact coverage, no missing or unrelated vertices. At vertex V of width w, reference normal n_ref and selected side normal n_side satisfy n_ref dot (P-V)=-w*y and n_side dot (P-V)=-w*x. Zero-width taper endpoints are unsupported and reject explicitly. No clamping.",
+      "2..17 authored monotone samples [x,y] in [0,1]^2 from [0,1] to [1,0]; x nondecreasing, y nonincreasing, no consecutive duplicates. Horizontal/vertical steps supported. Smallest width-scaled positive coordinate change >=1e-6 times largest width.",
+      "One connected open reference-boundary chain or complete closed rim. Shared sharp miters solve three incident plane equations with each corner width; unselected termination planes retain zero offset. Corresponding profile stations connect by straight edges and interpolate endpoint widths/offsets linearly. Generated bands retain quads with explicit persistent zero_two diagonals; these declare bounded piecewise-planar surfaces when widths differ. No smooth or rounded resampling, concave rim, branches, nontrivalent neighborhood, consumed corner or incompatible miter.",
+      "Touched polygons are simple planar faces and their planes support the entire source envelope. Selected vertices have exactly three incident faces/edges; incident edges have two face incidences and zero crease. Reference/side dihedral sine >=1e-3; absolute three-unit-normal determinant >=1e-4; face normal magnitude >1e-8 times squared extent. Miter displacement <=8 local widths; each local width < one quarter every incident edge; retained affine corner fractions below 0.4.",
+      "Source budgets precede projection and validation: 8192 vertices/faces, 16384 edges, 32768 polygon corners; reference at most 128 corners; at most 1105 added vertices and 1024 generated band quads. Raw width-entry budget 128 before exact coverage; connected selected chain has at most 65 endpoints.",
+      "Retained UV0/UV1/colors must be affine over every touched source face; trimming rejects nonaffine fields. Retained face identity, material and shading stay on source charts. Generated material/shading and arithmetic mean color use reference-face values; UV0 is an independent projected local orthonormal metric band chart and UV1 equals UV0 when present. Optional UV1/colors are all-or-none across each selected edge.",
+      "Band boundaries are seams; split retained seam rails inherit seams; untouched edge metadata retained. Modified provenance names itself, generated band provenance both incident source faces.",
+      "Original f64 targets round to f32 within 1e-5 times the minimum width-scaled positive profile coordinate change and every affected ideal triangle altitude. Ideal triangle altitude >max_width*1e-8; stored altitude >=99.9% of ideal and winding retained. Every absolute original source coordinate, uncancelled placement term, displacement and ideal position <=1e8 times this final feature. Exact explicit-quad fold tests, full topology and represented-triangle contact/intersection validation precede atomic publication; no clamping or fallback.",
+      "Selection width groups use separate named vertex selections; program width groups use count-checked vertex targets. Groups cannot overlap and must cover all selected-edge vertices. Exactly-one reference face and all width targets resolve again on regeneration. Width/profile coordinates support program scalars; wrappers bound groups and resolved width vertices to 65."
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "bevel_faces",
+      "termination_faces",
+      "profile_band_<i>"
+    ],
+    "example": {
+      "kind": "variable_profile_bevel",
+      "parameters": {
+        "edges": [
+          1,
+          2
+        ],
+        "reference_face": 3,
+        "params": {
+          "widths": [
+            {
+              "vertex": 4,
+              "width": 0.125
+            },
+            {
+              "vertex": 5,
+              "width": 0.1875
+            },
+            {
+              "vertex": 6,
+              "width": 0.25
+            }
+          ],
+          "profile": [
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              0.75
+            ],
+            [
+              0.25,
+              0.75
+            ],
+            [
+              0.25,
+              0.25
+            ],
+            [
+              0.75,
+              0.25
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    "edge_roles": [],
+    "vertex_roles": [],
+    "limits": {
+      "selected_edges": {
+        "min": 1,
+        "max": 64
+      },
+      "profile_samples": {
+        "min": 2,
+        "max": 17
+      },
+      "source_vertices": 8192,
+      "source_faces": 8192,
+      "source_edges": 16384,
+      "source_polygon_corners": 32768,
+      "reference_face_corners": 128,
+      "generated_vertices": 1105,
+      "generated_faces": 1024,
+      "minimum_normalized_profile_feature": 1e-06,
+      "maximum_width_to_incident_edge_ratio_exclusive": 0.25,
+      "maximum_retained_affine_fraction_exclusive": 0.4,
+      "relative_minimum_final_triangle_altitude_exclusive": 1e-08,
+      "minimum_retained_triangle_altitude_ratio": 0.999,
+      "relative_coordinate_bound": 100000000.0,
+      "relative_placement_error": 1e-05,
+      "minimum_dihedral_sine": 0.001,
+      "minimum_absolute_unit_normal_determinant": 0.0001,
+      "minimum_relative_face_normal_magnitude_exclusive": 1e-08,
+      "maximum_miter_width_ratio": 8,
+      "width_entries": {
+        "min": 1,
+        "max": 128
+      },
+      "resolved_selected_vertices": {
+        "min": 2,
+        "max": 65
+      },
+      "width_groups": {
+        "min": 1,
+        "max": 65
+      },
+      "minimum_width_scaled_profile_feature_to_maximum_width": 1e-06
+    },
+    "attribute_policy": "Touched retained charts must be per-face affine UV0/UV1/colors; nonaffine charts reject. Retained identity/material/shading and independently interpolated fields remain on source charts. Generated bands inherit reference-face material/shading, use individual projected local orthonormal metric UV0 and matching UV1 when present, and constant reference-face arithmetic mean color. Each optional channel is present on both incident parents or absent on both. Generated band boundaries are seams; split retained seam rails inherit seams; incident creases reject and untouched edge metadata remains. Modified faces retain self-provenance; generated faces name both incident source faces.",
+    "example_context": "Illustrative current-revision edges/reference face/vertices; use named selections or count-checked program targets for replay. The executable docs/examples/variable-profile-bevel.jsonl constructs a box, selects the full top rim semantically, assigns separate narrow/wide vertex groups and regenerates the narrow width."
+  },
+  "surface_matched_bridge": {
+    "selection": "two disjoint oriented open closed boundary loops, matched edge counts and geometric anchors",
+    "constraints": [
+      "source <=32768 edges; total <=16384 faces and <=65536 vertices; source topology/attribute budgets audited before construction",
+      "strength in [0,2]; 0 retains baseline; 1 applies full adjacent-triangle-derived tangent correction",
+      "0 < max_boundary_angle_radians <= pi/2; actual generated boundary triangle normal disagreement is checked against each adjacent source boundary triangle",
+      "all source vertices, faces, edge seam/crease and corner fields retained exactly",
+      "f64 planning; represented f32 edge/triangle-altitude relative conditioning and rounding audits; no implicit subdivision limit or smoothness guarantee",
+      "3..64 edges per loop; 2..64 sampled Hermite rail segments",
+      "each boundary vertex derivative projects the paired endpoint chord into the normalized sum of its adjacent selected boundary-owner triangle normals",
+      "anchors uniquely identify starting vertices; second loop winding reverses for oriented shared attachment",
+      "corresponding edge owners require matching optional UV1/color presence; generated quads carry stored valid diagonals"
+    ],
+    "face_roles": [
+      "faces",
+      "bridge"
+    ],
+    "vertex_roles": [
+      "first",
+      "second",
+      "inserted",
+      "ring_<index>"
+    ],
+    "edge_roles": [
+      "first",
+      "second"
+    ],
+    "limits": {
+      "edges_per_loop": {
+        "min": 3,
+        "max": 64
+      },
+      "segments": {
+        "min": 2,
+        "max": 64
+      },
+      "max_source_edges": 32768,
+      "max_total_faces": 16384,
+      "max_total_vertices": 65536,
+      "strength": {
+        "min": 0,
+        "max": 2
+      },
+      "max_boundary_angle_radians": {
+        "exclusive_min": 0,
+        "max": 1.5707963267948966
+      }
+    },
+    "attribute_policy": "Source fields retained exactly. Generated faces use corresponding first-loop owner material and shading; independent unit quad UV0 and optional UV1 charts. Colors interpolate paired owner endpoint samples along the rail. New edges are seams; interior circumferential edges inherit maximum paired source crease; other new edges have zero crease. Provenance names paired endpoint owners.",
+    "example": {
+      "kind": "surface_matched_bridge",
+      "parameters": {
+        "first": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "second": [
+          5,
+          6,
+          7,
+          8
+        ],
+        "params": {
+          "first_anchor": [
+            -1,
+            -1,
+            0
+          ],
+          "second_anchor": [
+            -1,
+            -1,
+            4
+          ],
+          "anchor_tolerance": 0.001,
+          "strength": [
+            1,
+            1
+          ],
+          "segments": 8,
+          "max_boundary_angle_radians": 0.3
+        }
+      }
+    },
+    "example_context": "Illustrative current IDs only; requires compatible sloped boundary collars. Runnable semantic program in docs/examples/surface-matched-bridge.jsonl."
+  },
+  "surface_matched_fill": {
+    "selection": "one oriented open four-sided boundary with four geometric corner anchors",
+    "constraints": [
+      "source <=32768 edges; total <=16384 faces and <=65536 vertices; source topology/attribute budgets audited before construction",
+      "strength in [0,2]; 0 retains baseline; 1 applies full adjacent-triangle-derived tangent correction",
+      "0 < max_boundary_angle_radians <= pi/2; actual generated boundary triangle normal disagreement is checked against each adjacent source boundary triangle",
+      "all source vertices, faces, edge seam/crease and corner fields retained exactly",
+      "f64 planning; represented f32 edge/triangle-altitude relative conditioning and rounding audits; no implicit subdivision limit or smoothness guarantee",
+      "8..256 distinct edges; 2..64 segments per side, opposite counts equal",
+      "explicit positive unit projection_normal; generated stored quad triangles must remain positive and nonfolding in that projection",
+      "adjacent averaged boundary triangle normals must form positive nonvertical graphs in projection (dot >=1e-4)",
+      "piecewise-linear Coons baseline and height Hermite interior controls; sampled interior collar projects toward adjacent edge-owner planes; conflicting targets average and must pass actual angle acceptance; corner diagonals point into the interior",
+      "boundary owners require uniform optional UV1/color channel presence; generated patch is a separate chart"
+    ],
+    "face_roles": [
+      "fill"
+    ],
+    "vertex_roles": [
+      "interior"
+    ],
+    "edge_roles": [
+      "boundary"
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 8,
+        "max": 256
+      },
+      "segments_per_side": {
+        "min": 2,
+        "max": 64
+      },
+      "max_source_edges": 32768,
+      "max_total_faces": 16384,
+      "max_total_vertices": 65536,
+      "strength": {
+        "min": 0,
+        "max": 2
+      },
+      "minimum_projected_owner_normal_dot": 0.0001,
+      "max_boundary_angle_radians": {
+        "exclusive_min": 0,
+        "max": 1.5707963267948966
+      }
+    },
+    "attribute_policy": "Source fields retained exactly. Generated quads use explicit material and default flat shading, normalized grid UV0 plus optional UV1; optional corner colors are opaque white. Stored ZeroTwo diagonals except OneThree at bottom-right/top-left corners. Provenance names all boundary owners.",
+    "example": {
+      "kind": "surface_matched_fill",
+      "parameters": {
+        "edges": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "params": {
+          "corners": [
+            [
+              -1,
+              -1,
+              0
+            ],
+            [
+              1,
+              -1,
+              0
+            ],
+            [
+              1,
+              1,
+              0
+            ],
+            [
+              -1,
+              1,
+              0
+            ]
+          ],
+          "anchor_tolerance": 0.001,
+          "projection_normal": [
+            0,
+            0,
+            1
+          ],
+          "strength": 1,
+          "max_boundary_angle_radians": 1.4,
+          "material": 9
+        }
+      }
+    },
+    "example_context": "Illustrative current IDs only; requires a compatible sloped four-sided apron. Runnable semantic program in docs/examples/surface-matched-fill.jsonl."
+  },
+  "quad_shell": {
+    "selection": "1..1024 distinct four-corner faces without holes, forming one complete connected open oriented manifold sheet",
+    "constraints": [
+      "positive finite base thickness and positive finite per-vertex weights, omitted weight 1",
+      "placement is explicit inward/outward/centered, sampled separation only; no exact between-vertex physical-thickness guarantee",
+      "direct weight IDs distinct and selected; named/program vertex groups nonempty, count-checked for programs, disjoint and selected",
+      "each selected component open, complete, consistently oriented and manifold, with closed nonbranching boundaries and connected vertex fans",
+      "area-weighted incident triangle normals conditioned and positive cosine >1e-8 with every incident triangle",
+      "original source coordinates, base/effective thickness and targets checked against smallest incident final/source triangle altitude and thickness; coordinate bound1e8, rounding2e-6",
+      "final represented skin/rim triangle orientation and altitude audit, distinct samples, thickness residual; full source/candidate topology and spatial validation",
+      "Each skin and rim triangle pair is published as one logical quad with its original construction diagonal; no diagonal retry or triangle-polygon fallback",
+      "Exactly one edge-connected sheet; multiple closed boundary loops allowed; triangle faces and polygon holes reject"
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 1024
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "direct_weight_entries": 16384,
+      "semantic_weight_groups": 256,
+      "weighted_vertices": 16384,
+      "output_faces": 32768,
+      "output_vertices": 32768,
+      "output_face_edge_incidences": 98304,
+      "feature_relative_coordinate_bound": 100000000.0,
+      "feature_relative_rounding_error": 2e-06,
+      "feature_relative_thickness_residual": 8e-06,
+      "final_triangle_relative_altitude_error": 0.0001,
+      "minimum_orientation_cosine": 1e-08,
+      "corners_per_face": 4
+    },
+    "attribute_policy": "Skins copy exact source corner UV0/optional UV1/RGBA, material/shading; reversed back winding. Exact source construction diagonal retained as stored quad diagonal; all output faces are logical quads. Rims use physical source-edge-length/thickness UV0, matching optional UV1, endpoint colors, owner material and flat shading. Both skin seam/crease policies survive; rim edges are seams. Front vertex IDs survive; generated face provenance records owner. Unrelated components preserved.",
+    "face_roles": [
+      "front",
+      "back",
+      "rim",
+      "faces",
+      "source.<index>.front",
+      "source.<index>.back",
+      "source.<index>.rim",
+      "source.<index>.faces"
+    ],
+    "vertex_roles": [
+      "front",
+      "back"
+    ],
+    "edge_roles": [],
+    "example": {
+      "kind": "quad_shell",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "params": {
+          "thickness": 0.1,
+          "placement": "inward",
+          "weights": [
+            {
+              "vertex": 2,
+              "weight": 2
+            }
+          ]
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; docs/examples/quad-shell.jsonl is a runnable count-checked editable program. Source budgets and conservative internal triangle audit bounds inherited from variable_shell; CPU planning/validation, configured recipe executor, no GPU fallback."
+  },
+  "branch_surface": {
+    "selection": "Three pairwise vertex-disjoint open closed boundary loops, equal even N=4..64 edges; first/second/third separate targets",
+    "constraints": [
+      "Finite three anchors uniquely choose nearest loop vertices within positive anchor tolerance; each loop follows incident owner winding from its anchor",
+      "Three authored world-space U-to-V junction paths each N/2+1 points; common exact distinct endpoints U/V",
+      "Central ring I follows path I U-to-V and path (I+1)%3 V-to-U; port anchor corresponds to U; explicit even half-loop correspondence",
+      "1..16 linear collar spans, one stored-diagonal quad per cell; central paths have shared actual vertices/edges; all generated faces quads, two extraordinary valence-six junction ends",
+      "Existing source vertices/edges/faces remain exact; selected ports and central seams audited for two opposite incidences",
+      "Full source/candidate topology, field and spatial validation; invalid folds, collapsed rails, guide/source intersections reject atomically",
+      "Original source/anchor/path and generated f64 operands conditioned against final triangle minimum altitude: coordinate bound1e8, f32 rounding2e-6, represented orientation cosine>1e-8"
+    ],
+    "limits": {
+      "loop_edges": {
+        "min": 4,
+        "max": 64
+      },
+      "loop_edge_count_even": true,
+      "segments": {
+        "min": 1,
+        "max": 16
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "result_faces": 16384,
+      "conservative_result_vertices": 32768,
+      "generated_quads": 3072,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06
+    },
+    "attribute_policy": "Existing source geometry/fields and edge policies exact. Each generated collar cell inherits source boundary owner material/shading/provenance; unit square UV0, matching UV1 if owner has UV1; owner endpoint colors extend along corresponding rails. Differing central seam charts/colors remain discontinuous. New edges seam=true crease=0.",
+    "face_roles": [
+      "faces",
+      "junction",
+      "port.<I>.faces"
+    ],
+    "vertex_roles": [
+      "port.<I>",
+      "junction.<I>",
+      "junction_ends",
+      "inserted"
+    ],
+    "edge_roles": [
+      "port.<I>",
+      "seam.<I>"
+    ],
+    "example": {
+      "kind": "branch_surface",
+      "parameters": {
+        "first": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "second": [
+          5,
+          6,
+          7,
+          8
+        ],
+        "third": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "params": {
+          "anchors": [
+            [
+              2,
+              0,
+              0.5
+            ],
+            [
+              -1,
+              1.7320508,
+              0.5
+            ],
+            [
+              -1,
+              -1.7320508,
+              0.5
+            ]
+          ],
+          "anchor_tolerance": 0.01,
+          "segments": 3,
+          "junction_paths": [
+            [
+              [
+                0,
+                0,
+                0.5
+              ],
+              [
+                0.5,
+                -0.8660254,
+                0
+              ],
+              [
+                0,
+                0,
+                -0.5
+              ]
+            ],
+            [
+              [
+                0,
+                0,
+                0.5
+              ],
+              [
+                0.5,
+                0.8660254,
+                0
+              ],
+              [
+                0,
+                0,
+                -0.5
+              ]
+            ],
+            [
+              [
+                0,
+                0,
+                0.5
+              ],
+              [
+                -1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -0.5
+              ]
+            ]
+          ]
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only for three four-edge uncapped tube ports; docs/examples/branch-surface.jsonl creates the source with semantic count-checked ports and scalar regeneration. Authored junction paths, not automatic fitting. CPU topology planning/validation with configured recipe executor; no GPU fallback."
   }
 }

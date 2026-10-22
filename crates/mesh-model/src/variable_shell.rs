@@ -377,7 +377,14 @@ pub(crate) fn plan(
             ));
         }
         let q = positions[&v]
-            .map(|p| boundary_extrude::represented(p, cell))
+            .map(|p| {
+                boundary_extrude::represented(p, cell).map_err(|e| {
+                    unsupported(format!(
+                        "variable shell vertex {} feature {cell} position {p:?}: {e}",
+                        v.0
+                    ))
+                })
+            })
             .into_iter()
             .collect::<Result<Vec<_>, _>>()?;
         if q[0] == q[1]

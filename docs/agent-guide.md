@@ -45,6 +45,15 @@ for correspondence. [Surface wireframes](surface-wireframe.md) support developab
 faceted cages with bounded junction angles, not arbitrary doubly curved meshes.
 All secondary targets resolve again during parameter regeneration.
 
+Use [variable-width bevels](variable-profile-bevel.md) with a separate exactly-one-face
+reference target and disjoint vertex width groups covering all selected edge endpoints.
+[Surface blends](surface-blends.md) derive slopes from adjacent source triangles;
+`max_boundary_angle_radians` bounds the actual sampled join, not an analytic smooth surface.
+[Quad shells](quad-shell.md) reuse the variable-shell thickness-group interface but
+require one complete connected open quad sheet. [Branch surfaces](branch-surface.md)
+use separately count-checked second and third edge targets and three explicit shared-endpoint
+junction paths. Resolve every secondary target again on regeneration.
+
 Use [attached multi-section lofts](attached-loft.md) to connect existing endpoint
 loops through authored world-space guide rings. Resolve the separate `second` edge
 target on each regeneration. [Nonplanar quad patches](nonplanar-quad-fill.md) retain
