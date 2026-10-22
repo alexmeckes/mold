@@ -219,6 +219,9 @@ pub enum Edit {
         step_degrees: Scalar,
         count: u32,
     },
+    PanelSeat {
+        params: Box<crate::program_detail::PanelSeat>,
+    },
     FittedPanel {
         target_selection: String,
         params: Box<crate::program_detail::FittedPanel>,
@@ -929,6 +932,9 @@ impl Edit {
             Self::LocalBevel { width, segments } => SelectionOperation::LocalBevel {
                 width: width.evaluate(p)?,
                 segments: *segments,
+            },
+            Self::PanelSeat { params } => SelectionOperation::PanelSeat {
+                params: params.compile(p)?,
             },
             Self::FittedPanel {
                 target_selection,

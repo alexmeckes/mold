@@ -39,6 +39,7 @@ pub mod loft;
 pub mod mechanical;
 pub mod multi_sweep;
 pub mod opening_rim;
+pub mod panel_seat;
 mod prismatic_bevel;
 mod profile_tools;
 pub use profile_tools::offset_profile_loops;
@@ -409,6 +410,10 @@ pub enum Operation {
         segments: u32,
         #[serde(default, skip_serializing_if = "BevelAttributePolicy::is_legacy")]
         attribute_policy: BevelAttributePolicy,
+    },
+    PanelSeat {
+        face: FaceId,
+        params: panel_seat::Params,
     },
     FittedPanel {
         faces: Vec<FaceId>,
@@ -1160,6 +1165,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::MultiSweep { .. }
                 | Operation::ShellFinish { .. }
                 | Operation::FittedPanel { .. }
+                | Operation::PanelSeat { .. }
                 | Operation::CurveRepeat { .. }
                 | Operation::SurfaceAttach { .. }
                 | Operation::SurfaceRegion { .. }
@@ -1586,6 +1592,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 true,
             );
         }
+        Operation::PanelSeat { face, params } => return panel_seat::build(source, *face, params),
         Operation::FittedPanel {
             faces,
             target_faces,

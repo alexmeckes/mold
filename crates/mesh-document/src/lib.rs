@@ -217,6 +217,9 @@ pub enum SelectionOperation {
         step_degrees: f32,
         count: u32,
     },
+    PanelSeat {
+        params: mesh_model::panel_seat::Params,
+    },
     FittedPanel {
         target_selection: String,
         params: mesh_model::fitted_panel::Params,
@@ -625,10 +628,28 @@ fn uses_finishing_attributes<T: Serialize>(data: &T) -> bool {
     }
     visit(&serde_json::to_value(data).expect("typed capability data serializes"))
 }
-fn capabilities() -> Vec<String> {
+fn pre_panel_seat_capabilities() -> Vec<String> {
     let mut c = pre_fitted_panel_capabilities();
     c.push("fitted_panels_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_panel_seat_capabilities();
+    c.push("panel_seats_v1".into());
+    c
+}
+fn uses_panel_seats<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("panel_seat")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed panel seat data serializes"))
 }
 fn uses_fitted_panels<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -2191,6 +2212,17 @@ impl Document {
                     "fitted panel data requires fitted_panels_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_panel_seat_capabilities();
+        }
+        if state.capabilities == pre_panel_seat_capabilities() {
+            if uses_panel_seats(&state.content)
+                || state.history.iter().any(uses_panel_seats)
+                || state.requests.values().any(uses_panel_seats)
+            {
+                return Err(DocumentError::Invalid(
+                    "panel seat data requires panel_seats_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2502,6 +2534,18 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             width: *width,
             segments: *segments,
         },
+        SelectionOperation::PanelSeat { params } => {
+            let fs = faces()?;
+            if fs.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "panel_seat requires exactly one face".into(),
+                ));
+            }
+            Operation::PanelSeat {
+                face: fs[0],
+                params: params.clone(),
+            }
+        }
         SelectionOperation::FittedPanel {
             target_selection,
             params,
@@ -4157,5 +4201,52 @@ mod persistence_tests {
         assert!(!uses_fitted_panels(
             &serde_json::json!({"kind":"shell_finish"})
         ));
+    }
+    #[test]
+    fn panel_seat_capability_covers_current_history_and_receipts() {
+        let mut old = checkpoint();
+        old.capabilities = pre_panel_seat_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .capabilities()
+                .contains(&"panel_seats_v1".into())
+        );
+        let program = serde_json::from_str(include_str!(
+            "../../../artifacts/panel-seats/panel-program.json"
+        ))
+        .unwrap();
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            "panel",
+            vec![Command::DefineProgram { program }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [1.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_panel_seat_capabilities();
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("panel_seats_v1")
+            );
+        }
     }
 }
