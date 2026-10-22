@@ -310,20 +310,20 @@ pub(crate) fn build(
             let mut points = vec![];
             if degree.contains_key(&v) {
                 if let Some(&id) = q.get(&(v, fid)) {
-                    if degree[&v] >= 2 {
-                        if let Some((&eid, _)) = source.edges.iter().find(|(_, e)| {
+                    if degree[&v] >= 2
+                        && let Some((&eid, _)) = source.edges.iter().find(|(_, e)| {
                             key(e.vertices) == key([prev, v]) && selected.contains(&key(e.vertices))
-                        }) {
-                            points.push(trim[&(eid, v, fid)]);
-                        }
+                        })
+                    {
+                        points.push(trim[&(eid, v, fid)]);
                     }
                     points.push(id);
-                    if degree[&v] >= 2 {
-                        if let Some((&eid, _)) = source.edges.iter().find(|(_, e)| {
+                    if degree[&v] >= 2
+                        && let Some((&eid, _)) = source.edges.iter().find(|(_, e)| {
                             key(e.vertices) == key([v, next]) && selected.contains(&key(e.vertices))
-                        }) {
-                            points.push(trim[&(eid, v, fid)]);
-                        }
+                        })
+                    {
+                        points.push(trim[&(eid, v, fid)]);
                     }
                 } else {
                     terminations.insert(fid);
