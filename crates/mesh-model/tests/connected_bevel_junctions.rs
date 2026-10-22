@@ -139,7 +139,7 @@ fn isolated_concave_edge_has_exact_fill_volume_and_clean_partial_terminations() 
 }
 
 #[test]
-fn mixed_convex_concave_two_and_three_way_chains_have_bounded_local_volume_corrections() {
+fn mixed_convex_concave_two_and_three_way_chains_have_exact_slice_integral_volumes() {
     let source = reentrant_prism();
     let all = incident(&source, [1., 1., 6.]);
     let vertical = *all.iter().find(|&&e| length(&source, e) == 6.).unwrap();
@@ -148,7 +148,7 @@ fn mixed_convex_concave_two_and_three_way_chains_have_bounded_local_volume_corre
         .copied()
         .filter(|e| *e != vertical)
         .collect::<Vec<_>>();
-    let width = 0.025f32;
+    let width = 0.125f32;
     for count in [2, 3] {
         let mut edges = vec![vertical];
         edges.extend(&horizontal[..count - 1]);
@@ -166,11 +166,15 @@ fn mixed_convex_concave_two_and_three_way_chains_have_bounded_local_volume_corre
                 .sum::<f64>();
         let leading_wedge_volume = 0.5 * w * w * signed_length;
         let delta = volume(&result) - 30.;
-        // The joined corner lies in a 2w cube. Away from that cube the
-        // added concave and removed convex triangular prisms are exact.
+        // Independent horizontal-slice integration at depth t in [0,w]:
+        // degree3 removes 4(w-t)+(w-t)^2 and fills t^2/2; below w the
+        // vertical concave strip fills w^2/2. Degree2's central triangle
+        // lies in u=t and its local added/removed cubic terms cancel.
+        let expected_delta =
+            leading_wedge_volume - if count == 3 { 2. * w.powi(3) / 3. } else { 0. };
         assert!(
-            (delta - leading_wedge_volume).abs() <= 8. * w.powi(3) + 2e-6,
-            "{count}: delta {delta}, wedge {leading_wedge_volume}"
+            (delta - expected_delta).abs() <= 2e-6,
+            "{count}: delta {delta}, exact integral {expected_delta}"
         );
         assert!(delta > 0.);
         let common = [1., 1., 6.];
@@ -277,4 +281,81 @@ fn varying_retained_channels_and_remote_policies_survive_mixed_junctions() {
             }
         }
     }
+}
+
+#[test]
+fn shortened_source_seam_has_an_explicit_descendant() {
+    let mut source = cube();
+    let edges = incident(&source, [-2., -1.5, -1.]);
+    let protected = edges[1];
+    source.edges.get_mut(&protected).unwrap().seam = true;
+    let [a, b] = source.edges[&protected]
+        .vertices
+        .map(|v| source.vertices[&v]);
+    let axis = (0..3).find(|&k| a[k] != b[k]).unwrap();
+    let result = evaluate_reference(&run(&source, vec![edges[0]], 0.125)).unwrap();
+    let descendant = result
+        .edges
+        .values()
+        .find(|e| {
+            e.vertices
+                .iter()
+                .all(|v| (0..3).all(|k| k == axis || result.vertices[v][k] == a[k]))
+        })
+        .unwrap();
+    assert!(descendant.seam);
+    let [c, d] = descendant.vertices.map(|v| result.vertices[&v]);
+    assert!(((c[axis] - d[axis]).abs() - ((a[axis] - b[axis]).abs() - 0.125)).abs() < 1e-6);
+    oriented_closed(&result);
+}
+
+#[test]
+fn incompatible_channels_and_out_of_range_signed_color_extrapolation_reject_atomically() {
+    let source = reentrant_prism();
+    let edges = incident(&source, [1., 1., 6.]);
+    let operation = Operation::ConnectedBevel {
+        edges,
+        width: 0.125,
+    };
+    let corner = *source
+        .vertices
+        .iter()
+        .find(|(_, p)| **p == [1., 1., 6.])
+        .unwrap()
+        .0;
+    let cap = *source
+        .faces
+        .iter()
+        .find(|(_, f)| {
+            f.vertices.contains(&corner) && f.vertices.iter().all(|v| source.vertices[v][2] == 6.)
+        })
+        .unwrap()
+        .0;
+    let mut missing = source.clone();
+    missing
+        .game_attributes
+        .uv1
+        .insert(cap, vec![[0.; 2]; missing.faces[&cap].vertices.len()]);
+    let before = missing.clone();
+    assert!(plan(&missing, &operation).is_err());
+    assert_eq!(before, missing);
+
+    let mut colors = source;
+    for (&id, face) in &colors.faces {
+        colors
+            .game_attributes
+            .colors
+            .insert(id, vec![[0.5, 0.5, 0.5, 1.]; face.vertices.len()]);
+    }
+    let face = &colors.faces[&cap];
+    let i = face.vertices.iter().position(|v| *v == corner).unwrap();
+    let n = face.vertices.len();
+    let values = colors.game_attributes.colors.get_mut(&cap).unwrap();
+    values[i][0] = 0.;
+    values[(i + n - 1) % n][0] = 1.;
+    values[(i + 1) % n][0] = 1.;
+    validate(&colors).unwrap();
+    let before = colors.clone();
+    assert!(plan(&colors, &operation).is_err());
+    assert_eq!(before, colors);
 }
