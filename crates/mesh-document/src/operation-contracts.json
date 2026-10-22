@@ -2043,7 +2043,7 @@
   "surface_region": {
     "selection": "connected orientable disk face patch",
     "constraints": [
-      "1..256 triangle/quad faces and <=512 selected vertices; one boundary3..128; source<=2048faces/4096triangles",
+      "1..256 triangle/quad faces and <=512 selected vertices; one boundary3..64; source<=2048faces/4096triangles",
       "Selected triangle normals within75degrees of common mean; manifold vertex fans; no holes",
       "Inset is boundary-vertex tangent travel, not constant geodesic width; depth follows area-weighted selected normals; travel<=0.2shortest selected edge",
       "Cap corner channels retained exactly (geometric stretch); new strips use owner material/shading, per-edge UV0/UV1 if authored and endpoint colors; full geometry audit"
@@ -2571,6 +2571,34 @@
           "ambiguity": "reject",
           "material": 2
         }
+      }
+    }
+  },
+  "shaped_opening_rim": {
+    "selection": "one planar cap and one selected named simple polygonal hole; other named openings may share the cap",
+    "constraints": [
+      "shaped_opening_rims_v1; required corners:miter; sampled circle/slot/polygon boundaries retain their polygonal representation; round describes the side cross-section, not spherical or rolling-ball corner blends",
+      "Positive finite width; round profile 1..16 segments; chamfer exactly one segment. Source <=8192 vertices/faces; cap <=16 holes and <=1024 corners; selected hole 3..64 corners",
+      "Simple cap and hole loops; selected bore is prismatic with full planar perpendicular quad walls, uniform depth > width, and an opposite cap containing the same named hole. Other openings and the outer cap need not be rectangles. Housing component must be closed",
+      "Resolved noncollinear neighboring edges; miter reach <=64*width; no collapsed or reversed offset edges. Reject self-intersections, neighbor openings, prior rims, outer-boundary contacts, protected creases, nonplanar walls and every invalid complete candidate atomically",
+      "Apply once per named mouth; successive different-hole operations retain cap ID and untouched hole IDs. Fresh named rim_faces output has selected_corner_count*segments faces; modified_faces is cap plus selected bore walls",
+      "Retained source charts interpolate their represented triangles; UV0/UV1 on new strips explicitly use perimeter/profile distance, colors duplicate selected cap edge corners; optional channels cover all touched charts or none; generated boundaries are seams. Materials, shading and unrelated charts retained",
+      "Local f64 cap-plane calculations; per-coordinate reconstruction error <=width*1e-5. Far-origin unresolved widths reject; no implied analytic circle/slot remeshing or topology-changing offset"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "rim_faces"
+    ],
+    "example": {
+      "kind": "shaped_opening_rim",
+      "parameters": {
+        "face": 1,
+        "hole": "port",
+        "width": 0.1,
+        "segments": 4,
+        "profile": "round",
+        "corners": "miter"
       }
     }
   }

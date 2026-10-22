@@ -1,10 +1,17 @@
-//! Complete rectangular aperture rims, with shared mitered corners.
+//! Complete aperture rims with shared mitered corners.
+//! The legacy entry point retains its rectangular contract.
 use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Profile {
     Chamfer,
     Round,
+}
+/// Corner joins are explicit: round describes the side cross-section only.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Corners {
+    Miter,
 }
 fn sub(a: [f32; 3], b: [f32; 3]) -> [f64; 3] {
     std::array::from_fn(|k| a[k] as f64 - b[k] as f64)
@@ -65,6 +72,28 @@ pub(crate) fn build(
     segments: u32,
     profile: Profile,
 ) -> Result<OperationPlan, ModelError> {
+    build_impl(source, face, hole, width, segments, profile, false)
+}
+pub(crate) fn build_shaped(
+    source: &PolyMesh,
+    face: FaceId,
+    hole: &str,
+    width: f32,
+    segments: u32,
+    profile: Profile,
+    _corners: Corners,
+) -> Result<OperationPlan, ModelError> {
+    build_impl(source, face, hole, width, segments, profile, true)
+}
+fn build_impl(
+    source: &PolyMesh,
+    face: FaceId,
+    hole: &str,
+    width: f32,
+    segments: u32,
+    profile: Profile,
+    shaped: bool,
+) -> Result<OperationPlan, ModelError> {
     if !width.is_finite()
         || width <= 0.
         || !(1..=16).contains(&segments)
@@ -81,68 +110,190 @@ pub(crate) fn build(
         .faces
         .get(&face)
         .ok_or_else(|| invalid("unknown opening rim cap"))?;
-    if cap.hole_names != [hole]
-        || cap.hole_starts != [4]
-        || cap.vertices.len() != 8
-        || cap.quad_diagonal.is_some()
-    {
+    let mut legacy_frame = None;
+    if !shaped {
+        if cap.hole_names != [hole]
+            || cap.hole_starts != [4]
+            || cap.vertices.len() != 8
+            || cap.quad_diagonal.is_some()
+        {
+            return Err(unsupported(
+                "opening rim requires rectangular cap with exactly one named rectangular hole",
+            ));
+        }
+        let ids = &cap.vertices[4..];
+        let p: Vec<_> = ids.iter().map(|v| source.vertices[v]).collect();
+        let a = sub(p[1], p[0]);
+        let b = sub(p[3], p[0]);
+        let lengths = [dot(a, a).sqrt(), dot(b, b).sqrt()];
+        if lengths
+            .iter()
+            .any(|l| !l.is_finite() || *l <= lengths[0].max(lengths[1]) * 1e-7)
+        {
+            return Err(unsupported(
+                "opening rim rectangle must have two resolved nondegenerate axes",
+            ));
+        }
+        let u = unit(a);
+        let v = unit(b);
+        let n = cross(v, u);
+        let scale = lengths[0].max(lengths[1]).max(width as f64);
+        let eps = scale * 1e-6;
+        if dot(u, v).abs() > 1e-6 || !near(sub(p[2], p[1]), b, eps) {
+            return Err(unsupported("opening rim hole must be rectangular"));
+        }
+        let outer: Vec<_> = cap.vertices[..4]
+            .iter()
+            .map(|id| sub(source.vertices[id], p[0]))
+            .collect();
+        let xy: Vec<_> = outer.iter().map(|q| [dot(*q, u), dot(*q, v)]).collect();
+        let lo = [
+            xy.iter().map(|q| q[0]).fold(f64::INFINITY, f64::min),
+            xy.iter().map(|q| q[1]).fold(f64::INFINITY, f64::min),
+        ];
+        let hi = [
+            xy.iter().map(|q| q[0]).fold(f64::NEG_INFINITY, f64::max),
+            xy.iter().map(|q| q[1]).fold(f64::NEG_INFINITY, f64::max),
+        ];
+        if outer.iter().any(|q| dot(*q, n).abs() > eps)
+            || xy.iter().any(|q| {
+                (q[0] - lo[0]).abs().min((q[0] - hi[0]).abs()) > eps
+                    || (q[1] - lo[1]).abs().min((q[1] - hi[1]).abs()) > eps
+            })
+            || lo[0] + width as f64 >= -eps
+            || lo[1] + width as f64 >= -eps
+            || hi[0] - width as f64 <= lengths[0] + eps
+            || hi[1] - width as f64 <= lengths[1] + eps
+        {
+            return Err(unsupported(
+                "opening rim outer rectangle must align and leave strict width clearance",
+            ));
+        }
+        // Preserve the legacy frame, summation order and rectangle construction.
+        let miters = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)]
+            .into_iter()
+            .map(|signs| std::array::from_fn(|k| signs.0 * u[k] + signs.1 * v[k]))
+            .collect();
+        legacy_frame = Some((n, miters, eps));
+    }
+    if cap.quad_diagonal.is_some() || cap.hole_names.len() > 16 || cap.vertices.len() > 1024 {
         return Err(unsupported(
-            "opening rim requires rectangular cap with exactly one named rectangular hole",
+            "opening rim cap needs <=16 named holes, <=1024 corners and no declared quad diagonal",
         ));
     }
-    let ids = &cap.vertices[4..];
+    let hole_index = cap
+        .hole_names
+        .iter()
+        .position(|name| name == hole)
+        .ok_or_else(|| invalid("unknown named opening rim hole"))?;
+    let start = cap.hole_starts[hole_index] as usize;
+    let end = cap
+        .hole_starts
+        .get(hole_index + 1)
+        .map(|x| *x as usize)
+        .unwrap_or(cap.vertices.len());
+    let ids = &cap.vertices[start..end];
+    let count = ids.len();
+    if !(3..=64).contains(&count) {
+        return Err(unsupported(
+            "opening rim requires 3..64 sampled polygon corners",
+        ));
+    }
     let p: Vec<_> = ids.iter().map(|v| source.vertices[v]).collect();
-    let a = sub(p[1], p[0]);
-    let b = sub(p[3], p[0]);
-    let lengths = [dot(a, a).sqrt(), dot(b, b).sqrt()];
-    if lengths
-        .iter()
-        .any(|l| !l.is_finite() || *l <= lengths[0].max(lengths[1]) * 1e-7)
-    {
-        return Err(unsupported(
-            "opening rim rectangle must have two resolved nondegenerate axes",
-        ));
-    }
-    let u = unit(a);
-    let v = unit(b);
-    let n = cross(v, u);
-    let scale = lengths[0].max(lengths[1]).max(width as f64);
-    let eps = scale * 1e-6;
-    if dot(u, v).abs() > 1e-6 || !near(sub(p[2], p[1]), b, eps) {
-        return Err(unsupported("opening rim hole must be rectangular"));
-    }
-    let outer: Vec<_> = cap.vertices[..4]
-        .iter()
-        .map(|id| sub(source.vertices[id], p[0]))
-        .collect();
-    let xy: Vec<_> = outer.iter().map(|q| [dot(*q, u), dot(*q, v)]).collect();
-    let lo = [
-        xy.iter().map(|q| q[0]).fold(f64::INFINITY, f64::min),
-        xy.iter().map(|q| q[1]).fold(f64::INFINITY, f64::min),
-    ];
-    let hi = [
-        xy.iter().map(|q| q[0]).fold(f64::NEG_INFINITY, f64::max),
-        xy.iter().map(|q| q[1]).fold(f64::NEG_INFINITY, f64::max),
-    ];
-    if outer.iter().any(|q| dot(*q, n).abs() > eps)
-        || xy.iter().any(|q| {
-            (q[0] - lo[0]).abs().min((q[0] - hi[0]).abs()) > eps
-                || (q[1] - lo[1]).abs().min((q[1] - hi[1]).abs()) > eps
-        })
-        || lo[0] + width as f64 >= -eps
-        || lo[1] + width as f64 >= -eps
-        || hi[0] - width as f64 <= lengths[0] + eps
-        || hi[1] - width as f64 <= lengths[1] + eps
-    {
-        return Err(unsupported(
-            "opening rim outer rectangle must align and leave strict width clearance",
-        ));
-    }
+    let (n, miters, eps) = if let Some(frame) = legacy_frame {
+        frame
+    } else {
+        // Local f64 coordinates avoid a translation-dependent normal/offset calculation.
+        let outer = &cap.vertices[..cap.hole_starts[0] as usize];
+        let origin = source.vertices[&outer[0]];
+        let mut normal = [0.; 3];
+        for i in 0..outer.len() {
+            let c = cross(
+                sub(source.vertices[&outer[i]], origin),
+                sub(source.vertices[&outer[(i + 1) % outer.len()]], origin),
+            );
+            for k in 0..3 {
+                normal[k] += c[k];
+            }
+        }
+        if !dot(normal, normal).is_finite() || dot(normal, normal) <= 0. {
+            return Err(unsupported("opening rim cap has an unresolved normal"));
+        }
+        let n = unit(normal);
+        let u = unit(sub(p[1], p[0]));
+        let v = cross(n, u);
+        let xy: Vec<[f64; 2]> = p
+            .iter()
+            .map(|q| {
+                let d = sub(*q, p[0]);
+                [dot(d, u), dot(d, v)]
+            })
+            .collect();
+        let scale = cap
+            .vertices
+            .iter()
+            .map(|id| {
+                let d = sub(source.vertices[id], origin);
+                dot(d, d).sqrt()
+            })
+            .fold(width as f64, f64::max);
+        let eps = scale * 1e-6;
+        if cap
+            .vertices
+            .iter()
+            .any(|id| dot(sub(source.vertices[id], origin), n).abs() > eps)
+        {
+            return Err(unsupported("opening rim requires a planar cap"));
+        }
+        let mut miters = Vec::with_capacity(count);
+        for i in 0..count {
+            let a = xy[(i + count - 1) % count];
+            let b = xy[i];
+            let c = xy[(i + 1) % count];
+            let e = [b[0] - a[0], b[1] - a[1]];
+            let f = [c[0] - b[0], c[1] - b[1]];
+            let el = e[0].hypot(e[1]);
+            let fl = f[0].hypot(f[1]);
+            let d = (e[0] * f[1] - e[1] * f[0]) / (el * fl);
+            if el <= eps || fl <= eps || !d.is_finite() || d.abs() <= 1e-6 {
+                return Err(unsupported(
+                    "opening rim miter needs resolved noncollinear neighboring edges",
+                ));
+            }
+            // A hole's boundary is clockwise. Left normals point into cap material.
+            let a = [-e[1] / el, e[0] / el];
+            let b = [-f[1] / fl, f[0] / fl];
+            let denominator = 1. + a[0] * b[0] + a[1] * b[1];
+            let m = [(a[0] + b[0]) / denominator, (a[1] + b[1]) / denominator];
+            if !m.iter().all(|x| x.is_finite()) || m[0].hypot(m[1]) > 64. {
+                return Err(unsupported(
+                    "opening rim miter exceeds bounded 64x width corner reach",
+                ));
+            }
+            miters.push(std::array::from_fn::<_, 3, _>(|k| {
+                m[0] * u[k] + m[1] * v[k]
+            }));
+        }
+        // No edge may disappear or reverse at the maximum offset. Face validation
+        // below also checks offset self-intersection and all neighboring openings.
+        for i in 0..count {
+            let j = (i + 1) % count;
+            let e = sub(p[j], p[i]);
+            let shifted: [f64; 3] =
+                std::array::from_fn(|k| e[k] + width as f64 * (miters[j][k] - miters[i][k]));
+            if dot(e, shifted) <= eps * dot(e, e).sqrt() {
+                return Err(unsupported(
+                    "opening rim offset collapses or reverses a polygon edge",
+                ));
+            }
+        }
+        (n, miters, eps)
+    };
     let mut walls = vec![];
     let mut bottoms = BTreeMap::new();
     let mut depth = None;
-    for i in 0..4 {
-        let j = (i + 1) % 4;
+    for i in 0..count {
+        let j = (i + 1) % count;
         let adjacent = source
             .faces
             .iter()
@@ -196,8 +347,8 @@ pub(crate) fn build(
         }
         walls.push(id);
     }
-    if walls.iter().collect::<BTreeSet<_>>().len() != 4
-        || bottoms.len() != 4
+    if walls.iter().collect::<BTreeSet<_>>().len() != count
+        || bottoms.len() != count
         || ids.iter().any(|v| {
             source
                 .faces
@@ -208,7 +359,7 @@ pub(crate) fn build(
         })
     {
         return Err(unsupported(
-            "opening rim requires an isolated four-wall aperture neighborhood",
+            "opening rim requires an isolated prismatic aperture neighborhood",
         ));
     }
     // The far mouth must remain a genuine cap boundary, not an uncapped sheet.
@@ -217,17 +368,20 @@ pub(crate) fn build(
         .iter()
         .filter(|(id, f)| {
             **id != face
-                && f.hole_names == [hole]
+                && (shaped || f.hole_names == [hole])
+                && f.hole_names.iter().any(|name| name == hole)
                 && f.rings().is_ok_and(|rs| {
-                    rs.iter()
-                        .skip(1)
-                        .any(|r| r.len() == 4 && r.iter().all(|v| bottoms.values().any(|q| q == v)))
+                    rs.iter().skip(1).enumerate().any(|(i, r)| {
+                        f.hole_names[i] == hole
+                            && r.len() == count
+                            && r.iter().all(|v| bottoms.values().any(|q| q == v))
+                    })
                 })
         })
         .count();
     if opposite != 1 {
         return Err(unsupported(
-            "opening rim needs an opposite cap with the same named rectangular bore",
+            "opening rim needs an opposite cap with the same named prismatic bore",
         ));
     }
     // Other disconnected assets may be open, but the housing component is closed.
@@ -273,9 +427,9 @@ pub(crate) fn build(
             .filter(|id| source.game_attributes.colors.contains_key(id))
             .count(),
     ] {
-        if present != 0 && present != 5 {
+        if present != 0 && present != count + 1 {
             return Err(unsupported(
-                "opening rim optional channels must cover all five source charts or none",
+                "opening rim optional channels must cover all touched source charts or none",
             ));
         }
     }
@@ -303,15 +457,8 @@ pub(crate) fn build(
         };
         let mut ring = vec![];
         for (i, point) in p.iter().enumerate() {
-            let signs = match i {
-                0 => (-1., -1.),
-                1 => (1., -1.),
-                2 => (1., 1.),
-                _ => (-1., 1.),
-            };
-            let exact: [f64; 3] = std::array::from_fn(|k| {
-                point[k] as f64 + offset * (signs.0 * u[k] + signs.1 * v[k]) - z * n[k]
-            });
+            let exact: [f64; 3] =
+                std::array::from_fn(|k| point[k] as f64 + offset * miters[i][k] - z * n[k]);
             let q = exact.map(|x| x as f32);
             if (0..3)
                 .any(|k| !q[k].is_finite() || (q[k] as f64 - exact[k]).abs() > width as f64 * 1e-5)
@@ -351,11 +498,39 @@ pub(crate) fn build(
             .collect();
         mesh.faces.insert(id, f);
         attribute_transfer::corners(source, &mut mesh, id, id, &ws);
+        if shaped && let Some(colors) = source.game_attributes.colors.get(&id) {
+            // Barycentric containment permits tiny negative roundoff at triangle
+            // boundaries. Convex f64 color interpolation keeps legal endpoint
+            // channels (notably alpha=1) legal without changing legacy arithmetic.
+            let transferred = ws
+                .iter()
+                .map(|weights| {
+                    let sum: f64 = weights.iter().map(|(_, w)| f64::from(*w).max(0.)).sum();
+                    std::array::from_fn(|k| {
+                        let lo = weights
+                            .iter()
+                            .map(|(i, _)| colors[*i][k])
+                            .fold(f32::INFINITY, f32::min);
+                        let hi = weights
+                            .iter()
+                            .map(|(i, _)| colors[*i][k])
+                            .fold(f32::NEG_INFINITY, f32::max);
+                        let value = weights
+                            .iter()
+                            .map(|(i, w)| f64::from(colors[*i][k]) * f64::from(*w).max(0.))
+                            .sum::<f64>()
+                            / sum;
+                        (value as f32).clamp(lo, hi)
+                    })
+                })
+                .collect();
+            mesh.game_attributes.colors.insert(id, transferred);
+        }
     }
     let mut rim = vec![];
     let mut distance = 0.;
-    for i in 0..4 {
-        let j = (i + 1) % 4;
+    for i in 0..count {
+        let j = (i + 1) % count;
         let length = dot(sub(p[j], p[i]), sub(p[j], p[i])).sqrt() as f32;
         for s in 0..segments as usize {
             let arc = if profile == Profile::Round {
@@ -380,9 +555,10 @@ pub(crate) fn build(
                 mesh.game_attributes.uv1.insert(id, uv);
             }
             if let Some(c) = source.game_attributes.colors.get(&face) {
-                mesh.game_attributes
-                    .colors
-                    .insert(id, vec![c[4 + j], c[4 + i], c[4 + i], c[4 + j]]);
+                mesh.game_attributes.colors.insert(
+                    id,
+                    vec![c[start + j], c[start + i], c[start + i], c[start + j]],
+                );
             }
             provenance.insert(id, vec![face, walls[i]]);
             rim.push(id);

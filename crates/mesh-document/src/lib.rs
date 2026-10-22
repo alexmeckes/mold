@@ -241,6 +241,13 @@ pub enum SelectionOperation {
         segments: u32,
         profile: mesh_model::opening_rim::Profile,
     },
+    ShapedOpeningRim {
+        hole: String,
+        width: f32,
+        segments: u32,
+        profile: mesh_model::opening_rim::Profile,
+        corners: mesh_model::opening_rim::Corners,
+    },
     PrismaticBevel {
         width: f32,
         segments: u32,
@@ -625,10 +632,28 @@ fn uses_finishing_attributes<T: Serialize>(data: &T) -> bool {
     }
     visit(&serde_json::to_value(data).expect("typed capability data serializes"))
 }
-fn capabilities() -> Vec<String> {
+fn pre_shaped_opening_rim_capabilities() -> Vec<String> {
     let mut c = pre_fitted_panel_capabilities();
     c.push("fitted_panels_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_shaped_opening_rim_capabilities();
+    c.push("shaped_opening_rims_v1".into());
+    c
+}
+fn uses_shaped_opening_rim<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("shaped_opening_rim")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed capability data serializes"))
 }
 fn uses_fitted_panels<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -2191,6 +2216,17 @@ impl Document {
                     "fitted panel data requires fitted_panels_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_shaped_opening_rim_capabilities();
+        }
+        if state.capabilities == pre_shaped_opening_rim_capabilities() {
+            if uses_shaped_opening_rim(&state.content)
+                || state.history.iter().any(uses_shaped_opening_rim)
+                || state.requests.values().any(uses_shaped_opening_rim)
+            {
+                return Err(DocumentError::Invalid(
+                    "shaped opening rim data requires shaped_opening_rims_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2484,6 +2520,28 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 width: *width,
                 segments: *segments,
                 profile: *profile,
+            }
+        }
+        SelectionOperation::ShapedOpeningRim {
+            hole,
+            width,
+            segments,
+            profile,
+            corners,
+        } => {
+            let fs = faces()?;
+            if fs.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "opening rim requires exactly one cap face".into(),
+                ));
+            }
+            Operation::ShapedOpeningRim {
+                face: fs[0],
+                hole: hole.clone(),
+                width: *width,
+                segments: *segments,
+                profile: *profile,
+                corners: *corners,
             }
         }
         SelectionOperation::PrismaticBevel {
@@ -3853,6 +3911,53 @@ mod persistence_tests {
                 .len(),
             16
         );
+    }
+    #[test]
+    fn shaped_opening_rim_capability_guards_program_history_and_abandoned_receipts() {
+        let mut old = checkpoint();
+        old.capabilities = pre_shaped_opening_rim_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .capabilities()
+                .contains(&"shaped_opening_rims_v1".into())
+        );
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../docs/examples/shaped-opening-rim.jsonl"
+        ))
+        .unwrap();
+        let commands: Vec<Command> = serde_json::from_value(fixture["commands"].clone()).unwrap();
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands("shaped", commands, &mut Reference)
+            .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [2.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_shaped_opening_rim_capabilities();
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap();
+            assert!(
+                error.to_string().contains("shaped_opening_rims_v1"),
+                "{error}"
+            );
+        }
+        assert!(uses_shaped_opening_rim(
+            &serde_json::json!({"nested":[{"kind":"shaped_opening_rim"}]})
+        ));
     }
     #[test]
     fn opening_rim_capability_migrates_only_clean_states_and_checks_all_ledgers() {

@@ -386,3 +386,81 @@ fn either_mouth_is_supported_and_nonrectangular_or_protected_neighborhoods_rejec
         .crease = 0.5;
     assert!(plan(&protected, &op(cap(&m))).is_err());
 }
+
+#[test]
+fn legacy_rotated_rectangle_keeps_its_original_bitwise_frame_and_construction() {
+    let mut m = housing();
+    for q in m.vertices.values_mut() {
+        let [x, y, z] = q.map(f64::from);
+        let a = 0.6 * y - 0.8 * z;
+        *q = [
+            (0.6 * x - 0.8 * a + 7.) as f32,
+            (0.8 * x + 0.6 * a - 4.) as f32,
+            (0.8 * y + 0.6 * z + 11.) as f32,
+        ];
+    }
+    let face = *m
+        .faces
+        .iter()
+        .find(|(_, f)| {
+            f.hole_names == ["opening"] && f.vertices.iter().any(|v| m.vertices[v][2] > 12.)
+        })
+        .unwrap()
+        .0;
+    let p: Vec<_> = m.faces[&face].vertices[4..]
+        .iter()
+        .map(|v| m.vertices[v])
+        .collect();
+    let sub =
+        |a: [f32; 3], b: [f32; 3]| std::array::from_fn::<_, 3, _>(|k| a[k] as f64 - b[k] as f64);
+    let unit = |a: [f64; 3]| {
+        let length = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
+        a.map(|x| x / length)
+    };
+    let u = unit(sub(p[1], p[0]));
+    let v = unit(sub(p[3], p[0]));
+    let n = [
+        v[1] * u[2] - v[2] * u[1],
+        v[2] * u[0] - v[0] * u[2],
+        v[0] * u[1] - v[1] * u[0],
+    ];
+    for (profile, segments) in [
+        (opening_rim::Profile::Chamfer, 1),
+        (opening_rim::Profile::Round, 4),
+    ] {
+        let width = 0.25f32;
+        let op = Operation::OpeningRim {
+            face,
+            hole: "opening".into(),
+            width,
+            segments,
+            profile,
+        };
+        let out = evaluate_reference(&plan(&m, &op).unwrap()).unwrap();
+        let actual: Vec<_> = out
+            .vertices
+            .iter()
+            .filter(|(id, _)| !m.vertices.contains_key(id))
+            .map(|(_, p)| *p)
+            .collect();
+        let mut expected = Vec::new();
+        for s in 0..=segments {
+            let t = s as f64 / segments as f64;
+            let theta = t * std::f64::consts::FRAC_PI_2;
+            let (offset, z) = if profile == opening_rim::Profile::Round {
+                (
+                    width as f64 * (1. - theta.sin()),
+                    width as f64 * (1. - theta.cos()),
+                )
+            } else {
+                (width as f64 * (1. - t), width as f64 * t)
+            };
+            for (point, signs) in p.iter().zip([(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)]) {
+                expected.push(std::array::from_fn::<_, 3, _>(|k| {
+                    (point[k] as f64 + offset * (signs.0 * u[k] + signs.1 * v[k]) - z * n[k]) as f32
+                }));
+            }
+        }
+        assert_eq!(actual, expected);
+    }
+}
