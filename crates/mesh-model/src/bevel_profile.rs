@@ -11,33 +11,29 @@ fn unit(d: [f64; 3]) -> [f64; 3] {
     d.map(|x| x / n)
 }
 fn pairs(f: &PolyFace) -> impl Iterator<Item = (VertexId, VertexId)> + '_ {
-    f.vertices
-        .iter()
-        .copied()
-        .zip(f.vertices.iter().copied().cycle().skip(1))
-        .take(f.vertices.len())
+    f.boundary_corner_pairs()
+        .expect("validated source face")
+        .into_iter()
+        .map(|(i, j)| (f.vertices[i], f.vertices[j]))
 }
 fn neighbor(f: &PolyFace, v: VertexId, other: VertexId) -> Result<VertexId, ModelError> {
-    let i = f
-        .vertices
-        .iter()
-        .position(|&x| x == v)
-        .ok_or_else(|| unsupported("missing bevel corner"))?;
-    let p = f.vertices[(i + f.vertices.len() - 1) % f.vertices.len()];
-    let n = f.vertices[(i + 1) % f.vertices.len()];
-    if p == other {
-        Ok(n)
-    } else if n == other {
-        Ok(p)
-    } else {
-        Err(unsupported("bevel edge not on face boundary"))
-    }
+    pairs(f)
+        .find_map(|(a, b)| {
+            if a == v && b != other {
+                Some(b)
+            } else if b == v && a != other {
+                Some(a)
+            } else {
+                None
+            }
+        })
+        .ok_or_else(|| unsupported("missing bevel cross-section neighbor"))
 }
 fn normal(mesh: &PolyMesh, f: &PolyFace) -> [f64; 3] {
     let o = mesh.vertices[&f.vertices[0]];
     let mut n = [0.; 3];
-    for p in f.vertices[1..].windows(2) {
-        let c = cross(sub(mesh.vertices[&p[0]], o), sub(mesh.vertices[&p[1]], o));
+    for (a, b) in pairs(f) {
+        let c = cross(sub(mesh.vertices[&a], o), sub(mesh.vertices[&b], o));
         for k in 0..3 {
             n[k] += c[k];
         }
@@ -54,6 +50,36 @@ pub(crate) fn apply_edges(
     segments: u32,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<ProfileOutput, ModelError> {
+    apply_impl(
+        source, out, ids, width, segments, recipes, provenance, false,
+    )
+}
+
+/// Local convex or reentrant prismatic corner, including holed end caps.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_bounded(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    ids: &[EdgeId],
+    width: f32,
+    segments: u32,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<ProfileOutput, ModelError> {
+    apply_impl(source, out, ids, width, segments, recipes, provenance, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_impl(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    ids: &[EdgeId],
+    width: f32,
+    segments: u32,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+    bounded: bool,
 ) -> Result<ProfileOutput, ModelError> {
     if ids.len() != 1 {
         return Err(unsupported(
@@ -99,7 +125,9 @@ pub(crate) fn apply_edges(
             .collect::<Vec<_>>();
         if incident.len() != 3
             || edges.len() != 3
-            || incident.iter().any(|(_, f)| !f.hole_starts.is_empty())
+            || (!bounded && incident.iter().any(|(_, f)| !f.hole_starts.is_empty()))
+            || !first.hole_starts.is_empty()
+            || !second.hole_starts.is_empty()
         {
             return Err(unsupported(
                 "profile bevel requires trivalent endpoints with simple planar faces",
@@ -177,17 +205,30 @@ pub(crate) fn apply_edges(
             "profile bevel interior angle must be between approximately 11 and 169 degrees",
         ));
     }
-    // Verify convexity against both supporting face planes, not only local rays.
-    for (face, opposite) in [(first, second), (second, first)] {
-        let n = normal(source, opposite);
-        let distances = face
-            .vertices
-            .iter()
-            .filter(|&&v| v != a && v != b)
-            .map(|v| dot(sub(source.vertices[v], source.vertices[&a]), n))
-            .collect::<Vec<_>>();
-        if distances.iter().any(|&x| x > 1e-6) || !distances.iter().any(|&x| x < -1e-6) {
-            return Err(unsupported("profile bevel requires a convex edge"));
+    // Both side charts must agree on the dihedral sign. Only the legacy
+    // operation requires a convex support wedge; bounded edits also fill a
+    // reentrant corner. Remote vertices need not lie in either halfspace.
+    let n1 = normal(source, first);
+    let n2 = normal(source, second);
+    let d1 = dot(directions[0].0, n2);
+    let d2 = dot(directions[0].1, n1);
+    if d1.abs() < 1e-6 || d2.abs() < 1e-6 || d1.signum() != d2.signum() {
+        return Err(unsupported(
+            "profile bevel requires an oriented noncoplanar wedge",
+        ));
+    }
+    if !bounded {
+        for (face, opposite) in [(first, second), (second, first)] {
+            let n = normal(source, opposite);
+            let distances = face
+                .vertices
+                .iter()
+                .filter(|&&v| v != a && v != b)
+                .map(|v| dot(sub(source.vertices[v], source.vertices[&a]), n))
+                .collect::<Vec<_>>();
+            if distances.iter().any(|&x| x > 1e-6) || !distances.iter().any(|&x| x < -1e-6) {
+                return Err(unsupported("profile bevel requires a convex edge"));
+            }
         }
     }
     let phi = std::f64::consts::PI - cos.acos();
@@ -227,11 +268,22 @@ pub(crate) fn apply_edges(
                 let expected = origin
                     + precise_alpha * (f64::from(values[1]) - origin)
                     + precise_beta * (f64::from(values[2]) - origin);
+                if bounded {
+                    // The explicit bounded operation publishes an audited
+                    // literal from a local f64 displacement, avoiding loss in
+                    // a world-coordinate f32 weighted sum. Keep the affine
+                    // terms separately for face-varying attribute transfer.
+                    actual = (origin
+                        + f64::from(alpha) * (f64::from(values[1]) - origin)
+                        + f64::from(beta) * (f64::from(values[2]) - origin))
+                        as f32;
+                }
+                let tolerance = if bounded { 1e-5 } else { 2e-6 };
                 if !actual.is_finite()
-                    || (f64::from(actual) - expected).abs() > f64::from(width) * 2e-6
+                    || (f64::from(actual) - expected).abs() > f64::from(width) * tolerance
                 {
                     return Err(unsupported(
-                        "profile bevel affine interpolation exceeds width-relative error bound 2e-6",
+                        "profile bevel interpolation exceeds width-relative error audit",
                     ));
                 }
             }
@@ -267,7 +319,11 @@ pub(crate) fn apply_edges(
         let f = &source.faces[&fid];
         let mut vertices = vec![];
         let mut uvs = vec![];
+        let mut hole_starts = vec![];
         for (i, &v) in f.vertices.iter().enumerate() {
+            if f.hole_starts.contains(&(i as u32)) {
+                hole_starts.push(vertices.len() as u32);
+            }
             let Some(e) = endpoints.iter().position(|x| x.0 == v) else {
                 vertices.push(v);
                 uvs.push(f.corner_uvs[i]);
@@ -282,10 +338,7 @@ pub(crate) fn apply_edges(
                 arcs[e].clone()
             };
             // Cap boundary order follows its incoming original edge.
-            if fid != f1
-                && fid != f2
-                && f.vertices[(i + f.vertices.len() - 1) % f.vertices.len()] == w
-            {
+            if fid != f1 && fid != f2 && pairs(f).any(|(from, to)| from == w && to == v) {
                 points.reverse();
             }
             for id in points {
@@ -312,8 +365,8 @@ pub(crate) fn apply_edges(
                 shading: f.shading,
                 vertices,
                 corner_uvs: uvs,
-                hole_starts: vec![],
-                hole_names: vec![],
+                hole_starts,
+                hole_names: f.hole_names.clone(),
                 material: f.material,
             },
         );

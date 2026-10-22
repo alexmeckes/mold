@@ -229,6 +229,10 @@ pub enum Edit {
     SubdivideSemiSharp {
         decay: Scalar,
     },
+    PrismaticBevel {
+        width: Scalar,
+        segments: u32,
+    },
     LocalBevel {
         width: Scalar,
         segments: u32,
@@ -862,6 +866,11 @@ impl Edit {
             Self::SubdivideSemiSharp { decay } => SelectionOperation::SubdivideSemiSharp {
                 decay: decay.evaluate(p)?,
             },
+            Self::PrismaticBevel { width, segments } => SelectionOperation::PrismaticBevel {
+                width: width.evaluate(p)?,
+                segments: *segments,
+            },
+
             Self::LocalBevel { width, segments } => SelectionOperation::LocalBevel {
                 width: width.evaluate(p)?,
                 segments: *segments,

@@ -19,6 +19,7 @@ mod local_bevel;
 pub mod loft;
 pub mod mechanical;
 pub mod multi_sweep;
+mod prismatic_bevel;
 mod profile_tools;
 mod region;
 pub mod repetition;
@@ -369,6 +370,11 @@ pub enum Operation {
         decay: f32,
     },
     LocalBevel {
+        edges: Vec<EdgeId>,
+        width: f32,
+        segments: u32,
+    },
+    PrismaticBevel {
         edges: Vec<EdgeId>,
         width: f32,
         segments: u32,
@@ -1073,6 +1079,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::Subdivide { .. }
                 | Operation::SubdivideSemiSharp { .. }
                 | Operation::LocalBevel { .. }
+                | Operation::PrismaticBevel { .. }
                 | Operation::Conform { .. }
                 | Operation::ConformSurface { .. }
                 | Operation::MultiSweep { .. }
@@ -1477,6 +1484,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             )?;
             roles.extend(result.roles);
             revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::PrismaticBevel {
+            edges,
+            width,
+            segments,
+        } => {
+            return prismatic_bevel::build(source, edges, *width, *segments);
         }
         Operation::ShellFinish { faces, params } => {
             let out = shell_finish::finish(source, faces, params)?;
