@@ -82,7 +82,7 @@ fn program_reprojects_named_target_and_roundtrips() {
     .unwrap();
     let mut op = serde_json::to_value(params()).unwrap();
     op["normal_offset"] = json!({"parameter":"clearance"});
-    let p:Program=serde_json::from_value(json!({"version":1,"parameters":{"clearance":{"value":0.01,"min":0.001,"max":0.1}},"steps":[{"name":"attach","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"material","material":0}},"entity_kind":"face","min_count":1,"max_count":12},"operation":{"kind":"surface_attach","target_selection":"target","params":op}}}]})).unwrap();
+    let p:Program=serde_json::from_value(json!({"version":1,"parameters":{"clearance":{"value":0.01,"min":0.001,"max":0.1}},"steps":[{"name":"attach","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"material","material":0}},"entity_kind":"face","min_count":1,"max_count":12},"operation":{"kind":"surface_attach","target_selection":"target_surface.faces","params":op}}}]})).unwrap();
     // Program sources must be semantic: give source a unique material first.
     d.apply(
         "source_material",
@@ -95,6 +95,7 @@ fn program_reprojects_named_target_and_roundtrips() {
     .unwrap();
     let mut value = serde_json::to_value(p).unwrap();
     value["steps"][0]["action"]["target"]["source"]["query"]["material"] = json!(7);
+    value["steps"].as_array_mut().unwrap().insert(0,json!({"name":"target_surface","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"material","material":0}},"entity_kind":"face","min_count":6,"max_count":6},"operation":{"kind":"set_material","material":3}}}));
     let p = serde_json::from_value(value).unwrap();
     d.apply_commands(
         "define",
