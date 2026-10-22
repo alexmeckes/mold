@@ -1,14 +1,15 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [finished-asset editing](finished-asset-editing.md),
-covering bounded convex/concave prismatic bevels, curved-quad reprofile cuts and
-rail slides, and rigid reprojected surface attachments with readable contacts.
-Acceptance uses a parameterized robot forearm with a curved recessed cover,
-rounded cuff openings and six fasteners. The preceding [shell finishing](shell-finishing.md)
-milestone added attributed thickness, profiled rims, hollow sweeps and curve copies.
+Current modeling milestone: [openings and fitted panels](openings-fitted-panels.md),
+covering complete rectangular opening rims, curved fitted panels with explicit
+whole-triangle separation bounds, and generated-chart policies for attributed bevels.
+Acceptance uses a cosmetic sci-fi receiver with a rounded port, removable side panel,
+grip pad, projected fasteners and textured rail. The preceding
+[finished-asset milestone](finished-asset-editing.md) added disjoint convex/concave
+prismatic bevels, curved quad support edits and rigid surface attachments.
 Optimization remains paused; the historical performance targets below are unchanged.
 
-Status reviewed October 21, 2026. This is a roadmap with partial implementations,
+Status reviewed October 22, 2026. This is a roadmap with partial implementations,
 not a claim that every milestone below has passed. The [README](../README.md) is the
 current runnable entry point; [feature guides](README.md) specify supported contracts.
 

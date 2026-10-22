@@ -37,6 +37,20 @@ in the polygon path; certified GPU predicates and broad backend portability rema
 See [solid modeling](solid-modeling.md) and [quad modeling](quad-and-hard-surface-modeling.md)
 and [new modeling primitives](modeling-primitives.md) for bounded contracts and verification.
 
+## Opening and fitted-panel status
+
+[Opening and panel tools](openings-fitted-panels.md) add connected rectangular
+aperture rims and projected closed panels. Panel creation audits sampled local
+offsets against f32 precision, certifies a conservative minimum triangle separation
+from the selected target, and rejects whole-document intersections. The read-only
+inspector constructs and validates the same candidate before publication.
+
+Attributed profile/prismatic bevels accept an explicit generated-chart policy;
+retained faces keep their own channel interpolation, while new strips receive
+separate UV1 charts and deterministic source colors. Optional-channel presence
+and seam policies remain explicit. These operations use CPU planning and configured
+GPU recipe materialization; optimization remains paused.
+
 ## Finished-asset editing status
 
 [Finished-asset tools](finished-asset-editing.md) add bounded convex/concave

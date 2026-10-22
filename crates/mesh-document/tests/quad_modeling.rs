@@ -64,6 +64,7 @@ fn without_quad_capability(d: &Document) -> String {
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
             && c != "finishing_attributes_v1"
+            && c != "fitted_panels_v1"
             && c != "prismatic_bevel_v1"
     });
     let hash = serde_json::to_vec(&s)
@@ -387,9 +388,12 @@ fn remove_curved_quad_capability(d: &Document) -> String {
             .clone(),
     )
     .unwrap();
-    state
-        .capabilities
-        .retain(|c| c != "curved_quad_editing_v1" && c != "finishing_attributes_v1");
+    state.capabilities.retain(|c| {
+        c != "curved_quad_editing_v1"
+            && c != "opening_rims_v1"
+            && c != "finishing_attributes_v1"
+            && c != "fitted_panels_v1"
+    });
     let hash = serde_json::to_vec(&state)
         .unwrap()
         .iter()

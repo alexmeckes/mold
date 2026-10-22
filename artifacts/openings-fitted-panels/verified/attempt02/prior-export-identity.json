@@ -1,0 +1,18 @@
+{
+  "status": "pass",
+  "prior_attempt": "attempt01",
+  "final_attempt": "attempt02",
+  "files": {
+    "receiver.glb": "b4171748d9249b07829c94db74d32e1d38983d76ce3080146d9d5764de68d5e3",
+    "receiver-expectations.json": "b851ead8d4c0f39bda934f984c9d2f800323c39cef85fb1fda65f7b0fba3e39c",
+    "mesh.json": "1a5f4cf9c427b3c29e5d95dfe6e1773b51b4cfb3369309548fd08797965d9846",
+    "reference-mesh.json": "6f1c6d42bd7a754483fe84caaa0ab867024bd00a42b57cdcbb03adaed2f31192",
+    "assembly-output.json": "e123ac4087795e755f6b8906a1a2dec4c39f2a8d9a287ee4d34fb246e19396dd"
+  },
+  "prior_godot_report": "../godot-receiver/report.json",
+  "prior_visual_views": [
+    "../attempt01/isometric.png",
+    "../attempt01/front.png",
+    "../attempt01/top.png"
+  ]
+}

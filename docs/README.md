@@ -69,3 +69,8 @@ Raw trials live in [`benchmarks/`](../benchmarks/). Workflow fixtures, native fi
 exports, logs and verification reports live in [`artifacts/`](../artifacts/).
 Absolute paths in historical recordings identify the original machine; live tests
 and drivers resolve their checkout or temporary output directories at runtime.
+
+- [Openings and fitted panels](openings-fitted-panels.md): receiver acceptance workflow and bounded contracts.
+- [Complete rectangular opening rims](opening-rims.md): connected mitered mouth finishing.
+- [Fitted curved panels](fitted-panels.md): sampled offsets, full triangle clearance and inspection.
+- [Finishing attributes](finishing-attributes.md): retained charts and explicit new bevel charts.

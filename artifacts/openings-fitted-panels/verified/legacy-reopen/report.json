@@ -1,0 +1,7 @@
+{
+  "status": "pass",
+  "source": "artifacts/finished-asset-editing/verified/attempt06/document.json",
+  "source_sha256": "e7e9a6a984e8cd60b8689145c92cc3f0fb1d0efd623075c1f5e3441a84aad689",
+  "mesh_unchanged": true,
+  "capabilities_upgraded": true
+}

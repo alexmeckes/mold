@@ -1,0 +1,22 @@
+{
+  "status": "pass",
+  "schema_count": 19,
+  "operations": 58,
+  "game_contracts": 36,
+  "requests": 81,
+  "document_json_examples": 4,
+  "local_links": 149,
+  "documents": [
+    "README.md",
+    "docs/README.md",
+    "docs/architecture.md",
+    "docs/implementation-plan.md",
+    "docs/opening-rims.md",
+    "docs/fitted-panels.md",
+    "docs/finishing-attributes.md",
+    "docs/openings-fitted-panels.md",
+    "artifacts/openings-fitted-panels/README.md",
+    "artifacts/openings-fitted-panels/verification.md"
+  ],
+  "binary_sha256": "009cda2c823c9d95aa50c402de51cdad722a06d5d0ab4d0a3254a56a558f6512"
+}

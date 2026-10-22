@@ -1,0 +1,9 @@
+{
+  "status": "pass",
+  "binary_sha256": "009cda2c823c9d95aa50c402de51cdad722a06d5d0ab4d0a3254a56a558f6512",
+  "resized_mesh_exact": true,
+  "regenerated_default_geometry_channels_edge_policies_exact_ignoring_fresh_ids": true,
+  "export_byte_identical": true,
+  "glb_sha256": "b4171748d9249b07829c94db74d32e1d38983d76ce3080146d9d5764de68d5e3",
+  "reason": "Final build includes equivalent opening-rim iterator/if spellings for strict Clippy; actual geometry and channels re-executed and matched."
+}

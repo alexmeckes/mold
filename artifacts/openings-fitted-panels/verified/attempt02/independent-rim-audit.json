@@ -1,0 +1,42 @@
+{
+  "status": "pass",
+  "method": "Oriented planar ring boundary integral (holes subtract), independently integrated polygonal aperture cross-sections and circle radius at shared miter-ring vertices.",
+  "rows": [
+    {
+      "variant": "default",
+      "backend": "gpu",
+      "signed_volume": 3.87537436916722,
+      "analytic_polygonal_profile_volume": 3.8753745029859963,
+      "removed_volume": 0.004750497014004031,
+      "max_profile_radius_error": 5.960330312637652e-08,
+      "miter_ring_vertices": 20
+    },
+    {
+      "variant": "default",
+      "backend": "reference",
+      "signed_volume": 3.87537436916722,
+      "analytic_polygonal_profile_volume": 3.8753745029859963,
+      "removed_volume": 0.004750497014004031,
+      "max_profile_radius_error": 5.960330312637652e-08,
+      "miter_ring_vertices": 20
+    },
+    {
+      "variant": "resized",
+      "backend": "gpu",
+      "signed_volume": 4.685017021797175,
+      "analytic_polygonal_profile_volume": 4.6850169659875,
+      "removed_volume": 0.0062330340125002935,
+      "max_profile_radius_error": 6.522289776322854e-08,
+      "miter_ring_vertices": 20
+    },
+    {
+      "variant": "resized",
+      "backend": "reference",
+      "signed_volume": 4.685017021797175,
+      "analytic_polygonal_profile_volume": 4.6850169659875,
+      "removed_volume": 0.0062330340125002935,
+      "max_profile_radius_error": 6.522289776322854e-08,
+      "miter_ring_vertices": 20
+    }
+  ]
+}

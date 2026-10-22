@@ -1,0 +1,7 @@
+{
+  "target/release/mesh-cli": "4945b33490bf45f40aaa8d5cc8aecd6a83b06ffce0e308b5075eee2b5dc39e0b",
+  "artifacts/openings-fitted-panels/receiver-program.json": "9ba786b185199b6cc7bb09ebdbd242468422e4c9281f23ba20023467665beb98",
+  "artifacts/openings-fitted-panels/assembly.json": "b61b725f0731ecba21c6deb87fcd7ceb3e467953c40bc5003226f8591e994d18",
+  "artifacts/openings-fitted-panels/export-options.json": "c9e850764752af0fabf6d15c1117e323883fb97b393a4a2d19f939de86d812cf",
+  "artifacts/openings-fitted-panels/verify.py": "0f6e457a607f1a774f3416fe819bc913e90c44272de54e1d1121261028f23a83"
+}

@@ -1,0 +1,102 @@
+{
+  "status": "pass",
+  "method": "Independent point/triangle plus edge/edge feature distances on final represented meshes; AABB pruning only skips pairs beyond current minimum.",
+  "rows": [
+    {
+      "panel": "side",
+      "backend": "gpu",
+      "variant": "default",
+      "minimum_triangle_distance": 0.033837974180827644,
+      "required": 0.02,
+      "engine_lower_bound": 0.033837974180826,
+      "engine_upper_bound": 0.03999999165534975,
+      "panel_triangles": 192,
+      "target_triangles": 192,
+      "evaluated_pairs_after_aabb_pruning": 1412
+    },
+    {
+      "panel": "grip",
+      "backend": "gpu",
+      "variant": "default",
+      "minimum_triangle_distance": 0.035863359409138776,
+      "required": 0.02,
+      "engine_lower_bound": 0.035863359409137506,
+      "engine_upper_bound": 0.03999999165534975,
+      "panel_triangles": 192,
+      "target_triangles": 192,
+      "evaluated_pairs_after_aabb_pruning": 1384
+    },
+    {
+      "panel": "side",
+      "backend": "reference",
+      "variant": "default",
+      "minimum_triangle_distance": 0.033837974180827644,
+      "required": 0.02,
+      "engine_lower_bound": 0.033837974180826,
+      "engine_upper_bound": 0.03999999165534975,
+      "panel_triangles": 192,
+      "target_triangles": 192,
+      "evaluated_pairs_after_aabb_pruning": 1412
+    },
+    {
+      "panel": "grip",
+      "backend": "reference",
+      "variant": "default",
+      "minimum_triangle_distance": 0.035863359409138776,
+      "required": 0.02,
+      "engine_lower_bound": 0.035863359409137506,
+      "engine_upper_bound": 0.03999999165534975,
+      "panel_triangles": 192,
+      "target_triangles": 192,
+      "evaluated_pairs_after_aabb_pruning": 1384
+    },
+    {
+      "panel": "side",
+      "backend": "gpu",
+      "variant": "resized",
+      "minimum_triangle_distance": 0.04383414645576107,
+      "required": 0.02,
+      "engine_lower_bound": 0.04383414645575957,
+      "engine_upper_bound": 0.049999982118606595,
+      "panel_triangles": 192,
+      "target_triangles": 192,
+      "evaluated_pairs_after_aabb_pruning": 1428
+    },
+    {
+      "panel": "grip",
+      "backend": "gpu",
+      "variant": "resized",
+      "minimum_triangle_distance": 0.0458499697641441,
+      "required": 0.02,
+      "engine_lower_bound": 0.04584996976414265,
+      "engine_upper_bound": 0.04999999701976779,
+      "panel_triangles": 192,
+      "target_triangles": 192,
+      "evaluated_pairs_after_aabb_pruning": 1376
+    },
+    {
+      "panel": "side",
+      "backend": "reference",
+      "variant": "resized",
+      "minimum_triangle_distance": 0.04383414645576107,
+      "required": 0.02,
+      "engine_lower_bound": 0.04383414645575957,
+      "engine_upper_bound": 0.049999982118606595,
+      "panel_triangles": 192,
+      "target_triangles": 192,
+      "evaluated_pairs_after_aabb_pruning": 1428
+    },
+    {
+      "panel": "grip",
+      "backend": "reference",
+      "variant": "resized",
+      "minimum_triangle_distance": 0.0458499697641441,
+      "required": 0.02,
+      "engine_lower_bound": 0.04584996976414265,
+      "engine_upper_bound": 0.04999999701976779,
+      "panel_triangles": 192,
+      "target_triangles": 192,
+      "evaluated_pairs_after_aabb_pruning": 1376
+    }
+  ]
+}

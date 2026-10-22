@@ -1,0 +1,31 @@
+{
+  "status": "pass",
+  "workspace": {
+    "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --release --workspace",
+    "exit_code": 0,
+    "passed": 504,
+    "failed": 0,
+    "ignored": 1,
+    "result_groups": 141
+  },
+  "clippy": {
+    "command": "cargo clippy --workspace --all-targets -- -D warnings",
+    "exit_code": 0
+  },
+  "format": {
+    "command": "cargo fmt --all --check",
+    "exit_code": 0
+  },
+  "final_targeted_checks": {
+    "fitted_model": 5,
+    "fitted_gpu": 1,
+    "exit_codes": [
+      0,
+      0
+    ]
+  },
+  "adapter": "Apple M5 Pro / Metal",
+  "binary_sha256": "009cda2c823c9d95aa50c402de51cdad722a06d5d0ab4d0a3254a56a558f6512",
+  "fixture_current_build_proof": "../attempt02/current-build/report.json",
+  "optimization": "paused"
+}

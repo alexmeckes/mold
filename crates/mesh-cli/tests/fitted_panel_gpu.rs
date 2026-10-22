@@ -57,8 +57,8 @@ fn fitted_panel_gpu_matches_reference_replay_and_read_only_candidate_report() {
         assert_eq!(a.mesh().game_attributes, b.mesh().game_attributes);
         assert_eq!(a.content().outputs, b.content().outputs);
         for (id, v) in &a.mesh().vertices {
-            for k in 0..3 {
-                assert!((v[k] - b.mesh().vertices[id][k]).abs() < 2e-6);
+            for (actual, expected) in v.iter().zip(b.mesh().vertices[id]) {
+                assert!((actual - expected).abs() < 2e-6);
             }
         }
         spatial::reject_intersections(a.mesh()).unwrap();

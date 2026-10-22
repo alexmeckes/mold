@@ -172,13 +172,13 @@ fn curved_fit_preserves_varying_corner_channels_and_builds_closed_rims() {
         let colors = &out.game_attributes.colors[rim];
         let parent = plan.provenance[rim][0];
         let owner = &m.faces[&parent];
-        for i in 0..2 {
+        for (i, color) in colors.iter().enumerate().take(2) {
             let corner = owner
                 .vertices
                 .iter()
                 .position(|v| *v == f.vertices[i])
                 .unwrap();
-            assert_eq!(colors[i], m.game_attributes.colors[&parent][corner]);
+            assert_eq!(*color, m.game_attributes.colors[&parent][corner]);
         }
         assert_eq!(colors[0], colors[3]);
         assert_eq!(colors[1], colors[2]);

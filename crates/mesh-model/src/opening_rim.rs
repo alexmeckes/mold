@@ -302,7 +302,7 @@ pub(crate) fn build(
             (width as f64 * (1. - t), width as f64 * t)
         };
         let mut ring = vec![];
-        for i in 0..4 {
+        for (i, point) in p.iter().enumerate() {
             let signs = match i {
                 0 => (-1., -1.),
                 1 => (1., -1.),
@@ -310,7 +310,7 @@ pub(crate) fn build(
                 _ => (-1., 1.),
             };
             let exact: [f64; 3] = std::array::from_fn(|k| {
-                p[i][k] as f64 + offset * (signs.0 * u[k] + signs.1 * v[k]) - z * n[k]
+                point[k] as f64 + offset * (signs.0 * u[k] + signs.1 * v[k]) - z * n[k]
             });
             let q = exact.map(|x| x as f32);
             if (0..3)
@@ -406,15 +406,13 @@ pub(crate) fn build(
                 .vertices
                 .iter()
                 .any(|v| bottoms.values().any(|q| q == v))
-        {
-            if let Some(edge) = mesh
+            && let Some(edge) = mesh
                 .edges
                 .values_mut()
                 .find(|e| key(e.vertices) == key(pair))
-            {
-                edge.seam = old.seam;
-                edge.crease = old.crease;
-            }
+        {
+            edge.seam = old.seam;
+            edge.crease = old.crease;
         }
     }
     let rim_vertices = rings.iter().flatten().copied().collect::<BTreeSet<_>>();

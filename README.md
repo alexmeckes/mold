@@ -17,17 +17,22 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | --- | --- | --- |
 | Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; quad grids, segmented boxes, discs/rings, wedges, icospheres, ribbons, cubic variable sweeps, multi-span arbitrary-profile sweeps with named holes | Explicit polygonal sampling and per-constructor budgets |
 | Profiles and surfaces | Rounded/slot/polygon profiles, named holes, offsets, hollow extrusion, revolve, open/closed sweep, loft | Convex offsets; explicit path sampling; matched loft boundaries |
-| Local modeling | Attributed extract/duplicate/separate, conforming regional cuts, corner connects, region inset/extrusion, bridge/split/flip/collapse/delete, chamfers, orthogonal/prismatic fillets, convex local bevel networks, bounded convex/concave prismatic bevels, bend/taper/twist, lattice FFD and vertex conforming with explicit normal policies, curved-region edits and projected surface cuts | Operation-specific topology, field and geometry audits |
+| Local modeling | Attributed extract/duplicate/separate, conforming regional cuts, corner connects, region inset/extrusion, bridge/split/flip/collapse/delete, chamfers, orthogonal/prismatic fillets, convex local bevel networks, bounded convex/concave prismatic bevels, complete rectangular opening rims, fitted curved panels, bend/taper/twist, lattice FFD and vertex conforming with explicit normal policies, curved-region edits and projected surface cuts | Operation-specific topology, field and geometry audits |
 | Quads and shading | Loop/ring queries, planar and explicit curved reprofile cuts/slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
 | Repetition and joining | Mirror, welded mirror, linear/radial arrays, curve-following and surface-attached copies, boundary weld, atomic mesh stitch, unequal-loop bridge, boundary caps, attributed solidify, profiled shell rims | Explicit tolerances and topology contracts; arrays do not weld implicitly |
 | Solid operations | Concave-input CSG, plane cut/cap/bisect, named bodies; axial and face-local screw features | Closed oriented inputs; bounded clipping and f32 conversion |
-| Game shape/attributes | Falloff transforms, flatten, relax, seeded displacement, UV projection/packing/trim alignment, pinned conformal solves, stitching, density atlases, UV1, corner colors, tangent frames | Bounded seam charts and harmonic/LSCM solves; selected-triangle overlap audits |
+| Game shape/attributes | Falloff transforms, flatten, relax, seeded displacement, UV projection/packing/trim alignment, pinned conformal solves, stitching, density atlases, UV1, corner colors, explicit generated bevel charts, tangent frames | Bounded seam charts and harmonic/LSCM solves; selected-triangle overlap audits |
 | Derived game assets | Seam-aware LODs, compound collision, GLB PBR/textures, named reusable assemblies, rigid hierarchy/joints/clips | CPU derivation; target counts can be protected; explicit proxies do not fit themselves |
 | Subdivision | Catmull–Clark refinement, support-loop workflows, normalized fractional crease masks with explicit decay | One pass per operation; complete components; no limit-surface evaluation |
 | Documents | Parameters, named outputs, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
 | Inspection | JSONL commands and generated schemas, queries, ray/nearest hits, OBJ import/export, GLB export, complete mesh/shading reads, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
 
-The newest [finished-asset editing tools](docs/finished-asset-editing.md) add bounded
+The newest [opening and fitted-panel tools](docs/openings-fitted-panels.md) add
+complete rectangular port rims, projected closed panels with independently bounded
+triangle separation, and explicit generated-chart policies for attributed bevels.
+Read-only fitted-panel inspection exposes contacts, local offsets and separation bounds.
+
+The [finished-asset editing tools](docs/finished-asset-editing.md) add bounded
 nonconvex prismatic bevels, curved-quad support editing and reprojected surface
 attachments with readable contacts and explicit mounting clearance.
 
@@ -102,10 +107,22 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
-The finished-asset editing milestone passes **476 workspace tests, 0 failed,
+The openings/fitted-panels milestone passes **504 workspace tests, 0 failed,
 1 existing ignored manual diagnostic**, plus strict Clippy and formatting. All
-18 schemas, 56 operation contracts and 36 game contracts are discoverable through
-the API. The robot forearm validates local convex/concave bevels, curved quad
+19 schemas, 58 operation contracts and 36 game contracts are discoverable through
+the API. The seven-part, 940-triangle cosmetic receiver validates complete opening
+rims, two fitted curved panels, attributed rail bevels and projected fasteners.
+Independent closest-feature distances certify the panel gaps, and analytic volume
+and profile checks verify the opening. GPU/reference maximum position difference
+is 1.79e-7 under the unchanged 2e-6 policy; both UV channels match exactly. Khronos
+reports zero errors/warnings and actual Godot import passes. See
+[opening/panel verification](artifacts/openings-fitted-panels/verification.md) for
+reproducible checks, final-build replay and bounded contracts. Optimization remains paused.
+
+The finished-asset editing milestone passed **476 workspace tests, 0 failed,
+1 existing ignored manual diagnostic**, plus strict Clippy and formatting. All
+18 schemas, 56 operation contracts and 36 game contracts were discoverable through
+the API at that revision. The robot forearm validates local convex/concave bevels, curved quad
 support editing and six surface-mounted details through parameter replay, native
 reopening and GPU/reference comparison (maximum position difference 2.98e-7
 under the unchanged 2e-6 policy). Its four assembled instances total 896 triangles;
