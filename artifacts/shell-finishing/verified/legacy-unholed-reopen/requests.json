@@ -1,0 +1,10 @@
+[
+  {
+    "command": "load",
+    "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-surface-detailing/verified/shoulder-final/document.json",
+    "expected_revision": 0
+  },
+  {
+    "command": "inspect"
+  }
+]

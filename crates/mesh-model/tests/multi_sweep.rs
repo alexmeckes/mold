@@ -2,6 +2,7 @@ use mesh_model::{multi_sweep::*, *};
 use std::collections::BTreeMap;
 fn params() -> Params {
     Params {
+        holes: vec![],
         // Concave gasket section; supports more than elliptical cables.
         profile: vec![
             [-0.12, -0.08],
@@ -252,6 +253,7 @@ fn operation_appends_without_losing_source_attributes_and_is_atomic() {
 #[test]
 fn coincident_path_endpoints_reject_even_for_disjoint_offset_sections() {
     let p = Params {
+        holes: vec![],
         profile: vec![[3., 0.], [3.1, 0.], [3.1, 0.1], [3., 0.1]],
         spans: vec![Span {
             control_points: [[0., 0., 0.], [0., 0., 30.], [30., 0., 0.], [0., 0., 0.]],
@@ -275,4 +277,174 @@ fn coincident_path_endpoints_reject_even_for_disjoint_offset_sections() {
     }
     let error = build(&p).unwrap_err().to_string();
     assert!(error.contains("distinct endpoints"), "{error}");
+}
+
+fn hollow() -> Params {
+    let mut p = params();
+    p.profile = vec![[-0.2, -0.2], [0.2, -0.2], [0.2, 0.2], [-0.2, 0.2]];
+    p.holes = vec![profile::ProfileHole {
+        name: "bore".into(),
+        shape: profile::ProfileShape::Rectangle {
+            center: [0., 0.],
+            size: [0.2, 0.2],
+        },
+    }];
+    p
+}
+fn signed_volume(m: &PolyMesh) -> f64 {
+    let mut volume = 0.;
+    for f in m.faces.values() {
+        for t in face_triangles(m, f).unwrap() {
+            let [a, b, c] = t.map(|i| m.vertices[&f.vertices[i]].map(f64::from));
+            volume += (a[0] * (b[1] * c[2] - b[2] * c[1])
+                + a[1] * (b[2] * c[0] - b[0] * c[2])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]))
+                / 6.;
+        }
+    }
+    volume
+}
+#[test]
+fn hollow_bent_variable_scale_twist_is_closed_and_has_named_walls() {
+    let p = hollow();
+    let out = build(&p).unwrap();
+    closed(&out.mesh);
+    validate(&out.mesh).unwrap();
+    assert_eq!(out.roles["hole_bore_side_faces"].len(), 32 * 4);
+    assert_eq!(out.roles["outer_side_faces"].len(), 32 * 4);
+    assert_eq!(
+        out.mesh.edges.values().filter(|e| e.seam).count(),
+        32 * 2 + 16
+    );
+    for name in ["start_cap", "end_cap"] {
+        let cap = &out.mesh.faces[&out.roles[name][0]];
+        assert_eq!(cap.hole_starts, vec![4]);
+        assert_eq!(cap.hole_names, vec!["bore"]);
+        // Every cap triangle's centroid avoids the square bore in its own UV plane.
+        for t in face_triangles(&out.mesh, cap).unwrap() {
+            let q: [f32; 2] =
+                std::array::from_fn(|k| t.iter().map(|&i| cap.corner_uvs[i][k]).sum::<f32>() / 3.);
+            assert!(q[0].abs() >= 0.1 - 1e-6 || q[1].abs() >= 0.1 - 1e-6);
+        }
+    }
+    let vertices: Vec<_> = out.mesh.vertices.values().collect();
+    for ring in vertices.as_chunks::<8>().0 {
+        let center: [f64; 3] =
+            std::array::from_fn(|k| ring[..4].iter().map(|p| f64::from(p[k])).sum::<f64>() / 4.);
+        for j in 0..4 {
+            for k in 0..3 {
+                assert!(
+                    (f64::from(ring[7 - j][k])
+                        - center[k]
+                        - 0.5 * (f64::from(ring[j][k]) - center[k]))
+                        .abs()
+                        < 1e-6
+                );
+            }
+            let thickness = (0..3)
+                .map(|k| f64::from(ring[j][k] - ring[7 - j][k]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            assert!(thickness > 0.08);
+        }
+    }
+    assert!(signed_volume(&out.mesh) > 0.);
+}
+#[test]
+fn two_bores_have_exact_straight_annular_volume_and_cap_area() {
+    let mut p = hollow();
+    p.spans.truncate(1);
+    p.spans[0].control_points = [[0., 0., 0.], [0., 0., 1.], [0., 0., 2.], [0., 0., 3.]];
+    p.spans[0].scale = [[1.; 2]; 4];
+    p.spans[0].twist = [0.; 4];
+    p.holes = [-0.1, 0.1]
+        .iter()
+        .enumerate()
+        .map(|(i, &x)| profile::ProfileHole {
+            name: format!("bore{i}"),
+            shape: profile::ProfileShape::Rectangle {
+                center: [x, 0.],
+                size: [0.1, 0.2],
+            },
+        })
+        .collect();
+    let out = build(&p).unwrap();
+    closed(&out.mesh);
+    assert!((signed_volume(&out.mesh) - (0.16 - 0.04) * 3.).abs() < 1e-7);
+    let f = &out.mesh.faces[&out.roles["end_cap"][0]];
+    let area: f64 = face_triangles(&out.mesh, f)
+        .unwrap()
+        .iter()
+        .map(|t| {
+            let [a, b, c] = t.map(|i| f.corner_uvs[i].map(f64::from));
+            ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs() / 2.
+        })
+        .sum();
+    assert!((area - 0.12).abs() < 1e-7);
+    // Infinite +Z rays through both bores miss every represented triangle,
+    // while an interior material ray crosses the two annular end caps.
+    let vertices = &out.mesh.vertices;
+    let ray_hits = |point: [f64; 2]| {
+        out.mesh
+            .faces
+            .values()
+            .flat_map(|f| {
+                face_triangles(&out.mesh, f)
+                    .unwrap()
+                    .into_iter()
+                    .map(move |t| t.map(|i| vertices[&f.vertices[i]].map(f64::from)))
+            })
+            .filter(|[a, b, c]| {
+                let cross = |u: [f64; 2], v: [f64; 2]| u[0] * v[1] - u[1] * v[0];
+                let ab = [b[0] - a[0], b[1] - a[1]];
+                let ac = [c[0] - a[0], c[1] - a[1]];
+                let ap = [point[0] - a[0], point[1] - a[1]];
+                let determinant = cross(ab, ac);
+                if determinant.abs() < 1e-12 {
+                    return false;
+                }
+                let u = cross(ap, ac) / determinant;
+                let v = cross(ab, ap) / determinant;
+                u >= -1e-9 && v >= -1e-9 && u + v <= 1. + 1e-9
+            })
+            .count()
+    };
+    assert_eq!(ray_hits([-0.1, 0.013]), 0);
+    assert_eq!(ray_hits([0.1, 0.013]), 0);
+    assert_eq!(ray_hits([0.003, 0.017]), 2);
+}
+#[test]
+fn holes_reject_outside_intersections_and_budget_without_mutation() {
+    let base = hollow();
+    for center in [[0.3, 0.], [0.15, 0.]] {
+        let mut p = base.clone();
+        p.holes[0].shape = profile::ProfileShape::Rectangle {
+            center,
+            size: [0.2, 0.2],
+        };
+        let saved = p.clone();
+        assert!(build(&p).is_err());
+        assert_eq!(p, saved);
+    }
+    let mut p = base.clone();
+    p.holes.push(p.holes[0].clone());
+    p.holes[1].name = "overlap".into();
+    assert!(build(&p).is_err());
+    let mut p = base;
+    p.spans[0].segments = 128;
+    p.spans[1].segments = 128;
+    p.holes[0].shape = profile::ProfileShape::Circle {
+        center: [0., 0.],
+        radius: 0.1,
+        segments: 64,
+    };
+    assert!(build(&p).is_err());
+}
+#[test]
+fn legacy_serialized_sweep_has_identical_mesh_when_holes_omitted() {
+    let p = params();
+    let value = serde_json::to_value(&p).unwrap();
+    assert!(value.get("holes").is_none());
+    let decoded: Params = serde_json::from_value(value).unwrap();
+    assert_eq!(build(&p).unwrap().mesh, build(&decoded).unwrap().mesh);
 }

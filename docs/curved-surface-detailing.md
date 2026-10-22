@@ -107,8 +107,9 @@ faces' UV1/color entries.
 
 ## Multi-span arbitrary-profile sweep
 
-The section is a simple counterclockwise polygon of 3–64 corners, with no holes or
-repeated closing point. Concave profiles are supported. The open path requires distinct first and last centers and contains 1–16
+The outer section is a simple counterclockwise polygon of 3–64 corners without a
+repeated closing point. The [shell-finishing extension](shell-finishing.md) adds up to
+16 named holes, at most 64 corners per hole and 256 section corners overall. Concave profiles are supported. The open path requires distinct first and last centers and contains 1–16
 cubic Bézier spans with 2–128 intervals per span, at most 512 total intervals and 8,192
 vertices. Each span has cubic controls for positive anisotropic section scale and
 radian twist. Twist controls are bounded to ±32π.
@@ -125,7 +126,7 @@ Sides are explicit-diagonal quads. UV0 follows normalized section perimeter and 
 centerline arclength, with a longitudinal seam; optional caps use profile coordinates.
 The constructor creates no UV1/colors, preserves existing source attributes when
 appended, and validates the complete resulting mesh. Sampling is explicit: there is
-no adaptive refinement, closed-path twist correction, hole support or guarantee about
+no adaptive refinement, closed-path twist correction or guarantee about
 unsampled cubic geometry.
 
 ## Acceptance workflow
@@ -133,7 +134,9 @@ unsampled cubic geometry.
 The fixture under `artifacts/curved-surface-detailing/` constructs sci-fi shoulder armor
 with an open curved shell, inset panel, vent apertures, raised trim and a multi-span
 cable. The shell is intentionally an open surface using a double-sided material;
-legacy solidify still rejects secondary UV/color channels. It is not a watertight
+at the time of this recorded run, legacy solidify rejected secondary UV/color channels.
+Current solidify supports those channels through [explicit transfer](shell-finishing.md).
+This historical fixture is not a watertight
 thickened shell. Attributes are authored before the new cutting/detailing operations
 so the workflow exercises transfer rather than merely applying attributes afterward.
 

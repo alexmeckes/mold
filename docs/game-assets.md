@@ -86,7 +86,8 @@ All constructors expose `faces`, `vertices.created`, `vertices.border` and
   512 corners per boundary. Annuli made of quads are supported. Outputs are `front`,
   `back`, `rim` and combined `faces`; back edges inherit seam/crease metadata.
   This is a normal-offset shell, not a constant-distance corner-offset solver.
-  Excess thickness and self-intersections reject. Author colors/UV1 afterward.
+  Excess thickness and self-intersections reject. UV1/colors now transfer explicitly;
+  see [shell finishing](shell-finishing.md) for front/back/rim policies.
 
 Source seam flags are retained. UV authoring marks new discontinuities, including
 UV1. Constructor UV seams can protect a later bevel: explicitly clear provisional
@@ -149,7 +150,7 @@ now have explicit policies, including rejection of ambiguous bevel junctions and
 nonconstant surviving Boolean charts. Both Boolean origins are covered. See the
 [transfer table](modular-game-assets.md#attribute-transfer) for exact exceptions.
 Transforms, shading, materials, UV0 assignment, edge flags and supported game shape
-edits retain channels. Mirror-weld, solidify and the triangular bridge still require
+edits retain channels. Mirror-weld and the triangular bridge still require
 optional channel authoring afterward.
 
 ## Export and derived meshes

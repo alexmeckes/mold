@@ -16,6 +16,8 @@ pub struct SweepSpan {
 #[serde(deny_unknown_fields)]
 pub struct MultiSweep {
     pub profile: Vec<[Scalar; 2]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub holes: Vec<crate::program::ProfileHole>,
     pub spans: Vec<SweepSpan>,
     pub up: [Scalar; 3],
     pub capped: bool,
@@ -29,6 +31,16 @@ impl MultiSweep {
                 .profile
                 .iter()
                 .map(|v| values(v, p))
+                .collect::<Result<_>>()?,
+            holes: self
+                .holes
+                .iter()
+                .map(|h| {
+                    Ok(mesh_model::profile::ProfileHole {
+                        name: h.name.clone(),
+                        shape: h.shape.compile(p)?,
+                    })
+                })
                 .collect::<Result<_>>()?,
             spans: self
                 .spans
@@ -55,6 +67,100 @@ impl MultiSweep {
             up: values(&self.up, p)?,
             capped: self.capped,
             material: self.material,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RimProfile {
+    Straight,
+    Chamfer { width: Scalar },
+    Round { width: Scalar, segments: u32 },
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ShellFinish {
+    pub thickness: Scalar,
+    pub material: u32,
+    pub rim: RimProfile,
+}
+impl ShellFinish {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::shell_finish::ShellParams> {
+        use mesh_model::shell_finish::RimProfile as R;
+        Ok(mesh_model::shell_finish::ShellParams {
+            thickness: self.thickness.evaluate(p)?,
+            material: self.material,
+            rim: match &self.rim {
+                RimProfile::Straight => R::Straight,
+                RimProfile::Chamfer { width } => R::Chamfer {
+                    width: width.evaluate(p)?,
+                },
+                RimProfile::Round { width, segments } => R::Round {
+                    width: width.evaluate(p)?,
+                    segments: *segments,
+                },
+            },
+        })
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub enum CurveDistribution {
+    Count { count: u32 },
+    Spacing { spacing: Scalar },
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub enum CurveOrientation {
+    Fixed,
+    Transported {
+        up: [Scalar; 3],
+        twist_degrees: Scalar,
+    },
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CurveRepeat {
+    pub path: Vec<[Scalar; 3]>,
+    pub distribution: CurveDistribution,
+    pub start_margin: Scalar,
+    pub end_margin: Scalar,
+    pub anchor: [Scalar; 3],
+    pub source_forward: [Scalar; 3],
+    pub source_up: [Scalar; 3],
+    pub orientation: CurveOrientation,
+    pub keep_original: bool,
+}
+impl CurveRepeat {
+    pub(crate) fn compile(
+        &self,
+        p: &Program,
+    ) -> Result<mesh_model::curve_repeat::CurveRepeatParams> {
+        use mesh_model::curve_repeat::{CurveDistribution as D, CurveOrientation as O};
+        Ok(mesh_model::curve_repeat::CurveRepeatParams {
+            path: self
+                .path
+                .iter()
+                .map(|v| values(v, p))
+                .collect::<Result<_>>()?,
+            distribution: match &self.distribution {
+                CurveDistribution::Count { count } => D::Count { count: *count },
+                CurveDistribution::Spacing { spacing } => D::Spacing {
+                    spacing: spacing.evaluate(p)?,
+                },
+            },
+            start_margin: self.start_margin.evaluate(p)?,
+            end_margin: self.end_margin.evaluate(p)?,
+            anchor: values(&self.anchor, p)?,
+            source_forward: values(&self.source_forward, p)?,
+            source_up: values(&self.source_up, p)?,
+            orientation: match &self.orientation {
+                CurveOrientation::Fixed => O::Fixed,
+                CurveOrientation::Transported { up, twist_degrees } => O::Transported {
+                    up: values(up, p)?,
+                    twist_degrees: twist_degrees.evaluate(p)?,
+                },
+            },
+            keep_original: self.keep_original,
         })
     }
 }

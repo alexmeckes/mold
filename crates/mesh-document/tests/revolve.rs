@@ -145,6 +145,7 @@ fn downgrade(d: &Document) -> String {
             && c != "articulated_game_assets_v1"
             && c != "curved_hard_surface_v1"
             && c != "surface_detailing_v1"
+            && c != "shell_finishing_v1"
     });
     checkpoint(s)
 }

@@ -9,6 +9,7 @@ pub mod bevel;
 pub mod bevel_profile;
 pub mod boolean;
 pub mod conform;
+pub mod curve_repeat;
 pub mod deform;
 mod detail_plan;
 mod fillet;
@@ -21,6 +22,7 @@ pub mod multi_sweep;
 mod profile_tools;
 mod region;
 pub mod repetition;
+pub mod shell_finish;
 mod solid_orientation;
 pub mod subdivision;
 pub mod surface_path;
@@ -370,6 +372,14 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         width: f32,
         segments: u32,
+    },
+    ShellFinish {
+        faces: Vec<FaceId>,
+        params: shell_finish::ShellParams,
+    },
+    CurveRepeat {
+        faces: Vec<FaceId>,
+        params: curve_repeat::CurveRepeatParams,
     },
     MultiSweep {
         params: multi_sweep::Params,
@@ -1066,6 +1076,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::Conform { .. }
                 | Operation::ConformSurface { .. }
                 | Operation::MultiSweep { .. }
+                | Operation::ShellFinish { .. }
+                | Operation::CurveRepeat { .. }
                 | Operation::SurfaceRegion { .. }
                 | Operation::SurfaceCut { .. }
                 | Operation::DeleteFaces { .. }
@@ -1465,6 +1477,16 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             )?;
             roles.extend(result.roles);
             revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::ShellFinish { faces, params } => {
+            let out = shell_finish::finish(source, faces, params)?;
+            return detail_plan::finish(source, out.mesh, out.roles, out.provenance);
+        }
+        Operation::CurveRepeat { faces, params } => {
+            let out =
+                curve_repeat::build(source, &mut m, faces, params, &mut recipes, &mut provenance)?;
+            roles.extend(out.roles);
+            revolve_edge_attributes = out.edge_attributes;
         }
         Operation::MultiSweep { params } => return detail_plan::sweep(source, params),
         Operation::SurfaceRegion { faces, spec } => {

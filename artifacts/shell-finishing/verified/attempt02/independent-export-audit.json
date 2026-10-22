@@ -1,0 +1,521 @@
+{
+  "sha256": "32174d6a9d5b787a2450086fd59356fca95f70ae1cef95d02d5d7bdfd3638c41",
+  "meshes": {
+    "cable_mesh": {
+      "triangles": 260,
+      "expected_triangles": 260,
+      "bounds": {
+        "min": [
+          -1.1926236152648926,
+          -1.0787025690078735,
+          0.13791388273239136
+        ],
+        "max": [
+          1.1926236152648926,
+          -0.9604585766792297,
+          0.8991475105285645
+        ]
+      },
+      "max_bounds_error": 0.0,
+      "primitives": [
+        {
+          "material": "material_5",
+          "vertices": 780,
+          "triangles": 260,
+          "attribute_counts": {
+            "COLOR_0": 780,
+            "NORMAL": 780,
+            "POSITION": 780,
+            "TANGENT": 780,
+            "TEXCOORD_0": 780,
+            "TEXCOORD_1": 780
+          },
+          "max_shading_frame_error": 3.815470539514365e-08,
+          "uv": {
+            "TEXCOORD_0": {
+              "min_triangle_area": 1.8750022444873754e-05,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  -0.054999999701976776,
+                  -0.03999999910593033
+                ],
+                "max": [
+                  1.0,
+                  1.0
+                ]
+              }
+            },
+            "TEXCOORD_1": {
+              "min_triangle_area": 1.598766182908662e-05,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  4.707463264465332,
+                  -0.20457550883293152
+                ],
+                "max": [
+                  7.1572265625,
+                  0.40162011981010437
+                ]
+              }
+            }
+          },
+          "color_min": [
+            0.07000000029802322,
+            0.10000000149011612,
+            0.14000000059604645,
+            1.0
+          ],
+          "color_max": [
+            0.07000000029802322,
+            0.10000000149011612,
+            0.14000000059604645,
+            1.0
+          ]
+        }
+      ]
+    },
+    "fastener_mesh": {
+      "triangles": 84,
+      "expected_triangles": 84,
+      "bounds": {
+        "min": [
+          -1.2974704504013062,
+          0.9774999618530273,
+          0.09554950892925262
+        ],
+        "max": [
+          1.2974705696105957,
+          1.0625,
+          0.3623196482658386
+        ]
+      },
+      "max_bounds_error": 0.0,
+      "primitives": [
+        {
+          "material": "material_3",
+          "vertices": 252,
+          "triangles": 84,
+          "attribute_counts": {
+            "COLOR_0": 252,
+            "NORMAL": 252,
+            "POSITION": 252,
+            "TANGENT": 252,
+            "TEXCOORD_0": 252,
+            "TEXCOORD_1": 252
+          },
+          "max_shading_frame_error": 2.3612258592820012e-08,
+          "uv": {
+            "TEXCOORD_0": {
+              "min_triangle_area": 0.5,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  0.0,
+                  0.0
+                ],
+                "max": [
+                  1.0,
+                  1.0
+                ]
+              }
+            },
+            "TEXCOORD_1": {
+              "min_triangle_area": 0.00042075004293769605,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  -0.057750020176172256,
+                  -0.05575000122189522
+                ],
+                "max": [
+                  0.057750020176172256,
+                  0.05575000122189522
+                ]
+              }
+            }
+          },
+          "color_min": [
+            0.7799999713897705,
+            0.8199999928474426,
+            0.8799999952316284,
+            1.0
+          ],
+          "color_max": [
+            0.7799999713897705,
+            0.8199999928474426,
+            0.8799999952316284,
+            1.0
+          ]
+        }
+      ]
+    },
+    "gasket_mesh": {
+      "triangles": 148,
+      "expected_triangles": 148,
+      "bounds": {
+        "min": [
+          -0.9200000762939453,
+          -0.800000011920929,
+          0.22416797280311584
+        ],
+        "max": [
+          0.9200000762939453,
+          0.8218019008636475,
+          0.3561393618583679
+        ]
+      },
+      "max_bounds_error": 0.0,
+      "primitives": [
+        {
+          "material": "material_4",
+          "vertices": 444,
+          "triangles": 148,
+          "attribute_counts": {
+            "COLOR_0": 444,
+            "NORMAL": 444,
+            "POSITION": 444,
+            "TANGENT": 444,
+            "TEXCOORD_0": 444,
+            "TEXCOORD_1": 444
+          },
+          "max_shading_frame_error": 3.430227313305778e-08,
+          "uv": {
+            "TEXCOORD_0": {
+              "min_triangle_area": 0.0007199999529123313,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  -0.017999999225139618,
+                  -0.019999999552965164
+                ],
+                "max": [
+                  1.0,
+                  1.0
+                ]
+              }
+            },
+            "TEXCOORD_1": {
+              "min_triangle_area": 0.0001901552905110293,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  9.03652572631836,
+                  0.813092052936554
+                ],
+                "max": [
+                  10.966378211975098,
+                  2.706530809402466
+                ]
+              }
+            }
+          },
+          "color_min": [
+            0.8999999761581421,
+            0.5,
+            0.11999999731779099,
+            1.0
+          ],
+          "color_max": [
+            0.8999999761581421,
+            0.5,
+            0.11999999731779099,
+            1.0
+          ]
+        }
+      ]
+    },
+    "shell_mesh": {
+      "triangles": 1084,
+      "expected_triangles": 1084,
+      "bounds": {
+        "min": [
+          -1.5985639095306396,
+          -1.2000000476837158,
+          -0.017507698386907578
+        ],
+        "max": [
+          1.5985639095306396,
+          1.2000000476837158,
+          0.32499998807907104
+        ]
+      },
+      "max_bounds_error": 0.0,
+      "primitives": [
+        {
+          "material": "material_0",
+          "vertices": 714,
+          "triangles": 238,
+          "attribute_counts": {
+            "COLOR_0": 714,
+            "NORMAL": 714,
+            "POSITION": 714,
+            "TANGENT": 714,
+            "TEXCOORD_0": 714,
+            "TEXCOORD_1": 714
+          },
+          "max_shading_frame_error": 3.122108349629116e-08,
+          "uv": {
+            "TEXCOORD_0": {
+              "min_triangle_area": 0.0002083338052036865,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  0.0,
+                  0.0
+                ],
+                "max": [
+                  1.0,
+                  1.0
+                ]
+              }
+            },
+            "TEXCOORD_1": {
+              "min_triangle_area": 0.001600000127154999,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  0.3999999761581421,
+                  0.0
+                ],
+                "max": [
+                  3.5999999046325684,
+                  2.4000000953674316
+                ]
+              }
+            }
+          },
+          "color_min": [
+            0.6000000238418579,
+            0.6600000262260437,
+            0.75,
+            1.0
+          ],
+          "color_max": [
+            0.800000011920929,
+            0.8399999737739563,
+            0.8999999761581421,
+            1.0
+          ]
+        },
+        {
+          "material": "material_1",
+          "vertices": 252,
+          "triangles": 84,
+          "attribute_counts": {
+            "COLOR_0": 252,
+            "NORMAL": 252,
+            "POSITION": 252,
+            "TANGENT": 252,
+            "TEXCOORD_0": 252,
+            "TEXCOORD_1": 252
+          },
+          "max_shading_frame_error": 2.8997210965719944e-08,
+          "uv": {
+            "TEXCOORD_0": {
+              "min_triangle_area": 0.001134258544555511,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  0.24375000596046448,
+                  0.19166667759418488
+                ],
+                "max": [
+                  0.7562500238418579,
+                  0.8083333373069763
+                ]
+              }
+            },
+            "TEXCOORD_1": {
+              "min_triangle_area": 0.008711104695002803,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  1.1800000667572021,
+                  0.46000003814697266
+                ],
+                "max": [
+                  2.819999933242798,
+                  1.940000057220459
+                ]
+              }
+            }
+          },
+          "color_min": [
+            0.6000000238418579,
+            0.6600000262260437,
+            0.75,
+            1.0
+          ],
+          "color_max": [
+            0.800000011920929,
+            0.8399999737739563,
+            0.8999999761581421,
+            1.0
+          ]
+        },
+        {
+          "material": "material_2",
+          "vertices": 2286,
+          "triangles": 762,
+          "attribute_counts": {
+            "COLOR_0": 2286,
+            "NORMAL": 2286,
+            "POSITION": 2286,
+            "TANGENT": 2286,
+            "TEXCOORD_0": 2286,
+            "TEXCOORD_1": 2286
+          },
+          "max_shading_frame_error": 3.433076867231932e-08,
+          "uv": {
+            "TEXCOORD_0": {
+              "min_triangle_area": 7.764579401139948e-05,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  0.0,
+                  0.0
+                ],
+                "max": [
+                  0.6000000238418579,
+                  0.02552914246916771
+                ]
+              }
+            },
+            "TEXCOORD_1": {
+              "min_triangle_area": 7.764579401139948e-05,
+              "zero_area_triangles": 0,
+              "range": {
+                "min": [
+                  0.0,
+                  0.0
+                ],
+                "max": [
+                  0.6000000238418579,
+                  0.02552914246916771
+                ]
+              }
+            }
+          },
+          "color_min": [
+            0.6000000238418579,
+            0.6600000262260437,
+            0.75,
+            1.0
+          ],
+          "color_max": [
+            0.800000011920929,
+            0.8399999737739563,
+            0.8999999761581421,
+            1.0
+          ]
+        }
+      ]
+    }
+  },
+  "materials": {
+    "material_5": {
+      "max_parameter_error": 1.1920928910669204e-08,
+      "verified_pbr": {
+        "baseColorFactor": [
+          0.05999999865889549,
+          0.09000000357627869,
+          0.119999997317791,
+          1.0
+        ],
+        "metallicFactor": 0.05000000074505806,
+        "roughnessFactor": 0.699999988079071
+      },
+      "alpha_mode": "OPAQUE",
+      "double_sided": false
+    },
+    "material_3": {
+      "max_parameter_error": 1.1920928910669204e-08,
+      "verified_pbr": {
+        "baseColorFactor": [
+          0.949999988079071,
+          0.550000011920929,
+          0.119999997317791,
+          1.0
+        ],
+        "metallicFactor": 0.5,
+        "roughnessFactor": 0.3499999940395355
+      },
+      "alpha_mode": "OPAQUE",
+      "double_sided": false
+    },
+    "material_4": {
+      "max_parameter_error": 2.384185793236071e-08,
+      "verified_pbr": {
+        "baseColorFactor": [
+          0.8999999761581421,
+          0.5,
+          0.10000000149011612,
+          1.0
+        ],
+        "metallicFactor": 0.5,
+        "roughnessFactor": 0.3499999940395355
+      },
+      "alpha_mode": "OPAQUE",
+      "double_sided": false
+    },
+    "material_0": {
+      "max_parameter_error": 1.3113021835042815e-08,
+      "verified_pbr": {
+        "baseColorFactor": [
+          0.20000000298023224,
+          0.27000001072883606,
+          0.33000001311302185,
+          1.0
+        ],
+        "metallicFactor": 0.5,
+        "roughnessFactor": 0.3499999940395355
+      },
+      "alpha_mode": "OPAQUE",
+      "double_sided": false
+    },
+    "material_1": {
+      "max_parameter_error": 5.960464455334602e-09,
+      "verified_pbr": {
+        "baseColorFactor": [
+          0.07999999821186066,
+          0.12999999523162842,
+          0.17000000178813934,
+          1.0
+        ],
+        "metallicFactor": 0.5,
+        "roughnessFactor": 0.3499999940395355
+      },
+      "alpha_mode": "OPAQUE",
+      "double_sided": false
+    },
+    "material_2": {
+      "max_parameter_error": 2.384185793236071e-08,
+      "verified_pbr": {
+        "baseColorFactor": [
+          0.8500000238418579,
+          0.3799999952316284,
+          0.07000000029802322,
+          1.0
+        ],
+        "metallicFactor": 0.5,
+        "roughnessFactor": 0.3499999940395355
+      },
+      "alpha_mode": "OPAQUE",
+      "double_sided": false
+    }
+  },
+  "method": "Independent GLB binary accessor decoding; counts and bounds compared against resolved source polygon meshes; exact PBR against authored export options (1e-6).",
+  "passed": true,
+  "source_corner_channels_exact": {
+    "method": "Every exported POSITION/UV0/UV1/COLOR tuple, grouped by material, matches an authored resolved source face corner bit-for-bit after f32 packing.",
+    "checked_vertices": {
+      "cable_mesh": 780,
+      "fastener_mesh": 252,
+      "gasket_mesh": 444,
+      "shell_mesh": 3252
+    },
+    "passed": true
+  }
+}

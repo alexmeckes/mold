@@ -1,6 +1,6 @@
 //! Explicit disjoint component copies. No implicit seam welding or joining.
 use super::*;
-type Transform = ([[f64; 3]; 3], [f64; 3], bool);
+pub(crate) type Transform = ([[f64; 3]; 3], [f64; 3], bool);
 pub(crate) struct RepeatOutput {
     pub roles: BTreeMap<String, Vec<FaceId>>,
     pub edge_attributes: BTreeMap<[VertexId; 2], (bool, f32)>,
@@ -61,7 +61,7 @@ fn count(n: u32) -> Result<(), ModelError> {
     }
 }
 #[allow(clippy::too_many_arguments)]
-fn copies(
+pub(crate) fn copies(
     source: &PolyMesh,
     out: &mut PolyMesh,
     faces: &[FaceId],
@@ -153,6 +153,24 @@ fn copies(
             }
             let id = FaceId(alloc(out)?);
             out.faces.insert(id, face);
+            if let Some(values) = source.game_attributes.uv1.get(&fid) {
+                let mut values = values.clone();
+                if reverse {
+                    for range in source_face.ring_ranges()? {
+                        values[range.start + 1..range.end].reverse();
+                    }
+                }
+                out.game_attributes.uv1.insert(id, values);
+            }
+            if let Some(values) = source.game_attributes.colors.get(&fid) {
+                let mut values = values.clone();
+                if reverse {
+                    for range in source_face.ring_ranges()? {
+                        values[range.start + 1..range.end].reverse();
+                    }
+                }
+                out.game_attributes.colors.insert(id, values);
+            }
             provenance.insert(id, vec![fid]);
             instance.push(id);
             created.push(id);
@@ -168,6 +186,8 @@ fn copies(
     if !keep {
         for id in selected {
             out.faces.remove(&id);
+            out.game_attributes.uv1.remove(&id);
+            out.game_attributes.colors.remove(&id);
         }
         for v in vertices {
             out.vertices.remove(&v);

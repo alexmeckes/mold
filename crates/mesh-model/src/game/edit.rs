@@ -302,9 +302,7 @@ pub(super) fn apply(
             material,
         } => {
             complete(m, fs, &vs)?;
-            if !m.game_attributes.is_empty() {
-                return Err(unsupported("solidify before authoring colors/UV1"));
-            }
+            let source = m.clone();
             if !thickness.is_finite() || *thickness <= 0. {
                 return Err(invalid("positive finite thickness required"));
             }
@@ -351,8 +349,18 @@ pub(super) fn apply(
                         QuadDiagonal::OneThree => QuadDiagonal::ZeroTwo,
                     });
                 }
+                let parent = *id;
                 let id = FaceId(alloc(m)?);
+                let n = f.vertices.len();
                 m.faces.insert(id, f);
+                crate::attribute_transfer::corners(
+                    &source,
+                    m,
+                    parent,
+                    id,
+                    &(0..n).rev().map(|i| vec![(i, 1.)]).collect::<Vec<_>>(),
+                );
+                provenance.insert(id, vec![parent]);
                 back.push(id);
             }
             let mut rim = vec![];
@@ -367,6 +375,40 @@ pub(super) fn apply(
                         *material,
                     )?;
                     m.faces.get_mut(&f).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+                    let (parent, i, j) = fs
+                        .iter()
+                        .find_map(|&parent| {
+                            let face = &source.faces[&parent];
+                            face.boundary_corner_pairs()
+                                .ok()?
+                                .into_iter()
+                                .find_map(|(i, j)| {
+                                    (face.vertices[i] == a && face.vertices[j] == b)
+                                        .then_some((parent, i, j))
+                                })
+                        })
+                        .ok_or_else(|| invalid("missing solidify boundary owner"))?;
+                    crate::attribute_transfer::corners(
+                        &source,
+                        m,
+                        parent,
+                        f,
+                        &[vec![(j, 1.)], vec![(i, 1.)], vec![(i, 1.)], vec![(j, 1.)]],
+                    );
+                    if source.game_attributes.uv1.contains_key(&parent) {
+                        let delta = sub(source.vertices[&b], source.vertices[&a]);
+                        let length = dot(delta, delta).sqrt() as f32;
+                        m.game_attributes.uv1.insert(
+                            f,
+                            vec![
+                                [0., 0.],
+                                [length, 0.],
+                                [length, *thickness],
+                                [0., *thickness],
+                            ],
+                        );
+                    }
+                    provenance.insert(f, vec![parent]);
                     rim.push(f);
                 }
             }

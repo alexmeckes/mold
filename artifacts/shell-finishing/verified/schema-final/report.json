@@ -1,0 +1,114 @@
+{
+  "status": "pass",
+  "scope": "syntax, catalogue completeness and local Markdown links; no geometry execution claim",
+  "backend": "explicit-reference",
+  "cli_sha256": "8e75abc8285f1f794082fbd6edd2b1d20fabfe6ebf48f289446686668a4a5fd7",
+  "driver_sha256": "f244dbeed7467610cd22f857c94325aab430246cdfee33fc678e816c4e7088f1",
+  "git_head": "77c9f0a5a9c0a60712931e0594b732387898cab2",
+  "capabilities": [
+    "polygon_mesh_v1",
+    "stable_ids_v1",
+    "transactions_v1",
+    "named_selections_v1",
+    "linear_history_v1",
+    "construction_program_v1",
+    "profiles_with_holes_v1",
+    "revolve_v1",
+    "rotational_primitives_v1",
+    "sweep_v1",
+    "quad_modeling_v1",
+    "solid_tools_v1",
+    "composable_solids_v1",
+    "modeling_primitives_v1",
+    "mechanical_modeling_v1",
+    "angled_modeling_v1",
+    "game_assets_v1",
+    "modular_game_assets_v1",
+    "articulated_game_assets_v1",
+    "curved_hard_surface_v1",
+    "surface_detailing_v1",
+    "shell_finishing_v1"
+  ],
+  "schema_count": 18,
+  "schema_names": [
+    "assembly",
+    "assembly_output",
+    "collision",
+    "collision_output",
+    "command",
+    "glb_options",
+    "mesh",
+    "operation",
+    "posed_assembly",
+    "program",
+    "projection_report",
+    "query",
+    "request",
+    "revision_ref",
+    "rig",
+    "selection_operation",
+    "surface_path_report",
+    "uv_diagnostics"
+  ],
+  "operation_contract_count": 52,
+  "game_contract_count": 36,
+  "validated_request_count": 53,
+  "validated_document_action_count": 1,
+  "validated_inputs": [
+    {
+      "path": "artifacts/shell-finishing/shoulder-program.json",
+      "schema": "program",
+      "sha256": "0255268889d2985ddd08347ab2567e728bece1bbc9c307acd32578c39ad009a6"
+    },
+    {
+      "path": "artifacts/shell-finishing/assembly.json",
+      "schema": "assembly",
+      "sha256": "b1dcb08f308d2643bcedd162c7c8e3ab317d8600b08ad0f3bf715e8feadd7a96"
+    },
+    {
+      "path": "artifacts/shell-finishing/export-options.json",
+      "schema": "glb_options",
+      "sha256": "f78b947c5c3078bf7b115f5985ea3a24572fb1bd1c13fb74935f9546703ddbbd"
+    },
+    {
+      "path": "docs/examples/curved-hard-surface.jsonl",
+      "schema": "request",
+      "sha256": "7c4afc7602b621d8d066cad32c7191a9c9082d2b1a4c9f84c3f699cfd958b09b",
+      "count": 5
+    },
+    {
+      "path": "docs/examples/modeling.jsonl",
+      "schema": "request",
+      "sha256": "b702a1f32121cd7ae4780098c5def33063992a89c3380178195ec3f9ae12f7f7",
+      "count": 8
+    },
+    {
+      "path": "artifacts/shell-finishing/verified/attempt02/requests.json",
+      "schema": "request",
+      "sha256": "277e071dd32057245db342cebe85c57be10ba943939b8bf30a2cc9e30b190ed4",
+      "count": 26
+    },
+    {
+      "path": "artifacts/shell-finishing/verified/attempt02/reference-requests.json",
+      "schema": "request",
+      "sha256": "b3ff94011b09da9d55e4d627fae7885664d7b1a3c9279f0c745e30f55f649dd1",
+      "count": 7
+    },
+    {
+      "path": "artifacts/shell-finishing/verified/legacy-unholed-reopen/requests.json",
+      "schema": "request",
+      "sha256": "2e597de311550ac0858628679007827cc761f82398d7a06708c1a5e362d8d496",
+      "count": 2
+    }
+  ],
+  "documentation_files": [
+    "README.md",
+    "artifacts/shell-finishing/README.md",
+    "docs/README.md",
+    "docs/curved-surface-detailing.md",
+    "docs/game-assets.md",
+    "docs/modular-game-assets.md",
+    "docs/shell-finishing.md"
+  ],
+  "local_link_count": 96
+}

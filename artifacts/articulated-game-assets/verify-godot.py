@@ -21,10 +21,10 @@ parser.add_argument("--disable-animation-optimization", action="store_true", hel
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[2]
 allowed = [(repo / "artifacts" / milestone / "verified").resolve()
-           for milestone in ["articulated-game-assets", "curved-hard-surface", "curved-surface-detailing"]]
+           for milestone in ["articulated-game-assets", "curved-hard-surface", "curved-surface-detailing", "shell-finishing"]]
 project = args.project.resolve()
 if not any(project.is_relative_to(root) and project != root for root in allowed):
-    parser.error("--project must be a child of an articulated-game-assets, curved-hard-surface, or curved-surface-detailing verified directory")
+    parser.error("--project must be a child of an articulated-game-assets, curved-hard-surface, curved-surface-detailing, or shell-finishing verified directory")
 if project.exists() and (not project.is_dir() or any(project.iterdir())):
     parser.error("Use a fresh empty --project directory; prior import evidence is immutable")
 project.mkdir(parents=True, exist_ok=True)

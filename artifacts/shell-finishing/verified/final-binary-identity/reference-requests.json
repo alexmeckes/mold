@@ -1,0 +1,1399 @@
+[
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "final_binary_identity",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "command": "define_program",
+          "program": {
+            "version": 1,
+            "parameters": {
+              "width": {
+                "value": 3.2,
+                "min": 3.2,
+                "max": 3.3
+              },
+              "panel_depth": {
+                "value": 0.02,
+                "min": 0.02,
+                "max": 0.022
+              }
+            },
+            "steps": [
+              {
+                "name": "plate_grid",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "grid",
+                    "size": [
+                      {
+                        "parameter": "width",
+                        "scale": 1,
+                        "offset": 0
+                      },
+                      2.4
+                    ],
+                    "divisions": [
+                      6,
+                      4
+                    ]
+                  },
+                  "origin": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "material": 0
+                }
+              },
+              {
+                "name": "arch_plate",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "deform",
+                    "deformation": {
+                      "kind": "lattice",
+                      "min": [
+                        {
+                          "parameter": "width",
+                          "scale": -0.5,
+                          "offset": 0
+                        },
+                        -1.2,
+                        -0.1
+                      ],
+                      "max": [
+                        {
+                          "parameter": "width",
+                          "scale": 0.5,
+                          "offset": 0
+                        },
+                        1.2,
+                        0.1
+                      ],
+                      "resolution": [
+                        3,
+                        2,
+                        2
+                      ],
+                      "control_points": [
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -1.2,
+                          -0.1
+                        ],
+                        [
+                          0,
+                          -1.2,
+                          0.55
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -1.2,
+                          -0.1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          1.2,
+                          -0.1
+                        ],
+                        [
+                          0,
+                          1.2,
+                          0.55
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          1.2,
+                          -0.1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -1.2,
+                          0.1
+                        ],
+                        [
+                          0,
+                          -1.2,
+                          0.75
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -1.2,
+                          0.1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          1.2,
+                          0.1
+                        ],
+                        [
+                          0,
+                          1.2,
+                          0.75
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          1.2,
+                          0.1
+                        ]
+                      ],
+                      "outside": "reject"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "author_uv1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "project_uv",
+                      "projection": {
+                        "kind": "planar",
+                        "origin": [
+                          -2,
+                          -1.2,
+                          0
+                        ],
+                        "u": [
+                          1,
+                          0,
+                          0
+                        ],
+                        "v": [
+                          0,
+                          1,
+                          0
+                        ]
+                      },
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "author_colors",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.6,
+                        0.66,
+                        0.75,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "paint_upper_band",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          -2,
+                          0.59,
+                          -0.1
+                        ],
+                        "max": [
+                          2,
+                          1.21,
+                          0.8
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.8,
+                        0.84,
+                        0.9,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "panel_loop",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "surface_cut",
+                    "path": [
+                      [
+                        -0.82,
+                        -0.74,
+                        1
+                      ],
+                      [
+                        0.82,
+                        -0.74,
+                        1
+                      ],
+                      [
+                        0.82,
+                        0.74,
+                        1
+                      ],
+                      [
+                        -0.82,
+                        0.74,
+                        1
+                      ]
+                    ],
+                    "direction": [
+                      0,
+                      0,
+                      -1
+                    ],
+                    "max_distance": 2
+                  }
+                }
+              },
+              {
+                "name": "right_vent_loop",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          1.0,
+                          -0.61,
+                          -0.1
+                        ],
+                        "max": [
+                          2,
+                          0.61,
+                          0.8
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "surface_cut",
+                    "path": [
+                      [
+                        1.12,
+                        -0.42,
+                        1
+                      ],
+                      [
+                        1.38,
+                        -0.42,
+                        1
+                      ],
+                      [
+                        1.38,
+                        0.42,
+                        1
+                      ],
+                      [
+                        1.12,
+                        0.42,
+                        1
+                      ]
+                    ],
+                    "direction": [
+                      0,
+                      0,
+                      -1
+                    ],
+                    "max_distance": 2
+                  }
+                }
+              },
+              {
+                "name": "right_vent_aperture",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "right_vent_loop",
+                      "role": "inside"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "delete_faces"
+                  }
+                }
+              },
+              {
+                "name": "left_vent_loop",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          -2,
+                          -0.61,
+                          -0.1
+                        ],
+                        "max": [
+                          -1.0,
+                          0.61,
+                          0.8
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "surface_cut",
+                    "path": [
+                      [
+                        -1.38,
+                        -0.42,
+                        1
+                      ],
+                      [
+                        -1.12,
+                        -0.42,
+                        1
+                      ],
+                      [
+                        -1.12,
+                        0.42,
+                        1
+                      ],
+                      [
+                        -1.38,
+                        0.42,
+                        1
+                      ]
+                    ],
+                    "direction": [
+                      0,
+                      0,
+                      -1
+                    ],
+                    "max_distance": 2
+                  }
+                }
+              },
+              {
+                "name": "left_vent_aperture",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "left_vent_loop",
+                      "role": "inside"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "delete_faces"
+                  }
+                }
+              },
+              {
+                "name": "recess_panel",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "panel_loop",
+                      "role": "inside"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "surface_region",
+                    "inset": 0.008,
+                    "depth": {
+                      "parameter": "panel_depth",
+                      "scale": -1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "panel_material",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "recess_panel",
+                      "role": "cap"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_material",
+                    "material": 1
+                  }
+                }
+              },
+              {
+                "name": "border_material",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "recess_panel",
+                      "role": "border"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_material",
+                    "material": 2
+                  }
+                }
+              },
+              {
+                "name": "smooth_shell",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          -2,
+                          -1.21,
+                          -0.2
+                        ],
+                        "max": [
+                          2,
+                          1.21,
+                          0.9
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_face_shading",
+                    "shading": "smooth"
+                  }
+                }
+              },
+              {
+                "name": "finish_body",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          -2,
+                          -1.21,
+                          -0.2
+                        ],
+                        "max": [
+                          2,
+                          1.21,
+                          0.9
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "shell_finish",
+                    "params": {
+                      "thickness": 0.02,
+                      "material": 2,
+                      "rim": {
+                        "kind": "round",
+                        "width": 0.005,
+                        "segments": 3
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "name": "raised_gasket",
+                "action": {
+                  "kind": "multi_sweep",
+                  "params": {
+                    "profile": [
+                      [
+                        -0.018,
+                        -0.02
+                      ],
+                      [
+                        0.018,
+                        -0.02
+                      ],
+                      [
+                        0.018,
+                        0.02
+                      ],
+                      [
+                        -0.018,
+                        0.02
+                      ]
+                    ],
+                    "spans": [
+                      {
+                        "control_points": [
+                          [
+                            9.1,
+                            -0.8,
+                            0.24216796875
+                          ],
+                          [
+                            9.1,
+                            -0.4,
+                            0.24216796875
+                          ],
+                          [
+                            9.1,
+                            0.8,
+                            0.28279296875000004
+                          ],
+                          [
+                            9.5,
+                            0.8,
+                            0.31326171875000003
+                          ]
+                        ],
+                        "segments": 6,
+                        "scale": [
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1,
+                            1
+                          ]
+                        ],
+                        "twist": [
+                          0,
+                          0,
+                          0,
+                          0
+                        ]
+                      },
+                      {
+                        "control_points": [
+                          [
+                            9.5,
+                            0.8,
+                            0.31326171875000003
+                          ],
+                          [
+                            9.9,
+                            0.8,
+                            0.34373046875
+                          ],
+                          [
+                            10.1,
+                            0.8,
+                            0.34373046875
+                          ],
+                          [
+                            10.5,
+                            0.8,
+                            0.31326171875000003
+                          ]
+                        ],
+                        "segments": 6,
+                        "scale": [
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1,
+                            1
+                          ]
+                        ],
+                        "twist": [
+                          0,
+                          0,
+                          0,
+                          0
+                        ]
+                      },
+                      {
+                        "control_points": [
+                          [
+                            10.5,
+                            0.8,
+                            0.31326171875000003
+                          ],
+                          [
+                            10.9,
+                            0.8,
+                            0.28279296875000004
+                          ],
+                          [
+                            10.9,
+                            -0.4,
+                            0.24216796875
+                          ],
+                          [
+                            10.9,
+                            -0.8,
+                            0.24216796875
+                          ]
+                        ],
+                        "segments": 6,
+                        "scale": [
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1,
+                            1
+                          ]
+                        ],
+                        "twist": [
+                          0,
+                          0,
+                          0,
+                          0
+                        ]
+                      }
+                    ],
+                    "up": [
+                      0,
+                      0,
+                      1
+                    ],
+                    "capped": true,
+                    "material": 4
+                  }
+                }
+              },
+              {
+                "name": "two_span_cable",
+                "action": {
+                  "kind": "multi_sweep",
+                  "params": {
+                    "profile": [
+                      [
+                        -0.05,
+                        -0.035
+                      ],
+                      [
+                        0.03,
+                        -0.04
+                      ],
+                      [
+                        0.055,
+                        -0.01
+                      ],
+                      [
+                        0.04,
+                        0.04
+                      ],
+                      [
+                        -0.035,
+                        0.045
+                      ],
+                      [
+                        -0.055,
+                        0.005
+                      ]
+                    ],
+                    "spans": [
+                      {
+                        "control_points": [
+                          [
+                            {
+                              "parameter": "width",
+                              "scale": -0.35937499999999994,
+                              "offset": 6
+                            },
+                            -1.02,
+                            0.15234375
+                          ],
+                          [
+                            {
+                              "parameter": "width",
+                              "scale": -0.35937499999999994,
+                              "offset": 5.855713541666667
+                            },
+                            -1.02,
+                            {
+                              "parameter": "width",
+                              "scale": 0.1331875,
+                              "offset": 0.15234375
+                            }
+                          ],
+                          [
+                            {
+                              "parameter": "width",
+                              "scale": -0.15625,
+                              "offset": 6
+                            },
+                            -1.02,
+                            0.85
+                          ],
+                          [
+                            6,
+                            -1.02,
+                            0.85
+                          ]
+                        ],
+                        "segments": 6,
+                        "scale": [
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1.05,
+                            0.8
+                          ],
+                          [
+                            1.1,
+                            0.9
+                          ],
+                          [
+                            1.05,
+                            1
+                          ]
+                        ],
+                        "twist": [
+                          0,
+                          0.1,
+                          0.2,
+                          0.25
+                        ]
+                      },
+                      {
+                        "control_points": [
+                          [
+                            6,
+                            -1.02,
+                            0.85
+                          ],
+                          [
+                            {
+                              "parameter": "width",
+                              "scale": 0.15625,
+                              "offset": 6
+                            },
+                            -1.02,
+                            0.85
+                          ],
+                          [
+                            {
+                              "parameter": "width",
+                              "scale": 0.35937499999999994,
+                              "offset": 6.144286458333333
+                            },
+                            -1.02,
+                            {
+                              "parameter": "width",
+                              "scale": 0.1331875,
+                              "offset": 0.15234375
+                            }
+                          ],
+                          [
+                            {
+                              "parameter": "width",
+                              "scale": 0.35937499999999994,
+                              "offset": 6
+                            },
+                            -1.02,
+                            0.15234375
+                          ]
+                        ],
+                        "segments": 6,
+                        "scale": [
+                          [
+                            1.05,
+                            1
+                          ],
+                          [
+                            1.1,
+                            0.9
+                          ],
+                          [
+                            1,
+                            0.8
+                          ],
+                          [
+                            1,
+                            1
+                          ]
+                        ],
+                        "twist": [
+                          0.25,
+                          0.2,
+                          0.1,
+                          0
+                        ]
+                      }
+                    ],
+                    "up": [
+                      0,
+                      1,
+                      0
+                    ],
+                    "capped": true,
+                    "material": 5,
+                    "holes": [
+                      {
+                        "name": "bore",
+                        "shape": {
+                          "kind": "rectangle",
+                          "center": [
+                            0,
+                            0
+                          ],
+                          "size": [
+                            0.035,
+                            0.025
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "name": "fastener_blank",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "segmented_box",
+                    "size": [
+                      0.085,
+                      0.085,
+                      0.045
+                    ],
+                    "divisions": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "origin": [
+                    3,
+                    0,
+                    0
+                  ],
+                  "material": 3
+                }
+              },
+              {
+                "name": "fastener_uv1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "project_uv",
+                      "projection": {
+                        "kind": "planar",
+                        "origin": [
+                          3,
+                          0,
+                          0
+                        ],
+                        "u": [
+                          1,
+                          0.2,
+                          0.3
+                        ],
+                        "v": [
+                          0.1,
+                          1,
+                          0.4
+                        ]
+                      },
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "fastener_colors",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.78,
+                        0.82,
+                        0.88,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "border_fasteners",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "curve_repeat",
+                    "params": {
+                      "path": [
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.390625,
+                            "offset": 3
+                          },
+                          1.02,
+                          0.13048958333333338
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.33333333333333337,
+                            "offset": 3
+                          },
+                          1.02,
+                          0.19255555555555554
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.16666666666666669,
+                            "offset": 3
+                          },
+                          1.02,
+                          0.3008888888888889
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 6.938893903907228e-17,
+                            "offset": 3
+                          },
+                          1.02,
+                          0.337
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.16666666666666663,
+                            "offset": 3
+                          },
+                          1.02,
+                          0.30088888888888893
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.33333333333333326,
+                            "offset": 3
+                          },
+                          1.02,
+                          0.19255555555555565
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.390625,
+                            "offset": 3
+                          },
+                          1.02,
+                          0.13048958333333335
+                        ]
+                      ],
+                      "distribution": {
+                        "Count": {
+                          "count": 7
+                        }
+                      },
+                      "start_margin": 0,
+                      "end_margin": 0,
+                      "anchor": [
+                        3,
+                        0,
+                        0
+                      ],
+                      "source_forward": [
+                        1,
+                        0,
+                        0
+                      ],
+                      "source_up": [
+                        0,
+                        0,
+                        1
+                      ],
+                      "orientation": {
+                        "Transported": {
+                          "up": [
+                            0,
+                            0,
+                            1
+                          ],
+                          "twist_degrees": 0
+                        }
+                      },
+                      "keep_original": false
+                    }
+                  }
+                }
+              },
+              {
+                "name": "route_uv1_4",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "project_uv",
+                      "projection": {
+                        "kind": "planar",
+                        "origin": [
+                          0,
+                          0,
+                          0
+                        ],
+                        "u": [
+                          1,
+                          0.13,
+                          0.27
+                        ],
+                        "v": [
+                          0.17,
+                          1,
+                          0.31
+                        ]
+                      },
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "route_colors_4",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.9,
+                        0.5,
+                        0.12,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "route_uv1_5",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 5
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "project_uv",
+                      "projection": {
+                        "kind": "planar",
+                        "origin": [
+                          0,
+                          0,
+                          0
+                        ],
+                        "u": [
+                          1,
+                          0.13,
+                          0.27
+                        ],
+                        "v": [
+                          0.17,
+                          1,
+                          0.31
+                        ]
+                      },
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "route_colors_5",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 5
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.07,
+                        0.1,
+                        0.14,
+                        1
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  }
+]

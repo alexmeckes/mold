@@ -106,10 +106,11 @@ The following policies are explicit:
 | Catmull–Clark subdivision | Each source face has its own corner, edge-midpoint and face-average chart stencils; geometric smoothing does not merge attribute charts. |
 | Bevel/chamfer | Single-parent corners require finite convex affine stencils confined to that source chart. Multi-parent junctions require the same constant channel on every incident chart; ambiguity rejects. |
 | Boolean/BooleanSolid | Surviving descendants retain the originating face's constant channel, for source and operand independently. A surviving nonconstant originating channel rejects until clipping has corner stencils. |
+| Solidify | Front charts survive, backs reverse source charts, rim colors duplicate owner endpoints and rim UV1 uses boundary-edge length by thickness where present. See [shell finishing](shell-finishing.md). |
 | Transform/material/shading/edge policy/UV0 assignment | Retains optional channels. Supported game shape edits preserve them. |
 
 Topology operations without a defined policy reject attributed inputs; support
-above is not a blanket guarantee for every legacy edit. Mirror-weld, solidify and
+above is not a blanket guarantee for every legacy edit. Mirror-weld and
 the older triangular bridge still require authoring UV1/colors afterward.
 Removing geometry legitimately removes its channels. New quad bridge/grid faces
 have UV0 and leave optional channels absent. Missing UV1/colors export as zero/white

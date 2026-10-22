@@ -219,6 +219,12 @@ pub enum Edit {
         step_degrees: Scalar,
         count: u32,
     },
+    ShellFinish {
+        params: crate::program_detail::ShellFinish,
+    },
+    CurveRepeat {
+        params: Box<crate::program_detail::CurveRepeat>,
+    },
     Subdivide {},
     SubdivideSemiSharp {
         decay: Scalar,
@@ -611,7 +617,7 @@ impl Deformation {
     }
 }
 impl ProfileShape {
-    fn compile(&self, p: &Program) -> Result<mesh_model::profile::ProfileShape> {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::profile::ProfileShape> {
         use mesh_model::profile::ProfileShape as Shape;
         Ok(match self {
             Self::RoundedRectangle {
@@ -845,6 +851,12 @@ impl Edit {
                 axis_direction: values(axis_direction, p)?,
                 step_degrees: step_degrees.evaluate(p)?,
                 count: *count,
+            },
+            Self::ShellFinish { params } => SelectionOperation::ShellFinish {
+                params: params.compile(p)?,
+            },
+            Self::CurveRepeat { params } => SelectionOperation::CurveRepeat {
+                params: params.compile(p)?,
             },
             Self::Subdivide {} => SelectionOperation::Subdivide {},
             Self::SubdivideSemiSharp { decay } => SelectionOperation::SubdivideSemiSharp {

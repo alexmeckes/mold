@@ -1,7 +1,7 @@
 //! Connected, explicitly sampled cubic sweeps with an owned polygon section.
 //!
 //! Guarantees concern the represented mesh, not unsampled points on the cubics.
-//! Spans share one ring. This constructor has no closed-path or hole support.
+//! Spans share one ring. This constructor has no closed-path support.
 use super::*;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -17,8 +17,11 @@ pub struct Span {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
-    /// Simple counterclockwise polygon, without a repeated closing point or holes.
+    /// Simple counterclockwise outer polygon, without a repeated closing point.
     pub profile: Vec<[f32; 2]>,
+    /// Named holes, sampled and normalized clockwise by the owned profile machinery.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub holes: Vec<profile::ProfileHole>,
     pub spans: Vec<Span>,
     pub up: [f32; 3],
     pub capped: bool,
@@ -65,7 +68,8 @@ struct Station {
 /// Builds independently owned geometry. No source UV1/color channels are invented.
 ///
 /// Bounds: 1..16 spans, 2..128 intervals/span, <=512 total intervals,
-/// 3..64 polygon corners, <=8192 vertices. Joins require identical endpoint
+/// 3..64 corners per loop, <=16 named holes, <=256 total section corners,
+/// <=8192 vertices. Joins require identical endpoint
 /// position/scale/twist controls and unit-tangent dot >= 1-1e-6. Adjacent sampled
 /// tangents must have positive dot; sampled twist changes must be <= pi/2.
 /// All twist controls are within +/-32*pi. Initial up must have a perpendicular
@@ -77,6 +81,7 @@ pub fn build(params: &Params) -> Result<Output, ModelError> {
     let Params {
         profile,
         spans,
+        holes,
         up,
         capped,
         material,
@@ -127,7 +132,7 @@ pub fn build(params: &Params) -> Result<Output, ModelError> {
             outer: profile::ProfileShape::Polygon {
                 points: profile.clone(),
             },
-            holes: vec![],
+            holes: holes.clone(),
         },
     )?;
     rebuild_edges(&mut check)?;
@@ -139,6 +144,12 @@ pub fn build(params: &Params) -> Result<Output, ModelError> {
         .sum();
     if area <= 0. {
         return Err(invalid("multi sweep profile must be counterclockwise"));
+    }
+    let section = check.faces.values().next().unwrap();
+    let profile = &section.corner_uvs;
+    let ranges = section.ring_ranges()?;
+    if profile.len() > 256 || (intervals as usize + 1) * profile.len() > 8192 {
+        return Err(unsupported("multi sweep all-loop sampling budget exceeded"));
     }
     for pair in spans.windows(2) {
         let (a, b) = (&pair[0], &pair[1]);
@@ -228,55 +239,85 @@ pub fn build(params: &Params) -> Result<Output, ModelError> {
         rings.push(ring);
         old_tangent = s.tangent;
     }
-    let mut perimeter = vec![0.];
-    for j in 0..profile.len() {
-        let a = profile[j];
-        let b = profile[(j + 1) % profile.len()];
-        perimeter.push(
-            perimeter[j]
-                + (f64::from(a[0]) - f64::from(b[0])).hypot(f64::from(a[1]) - f64::from(b[1])),
-        );
-    }
-    let total = *perimeter.last().unwrap();
     let length = stations.last().unwrap().distance;
     let mut sides = vec![];
-    for i in 0..rings.len() - 1 {
-        let v0 = (stations[i].distance / length) as f32;
-        let v1 = (stations[i + 1].distance / length) as f32;
-        for j in 0..profile.len() {
-            let n = (j + 1) % profile.len();
-            let u0 = (perimeter[j] / total) as f32;
-            let u1 = (perimeter[j + 1] / total) as f32;
-            let id = add_face(
-                &mut mesh,
-                vec![rings[i][j], rings[i][n], rings[i + 1][n], rings[i + 1][j]],
-                vec![[u0, v0], [u1, v0], [u1, v1], [u0, v1]],
-                *material,
-            )?;
-            mesh.faces.get_mut(&id).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
-            sides.push(id);
+    let mut roles = BTreeMap::new();
+    for (loop_index, range) in ranges.iter().enumerate() {
+        let mut perimeter = vec![0.];
+        for j in range.clone() {
+            let n = if j + 1 == range.end {
+                range.start
+            } else {
+                j + 1
+            };
+            let a = profile[j];
+            let b = profile[n];
+            perimeter.push(
+                perimeter.last().unwrap()
+                    + (f64::from(a[0]) - f64::from(b[0])).hypot(f64::from(a[1]) - f64::from(b[1])),
+            );
         }
+        let total = *perimeter.last().unwrap();
+        let mut loop_faces = vec![];
+        for i in 0..rings.len() - 1 {
+            let v0 = (stations[i].distance / length) as f32;
+            let v1 = (stations[i + 1].distance / length) as f32;
+            for j in range.clone() {
+                let n = if j + 1 == range.end {
+                    range.start
+                } else {
+                    j + 1
+                };
+                let u0 = (perimeter[j - range.start] / total) as f32;
+                let u1 = (perimeter[j - range.start + 1] / total) as f32;
+                let id = add_face(
+                    &mut mesh,
+                    vec![rings[i][j], rings[i][n], rings[i + 1][n], rings[i + 1][j]],
+                    vec![[u0, v0], [u1, v0], [u1, v1], [u0, v1]],
+                    *material,
+                )?;
+                mesh.faces.get_mut(&id).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+                loop_faces.push(id);
+            }
+        }
+        sides.extend(&loop_faces);
+        roles.insert(
+            if loop_index == 0 {
+                "outer_side_faces".into()
+            } else {
+                format!("hole_{}_side_faces", holes[loop_index - 1].name)
+            },
+            loop_faces,
+        );
     }
-    let mut roles = BTreeMap::from([("side_faces".into(), sides)]);
+    roles.insert("side_faces".into(), sides);
     for (name, index, reverse) in [("start_cap", 0, true), ("end_cap", rings.len() - 1, false)] {
         let mut faces = vec![];
         if *capped {
             let mut ring = rings[index].clone();
             let mut uv = profile.clone();
             if reverse {
-                ring.reverse();
-                uv.reverse();
+                for range in &ranges {
+                    ring[range.clone()].reverse();
+                    uv[range.clone()].reverse();
+                }
             }
-            faces.push(add_face(&mut mesh, ring, uv, *material)?);
+            let id = add_face(&mut mesh, ring, uv, *material)?;
+            let cap = mesh.faces.get_mut(&id).unwrap();
+            cap.hole_starts = section.hole_starts.clone();
+            cap.hole_names = section.hole_names.clone();
+            faces.push(id);
         }
         roles.insert(name.into(), faces);
     }
     rebuild_edges(&mut mesh)?;
     // Profile seam and cap rims are intentional UV discontinuities.
     for edge in mesh.edges.values_mut() {
-        let seam = rings
-            .windows(2)
-            .any(|r| key([r[0][0], r[1][0]]) == edge.vertices);
+        let seam = rings.windows(2).any(|r| {
+            ranges
+                .iter()
+                .any(|range| key([r[0][range.start], r[1][range.start]]) == edge.vertices)
+        });
         let cap = (*capped)
             && [0, rings.len() - 1].iter().any(|&i| {
                 rings[i].contains(&edge.vertices[0]) && rings[i].contains(&edge.vertices[1])

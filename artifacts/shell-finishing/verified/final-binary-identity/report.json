@@ -1,0 +1,19 @@
+{
+  "binary_sha256": "8e75abc8285f1f794082fbd6edd2b1d20fabfe6ebf48f289446686668a4a5fd7",
+  "program_sha256": "0255268889d2985ddd08347ab2567e728bece1bbc9c307acd32578c39ad009a6",
+  "gpu": {
+    "mesh_exact": true,
+    "vertices": 802,
+    "faces": 941,
+    "all_positions_uv0_uv1_colors_materials_topology_ids_edges_exact": true,
+    "glb_byte_identical": true,
+    "glb_sha256": "32174d6a9d5b787a2450086fd59356fca95f70ae1cef95d02d5d7bdfd3638c41"
+  },
+  "reference": {
+    "mesh_exact": true,
+    "vertices": 802,
+    "faces": 941,
+    "all_positions_uv0_uv1_colors_materials_topology_ids_edges_exact": true
+  },
+  "scope": "fresh final CLI default replay exact mesh equality to corresponding accepted backend, GPU deterministic assembled GLB bytes"
+}

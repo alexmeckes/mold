@@ -1,0 +1,170 @@
+{
+  "parts": [
+    {
+      "name": "shell_mesh",
+      "selection": "finish_body.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "fastener_mesh",
+      "selection": "border_fasteners.faces",
+      "pivot": [
+        3,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "gasket_mesh",
+      "selection": "route_colors_4.faces",
+      "pivot": [
+        10,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cable_mesh",
+      "selection": "route_colors_5.faces",
+      "pivot": [
+        6,
+        0,
+        0
+      ],
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "shell",
+      "part": "shell_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "fasteners",
+      "part": "fastener_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "gasket",
+      "part": "gasket_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cable",
+      "part": "cable_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

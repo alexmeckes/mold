@@ -1,0 +1,27 @@
+{
+  "animations": [],
+  "checked_collider_bounds": 0,
+  "checked_frames": 4,
+  "checked_meshes": 4,
+  "checked_points": 0,
+  "checked_rays": 0,
+  "checked_triangles": 1576,
+  "failures": [],
+  "godot_version": {
+    "build": "official",
+    "hash": "5b4e0cb0fd279832bbdd69fed5354d4e5ad26f88",
+    "hex": 263936,
+    "major": 4,
+    "minor": 7,
+    "patch": 0,
+    "status": "stable",
+    "string": "4.7-stable (official)",
+    "timestamp": 0
+  },
+  "import_policy": {
+    "animation_optimization": "not_applicable",
+    "mode": "static"
+  },
+  "passed": true,
+  "tolerance": 0.0001
+}

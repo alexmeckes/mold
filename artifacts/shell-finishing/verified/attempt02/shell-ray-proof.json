@@ -1,0 +1,27 @@
+{
+  "front": {
+    "approximate": true,
+    "boundary_fallback": false,
+    "distance": 0.6950000226876248,
+    "face": 205,
+    "point": [
+      0.0,
+      0.0,
+      0.30499997731237516
+    ],
+    "triangle": 45
+  },
+  "back": {
+    "approximate": true,
+    "boundary_fallback": false,
+    "distance": 1.2849999604077105,
+    "face": 967,
+    "point": [
+      0.0,
+      0.0,
+      0.2849999604077105
+    ],
+    "triangle": 258
+  },
+  "thickness": 0.020000016904664686
+}

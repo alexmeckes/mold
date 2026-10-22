@@ -217,6 +217,12 @@ pub enum SelectionOperation {
         step_degrees: f32,
         count: u32,
     },
+    ShellFinish {
+        params: mesh_model::shell_finish::ShellParams,
+    },
+    CurveRepeat {
+        params: mesh_model::curve_repeat::CurveRepeatParams,
+    },
     Subdivide {},
     SubdivideSemiSharp {
         decay: f32,
@@ -522,10 +528,42 @@ fn pre_detailing_capabilities() -> Vec<String> {
     c.push("curved_hard_surface_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_shell_capabilities() -> Vec<String> {
     let mut c = pre_detailing_capabilities();
     c.push("surface_detailing_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_shell_capabilities();
+    c.push("shell_finishing_v1".into());
+    c
+}
+fn uses_shell_finishing<T: Serialize>(data: &T) -> bool {
+    fn nonempty_holes(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("holes")
+                    .and_then(|v| v.as_array())
+                    .is_some_and(|a| !a.is_empty())
+                    || o.values().any(nonempty_holes)
+            }
+            serde_json::Value::Array(a) => a.iter().any(nonempty_holes),
+            _ => false,
+        }
+    }
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(k, "shell_finish" | "curve_repeat")
+                        || (k == "multi_sweep" && nonempty_holes(v))
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed shell finishing data serializes"))
 }
 fn uses_detailing<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -1924,6 +1962,17 @@ impl Document {
                     "surface detailing data requires surface_detailing_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_shell_capabilities();
+        }
+        if state.capabilities == pre_shell_capabilities() {
+            if uses_shell_finishing(&state.content)
+                || state.history.iter().any(uses_shell_finishing)
+                || state.requests.values().any(uses_shell_finishing)
+            {
+                return Err(DocumentError::Invalid(
+                    "shell finishing data requires shell_finishing_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2168,6 +2217,14 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             axis_direction: *axis_direction,
             step_degrees: *step_degrees,
             count: *count,
+        },
+        SelectionOperation::ShellFinish { params } => Operation::ShellFinish {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::CurveRepeat { params } => Operation::CurveRepeat {
+            faces: faces()?,
+            params: params.clone(),
         },
         SelectionOperation::Subdivide {} => Operation::Subdivide { faces: faces()? },
         SelectionOperation::SubdivideSemiSharp { decay } => Operation::SubdivideSemiSharp {
@@ -3092,6 +3149,86 @@ mod persistence_tests {
             ));
         }
         assert!(!uses_articulated(&serde_json::json!({"kind":"grid"})));
+    }
+    #[test]
+    fn shell_capability_checks_current_history_and_abandoned_receipts() {
+        let mut old = checkpoint();
+        old.capabilities = pre_shell_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .capabilities()
+                .contains(&"shell_finishing_v1".into())
+        );
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply(
+            "plane",
+            vec![Operation::Primitive(mesh_model::Primitive::Plane {
+                size: [2.; 2],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        d.apply(
+            "shell",
+            vec![Operation::ShellFinish {
+                faces: d.mesh().faces.keys().copied().collect(),
+                params: mesh_model::shell_finish::ShellParams {
+                    thickness: 0.2,
+                    material: 0,
+                    rim: mesh_model::shell_finish::RimProfile::Chamfer { width: 0.05 },
+                },
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "new-branch",
+                    vec![Operation::SetMaterial {
+                        faces: d.mesh().faces.keys().copied().collect(),
+                        material: 2,
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_shell_capabilities();
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("shell_finishing_v1")
+            );
+        }
+    }
+    #[test]
+    fn shell_classifier_distinguishes_legacy_multi_sweep() {
+        use serde_json::json;
+        for kind in ["shell_finish", "curve_repeat"] {
+            assert!(uses_shell_finishing(&json!({"nested":[{"kind":kind}]})));
+        }
+        for payload in [
+            json!({"kind":"multi_sweep","parameters":{"params":{"holes":[{"name":"bore"}]}}}),
+            json!({"kind":"multi_sweep","params":{"holes":[{"name":"bore"}]}}),
+        ] {
+            assert!(uses_shell_finishing(&payload));
+        }
+        for payload in [
+            json!({"kind":"multi_sweep","params":{}}),
+            json!({"kind":"multi_sweep","params":{"holes":[]}}),
+            json!({"kind":"solidify"}),
+            json!({"kind":"profile","holes":[{"name":"bore"}]}),
+        ] {
+            assert!(!uses_shell_finishing(&payload));
+        }
     }
     #[test]
     fn detailing_capability_checks_current_history_and_abandoned_receipts() {

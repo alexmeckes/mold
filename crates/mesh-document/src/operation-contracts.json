@@ -2154,16 +2154,19 @@
   "multi_sweep": {
     "selection": "constructor; appends independent component to current mesh",
     "constraints": [
-      "Simple CCW closed polygon profile3..64points, no holes; 1..16 open cubic spans",
+      "Simple CCW outer polygon 3..64 points; 0..16 named disjoint interior holes; <=256 corners across all loops; 1..16 open cubic spans",
       "2..128segments/span, <=512total,<=8192sampledvertices; sharedjoinrings, matchingendposition/scale/twist; tangent dot>=1-1e-6",
       "Positive cubic anisotropic scale, cubic twist radians<=32pi; sample tangentstep<90deg/twiststep<=pi/2; explicit sampling only",
-      "UV0 perimeter times sampled arclength; caps optional; explicit warpedquad diagonals; full representedmesh validation, no unsampledcurve guarantee"
+      "UV0 perimeter times sampled arclength; caps optional; explicit warpedquad diagonals; full representedmesh validation, no unsampledcurve guarantee",
+      "Shared transported frames for outer and hole loops; annular caps and inward bore walls; sampled cross-section thickness only, no continuous wall-thickness guarantee"
     ],
     "face_roles": [
       "faces",
       "side_faces",
       "start_cap",
-      "end_cap"
+      "end_cap",
+      "outer_side_faces",
+      "hole_<name>_side_faces"
     ],
     "example": {
       "kind": "multi_sweep",
@@ -2248,5 +2251,101 @@
         }
       }
     }
+  },
+  "shell_finish": {
+    "selection": "complete open sheet components with unholed polygon faces; triangulated apertures supported",
+    "constraints": [
+      "1..8192 unique selected faces; positive finite inward thickness along averaged source face normals",
+      "Straight, chamfer or sampled quarter-round rim profile on every boundary, including openings; positive profile width <= half thickness; round segments 1..16",
+      "Front face IDs and attributes preserved; backs reverse corner channels and triangulation; generated rims inherit colors and have physical UV0/UV1 charts where source channel exists",
+      "Closed edge incidence, source triangle orientation, full mesh intersection validation; acute miters, collapses and intersections reject atomically; no general offset self-intersection repair",
+      "At most 100000 output vertices and faces; sampled geometric surface, no guaranteed constant normal wall thickness"
+    ],
+    "face_roles": [
+      "faces",
+      "front",
+      "back",
+      "rim"
+    ],
+    "example": {
+      "kind": "shell_finish",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "params": {
+          "thickness": 0.2,
+          "material": 0,
+          "rim": {
+            "kind": "round",
+            "width": 0.05,
+            "segments": 3
+          }
+        }
+      }
+    },
+    "example_context": "Illustrative IDs; requires complete compatible open sheet components."
+  },
+  "curve_repeat": {
+    "selection": "complete components, copied disjointly along an explicit sampled polyline",
+    "constraints": [
+      "2..257 finite path points and nonzero segments; finite nonnegative start/end margins whose sum does not exceed sampled length",
+      "Count means 1..16 NEW copies; Spacing starts at trimmed path start and rejects if more than 16 copies; keep_original retains source in addition",
+      "Explicit anchor and valid source forward/up frame; fixed orientation or minimal-rotation transported frame with constant twist within +/-3600 degrees",
+      "Sampled polyline arclength only; outgoing tangent at interior corners, incoming at final endpoint; transported 180-degree path reversal rejects",
+      "Preserves UV0/UV1/colors, material/shading, diagonals and edge attributes; no implicit weld; intersections/contact with unrelated components reject atomically"
+    ],
+    "face_roles": [
+      "faces",
+      "copies",
+      "instance_<i>"
+    ],
+    "example": {
+      "kind": "curve_repeat",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "params": {
+          "path": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              4,
+              0,
+              0
+            ]
+          ],
+          "distribution": {
+            "Count": {
+              "count": 3
+            }
+          },
+          "start_margin": 0,
+          "end_margin": 0,
+          "anchor": [
+            0,
+            0,
+            0
+          ],
+          "source_forward": [
+            1,
+            0,
+            0
+          ],
+          "source_up": [
+            0,
+            0,
+            1
+          ],
+          "orientation": "Fixed",
+          "keep_original": false
+        }
+      }
+    },
+    "example_context": "Illustrative IDs; requires complete source components small enough that copies are disjoint."
   }
 }

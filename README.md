@@ -15,11 +15,11 @@ steps use the configured executor. There is no silent CPU execution fallback and
 
 | Area | Implemented capabilities | Main limits |
 | --- | --- | --- |
-| Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; quad grids, segmented boxes, discs/rings, wedges, icospheres, ribbons, cubic variable sweeps, multi-span arbitrary-profile sweeps | Explicit polygonal sampling and per-constructor budgets |
+| Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; quad grids, segmented boxes, discs/rings, wedges, icospheres, ribbons, cubic variable sweeps, multi-span arbitrary-profile sweeps with named holes | Explicit polygonal sampling and per-constructor budgets |
 | Profiles and surfaces | Rounded/slot/polygon profiles, named holes, offsets, hollow extrusion, revolve, open/closed sweep, loft | Convex offsets; explicit path sampling; matched loft boundaries |
 | Local modeling | Attributed extract/duplicate/separate, conforming regional cuts, corner connects, region inset/extrusion, bridge/split/flip/collapse/delete, chamfers, orthogonal/prismatic fillets, convex local bevel networks, bend/taper/twist, lattice FFD and vertex conforming with explicit normal policies, curved-region edits and projected surface cuts | Operation-specific topology, field and geometry audits |
 | Quads and shading | Loop/ring queries, cuts, slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
-| Repetition and joining | Mirror, welded mirror, linear/radial arrays, boundary weld, atomic mesh stitch, unequal-loop bridge, boundary caps, solidify | Explicit tolerances and topology contracts; arrays do not weld implicitly |
+| Repetition and joining | Mirror, welded mirror, linear/radial arrays, curve-following copies, boundary weld, atomic mesh stitch, unequal-loop bridge, boundary caps, attributed solidify, profiled shell rims | Explicit tolerances and topology contracts; arrays do not weld implicitly |
 | Solid operations | Concave-input CSG, plane cut/cap/bisect, named bodies; axial and face-local screw features | Closed oriented inputs; bounded clipping and f32 conversion |
 | Game shape/attributes | Falloff transforms, flatten, relax, seeded displacement, UV projection/packing/trim alignment, pinned conformal solves, stitching, density atlases, UV1, corner colors, tangent frames | Bounded seam charts and harmonic/LSCM solves; selected-triangle overlap audits |
 | Derived game assets | Seam-aware LODs, compound collision, GLB PBR/textures, named reusable assemblies, rigid hierarchy/joints/clips | CPU derivation; target counts can be protected; explicit proxies do not fit themselves |
@@ -27,7 +27,9 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | Documents | Parameters, named outputs, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
 | Inspection | JSONL commands and generated schemas, queries, ray/nearest hits, OBJ import/export, GLB export, complete mesh/shading reads, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
 
-The newest [curved surface detailing tools](docs/curved-surface-detailing.md) add
+The newest [shell finishing tools](docs/shell-finishing.md) add attributed solidify,
+profiled sheet shells, hollow multi-span conduits and curve-following component copies.
+The [curved surface detailing tools](docs/curved-surface-detailing.md) add
 connected curved-region inset/depth, crease-aware conforming policies and diagnostics,
 projected polyline traces and topology cuts, and multi-span polygon-profile sweeps.
 The [curved hard-surface tools](docs/curved-hard-surface.md) add fractional
@@ -95,6 +97,16 @@ cargo test --workspace --release
 cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
+
+The shell-finishing milestone passed **460 workspace tests, 0 failed, 1 existing
+ignored manual diagnostic**, plus strict Clippy and formatting. Eighteen schemas,
+52 operation contracts and 36 game contracts are discoverable. The shoulder workflow
+verifies attributed shell rims, a hollow conduit and seven seated curve-following
+fasteners through parameter replay, native reopening, GPU/reference comparison,
+Khronos validation and actual Godot import. Maximum position difference is
+4.77e-7 under the unchanged 2e-6 policy; UV channels match exactly. See
+[shell-finishing verification](artifacts/shell-finishing/verification.md) for the
+four-part, 1,576-triangle asset, reproducible checks and bounded claims.
 
 The curved hard-surface milestone records **410 workspace tests passed, 0 failed,
 1 existing ignored manual diagnostic**, followed by focused UV, tangent and JSONL

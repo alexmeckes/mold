@@ -1,0 +1,9 @@
+[
+  {
+    "request": {
+      "command": "capabilities"
+    },
+    "ok": true,
+    "error": null
+  }
+]

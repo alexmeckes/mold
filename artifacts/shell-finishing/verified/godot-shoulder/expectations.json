@@ -1,0 +1,197 @@
+{
+  "samples": [
+    {
+      "time": 0,
+      "instances": {
+        "shell": {
+          "rotation": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "fasteners": {
+          "rotation": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "gasket": {
+          "rotation": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "cable": {
+          "rotation": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "translation": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      }
+    }
+  ],
+  "meshes": {
+    "shell": {
+      "triangle_count": 1084,
+      "world_bounds": {
+        "min": [
+          -1.5985639095306396,
+          -1.2000000476837158,
+          -0.017507698386907578
+        ],
+        "max": [
+          1.5985639095306396,
+          1.2000000476837158,
+          0.32499998807907104
+        ]
+      },
+      "uv0": true,
+      "uv1": true,
+      "colors": true,
+      "material_names": [
+        "material_0",
+        "material_1",
+        "material_2"
+      ]
+    },
+    "fasteners": {
+      "triangle_count": 84,
+      "world_bounds": {
+        "min": [
+          -1.2974704504013062,
+          0.9774999618530273,
+          0.09554950892925262
+        ],
+        "max": [
+          1.2974705696105957,
+          1.0625,
+          0.3623196482658386
+        ]
+      },
+      "uv0": true,
+      "uv1": true,
+      "colors": true,
+      "material_names": [
+        "material_3"
+      ]
+    },
+    "gasket": {
+      "triangle_count": 148,
+      "world_bounds": {
+        "min": [
+          -0.9200000762939453,
+          -0.800000011920929,
+          0.22416797280311584
+        ],
+        "max": [
+          0.9200000762939453,
+          0.8218019008636475,
+          0.3561393618583679
+        ]
+      },
+      "uv0": true,
+      "uv1": true,
+      "colors": true,
+      "material_names": [
+        "material_4"
+      ]
+    },
+    "cable": {
+      "triangle_count": 260,
+      "world_bounds": {
+        "min": [
+          -1.1926236152648926,
+          -1.0787025690078735,
+          0.13791388273239136
+        ],
+        "max": [
+          1.1926236152648926,
+          -0.9604585766792297,
+          0.8991475105285645
+        ]
+      },
+      "uv0": true,
+      "uv1": true,
+      "colors": true,
+      "material_names": [
+        "material_5"
+      ]
+    }
+  },
+  "verification_import_policy": {
+    "mode": "static",
+    "animation_optimization": "not_applicable"
+  }
+}

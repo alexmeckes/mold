@@ -14,6 +14,8 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Shell finishing: attributed thickness, profiled rims, hollow sweeps and curve repetition](shell-finishing.md)
+
 - [Curved surface detailing: regions, conform policies, projected cuts and multi-span sweeps](curved-surface-detailing.md)
 
 - [Curved hard surfaces: fractional creases, lattice FFD, conforming, convex bevels and pinned UVs](curved-hard-surface.md)

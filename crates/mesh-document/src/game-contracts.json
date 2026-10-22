@@ -73,7 +73,7 @@
   },
   "solidify": {
     "category": "edit",
-    "constraints": "Complete open components with unholed faces; positive inward normal offset, <=512 vertices per boundary; no offset self-intersection resolution. Author colors/UV1 afterward.",
+    "constraints": "Complete open components with unholed faces; positive inward normal offset, <=512 vertices per boundary; no offset self-intersection resolution. Preserves UV0/UV1/colors on fronts and reversed backs; rim colors inherit owning corners, UV0 retains legacy unit charts and UV1 uses physical charts where present.",
     "face_roles": [
       "faces",
       "front",
