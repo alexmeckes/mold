@@ -498,25 +498,6 @@ fn moving_edges_touch(p: [[f64; 2]; 4], q: [[f64; 2]; 4]) -> bool {
     false
 }
 
-#[cfg(test)]
-mod motion_tests {
-    use super::*;
-    #[test]
-    fn exact_interval_audit_rejects_crossing_with_disjoint_endpoints() {
-        let p = [[0., -1.], [0., 1.], [2., -1.], [2., 1.]];
-        let q = [[4., -1.], [4., 1.], [-2., -1.], [-2., 1.]];
-        assert!(moving_edges_touch(p, q));
-    }
-    #[test]
-    fn exact_interval_audit_handles_near_parallel_and_small_coefficients() {
-        let p = [[0., 0.], [2., 1e-20], [0., 1e-10], [2., 1e-10]];
-        assert!(!moving_edges_touch(p, p));
-        let q = [[0., 0.], [2., 1e-20], [0., -1e-10], [2., -1e-10]];
-        assert!(moving_edges_touch(p, q));
-        let shifted = p.map(|p| [p[0] + 1e7, p[1]]);
-        assert!(!moving_edges_touch(shifted, shifted));
-    }
-}
 pub(crate) fn offset_miter(
     source: &PolyMesh,
     face: FaceId,
@@ -564,4 +545,24 @@ pub(crate) fn offset_miter(
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod motion_tests {
+    use super::*;
+    #[test]
+    fn exact_interval_audit_rejects_crossing_with_disjoint_endpoints() {
+        let p = [[0., -1.], [0., 1.], [2., -1.], [2., 1.]];
+        let q = [[4., -1.], [4., 1.], [-2., -1.], [-2., 1.]];
+        assert!(moving_edges_touch(p, q));
+    }
+    #[test]
+    fn exact_interval_audit_handles_near_parallel_and_small_coefficients() {
+        let p = [[0., 0.], [2., 1e-20], [0., 1e-10], [2., 1e-10]];
+        assert!(!moving_edges_touch(p, p));
+        let q = [[0., 0.], [2., 1e-20], [0., -1e-10], [2., -1e-10]];
+        assert!(moving_edges_touch(p, q));
+        let shifted = p.map(|p| [p[0] + 1e7, p[1]]);
+        assert!(!moving_edges_touch(shifted, shifted));
+    }
 }

@@ -216,7 +216,7 @@ pub(crate) fn build(
         return Err(unsupported("panel_seat outline must wind CCW"));
     }
     let offset = |d| -> Result<Vec<[f32; 2]>, ModelError> {
-        Ok(offset_profile_loops(&[outline.clone()], d)?.remove(0))
+        Ok(offset_profile_loops(std::slice::from_ref(&outline), d)?.remove(0))
     };
     let outer = offset(p.wall_width)?;
     let aperture = offset(-p.lip_width)?;
@@ -272,7 +272,7 @@ pub(crate) fn build(
     b.mesh.game_attributes.colors.remove(&face);
     let depth = f64::from(p.recess_depth);
     let bottom = -depth - f64::from(p.seat_thickness);
-    let rings = vec![
+    let rings = [
         b.ring(&outer, 0.)?,
         b.ring(&outer, bottom)?,
         b.ring(&aperture, bottom)?,
@@ -325,7 +325,7 @@ pub(crate) fn build(
         audit_band(&cover_outline, &inside, f64::from(g.width))?;
         audit_band(&inside, &aperture, f64::from(p.lip_width) - sum)?;
         let z = -depth + 2. * f64::from(p.part_spacing);
-        let rings = vec![
+        let rings = [
             b.ring(&cover_outline, z + f64::from(g.thickness))?,
             b.ring(&cover_outline, z)?,
             b.ring(&inside, z)?,

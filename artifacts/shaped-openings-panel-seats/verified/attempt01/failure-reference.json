@@ -1,0 +1,65 @@
+{
+  "diagnostic": {
+    "candidate_count": 0,
+    "candidates": [],
+    "cause": {
+      "code": "unsupported_operation",
+      "condition": "operation has no game attribute transfer policy; apply topology edits before authoring colors/UV1",
+      "operation": {
+        "kind": "primitive",
+        "parameters": {
+          "kind": "profile",
+          "profile": {
+            "holes": [],
+            "outer": {
+              "kind": "polygon",
+              "points": [
+                [
+                  6.5,
+                  -1.0
+                ],
+                [
+                  9.5,
+                  -1.0
+                ],
+                [
+                  9.5,
+                  -0.3125
+                ],
+                [
+                  9.125,
+                  -0.3125
+                ],
+                [
+                  9.125,
+                  0.3125
+                ],
+                [
+                  9.5,
+                  0.3125
+                ],
+                [
+                  9.5,
+                  1.0
+                ],
+                [
+                  6.5,
+                  1.0
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "operation_index": 0
+    },
+    "code": "program_failed",
+    "condition": "step_execution_failed",
+    "entity_scope": "unpublished_candidate",
+    "remedy": "revise parameters or the named step; the published document is unchanged",
+    "step": "cover_outline"
+  },
+  "error": "construction program Some(\"cover_outline\"): step_execution_failed",
+  "ok": false,
+  "revision": 0
+}

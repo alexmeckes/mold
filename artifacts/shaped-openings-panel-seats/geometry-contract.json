@@ -1,0 +1,152 @@
+{
+  "outline": [
+    [
+      -1.5,
+      -1
+    ],
+    [
+      1.5,
+      -1
+    ],
+    [
+      1.5,
+      -0.3125
+    ],
+    [
+      1.125,
+      -0.3125
+    ],
+    [
+      1.125,
+      0.3125
+    ],
+    [
+      1.5,
+      0.3125
+    ],
+    [
+      1.5,
+      1
+    ],
+    [
+      -1.5,
+      1
+    ]
+  ],
+  "access": [
+    [
+      {
+        "parameter": "panel_scale",
+        "scale": -1.5,
+        "offset": -1.15
+      },
+      {
+        "parameter": "panel_scale",
+        "scale": -1,
+        "offset": 0
+      }
+    ],
+    [
+      {
+        "parameter": "panel_scale",
+        "scale": 1.5,
+        "offset": -1.15
+      },
+      {
+        "parameter": "panel_scale",
+        "scale": -1,
+        "offset": 0
+      }
+    ],
+    [
+      {
+        "parameter": "panel_scale",
+        "scale": 1.5,
+        "offset": -1.15
+      },
+      {
+        "parameter": "panel_scale",
+        "scale": -0.3125,
+        "offset": 0
+      }
+    ],
+    [
+      {
+        "parameter": "panel_scale",
+        "scale": 1.125,
+        "offset": -1.15
+      },
+      {
+        "parameter": "panel_scale",
+        "scale": -0.3125,
+        "offset": 0
+      }
+    ],
+    [
+      {
+        "parameter": "panel_scale",
+        "scale": 1.125,
+        "offset": -1.15
+      },
+      {
+        "parameter": "panel_scale",
+        "scale": 0.3125,
+        "offset": 0
+      }
+    ],
+    [
+      {
+        "parameter": "panel_scale",
+        "scale": 1.5,
+        "offset": -1.15
+      },
+      {
+        "parameter": "panel_scale",
+        "scale": 0.3125,
+        "offset": 0
+      }
+    ],
+    [
+      {
+        "parameter": "panel_scale",
+        "scale": 1.5,
+        "offset": -1.15
+      },
+      {
+        "parameter": "panel_scale",
+        "scale": 1,
+        "offset": 0
+      }
+    ],
+    [
+      {
+        "parameter": "panel_scale",
+        "scale": -1.5,
+        "offset": -1.15
+      },
+      {
+        "parameter": "panel_scale",
+        "scale": 1,
+        "offset": 0
+      }
+    ]
+  ],
+  "part_spacing": 2,
+  "gap": 0.03125,
+  "changed_gap": 0.046875,
+  "recess_depth": 0.25,
+  "seat_thickness": 0.125,
+  "cover_thickness": 0.125,
+  "lip_width": 0.1875,
+  "wall_width": 0.125,
+  "gasket_width": 0.09375,
+  "gasket_thickness": 0.03125,
+  "changed_parameters": {
+    "width": 6.75,
+    "depth": 0.625,
+    "rim_width": 0.055,
+    "gap": 0.046875,
+    "trim_offset": 0.046875,
+    "panel_scale": 1.125
+  }
+}

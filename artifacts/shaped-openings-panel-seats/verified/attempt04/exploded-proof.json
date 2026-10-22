@@ -1,0 +1,7 @@
+{
+  "status": "pass",
+  "part_buffers_identical": true,
+  "meshes_and_materials_identical": true,
+  "buffer_sha256": "87f79defe231780410d3dee5260f77294fa931c8e4bc15bbc65e79a1dcdaa6ff",
+  "purpose": "Inspection only: explicit instance translation separates cover, gasket, trim and fasteners."
+}

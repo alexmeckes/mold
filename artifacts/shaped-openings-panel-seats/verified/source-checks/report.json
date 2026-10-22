@@ -1,0 +1,23 @@
+{
+  "status": "pass",
+  "workspace": {
+    "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --release --workspace",
+    "exit_code": 0,
+    "passed": 544,
+    "failed": 0,
+    "ignored": 1,
+    "result_groups": 155
+  },
+  "clippy": {
+    "command": "cargo clippy --workspace --all-targets -- -D warnings",
+    "exit_code": 0
+  },
+  "format": {
+    "command": "cargo fmt --all --check",
+    "exit_code": 0
+  },
+  "adapter": "Apple M5 Pro / Metal",
+  "binary_sha256": "b29d69e4d8ba98ff9099ef0ac78f2137aa2e6d13bef692fe901402e4a42bc3c6",
+  "acceptance_binary_unchanged": true,
+  "optimization": "paused"
+}

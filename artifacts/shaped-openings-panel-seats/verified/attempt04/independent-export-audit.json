@@ -1,0 +1,41 @@
+{
+  "status": "pass",
+  "glb_sha256": "78872fa7ed6be96fdf3d5a2a7b5172e19f545defaa6f05503d55831318189b62",
+  "meshes": [
+    {
+      "mesh": "case_mesh",
+      "triangles": 28
+    },
+    {
+      "mesh": "cover_mesh",
+      "triangles": 28
+    },
+    {
+      "mesh": "fastener_mesh",
+      "triangles": 12
+    },
+    {
+      "mesh": "gasket_mesh",
+      "triangles": 64
+    },
+    {
+      "mesh": "housing_mesh",
+      "triangles": 360
+    },
+    {
+      "mesh": "seat_mesh",
+      "triangles": 96
+    },
+    {
+      "mesh": "trim_mesh",
+      "triangles": 48
+    }
+  ],
+  "corner_records": 1908,
+  "all_exported_position_uv0_uv1_color_tuples_match_source_after_f32": true,
+  "all_source_corner_records_present": true,
+  "pbr_materials_match_options": true,
+  "normal_tangent_frames_valid": true,
+  "no_collapsed_uv_triangles": true,
+  "scope": "source-corner association and triangle counts; no atlas nonoverlap or uniform-density claim"
+}

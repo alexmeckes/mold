@@ -1,0 +1,502 @@
+[
+  {
+    "command": "load",
+    "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/shaped-openings-panel-seats/verified/attempt04/document.json",
+    "expected_revision": 0
+  },
+  {
+    "command": "export_assembly_glb",
+    "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/shaped-openings-panel-seats/verified/attempt04/enclosure-exploded.glb",
+    "assembly": {
+      "parts": [
+        {
+          "name": "housing_mesh",
+          "selection": "housing_part.faces",
+          "pivot": [
+            0,
+            0,
+            0
+          ],
+          "sockets": {}
+        },
+        {
+          "name": "seat_mesh",
+          "selection": "panel_parts.seat",
+          "pivot": [
+            8,
+            0,
+            0
+          ],
+          "sockets": {}
+        },
+        {
+          "name": "cover_mesh",
+          "selection": "panel_parts.cover",
+          "pivot": [
+            8,
+            0,
+            2
+          ],
+          "sockets": {}
+        },
+        {
+          "name": "gasket_mesh",
+          "selection": "panel_parts.gasket",
+          "pivot": [
+            8,
+            0,
+            4
+          ],
+          "sockets": {}
+        },
+        {
+          "name": "trim_mesh",
+          "selection": "trim_color.faces",
+          "pivot": [
+            -8,
+            0,
+            0
+          ],
+          "sockets": {}
+        },
+        {
+          "name": "case_mesh",
+          "selection": "case_color.faces",
+          "pivot": [
+            0,
+            -6,
+            1.5
+          ],
+          "sockets": {}
+        },
+        {
+          "name": "fastener_mesh",
+          "selection": "fastener_color.faces",
+          "pivot": [
+            0,
+            5,
+            0
+          ],
+          "sockets": {}
+        }
+      ],
+      "instances": [
+        {
+          "name": "housing",
+          "part": "housing_mesh",
+          "placement": {
+            "kind": "frame",
+            "frame": {
+              "translation": [
+                0,
+                0,
+                0.0
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "name": "case",
+          "part": "case_mesh",
+          "placement": {
+            "kind": "frame",
+            "frame": {
+              "translation": [
+                0,
+                0,
+                0.0
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "name": "seat",
+          "part": "seat_mesh",
+          "placement": {
+            "kind": "frame",
+            "frame": {
+              "translation": [
+                -1.15,
+                0,
+                0.5
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "name": "cover",
+          "part": "cover_mesh",
+          "placement": {
+            "kind": "frame",
+            "frame": {
+              "translation": [
+                -1.15,
+                0,
+                1.3
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "name": "gasket",
+          "part": "gasket_mesh",
+          "placement": {
+            "kind": "frame",
+            "frame": {
+              "translation": [
+                -1.15,
+                0,
+                0.9
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "name": "trim",
+          "part": "trim_mesh",
+          "placement": {
+            "kind": "frame",
+            "frame": {
+              "translation": [
+                -1.15,
+                0,
+                1.71
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "name": "fastener_0",
+          "part": "fastener_mesh",
+          "placement": {
+            "kind": "frame",
+            "frame": {
+              "translation": [
+                -2.45,
+                -0.8,
+                1.2375
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "name": "fastener_1",
+          "part": "fastener_mesh",
+          "placement": {
+            "kind": "frame",
+            "frame": {
+              "translation": [
+                -2.45,
+                0.8,
+                1.2375
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "name": "fastener_2",
+          "part": "fastener_mesh",
+          "placement": {
+            "kind": "frame",
+            "frame": {
+              "translation": [
+                -0.19999999999999996,
+                -0.8,
+                1.2375
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        },
+        {
+          "name": "fastener_3",
+          "part": "fastener_mesh",
+          "placement": {
+            "kind": "frame",
+            "frame": {
+              "translation": [
+                -0.19999999999999996,
+                0.8,
+                1.2375
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "options": {
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "materials": {
+        "0": {
+          "base_color": [
+            0.22,
+            0.29,
+            0.38,
+            1
+          ],
+          "metallic": 0.65,
+          "roughness": 0.35,
+          "double_sided": false,
+          "alpha_mode": "OPAQUE"
+        },
+        "1": {
+          "base_color": [
+            0.9,
+            0.42,
+            0.08,
+            1
+          ],
+          "metallic": 0.65,
+          "roughness": 0.35,
+          "double_sided": false,
+          "alpha_mode": "OPAQUE"
+        },
+        "2": {
+          "base_color": [
+            0.12,
+            0.17,
+            0.21,
+            1
+          ],
+          "metallic": 0.65,
+          "roughness": 0.35,
+          "double_sided": false,
+          "alpha_mode": "OPAQUE"
+        },
+        "3": {
+          "base_color": [
+            0.4,
+            0.5,
+            0.6,
+            1
+          ],
+          "metallic": 0.65,
+          "roughness": 0.35,
+          "double_sided": false,
+          "alpha_mode": "OPAQUE"
+        },
+        "4": {
+          "base_color": [
+            0.05,
+            0.07,
+            0.09,
+            1
+          ],
+          "metallic": 0.1,
+          "roughness": 0.8,
+          "double_sided": false,
+          "alpha_mode": "OPAQUE"
+        },
+        "5": {
+          "base_color": [
+            0.15,
+            0.19,
+            0.24,
+            1
+          ],
+          "metallic": 0.65,
+          "roughness": 0.35,
+          "double_sided": false,
+          "alpha_mode": "OPAQUE"
+        },
+        "6": {
+          "base_color": [
+            0.75,
+            0.8,
+            0.85,
+            1
+          ],
+          "metallic": 0.65,
+          "roughness": 0.35,
+          "double_sided": false,
+          "alpha_mode": "OPAQUE"
+        },
+        "7": {
+          "base_color": [
+            0.12,
+            0.16,
+            0.22,
+            1
+          ],
+          "metallic": 0.65,
+          "roughness": 0.35,
+          "double_sided": false,
+          "alpha_mode": "OPAQUE"
+        }
+      }
+    }
+  }
+]

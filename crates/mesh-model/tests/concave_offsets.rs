@@ -11,7 +11,7 @@ fn square(min: f32, max: f32) -> Vec<[f32; 2]> {
 #[test]
 fn concave_miters_have_exact_dimensions_in_both_directions() {
     let p = l_shape();
-    let outward = offset_profile_loops(&[p.clone()], 0.25).unwrap();
+    let outward = offset_profile_loops(std::slice::from_ref(&p), 0.25).unwrap();
     assert_eq!(
         outward[0],
         vec![
@@ -23,7 +23,7 @@ fn concave_miters_have_exact_dimensions_in_both_directions() {
             [-0.25, 6.25]
         ]
     );
-    let inward = offset_profile_loops(&[p.clone()], -0.25).unwrap();
+    let inward = offset_profile_loops(std::slice::from_ref(&p), -0.25).unwrap();
     assert_eq!(
         inward[0],
         vec![
@@ -35,7 +35,10 @@ fn concave_miters_have_exact_dimensions_in_both_directions() {
             [0.25, 5.75]
         ]
     );
-    assert_eq!(offset_profile_loops(&[p.clone()], 0.).unwrap()[0], p);
+    assert_eq!(
+        offset_profile_loops(std::slice::from_ref(&p), 0.).unwrap()[0],
+        p
+    );
 }
 #[test]
 fn hole_offsets_expand_material_and_preserve_face_identity_and_attributes() {
@@ -172,7 +175,7 @@ fn disconnected_lobes_and_bounded_domain_reject() {
         [3., 4.],
         [0., 4.],
     ];
-    assert!(offset_profile_loops(&[dumbbell.clone()], -0.5).is_ok());
+    assert!(offset_profile_loops(std::slice::from_ref(&dumbbell), -0.5).is_ok());
     assert!(offset_profile_loops(&[dumbbell], -1.).is_err());
     assert!(offset_profile_loops(&[], 0.1).is_err());
     assert!(offset_profile_loops(&[vec![[0., 0.]; 65]], 0.1).is_err());

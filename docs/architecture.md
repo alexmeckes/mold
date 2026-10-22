@@ -37,6 +37,21 @@ in the polygon path; certified GPU predicates and broad backend portability rema
 See [solid modeling](solid-modeling.md) and [quad modeling](quad-and-hard-surface-modeling.md)
 and [new modeling primitives](modeling-primitives.md) for bounded contracts and verification.
 
+## Shaped openings and panel-seat status
+
+[Shaped opening and panel-seat tools](shaped-openings-panel-seats.md) extend
+profile-derived modeling with concave/holed miter offsets, polygonal aperture rims,
+and matching stepped seats, covers and gaskets. Offset topology is preserved or
+rejected; exact rational interval bounds audit continuous boundary motion. Rim
+corners are miters and the final represented mesh undergoes intersection checks.
+Panel parts use explicit authoring separation and named outputs; assembly restores
+support contact. This does not cut an existing housing or simulate gasket compression.
+
+The edits and explicit append-profile constructor have separate native capability
+guards and public schema contracts. Existing convex offsets and rectangular rims remain separate operations.
+CPU planning, configured recipe execution and full validation remain unchanged;
+optimization stays paused.
+
 ## Opening and fitted-panel status
 
 [Opening and panel tools](openings-fitted-panels.md) add connected rectangular

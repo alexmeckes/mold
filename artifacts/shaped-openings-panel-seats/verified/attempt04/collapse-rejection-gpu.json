@@ -1,0 +1,40 @@
+{
+  "diagnostic": {
+    "candidate_count": 0,
+    "candidates": [],
+    "cause": {
+      "code": "unsupported_operation",
+      "condition": "miter offset collapses or reverses a profile edge",
+      "operation": {
+        "kind": "panel_seat",
+        "parameters": {
+          "face": 2749,
+          "params": {
+            "cover_thickness": 0.125,
+            "gap": 0.046875,
+            "gasket": {
+              "material": 4,
+              "thickness": 0.03125,
+              "width": 0.09375
+            },
+            "lip_width": 2.0,
+            "material": 2,
+            "part_spacing": 2.0,
+            "recess_depth": 0.25,
+            "seat_thickness": 0.125,
+            "wall_width": 0.125
+          }
+        }
+      },
+      "operation_index": 0
+    },
+    "code": "program_failed",
+    "condition": "step_execution_failed",
+    "entity_scope": "unpublished_candidate",
+    "remedy": "revise parameters or the named step; the published document is unchanged",
+    "step": "panel_parts"
+  },
+  "error": "construction program Some(\"panel_parts\"): step_execution_failed",
+  "ok": false,
+  "revision": 2
+}

@@ -1,0 +1,8 @@
+{
+  "target/release/mesh-cli": "b29d69e4d8ba98ff9099ef0ac78f2137aa2e6d13bef692fe901402e4a42bc3c6",
+  "artifacts/shaped-openings-panel-seats/enclosure-program.json": "f0a27874b0523fc70326caa1c7a134a16aae71ba7b1acd38ac00f73706ba2135",
+  "artifacts/shaped-openings-panel-seats/assembly.json": "7880e0c3cb3b8f6e1e33cd10b4cd4298a5159a37aa1812bc05c086c7a7ac9a15",
+  "artifacts/shaped-openings-panel-seats/resized-assembly.json": "0958f99713bba16c13c1aff1d5f7573645ad48a4c0fcfb1b7cb0c445c4e0d179",
+  "artifacts/shaped-openings-panel-seats/export-options.json": "125d1c24fbb0743dfcd1480a0a7b900d870f7d7ab49f69d5de89484b1017ec74",
+  "artifacts/shaped-openings-panel-seats/verify.py": "c9828fa6e76a9caecee0456b8d84c7ca107471741141744bfee46ac78bba12f1"
+}

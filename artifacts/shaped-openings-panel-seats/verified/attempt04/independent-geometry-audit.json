@@ -1,0 +1,87 @@
+{
+  "status": "pass",
+  "variants": [
+    {
+      "backend": "gpu",
+      "variant": "default",
+      "gap": 0.03125,
+      "support_margin": 0.0625,
+      "cover_bottom": -0.21875,
+      "cover_top": -0.09375,
+      "gasket_bottom": -0.25,
+      "gasket_top": -0.21875,
+      "volumes": {
+        "seat": 0.76171875,
+        "cover": 0.67919921875,
+        "gasket": 0.02966308593749996,
+        "trim": 0.128173828125,
+        "housing": 7.964838076350803
+      },
+      "rim_removed_volume": 0.004389938692096486,
+      "profile_rings_checked": 12
+    },
+    {
+      "backend": "gpu",
+      "variant": "resized",
+      "gap": 0.046875,
+      "support_margin": 0.046875,
+      "cover_bottom": -0.21875,
+      "cover_top": -0.09375,
+      "gasket_bottom": -0.25,
+      "gasket_top": -0.21875,
+      "volumes": {
+        "seat": 0.856201171875,
+        "cover": 0.842376708984375,
+        "gasket": 0.033233642578125,
+        "trim": 0.18618011474609367,
+        "housing": 9.544631999364109
+      },
+      "rim_removed_volume": 0.006594138382829598,
+      "profile_rings_checked": 12
+    },
+    {
+      "backend": "reference",
+      "variant": "default",
+      "gap": 0.03125,
+      "support_margin": 0.0625,
+      "cover_bottom": -0.21875,
+      "cover_top": -0.09375,
+      "gasket_bottom": -0.25,
+      "gasket_top": -0.21875,
+      "volumes": {
+        "seat": 0.76171875,
+        "cover": 0.67919921875,
+        "gasket": 0.02966308593749996,
+        "trim": 0.128173828125,
+        "housing": 7.964838076350803
+      },
+      "rim_removed_volume": 0.004389938692096486,
+      "profile_rings_checked": 12
+    },
+    {
+      "backend": "reference",
+      "variant": "resized",
+      "gap": 0.046875,
+      "support_margin": 0.046875,
+      "cover_bottom": -0.21875,
+      "cover_top": -0.09375,
+      "gasket_bottom": -0.25,
+      "gasket_top": -0.21875,
+      "volumes": {
+        "seat": 0.856201171875,
+        "cover": 0.842376708984375,
+        "gasket": 0.033233642578125,
+        "trim": 0.18618011474609367,
+        "housing": 9.544631999364109
+      },
+      "rim_removed_volume": 0.006594138382829598,
+      "profile_rings_checked": 12
+    }
+  ],
+  "max_errors": {
+    "offset": 1.1920928955078125e-07,
+    "volume": 1.9314612131893227e-09,
+    "height": 0.0
+  },
+  "scope": "Actual represented boundary-line offsets, oriented volumes, and matching planar support heights; intentional assembly contact allowed. No general motion or solid-membership guarantee."
+}

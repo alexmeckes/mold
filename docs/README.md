@@ -14,6 +14,16 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Shaped openings and matching panel seats](shaped-openings-panel-seats.md): equipment enclosure workflow.
+- [Append profiles](append-profiles.md): independent profile construction in an existing document.
+- [Concave profile offsets](concave-profile-offsets.md): topology-preserving miters with named holes.
+- [Shaped opening rims](shaped-opening-rims.md): polygonal ports and independent rims on multi-hole caps.
+- [Matching panel seats](panel-seats.md): shared-outline support, cover and gasket construction.
+- [Openings and fitted panels](openings-fitted-panels.md): receiver acceptance workflow and bounded contracts.
+- [Complete rectangular opening rims](opening-rims.md): connected mitered mouth finishing.
+- [Fitted curved panels](fitted-panels.md): sampled offsets, full triangle clearance and inspection.
+- [Finishing attributes](finishing-attributes.md): retained charts and explicit new bevel charts.
+
 - [Finished-asset editing: nonconvex bevels, curved quad support edits and surface attachments](finished-asset-editing.md)
 - [Surface attachment API and contact diagnostics](surface-attachments.md)
 - [Shell finishing: attributed thickness, profiled rims, hollow sweeps and curve repetition](shell-finishing.md)
@@ -69,8 +79,3 @@ Raw trials live in [`benchmarks/`](../benchmarks/). Workflow fixtures, native fi
 exports, logs and verification reports live in [`artifacts/`](../artifacts/).
 Absolute paths in historical recordings identify the original machine; live tests
 and drivers resolve their checkout or temporary output directories at runtime.
-
-- [Openings and fitted panels](openings-fitted-panels.md): receiver acceptance workflow and bounded contracts.
-- [Complete rectangular opening rims](opening-rims.md): connected mitered mouth finishing.
-- [Fitted curved panels](fitted-panels.md): sampled offsets, full triangle clearance and inspection.
-- [Finishing attributes](finishing-attributes.md): retained charts and explicit new bevel charts.

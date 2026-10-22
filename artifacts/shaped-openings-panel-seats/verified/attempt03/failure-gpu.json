@@ -1,0 +1,15 @@
+{
+  "diagnostic": {
+    "candidate_count": 0,
+    "candidates": [],
+    "cause": null,
+    "code": "program_failed",
+    "condition": "missing output dependency: trim_solid.faces",
+    "entity_scope": "unpublished_candidate",
+    "remedy": "revise parameters or the named step; the published document is unchanged",
+    "step": "trim_material"
+  },
+  "error": "construction program Some(\"trim_material\"): missing output dependency: trim_solid.faces",
+  "ok": false,
+  "revision": 0
+}
