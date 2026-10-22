@@ -222,6 +222,10 @@ pub enum Edit {
     ShellFinish {
         params: crate::program_detail::ShellFinish,
     },
+    SurfaceAttach {
+        target_selection: String,
+        params: Box<crate::program_detail::SurfaceAttach>,
+    },
     CurveRepeat {
         params: Box<crate::program_detail::CurveRepeat>,
     },
@@ -531,7 +535,7 @@ pub enum ConformProjection {
     Directional { direction: [Scalar; 3] },
 }
 impl ConformProjection {
-    fn compile(&self, p: &Program) -> Result<mesh_model::conform::Projection> {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::conform::Projection> {
         Ok(match self {
             Self::Nearest => mesh_model::conform::Projection::Nearest,
             Self::Directional { direction } => mesh_model::conform::Projection::Directional {
@@ -853,6 +857,13 @@ impl Edit {
                 count: *count,
             },
             Self::ShellFinish { params } => SelectionOperation::ShellFinish {
+                params: params.compile(p)?,
+            },
+            Self::SurfaceAttach {
+                target_selection,
+                params,
+            } => SelectionOperation::SurfaceAttach {
+                target_selection: target_selection.clone(),
                 params: params.compile(p)?,
             },
             Self::CurveRepeat { params } => SelectionOperation::CurveRepeat {

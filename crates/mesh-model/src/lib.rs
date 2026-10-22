@@ -25,6 +25,7 @@ pub mod repetition;
 pub mod shell_finish;
 mod solid_orientation;
 pub mod subdivision;
+pub mod surface_attach;
 pub mod surface_path;
 pub mod surface_region;
 pub use boolean::BooleanKind;
@@ -380,6 +381,11 @@ pub enum Operation {
     CurveRepeat {
         faces: Vec<FaceId>,
         params: curve_repeat::CurveRepeatParams,
+    },
+    SurfaceAttach {
+        faces: Vec<FaceId>,
+        target_faces: Vec<FaceId>,
+        params: surface_attach::SurfaceAttachParams,
     },
     MultiSweep {
         params: multi_sweep::Params,
@@ -1078,6 +1084,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::MultiSweep { .. }
                 | Operation::ShellFinish { .. }
                 | Operation::CurveRepeat { .. }
+                | Operation::SurfaceAttach { .. }
                 | Operation::SurfaceRegion { .. }
                 | Operation::SurfaceCut { .. }
                 | Operation::DeleteFaces { .. }
@@ -1485,6 +1492,23 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::CurveRepeat { faces, params } => {
             let out =
                 curve_repeat::build(source, &mut m, faces, params, &mut recipes, &mut provenance)?;
+            roles.extend(out.roles);
+            revolve_edge_attributes = out.edge_attributes;
+        }
+        Operation::SurfaceAttach {
+            faces,
+            target_faces,
+            params,
+        } => {
+            let out = surface_attach::build(
+                source,
+                &mut m,
+                faces,
+                target_faces,
+                params,
+                &mut recipes,
+                &mut provenance,
+            )?;
             roles.extend(out.roles);
             revolve_edge_attributes = out.edge_attributes;
         }
