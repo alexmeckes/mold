@@ -1,0 +1,353 @@
+{
+  "version": 1,
+  "parameters": {
+    "half_width": {
+      "value": 2.25,
+      "min": 1.5,
+      "max": 3.2
+    },
+    "clearance": {
+      "value": 0.05,
+      "min": 0.01,
+      "max": 0.35
+    }
+  },
+  "steps": [
+    {
+      "name": "body",
+      "action": {
+        "kind": "box",
+        "size": [
+          8,
+          6,
+          3
+        ]
+      }
+    },
+    {
+      "name": "finish_uv1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "project_uv",
+            "projection": {
+              "kind": "planar",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "u": [
+                1,
+                0.125,
+                0.25
+              ],
+              "v": [
+                0.125,
+                1,
+                0.25
+              ]
+            },
+            "channel": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "finish_color",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 0
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.22,
+              0.3,
+              0.38,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "cavity_inset",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "normal",
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "min_dot": 0.999
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "inset_region",
+          "distance": 0.5,
+          "attribute_policy": "generated_charts"
+        }
+      }
+    },
+    {
+      "name": "cavity",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "cavity_inset",
+            "role": "cap"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "extrude_region",
+          "distance": -2.5,
+          "attribute_policy": "generated_charts"
+        }
+      }
+    },
+    {
+      "name": "status",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -4,
+                -3,
+                1.499
+              ],
+              "max": [
+                4,
+                3,
+                1.501
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "profile_pocket",
+          "params": {
+            "anchor": [
+              0,
+              0,
+              1.5
+            ],
+            "tangent": [
+              0,
+              1,
+              0
+            ],
+            "profile": {
+              "kind": "slot",
+              "center": [
+                0,
+                3.1
+              ],
+              "length": 2,
+              "width": 0.3,
+              "segments": 4
+            },
+            "termination": {
+              "kind": "blind",
+              "depth": 0.125
+            },
+            "name": "status_slot"
+          }
+        }
+      }
+    },
+    {
+      "name": "hatch",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "status",
+            "role": "rim"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "integrated_panel_seat",
+          "params": {
+            "anchor": [
+              0,
+              0,
+              1.5
+            ],
+            "tangent": [
+              1,
+              0,
+              0
+            ],
+            "profile": {
+              "kind": "polygon",
+              "points": [
+                [
+                  {
+                    "parameter": "half_width",
+                    "scale": -1,
+                    "offset": 0
+                  },
+                  -1.5
+                ],
+                [
+                  {
+                    "parameter": "half_width",
+                    "scale": -0.85,
+                    "offset": 0
+                  },
+                  -1.7
+                ],
+                [
+                  {
+                    "parameter": "half_width",
+                    "scale": 0.85,
+                    "offset": 0
+                  },
+                  -1.7
+                ],
+                [
+                  {
+                    "parameter": "half_width",
+                    "scale": 1,
+                    "offset": 0
+                  },
+                  -1.5
+                ],
+                [
+                  {
+                    "parameter": "half_width",
+                    "scale": 1,
+                    "offset": 0
+                  },
+                  1.5
+                ],
+                [
+                  {
+                    "parameter": "half_width",
+                    "scale": 0.85,
+                    "offset": 0
+                  },
+                  1.7
+                ],
+                [
+                  {
+                    "parameter": "half_width",
+                    "scale": -0.85,
+                    "offset": 0
+                  },
+                  1.7
+                ],
+                [
+                  {
+                    "parameter": "half_width",
+                    "scale": -1,
+                    "offset": 0
+                  },
+                  1.5
+                ]
+              ]
+            },
+            "exit": {
+              "source": {
+                "kind": "output",
+                "step": "cavity",
+                "role": "cap"
+              },
+              "entity_kind": "face",
+              "min_count": 1,
+              "max_count": 1
+            },
+            "recess_depth": 0.25,
+            "lip_width": 0.3,
+            "gap": {
+              "parameter": "clearance",
+              "scale": 1,
+              "offset": 0
+            },
+            "cover_thickness": 0.15,
+            "part_spacing": 2,
+            "material": 1,
+            "gasket": {
+              "width": 0.12,
+              "thickness": 0.05,
+              "material": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "cover_finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "hatch",
+            "role": "cover"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 100
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 3
+        }
+      }
+    }
+  ]
+}

@@ -52,6 +52,7 @@ fn native_capability_order_is_stable() {
             "edited_opening_rims_v1",
             "connected_bevel_v1",
             "rounded_bevel_v1",
+            "integrated_pockets_v1",
         ]
     );
 }
@@ -1552,4 +1553,93 @@ fn rounded_bevel_capability_guards_current_history_and_abandoned_receipts() {
     assert!(uses_rounded_bevel(
         &serde_json::json!({"nested":[{"kind":"rounded_bevel"}]})
     ));
+}
+
+#[test]
+fn integrated_pockets_capability_guards_each_operation_in_isolated_ledgers() {
+    use serde_json::json;
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before("integrated_pockets_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&"integrated_pockets_v1".into())
+    );
+    let exit = json!({"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,-1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1});
+    let edits = [
+        json!({"kind":"profile_pocket","params":{"anchor":[0,0,1],"tangent":[1,0,0],"profile":{"kind":"rectangle","center":[0,0],"size":[3,2]},"termination":{"kind":"blind","depth":0.5},"name":"service"}}),
+        json!({"kind":"profile_pocket","params":{"anchor":[0,0,1],"tangent":[1,0,0],"profile":{"kind":"rectangle","center":[0,0],"size":[3,2]},"termination":{"kind":"through","exit":exit.clone()},"name":"service"}}),
+        json!({"kind":"integrated_panel_seat","params":{"anchor":[0,0,1],"tangent":[1,0,0],"profile":{"kind":"rectangle","center":[0,0],"size":[3,2]},"exit":exit,"recess_depth":0.5,"lip_width":0.3,"gap":0.05,"cover_thickness":0.15,"part_spacing":4,"material":2}}),
+        json!({"kind":"inset_region","distance":0.15,"attribute_policy":"generated_charts"}),
+        json!({"kind":"extrude_region","distance":0.15,"attribute_policy":"generated_charts"}),
+    ];
+    for edit in edits {
+        let kind = edit["kind"].as_str().unwrap().to_owned();
+        let p=serde_json::from_value(json!({"version":1,"parameters":{},"steps":[{"name":"body","action":{"kind":"box","size":[8,6,2]}},{"name":"feature","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":edit}}]})).unwrap();
+        let mut document = Document::new(PolyMesh::default()).unwrap();
+        document
+            .apply_commands(
+                "feature",
+                vec![Command::DefineProgram { program: p }],
+                &mut Reference,
+            )
+            .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                document.undo().unwrap();
+            }
+            if stage == 2 {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&document.state).unwrap()).unwrap();
+            match stage {
+                0 => {
+                    assert!(uses_integrated_pockets(&state.content), "{kind}");
+                    state.history.clear();
+                    state.requests.clear();
+                }
+                1 => {
+                    assert!(!uses_integrated_pockets(&state.content), "{kind}");
+                    assert!(state.history.iter().any(uses_integrated_pockets), "{kind}");
+                    state.requests.clear();
+                }
+                2 => {
+                    assert!(!uses_integrated_pockets(&state.content), "{kind}");
+                    assert!(!state.history.iter().any(uses_integrated_pockets), "{kind}");
+                    assert!(
+                        state.requests.values().any(uses_integrated_pockets),
+                        "{kind}"
+                    );
+                }
+                _ => unreachable!(),
+            }
+            state.capabilities = capabilities_before("integrated_pockets_v1");
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap();
+            assert!(
+                error.to_string().contains("integrated_pockets_v1"),
+                "{kind}, stage {stage}: {error}"
+            );
+        }
+    }
+    for kind in ["inset_region", "extrude_region"] {
+        assert!(!uses_integrated_pockets(&json!({"kind":kind})));
+        assert!(!uses_integrated_pockets(
+            &json!({"kind":kind,"attribute_policy":"legacy"})
+        ));
+        assert!(uses_integrated_pockets(
+            &json!({"nested":[{"kind":kind,"attribute_policy":"generated_charts"}]})
+        ));
+    }
 }

@@ -36,6 +36,7 @@ mod detail_plan;
 mod fillet;
 pub mod fitted_panel;
 pub mod game;
+pub mod integrated_panel;
 mod lattice;
 mod local_bevel;
 pub mod loft;
@@ -44,10 +45,12 @@ pub mod multi_sweep;
 pub mod opening_rim;
 pub mod panel_seat;
 mod prismatic_bevel;
+pub mod profile_pocket;
 mod profile_tools;
 mod rounded_bevel;
 pub use profile_tools::offset_profile_loops;
-mod region;
+pub mod region;
+pub use region::RegionAttributePolicy;
 pub mod repetition;
 pub mod shell_finish;
 mod solid_orientation;
@@ -328,10 +331,14 @@ pub enum Operation {
     InsetRegion {
         faces: Vec<FaceId>,
         distance: f32,
+        #[serde(default, skip_serializing_if = "RegionAttributePolicy::is_legacy")]
+        attribute_policy: RegionAttributePolicy,
     },
     ExtrudeRegion {
         faces: Vec<FaceId>,
         distance: f32,
+        #[serde(default, skip_serializing_if = "RegionAttributePolicy::is_legacy")]
+        attribute_policy: RegionAttributePolicy,
     },
     AppendProfile {
         profile: Profile,
@@ -446,6 +453,14 @@ pub enum Operation {
         segments: u32,
         #[serde(default, skip_serializing_if = "BevelAttributePolicy::is_legacy")]
         attribute_policy: BevelAttributePolicy,
+    },
+    ProfilePocket {
+        face: FaceId,
+        params: profile_pocket::Params,
+    },
+    IntegratedPanelSeat {
+        face: FaceId,
+        params: integrated_panel::Params,
     },
     PanelSeat {
         face: FaceId,
@@ -1188,7 +1203,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     if !source.game_attributes.is_empty()
         && !matches!(
             operation,
-            Operation::CurvedLoopCutReprofile { .. }
+            Operation::InsetRegion {
+                attribute_policy: RegionAttributePolicy::GeneratedCharts,
+                ..
+            } | Operation::ExtrudeRegion {
+                attribute_policy: RegionAttributePolicy::GeneratedCharts,
+                ..
+            } | Operation::CurvedLoopCutReprofile { .. }
                 | Operation::CurvedEdgeSlide { .. }
                 | Operation::Extrude { .. }
                 | Operation::Subdivide { .. }
@@ -1206,6 +1227,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::ShellFinish { .. }
                 | Operation::FittedPanel { .. }
                 | Operation::PanelSeat { .. }
+                | Operation::ProfilePocket { .. }
+                | Operation::IntegratedPanelSeat { .. }
                 | Operation::CurveRepeat { .. }
                 | Operation::SurfaceAttach { .. }
                 | Operation::SurfaceRegion { .. }
@@ -1403,14 +1426,23 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 &mut provenance,
             )?);
         }
-        Operation::InsetRegion { faces, distance }
-        | Operation::ExtrudeRegion { faces, distance } => {
+        Operation::InsetRegion {
+            faces,
+            distance,
+            attribute_policy,
+        }
+        | Operation::ExtrudeRegion {
+            faces,
+            distance,
+            attribute_policy,
+        } => {
             roles.extend(region::apply(
                 source,
                 &mut m,
                 faces,
                 *distance,
                 matches!(operation, Operation::InsetRegion { .. }),
+                *attribute_policy,
                 &mut recipes,
                 &mut provenance,
             )?);
@@ -1673,6 +1705,12 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 *attribute_policy,
                 true,
             );
+        }
+        Operation::ProfilePocket { face, params } => {
+            return profile_pocket::build(source, *face, params);
+        }
+        Operation::IntegratedPanelSeat { face, params } => {
+            return integrated_panel::build(source, *face, params);
         }
         Operation::PanelSeat { face, params } => return panel_seat::build(source, *face, params),
         Operation::FittedPanel {
@@ -2535,8 +2573,14 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         operation,
         Operation::HollowExtrude { .. }
             | Operation::ChamferNetwork { .. }
-            | Operation::InsetRegion { .. }
-            | Operation::ExtrudeRegion { .. }
+            | Operation::InsetRegion {
+                attribute_policy: RegionAttributePolicy::Legacy,
+                ..
+            }
+            | Operation::ExtrudeRegion {
+                attribute_policy: RegionAttributePolicy::Legacy,
+                ..
+            }
             | Operation::FilletNetwork { .. }
             | Operation::FilletEdges { .. }
     ) {

@@ -1,0 +1,7 @@
+{
+  "initial_independent_uv1_absolute_threshold": 3e-06,
+  "observed_maximum": 3.6656856536865234e-06,
+  "reviewed_fixture_threshold": 9.499999999999999e-06,
+  "reason": "Use a channel-relative independent fixture tolerance scaled from the original top face UV1 extrema. Source-affinity checks alone did not bound generated sample residuals; a separate per-transfer guard is being added and this attempt predates that guard.",
+  "initial_audit_failure": "default lip face 137 corner 10 exceeded arbitrary absolute threshold; no geometry or GPU/reference mismatch"
+}

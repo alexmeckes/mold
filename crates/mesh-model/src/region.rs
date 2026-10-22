@@ -1,5 +1,22 @@
 //! Connected coplanar region editing, including multiply connected boundaries.
 use super::*;
+/// Transfer policy for bounded connected planar region edits.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum RegionAttributePolicy {
+    /// Keep the historical region channel and protected-edge restrictions.
+    #[default]
+    Legacy,
+    /// Retain cap corner samples and author separate unit charts for each wall.
+    GeneratedCharts,
+}
+impl RegionAttributePolicy {
+    pub fn is_legacy(&self) -> bool {
+        *self == Self::Legacy
+    }
+}
 struct Region {
     faces: BTreeSet<FaceId>,
     rings: Vec<Vec<VertexId>>,
@@ -8,7 +25,11 @@ struct Region {
     normal: [f64; 3],
     hole_names: Vec<String>,
 }
-fn region(m: &PolyMesh, ids: &[FaceId]) -> Result<Region, ModelError> {
+fn region(
+    m: &PolyMesh,
+    ids: &[FaceId],
+    retain_internal_charts: bool,
+) -> Result<Region, ModelError> {
     let faces = select_faces(m, ids)?;
     if faces.len() > 1024 {
         return Err(unsupported("region exceeds 1024 selected faces"));
@@ -42,6 +63,7 @@ fn region(m: &PolyMesh, ids: &[FaceId]) -> Result<Region, ModelError> {
             if uv
                 .insert(*v, f.corner_uvs[i])
                 .is_some_and(|old| old != f.corner_uvs[i])
+                && !retain_internal_charts
             {
                 return Err(unsupported("region cannot cross a corner UV discontinuity"));
             }
@@ -72,7 +94,8 @@ fn region(m: &PolyMesh, ids: &[FaceId]) -> Result<Region, ModelError> {
         return Err(unsupported("region must be connected through edges"));
     }
     for (pair, v) in &incidence {
-        if v.len() == 2
+        if !retain_internal_charts
+            && v.len() == 2
             && m.edges
                 .values()
                 .any(|e| key(e.vertices) == *pair && (e.seam || e.crease > 0.))
@@ -172,6 +195,38 @@ fn region(m: &PolyMesh, ids: &[FaceId]) -> Result<Region, ModelError> {
         hole_names,
     })
 }
+
+/// Inset merges selected faces. Its cap has one corner per boundary vertex,
+/// so every selected source corner at a shared vertex must agree exactly.
+/// Extrusion retains every selected corner and only requires channel presence.
+fn optional_samples<const N: usize>(
+    source: &PolyMesh,
+    faces: &BTreeSet<FaceId>,
+    channel: &BTreeMap<FaceId, Vec<[f32; N]>>,
+    inset: bool,
+) -> Result<Option<BTreeMap<VertexId, [f32; N]>>, ModelError> {
+    let present = faces.iter().filter(|id| channel.contains_key(id)).count();
+    if present == 0 {
+        return Ok(None);
+    }
+    if present != faces.len() {
+        return Err(unsupported(
+            "generated region charts require all-or-none UV1/colors on selected faces",
+        ));
+    }
+    let mut samples = BTreeMap::new();
+    for id in faces {
+        for (&v, &value) in source.faces[id].vertices.iter().zip(&channel[id]) {
+            if samples.insert(v, value).is_some_and(|old| old != value) && inset {
+                return Err(unsupported(
+                    "region inset cannot merge ambiguous UV1/color source corners",
+                ));
+            }
+        }
+    }
+    Ok(Some(samples))
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply(
     source: &PolyMesh,
@@ -179,6 +234,7 @@ pub(crate) fn apply(
     ids: &[FaceId],
     distance: f32,
     inset: bool,
+    attribute_policy: RegionAttributePolicy,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<BTreeMap<String, Vec<FaceId>>, ModelError> {
@@ -187,7 +243,16 @@ pub(crate) fn apply(
             "region requires nonzero finite distance; inset distance must be positive",
         ));
     }
-    let r = region(source, ids)?;
+    let generated = !attribute_policy.is_legacy();
+    let r = region(source, ids, generated && !inset)?;
+    let (uv1, colors) = if generated {
+        (
+            optional_samples(source, &r.faces, &source.game_attributes.uv1, inset)?,
+            optional_samples(source, &r.faces, &source.game_attributes.colors, inset)?,
+        )
+    } else {
+        (None, None)
+    };
     let sf = &source.faces[r.faces.first().unwrap()];
     let selected_vertices = r
         .faces
@@ -276,6 +341,10 @@ pub(crate) fn apply(
     if inset {
         for f in &r.faces {
             out.faces.remove(f);
+            if generated {
+                out.game_attributes.uv1.remove(f);
+                out.game_attributes.colors.remove(f);
+            }
         }
         let vs = r
             .rings
@@ -292,6 +361,16 @@ pub(crate) fn apply(
         for ring in r.rings.iter().skip(1) {
             f.hole_starts.push(n as u32);
             n += ring.len();
+        }
+        if let Some(samples) = &uv1 {
+            out.game_attributes
+                .uv1
+                .insert(cap, r.rings.iter().flatten().map(|v| samples[v]).collect());
+        }
+        if let Some(samples) = &colors {
+            out.game_attributes
+                .colors
+                .insert(cap, r.rings.iter().flatten().map(|v| samples[v]).collect());
         }
         provenance.insert(cap, r.faces.iter().copied().collect());
         roles.insert("cap".into(), vec![cap]);
@@ -319,6 +398,19 @@ pub(crate) fn apply(
                 sf.material,
             )?;
             out.faces.get_mut(&id).unwrap().shading = sf.shading;
+            if uv1.is_some() {
+                out.game_attributes
+                    .uv1
+                    .insert(id, out.faces[&id].corner_uvs.clone());
+            }
+            if colors.is_some() {
+                let parent = &source.faces[&owner];
+                let values = &source.game_attributes.colors[&owner];
+                let sample = |v| values[parent.vertices.iter().position(|&p| p == v).unwrap()];
+                out.game_attributes
+                    .colors
+                    .insert(id, vec![sample(a), sample(b), sample(b), sample(a)]);
+            }
             provenance.insert(id, vec![owner]);
             wall.push(id);
             sides.push(id);
@@ -333,7 +425,76 @@ pub(crate) fn apply(
         if inset { "rim" } else { "side_faces" }.into(),
         sides.clone(),
     );
+    if generated {
+        generated_edges(source, out, &r, &mapped, &sides)?;
+    }
     roles.insert("sides".into(), sides);
     prune(out);
     Ok(roles)
+}
+
+fn generated_edges(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    r: &Region,
+    mapped: &BTreeMap<VertexId, VertexId>,
+    sides: &[FaceId],
+) -> Result<(), ModelError> {
+    // Rebuilding here installs policies before the common planner's rebuild;
+    // surviving edges, including all remote IDs and attributes, are retained.
+    rebuild_edges(out)?;
+    let inherited = source
+        .edges
+        .values()
+        .filter_map(|edge| {
+            Some((
+                key([
+                    *mapped.get(&edge.vertices[0])?,
+                    *mapped.get(&edge.vertices[1])?,
+                ]),
+                (edge.seam, edge.crease),
+            ))
+        })
+        .collect::<BTreeMap<_, _>>();
+    let mut seams = BTreeSet::new();
+    // Each generated quad owns a chart even when two numeric endpoints happen
+    // to agree. Its complete perimeter is therefore an explicit seam.
+    for id in sides {
+        let face = &out.faces[id];
+        for (i, j) in face.boundary_corner_pairs()? {
+            seams.insert(key([face.vertices[i], face.vertices[j]]));
+        }
+    }
+    let mut charts = BTreeMap::new();
+    for (&id, face) in &out.faces {
+        for (i, j) in face.boundary_corner_pairs()? {
+            let pair = key([face.vertices[i], face.vertices[j]]);
+            let (i, j) = if pair[0] == face.vertices[i] {
+                (i, j)
+            } else {
+                (j, i)
+            };
+            let uv0 = [face.corner_uvs[i], face.corner_uvs[j]];
+            let uv1 = out.game_attributes.uv1.get(&id).map(|v| [v[i], v[j]]);
+            if charts
+                .insert(pair, (uv0, uv1, id))
+                .is_some_and(|(a, b, other)| {
+                    (a, b) != (uv0, uv1) && (r.faces.contains(&id) || r.faces.contains(&other))
+                })
+            {
+                seams.insert(pair);
+            }
+        }
+    }
+    for edge in out.edges.values_mut() {
+        let pair = key(edge.vertices);
+        if let Some(&(seam, crease)) = inherited.get(&pair) {
+            edge.seam = seam;
+            edge.crease = crease;
+        }
+        if seams.contains(&pair) {
+            edge.seam = true;
+        }
+    }
+    Ok(())
 }

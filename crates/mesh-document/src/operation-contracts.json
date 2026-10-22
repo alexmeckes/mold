@@ -7,8 +7,9 @@
       "3..64 corners per boundary",
       "distance > 0",
       "no topology-changing offsets",
-      "matching material/shading/shared UVs and no protected internal edges",
-      "coordinate bound 1e8 * distance, f32 error <= 2e-6 * distance"
+      "coordinate bound 1e8 * distance, f32 error <= 2e-6 * distance",
+      "matching material/shading; generated_charts policy has operation-specific chart/protected-edge rules",
+      "integrated_pockets_v1 native capability for generated_charts"
     ],
     "face_roles": [
       "cap",
@@ -44,14 +45,16 @@
       },
       "distance_relative_coordinate_bound": 100000000.0,
       "distance_relative_rounding_error": 2e-06
-    }
+    },
+    "attribute_policy": "Omitted/legacy preserves previous contract and rejects any optional game channels. generated_charts preserves source-corner cap UV0/UV1/colors, generates separate unit quad wall charts and owner endpoint colors, remaps retained seam/crease edges, preserves unrelated attributes. Selected optional channels must be uniformly present or absent. Inset merges only unambiguous shared UV0/UV1/color samples and rejects protected internal edges; extrusion retains per-face charts and internal protected edges."
   },
   "extrude_region": {
     "selection": "connected coplanar faces",
     "constraints": [
-      "same region contract as inset_region",
       "finite distance != 0 along common normal",
-      "validates entire resulting surface"
+      "validates entire resulting surface",
+      "matching material/shading; generated_charts policy has operation-specific chart/protected-edge rules",
+      "integrated_pockets_v1 native capability for generated_charts"
     ],
     "face_roles": [
       "cap",
@@ -87,7 +90,8 @@
       },
       "distance_relative_coordinate_bound": 100000000.0,
       "distance_relative_rounding_error": 2e-06
-    }
+    },
+    "attribute_policy": "Omitted/legacy preserves previous contract and rejects any optional game channels. generated_charts preserves source-corner cap UV0/UV1/colors, generates separate unit quad wall charts and owner endpoint colors, remaps retained seam/crease edges, preserves unrelated attributes. Selected optional channels must be uniformly present or absent. Inset merges only unambiguous shared UV0/UV1/color samples and rejects protected internal edges; extrusion retains per-face charts and internal protected edges."
   },
   "fillet_network": {
     "selection": "complete connected convex orthogonal trivalent edge network",
@@ -2779,5 +2783,135 @@
         "segments": 4
       }
     }
+  },
+  "profile_pocket": {
+    "selection": "exactly one ordinary planar entrance face on a closed oriented solid",
+    "constraints": [
+      "source <=4096 faces/16384 triangles",
+      "one simple sampled footprint with 3..64 corners, strictly inside entrance and exit filled areas; existing holes supported",
+      "blind depth finite >0; through exit is a distinct parallel opposite face at positive inward depth",
+      "affine UV0 and optional UV1/color fields on edited rims; generated charts and entrance endpoint colors on walls",
+      "complete candidate intersections and closed-shell nesting validation; intervening geometry/consumed voids reject",
+      "f32 error <=2e-6 * min(depth, sampled edge length), coordinate <=1e8 * same scale",
+      "floor vertex/edge roles exist only for blind termination; exit_rim vertex/edge roles only for through termination",
+      "each generated attribute sample is checked against its f64 affine field, finite residual <=2e-6 * max(1,max absolute source channel value); chained operations can accumulate error"
+    ],
+    "face_roles": [
+      "rim",
+      "walls",
+      "floor",
+      "exit_rim",
+      "faces"
+    ],
+    "vertex_roles": [
+      "rim",
+      "floor",
+      "exit_rim"
+    ],
+    "edge_roles": [
+      "rim",
+      "floor",
+      "exit_rim"
+    ],
+    "attribute_policy": "Fixed retained affine charts; original corners unchanged, independently sampled entrance/exit fields; floor source shading/material, flat generated wall charts; optional wall channels follow entrance presence; new edges seam=true and crease=1.",
+    "example": {
+      "kind": "profile_pocket",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "anchor": [
+            0,
+            0,
+            1
+          ],
+          "tangent": [
+            1,
+            0,
+            0
+          ],
+          "profile": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              0.5,
+              0.5
+            ]
+          },
+          "termination": {
+            "kind": "blind",
+            "depth": 0.1
+          },
+          "name": "pocket"
+        }
+      }
+    },
+    "example_context": "Illustrative current face ID; requires a compatible validated solid. Programs use scalar dimensions and a semantic exit Target for through termination."
+  },
+  "integrated_panel_seat": {
+    "selection": "exactly one ordinary planar entrance face with explicit parallel opposite exit face",
+    "constraints": [
+      "source <=4096 faces/16384 triangles",
+      "one simple sampled footprint with 3..64 corners; outer recess strictly inside entrance filled area, smaller offset aperture strictly inside exit filled area; existing holes supported",
+      "recess_depth finite >0; exit is a distinct parallel opposite face at positive inward depth",
+      "affine UV0 and optional UV1/color fields on edited rims; generated charts and entrance endpoint colors on walls",
+      "complete candidate intersections and closed-shell nesting validation; intervening geometry/consumed voids reject",
+      "f32 error <=2e-6 * min(depth, sampled edge length), coordinate <=1e8 * same scale",
+      "positive dimensions <=1e6; gap < lip_width; cover_thickness + gasket_thickness <= recess_depth < wall thickness",
+      "optional gasket width + gap < lip_width; part_spacing > wall thickness",
+      "topology-preserving miter offsets; support/clearance residuals and placement f32 audits; complete candidate closed-solid/intersection checks",
+      "each generated attribute sample is checked against its f64 affine field, finite residual <=2e-6 * max(1,max absolute source channel value); chained operations can accumulate error"
+    ],
+    "face_roles": [
+      "rim",
+      "recess_walls",
+      "lip",
+      "aperture_walls",
+      "exit_rim",
+      "body",
+      "cover",
+      "gasket",
+      "faces"
+    ],
+    "attribute_policy": "Pocket retained affine charts on body; cut walls/lip explicit material; closed cover source material/shading, cap fields sampled at actual inset ring coordinates; generated strip charts and spatially sampled colors; optional gasket explicit material. Generated cover/gasket edges are seams with crease=1. Unrelated components retained. Authoring parts translated along outward normal; assembly subtracts spacing and twice spacing.",
+    "example": {
+      "kind": "integrated_panel_seat",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "anchor": [
+            0,
+            0,
+            1
+          ],
+          "tangent": [
+            1,
+            0,
+            0
+          ],
+          "profile": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              1,
+              1
+            ]
+          },
+          "exit_face": 2,
+          "recess_depth": 0.2,
+          "lip_width": 0.15,
+          "gap": 0.025,
+          "cover_thickness": 0.1,
+          "part_spacing": 3,
+          "material": 1
+        }
+      }
+    },
+    "example_context": "Illustrative entrance/exit IDs only. Programs use count-checked semantic exit Target; discover schemas before composing requests."
   }
 }

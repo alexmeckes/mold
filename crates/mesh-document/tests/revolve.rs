@@ -154,6 +154,7 @@ fn downgrade(d: &Document) -> String {
             && c != "edited_opening_rims_v1"
             && c != "connected_bevel_v1"
             && c != "rounded_bevel_v1"
+            && c != "integrated_pockets_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
             && c != "finishing_attributes_v1"

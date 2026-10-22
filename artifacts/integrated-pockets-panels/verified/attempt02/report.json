@@ -1,0 +1,18 @@
+{
+  "status": "pass",
+  "vertices": 116,
+  "faces": 84,
+  "parts": 3,
+  "instances": 3,
+  "triangles": 228,
+  "gpu_reference_exact": true,
+  "all_faces_uv1_colors": true,
+  "oriented_closed_components": true,
+  "component_partition_exact": true,
+  "no_authoring_intersections": true,
+  "through_aperture_open": true,
+  "parameter_resize": true,
+  "geometric_failure_complete_document_atomic_both_backends": true,
+  "undo_redo_native_continue": true,
+  "optimization": "paused"
+}

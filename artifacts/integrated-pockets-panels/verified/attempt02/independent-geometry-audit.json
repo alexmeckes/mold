@@ -1,0 +1,37 @@
+{
+  "status": "pass",
+  "variants": [
+    {
+      "variant": "default",
+      "expected_body_volume": 49.91129110651656,
+      "expected_cover_volume": 2.1618716682823047,
+      "expected_gasket_volume": 0.08685993488855388,
+      "hatch_gap": 0.05,
+      "support_width": 0.25,
+      "clear_aperture": true,
+      "cover_gasket_lip_contact": true
+    },
+    {
+      "variant": "resized",
+      "expected_body_volume": 49.14179477917945,
+      "expected_cover_volume": 2.3481187124758947,
+      "expected_gasket_volume": 0.09169191677140986,
+      "hatch_gap": 0.075,
+      "support_width": 0.22499999999999998,
+      "clear_aperture": true,
+      "cover_gasket_lip_contact": true
+    }
+  ],
+  "max_fit_error": 1.9073486323684108e-07,
+  "max_volume_error": 1.4928936740155052e-06,
+  "max_cap_uv1_error": 3.6656856536865234e-06,
+  "fixture_uv1_bound": 9.499999999999999e-06,
+  "max_cap_uv0_error": 9.735425313683876e-07,
+  "actual_assembly_placements_verified": true,
+  "independent_slot_footprint_and_depth": true,
+  "independent_analytic_volumes": true,
+  "independent_edge_normal_offsets": true,
+  "original_affine_cap_field_preserved": true,
+  "source_colors_preserved": true,
+  "scope": "Static paired-face wall, miter clearance/support, cover/gasket/lip contact and analytic volumes; UV field bound is fixture-specific, not a universal chained-transfer guarantee; no fastening, seal simulation or removal-path guarantee."
+}

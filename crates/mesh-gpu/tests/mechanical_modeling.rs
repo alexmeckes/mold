@@ -77,6 +77,7 @@ fn gpu_region_holes_connected_fillets_and_axial_features_match_oracle() {
     let (m, roles) = run(
         &m,
         Operation::InsetRegion {
+            attribute_policy: Default::default(),
             faces: roles["top"].clone(),
             distance: 0.25,
         },
@@ -84,6 +85,7 @@ fn gpu_region_holes_connected_fillets_and_axial_features_match_oracle() {
     let (m, roles) = run(
         &m,
         Operation::ExtrudeRegion {
+            attribute_policy: Default::default(),
             faces: roles["cap"].clone(),
             distance: 0.5,
         },

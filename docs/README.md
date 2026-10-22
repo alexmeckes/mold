@@ -15,6 +15,10 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Attributed planar regions](attributed-planar-regions.md): explicit transfer for inset and extrusion on finished meshes.
+- [Profile pockets](profile-pockets.md): face-local blind recesses and paired-face through-openings.
+- [Integrated panel seats](integrated-panel-seats.md): cut-in support lips, matching covers and optional gaskets.
+
 - [Rounded connected bevels](rounded-connected-bevels.md): sampled circular convex/reentrant networks and equipment housing acceptance.
 - [Connected edge finishing](connected-edge-finishing.md): connected chamfer junctions, terminations and edited bore rims.
 - [Connected bevel](connected-bevel.md): straight chamfer networks on convex/reentrant planar neighborhoods.

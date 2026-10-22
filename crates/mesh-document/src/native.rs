@@ -261,6 +261,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "integrated_pockets_v1",
+        diagnostic: "attributed regions, profile pockets and integrated panel seats require integrated_pockets_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_integrated_pockets,
+                uses_integrated_pockets,
+                uses_integrated_pockets,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1064,3 +1076,24 @@ impl Document {
 
 #[cfg(test)]
 mod tests;
+
+fn uses_integrated_pockets<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                let kind = o.get("kind").and_then(|v| v.as_str());
+                matches!(kind, Some("profile_pocket" | "integrated_panel_seat"))
+                    || (matches!(kind, Some("inset_region" | "extrude_region"))
+                        && (o.get("attribute_policy").or_else(|| {
+                            o.get("parameters").and_then(|p| p.get("attribute_policy"))
+                        }))
+                        .and_then(|v| v.as_str())
+                            == Some("generated_charts"))
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed pocket data serializes"))
+}

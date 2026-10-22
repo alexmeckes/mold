@@ -86,6 +86,7 @@ fn holed_and_concave_regions_inset_and_raise_with_independent_volumes() {
         let p = plan(
             &m,
             &Operation::InsetRegion {
+                attribute_policy: Default::default(),
                 faces: top,
                 distance: 0.25,
             },
@@ -97,6 +98,7 @@ fn holed_and_concave_regions_inset_and_raise_with_independent_volumes() {
         let m = apply(
             &m,
             Operation::ExtrudeRegion {
+                attribute_policy: Default::default(),
                 faces: cap,
                 distance: 0.5,
             },
@@ -127,6 +129,7 @@ fn split_face_region_merges_internal_partition_and_rejects_unsafe_offsets() {
     let p = plan(
         &m,
         &Operation::InsetRegion {
+            attribute_policy: Default::default(),
             faces: faces.clone(),
             distance: 0.25,
         },
@@ -137,6 +140,7 @@ fn split_face_region_merges_internal_partition_and_rejects_unsafe_offsets() {
     let raised = apply(
         &m2,
         Operation::ExtrudeRegion {
+            attribute_policy: Default::default(),
             faces: cap,
             distance: 0.5,
         },
@@ -147,6 +151,7 @@ fn split_face_region_merges_internal_partition_and_rejects_unsafe_offsets() {
         plan(
             &m,
             &Operation::InsetRegion {
+                attribute_policy: Default::default(),
                 faces,
                 distance: 1.1
             }
@@ -315,11 +320,13 @@ fn region_rejects_disconnected_material_uv_and_protected_boundaries() {
         for inset in [true, false] {
             let op = if inset {
                 Operation::InsetRegion {
+                    attribute_policy: Default::default(),
                     faces: faces.clone(),
                     distance: 0.1,
                 }
             } else {
                 Operation::ExtrudeRegion {
+                    attribute_policy: Default::default(),
                     faces: faces.clone(),
                     distance: 0.1,
                 }
@@ -331,6 +338,7 @@ fn region_rejects_disconnected_material_uv_and_protected_boundaries() {
         plan(
             &m,
             &Operation::InsetRegion {
+                attribute_policy: Default::default(),
                 faces: vec![],
                 distance: 0.1
             }
@@ -342,6 +350,7 @@ fn region_rejects_disconnected_material_uv_and_protected_boundaries() {
         plan(
             &m,
             &Operation::ExtrudeRegion {
+                attribute_policy: Default::default(),
                 faces: all,
                 distance: 0.1
             }
@@ -405,6 +414,7 @@ fn inset_region_cap_can_extrude_inward_without_changing_rim() {
     let p = plan(
         &m,
         &Operation::InsetRegion {
+            attribute_policy: Default::default(),
             faces: top,
             distance: 0.25,
         },
@@ -414,6 +424,7 @@ fn inset_region_cap_can_extrude_inward_without_changing_rim() {
     let q = apply(
         &m,
         Operation::ExtrudeRegion {
+            attribute_policy: Default::default(),
             faces: p.output_roles["cap"].clone(),
             distance: -0.5,
         },

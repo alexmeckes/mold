@@ -1,0 +1,15 @@
+{
+  "status": "pass",
+  "local_links_checked": 161,
+  "documents": {
+    "README.md": "00f901a661483b83c86cdcc9e9715c029a2cbe29f32288a2ff44dc04e1f923b4",
+    "docs/README.md": "353ff45968ddc35b34464f2983dcc9005f3fe299aa1e63bafe97aff02959ab5b",
+    "docs/implementation-plan.md": "b161be75d0fb9c3f3af9c9b6a6cb93a5747e63e21aa9c4cb1a0f2b9c91aa5af7",
+    "docs/verification-history.md": "21300785b4bb16a62bf0c32dd9b0fbf81be7cba095a54f199de27bbbc6f970ad",
+    "docs/attributed-planar-regions.md": "5928a63b81a4eb03c14eb75d8896469ef41bf6fc7819168d56db95d4c4116c5a",
+    "docs/profile-pockets.md": "85e8fe3a5f7002b9fcda77a173e581df5b69d3f05127f5b68b3896d15e515ae5",
+    "docs/integrated-panel-seats.md": "a4992cae27c77abd1ac89f788a108654a3784d79b70bb06da792a621a138ba1c",
+    "artifacts/integrated-pockets-panels/README.md": "967b5bfc470ec7c913ef0c60dd19466af43a7b1a12b56c567e6aaa02e003b89c",
+    "artifacts/integrated-pockets-panels/verification.md": "4f9a949e2aa835ee8f14ee0ca2925c042e14c37bb6582e1e45d51e9ac9203de4"
+  }
+}

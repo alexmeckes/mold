@@ -9,6 +9,17 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [integrated pockets and panel-seat milestone](../artifacts/integrated-pockets-panels/verification.md)
+passed **632 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus strict Clippy, formatting, reference/GPU smoke and schema checks. A finished
+hollow enclosure exercises attributed planar inset/extrusion, a blind slot pocket,
+a cut-in support lip and through aperture, and a fitted cover/gasket: three parts,
+three instances and 228 triangles. Default and resized full GPU/reference meshes
+match exactly. Independent fit, contact, volume, affine-field and GLB audits pass;
+Khronos validation reports zero errors/warnings and Godot 4.7 import passes.
+Generated attribute samples have explicit f64 residual rejection; chained transfers
+can accumulate error. Optimization remains paused.
+
 The [rounded connected bevel milestone](../artifacts/rounded-connected-bevels/verification.md)
 passed **601 workspace tests, zero failures and one existing ignored manual diagnostic**,
 plus strict Clippy and formatting. Its equipment housing has an angled shoulder,

@@ -1,0 +1,7 @@
+{
+  "file": "artifacts/integrated-pockets-panels/mesh-audit.py",
+  "change": "Remove one extra trailing blank line after verification; Python AST unchanged.",
+  "before_sha256": "f9e993977aef9fce734d2676e36f402f8e5ea3a4d5beab39c11d4c0ad88e7e5b",
+  "after_sha256": "d1f7181e7757aa0f721318595a25ab1d52098c6d25b09a497687fe5ebfbdad78",
+  "python_ast_equal": true
+}

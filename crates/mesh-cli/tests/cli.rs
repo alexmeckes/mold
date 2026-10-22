@@ -53,7 +53,9 @@ fn focused_discovery_preserves_catalog_and_private_preview_state() {
     );
     let advertised = capabilities["result"]["operations"].as_array().unwrap();
     assert_eq!(advertised[0], "append_profile");
-    assert_eq!(advertised.last().unwrap(), "rounded_bevel");
+    assert!(advertised.contains(&json!("rounded_bevel")));
+    assert!(advertised.contains(&json!("profile_pocket")));
+    assert!(advertised.contains(&json!("integrated_panel_seat")));
     let variants = bundle["result"]["schemas"]["operation"]["oneOf"]
         .as_array()
         .unwrap();
@@ -68,7 +70,14 @@ fn focused_discovery_preserves_catalog_and_private_preview_state() {
     assert_eq!(preview["ok"], true);
     let before = c.send(json!({"command":"inspect"}));
     let history = c.send(json!({"command":"history"}));
-    for name in ["extrude", "primitive", "connected_bevel", "rounded_bevel"] {
+    for name in [
+        "extrude",
+        "primitive",
+        "connected_bevel",
+        "rounded_bevel",
+        "profile_pocket",
+        "integrated_panel_seat",
+    ] {
         let focused = c.send(json!({"command":"describe_operation","operation":name}));
         assert_eq!(focused["ok"], true, "{focused}");
         assert_eq!(focused["result"]["schema_version"], 1);

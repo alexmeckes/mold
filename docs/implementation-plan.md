@@ -1,12 +1,13 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [rounded connected bevels](rounded-connected-bevels.md),
-covering sampled circular edge strips on nonorthogonal convex/reentrant networks,
-sampled radial corner patches and endpoint-plane terminations. Acceptance
-uses a sci-fi equipment housing with an angled shoulder, recessed grip, removable
-service plate on standoffs and differently finished openings. The preceding [connected edge finishing](connected-edge-finishing.md)
-milestone added straight connected chamfers and edited double-ended bore rims.
-Optimization remains paused; the historical performance targets below are unchanged.
+Current modeling milestone: [profile pockets](profile-pockets.md),
+[integrated panel seats](integrated-panel-seats.md), and
+[attributed planar regions](attributed-planar-regions.md). These edit an existing
+finished body with bounded recesses, paired-face openings and a supported removable
+cover/gasket. Acceptance uses a hollow sci-fi enclosure with parameterized hatch
+size and clearance. [Rounded connected bevels](rounded-connected-bevels.md) remain
+the preceding finishing milestone. Optimization is paused; historical performance
+targets below are unchanged.
 
 Status reviewed October 22, 2026. This is a roadmap with partial implementations,
 not a claim that every milestone below has passed. The [README](../README.md) is the

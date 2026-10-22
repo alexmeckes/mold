@@ -181,9 +181,19 @@ pub enum Edit {
     },
     InsetRegion {
         distance: Scalar,
+        #[serde(
+            default,
+            skip_serializing_if = "mesh_model::RegionAttributePolicy::is_legacy"
+        )]
+        attribute_policy: mesh_model::RegionAttributePolicy,
     },
     ExtrudeRegion {
         distance: Scalar,
+        #[serde(
+            default,
+            skip_serializing_if = "mesh_model::RegionAttributePolicy::is_legacy"
+        )]
+        attribute_policy: mesh_model::RegionAttributePolicy,
     },
     FilletNetwork {
         radius: Scalar,
@@ -225,6 +235,12 @@ pub enum Edit {
         axis_direction: [Scalar; 3],
         step_degrees: Scalar,
         count: u32,
+    },
+    ProfilePocket {
+        params: Box<crate::program_pockets::ProfilePocket>,
+    },
+    IntegratedPanelSeat {
+        params: Box<crate::program_pockets::IntegratedPanelSeat>,
     },
     PanelSeat {
         params: Box<crate::program_detail::PanelSeat>,
@@ -829,6 +845,13 @@ pub(crate) fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f3
     Ok(result)
 }
 impl Edit {
+    fn exit_target(&self) -> Option<&Target> {
+        match self {
+            Self::ProfilePocket { params } => params.exit(),
+            Self::IntegratedPanelSeat { params } => Some(&params.exit),
+            _ => None,
+        }
+    }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
             Self::Game { edit } => SelectionOperation::Game {
@@ -882,11 +905,19 @@ impl Edit {
                 initial_up: values(initial_up, p)?,
                 twist_degrees: twist_degrees.evaluate(p)?,
             },
-            Self::InsetRegion { distance } => SelectionOperation::InsetRegion {
+            Self::InsetRegion {
+                distance,
+                attribute_policy,
+            } => SelectionOperation::InsetRegion {
                 distance: distance.evaluate(p)?,
+                attribute_policy: *attribute_policy,
             },
-            Self::ExtrudeRegion { distance } => SelectionOperation::ExtrudeRegion {
+            Self::ExtrudeRegion {
+                distance,
+                attribute_policy,
+            } => SelectionOperation::ExtrudeRegion {
                 distance: distance.evaluate(p)?,
+                attribute_policy: *attribute_policy,
             },
             Self::FilletNetwork { radius, segments } => SelectionOperation::FilletNetwork {
                 radius: radius.evaluate(p)?,
@@ -996,6 +1027,12 @@ impl Edit {
             Self::LocalBevel { width, segments } => SelectionOperation::LocalBevel {
                 width: width.evaluate(p)?,
                 segments: *segments,
+            },
+            Self::ProfilePocket { params } => SelectionOperation::ProfilePocket {
+                params: params.compile(p)?,
+            },
+            Self::IntegratedPanelSeat { params } => SelectionOperation::IntegratedPanelSeat {
+                params: params.compile(p)?,
             },
             Self::PanelSeat { params } => SelectionOperation::PanelSeat {
                 params: params.compile(p)?,
@@ -1255,6 +1292,18 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         target.validate(&names.difference(&body_names).cloned().collect())?;
+                        if let Some(exit) = operation.exit_target() {
+                            if exit.entity_kind != EntityKind::Face
+                                || exit.min_count != 1
+                                || exit.max_count != 1
+                            {
+                                return Err(failure(
+                                    None,
+                                    "pocket exit requires exactly one face target",
+                                ));
+                            }
+                            exit.validate(&names.difference(&body_names).cloned().collect())?;
+                        }
                         operation.compile(self)?;
                     }
                     _ => {
@@ -1713,7 +1762,29 @@ impl Step {
                 // Private selection namespace never collides with a step's output prefix.
                 let name = format!("target:{}", self.name);
                 c.selections.insert(name.clone(), selection);
-                resolve_operation(c, &name, &operation.compile(p)?)?
+                let mut compiled = operation.compile(p)?;
+                if let Some(exit) = operation.exit_target() {
+                    let selected = exit.resolve(c, &self.name)?;
+                    let refs = selected.entities.iter().collect::<Vec<_>>();
+                    let [EntityRef::Face(face)] = refs.as_slice() else {
+                        return Err(failure(
+                            Some(&self.name),
+                            "pocket exit requires exactly one face",
+                        ));
+                    };
+                    match &mut compiled {
+                        SelectionOperation::ProfilePocket { params } => {
+                            params.termination = mesh_model::profile_pocket::Termination::Through {
+                                exit_face: *face,
+                            };
+                        }
+                        SelectionOperation::IntegratedPanelSeat { params } => {
+                            params.exit_face = *face
+                        }
+                        _ => unreachable!("exit target only exists on planar cut operations"),
+                    }
+                }
+                resolve_operation(c, &name, &compiled)?
             }
             _ => self.constructor(p)?.operation()?,
         };

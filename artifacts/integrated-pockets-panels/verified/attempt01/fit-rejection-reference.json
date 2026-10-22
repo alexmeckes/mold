@@ -1,0 +1,86 @@
+{
+  "diagnostic": {
+    "candidate_count": 0,
+    "candidates": [],
+    "cause": {
+      "code": "invalid_geometry",
+      "condition": "integrated_panel_seat requires finite positive dimensions <=1e6, gap < lip_width, cover + gasket <= recess_depth < wall thickness, gasket width + gap < lip_width, and part_spacing > wall thickness",
+      "operation": {
+        "kind": "integrated_panel_seat",
+        "parameters": {
+          "face": 800,
+          "params": {
+            "anchor": [
+              0.0,
+              0.0,
+              1.5
+            ],
+            "cover_thickness": 0.15000000596046448,
+            "exit_face": 821,
+            "gap": 0.3100000023841858,
+            "gasket": {
+              "material": 2,
+              "thickness": 0.05000000074505806,
+              "width": 0.11999999731779099
+            },
+            "lip_width": 0.30000001192092896,
+            "material": 1,
+            "part_spacing": 2.0,
+            "profile": {
+              "kind": "polygon",
+              "points": [
+                [
+                  -2.5,
+                  -1.5
+                ],
+                [
+                  -2.125,
+                  -1.7000000476837158
+                ],
+                [
+                  2.125,
+                  -1.7000000476837158
+                ],
+                [
+                  2.5,
+                  -1.5
+                ],
+                [
+                  2.5,
+                  1.5
+                ],
+                [
+                  2.125,
+                  1.7000000476837158
+                ],
+                [
+                  -2.125,
+                  1.7000000476837158
+                ],
+                [
+                  -2.5,
+                  1.5
+                ]
+              ]
+            },
+            "recess_depth": 0.25,
+            "tangent": [
+              1.0,
+              0.0,
+              0.0
+            ]
+          }
+        }
+      },
+      "operation_index": 0
+    },
+    "code": "program_failed",
+    "condition": "step_execution_failed",
+    "entity_scope": "unpublished_candidate",
+    "remedy": "revise parameters or the named step; the published document is unchanged",
+    "step": "hatch"
+  },
+  "error": "construction program Some(\"hatch\"): step_execution_failed",
+  "ok": false,
+  "revision": 2
+}

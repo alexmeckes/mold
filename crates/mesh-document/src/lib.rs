@@ -15,6 +15,7 @@ mod native;
 pub mod program;
 pub mod program_detail;
 pub mod program_game;
+pub mod program_pockets;
 pub mod schema;
 use native::capabilities;
 const SCHEMA: u32 = 1;
@@ -176,9 +177,19 @@ pub enum SelectionOperation {
     },
     InsetRegion {
         distance: f32,
+        #[serde(
+            default,
+            skip_serializing_if = "mesh_model::RegionAttributePolicy::is_legacy"
+        )]
+        attribute_policy: mesh_model::RegionAttributePolicy,
     },
     ExtrudeRegion {
         distance: f32,
+        #[serde(
+            default,
+            skip_serializing_if = "mesh_model::RegionAttributePolicy::is_legacy"
+        )]
+        attribute_policy: mesh_model::RegionAttributePolicy,
     },
     FilletNetwork {
         radius: f32,
@@ -220,6 +231,12 @@ pub enum SelectionOperation {
         axis_direction: [f32; 3],
         step_degrees: f32,
         count: u32,
+    },
+    ProfilePocket {
+        params: mesh_model::profile_pocket::Params,
+    },
+    IntegratedPanelSeat {
+        params: mesh_model::integrated_panel::Params,
     },
     PanelSeat {
         params: mesh_model::panel_seat::Params,
@@ -1498,6 +1515,30 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             width: *width,
             segments: *segments,
         },
+        SelectionOperation::ProfilePocket { params } => {
+            let fs = faces()?;
+            if fs.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "ProfilePocket requires exactly one face".into(),
+                ));
+            }
+            Operation::ProfilePocket {
+                face: fs[0],
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::IntegratedPanelSeat { params } => {
+            let fs = faces()?;
+            if fs.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "IntegratedPanelSeat requires exactly one face".into(),
+                ));
+            }
+            Operation::IntegratedPanelSeat {
+                face: fs[0],
+                params: params.clone(),
+            }
+        }
         SelectionOperation::PanelSeat { params } => {
             let fs = faces()?;
             if fs.len() != 1 {
@@ -1875,13 +1916,21 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 twist_degrees: *twist_degrees,
             }
         }
-        SelectionOperation::InsetRegion { distance } => Operation::InsetRegion {
+        SelectionOperation::InsetRegion {
+            distance,
+            attribute_policy,
+        } => Operation::InsetRegion {
             faces: faces()?,
             distance: *distance,
+            attribute_policy: *attribute_policy,
         },
-        SelectionOperation::ExtrudeRegion { distance } => Operation::ExtrudeRegion {
+        SelectionOperation::ExtrudeRegion {
+            distance,
+            attribute_policy,
+        } => Operation::ExtrudeRegion {
             faces: faces()?,
             distance: *distance,
+            attribute_policy: *attribute_policy,
         },
         SelectionOperation::Game { edit } => {
             Operation::Game(mesh_model::game::GameOperation::Edit {
