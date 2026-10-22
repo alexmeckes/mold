@@ -256,7 +256,7 @@ fn point_in(p: &[[f32; 2]], r: &Range<usize>, point: [f32; 2]) -> bool {
     }
     winding != 0
 }
-fn check(p: &[[f32; 2]], ranges: &[Range<usize>]) -> Result<(), ModelError> {
+pub(crate) fn check(p: &[[f32; 2]], ranges: &[Range<usize>]) -> Result<(), ModelError> {
     if ranges.is_empty() {
         return Err(invalid("profile needs an outer boundary"));
     }

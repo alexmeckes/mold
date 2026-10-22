@@ -41,6 +41,7 @@ pub mod multi_sweep;
 pub mod opening_rim;
 mod prismatic_bevel;
 mod profile_tools;
+pub use profile_tools::offset_profile_loops;
 mod region;
 pub mod repetition;
 pub mod shell_finish;
