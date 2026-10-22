@@ -219,6 +219,10 @@ pub enum Edit {
         step_degrees: Scalar,
         count: u32,
     },
+    FittedPanel {
+        target_selection: String,
+        params: Box<crate::program_detail::FittedPanel>,
+    },
     ShellFinish {
         params: crate::program_detail::ShellFinish,
     },
@@ -925,6 +929,13 @@ impl Edit {
             Self::LocalBevel { width, segments } => SelectionOperation::LocalBevel {
                 width: width.evaluate(p)?,
                 segments: *segments,
+            },
+            Self::FittedPanel {
+                target_selection,
+                params,
+            } => SelectionOperation::FittedPanel {
+                target_selection: target_selection.clone(),
+                params: params.compile(p)?,
             },
             Self::SurfaceRegion { inset, depth } => SelectionOperation::SurfaceRegion {
                 inset: inset.evaluate(p)?,

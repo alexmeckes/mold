@@ -21,6 +21,7 @@ pub fn bundle() -> Value {
             "rig": schemars::schema_for!(mesh_model::articulated::Rig),
             "posed_assembly": schemars::schema_for!(mesh_model::articulated::Posed),
             "surface_path_report": schemars::schema_for!(mesh_model::surface_path::PathReport),
+            "fitted_panel_report": schemars::schema_for!(mesh_model::fitted_panel::Report),
             "projection_report": schemars::schema_for!(mesh_model::conform::ProjectionReport),
             "uv_diagnostics": schemars::schema_for!(mesh_model::game::uv_diagnostics::Report),
             "glb_options": schemars::schema_for!(mesh_model::game::export::Options)
@@ -31,6 +32,7 @@ pub fn bundle() -> Value {
             "generate_lods": "CPU midpoint collapse; <=2048 vertices/4096 source polygons, <=4096 candidate attempts, 1..8 decreasing targets. Pins boundaries, seams, creases, material/shading and UV/color discontinuities. Interpolates continuous corner attributes. Reports actual counts and target_reached. max_error bounds original cluster vertices relative to their representative, not Hausdorff surface distance.",
             "extract_region": "Read-only named face extraction preserving IDs and all attributes; explicit cap=open only, no inferred closing surfaces.",
             "project_surface_path": "Read-only directional projection of planar open/closed polylines into actual per-triangle intervals; selected single-valued disk <=128 triangles. Rejects uncovered, layered, grazing and out-of-range intervals; <=4096 trace pieces. Coordinates are f64 diagnostics, not new topology.",
+            "inspect_fitted_panel": "Read-only full candidate fitting and validation from complete open source faces and disjoint selected target faces; source-to-hit contacts, achieved near/far normal offsets, thickness, panel bounds, conservative represented-triangle separation bounds. Same validation as atomic fitted_panel. Inspection errors leave revision and allocator unchanged.",
             "inspect_projection": "Read-only selected target projection samples, barycentrics, split-normal interpolation and incident-feature normal disagreement. Canonical reports ambiguity; reject policy aborts. Near-feature threshold is barycentric, not a global distance guarantee.",
             "uv_diagnostics": "Selected triangle/chart UV areas, singular-value stretch, texel density and numerically polygon-clipped positive-area UV overlaps; <=2048 triangles. Summed chart coverage counts multiplicity, not union coverage.",
             "pose_assembly": "Separate rig manifest, one link per instance, acyclic rigid hierarchy, hinge radians and slider distances, proper unit axes and bounded joint values. Attached explicit collision follows posed instance frames. No skinning, physics, contact or swept collision certification.",

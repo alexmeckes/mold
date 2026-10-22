@@ -203,3 +203,30 @@ impl SurfaceAttach {
         })
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FittedPanel {
+    pub projection: crate::program::ConformProjection,
+    pub max_distance: Scalar,
+    pub clearance: Scalar,
+    pub minimum_separation: Scalar,
+    pub thickness: Scalar,
+    pub normal_policy: mesh_model::conform::NormalPolicy,
+    pub ambiguity: mesh_model::conform::AmbiguityPolicy,
+    pub material: u32,
+}
+impl FittedPanel {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::fitted_panel::Params> {
+        Ok(mesh_model::fitted_panel::Params {
+            projection: self.projection.compile(p)?,
+            max_distance: self.max_distance.evaluate(p)?,
+            clearance: self.clearance.evaluate(p)?,
+            minimum_separation: self.minimum_separation.evaluate(p)?,
+            thickness: self.thickness.evaluate(p)?,
+            normal_policy: self.normal_policy,
+            ambiguity: self.ambiguity,
+            material: self.material,
+        })
+    }
+}

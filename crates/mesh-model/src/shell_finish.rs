@@ -65,6 +65,24 @@ pub fn finish(
     faces: &[FaceId],
     params: &ShellParams,
 ) -> Result<ShellResult, ModelError> {
+    finish_internal(source, faces, params, None)
+}
+/// Same straight-rim topology with explicitly supplied per-vertex inward frames.
+/// Used by fitted panels so both skins follow target contact normals.
+pub(crate) fn finish_with_normals(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    params: &ShellParams,
+    normals: &BTreeMap<VertexId, [f64; 3]>,
+) -> Result<ShellResult, ModelError> {
+    finish_internal(source, faces, params, Some(normals))
+}
+fn finish_internal(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    params: &ShellParams,
+    supplied_normals: Option<&BTreeMap<VertexId, [f64; 3]>>,
+) -> Result<ShellResult, ModelError> {
     validate(source)?;
     let selected = faces.iter().copied().collect::<BTreeSet<_>>();
     if selected.is_empty()
@@ -137,8 +155,13 @@ pub fn finish(
                 .push((id, i, j));
         }
     }
-    for n in normals.values_mut() {
-        *n = unit(*n)?;
+    for (&v, n) in normals.iter_mut() {
+        *n = unit(match supplied_normals {
+            Some(map) => *map
+                .get(&v)
+                .ok_or_else(|| invalid("missing supplied shell normal"))?,
+            None => *n,
+        })?;
     }
     let mut adjacency = faces
         .iter()

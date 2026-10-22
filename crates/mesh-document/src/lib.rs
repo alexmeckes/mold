@@ -217,6 +217,10 @@ pub enum SelectionOperation {
         step_degrees: f32,
         count: u32,
     },
+    FittedPanel {
+        target_selection: String,
+        params: mesh_model::fitted_panel::Params,
+    },
     ShellFinish {
         params: mesh_model::shell_finish::ShellParams,
     },
@@ -590,7 +594,7 @@ fn pre_finishing_attributes_capabilities() -> Vec<String> {
     c.push("opening_rims_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_fitted_panel_capabilities() -> Vec<String> {
     let mut c = pre_finishing_attributes_capabilities();
     c.push("finishing_attributes_v1".into());
     c
@@ -620,6 +624,24 @@ fn uses_finishing_attributes<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed capability data serializes"))
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_fitted_panel_capabilities();
+    c.push("fitted_panels_v1".into());
+    c
+}
+fn uses_fitted_panels<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("fitted_panel")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed fitted panel data serializes"))
 }
 fn uses_curved_quad_editing<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -2158,6 +2180,17 @@ impl Document {
                     "generated bevel charts require finishing_attributes_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_fitted_panel_capabilities();
+        }
+        if state.capabilities == pre_fitted_panel_capabilities() {
+            if uses_fitted_panels(&state.content)
+                || state.history.iter().any(uses_fitted_panels)
+                || state.requests.values().any(uses_fitted_panels)
+            {
+                return Err(DocumentError::Invalid(
+                    "fitted panel data requires fitted_panels_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2469,6 +2502,26 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             width: *width,
             segments: *segments,
         },
+        SelectionOperation::FittedPanel {
+            target_selection,
+            params,
+        } => {
+            let target_faces = resolve(c, target_selection)?
+                .entities
+                .iter()
+                .map(|r| match r {
+                    EntityRef::Face(f) => Ok(*f),
+                    _ => Err(DocumentError::Invalid(
+                        "fitted_panel target requires face selection".into(),
+                    )),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            Operation::FittedPanel {
+                faces: faces()?,
+                target_faces,
+                params: params.clone(),
+            }
+        }
         SelectionOperation::SurfaceRegion { inset, depth } => Operation::SurfaceRegion {
             faces: faces()?,
             spec: mesh_model::surface_region::Spec {
@@ -4054,5 +4107,55 @@ mod persistence_tests {
             .unwrap();
         assert_eq!(a.revision(), b.revision());
         assert!(matches!(b.commit(p), Err(DocumentError::Stale)));
+    }
+    #[test]
+    fn fitted_capability_covers_current_history_and_abandoned_receipts() {
+        let mut old = checkpoint();
+        old.capabilities = pre_fitted_panel_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .capabilities()
+                .contains(&"fitted_panels_v1".into())
+        );
+        let program = serde_json::from_str(include_str!(
+            "../../../artifacts/fitted-panels/panel-program.json"
+        ))
+        .unwrap();
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            "fitted",
+            vec![Command::DefineProgram { program }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "new_branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [1.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_fitted_panel_capabilities();
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap();
+            assert!(error.to_string().contains("fitted_panels_v1"), "{error}");
+        }
+        assert!(uses_fitted_panels(
+            &serde_json::json!({"nested":[{"kind":"fitted_panel"}]})
+        ));
+        assert!(!uses_fitted_panels(
+            &serde_json::json!({"kind":"shell_finish"})
+        ));
     }
 }
