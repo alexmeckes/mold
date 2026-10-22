@@ -1,0 +1,27 @@
+{
+  "vertices": 742,
+  "faces": 1041,
+  "parts": 3,
+  "instances": 6,
+  "triangles": 1520,
+  "maxima": {
+    "position": 0.0,
+    "uv0": 0.0,
+    "uv1": 0.0
+  },
+  "tolerance": 2e-06,
+  "remaining_fields_exact": true,
+  "closed_parts": true,
+  "no_authoring_intersections": true,
+  "access_and_vents_open": true,
+  "all_faces_uv1_colors": true,
+  "undo_redo_native_continue": true,
+  "native_continue_canonical_equal": true,
+  "native_continue_canonical_topology_channels_edges": true,
+  "geometric_failure_atomic_both_backends": true,
+  "complete_document_failure_atomic_both_backends": true,
+  "complete_housing_component": true,
+  "authoring_components": 3,
+  "optimization": "paused",
+  "status": "pass"
+}

@@ -1,0 +1,46 @@
+{
+  "status": "pass",
+  "glb_sha256": "ffc9cc9b8b84a97cdce68ccd1506ebf342db11090a9ae0aaa61fab1414bcae7d",
+  "meshes": [
+    {
+      "mesh": "cover_mesh",
+      "triangles": 444,
+      "source_faces": 186,
+      "max_oriented_area_vector_error": 0.0,
+      "smooth_corners": 0,
+      "flat_corners": 1332,
+      "max_split_normal_error": 3.816424495296615e-08
+    },
+    {
+      "mesh": "housing_mesh",
+      "triangles": 1028,
+      "source_faces": 849,
+      "max_oriented_area_vector_error": 0.0,
+      "smooth_corners": 648,
+      "flat_corners": 2436,
+      "max_split_normal_error": 4.2429906420948687e-08
+    },
+    {
+      "mesh": "support_mesh",
+      "triangles": 12,
+      "source_faces": 6,
+      "max_oriented_area_vector_error": 0.0,
+      "smooth_corners": 0,
+      "flat_corners": 36,
+      "max_split_normal_error": 0.0
+    }
+  ],
+  "corner_records": 4452,
+  "all_exported_position_uv0_uv1_color_tuples_match_source_after_f32": true,
+  "all_source_corner_records_present": true,
+  "all_triangles_belong_to_one_source_face": true,
+  "all_triangles_follow_source_face_winding": true,
+  "per_face_oriented_areas_match_source_boundaries_including_holes": true,
+  "max_oriented_area_vector_error": 0.0,
+  "pbr_materials_match_options": true,
+  "normal_tangent_frames_valid": true,
+  "source_shading_split_normals_independently_verified": true,
+  "max_split_normal_error": 4.2429906420948687e-08,
+  "no_collapsed_uv_triangles": true,
+  "scope": "source-corner association, source-face triangle ownership/winding, oriented boundary area including holes and triangle counts; no atlas nonoverlap or uniform-density claim"
+}

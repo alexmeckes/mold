@@ -1,0 +1,14 @@
+{
+  "target/release/mesh-cli": "163f3b52fc57bfc789375bfaefdd16e829088a6db811c36d217f365322d7f79a",
+  "artifacts/rounded-connected-bevels/housing-program.json": "25f0dcacb4eaaf18a177ba4a1b1798bc6bf86ca30078dfa9d8e67a4827d10cd0",
+  "artifacts/rounded-connected-bevels/assembly.json": "9552da7711351fc45f2ff56be47fc3626323a9435fa2b90aa518856b01092dd7",
+  "artifacts/rounded-connected-bevels/resized-assembly.json": "3a3d9ed366caf04764f58df0aea1fd6849687c4773eb48cfbca2a9c26e09e968",
+  "artifacts/rounded-connected-bevels/rounded-probe-program.json": "52d40dd2ac3540e2f9be705653dcd25f43573d3bb690b60fe550ee634cdbb760",
+  "artifacts/rounded-connected-bevels/export-options.json": "525b20618e4781569e6778ba09c45df3c63df861845a3e4930249a37d8a20728",
+  "artifacts/rounded-connected-bevels/geometry-contract.json": "8cfe6bb3cc560b1efe9531491dad4c5c0bc1813d4a7a04f29400ca072cd52604",
+  "artifacts/rounded-connected-bevels/build-fixtures.py": "bdecaef64eb80f1b5242dc832703b135c577273e31d1d2bf59e9aff9782d764c",
+  "artifacts/rounded-connected-bevels/audit-geometry.py": "29b4495128a8eabb0975b252c10dd1ae318299b7897e1c66c52fa2edcc7de676",
+  "artifacts/rounded-connected-bevels/audit-export.py": "3d36d821b54a84c4fd76b3c5910d3540f0713af13da92490e71b4d33c618bc3f",
+  "scripts/check.py": "084ea421835d11a8850699570c5be67eb99cb4cc00bbe7a919918455d4cc162c",
+  "artifacts/rounded-connected-bevels/verify.py": "ebb5824fe26f6e66a82200308cf3a6fe87e4e2c8a92890d58bc34f6fd7561721"
+}

@@ -2749,5 +2749,35 @@
         "width": 0.05
       }
     }
+  },
+  "rounded_bevel": {
+    "selection": "1..64 unique connected interior edges; closed trivalent selected endpoint neighborhoods",
+    "constraints": [
+      "Positive finite uniform perpendicular tangent setback in each incident face; 2..16 circular-profile segments; radius depends on the incident dihedral",
+      "Simple planar touched faces, including convex and reentrant dihedrals; arbitrary remote nonconvex components; no incident creases; source at most 8192 vertices/faces",
+      "Bounded nonorthogonal endpoint neighborhoods. Central strips sample tangent circles. Junctions use sampled radial patches about an offset-plane support center; compatible convex equal-radius three-edge corners are spherical. General varying-radius junction interiors use a smooth conservative radius cap inside globally supporting source planes; they do not guarantee rolling-ball geometry or tangent continuity",
+      "Degree1 terminations intersect the strip cylinder with the retained cap plane. Degree2/3 patches require a stable radial visibility kernel and one open hemisphere; folded, intersecting or ill-conditioned candidates reject atomically. At most 65536 generated junction faces and 32768 added vertices",
+      "Retained UV0/UV1/colors use independent signed affine source-corner stencils, including extrapolation at reflex corners; invalid channel ranges reject atomically",
+      "Generated triangle/quad faces have fresh planar charts; UV1 equals generated UV0 when all incident parents carry UV1; colors use constant arithmetic corner mean of lowest-ID parent face. Optional channels are all-or-none across incident parents; lowest-ID parent supplies material/shading",
+      "Generated edges are explicit seams; remote IDs and attributes retained; retained-edge snapping and per-coordinate f32 literal error each at most width*1e-5, with stored radius/tangent-line error at most width*2e-5 against the ideal source cylinder; reject when a retained edge split has no exactly collinear f32 point within its error bound; full topology and exact represented-triangle intersection validation before publication"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "bevel_faces",
+      "junction_faces",
+      "termination_faces"
+    ],
+    "example": {
+      "kind": "rounded_bevel",
+      "parameters": {
+        "edges": [
+          1,
+          2
+        ],
+        "width": 0.05,
+        "segments": 4
+      }
+    }
   }
 }

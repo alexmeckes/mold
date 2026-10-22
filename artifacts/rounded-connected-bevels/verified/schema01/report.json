@@ -1,0 +1,28 @@
+{
+  "status": "pass",
+  "binary_sha256": "3151da2b1a2bfcf9ea89befb946eac2f77c53c88b5952f97264720f3fa41c64b",
+  "driver_sha256": "35c0f5609cfe2ac20d9fc37d32e4111d63015c2fa2ed80f84d84eba1cb6600b7",
+  "schema_count": 19,
+  "operation_contract_count": 65,
+  "focused_schema_count": 120,
+  "request_count": 0,
+  "documented_examples": 2,
+  "local_link_count": 128,
+  "inputs": {
+    "artifacts/rounded-connected-bevels/housing-program.json": "da972f5af192b810cbfb845f31bd1d811904d70b756f4f23fe4d0b21603ece2e",
+    "artifacts/rounded-connected-bevels/rounded-probe-program.json": "6ff6646e0fea8306d91f156e516adecab88cf769d736265c8e4e5fa1c01cd15d",
+    "artifacts/rounded-connected-bevels/assembly.json": "a7ad884d9c2dbe199543df110e1131986005b058b9a3e650517d2a1dcca83a4c",
+    "artifacts/rounded-connected-bevels/resized-assembly.json": "aa43ababfcb6cdea7934af9bccc48809be4e222c35d2d675db19a4fb5eb5b182",
+    "artifacts/rounded-connected-bevels/export-options.json": "dd60c37ee8be73bb5f6f2d79e3f25b589d5afa2a1ce3588784235c8f3cfb4a36"
+  },
+  "documents": {
+    "README.md": "8fc40cce05890b55fa06c2a133dbe96dd1c483a76bafba4f95055ffbfb3cb0f6",
+    "AGENTS.md": "eb7b5c63ff976bb5d32a1ccf4d9b6d4120dec74164a02ea908e9b53766ff2347",
+    "docs/README.md": "15ec72ada52245941978a3509c0a53b48fa7adc3de700dca733e0604f252f796",
+    "docs/implementation-plan.md": "69d3644be4823e2e20ab93ba3f83bf5fc78afe5fcdf91ab9bd92be5bfad24317",
+    "docs/rounded-connected-bevels.md": "98afd037164218e434d97a8ddf91640f546c2591509687d57bb65083d10c7202",
+    "docs/verification-history.md": "62db69bfdcc93794c96dbc5f1e12fe297ec11f1882d9cdd70ac130220564030e",
+    "artifacts/rounded-connected-bevels/README.md": "527791910b64fb9f5edf0107e2e67f9481a27f47e8b25180a424057349258002",
+    "artifacts/rounded-connected-bevels/verification.md": "f14ec08158f957aff5d74534cecd8810e593b7ab8554cc33de08a4290c6e01f7"
+  }
+}

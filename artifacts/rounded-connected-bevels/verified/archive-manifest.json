@@ -1,0 +1,62 @@
+{
+  "status": "pass",
+  "lossless_roundtrip": true,
+  "files": [
+    {
+      "raw": "verified/attempt09/document.json",
+      "archive": "verified/attempt09/document.json.gz",
+      "bytes": 12483489,
+      "archived_bytes": 610378,
+      "sha256": "f226dfccab8a80b30f7c026e128a690cfd49ef5c4a4cf86d2ea5c8a5c496c8d2",
+      "archive_sha256": "c218def0741efbc05eee305c4cc94743ac404d6b9e1b1ae643d4f3ec1df19fde"
+    },
+    {
+      "raw": "verified/attempt09/resized-document.json",
+      "archive": "verified/attempt09/resized-document.json.gz",
+      "bytes": 26183024,
+      "archived_bytes": 1232860,
+      "sha256": "1a49c89713682228965d634af78c05fc7eae56dc8768a4dbaa6a80373e4c002a",
+      "archive_sha256": "430120893c98e17c43661198a6fd655d49e40a45fb520654f5df049eac532114"
+    },
+    {
+      "raw": "verified/attempt09/sessions/continued/protocol.json",
+      "archive": "verified/attempt09/sessions/continued/protocol.json.gz",
+      "bytes": 13988723,
+      "archived_bytes": 648881,
+      "sha256": "a2fc2d8f377e511a3c868cbb669f91c7d1951fc5693c8f3a8aad5fabf79aecb6",
+      "archive_sha256": "ab6bac0832f745eca6e87bd5882ef441d4c68737996ec5c711727fdb7459cb54"
+    },
+    {
+      "raw": "verified/attempt09/sessions/gpu/protocol.json",
+      "archive": "verified/attempt09/sessions/gpu/protocol.json.gz",
+      "bytes": 64332845,
+      "archived_bytes": 3083501,
+      "sha256": "4f24d9d31f7a501b49f10f752041fb1d52e9e33d8366d3c7732df712dc6a1983",
+      "archive_sha256": "170f46503558410b3a43b222e8df769c25576c2499a8044505e1a0e676d0043a"
+    },
+    {
+      "raw": "verified/attempt09/sessions/reference/protocol.json",
+      "archive": "verified/attempt09/sessions/reference/protocol.json.gz",
+      "bytes": 53014787,
+      "archived_bytes": 2515189,
+      "sha256": "a7b6880c1fbd5d5b7df84d902863808b859e4800d1bc0f438565fe325940b2f4",
+      "archive_sha256": "307372d49cc315d4dcf591ef5838fea1177c14ec40590585611d5444724c0019"
+    },
+    {
+      "raw": "verified/attempt09/sessions/rounded-gpu/protocol.json",
+      "archive": "verified/attempt09/sessions/rounded-gpu/protocol.json.gz",
+      "bytes": 14304792,
+      "archived_bytes": 665237,
+      "sha256": "ad630f7bcb7f3563d4c108beb88be53993a49f8fa9888ea3c31341b5e77f7473",
+      "archive_sha256": "25933d97e41a8d3b857fb28ed1a062f124d583db3511c13cd53b24f023a7e555"
+    },
+    {
+      "raw": "verified/attempt09/sessions/rounded-reference/protocol.json",
+      "archive": "verified/attempt09/sessions/rounded-reference/protocol.json.gz",
+      "bytes": 14302312,
+      "archived_bytes": 663102,
+      "sha256": "ef98ea803e49f09d5437a97ca3e9e8f3b1077f7002d5953c64b91b4b72e0ec99",
+      "archive_sha256": "a30d0fc1a3d90e90d67ee191b9dc43b642c914eb6a48242d4bfd439b677d000d"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "status": "pass",
+  "source_manifest": "source-check03.json",
+  "source_files_checked": 266,
+  "source_unchanged": true,
+  "binary_sha256": "681f15a69327c0186b9e1b57a5ea1161ad1838dc587c8970d62880efd1e220dc",
+  "workspace_passed": 601,
+  "workspace_failed": 0,
+  "workspace_ignored": 1,
+  "workspace_log_sha256": "3fb1dce95d30568c8f8d7ddb17f1fcbf5b5570ec567fa378fba6095889aeec79",
+  "targeted_geometry_tests": 14,
+  "review_scope": [
+    "independent signed cylinder geometry and source tangent setback",
+    "oblique partial-chain cap planarity",
+    "compatible sphere radius, winding and segment refinement",
+    "global supporting plane envelope for reported mixed-junction housing"
+  ],
+  "optimization": "paused"
+}

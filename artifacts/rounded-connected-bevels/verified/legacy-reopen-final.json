@@ -1,0 +1,26 @@
+{
+  "status": "pass",
+  "fixture": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/connected-edge-finishing/verified/attempt03/document.json",
+  "fixture_sha256": "fca4cb08d738e14aaf909b1a5af1ea2b2ea75a2e199c019c17450ec5af101ba5",
+  "binary_sha256": "681f15a69327c0186b9e1b57a5ea1161ad1838dc587c8970d62880efd1e220dc",
+  "requests": [
+    {
+      "command": "load",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/connected-edge-finishing/verified/attempt03/document.json",
+      "expected_revision": 0
+    },
+    {
+      "command": "get_mesh"
+    },
+    {
+      "command": "history"
+    },
+    {
+      "command": "capabilities"
+    }
+  ],
+  "mesh_exact": true,
+  "native_upgrade_advertised": true,
+  "history_entries": 1,
+  "history_cursor": 1
+}

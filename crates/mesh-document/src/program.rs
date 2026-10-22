@@ -279,6 +279,10 @@ pub enum Edit {
     ConnectedBevel {
         width: Scalar,
     },
+    RoundedBevel {
+        width: Scalar,
+        segments: u32,
+    },
     LocalBevel {
         width: Scalar,
         segments: u32,
@@ -984,6 +988,10 @@ impl Edit {
 
             Self::ConnectedBevel { width } => SelectionOperation::ConnectedBevel {
                 width: width.evaluate(p)?,
+            },
+            Self::RoundedBevel { width, segments } => SelectionOperation::RoundedBevel {
+                width: width.evaluate(p)?,
+                segments: *segments,
             },
             Self::LocalBevel { width, segments } => SelectionOperation::LocalBevel {
                 width: width.evaluate(p)?,

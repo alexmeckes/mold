@@ -1,0 +1,15 @@
+{
+  "assertion": "closed(part['mesh'])",
+  "cause": "contained housing_part face target omitted 10 generalized radial junction faces below z=-.001",
+  "actual_z_bounds": [
+    -0.019591649994254112,
+    0.8195916414260864
+  ],
+  "expected_source_plane_z": [
+    0,
+    0.8
+  ],
+  "selected_housing_faces": 839,
+  "missing_housing_faces": 10,
+  "recovery": "Use housing_finish.faces output ancestry, which region inset/extrusion transfers to complete housing descendants. Record actual generalized-patch bounds; retained source planes remain at 0 and depth."
+}

@@ -1,0 +1,222 @@
+{
+  "parts": [
+    {
+      "name": "housing_mesh",
+      "selection": "housing_part.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cover_mesh",
+      "selection": "cover_part.faces",
+      "pivot": [
+        5.5,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "support_mesh",
+      "selection": "support_color.faces",
+      "pivot": [
+        9,
+        0,
+        0
+      ],
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "housing",
+      "part": "housing_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0.0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cover",
+      "part": "cover_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            1.7000000000000002
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "support_0",
+      "part": "support_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.65,
+            -1.05,
+            0.47500000000000003
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "support_1",
+      "part": "support_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.65,
+            1.05,
+            0.47500000000000003
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "support_2",
+      "part": "support_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.65,
+            -1.05,
+            0.47500000000000003
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "support_3",
+      "part": "support_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.65,
+            1.05,
+            0.47500000000000003
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

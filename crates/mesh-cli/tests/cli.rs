@@ -53,7 +53,7 @@ fn focused_discovery_preserves_catalog_and_private_preview_state() {
     );
     let advertised = capabilities["result"]["operations"].as_array().unwrap();
     assert_eq!(advertised[0], "append_profile");
-    assert_eq!(advertised.last().unwrap(), "set_corner_uvs");
+    assert_eq!(advertised.last().unwrap(), "rounded_bevel");
     let variants = bundle["result"]["schemas"]["operation"]["oneOf"]
         .as_array()
         .unwrap();
@@ -68,7 +68,7 @@ fn focused_discovery_preserves_catalog_and_private_preview_state() {
     assert_eq!(preview["ok"], true);
     let before = c.send(json!({"command":"inspect"}));
     let history = c.send(json!({"command":"history"}));
-    for name in ["extrude", "primitive", "connected_bevel"] {
+    for name in ["extrude", "primitive", "connected_bevel", "rounded_bevel"] {
         let focused = c.send(json!({"command":"describe_operation","operation":name}));
         assert_eq!(focused["ok"], true, "{focused}");
         assert_eq!(focused["result"]["schema_version"], 1);
@@ -357,4 +357,47 @@ fn panel_seat_program_jsonl_schema_and_invalid_fit_are_atomic() {
     assert_eq!(bad["ok"], false);
     let inspected = c.send(json!({"command":"inspect"}));
     assert_eq!(inspected["result"]["revision"], 2, "{inspected}");
+}
+
+#[test]
+fn reference_rounded_bevel_prepare_parameter_replay_and_recovery() {
+    let mut client = Client::reference();
+    let program = json!({
+        "version":1,"parameters":{"width":{"value":0.1,"min":0.01,"max":1}},
+        "steps":[
+            {"name":"body","action":{"kind":"box","size":[2,2,2]}},
+            {"name":"rounded","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-1,-1,-1],"max":[1,1,-1],"mode":"contained"}},"entity_kind":"edge","min_count":4,"max_count":4},"operation":{"kind":"rounded_bevel","width":{"parameter":"width"},"segments":4}}}
+        ]
+    });
+    let preview = client.send(json!({"command":"prepare","request_id":"rounded","expected_revision":0,"commands":[{"command":"define_program","program":program}]}));
+    assert_eq!(preview["ok"], true, "{preview}");
+    assert_eq!(
+        client.send(json!({"command":"inspect"}))["result"]["revision"],
+        0
+    );
+    let committed = client.send(json!({"command":"commit","token":preview["result"]["token"]}));
+    assert_eq!(committed["ok"], true, "{committed}");
+    let bevels = client.send(json!({"command":"resolve","name":"$rounded.bevel_faces"}));
+    assert_eq!(bevels["ok"], true, "{bevels}");
+    assert!(
+        !bevels["result"]["references"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let change = json!({"command":"apply","request_id":"width","expected_revision":1,"commands":[{"command":"set_parameters","values":{"width":0.15}}]});
+    let changed = client.send(change.clone());
+    assert_eq!(changed["ok"], true, "{changed}");
+    let replay = client.send(change);
+    assert_eq!(replay["ok"], true, "{replay}");
+    assert_eq!(replay["result"]["receipt"]["replayed"], true);
+    let before = client.send(json!({"command":"inspect"}));
+    let invalid = client.send(json!({"command":"apply","request_id":"bad-width","expected_revision":2,"commands":[{"command":"set_parameters","values":{"width":0.9}}]}));
+    assert_eq!(invalid["ok"], false, "{invalid}");
+    assert_eq!(invalid["revision"], 2);
+    assert_eq!(client.send(json!({"command":"inspect"})), before);
+    assert_eq!(
+        client.send(json!({"command":"describe_operation","operation":"rounded_bevel"}))["ok"],
+        true
+    );
 }

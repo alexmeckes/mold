@@ -274,6 +274,10 @@ pub enum SelectionOperation {
     ConnectedBevel {
         width: f32,
     },
+    RoundedBevel {
+        width: f32,
+        segments: u32,
+    },
     LocalBevel {
         width: f32,
         segments: u32,
@@ -1483,6 +1487,11 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
         SelectionOperation::ConnectedBevel { width } => Operation::ConnectedBevel {
             edges: edges()?,
             width: *width,
+        },
+        SelectionOperation::RoundedBevel { width, segments } => Operation::RoundedBevel {
+            edges: edges()?,
+            width: *width,
+            segments: *segments,
         },
         SelectionOperation::LocalBevel { width, segments } => Operation::LocalBevel {
             edges: edges()?,

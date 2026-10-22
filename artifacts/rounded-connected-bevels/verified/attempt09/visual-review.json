@@ -1,0 +1,21 @@
+{
+  "status": "pass",
+  "reviewer": "root",
+  "scope": "Visual geometry inspection of actual exported buffers with material-group colors; no texture or animation claim.",
+  "observations": [
+    "Rounded exterior strips and junctions visible without the rejected miter ramps",
+    "Service plate supported by four reusable standoffs; exploded view exposes cavity floor",
+    "Flat underside and bounded mixed-junction outline; supporting-plane numerical audit is separate"
+  ],
+  "files": {
+    "housing.glb": "ffc9cc9b8b84a97cdce68ccd1506ebf342db11090a9ae0aaa61fab1414bcae7d",
+    "housing-exploded.glb": "c8c2894962ef9157c0e0b748f68fe8dbb163bbb3b2f312e4f997d685d365d6c7",
+    "housing-viewer.html": "4635a061730bbe79983f82e6ea9992daf0f52e0543e0d6ac99105dbdd09cde75",
+    "housing-exploded-viewer.html": "abd9fc4ba3544a6cf3a98ebb13c6e8779519444ed51e5a7029404d7918aac9c9",
+    "assembled.png": "51a181aee1b1570b04d044382984c88395949ef30d501172765c6aeb137368ad",
+    "exploded.png": "cd22212364d842764eaa9d4fdd2c6c77a39d6a82b4cbcc46f2a7728174ded13d",
+    "underside.png": "7b818df630c8bd07662279adc9f186dc6c4ab2bbffffc2eff5653d7c1267471d"
+  },
+  "viewer_script_sha256": "7130e1fc8eb056e631cbccc9e47f795a1ea5390cb3ec9edb687ad73f4ebe36f3",
+  "binary_sha256": "681f15a69327c0186b9e1b57a5ea1161ad1838dc587c8970d62880efd1e220dc"
+}

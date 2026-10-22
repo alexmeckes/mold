@@ -45,6 +45,7 @@ pub mod opening_rim;
 pub mod panel_seat;
 mod prismatic_bevel;
 mod profile_tools;
+mod rounded_bevel;
 pub use profile_tools::offset_profile_loops;
 mod region;
 pub mod repetition;
@@ -405,6 +406,11 @@ pub enum Operation {
     ConnectedBevel {
         edges: Vec<EdgeId>,
         width: f32,
+    },
+    RoundedBevel {
+        edges: Vec<EdgeId>,
+        width: f32,
+        segments: u32,
     },
     LocalBevel {
         edges: Vec<EdgeId>,
@@ -1189,6 +1195,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::SubdivideSemiSharp { .. }
                 | Operation::LocalBevel { .. }
                 | Operation::ConnectedBevel { .. }
+                | Operation::RoundedBevel { .. }
                 | Operation::PrismaticBevel { .. }
                 | Operation::OpeningRim { .. }
                 | Operation::ShapedOpeningRim { .. }
@@ -1591,6 +1598,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             )?;
             roles.extend(result.roles);
             revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::RoundedBevel {
+            edges,
+            width,
+            segments,
+        } => {
+            return rounded_bevel::build(source, edges, *width, *segments);
         }
         Operation::ConnectedBevel { edges, width } => {
             return connected_bevel::build(source, edges, *width);

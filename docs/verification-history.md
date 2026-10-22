@@ -9,6 +9,17 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [rounded connected bevel milestone](../artifacts/rounded-connected-bevels/verification.md)
+passed **601 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus strict Clippy and formatting. Its equipment housing has an angled shoulder,
+side grip recess, recessed cavity and removable vented service plate on four
+standoffs: three reusable parts, six instances and 1,520 triangles. Actual Metal
+GPU/reference geometry and channels match exactly through dimensional/bevel-width
+replay; full document failure atomicity, undo/redo and native continuation pass.
+Independent circular-profile, envelope, attribute, cavity/contact and GLB audits,
+Khronos validation and actual Godot 4.7 import pass. General radial corners remain
+bounded sampled transitions, without a universal rolling-ball/tangency guarantee.
+
 The [connected-edge finishing milestone](../artifacts/connected-edge-finishing/verification.md)
 passed **574 workspace tests, zero failures and one existing ignored manual
 diagnostic**, plus strict Clippy and formatting. Its armored hatch exercises mixed

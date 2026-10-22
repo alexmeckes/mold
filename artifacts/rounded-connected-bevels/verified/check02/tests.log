@@ -1,0 +1,136 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+   Compiling mesh-prototype v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-prototype)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `release` profile [optimized] target(s) in 3m 00s
+     Running unittests src/main.rs (target/release/deps/mesh_cli-365f055d73055fb7)
+
+running 5 tests
+test protocol::tests::strict_request_schema ... ok
+test protocol::tests::oversized_request_is_drained ... ok
+test inspect::tests::analytic_measurements_and_boundary_loops ... ok
+test inspect::tests::export_preserves_large_ids_and_escapes_embedded_json ... ok
+test inspect::shading_export_tests::obj_and_viewer_use_derived_normals_and_declared_diagonal ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/angled_workflow.rs (target/release/deps/angled_workflow-6d2cf9d5612b1fcf)
+
+running 1 test
+test gpu_angled_duct_api_preserves_features_geometry_and_persistence has been running for over 60 seconds
+test gpu_angled_duct_api_preserves_features_geometry_and_persistence ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 62.05s
+
+     Running tests/append_profile.rs (target/release/deps/append_profile-2107df5f40535113)
+
+running 1 test
+test jsonl_append_profile_gpu_reference_and_collision_atomicity ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+     Running tests/boolean_workflow.rs (target/release/deps/boolean_workflow-9f092451e6b0c076)
+
+running 1 test
+test gpu_boolean_pocket_cavity_union_intersection_native_obj_and_viewer ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s
+
+     Running tests/cli.rs (target/release/deps/cli-2575647088fd19f1)
+
+running 9 tests
+test malformed_usage_exits_two ... ok
+test obj_import_is_atomic_and_preserves_polygon_uvs_and_material_groups ... ok
+test private_previews_publish_once_and_reject_stale_candidates ... ok
+test focused_discovery_preserves_catalog_and_private_preview_state ... ok
+test reference_protocol_revision_guards_replay_persistence_and_recovery ... ok
+test spatial_queries_report_intersection_targets_and_recover_atomically ... ok
+test actual_gpu_demo_creates_validated_artifacts ... ok
+test reference_rounded_bevel_prepare_parameter_replay_and_recovery ... ok
+test panel_seat_program_jsonl_schema_and_invalid_fit_are_atomic ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+
+     Running tests/composable_workflow.rs (target/release/deps/composable_workflow-c0d83c7181288d43)
+
+running 1 test
+test gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports has been running for over 60 seconds
+test gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 64.02s
+
+     Running tests/concave_offsets.rs (target/release/deps/concave_offsets-f0959baa0ce1fe3a)
+
+running 1 test
+test jsonl_gpu_and_reference_regeneration_reject_collapse_atomically ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+     Running tests/edited_opening_rim.rs (target/release/deps/edited_opening_rim-6484d7f848a835e4)
+
+running 1 test
+test default_gpu_jsonl_routes_edited_rims_and_reports_schema_and_capability ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/fitted_panel_gpu.rs (target/release/deps/fitted_panel_gpu-b65aaf829f161cdf)
+
+running 1 test
+test fitted_panel_gpu_matches_reference_replay_and_read_only_candidate_report ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.83s
+
+     Running tests/game_assets.rs (target/release/deps/game_assets-66ecb5c74b770f88)
+
+running 5 tests
+test articulated_read_api_is_discoverable_strict_and_revision_preserving ... ok
+test curved_program_named_conform_lattice_and_uv_are_gpu_cpu_equal_and_atomic ... ok
+test game_kit_api_exports_and_preserves_attributes ... ok
+test lod_api_reports_real_reduction_without_replacing_document ... ok
+test parameterized_nonorthogonal_fillets_match_gpu_and_reopen ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.59s
+
+     Running tests/loft_workflow.rs (target/release/deps/loft_workflow-b4e6040485468e88)
+
+running 2 tests
+test reference_hollow_loft_parameters_rejection_history_native_and_obj ... ok
+test gpu_hollow_loft_parameters_rejection_history_native_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.41s
+
+     Running tests/mechanical_workflow.rs (target/release/deps/mechanical_workflow-d3d8399d5b281119)
+
+running 2 tests
+test schemas_cover_advertised_operations_and_parameterized_input ... ok
+test gpu_mechanical_parts_preserve_named_features_and_export_native_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 44.99s
+
+     Running tests/modeling_primitives_workflow.rs (target/release/deps/modeling_primitives_workflow-0f93b900cc957f79)
+
+running 2 tests
+test gpu_gasket_chamfer_and_deformation_programs_publish ... ok
+test gpu_rounded_enclosure_resizes_rejects_invalid_thickness_and_exports ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.07s
+
+     Running tests/panel_seat_gpu.rs (target/release/deps/panel_seat_gpu-43acc6bbae4b899f)
+
+running 1 test
+test panel_seat_gpu_matches_reference_parameter_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.25s
+
+     Running tests/profile_consumers.rs (target/release/deps/profile_consumers-3801ebdcca7c44fb)
+
+running 2 tests
+test rotated_profile_extrudes_along_normal_and_query_void_stays_open ... ok
+test queries_and_bevel_follow_boundaries_and_preserve_hole_attributes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/profile_workflow.rs (target/release/deps/profile_workflow-021066bdd4044dd5)
+
+running 2 tests

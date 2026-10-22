@@ -1,11 +1,11 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [connected edge finishing](connected-edge-finishing.md),
-covering connected convex/reentrant chamfers, explicit two-/three-edge junctions,
-partial-chain terminations, and edited rims on subdivided and double-ended bores.
-Acceptance uses an armored hatch with a concave frame and removable vented cover.
-The preceding [shaped openings and panel seats](shaped-openings-panel-seats.md)
-milestone added topology-preserving offsets and matching cover/seat/gasket parts.
+Current modeling milestone: [rounded connected bevels](rounded-connected-bevels.md),
+covering sampled circular edge strips on nonorthogonal convex/reentrant networks,
+sampled radial corner patches and endpoint-plane terminations. Acceptance
+uses a sci-fi equipment housing with an angled shoulder, recessed grip, removable
+service plate on standoffs and differently finished openings. The preceding [connected edge finishing](connected-edge-finishing.md)
+milestone added straight connected chamfers and edited double-ended bore rims.
 Optimization remains paused; the historical performance targets below are unchanged.
 
 Status reviewed October 22, 2026. This is a roadmap with partial implementations,
@@ -47,8 +47,8 @@ vertical slices; that does not make their full acceptance gates complete.
 
 [Composable solids](composable-solids.md) now support repeated Booleans on validated
 concave sources with concave or convex named operands. Remaining modeling work includes
-circular-profile nonorthogonal/concave junctions beyond the implemented orthogonal
-networks, straight connected chamfers and endpoint-disjoint prismatic bevels, topology-changing profile offsets,
+smooth rolling-ball nonorthogonal/concave junctions beyond sampled cylindrical strips
+and generalized radial connected transitions, topology-changing profile offsets,
 additional correspondence policies,
 limit-surface subdivision, and stronger assembly/edit composition. These need their
 own contracts and adversarial fixtures. No new optimization work is scheduled here.

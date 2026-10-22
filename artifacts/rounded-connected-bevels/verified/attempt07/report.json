@@ -1,0 +1,5 @@
+{
+  "status": "fail",
+  "error": "AssertionError",
+  "traceback": "Traceback (most recent call last):\n  File \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/rounded-connected-bevels/verify.py\", line 281, in <module>\n    report=main()\n  File \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/rounded-connected-bevels/verify.py\", line 179, in main\n    resolved = checkpoint(g, before, 'default', assembly)\n  File \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/rounded-connected-bevels/verify.py\", line 169, in checkpoint\n    closed(part['mesh'])\n  File \"/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/rounded-connected-bevels/verify.py\", line 153, in closed\n    assert edges and all(len(v)==2 and v[0]==v[1][::-1] for v in edges.values())\nAssertionError\n"
+}

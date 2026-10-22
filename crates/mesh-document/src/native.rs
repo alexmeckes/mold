@@ -249,6 +249,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "rounded_bevel_v1",
+        diagnostic: "rounded bevel data requires rounded_bevel_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_rounded_bevel,
+                uses_rounded_bevel,
+                uses_rounded_bevel,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -424,6 +436,19 @@ fn uses_connected_bevel<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed connected bevel data serializes"))
+}
+fn uses_rounded_bevel<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("rounded_bevel")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed rounded bevel data serializes"))
 }
 fn uses_profile_append<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {

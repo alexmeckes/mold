@@ -1,0 +1,34 @@
+{
+  "status": "pass",
+  "binary_sha256": "681f15a69327c0186b9e1b57a5ea1161ad1838dc587c8970d62880efd1e220dc",
+  "driver_sha256": "5dcb3d8152bcae8fbbc7fa51374c2589d8c42ec8abe24f92b4fd173c38c593c3",
+  "schema_count": 19,
+  "operation_contract_count": 65,
+  "focused_schema_count": 120,
+  "request_count": 98,
+  "documented_examples": 2,
+  "local_link_count": 159,
+  "inputs": {
+    "artifacts/rounded-connected-bevels/housing-program.json": "0ece60d395251712b9f91d719039df9faac29f5e235138581ac9468e9020d902",
+    "artifacts/rounded-connected-bevels/rounded-probe-program.json": "52d40dd2ac3540e2f9be705653dcd25f43573d3bb690b60fe550ee634cdbb760",
+    "artifacts/rounded-connected-bevels/assembly.json": "9552da7711351fc45f2ff56be47fc3626323a9435fa2b90aa518856b01092dd7",
+    "artifacts/rounded-connected-bevels/resized-assembly.json": "3a3d9ed366caf04764f58df0aea1fd6849687c4773eb48cfbca2a9c26e09e968",
+    "artifacts/rounded-connected-bevels/export-options.json": "525b20618e4781569e6778ba09c45df3c63df861845a3e4930249a37d8a20728",
+    "artifacts/rounded-connected-bevels/verified/attempt09/sessions/baseline/protocol.json": "04805e1e122aea135be2e79436c3ed83aade8584e25e41e060e14cb10e9faef2",
+    "artifacts/rounded-connected-bevels/verified/attempt09/sessions/continued/protocol.json.gz": "ab6bac0832f745eca6e87bd5882ef441d4c68737996ec5c711727fdb7459cb54",
+    "artifacts/rounded-connected-bevels/verified/attempt09/sessions/gpu/protocol.json.gz": "170f46503558410b3a43b222e8df769c25576c2499a8044505e1a0e676d0043a",
+    "artifacts/rounded-connected-bevels/verified/attempt09/sessions/reference/protocol.json.gz": "307372d49cc315d4dcf591ef5838fea1177c14ec40590585611d5444724c0019",
+    "artifacts/rounded-connected-bevels/verified/attempt09/sessions/rounded-gpu/protocol.json.gz": "25933d97e41a8d3b857fb28ed1a062f124d583db3511c13cd53b24f023a7e555",
+    "artifacts/rounded-connected-bevels/verified/attempt09/sessions/rounded-reference/protocol.json.gz": "a30d0fc1a3d90e90d67ee191b9dc43b642c914eb6a48242d4bfd439b677d000d"
+  },
+  "documents": {
+    "README.md": "8fc40cce05890b55fa06c2a133dbe96dd1c483a76bafba4f95055ffbfb3cb0f6",
+    "AGENTS.md": "eb7b5c63ff976bb5d32a1ccf4d9b6d4120dec74164a02ea908e9b53766ff2347",
+    "docs/README.md": "15ec72ada52245941978a3509c0a53b48fa7adc3de700dca733e0604f252f796",
+    "docs/implementation-plan.md": "053b5de13854d4dad497312c996ca77155c60aa71e7efa4d1391c859e9ee2587",
+    "docs/rounded-connected-bevels.md": "38b518ed34f616e29bff3c9c2528f48b0c6050d7d2ba3997cc5fb11cbafde301",
+    "docs/verification-history.md": "99be2e53bd7199029f7ccb4659a01ae0b2b5bd402d09c077e3758fcbf8b21446",
+    "artifacts/rounded-connected-bevels/README.md": "0d809997db603d6f3c266d60e6e594b7bf853f3f13440d17a7d99e94270b7ecb",
+    "artifacts/rounded-connected-bevels/verification.md": "47789509cbce95ca7e37f45abdd123dffe00eaf1aef05744db9f6b1637ea969c"
+  }
+}

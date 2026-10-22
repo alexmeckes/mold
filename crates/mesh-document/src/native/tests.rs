@@ -51,6 +51,7 @@ fn native_capability_order_is_stable() {
             "profile_append_v1",
             "edited_opening_rims_v1",
             "connected_bevel_v1",
+            "rounded_bevel_v1",
         ]
     );
 }
@@ -1479,5 +1480,76 @@ fn connected_bevel_capability_guards_current_history_and_abandoned_receipts() {
     }
     assert!(uses_connected_bevel(
         &serde_json::json!({"nested":[{"kind":"connected_bevel"}]})
+    ));
+}
+
+#[test]
+fn rounded_bevel_capability_guards_current_history_and_abandoned_receipts() {
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before("rounded_bevel_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&"rounded_bevel_v1".into())
+    );
+    let program = serde_json::from_value(serde_json::json!({
+        "version":1,"parameters":{},"steps":[
+            {"name":"body","action":{"kind":"box","size":[2,2,2]}},
+            {"name":"round","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-1,-1,-1],"max":[1,1,-1],"mode":"contained"}},"entity_kind":"edge","min_count":4,"max_count":4},"operation":{"kind":"rounded_bevel","width":0.1,"segments":4}}}
+        ]
+    })).unwrap();
+    let mut document = Document::new(PolyMesh::default()).unwrap();
+    document
+        .apply_commands(
+            "rounded",
+            vec![Command::DefineProgram { program }],
+            &mut Reference,
+        )
+        .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            document.undo().unwrap();
+        }
+        if stage == 2 {
+            document
+                .apply(
+                    "branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [1.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&document.state).unwrap()).unwrap();
+        // Isolate each ledger so another copy of the same operation cannot mask a missing guard.
+        match stage {
+            0 => {
+                assert!(uses_rounded_bevel(&state.content));
+                state.history.clear();
+                state.requests.clear();
+            }
+            1 => {
+                assert!(!uses_rounded_bevel(&state.content));
+                assert!(state.history.iter().any(uses_rounded_bevel));
+                state.requests.clear();
+            }
+            2 => {
+                assert!(!uses_rounded_bevel(&state.content));
+                assert!(!state.history.iter().any(uses_rounded_bevel));
+                assert!(state.requests.values().any(uses_rounded_bevel));
+            }
+            _ => unreachable!(),
+        }
+        state.capabilities = capabilities_before("rounded_bevel_v1");
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("rounded_bevel_v1"), "{error}");
+    }
+    assert!(uses_rounded_bevel(
+        &serde_json::json!({"nested":[{"kind":"rounded_bevel"}]})
     ));
 }
