@@ -42,6 +42,74 @@ fn box_commands() -> Value {
     json!([{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[2,2,2]}}}])
 }
 #[test]
+fn focused_discovery_preserves_catalog_and_private_preview_state() {
+    let mut c = Client::reference();
+    let capabilities = c.send(json!({"command":"capabilities"}));
+    let bundle = c.send(json!({"command":"schema"}));
+    assert_eq!(capabilities["result"]["schema_command"], "schema");
+    assert_eq!(
+        capabilities["result"]["describe_operation_command"],
+        "describe_operation"
+    );
+    let advertised = capabilities["result"]["operations"].as_array().unwrap();
+    assert_eq!(advertised[0], "append_profile");
+    assert_eq!(advertised.last().unwrap(), "set_corner_uvs");
+    let variants = bundle["result"]["schemas"]["operation"]["oneOf"]
+        .as_array()
+        .unwrap();
+    let typed: std::collections::BTreeSet<_> = variants
+        .iter()
+        .map(|variant| variant["properties"]["kind"]["const"].clone().to_string())
+        .collect();
+    let names: std::collections::BTreeSet<_> = advertised.iter().map(Value::to_string).collect();
+    assert_eq!(typed, names);
+    assert_eq!(advertised.len(), names.len());
+    let preview = c.send(json!({"command":"prepare","request_id":"discovery-box","expected_revision":0,"commands":box_commands()}));
+    assert_eq!(preview["ok"], true);
+    let before = c.send(json!({"command":"inspect"}));
+    let history = c.send(json!({"command":"history"}));
+    for name in ["extrude", "primitive", "connected_bevel"] {
+        let focused = c.send(json!({"command":"describe_operation","operation":name}));
+        assert_eq!(focused["ok"], true, "{focused}");
+        assert_eq!(focused["result"]["schema_version"], 1);
+        assert_eq!(focused["result"]["operation"], name);
+        assert_eq!(
+            focused["result"]["contract"],
+            bundle["result"]["contracts"][name]
+        );
+        assert_eq!(
+            focused["result"]["schemas"]["operation"]["properties"]["kind"]["const"],
+            name
+        );
+        assert_eq!(
+            focused["result"]["schemas"]["selection_operation"].is_null(),
+            name == "primitive"
+        );
+    }
+    let unknown = c.send(json!({"command":"describe_operation","operation":"typo"}));
+    assert_eq!(unknown["ok"], false);
+    assert_eq!(unknown["revision"], 0);
+    assert_eq!(unknown["diagnostic"]["code"], "unknown_operation");
+    assert_eq!(unknown["diagnostic"]["operation"], "typo");
+    assert!(
+        unknown["diagnostic"]["remedy"]
+            .as_str()
+            .unwrap()
+            .contains("capabilities.operations")
+    );
+    assert_eq!(c.send(json!({"command":"unknown_request"}))["ok"], false);
+    assert_eq!(
+        c.send(json!({"command":"describe_operation","operation":"extrude","ignored":true}))["ok"],
+        false
+    );
+    assert_eq!(c.send(json!({"command":"inspect"})), before);
+    assert_eq!(c.send(json!({"command":"history"})), history);
+    assert_eq!(
+        c.send(json!({"command":"commit","token":preview["result"]["token"]}))["ok"],
+        true
+    );
+}
+#[test]
 fn reference_protocol_revision_guards_replay_persistence_and_recovery() {
     let mut c = Client::reference();
     assert_eq!(

@@ -7,6 +7,7 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Build and use the engine
 
+- [Agent and client guide](agent-guide.md): choose an API layer, discover one operation, make semantic selections and recover transactions.
 - [Contributing and verification](../CONTRIBUTING.md): setup, checks, evidence, and safe reruns.
 - [Modeling foundation and JSONL protocol](modeling-foundation.md): execution, transactions, selections, persistence and demo.
 - [Parameterized programs](parameterized-modeling.md): bounded scalars, named dependencies, regeneration and bake.
@@ -57,13 +58,21 @@ retain the conclusions and test counts from their recorded revisions.
 The [model crate](../crates/mesh-model/README.md) explains identity, recipes and
 validation; the [document crate](../crates/mesh-document/README.md) explains atomicity
 and persistence. Protocol capabilities come from `mesh-cli run`, not from the target
-architecture's illustrative API signatures.
+architecture's illustrative API signatures. For focused discovery, send
+`{"command":"describe_operation","operation":"extrude"}`; `schema` returns the
+full bundle. Add `--reference` for discovery without a GPU.
 
 ## Architecture and plans
 
 - [Architecture](architecture.md): implemented boundary versus intended GPU-first design.
 - [Implementation plan](implementation-plan.md): current focus, milestone gates and remaining work.
 - [Research notes](research-notes.md): the three papers and the limits of their relevance.
+
+## Recorded verification
+
+The [modeling verification history](verification-history.md) indexes retained workflow
+reports, exact test counts and engine-import evidence by milestone. These are results
+for their recorded revisions; use [contributing](../CONTRIBUTING.md) for current checks.
 
 ## Historical GPU experiments
 

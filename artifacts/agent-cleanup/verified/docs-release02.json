@@ -1,0 +1,18 @@
+{
+  "status": "pass",
+  "links": 145,
+  "documents": {
+    "README.md": "9a59ea84fd8733ad2a44f578cf3ffe49f54f5e4298a7264cc2ce977f14c5e2ae",
+    "AGENTS.md": "eb7b5c63ff976bb5d32a1ccf4d9b6d4120dec74164a02ea908e9b53766ff2347",
+    "CONTRIBUTING.md": "7f01b1775d57c88910170314287b69465f7d9477249175d1bd05b3ab5695faf6",
+    "docs/README.md": "75ebd3b70aa20b24e9851f8b9c3aa560e7428099db7805d465d455401953d580",
+    "docs/agent-guide.md": "91f446db28231bed83b01e4eb560fbc40426b5c1ec974812987776ca4a37b0b8",
+    "docs/verification-history.md": "62db69bfdcc93794c96dbc5f1e12fe297ec11f1882d9cdd70ac130220564030e",
+    "docs/modeling-foundation.md": "fa25bd9a3d2b2f5e936ff37452c23b869409e1ff8d1ce6282306b4190de5b856",
+    "artifacts/agent-cleanup/README.md": "b0e5c91e8beacf1d65bc9ca123d02688de7c89ef96736628490762a8e00c61f5",
+    "artifacts/agent-cleanup/verification.md": "2fbcb93119f880c9cf5abf65360330f0f3ab863a7bd4684461d58e41a780d975"
+  },
+  "examples_evidence": "docs-final.json",
+  "example_sources_unchanged": true,
+  "note": "Final documentation whitespace cleanup; raw compiler diagnostic log retained unchanged."
+}

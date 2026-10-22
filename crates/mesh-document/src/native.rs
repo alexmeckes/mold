@@ -1,0 +1,1041 @@
+//! Native checkpoint serialization and append-only capability migrations.
+//!
+//! Add a capability at the end of CAPABILITY_UPGRADES with its historical guard
+//! and diagnostic. Names and order are part of the native file format. Guards
+//! must cover current content, history, and retained requests (including branches).
+use super::{
+    Checkpoint, Command, Content, Document, DocumentError, Entry, FileEnvelope, MAX_FILE_BYTES,
+    NEXT_DOCUMENT, Request, Result, SCHEMA, SelectionOperation, checksum, program,
+};
+use mesh_model::{FaceShading, Operation, PolyMesh};
+use serde::Serialize;
+use std::{path::Path, sync::atomic::Ordering};
+
+const BASE_CAPABILITIES: &[&str] = &[
+    "polygon_mesh_v1",
+    "stable_ids_v1",
+    "transactions_v1",
+    "named_selections_v1",
+    "linear_history_v1",
+];
+
+struct CapabilityUpgrade {
+    name: &'static str,
+    diagnostic: &'static str,
+    in_use: fn(&Checkpoint) -> bool,
+}
+
+const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
+    CapabilityUpgrade {
+        name: "construction_program_v1",
+        diagnostic: "program data requires construction_program_v1 capability",
+        in_use: uses_program_data,
+    },
+    CapabilityUpgrade {
+        name: "profiles_with_holes_v1",
+        diagnostic: "profile data requires profiles_with_holes_v1 capability",
+        in_use: |state| {
+            uses_content_or_commands(state, content_uses_profiles, command_uses_profiles)
+        },
+    },
+    CapabilityUpgrade {
+        name: "revolve_v1",
+        diagnostic: "revolve data requires revolve_v1 capability",
+        in_use: |state| uses_content_or_commands(state, content_uses_revolve, command_uses_revolve),
+    },
+    CapabilityUpgrade {
+        name: "rotational_primitives_v1",
+        diagnostic: "constructor data requires rotational_primitives_v1 capability",
+        in_use: |state| {
+            uses_content_or_commands(state, content_uses_constructors, command_uses_constructors)
+        },
+    },
+    CapabilityUpgrade {
+        name: "sweep_v1",
+        diagnostic: "sweep data requires sweep_v1 capability",
+        in_use: |state| uses_content_or_commands(state, content_uses_sweep, command_uses_sweep),
+    },
+    CapabilityUpgrade {
+        name: "quad_modeling_v1",
+        diagnostic: "quad modeling data requires quad_modeling_v1 capability",
+        in_use: |state| uses_content_or_commands(state, content_uses_quads, command_uses_quads),
+    },
+    CapabilityUpgrade {
+        name: "solid_tools_v1",
+        diagnostic: "solid tool data requires solid_tools_v1 capability",
+        in_use: |state| {
+            uses_content_or_commands(state, content_uses_solid_tools, command_uses_solid_tools)
+        },
+    },
+    CapabilityUpgrade {
+        name: "composable_solids_v1",
+        diagnostic: "composable solid data requires composable_solids_v1 capability",
+        in_use: |state| {
+            uses_content_or_commands(state, content_uses_composable, command_uses_composable)
+        },
+    },
+    CapabilityUpgrade {
+        name: "modeling_primitives_v1",
+        diagnostic: "new modeling data requires modeling_primitives_v1 capability",
+        in_use: |state| uses_content_or_commands(state, content_uses_modeling, uses_modeling),
+    },
+    CapabilityUpgrade {
+        name: "mechanical_modeling_v1",
+        diagnostic: "mechanical data requires mechanical_modeling_v1 capability",
+        in_use: |state| uses_content_or_commands(state, content_uses_mechanical, uses_mechanical),
+    },
+    CapabilityUpgrade {
+        name: "angled_modeling_v1",
+        diagnostic: "angled modeling data requires angled_modeling_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_angled, uses_angled, uses_angled),
+    },
+    CapabilityUpgrade {
+        name: "game_assets_v1",
+        diagnostic: "game asset data requires game_assets_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_game, uses_game, uses_game),
+    },
+    CapabilityUpgrade {
+        name: "modular_game_assets_v1",
+        diagnostic: "modular data requires modular_game_assets_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_modular, uses_modular, uses_modular),
+    },
+    CapabilityUpgrade {
+        name: "articulated_game_assets_v1",
+        diagnostic: "articulated data requires articulated_game_assets_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_articulated, uses_articulated, uses_articulated),
+    },
+    CapabilityUpgrade {
+        name: "curved_hard_surface_v1",
+        diagnostic: "curved modeling data requires curved_hard_surface_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_curved, uses_curved, uses_curved),
+    },
+    CapabilityUpgrade {
+        name: "surface_detailing_v1",
+        diagnostic: "surface detailing data requires surface_detailing_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_detailing, uses_detailing, uses_detailing),
+    },
+    CapabilityUpgrade {
+        name: "shell_finishing_v1",
+        diagnostic: "shell finishing data requires shell_finishing_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_shell_finishing,
+                uses_shell_finishing,
+                uses_shell_finishing,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "surface_attachments_v1",
+        diagnostic: "surface attachment data requires surface_attachments_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_attachments, uses_attachments, uses_attachments),
+    },
+    CapabilityUpgrade {
+        name: "prismatic_bevel_v1",
+        diagnostic: "prismatic bevel data requires prismatic_bevel_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_prismatic_bevel,
+                uses_prismatic_bevel,
+                uses_prismatic_bevel,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "curved_quad_editing_v1",
+        diagnostic: "curved quad editing data requires curved_quad_editing_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_curved_quad_editing,
+                uses_curved_quad_editing,
+                uses_curved_quad_editing,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "opening_rims_v1",
+        diagnostic: "opening rim data requires opening_rims_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_opening_rim, uses_opening_rim, uses_opening_rim),
+    },
+    CapabilityUpgrade {
+        name: "finishing_attributes_v1",
+        diagnostic: "generated bevel charts require finishing_attributes_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_finishing_attributes,
+                uses_finishing_attributes,
+                uses_finishing_attributes,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "fitted_panels_v1",
+        diagnostic: "fitted panel data requires fitted_panels_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_fitted_panels,
+                uses_fitted_panels,
+                uses_fitted_panels,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "concave_profile_offsets_v1",
+        diagnostic: "miter profile offset data requires concave_profile_offsets_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_concave_offsets,
+                uses_concave_offsets,
+                uses_concave_offsets,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "shaped_opening_rims_v1",
+        diagnostic: "shaped opening rim data requires shaped_opening_rims_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_shaped_opening_rim,
+                uses_shaped_opening_rim,
+                uses_shaped_opening_rim,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "panel_seats_v1",
+        diagnostic: "panel seat data requires panel_seats_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_panel_seats, uses_panel_seats, uses_panel_seats),
+    },
+    CapabilityUpgrade {
+        name: "profile_append_v1",
+        diagnostic: "profile append data requires profile_append_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_profile_append,
+                uses_profile_append,
+                uses_profile_append,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "edited_opening_rims_v1",
+        diagnostic: "edited opening rim data requires edited_opening_rims_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_edited_opening_rim,
+                uses_edited_opening_rim,
+                uses_edited_opening_rim,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "connected_bevel_v1",
+        diagnostic: "connected bevel data requires connected_bevel_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_connected_bevel,
+                uses_connected_bevel,
+                uses_connected_bevel,
+            )
+        },
+    },
+];
+
+pub(super) fn capabilities() -> Vec<String> {
+    BASE_CAPABILITIES
+        .iter()
+        .copied()
+        .chain(CAPABILITY_UPGRADES.iter().map(|upgrade| upgrade.name))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn migrate_capabilities(state: &mut Checkpoint) -> Result<()> {
+    let current = capabilities();
+    let prefix_len = state.capabilities.len();
+    // Only released, ordered prefixes may migrate. Preserve unsupported lists so
+    // the normal document validation produces its established diagnostic.
+    if prefix_len < BASE_CAPABILITIES.len() || !current.starts_with(&state.capabilities) {
+        return Ok(());
+    }
+    for upgrade in &CAPABILITY_UPGRADES[prefix_len - BASE_CAPABILITIES.len()..] {
+        if (upgrade.in_use)(state) {
+            return Err(DocumentError::Invalid(upgrade.diagnostic.into()));
+        }
+        state.capabilities.push(upgrade.name.into());
+    }
+    Ok(())
+}
+
+fn uses_content_or_commands(
+    state: &Checkpoint,
+    content_uses: fn(&Content) -> bool,
+    command_uses: fn(&Command) -> bool,
+) -> bool {
+    content_uses(&state.content)
+        || state.history.iter().any(|entry| {
+            content_uses(&entry.before)
+                || content_uses(&entry.after)
+                || entry.commands.iter().any(command_uses)
+        })
+        || state
+            .requests
+            .values()
+            .any(|request| request.commands.iter().any(command_uses))
+}
+
+fn uses_ledgers(
+    state: &Checkpoint,
+    content_uses: fn(&Content) -> bool,
+    entry_uses: fn(&Entry) -> bool,
+    request_uses: fn(&Request) -> bool,
+) -> bool {
+    content_uses(&state.content)
+        || state.history.iter().any(entry_uses)
+        || state.requests.values().any(request_uses)
+}
+
+fn uses_program_data(state: &Checkpoint) -> bool {
+    let program_command = |c: &Command| {
+        matches!(
+            c,
+            Command::DefineProgram { .. }
+                | Command::SetParameters { .. }
+                | Command::ReplaceProgram { .. }
+                | Command::BakeProgram {}
+        )
+    };
+    state.content.program.is_some()
+        || state.history.iter().any(|e| {
+            e.before.program.is_some()
+                || e.after.program.is_some()
+                || e.commands.iter().any(program_command)
+                || e.receipt
+                    .provenance
+                    .iter()
+                    .any(|p| p.program_step.is_some())
+        })
+        || state.requests.values().any(|r| {
+            r.commands.iter().any(program_command)
+                || r.receipt
+                    .provenance
+                    .iter()
+                    .any(|p| p.program_step.is_some())
+        })
+}
+
+fn uses_opening_rim<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("opening_rim")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed capability data serializes"))
+}
+fn uses_finishing_attributes<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("attribute_policy").and_then(|v| v.as_str()) == Some("generated_charts")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed capability data serializes"))
+}
+fn uses_concave_offsets<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("profile_offset_miter")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed offset data serializes"))
+}
+fn uses_shaped_opening_rim<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("shaped_opening_rim")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed capability data serializes"))
+}
+fn uses_panel_seats<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("panel_seat")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed panel seat data serializes"))
+}
+fn uses_edited_opening_rim<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("edited_opening_rim")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed capability data serializes"))
+}
+fn uses_connected_bevel<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("connected_bevel")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed connected bevel data serializes"))
+}
+fn uses_profile_append<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("append_profile")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed profile append serializes"))
+}
+fn uses_fitted_panels<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("fitted_panel")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed fitted panel data serializes"))
+}
+fn uses_curved_quad_editing<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind")
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|k| matches!(k, "curved_loop_cut_reprofile" | "curved_edge_slide"))
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed curved quad data serializes"))
+}
+fn uses_prismatic_bevel<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("prismatic_bevel")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed prismatic bevel data serializes"))
+}
+fn uses_attachments<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("surface_attach")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed attachment serializes"))
+}
+fn uses_shell_finishing<T: Serialize>(data: &T) -> bool {
+    fn nonempty_holes(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("holes")
+                    .and_then(|v| v.as_array())
+                    .is_some_and(|a| !a.is_empty())
+                    || o.values().any(nonempty_holes)
+            }
+            serde_json::Value::Array(a) => a.iter().any(nonempty_holes),
+            _ => false,
+        }
+    }
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(k, "shell_finish" | "curve_repeat")
+                        || (k == "multi_sweep" && nonempty_holes(v))
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed shell finishing data serializes"))
+}
+fn uses_detailing<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "surface_region" | "surface_cut" | "conform_surface" | "multi_sweep"
+                    )
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed detailing data serializes"))
+}
+fn uses_curved<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "subdivide_semi_sharp"
+                            | "local_bevel"
+                            | "conform"
+                            | "lattice"
+                            | "conformal_uv"
+                            | "stitch_uv"
+                            | "pack_uv_density"
+                    )
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed curved modeling data serializes"))
+}
+fn uses_articulated<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "duplicate_region"
+                            | "separate_region"
+                            | "cut_region"
+                            | "connect_corners"
+                            | "prismatic_fillet"
+                            | "unwrap_disk"
+                    )
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed articulated data serializes"))
+}
+fn uses_modular<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "game_connect"
+                            | "quad_bridge"
+                            | "grid_fill"
+                            | "bezier_sweep"
+                            | "connected_unwrap"
+                            | "unwrap_charts"
+                            | "texel_density"
+                    )
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed modular data serializes"))
+}
+fn uses_game<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.contains_key("game_attributes")
+                    || o.get("kind")
+                        .and_then(|v| v.as_str())
+                        .is_some_and(|s| matches!(s, "game" | "game_surface" | "game_connect"))
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed game data serializes"))
+}
+fn uses_angled<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(m) => {
+                m.get("kind")
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|k| matches!(k, "plane_cut" | "face_feature" | "fillet_edges"))
+                    || m.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed angled data serializes"))
+}
+fn uses_mechanical<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(m) => {
+                m.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "inset_region" | "extrude_region" | "fillet_network" | "mechanical_feature"
+                    )
+                }) || m.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed mechanical data serializes"))
+}
+fn content_uses_mechanical(c: &Content) -> bool {
+    c.program
+        .as_ref()
+        .is_some_and(|p| uses_mechanical(&p.definition))
+}
+fn uses_modeling<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(m) => {
+                m.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "rounded_rectangle"
+                            | "slot"
+                            | "regular_polygon"
+                            | "profile_offset"
+                            | "hollow_extrude"
+                            | "closed_sweep"
+                            | "chamfer_network"
+                            | "deform"
+                    )
+                }) || m.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("validated typed modeling data serializes"))
+}
+fn content_uses_modeling(c: &Content) -> bool {
+    c.program
+        .as_ref()
+        .is_some_and(|p| uses_modeling(&p.definition))
+}
+fn program_uses_composable(p: &program::Program) -> bool {
+    p.steps.iter().any(|s| {
+        matches!(
+            s.action,
+            program::Action::Body { .. } | program::Action::BooleanBody { .. }
+        )
+    })
+}
+fn content_uses_composable(c: &Content) -> bool {
+    c.program
+        .as_ref()
+        .is_some_and(|p| program_uses_composable(&p.definition))
+}
+fn command_uses_composable(c: &Command) -> bool {
+    match c {
+        Command::DefineProgram { program } | Command::ReplaceProgram { program } => {
+            program_uses_composable(program)
+        }
+        Command::Operation { operation, .. } => matches!(operation, Operation::BooleanSolid { .. }),
+        _ => false,
+    }
+}
+fn program_uses_solid_tools(p: &program::Program) -> bool {
+    p.steps.iter().any(|s| {
+        matches!(
+            &s.action,
+            program::Action::Loft { .. }
+                | program::Action::Boolean { .. }
+                | program::Action::Edit {
+                    operation: program::Edit::Mirror { .. }
+                        | program::Edit::LinearArray { .. }
+                        | program::Edit::RadialArray { .. }
+                        | program::Edit::Subdivide {},
+                    ..
+                }
+        )
+    })
+}
+fn command_uses_solid_tools(c: &Command) -> bool {
+    match c {
+        Command::DefineProgram { program } | Command::ReplaceProgram { program } => {
+            program_uses_solid_tools(program)
+        }
+        Command::Operation { operation, .. } => matches!(
+            operation,
+            Operation::Loft { .. }
+                | Operation::Boolean { .. }
+                | Operation::Mirror { .. }
+                | Operation::LinearArray { .. }
+                | Operation::RadialArray { .. }
+                | Operation::Subdivide { .. }
+        ),
+        Command::ApplyToSelection { operation, .. } => matches!(
+            operation,
+            SelectionOperation::Mirror { .. }
+                | SelectionOperation::LinearArray { .. }
+                | SelectionOperation::RadialArray { .. }
+                | SelectionOperation::Subdivide {}
+        ),
+        _ => false,
+    }
+}
+fn content_uses_solid_tools(c: &Content) -> bool {
+    c.program
+        .as_ref()
+        .is_some_and(|p| program_uses_solid_tools(&p.definition))
+}
+fn query_uses_quads(q: &mesh_model::queries::Query) -> bool {
+    matches!(
+        q,
+        mesh_model::queries::Query::EdgeLoop { .. }
+            | mesh_model::queries::Query::EdgeRing { .. }
+            | mesh_model::queries::Query::EdgeBounds { .. }
+    )
+}
+fn program_uses_quads(p: &program::Program) -> bool {
+    p.steps.iter().any(|s| match &s.action {
+        program::Action::Edit { target, operation } => {
+            matches!(
+                operation,
+                program::Edit::LoopCut { .. }
+                    | program::Edit::CurvedLoopCutReprofile { .. }
+                    | program::Edit::CurvedEdgeSlide { .. }
+                    | program::Edit::EdgeSlide { .. }
+                    | program::Edit::DissolveEdges { .. }
+                    | program::Edit::BevelProfile { .. }
+                    | program::Edit::SetQuadDiagonal { .. }
+                    | program::Edit::SetFaceShading { .. }
+            ) || match &target.source {
+                program::Source::Query { query }
+                | program::Source::FaceEdges { query }
+                | program::Source::FaceVertices { query } => query_uses_quads(query),
+                _ => false,
+            }
+        }
+        _ => false,
+    })
+}
+fn command_uses_quads(c: &Command) -> bool {
+    match c {
+        Command::DefineProgram { program } | Command::ReplaceProgram { program } => {
+            program_uses_quads(program)
+        }
+        Command::Operation { operation, .. } => matches!(
+            operation,
+            Operation::LoopCut { .. }
+                | Operation::CurvedLoopCutReprofile { .. }
+                | Operation::CurvedEdgeSlide { .. }
+                | Operation::EdgeSlide { .. }
+                | Operation::DissolveEdges { .. }
+                | Operation::BevelProfile { .. }
+                | Operation::SetQuadDiagonal { .. }
+                | Operation::SetFaceShading { .. }
+        ),
+        Command::ApplyToSelection { operation, .. } => matches!(
+            operation,
+            SelectionOperation::LoopCut { .. }
+                | SelectionOperation::CurvedLoopCutReprofile { .. }
+                | SelectionOperation::CurvedEdgeSlide { .. }
+                | SelectionOperation::EdgeSlide { .. }
+                | SelectionOperation::DissolveEdges { .. }
+                | SelectionOperation::BevelProfile { .. }
+                | SelectionOperation::SetQuadDiagonal { .. }
+                | SelectionOperation::SetFaceShading { .. }
+        ),
+        Command::SelectQuery { query, .. } => query_uses_quads(query),
+        _ => false,
+    }
+}
+fn mesh_uses_quads(m: &PolyMesh) -> bool {
+    m.faces
+        .values()
+        .any(|f| f.quad_diagonal.is_some() || f.shading != FaceShading::Flat)
+}
+fn content_uses_quads(c: &Content) -> bool {
+    mesh_uses_quads(&c.mesh)
+        || c.program
+            .as_ref()
+            .is_some_and(|p| mesh_uses_quads(&p.base) || program_uses_quads(&p.definition))
+}
+fn program_uses_sweep(p: &program::Program) -> bool {
+    p.steps.iter().any(|s| {
+        matches!(
+            &s.action,
+            program::Action::Edit {
+                operation: program::Edit::Sweep { .. },
+                ..
+            }
+        )
+    })
+}
+fn command_uses_sweep(c: &Command) -> bool {
+    match c {
+        Command::DefineProgram { program } | Command::ReplaceProgram { program } => {
+            program_uses_sweep(program)
+        }
+        Command::Operation { operation, .. } => matches!(operation, Operation::Sweep { .. }),
+        Command::ApplyToSelection { operation, .. } => {
+            matches!(operation, SelectionOperation::Sweep { .. })
+        }
+        _ => false,
+    }
+}
+fn content_uses_sweep(c: &Content) -> bool {
+    c.program
+        .as_ref()
+        .is_some_and(|p| program_uses_sweep(&p.definition))
+}
+fn program_uses_constructors(p: &program::Program) -> bool {
+    p.steps.iter().any(|s| {
+        matches!(
+            &s.action,
+            program::Action::Sphere { .. }
+                | program::Action::Cone { .. }
+                | program::Action::Frustum { .. }
+                | program::Action::Torus { .. }
+                | program::Action::Capsule { .. }
+        )
+    })
+}
+fn command_uses_constructors(c: &Command) -> bool {
+    match c {
+        Command::DefineProgram { program } | Command::ReplaceProgram { program } => {
+            program_uses_constructors(program)
+        }
+        Command::Operation {
+            operation: Operation::Primitive(p),
+            ..
+        } => matches!(
+            p,
+            mesh_model::Primitive::Sphere { .. }
+                | mesh_model::Primitive::Cone { .. }
+                | mesh_model::Primitive::Frustum { .. }
+                | mesh_model::Primitive::Torus { .. }
+                | mesh_model::Primitive::Capsule { .. }
+        ),
+        _ => false,
+    }
+}
+fn content_uses_constructors(c: &Content) -> bool {
+    c.program
+        .as_ref()
+        .is_some_and(|p| program_uses_constructors(&p.definition))
+}
+fn program_uses_revolve(p: &program::Program) -> bool {
+    p.steps.iter().any(|s| {
+        matches!(
+            &s.action,
+            program::Action::Edit {
+                operation: program::Edit::Revolve { .. },
+                ..
+            }
+        )
+    })
+}
+fn command_uses_revolve(c: &Command) -> bool {
+    match c {
+        Command::DefineProgram { program } | Command::ReplaceProgram { program } => {
+            program_uses_revolve(program)
+        }
+        Command::Operation { operation, .. } => matches!(operation, Operation::Revolve { .. }),
+        Command::ApplyToSelection { operation, .. } => {
+            matches!(operation, SelectionOperation::Revolve { .. })
+        }
+        _ => false,
+    }
+}
+fn content_uses_revolve(c: &Content) -> bool {
+    c.program
+        .as_ref()
+        .is_some_and(|p| program_uses_revolve(&p.definition))
+}
+fn program_uses_profiles(p: &program::Program) -> bool {
+    p.steps.iter().any(|s| {
+        matches!(
+            &s.action,
+            program::Action::Profile { .. }
+                | program::Action::Edit {
+                    operation: program::Edit::ExtrudeProfile { .. },
+                    ..
+                }
+        )
+    })
+}
+fn command_uses_profiles(c: &Command) -> bool {
+    match c {
+        Command::DefineProgram { program } | Command::ReplaceProgram { program } => {
+            program_uses_profiles(program)
+        }
+        Command::Operation { operation, .. } => matches!(
+            operation,
+            Operation::Primitive(mesh_model::Primitive::Profile { .. })
+                | Operation::ExtrudeProfile { .. }
+        ),
+        Command::ApplyToSelection { operation, .. } => {
+            matches!(operation, SelectionOperation::ExtrudeProfile { .. })
+        }
+        _ => false,
+    }
+}
+fn mesh_uses_profiles(m: &PolyMesh) -> bool {
+    m.faces
+        .values()
+        .any(|f| !f.hole_starts.is_empty() || !f.hole_names.is_empty())
+}
+fn content_uses_profiles(c: &Content) -> bool {
+    mesh_uses_profiles(&c.mesh)
+        || c.program
+            .as_ref()
+            .is_some_and(|p| mesh_uses_profiles(&p.base) || program_uses_profiles(&p.definition))
+}
+
+impl Document {
+    pub fn to_json(&self) -> Result<String> {
+        self.check()?;
+        let text = serde_json::to_string_pretty(
+            &serde_json::json!({"schema":SCHEMA,"checksum":checksum(&self.state)?,"payload":&self.state}),
+        )?;
+        if text.len() as u64 > MAX_FILE_BYTES {
+            return Err(DocumentError::Invalid(
+                "checkpoint exceeds 64 MiB bound".into(),
+            ));
+        }
+        Ok(text)
+    }
+    pub fn from_json(text: &str) -> Result<Self> {
+        if text.len() as u64 > MAX_FILE_BYTES {
+            return Err(DocumentError::Invalid(
+                "checkpoint exceeds 64 MiB bound".into(),
+            ));
+        }
+        let envelope: FileEnvelope = serde_json::from_str(text)?;
+        if envelope.schema != SCHEMA || envelope.checksum != checksum(&envelope.payload)? {
+            return Err(DocumentError::Invalid(
+                "checkpoint integrity/schema mismatch".into(),
+            ));
+        }
+        let mut state = envelope.payload;
+        migrate_capabilities(&mut state)?;
+        let doc = Self {
+            identity: NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed),
+            state,
+        };
+        doc.check()?;
+        Ok(doc)
+    }
+    pub fn load(path: impl AsRef<Path>) -> Result<Self> {
+        let path = path.as_ref();
+        if std::fs::metadata(path)?.len() > MAX_FILE_BYTES {
+            return Err(DocumentError::Invalid(
+                "checkpoint exceeds 64 MiB bound".into(),
+            ));
+        }
+        Self::from_json(&std::fs::read_to_string(path)?)
+    }
+    /// Write, flush, sync, then rename a same-directory unique temporary file.
+    pub fn save(&self, path: impl AsRef<Path>) -> Result<()> {
+        use std::io::Write;
+        let text = self.to_json()?;
+        let path = path.as_ref();
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let name = path
+            .file_name()
+            .ok_or_else(|| DocumentError::Invalid("missing checkpoint filename".into()))?
+            .to_string_lossy();
+        let temp = parent.join(format!(
+            ".{name}.{}.{}.tmp",
+            std::process::id(),
+            NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let result = (|| -> Result<()> {
+            let mut f = std::fs::OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open(&temp)?;
+            f.write_all(text.as_bytes())?;
+            f.sync_all()?;
+            std::fs::rename(&temp, path)?;
+            std::fs::File::open(parent)?.sync_all()?;
+            Ok(())
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(temp);
+        }
+        result
+    }
+}
+
+#[cfg(test)]
+mod tests;

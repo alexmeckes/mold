@@ -1,6 +1,120 @@
 //! Discoverable input shapes and explicit semantic contracts for API clients.
 //! Schemas describe syntax; planning still checks geometry, bounds and topology.
 use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The wire names of all direct operations, derived from the serde-backed schema.
+pub fn operation_names() -> Vec<String> {
+    let schema = serde_json::to_value(schemars::schema_for!(mesh_model::Operation))
+        .expect("operation schema serializes");
+    variants(&schema)
+        .map(|variant| variant_name(variant).to_owned())
+        .collect()
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error(
+    "unknown operation {operation:?}; discover valid names with capabilities.operations or schema"
+)]
+pub struct UnknownOperation {
+    pub operation: String,
+}
+
+/// A focused semantic contract and independently usable input schemas.
+/// A null selection schema means the direct operation has no same-named selection form.
+pub fn describe_operation(operation: &str) -> Result<Value, UnknownOperation> {
+    let direct = serde_json::to_value(schemars::schema_for!(mesh_model::Operation))
+        .expect("operation schema serializes");
+    let direct = focused_variant(&direct, operation).ok_or_else(|| UnknownOperation {
+        operation: operation.to_owned(),
+    })?;
+    let selection = serde_json::to_value(schemars::schema_for!(crate::SelectionOperation))
+        .expect("selection operation schema serializes");
+    let contracts = contracts();
+    Ok(json!({
+        "schema_version": 1,
+        "operation": operation,
+        "contract": contracts[operation],
+        "schemas": {
+            "operation": direct,
+            "selection_operation": focused_variant(&selection, operation)
+        }
+    }))
+}
+
+fn variants(schema: &Value) -> impl Iterator<Item = &Value> {
+    schema["oneOf"]
+        .as_array()
+        .expect("tagged operation schema has variants")
+        .iter()
+}
+
+fn variant_name(variant: &Value) -> &str {
+    variant["properties"]["kind"]["const"]
+        .as_str()
+        .expect("tagged operation variant has a wire name")
+}
+
+fn focused_variant(schema: &Value, operation: &str) -> Option<Value> {
+    let mut focused = variants(schema)
+        .find(|variant| variant_name(variant) == operation)?
+        .clone();
+    let mut pending = BTreeSet::new();
+    collect_definition_refs(&focused, &mut pending);
+    let mut definitions = BTreeMap::new();
+    while let Some(reference) = pending.pop_first() {
+        if definitions.contains_key(&reference) {
+            continue;
+        }
+        let definition = schema
+            .pointer(
+                reference
+                    .strip_prefix('#')
+                    .expect("local definition reference"),
+            )
+            .expect("generated schema reference resolves")
+            .clone();
+        collect_definition_refs(&definition, &mut pending);
+        definitions.insert(reference, definition);
+    }
+    focused["$schema"] = schema["$schema"].clone();
+    if !definitions.is_empty() {
+        let mut defs = serde_json::Map::new();
+        for (reference, definition) in definitions {
+            // Resolve JSON Pointer escaping so the original definition keys survive.
+            let name = reference
+                .trim_start_matches("#/$defs/")
+                .replace("~1", "/")
+                .replace("~0", "~");
+            defs.insert(name, definition);
+        }
+        focused["$defs"] = Value::Object(defs);
+    }
+    Some(focused)
+}
+
+fn collect_definition_refs(value: &Value, refs: &mut BTreeSet<String>) {
+    match value {
+        Value::Object(object) => {
+            if let Some(reference) = object.get("$ref").and_then(Value::as_str) {
+                assert!(
+                    reference.starts_with("#/$defs/"),
+                    "expected generated local reference"
+                );
+                refs.insert(reference.to_owned());
+            }
+            for child in object.values() {
+                collect_definition_refs(child, refs);
+            }
+        }
+        Value::Array(array) => {
+            for child in array {
+                collect_definition_refs(child, refs);
+            }
+        }
+        _ => {}
+    }
+}
 
 pub fn bundle() -> Value {
     json!({
@@ -71,6 +185,53 @@ pub fn contracts() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn focused_operation_schemas_have_only_reachable_resolved_definitions() {
+        let direct = serde_json::to_value(schemars::schema_for!(mesh_model::Operation)).unwrap();
+        let selection =
+            serde_json::to_value(schemars::schema_for!(crate::SelectionOperation)).unwrap();
+        let names = operation_names();
+        assert_eq!(names.len(), contracts().as_object().unwrap().len());
+        for name in names {
+            let description = describe_operation(&name).unwrap();
+            assert_eq!(description["contract"], contracts()[&name]);
+            for (key, source) in [("operation", &direct), ("selection_operation", &selection)] {
+                let expected = variants(source).find(|variant| variant_name(variant) == name);
+                let schema = &description["schemas"][key];
+                let Some(expected) = expected else {
+                    assert!(schema.is_null(), "{name} {key}");
+                    continue;
+                };
+                assert_eq!(schema["$schema"], source["$schema"]);
+                let mut variant = schema.clone();
+                variant.as_object_mut().unwrap().remove("$defs");
+                variant.as_object_mut().unwrap().remove("$schema");
+                assert_eq!(&variant, expected, "{name} {key}");
+                let mut refs = BTreeSet::new();
+                collect_definition_refs(schema, &mut refs);
+                for reference in &refs {
+                    assert!(
+                        schema.pointer(&reference[1..]).is_some(),
+                        "{name}: {reference}"
+                    );
+                }
+                assert_eq!(
+                    schema["$defs"].as_object().map_or(0, |defs| defs.len()),
+                    refs.len(),
+                    "{name} {key}: unrelated definitions"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_operation_has_discovery_guidance() {
+        let error = describe_operation("not_an_operation").unwrap_err();
+        assert_eq!(error.operation, "not_an_operation");
+        assert!(error.to_string().contains("capabilities.operations"));
+        assert!(error.to_string().contains("schema"));
+    }
+
     #[test]
     fn game_surface_and_edit_variants_have_contracts() {
         let contracts = bundle()["game_contracts"].clone();

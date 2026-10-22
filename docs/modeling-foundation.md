@@ -144,6 +144,11 @@ corruption; it is not an authentication mechanism.
 
 ## JSONL session
 
+The [agent guide](agent-guide.md) provides a smaller CPU-only example and a practical
+selection, revision and retry checklist. Discover one operation with
+`{"command":"describe_operation","operation":"extrude"}`; use `schema` for the
+complete input bundle and semantic contracts.
+
 The session consumes one JSON object per line on standard input and emits one
 JSON result per line. Ordinary request errors are returned as `ok:false` and the
 session continues. The input bound is 1 MiB per line, with at most 32 pending previews.
@@ -154,7 +159,9 @@ cargo run -p mesh-cli -- run < commands.jsonl
 cargo run -p mesh-cli -- run --reference < commands.jsonl
 ```
 
-A short `commands.jsonl` can use named selections and outputs:
+A short `commands.jsonl` can use named selections and outputs. Its fixed revisions
+assume every preceding edit succeeded; an interactive client must inspect each
+response and verify selection kind/count before sending dependent edits:
 
 ```jsonl
 {"command":"capabilities"}

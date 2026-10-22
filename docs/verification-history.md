@@ -1,0 +1,117 @@
+# Recorded verification
+
+These results describe the recorded revisions, not a fresh run of the current checkout.
+Retained artifacts are evidence and, in some cases, test fixtures. Use disposable
+outputs and integration tests for routine reruns; see [contributing](../CONTRIBUTING.md).
+
+The [code cleanup and agent-facing workflow pass](../artifacts/agent-cleanup/verification.md)
+separates CLI protocol/discovery and native persistence, adds focused operation
+schemas, and provides repeatable reference/GPU check commands. Differential checks
+preserve existing capabilities, schemas and historical checkpoint bytes.
+
+The [connected-edge finishing milestone](../artifacts/connected-edge-finishing/verification.md)
+passed **574 workspace tests, zero failures and one existing ignored manual
+diagnostic**, plus strict Clippy and formatting. Its armored hatch exercises mixed
+convex/reentrant chamfer junctions and double-ended segmented bore rims across
+four reusable parts and seven instances (614 triangles). Actual GPU/reference
+geometry and UVs match exactly before and after resize; full native continuation,
+independent geometry/export audits, glTF validation and Godot 4.7 import pass.
+The API now exposes 19 schemas, 64 operation contracts and 36 game contracts.
+
+The preceding shaped-opening milestone passed **544 tests, zero failures and one existing
+ignored manual diagnostic**, with strict Clippy and formatting passing.
+
+The [equipment-enclosure workflow](../artifacts/shaped-openings-panel-seats/verification.md)
+validates concave offsets, shaped slot rims and a matching seat/cover/gasket across
+seven reusable parts and ten instances (672 triangles). GPU/reference positions
+and both UV channels match exactly before and after parameter changes. Independent
+fit/volume audits, glTF validation and actual Godot 4.7 import pass. The API exposes
+19 schemas, 62 operation contracts and 36 game contracts.
+
+The openings/fitted-panels milestone passed **504 workspace tests, 0 failed,
+1 existing ignored manual diagnostic**, plus strict Clippy and formatting. All
+19 schemas, 58 operation contracts and 36 game contracts were discoverable through
+the API at that revision. The seven-part, 940-triangle cosmetic receiver validates complete opening
+rims, two fitted curved panels, attributed rail bevels and projected fasteners.
+Independent closest-feature distances certify the panel gaps, and analytic volume
+and profile checks verify the opening. GPU/reference maximum position difference
+is 1.79e-7 under the unchanged 2e-6 policy; both UV channels match exactly. Khronos
+reports zero errors/warnings and actual Godot import passes. See
+[opening/panel verification](../artifacts/openings-fitted-panels/verification.md) for
+reproducible checks, final-build replay and bounded contracts. Optimization remains paused.
+
+The finished-asset editing milestone passed **476 workspace tests, 0 failed,
+1 existing ignored manual diagnostic**, plus strict Clippy and formatting. All
+18 schemas, 56 operation contracts and 36 game contracts were discoverable through
+the API at that revision. The robot forearm validates local convex/concave bevels, curved quad
+support editing and six surface-mounted details through parameter replay, native
+reopening and GPU/reference comparison (maximum position difference 2.98e-7
+under the unchanged 2e-6 policy). Its four assembled instances total 896 triangles;
+Khronos reports zero errors/warnings and actual Godot import passes. See
+[finished-asset verification](../artifacts/finished-asset-editing/verification.md) for
+reproducible evidence and bounded contracts. Optimization remains paused.
+
+The shell-finishing milestone passed **460 workspace tests, 0 failed, 1 existing
+ignored manual diagnostic**, plus strict Clippy and formatting. Eighteen schemas,
+52 operation contracts and 36 game contracts were discoverable at that revision. The shoulder workflow
+verifies attributed shell rims, a hollow conduit and seven seated curve-following
+fasteners through parameter replay, native reopening, GPU/reference comparison,
+Khronos validation and actual Godot import. Maximum position difference is
+4.77e-7 under the unchanged 2e-6 policy; UV channels match exactly. See
+[shell-finishing verification](../artifacts/shell-finishing/verification.md) for the
+four-part, 1,576-triangle asset, reproducible checks and bounded claims.
+
+The curved hard-surface milestone records **410 workspace tests passed, 0 failed,
+1 existing ignored manual diagnostic**, followed by focused UV, tangent and JSONL
+regression checks after review fixes. Strict workspace Clippy and formatting pass.
+Sixteen schemas, 46 operation examples and 36 game contracts were discoverable at that revision.
+The helmet workflow exercises editable crease/lattice controls, conforming,
+bevels, two UV channels, regeneration, persistence, articulated export and Godot
+import. See [curved hard-surface verification](../artifacts/curved-hard-surface/verification.md)
+for measured GPU/reference tolerances, independent export checks and bounded claims.
+
+The previous articulated game-asset milestone passed **386 tests, 0 failed, 1 existing
+ignored manual diagnostic**, plus strict workspace Clippy and formatting. Sixteen
+schemas and 33 game contracts were discoverable at that revision. Independent Godot import checks, with animation key reduction disabled, verify
+rigid animation, fixed hinge pivots and attached collision; one axis-parallel physics
+ray mismatch is retained as a known negative case. See
+[articulated verification](../artifacts/articulated-game-assets/verification.md) for
+the crate workflow, exact bounds and engine-import evidence.
+
+The previous modular game-asset milestone recorded **362 tests**, with one existing ignored
+manual diagnostic, plus strict workspace Clippy and formatting. The doorway
+matches GPU/CPU meshes and GLB bytes, preserves attributes through parameter
+regeneration and save/reopen, and keeps its collision aperture open. Khronos
+validation reports zero errors/warnings. Thirteen schemas and 27 game contracts
+were discoverable at that revision. See [modular verification](../artifacts/modular-game-assets/verification.md)
+for evidence, bounded contracts and final follow-up checks.
+
+The previous game asset checkpoint recorded **334 passed, 0 failed, 1 ignored**
+(the pre-existing manual Metal diagnostic). Game-specific model, document, CLI and
+GPU tests were rerun after review. Strict Clippy and formatting pass. The game kit
+matches the explicit CPU mesh exactly, including attributes, and survives parameter
+changes, rejection, undo/redo and native reopening. Rock LODs reach 80→60→40 triangles.
+Both GLBs pass Khronos validation with zero errors and zero warnings. Eight generated
+schemas and all 43 operation examples pass independent schema validation; 22 game
+contracts were discoverable through the API at that revision.
+[Game verification](../artifacts/game-assets/verification.md) ·
+[Workspace tests](../artifacts/game-assets/validation/workspace.log) ·
+[Final game tests](../artifacts/game-assets/validation/targeted-final.log).
+The [previous 316-test checkpoint](../artifacts/angled-modeling/verification.md)
+retains the angled duct, concave CSG, face-local feature and partial fillet evidence.
+The [previous 302-test checkpoint](../artifacts/mechanical-modeling/verification.md)
+retains the enclosure/lid and mechanical feature evidence.
+The [previous 286-test checkpoint](../artifacts/modeling-primitives/verification.md)
+retains hollow-body, gasket, chamfer and deformation workflow evidence.
+The [previous 270-test checkpoint](../artifacts/composable-bracket/verification.md)
+retains the composable-solid bracket workflow evidence.
+The [earlier 259-test checkpoint](../artifacts/solid-modeling-verification/report.json)
+retains the preceding loft, Boolean, repetition and subdivision workflow evidence.
+
+Examples include a [hollow tapered duct](../artifacts/loft-duct/report.json),
+[mirror/arrays and subdivision](../artifacts/repetition-subdivision/report.json),
+[Boolean solids](../artifacts/solid-booleans/report.json),
+[mounting plate](../artifacts/mounting-plate/verification.md), and
+[bent hollow tube](../artifacts/bent-hollow-tube/verification.md).
+Recorded drivers refuse to overwrite evidence; use the integration tests for routine
+reruns. See [contributing](../CONTRIBUTING.md) for evidence and validation conventions.

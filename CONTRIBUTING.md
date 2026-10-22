@@ -1,15 +1,57 @@
 # Working on Geometry
 
 Use the pinned toolchain in `rust-toolchain.toml` and committed `Cargo.lock`.
-Run commands from the workspace root. A compatible GPU is required for GPU and CLI
-integration tests; CPU-only tests are available as a separate, explicit check.
+Run commands from the workspace root. GPU integration tests require a compatible
+adapter; reference protocol and CPU-only tests can be run explicitly without one.
 
 ## Scope and checks
+
+Start with [the agent guide](docs/agent-guide.md) for the source map, API layers and
+request recovery. Use the smallest check that covers the changed behavior. A
+documentation-only change needs local links and changed runnable examples checked;
+it does not require a full build or GPU run.
 
 Core modeling is the current priority. Keep optimization experiments separate unless
 explicitly requested. Preserve the distinction between CPU topology planning, GPU
 construction, and CPU publication validation; never describe a reference fallback
 as successful GPU execution.
+
+For a repeatable integration check, the standard-library-only runner records commands,
+logs, the release binary hash, backend details and a machine-readable `summary.json`:
+
+```sh
+python3 scripts/check.py quick --dry-run
+python3 scripts/check.py quick
+# Broader CPU coverage:
+python3 scripts/check.py reference
+# Full workspace suite and actual GPU smoke with exact reference-mesh comparison:
+python3 scripts/check.py gpu
+```
+
+| Mode | Checks |
+| --- | --- |
+| `quick` | Formatting, runner self-tests, strict workspace Clippy, release CLI build and explicit-reference protocol smoke |
+| `reference` | Everything in `quick`, plus CPU tests for core/reference/model/document |
+| `gpu` | Everything in `quick`, plus the full workspace test suite and actual GPU protocol smoke |
+
+The smoke checks discovery, replay, stale revisions, private preview/discard,
+undo/redo and native reopening. GPU failure fails the run; there is no fallback.
+Outputs default to a fresh ignored `artifacts/local/check-*` directory. `--out PATH`
+requires a new directory and refuses any existing path; `--dry-run` creates no files.
+The runner uses `CARGO_PROFILE_RELEASE_LTO=off` only when it is unset and records the
+effective value. It does not change Cargo profiles or geometry algorithms. Use
+focused tests while implementing; the runner is broader than a docs-only check.
+
+Targeted examples (replace the integration-test name for the feature being changed):
+
+```sh
+cargo test --release -p mesh-document --test transactions
+cargo test --release -p mesh-cli --test cli reference_protocol_revision_guards_replay_persistence_and_recovery
+```
+
+The filtered CLI test above explicitly uses the reference executor. For actual GPU
+coverage, use the relevant GPU test (for example `actual_gpu_demo_creates_validated_artifacts`
+in the same integration test). For the complete CPU suite and workspace checks:
 
 ```sh
 cargo test --release -p mesh-core -p mesh-reference -p mesh-model -p mesh-document
@@ -36,8 +78,10 @@ GPU comparisons. Validate parameter regeneration, provenance and native persiste
 when adding document or program features. GPU/CPU agreement alone is not independent
 proof if both use the same planner.
 
-When adding a native capability, extend the upgrade chain and update legacy-checkpoint
-fixtures to remove the new flag along with later-version flags. A simulated old
+When adding a native capability, append its name, diagnostic and complete usage guard
+to `CAPABILITY_UPGRADES` in `crates/mesh-document/src/native.rs`. Preserve the ordered
+wire names. Native unit tests use `capabilities_before` to construct old prefixes;
+update other legacy-checkpoint fixtures to remove the new flag and later flags. A simulated old
 checkpoint must contain a valid historical capability prefix; keeping a new flag
 while removing its predecessors tests an invalid format instead of migration.
 
@@ -61,9 +105,11 @@ files, build products and personal editor state out of commits.
 
 ## Documentation
 
-Update the root capability table, the relevant feature guide, and protocol capability
-metadata when a contract changes. Keep current support distinct from the proposed
-architecture. Historical benchmark conclusions and counts should remain labeled by
+When a contract changes, update the relevant feature guide and protocol capability
+metadata; update the root capability table when its summary changes. Keep the README
+compact: place new recorded results in [verification history](docs/verification-history.md)
+and link their reports, rather than appending milestone chronology to the front door.
+Keep current support distinct from the proposed architecture. Historical benchmark conclusions and counts should remain labeled by
 experiment; update current verification by recording a new report, not rewriting old
 results. Link to exact limitations, especially Boolean convexity, sampled surfaces,
 subdivision masks and CPU/GPU execution boundaries.

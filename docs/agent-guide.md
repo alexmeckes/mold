@@ -1,0 +1,165 @@
+# Agent and client guide
+
+Use this guide to find the correct interface and make a bounded edit. Start with
+[capabilities and limits](../README.md#what-works), then read the relevant
+[feature guide](README.md). Optimization is paused.
+
+## Choose the layer
+
+| Task | Entry point |
+| --- | --- |
+| Drive a modeling session or inspect/export a document | JSONL `mesh-cli run`; requests in [`mesh-cli/src/protocol.rs`](../crates/mesh-cli/src/protocol.rs) |
+| Build an editable parameterized asset | [`Program`, `Action`, `Edit`, `Target`](../crates/mesh-document/src/program.rs), [program guide](parameterized-modeling.md) |
+| Change atomicity, named selections, persistence or replay | [`mesh-document/src/lib.rs`](../crates/mesh-document/src/lib.rs), [document overview](../crates/mesh-document/README.md) |
+| Change checkpoint validation or native capability upgrades | [`mesh-document/src/native.rs`](../crates/mesh-document/src/native.rs) and its `native/` modules |
+| Implement geometry or topology and recipe planning | [`Operation`, `plan`, `PolyMesh`](../crates/mesh-model/src/lib.rs), [model overview](../crates/mesh-model/README.md) and operation-specific modules |
+| Change configured GPU recipe execution | [`mesh-gpu/src/modeling.rs`](../crates/mesh-gpu/src/modeling.rs), [execution boundary](modeling-foundation.md#execution-and-publication) |
+| Work on the historical triangle/candidate experiments | `mesh-core`, `mesh-reference`, `mesh-prototype`; [prototype guide](prototype-usage.md) |
+
+CLI orchestration stays in [`main.rs`](../crates/mesh-cli/src/main.rs); runtime
+capability assembly lives in [`capabilities.rs`](../crates/mesh-cli/src/capabilities.rs).
+
+The direct model operation, document selection operation and program edit are
+separate types. An operation supported by one layer need not have a wrapper in the
+others. A direct `Operation` accepts typed entity IDs; `apply_to_selection` resolves
+named document selections; program edits resolve named outputs or semantic queries
+again on each regeneration. Do not transplant an example between these shapes.
+
+## Extend an operation across layers
+
+Use the smallest supported surface, and document any layer that remains unavailable.
+For a new operation, inspect these registration points together:
+
+- `mesh-model/src/lib.rs`: typed `Operation`, planning dispatch and output roles;
+  keep geometry in its operation-specific module.
+- `mesh-document/src/lib.rs`: `SelectionOperation` and selection resolution;
+  `program.rs` and its resolver modules: parameterized `Edit` and replay.
+- `operation-contracts.json`: selection requirements, limits, attribute policy,
+  named roles and runnable direct example. Game suboperations also have game contracts.
+- `native.rs`: append-only capability guard for current content, history and retained
+  receipts. A guard must detect an operation even after undo and a new branch.
+
+Schemas come from the typed inputs. Advertised direct-operation membership and focused
+lookup come from those schemas; do not add a separate operation-name list in the CLI.
+Test the applicable layers, failures and continuation, then update the feature guide.
+
+## Discover before constructing requests
+
+Use explicit reference execution for CPU-only discovery:
+
+```sh
+cargo run --release -p mesh-cli -- run --reference <<'JSONL'
+{"command":"describe_operation","operation":"extrude"}
+JSONL
+```
+
+The result contains `schema_version`, `operation`, the authoritative `contract`, and
+`schemas.operation` plus `schemas.selection_operation` (null when no wrapper exists).
+Each returned schema includes its reachable definitions. The contract describes
+selection requirements, geometry/topology bounds, attribute behavior, output roles
+and a direct-operation example. Schema validity alone does not prove a geometric
+input satisfies that contract. Unknown operation names return `ok:false` without
+changing the revision.
+
+Use `capabilities` for the operation list, execution backend and budgets. Use `schema`
+for the full bundle, including JSONL requests, document commands, program inputs,
+queries, game edits and semantic contracts. The backing metadata lives in
+[`schema.rs`](../crates/mesh-document/src/schema.rs),
+[`operation-contracts.json`](../crates/mesh-document/src/operation-contracts.json) and
+[`game-contracts.json`](../crates/mesh-document/src/game-contracts.json).
+For a game suboperation, inspect the full bundle and its game contract.
+
+## Run a small reference session
+
+This example starts a new document, creates a box, names its upward face and
+extrudes it. It does not write files. Run from the repository root:
+
+```sh
+cargo run --release -p mesh-cli -- run --reference <<'JSONL'
+{"command":"apply","request_id":"box","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[2,2,2]}},"output_prefix":"box"}]}
+{"command":"select_normal","request_id":"top","expected_revision":1,"name":"top","normal":[0,0,1],"min_dot":0.999}
+{"command":"resolve","name":"top"}
+{"command":"apply","request_id":"raise-top","expected_revision":2,"commands":[{"command":"apply_to_selection","name":"$top","operation":{"kind":"extrude","offset":[0,0,1]},"output_prefix":"raised"}]}
+{"command":"resolve","name":"raised.cap"}
+{"command":"inspect"}
+JSONL
+```
+
+All six responses should have `ok:true`; the selected `top` and `raised.cap` each
+resolve to one face, and the final revision is 3. The box has signed volume 12 after
+extrusion. This fixed example assumes the preceding lines succeeded. A controller
+must check each response and selection count before sending dependent requests.
+A JSONL session continues after ordinary request errors: process exit status alone
+is not proof that every request succeeded.
+
+Remove `--reference` to request actual GPU execution. Initialization/execution failure
+does not choose the reference executor. Report the backend from capabilities or
+receipts; the model path includes CPU planning and publication validation even when
+recipe construction uses the GPU.
+
+## Select semantically and check cardinality
+
+Prefer an operation's output roles to guessed IDs. `output_prefix:"raised"` publishes
+roles such as `raised.cap`; `apply_to_selection` can consume `"$raised.cap"`.
+`resolve` returns revision-qualified references. Roles may be empty and are specific
+to the operation; face roles do not automatically imply vertex or edge groups.
+Document outputs prefix vertex roles with `vertices.` and edge roles with `edges.`.
+
+For interactive commands, resolve/query, verify entity kind and expected count in the
+controller, then submit the edit at that same revision. `select_normal` itself does
+not enforce a count. Programs enforce it inside each `Target`; for example:
+
+```json
+{"source":{"kind":"output","step":"opening","role":"cap"},"entity_kind":"face","min_count":1,"max_count":1}
+```
+
+That fragment is a program target, not a complete JSONL request. See the
+[program guide](parameterized-modeling.md#definition-and-dependencies) for query
+sources and complete programs. Generated IDs change on regeneration; never persist
+those IDs as construction dependencies. Parse u64 IDs losslessly (including values
+above JavaScript's safe-integer range); mesh-map keys are decimal strings.
+
+## Revisions, previews and recovery
+
+- Read the current revision with `inspect`. Successful published edits, selection
+  changes, undo and redo advance it. Read-only queries and `prepare` do not.
+- Send a fresh `request_id` and `expected_revision` for each intended `apply` or
+  `prepare`. All document commands in one request succeed privately or publish none.
+- Use `prepare` with the same fields as `apply` to inspect `preview`, `outputs` and
+  `provenance`. Publish with `{"command":"commit","token":"RETURNED_TOKEN"}` or
+  release it with `{"command":"discard","token":"RETURNED_TOKEN"}`. The returned
+  token belongs to this process/document/base revision; do not invent or persist it.
+- After another edit, undo or redo, old references/previews are stale. Reinspect,
+  resolve semantic selections again and prepare against the new revision. Commit
+  consumes its token even if the candidate is stale; reprepare rather than reuse it.
+- For a lost response, retry the exact same command list and `request_id` to recover
+  its recorded receipt. Matching requests are deduplicated; changed commands with
+  that ID conflict. A replay returns the original receipt without making a new edit,
+  even if the document has since moved on. Inspect current state before continuing.
+- On `ok:false`, read `error`, `diagnostic` and the reported `revision`. Correct the
+  failing bounds, selection or revision; do not assume a partial edit or implicit
+  repair. A program-step failure identifies the consuming step. Use a new request ID
+  for the corrected intended edit.
+
+At most 32 previews can remain pending. Import/load replace the document and clear
+pending previews. While a program is active, edit its definition/parameters or bake
+it before ordinary direct document edits. [Native checkpoints](modeling-foundation.md#transactions-history-and-persistence)
+retain editable intent; OBJ and the HTML snapshot viewer do not run transactions.
+
+## Verify and leave reproducible outputs
+
+Use the [contributing checks](../CONTRIBUTING.md#scope-and-checks) for the changed layer.
+`python3 scripts/check.py quick` runs formatting, runner self-tests, strict Clippy, a
+release CLI build and reference protocol smoke. `reference` adds CPU tests; `gpu` adds
+the full workspace suite and actual GPU smoke compared with reference. Preview
+commands with `--dry-run`; each actual run writes logs and `summary.json` to a fresh
+ignored directory (or new `--out PATH`).
+A protocol change should exercise success, expected rejection and continued session
+behavior. Geometry changes need independent expectations plus relevant execution
+comparisons; shared-planner GPU/reference agreement alone is insufficient.
+
+Keep new logs, checkpoints and exports in a fresh subdirectory of ignored
+`artifacts/local/`, or a temporary directory. Create parent directories before JSONL
+exports. Existing recorded drivers refuse to overwrite their evidence; use focused
+integration tests for ordinary reruns. Retained reports are indexed in the
+[verification history](verification-history.md) and describe their original revisions.

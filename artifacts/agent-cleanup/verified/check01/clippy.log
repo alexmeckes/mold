@@ -1,0 +1,43 @@
+    Checking mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+error: returning the result of a `let` binding from a block
+   --> crates/mesh-document/src/native.rs:335:5
+    |
+318 | /     let uses_program = state.content.program.is_some()
+319 | |         || state.history.iter().any(|e| {
+320 | |             e.before.program.is_some()
+321 | |                 || e.after.program.is_some()
+...   |
+333 | |                     .any(|p| p.program_step.is_some())
+334 | |         });
+    | |___________- unnecessary `let` binding
+335 |       uses_program
+    |       ^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#let_and_return
+    = note: `-D clippy::let-and-return` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::let_and_return)]`
+help: return the expression directly
+    |
+318 ~     
+319 ~     state.content.program.is_some()
+320 +         || state.history.iter().any(|e| {
+321 +             e.before.program.is_some()
+322 +                 || e.after.program.is_some()
+323 +                 || e.commands.iter().any(program_command)
+324 +                 || e.receipt
+325 +                     .provenance
+326 +                     .iter()
+327 +                     .any(|p| p.program_step.is_some())
+328 +         })
+329 +         || state.requests.values().any(|r| {
+330 +             r.commands.iter().any(program_command)
+331 +                 || r.receipt
+332 +                     .provenance
+333 +                     .iter()
+334 +                     .any(|p| p.program_step.is_some())
+335 +         })
+    |
+
+error: could not compile `mesh-document` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `mesh-document` (lib test) due to 1 previous error

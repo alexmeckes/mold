@@ -1,0 +1,1483 @@
+use super::*;
+use crate::*;
+
+/// Recreate a released prefix without listing every feature added after it.
+fn capabilities_before(capability: &str) -> Vec<String> {
+    let mut capabilities = capabilities();
+    let index = capabilities
+        .iter()
+        .position(|name| name == capability)
+        .unwrap();
+    capabilities.truncate(index);
+    capabilities
+}
+
+#[test]
+fn native_capability_order_is_stable() {
+    assert_eq!(
+        capabilities(),
+        [
+            "polygon_mesh_v1",
+            "stable_ids_v1",
+            "transactions_v1",
+            "named_selections_v1",
+            "linear_history_v1",
+            "construction_program_v1",
+            "profiles_with_holes_v1",
+            "revolve_v1",
+            "rotational_primitives_v1",
+            "sweep_v1",
+            "quad_modeling_v1",
+            "solid_tools_v1",
+            "composable_solids_v1",
+            "modeling_primitives_v1",
+            "mechanical_modeling_v1",
+            "angled_modeling_v1",
+            "game_assets_v1",
+            "modular_game_assets_v1",
+            "articulated_game_assets_v1",
+            "curved_hard_surface_v1",
+            "surface_detailing_v1",
+            "shell_finishing_v1",
+            "surface_attachments_v1",
+            "prismatic_bevel_v1",
+            "curved_quad_editing_v1",
+            "opening_rims_v1",
+            "finishing_attributes_v1",
+            "fitted_panels_v1",
+            "concave_profile_offsets_v1",
+            "shaped_opening_rims_v1",
+            "panel_seats_v1",
+            "profile_append_v1",
+            "edited_opening_rims_v1",
+            "connected_bevel_v1",
+        ]
+    );
+}
+
+#[test]
+fn every_released_prefix_migrates_without_changing_checkpoint_data() {
+    let baseline = serde_json::to_value(checkpoint()).unwrap();
+    let current = capabilities();
+    for length in BASE_CAPABILITIES.len()..=current.len() {
+        let mut state: Checkpoint = serde_json::from_value(baseline.clone()).unwrap();
+        state.capabilities.truncate(length);
+        let doc = Document::from_json(&with_valid_checksum(state)).unwrap();
+        assert_eq!(
+            serde_json::to_value(&doc.state).unwrap(),
+            baseline,
+            "prefix length {length}"
+        );
+        let text = doc.to_json().unwrap();
+        assert_eq!(Document::from_json(&text).unwrap().to_json().unwrap(), text);
+    }
+}
+
+#[test]
+fn unreleased_capability_lists_keep_the_unsupported_checkpoint_diagnostic() {
+    let current = capabilities();
+    let mut invalid = Vec::new();
+    for length in 0..BASE_CAPABILITIES.len() {
+        invalid.push(current[..length].to_vec());
+    }
+    for index in 0..current.len() {
+        let mut unknown = current.clone();
+        unknown[index] = "unknown_v1".into();
+        invalid.push(unknown);
+        let mut duplicate = current.clone();
+        duplicate.insert(index, current[index].clone());
+        invalid.push(duplicate);
+        if index + 1 < current.len() {
+            let mut gap = current.clone();
+            gap.remove(index);
+            invalid.push(gap);
+            let mut reordered = current.clone();
+            reordered.swap(index, index + 1);
+            invalid.push(reordered);
+        }
+    }
+    let mut extra = current;
+    extra.push("unknown_v1".into());
+    invalid.push(extra);
+    for capabilities in invalid {
+        let mut state = checkpoint();
+        state.capabilities = capabilities.clone();
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap();
+        assert_eq!(
+            error.to_string(),
+            "invalid document: unsupported checkpoint schema/capabilities",
+            "{capabilities:?}"
+        );
+    }
+}
+
+#[test]
+fn typed_migration_guards_cover_current_history_and_abandoned_requests() {
+    use serde_json::json;
+    let edit = |operation| {
+        json!({
+            "kind": "edit",
+            "target": {
+                "source": {"kind": "output", "step": "base", "role": "faces"},
+                "entity_kind": "face", "min_count": 1, "max_count": 1
+            },
+            "operation": operation
+        })
+    };
+    let cases = [
+        (
+            "construction_program_v1",
+            "program data requires construction_program_v1 capability",
+            json!({"kind": "box", "size": [1, 1, 1]}),
+        ),
+        (
+            "profiles_with_holes_v1",
+            "profile data requires profiles_with_holes_v1 capability",
+            json!({"kind": "profile", "outer": {"kind": "rectangle", "center": [0, 0], "size": [1, 1]}, "holes": []}),
+        ),
+        (
+            "revolve_v1",
+            "revolve data requires revolve_v1 capability",
+            edit(
+                json!({"kind": "revolve", "axis_origin": [0, 0, 0], "axis_direction": [0, 1, 0], "angle_degrees": 360, "segments": 8}),
+            ),
+        ),
+        (
+            "rotational_primitives_v1",
+            "constructor data requires rotational_primitives_v1 capability",
+            json!({"kind": "sphere", "radius": 1, "segments": 8, "rings": 4}),
+        ),
+        (
+            "sweep_v1",
+            "sweep data requires sweep_v1 capability",
+            edit(
+                json!({"kind": "sweep", "path": [[0, 0, 0], [0, 0, 1]], "initial_up": [0, 1, 0], "twist_degrees": 0}),
+            ),
+        ),
+        (
+            "quad_modeling_v1",
+            "quad modeling data requires quad_modeling_v1 capability",
+            edit(json!({"kind": "set_quad_diagonal", "diagonal": null})),
+        ),
+        (
+            "solid_tools_v1",
+            "solid tool data requires solid_tools_v1 capability",
+            edit(json!({"kind": "subdivide"})),
+        ),
+        (
+            "composable_solids_v1",
+            "composable solid data requires composable_solids_v1 capability",
+            json!({"kind": "body", "steps": [], "outputs": {}}),
+        ),
+        (
+            "modeling_primitives_v1",
+            "new modeling data requires modeling_primitives_v1 capability",
+            edit(json!({"kind": "profile_offset", "distance": 0.1})),
+        ),
+        (
+            "mechanical_modeling_v1",
+            "mechanical data requires mechanical_modeling_v1 capability",
+            edit(json!({"kind": "inset_region", "distance": 0.1})),
+        ),
+    ];
+    for (capability, diagnostic, action) in cases {
+        let definition: program::Program = serde_json::from_value(json!({
+            "version": 1, "parameters": {}, "steps": [{"name": "feature", "action": action}]
+        }))
+        .unwrap();
+        // These typed payloads deliberately need not replay: capability rejection
+        // precedes normal semantic validation in every historical migration.
+        for location in 0..5 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let program = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            let command = Command::DefineProgram {
+                program: definition.clone(),
+            };
+            match location {
+                0 => state.content.program = program,
+                1 => state.history[0].before.program = program,
+                2 => state.history[0].after.program = program,
+                3 => state.history[0].commands = vec![command],
+                4 => state.requests.get_mut("box").unwrap().commands = vec![command],
+                _ => unreachable!(),
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap();
+            assert_eq!(
+                error.to_string(),
+                format!("invalid document: {diagnostic}"),
+                "{capability} at location {location}"
+            );
+        }
+    }
+}
+
+#[test]
+fn construction_program_guard_checks_history_and_abandoned_receipt_provenance() {
+    for abandoned in [false, true] {
+        let mut state = checkpoint();
+        state.capabilities = capabilities_before("construction_program_v1");
+        let receipt = if abandoned {
+            &mut state.requests.get_mut("box").unwrap().receipt
+        } else {
+            &mut state.history[0].receipt
+        };
+        receipt.provenance[0].program_step = Some("feature".into());
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap();
+        assert_eq!(
+            error.to_string(),
+            "invalid document: program data requires construction_program_v1 capability"
+        );
+    }
+}
+
+struct Reference;
+impl Executor for Reference {
+    fn backend_name(&self) -> &str {
+        "test-only-reference"
+    }
+    fn execute(&mut self, p: &OperationPlan) -> std::result::Result<PolyMesh, String> {
+        mesh_model::evaluate_reference(p).map_err(|e| e.to_string())
+    }
+}
+fn checkpoint() -> Checkpoint {
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply(
+        "box",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    let id = d.mesh().faces.keys().next().unwrap().0;
+    d.set_selection("face", EntityKind::Face, vec![id]).unwrap();
+    d.state
+}
+fn with_valid_checksum(state: Checkpoint) -> String {
+    serde_json::to_string(&FileEnvelope {
+        schema: SCHEMA,
+        checksum: checksum(&state).unwrap(),
+        payload: state,
+    })
+    .unwrap()
+}
+#[test]
+fn semantic_history_and_allocator_corruption_rejected_even_with_recomputed_checksum() {
+    let mut state = checkpoint();
+    state.next_id = 1;
+    assert!(Document::from_json(&with_valid_checksum(state)).is_err());
+    let mut state = checkpoint();
+    let id = *state.content.mesh.faces.keys().next().unwrap();
+    state.history[1]
+        .before
+        .selections
+        .insert("tamper".into(), Selection::faces([id]));
+    assert!(Document::from_json(&with_valid_checksum(state)).is_err());
+    let mut state = checkpoint();
+    state.history[0].operation_version = 999;
+    assert!(Document::from_json(&with_valid_checksum(state)).is_err());
+    let mut state = checkpoint();
+    state.capabilities.push("unknown".into());
+    assert!(Document::from_json(&with_valid_checksum(state)).is_err());
+}
+#[test]
+fn mechanical_capability_guards_active_and_abandoned_requests() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("mechanical_modeling_v1");
+    assert!(Document::from_json(&with_valid_checksum(old)).is_ok());
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply(
+        "box",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    d.apply(
+        "fillet",
+        vec![Operation::FilletNetwork {
+            edges: d.mesh().edges.keys().copied().collect(),
+            radius: 0.25,
+            segments: 2,
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    let mut state: Checkpoint =
+        serde_json::from_slice(&serde_json::to_vec(&d.state).unwrap()).unwrap();
+    state.capabilities = capabilities_before("mechanical_modeling_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("mechanical_modeling_v1")
+    );
+    d.undo().unwrap();
+    d.apply(
+        "branch",
+        vec![Operation::SetMaterial {
+            faces: d.mesh().faces.keys().copied().collect(),
+            material: 9,
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    let mut state: Checkpoint =
+        serde_json::from_slice(&serde_json::to_vec(&d.state).unwrap()).unwrap();
+    state.capabilities = capabilities_before("mechanical_modeling_v1");
+    assert!(
+        !state
+            .history
+            .iter()
+            .flat_map(|e| &e.commands)
+            .any(uses_mechanical)
+    );
+    assert!(
+        Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("mechanical_modeling_v1")
+    );
+}
+#[test]
+fn angled_capability_guards_active_history_and_abandoned_requests() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("angled_modeling_v1");
+    assert!(Document::from_json(&with_valid_checksum(old)).is_ok());
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply(
+        "box",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    d.apply(
+        "cut",
+        vec![Operation::PlaneCut {
+            origin: [0.; 3],
+            normal: [0., 0., 1.],
+            keep: mesh_model::boolean::CutSide::Negative,
+            cap: true,
+            cap_material: 0,
+            separation: 0.,
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for abandoned in [false, true] {
+        if abandoned {
+            d.undo().unwrap();
+            d.apply(
+                "branch",
+                vec![Operation::SetMaterial {
+                    faces: d.mesh().faces.keys().copied().collect(),
+                    material: 3,
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+            assert!(!d.state.history.iter().any(uses_angled));
+        }
+        let mut state: Checkpoint =
+            serde_json::from_slice(&serde_json::to_vec(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("angled_modeling_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("angled_modeling_v1")
+        );
+    }
+}
+#[test]
+fn game_capability_required_for_history_and_old_checkpoints_upgrade() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("game_assets_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state))
+            .unwrap()
+            .capabilities()
+            .contains(&"game_assets_v1".into())
+    );
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply(
+        "grid",
+        vec![Operation::Game(mesh_model::game::GameOperation::Create {
+            surface: mesh_model::game::Surface::Grid {
+                size: [2.; 2],
+                divisions: [2; 2],
+            },
+            origin: [0.; 3],
+            material: 0,
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    d.undo().unwrap();
+    let mut state: Checkpoint =
+        serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+    state.capabilities = capabilities_before("game_assets_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("game_assets_v1")
+    );
+}
+#[test]
+fn modular_capability_checks_abandoned_history_and_upgrades_old_game_documents() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("modular_game_assets_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state))
+            .unwrap()
+            .capabilities()
+            .contains(&"modular_game_assets_v1".into())
+    );
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply(
+        "grid",
+        vec![Operation::Game(mesh_model::game::GameOperation::Create {
+            surface: mesh_model::game::Surface::Grid {
+                size: [2.; 2],
+                divisions: [2; 2],
+            },
+            origin: [0.; 3],
+            material: 0,
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    d.apply(
+        "charts",
+        vec![Operation::Game(mesh_model::game::GameOperation::Edit {
+            faces: d.mesh().faces.keys().copied().collect(),
+            edit: mesh_model::game::Edit::UnwrapCharts {
+                padding: 0.01,
+                channel: 0,
+            },
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    d.undo().unwrap();
+    let mut state: Checkpoint =
+        serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+    state.capabilities = capabilities_before("modular_game_assets_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("modular_game_assets_v1")
+    );
+}
+#[test]
+fn articulated_capability_checks_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("articulated_game_assets_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"articulated_game_assets_v1".into())
+    );
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply(
+        "box",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    d.apply(
+        "copy",
+        vec![Operation::Game(mesh_model::game::GameOperation::Edit {
+            faces: d.mesh().faces.keys().copied().collect(),
+            edit: mesh_model::game::Edit::DuplicateRegion {
+                offset: [4., 0., 0.],
+                cap: mesh_model::game::RegionCap::Open,
+            },
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "new-branch",
+                vec![Operation::SetMaterial {
+                    faces: d.mesh().faces.keys().copied().collect(),
+                    material: 2,
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("articulated_game_assets_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("articulated_game_assets_v1")
+        );
+    }
+}
+#[test]
+fn articulated_classifier_covers_program_and_selection_payloads() {
+    for kind in [
+        "duplicate_region",
+        "separate_region",
+        "cut_region",
+        "connect_corners",
+        "prismatic_fillet",
+        "unwrap_disk",
+    ] {
+        assert!(uses_articulated(
+            &serde_json::json!({"nested":[{"kind":kind}]})
+        ));
+    }
+    assert!(!uses_articulated(&serde_json::json!({"kind":"grid"})));
+}
+#[test]
+fn attachment_capability_covers_current_history_and_abandoned_receipts() {
+    use mesh_model::{conform, surface_attach::SurfaceAttachParams};
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply(
+        "box",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [0.2; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    let faces = d.mesh().faces.keys().copied().collect::<Vec<_>>();
+    d.apply(
+        "target",
+        vec![Operation::LinearArray {
+            faces: faces.clone(),
+            offset: [0., 0., -3.],
+            count: 2,
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    let target_faces = d
+        .mesh()
+        .faces
+        .iter()
+        .filter(|(id, f)| {
+            !faces.contains(id)
+                && f.vertices
+                    .iter()
+                    .all(|v| (d.mesh().vertices[v][2] + 2.9).abs() < 1e-5)
+        })
+        .map(|(id, _)| *id)
+        .collect();
+    d.apply(
+        "attach",
+        vec![Operation::SurfaceAttach {
+            faces,
+            target_faces,
+            params: SurfaceAttachParams {
+                samples: vec![[0., 0., -2.]],
+                projection: conform::Projection::Nearest,
+                max_distance: 2.,
+                normal_offset: 0.01,
+                anchor: [0., 0., -0.1],
+                source_forward: [1., 0., 0.],
+                source_up: [0., 0., 1.],
+                target_forward: [1., 0., 0.],
+                normal_policy: conform::NormalPolicy::HitTriangle,
+                ambiguity: conform::AmbiguityPolicy::Canonical,
+                keep_original: false,
+            },
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "branch",
+                vec![Operation::SetMaterial {
+                    faces: d.mesh().faces.keys().copied().collect(),
+                    material: 2,
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("surface_attachments_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("surface_attachments_v1")
+        );
+    }
+    let mut legacy = checkpoint();
+    legacy.capabilities = capabilities_before("surface_attachments_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(legacy))
+            .unwrap()
+            .capabilities()
+            .contains(&"surface_attachments_v1".into())
+    );
+}
+#[test]
+fn shell_capability_checks_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("shell_finishing_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"shell_finishing_v1".into())
+    );
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply(
+        "plane",
+        vec![Operation::Primitive(mesh_model::Primitive::Plane {
+            size: [2.; 2],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    d.apply(
+        "shell",
+        vec![Operation::ShellFinish {
+            faces: d.mesh().faces.keys().copied().collect(),
+            params: mesh_model::shell_finish::ShellParams {
+                thickness: 0.2,
+                material: 0,
+                rim: mesh_model::shell_finish::RimProfile::Chamfer { width: 0.05 },
+            },
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "new-branch",
+                vec![Operation::SetMaterial {
+                    faces: d.mesh().faces.keys().copied().collect(),
+                    material: 2,
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("shell_finishing_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("shell_finishing_v1")
+        );
+    }
+}
+#[test]
+fn shell_classifier_distinguishes_legacy_multi_sweep() {
+    use serde_json::json;
+    for kind in ["shell_finish", "curve_repeat"] {
+        assert!(uses_shell_finishing(&json!({"nested":[{"kind":kind}]})));
+    }
+    for payload in [
+        json!({"kind":"multi_sweep","parameters":{"params":{"holes":[{"name":"bore"}]}}}),
+        json!({"kind":"multi_sweep","params":{"holes":[{"name":"bore"}]}}),
+    ] {
+        assert!(uses_shell_finishing(&payload));
+    }
+    for payload in [
+        json!({"kind":"multi_sweep","params":{}}),
+        json!({"kind":"multi_sweep","params":{"holes":[]}}),
+        json!({"kind":"solidify"}),
+        json!({"kind":"profile","holes":[{"name":"bore"}]}),
+    ] {
+        assert!(!uses_shell_finishing(&payload));
+    }
+}
+#[test]
+fn detailing_capability_checks_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("surface_detailing_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"surface_detailing_v1".into())
+    );
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply(
+        "plane",
+        vec![Operation::Primitive(mesh_model::Primitive::Plane {
+            size: [2.; 2],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    d.apply(
+        "refine",
+        vec![Operation::SurfaceRegion {
+            faces: d.mesh().faces.keys().copied().collect(),
+            spec: mesh_model::surface_region::Spec {
+                inset: 0.05,
+                depth: 0.05,
+            },
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "new-branch",
+                vec![Operation::SetMaterial {
+                    faces: d.mesh().faces.keys().copied().collect(),
+                    material: 2,
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("surface_detailing_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("surface_detailing_v1")
+        );
+    }
+}
+#[test]
+fn detailing_classifier_covers_all_new_payloads() {
+    for kind in [
+        "surface_region",
+        "surface_cut",
+        "conform_surface",
+        "multi_sweep",
+    ] {
+        assert!(uses_detailing(
+            &serde_json::json!({"nested":[{"kind":kind}]})
+        ));
+    }
+    assert!(!uses_detailing(&serde_json::json!({"kind":"conform"})));
+}
+#[test]
+fn curved_capability_checks_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("curved_hard_surface_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"curved_hard_surface_v1".into())
+    );
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply(
+        "box",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    d.apply(
+        "refine",
+        vec![Operation::SubdivideSemiSharp {
+            faces: d.mesh().faces.keys().copied().collect(),
+            decay: 0.25,
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "new-branch",
+                vec![Operation::SetMaterial {
+                    faces: d.mesh().faces.keys().copied().collect(),
+                    material: 2,
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("curved_hard_surface_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("curved_hard_surface_v1")
+        );
+    }
+}
+#[test]
+fn prismatic_program_parameter_replay_and_native_roundtrip() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../docs/examples/prismatic-bevel.jsonl"
+    ))
+    .unwrap();
+    let commands: Vec<Command> = serde_json::from_value(fixture["commands"].clone()).unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands("opening", commands, &mut Reference)
+        .unwrap();
+    assert_eq!(
+        d.state.content.outputs["opening_bevel.bevel_faces"]
+            .entities
+            .len(),
+        16
+    );
+    let saved = d.to_json().unwrap();
+    let mut loaded = Document::from_json(&saved).unwrap();
+    assert_eq!(loaded.mesh(), d.mesh());
+    let command: Command = serde_json::from_value(
+        serde_json::json!({"command":"set_parameters","values":{"width":0.035}}),
+    )
+    .unwrap();
+    loaded
+        .apply_commands("resize", vec![command], &mut Reference)
+        .unwrap();
+    mesh_model::validate(loaded.mesh()).unwrap();
+    assert_ne!(loaded.mesh(), d.mesh());
+    assert_eq!(
+        loaded.state.content.outputs["opening_bevel.bevel_faces"]
+            .entities
+            .len(),
+        16
+    );
+}
+#[test]
+fn shaped_opening_rim_capability_guards_program_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("shaped_opening_rims_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"shaped_opening_rims_v1".into())
+    );
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../docs/examples/shaped-opening-rim.jsonl"
+    ))
+    .unwrap();
+    let commands: Vec<Command> = serde_json::from_value(fixture["commands"].clone()).unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands("shaped", commands, &mut Reference)
+        .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "branch",
+                vec![Operation::Primitive(mesh_model::Primitive::Box {
+                    size: [2.; 3],
+                })],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("shaped_opening_rims_v1");
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap();
+        assert!(
+            error.to_string().contains("shaped_opening_rims_v1"),
+            "{error}"
+        );
+    }
+    assert!(uses_shaped_opening_rim(
+        &serde_json::json!({"nested":[{"kind":"shaped_opening_rim"}]})
+    ));
+}
+#[test]
+fn edited_opening_rim_capability_guards_program_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("edited_opening_rims_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"edited_opening_rims_v1".into())
+    );
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../docs/examples/edited-opening-rim.jsonl"
+    ))
+    .unwrap();
+    let commands: Vec<Command> = serde_json::from_value(fixture["commands"].clone()).unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands("shaped", commands, &mut Reference)
+        .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "branch",
+                vec![Operation::Primitive(mesh_model::Primitive::Box {
+                    size: [2.; 3],
+                })],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("edited_opening_rims_v1");
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap();
+        assert!(
+            error.to_string().contains("edited_opening_rims_v1"),
+            "{error}"
+        );
+    }
+    assert!(uses_edited_opening_rim(
+        &serde_json::json!({"nested":[{"kind":"edited_opening_rim"}]})
+    ));
+}
+#[test]
+fn opening_rim_capability_migrates_only_clean_states_and_checks_all_ledgers() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("opening_rims_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"opening_rims_v1".into())
+    );
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    let profile = mesh_model::Profile {
+        outer: mesh_model::ProfileShape::Rectangle {
+            center: [0.; 2],
+            size: [8., 6.],
+        },
+        holes: vec![mesh_model::ProfileHole {
+            name: "opening".into(),
+            shape: mesh_model::ProfileShape::Rectangle {
+                center: [0.; 2],
+                size: [4., 2.],
+            },
+        }],
+    };
+    d.apply(
+        "profile",
+        vec![Operation::Primitive(mesh_model::Primitive::Profile {
+            profile,
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    let face = *d.mesh().faces.keys().next().unwrap();
+    d.apply(
+        "prism",
+        vec![Operation::ExtrudeProfile { face, height: 3. }],
+        &mut Reference,
+    )
+    .unwrap();
+    let face = *d
+        .mesh()
+        .faces
+        .iter()
+        .find(|(_, f)| {
+            !f.hole_names.is_empty() && f.vertices.iter().all(|v| d.mesh().vertices[v][2] == 3.)
+        })
+        .unwrap()
+        .0;
+    d.apply(
+        "rim",
+        vec![Operation::OpeningRim {
+            face,
+            hole: "opening".into(),
+            width: 0.2,
+            segments: 4,
+            profile: mesh_model::opening_rim::Profile::Round,
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "branch",
+                vec![Operation::SetMaterial {
+                    faces: d.mesh().faces.keys().copied().collect(),
+                    material: 2,
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("opening_rims_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("opening_rims_v1")
+        );
+    }
+    assert!(uses_opening_rim(
+        &serde_json::json!({"nested":[{"kind":"opening_rim"}]})
+    ));
+}
+#[test]
+fn prismatic_capability_checks_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("prismatic_bevel_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"prismatic_bevel_v1".into())
+    );
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply(
+        "box",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    let edge = *d.mesh().edges.keys().next().unwrap();
+    d.apply(
+        "bevel",
+        vec![Operation::PrismaticBevel {
+            edges: vec![edge],
+            width: 0.1,
+            segments: 3,
+            attribute_policy: Default::default(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "new-branch",
+                vec![Operation::SetMaterial {
+                    faces: d.mesh().faces.keys().copied().collect(),
+                    material: 2,
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("prismatic_bevel_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("prismatic_bevel_v1")
+        );
+    }
+    assert!(uses_prismatic_bevel(
+        &serde_json::json!({"nested":[{"kind":"prismatic_bevel"}]})
+    ));
+    assert!(!uses_curved(&serde_json::json!({"kind":"prismatic_bevel"})));
+}
+#[test]
+fn finishing_attribute_capability_checks_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("finishing_attributes_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"finishing_attributes_v1".into())
+    );
+    for profile in [false, true] {
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply(
+            "box",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        let edge = *d.mesh().edges.keys().next().unwrap();
+        let op = if profile {
+            Operation::BevelProfile {
+                edges: vec![edge],
+                width: 0.1,
+                segments: 3,
+                attribute_policy: mesh_model::BevelAttributePolicy::GeneratedCharts,
+            }
+        } else {
+            Operation::PrismaticBevel {
+                edges: vec![edge],
+                width: 0.1,
+                segments: 3,
+                attribute_policy: mesh_model::BevelAttributePolicy::GeneratedCharts,
+            }
+        };
+        d.apply("finish", vec![op], &mut Reference).unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "branch",
+                    vec![Operation::SetMaterial {
+                        faces: d.mesh().faces.keys().copied().collect(),
+                        material: 2,
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = capabilities_before("finishing_attributes_v1");
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("finishing_attributes_v1")
+            );
+        }
+    }
+    assert!(uses_finishing_attributes(
+        &serde_json::json!({"nested":[{"kind":"prismatic_bevel","attribute_policy":"generated_charts"}]})
+    ));
+    assert!(!uses_finishing_attributes(
+        &serde_json::json!({"kind":"prismatic_bevel"})
+    ));
+}
+#[test]
+fn curved_classifier_covers_nested_program_and_selection_payloads() {
+    for kind in [
+        "subdivide_semi_sharp",
+        "local_bevel",
+        "lattice",
+        "conform",
+        "conformal_uv",
+        "stitch_uv",
+        "pack_uv_density",
+    ] {
+        assert!(uses_curved(&serde_json::json!({"nested":[{"kind":kind}]})));
+    }
+    assert!(!uses_curved(&serde_json::json!({"kind":"subdivide"})));
+}
+#[test]
+fn equal_revision_foreign_prepared_owner_is_rejected() {
+    let mut a = Document::new(PolyMesh::default()).unwrap();
+    let mut b = Document::new(PolyMesh::default()).unwrap();
+    let p = a
+        .prepare(
+            "box",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+    assert_eq!(a.revision(), b.revision());
+    assert!(matches!(b.commit(p), Err(DocumentError::Stale)));
+}
+#[test]
+fn fitted_capability_covers_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("fitted_panels_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"fitted_panels_v1".into())
+    );
+    let program = serde_json::from_str(include_str!(
+        "../../../../artifacts/fitted-panels/panel-program.json"
+    ))
+    .unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "fitted",
+        vec![Command::DefineProgram { program }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "new_branch",
+                vec![Operation::Primitive(mesh_model::Primitive::Box {
+                    size: [1.; 3],
+                })],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("fitted_panels_v1");
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("fitted_panels_v1"), "{error}");
+    }
+    assert!(uses_fitted_panels(
+        &serde_json::json!({"nested":[{"kind":"fitted_panel"}]})
+    ));
+    assert!(!uses_fitted_panels(
+        &serde_json::json!({"kind":"shell_finish"})
+    ));
+}
+#[test]
+fn concave_offset_capability_covers_current_history_and_abandoned_receipts() {
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before("concave_profile_offsets_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&"concave_profile_offsets_v1".into())
+    );
+    let program = serde_json::from_str(include_str!(
+        "../../../../artifacts/concave-offsets/offset-program.json"
+    ))
+    .unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "offset",
+        vec![Command::DefineProgram { program }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "branch",
+                vec![Operation::Primitive(mesh_model::Primitive::Box {
+                    size: [1.; 3],
+                })],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("concave_profile_offsets_v1");
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap();
+        assert!(
+            error.to_string().contains("concave_profile_offsets_v1"),
+            "{error}"
+        );
+    }
+}
+#[test]
+fn panel_seat_capability_covers_current_history_and_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("panel_seats_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"panel_seats_v1".into())
+    );
+    let program = serde_json::from_str(include_str!(
+        "../../../../artifacts/panel-seats/panel-program.json"
+    ))
+    .unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "panel",
+        vec![Command::DefineProgram { program }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "branch",
+                vec![Operation::Primitive(mesh_model::Primitive::Box {
+                    size: [1.; 3],
+                })],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("panel_seats_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("panel_seats_v1")
+        );
+    }
+}
+#[test]
+fn profile_append_capability_guards_current_history_and_abandoned_receipts() {
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before("profile_append_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&"profile_append_v1".into())
+    );
+    let program = serde_json::from_str(include_str!(
+        "../../../../artifacts/append-profile/program.json"
+    ))
+    .unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "append",
+        vec![Command::DefineProgram { program }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "branch",
+                vec![Operation::Primitive(mesh_model::Primitive::Box {
+                    size: [1.; 3],
+                })],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("profile_append_v1");
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("profile_append_v1"), "{error}");
+    }
+}
+#[test]
+fn connected_bevel_capability_guards_current_history_and_abandoned_receipts() {
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before("connected_bevel_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&"connected_bevel_v1".into())
+    );
+    let example: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../docs/examples/connected-bevel.jsonl"
+    ))
+    .unwrap();
+    let program = serde_json::from_value(example["commands"][0]["program"].clone()).unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "connected",
+        vec![Command::DefineProgram { program }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply(
+                "branch",
+                vec![Operation::Primitive(mesh_model::Primitive::Box {
+                    size: [1.; 3],
+                })],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        state.capabilities = capabilities_before("connected_bevel_v1");
+        let error = Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap();
+        assert!(error.to_string().contains("connected_bevel_v1"), "{error}");
+    }
+    assert!(uses_connected_bevel(
+        &serde_json::json!({"nested":[{"kind":"connected_bevel"}]})
+    ));
+}

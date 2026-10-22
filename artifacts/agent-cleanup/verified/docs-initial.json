@@ -1,0 +1,539 @@
+{
+  "status": "pass",
+  "links": 131,
+  "documents": [
+    "README.md",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "docs/README.md",
+    "docs/agent-guide.md",
+    "docs/verification-history.md",
+    "docs/modeling-foundation.md"
+  ],
+  "checked": [
+    {
+      "source": "README.md",
+      "target": "docs/README.md"
+    },
+    {
+      "source": "README.md",
+      "target": "docs/agent-guide.md"
+    },
+    {
+      "source": "README.md",
+      "target": "docs/modeling-foundation.md"
+    },
+    {
+      "source": "README.md",
+      "target": "docs/parameterized-modeling.md"
+    },
+    {
+      "source": "README.md",
+      "target": "crates/mesh-model/README.md"
+    },
+    {
+      "source": "README.md",
+      "target": "crates/mesh-document/README.md"
+    },
+    {
+      "source": "README.md",
+      "target": "crates/mesh-cli/src/protocol.rs"
+    },
+    {
+      "source": "README.md",
+      "target": "crates/mesh-gpu/README.md"
+    },
+    {
+      "source": "README.md",
+      "target": "crates/mesh-core/src/lib.rs"
+    },
+    {
+      "source": "README.md",
+      "target": "crates/mesh-reference/src/lib.rs"
+    },
+    {
+      "source": "README.md",
+      "target": "crates/mesh-prototype/src/main.rs"
+    },
+    {
+      "source": "README.md",
+      "target": "docs/README.md"
+    },
+    {
+      "source": "README.md",
+      "target": "artifacts/"
+    },
+    {
+      "source": "README.md",
+      "target": "benchmarks/"
+    },
+    {
+      "source": "README.md",
+      "target": "CONTRIBUTING.md"
+    },
+    {
+      "source": "README.md",
+      "target": "docs/verification-history.md"
+    },
+    {
+      "source": "README.md",
+      "target": "docs/architecture.md"
+    },
+    {
+      "source": "README.md",
+      "target": "docs/implementation-plan.md"
+    },
+    {
+      "source": "README.md",
+      "target": "docs/research-notes.md"
+    },
+    {
+      "source": "README.md",
+      "target": "docs/reuse-profiling-benchmark.md"
+    },
+    {
+      "source": "AGENTS.md",
+      "target": "README.md"
+    },
+    {
+      "source": "AGENTS.md",
+      "target": "docs/agent-guide.md"
+    },
+    {
+      "source": "AGENTS.md",
+      "target": "CONTRIBUTING.md"
+    },
+    {
+      "source": "CONTRIBUTING.md",
+      "target": "docs/agent-guide.md"
+    },
+    {
+      "source": "CONTRIBUTING.md",
+      "target": "docs/verification-history.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "../README.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "agent-guide.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "../CONTRIBUTING.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "modeling-foundation.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "parameterized-modeling.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "enclosure-workflow.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "connected-edge-finishing.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "connected-bevel.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "shaped-openings-panel-seats.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "append-profiles.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "concave-profile-offsets.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "edited-opening-rims.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "shaped-opening-rims.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "panel-seats.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "openings-fitted-panels.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "opening-rims.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "fitted-panels.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "finishing-attributes.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "finished-asset-editing.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "surface-attachments.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "shell-finishing.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "curved-surface-detailing.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "curved-hard-surface.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "articulated-game-assets.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "modular-game-assets.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "game-assets.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "angled-modeling.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "mechanical-modeling.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "profiles-and-holes.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "revolve.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "sweep-and-constructors.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "quad-and-hard-surface-modeling.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "solid-modeling.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "composable-solids.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "modeling-primitives.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "../crates/mesh-model/README.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "../crates/mesh-document/README.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "architecture.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "implementation-plan.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "research-notes.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "verification-history.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "../CONTRIBUTING.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "prototype-usage.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "scaling-benchmark.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "winner-benchmark.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "incidence-benchmark.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "validation-benchmark.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "changed-region-benchmark.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "surface-scoring-benchmark.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "reuse-profiling-benchmark.md"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "../benchmarks/"
+    },
+    {
+      "source": "docs/README.md",
+      "target": "../artifacts/"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../README.md#what-works"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "README.md"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-cli/src/protocol.rs"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-document/src/program.rs"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "parameterized-modeling.md"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-document/src/lib.rs"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-document/README.md"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-document/src/native.rs"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-model/src/lib.rs"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-model/README.md"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-gpu/src/modeling.rs"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "modeling-foundation.md#execution-and-publication"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "prototype-usage.md"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-cli/src/main.rs"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-cli/src/capabilities.rs"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-document/src/schema.rs"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-document/src/operation-contracts.json"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../crates/mesh-document/src/game-contracts.json"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "parameterized-modeling.md#definition-and-dependencies"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "modeling-foundation.md#transactions-history-and-persistence"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "../CONTRIBUTING.md#scope-and-checks"
+    },
+    {
+      "source": "docs/agent-guide.md",
+      "target": "verification-history.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../CONTRIBUTING.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/connected-edge-finishing/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/shaped-openings-panel-seats/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/openings-fitted-panels/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/finished-asset-editing/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/shell-finishing/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/curved-hard-surface/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/articulated-game-assets/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/modular-game-assets/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/game-assets/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/game-assets/validation/workspace.log"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/game-assets/validation/targeted-final.log"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/angled-modeling/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/mechanical-modeling/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/modeling-primitives/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/composable-bracket/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/solid-modeling-verification/report.json"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/loft-duct/report.json"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/repetition-subdivision/report.json"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/solid-booleans/report.json"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/mounting-plate/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../artifacts/bent-hollow-tube/verification.md"
+    },
+    {
+      "source": "docs/verification-history.md",
+      "target": "../CONTRIBUTING.md"
+    },
+    {
+      "source": "docs/modeling-foundation.md",
+      "target": "profiles-and-holes.md"
+    },
+    {
+      "source": "docs/modeling-foundation.md",
+      "target": "revolve.md"
+    },
+    {
+      "source": "docs/modeling-foundation.md",
+      "target": "sweep-and-constructors.md"
+    },
+    {
+      "source": "docs/modeling-foundation.md",
+      "target": "modeling-primitives.md"
+    },
+    {
+      "source": "docs/modeling-foundation.md",
+      "target": "quad-and-hard-surface-modeling.md"
+    },
+    {
+      "source": "docs/modeling-foundation.md",
+      "target": "solid-modeling.md"
+    },
+    {
+      "source": "docs/modeling-foundation.md",
+      "target": "enclosure-workflow.md"
+    },
+    {
+      "source": "docs/modeling-foundation.md",
+      "target": "agent-guide.md"
+    },
+    {
+      "source": "docs/modeling-foundation.md",
+      "target": "mechanical-modeling.md#discovering-the-api"
+    }
+  ]
+}
