@@ -230,3 +230,50 @@ impl FittedPanel {
         })
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PanelSeatGasket {
+    pub width: Scalar,
+    pub thickness: Scalar,
+    pub material: u32,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PanelSeat {
+    pub gap: Scalar,
+    pub recess_depth: Scalar,
+    pub lip_width: Scalar,
+    pub wall_width: Scalar,
+    pub seat_thickness: Scalar,
+    pub cover_thickness: Scalar,
+    pub part_spacing: Scalar,
+    pub material: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gasket: Option<PanelSeatGasket>,
+}
+impl PanelSeat {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::panel_seat::Params> {
+        Ok(mesh_model::panel_seat::Params {
+            gap: self.gap.evaluate(p)?,
+            recess_depth: self.recess_depth.evaluate(p)?,
+            lip_width: self.lip_width.evaluate(p)?,
+            wall_width: self.wall_width.evaluate(p)?,
+            seat_thickness: self.seat_thickness.evaluate(p)?,
+            cover_thickness: self.cover_thickness.evaluate(p)?,
+            part_spacing: self.part_spacing.evaluate(p)?,
+            material: self.material,
+            gasket: self
+                .gasket
+                .as_ref()
+                .map(|g| -> Result<mesh_model::panel_seat::Gasket> {
+                    Ok(mesh_model::panel_seat::Gasket {
+                        width: g.width.evaluate(p)?,
+                        thickness: g.thickness.evaluate(p)?,
+                        material: g.material,
+                    })
+                })
+                .transpose()?,
+        })
+    }
+}

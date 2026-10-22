@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "parameters": {
+    "gap": {
+      "value": 0.04,
+      "min": 0.02,
+      "max": 0.06
+    },
+    "depth": {
+      "value": 0.2,
+      "min": 0.18,
+      "max": 0.24
+    }
+  },
+  "steps": [
+    {
+      "name": "outline",
+      "action": {
+        "kind": "profile",
+        "outer": {
+          "kind": "polygon",
+          "points": [
+            [
+              -1.5,
+              -1
+            ],
+            [
+              1.5,
+              -1
+            ],
+            [
+              1.5,
+              1
+            ],
+            [
+              0.4,
+              1
+            ],
+            [
+              0.4,
+              0.5
+            ],
+            [
+              -0.4,
+              0.5
+            ],
+            [
+              -0.4,
+              1
+            ],
+            [
+              -1.5,
+              1
+            ]
+          ]
+        },
+        "holes": []
+      }
+    },
+    {
+      "name": "panel",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "outline",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "panel_seat",
+          "params": {
+            "gap": {
+              "parameter": "gap"
+            },
+            "recess_depth": {
+              "parameter": "depth"
+            },
+            "lip_width": 0.18,
+            "wall_width": 0.14,
+            "seat_thickness": 0.12,
+            "cover_thickness": 0.12,
+            "part_spacing": 2,
+            "material": 2,
+            "gasket": {
+              "width": 0.09,
+              "thickness": 0.03,
+              "material": 3
+            }
+          }
+        }
+      }
+    }
+  ]
+}

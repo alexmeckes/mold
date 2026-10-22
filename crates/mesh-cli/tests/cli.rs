@@ -264,3 +264,29 @@ fn obj_import_is_atomic_and_preserves_polygon_uvs_and_material_groups() {
     assert_eq!(after["result"]["mesh"]["bounds"]["min"][2], 0.5);
     std::fs::remove_dir_all(directory).unwrap();
 }
+
+#[test]
+fn panel_seat_program_jsonl_schema_and_invalid_fit_are_atomic() {
+    let mut c = Client::reference();
+    let caps = c.send(json!({"command":"capabilities"}));
+    assert!(
+        caps["result"]["operations"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("panel_seat"))
+    );
+    let schema = c.send(json!({"command":"schema"}));
+    assert!(schema.to_string().contains("panel_seat"));
+    let program: Value = serde_json::from_str(include_str!(
+        "../../../artifacts/panel-seats/panel-program.json"
+    ))
+    .unwrap();
+    let created=c.send(json!({"command":"apply","request_id":"panel","expected_revision":0,"commands":[{"command":"define_program","program":program}]}));
+    assert_eq!(created["ok"], true, "{created}");
+    let changed=c.send(json!({"command":"apply","request_id":"resize","expected_revision":1,"commands":[{"command":"set_parameters","values":{"gap":0.06}}]}));
+    assert_eq!(changed["ok"], true, "{changed}");
+    let bad=c.send(json!({"command":"apply","request_id":"bad-fit","expected_revision":2,"commands":[{"command":"set_parameters","values":{"gap":0.8}}]}));
+    assert_eq!(bad["ok"], false);
+    let inspected = c.send(json!({"command":"inspect"}));
+    assert_eq!(inspected["result"]["revision"], 2, "{inspected}");
+}

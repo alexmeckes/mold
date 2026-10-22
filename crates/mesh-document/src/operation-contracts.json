@@ -2621,5 +2621,44 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "panel_seat": {
+    "selection": "Exactly one isolated CCW XY z=0 simple 3..64-corner face without holes or diagonal",
+    "constraints": [
+      "Shared topology-preserving miter offsets derive cavity, cover, aperture and optional gasket from the source outline. Concave supported; collapse, crossing, near-parallel corners, precision loss reject atomically.",
+      "Positive finite dimensions <=1e6; gap < lip_width; cover_thickness + gasket.thickness <= recess_depth; gasket.width + gap < lip_width; part_spacing > recess_depth + seat_thickness.",
+      "One closed stepped annular seat has cavity top z=0, support shelf z=-recess_depth and bottom z=-recess_depth-seat_thickness. Lip role is shelf subset of seat; no implicit union with existing housing.",
+      "Separate closed cover in authoring space shifted +part_spacing Z, gasket +2*part_spacing Z. Assembly subtracts those shifts to establish deliberate support contact. Full authoring-document represented intersection validation.",
+      "Cover caps retain source per-corner UV0/UV1/colors, shading and material by corner identity. Generated strips get per-edge UV0 charts; UV1 copies generated chart when present; colors duplicate corresponding source edge endpoints. Seat/gasket explicit materials; all generated edges seams; corresponding ring edges inherit source perimeter creases. Untouched components preserved.",
+      "Program dimensions and optional gasket dimensions accept Scalars. Native data requires panel_seats_v1 including history and receipts."
+    ],
+    "face_roles": [
+      "faces",
+      "seat",
+      "lip",
+      "cover",
+      "gasket"
+    ],
+    "example": {
+      "kind": "panel_seat",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "gap": 0.04,
+          "recess_depth": 0.2,
+          "lip_width": 0.18,
+          "wall_width": 0.14,
+          "seat_thickness": 0.12,
+          "cover_thickness": 0.12,
+          "part_spacing": 2,
+          "material": 2,
+          "gasket": {
+            "width": 0.09,
+            "thickness": 0.03,
+            "material": 3
+          }
+        }
+      }
+    }
   }
 }
