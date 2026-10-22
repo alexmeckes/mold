@@ -4,6 +4,11 @@ mod append_profile;
 pub mod articulated;
 pub mod assembly;
 mod attribute_transfer;
+pub mod boundary_extrude;
+pub mod edge_split;
+pub mod merge_vertices;
+pub mod region_extrude_transform;
+pub mod vertex_bevel;
 /// Attribute policy for newly generated isolated prismatic bevel strips.
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
@@ -300,6 +305,28 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    SplitEdges {
+        edges: Vec<EdgeId>,
+        fractions: Vec<f32>,
+    },
+    MergeVertices {
+        vertices: Vec<VertexId>,
+        target: merge_vertices::Target,
+    },
+    BevelVertices {
+        vertices: Vec<VertexId>,
+        width: f32,
+        segments: u32,
+    },
+    ExtrudeEdges {
+        edges: Vec<EdgeId>,
+        offset: [f32; 3],
+        segments: u32,
+    },
+    ExtrudeRegionTransform {
+        faces: Vec<FaceId>,
+        params: region_extrude_transform::Params,
+    },
     Game(game::GameOperation),
     PlaneCut {
         origin: [f32; 3],
@@ -1211,6 +1238,29 @@ fn disk_boundary(
 /// independently on CPU as a precondition check. Production publication still
 /// requires GPU recipe evaluation and validation of its actual returned mesh.
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
+    // These builders enforce their resource bounds before full source validation.
+    match operation {
+        Operation::SplitEdges { edges, fractions } => {
+            return edge_split::build(source, edges, fractions);
+        }
+        Operation::MergeVertices { vertices, target } => {
+            return merge_vertices::build(source, vertices, target);
+        }
+        Operation::BevelVertices {
+            vertices,
+            width,
+            segments,
+        } => return vertex_bevel::build(source, vertices, *width, *segments),
+        Operation::ExtrudeEdges {
+            edges,
+            offset,
+            segments,
+        } => return boundary_extrude::build(source, edges, *offset, *segments),
+        Operation::ExtrudeRegionTransform { faces, params } => {
+            return region_extrude_transform::build(source, faces, params);
+        }
+        _ => {}
+    }
     validate(source)?;
     if let Operation::Game(op) = operation {
         return game::plan(source, op);
@@ -1372,7 +1422,12 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         recipes.insert(v, copy_recipe(v));
     }
     match operation {
-        Operation::Game(_) => unreachable!("handled above"),
+        Operation::Game(_)
+        | Operation::SplitEdges { .. }
+        | Operation::MergeVertices { .. }
+        | Operation::BevelVertices { .. }
+        | Operation::ExtrudeEdges { .. }
+        | Operation::ExtrudeRegionTransform { .. } => unreachable!("handled above"),
         Operation::AppendProfile { profile } => return append_profile::build(source, profile),
         Operation::PlaneCut {
             origin,

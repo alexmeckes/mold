@@ -297,6 +297,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "mesh_edit_primitives_v1",
+        diagnostic: "mesh editing primitives and vertex bounds queries require mesh_edit_primitives_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_mesh_edit_primitives,
+                uses_mesh_edit_primitives,
+                uses_mesh_edit_primitives,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1165,4 +1177,27 @@ fn uses_closed_features<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed closed feature data serializes"))
+}
+
+fn uses_mesh_edit_primitives<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "split_edges"
+                            | "merge_vertices"
+                            | "bevel_vertices"
+                            | "extrude_edges"
+                            | "extrude_region_transform"
+                            | "vertex_bounds"
+                    )
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(array) => array.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed mesh editing data serializes"))
 }

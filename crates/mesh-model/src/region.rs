@@ -17,15 +17,15 @@ impl RegionAttributePolicy {
         *self == Self::Legacy
     }
 }
-struct Region {
-    faces: BTreeSet<FaceId>,
-    rings: Vec<Vec<VertexId>>,
-    owners: BTreeMap<[VertexId; 2], FaceId>,
-    uv: BTreeMap<VertexId, [f32; 2]>,
-    normal: [f64; 3],
-    hole_names: Vec<String>,
+pub(crate) struct Region {
+    pub(crate) faces: BTreeSet<FaceId>,
+    pub(crate) rings: Vec<Vec<VertexId>>,
+    pub(crate) owners: BTreeMap<[VertexId; 2], FaceId>,
+    pub(crate) uv: BTreeMap<VertexId, [f32; 2]>,
+    pub(crate) normal: [f64; 3],
+    pub(crate) hole_names: Vec<String>,
 }
-fn region(
+pub(crate) fn region(
     m: &PolyMesh,
     ids: &[FaceId],
     retain_internal_charts: bool,
@@ -433,7 +433,7 @@ pub(crate) fn apply(
     Ok(roles)
 }
 
-fn generated_edges(
+pub(crate) fn generated_edges(
     source: &PolyMesh,
     out: &mut PolyMesh,
     r: &Region,

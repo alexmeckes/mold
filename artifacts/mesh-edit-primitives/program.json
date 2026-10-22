@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "parameters": {
+    "height": {
+      "value": 1,
+      "min": 0.5,
+      "max": 2
+    },
+    "width": {
+      "value": 0.2,
+      "min": 0.1,
+      "max": 0.4
+    },
+    "twist": {
+      "value": 0,
+      "min": -45,
+      "max": 45
+    }
+  },
+  "steps": [
+    {
+      "name": "base",
+      "action": {
+        "kind": "box",
+        "size": [
+          2,
+          2,
+          2
+        ]
+      }
+    },
+    {
+      "name": "split",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "edge_bounds",
+              "min": [
+                -1,
+                -1,
+                -1
+              ],
+              "max": [
+                1,
+                -1,
+                -1
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "edge",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "split_edges",
+          "fractions": [
+            0.5
+          ]
+        }
+      }
+    },
+    {
+      "name": "weld",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "split",
+            "role": "vertices.inserted"
+          },
+          "entity_kind": "vertex",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "merge_vertices",
+          "target": {
+            "kind": "vertex",
+            "target": {
+              "source": {
+                "kind": "query",
+                "query": {
+                  "kind": "vertex_bounds",
+                  "min": [
+                    -1,
+                    -1,
+                    -1
+                  ],
+                  "max": [
+                    -1,
+                    -1,
+                    -1
+                  ]
+                }
+              },
+              "entity_kind": "vertex",
+              "min_count": 1,
+              "max_count": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "corner",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -1,
+                -1,
+                -1
+              ],
+              "max": [
+                -1,
+                -1,
+                -1
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "bevel_vertices",
+          "width": {
+            "parameter": "width"
+          },
+          "segments": 3
+        }
+      }
+    },
+    {
+      "name": "neck",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "normal",
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "min_dot": 0.999
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "extrude_region_transform",
+          "params": {
+            "offset": [
+              0,
+              0,
+              {
+                "parameter": "height"
+              }
+            ],
+            "scale": [
+              0.75,
+              0.75
+            ],
+            "twist_degrees": {
+              "parameter": "twist"
+            },
+            "segments": 3,
+            "pivot": [
+              0,
+              0,
+              1
+            ],
+            "tangent": [
+              1,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "open",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "neck",
+            "role": "cap"
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        "operation": {
+          "kind": "delete_faces"
+        }
+      }
+    },
+    {
+      "name": "rim",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "neck",
+            "role": "edges.top"
+          },
+          "entity_kind": "edge",
+          "min_count": 4,
+          "max_count": 4
+        },
+        "operation": {
+          "kind": "extrude_edges",
+          "offset": [
+            0,
+            0,
+            0.5
+          ],
+          "segments": 2
+        }
+      }
+    }
+  ]
+}

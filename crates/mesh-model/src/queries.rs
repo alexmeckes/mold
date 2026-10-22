@@ -18,6 +18,11 @@ pub enum BoundsMode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Query {
+    /// Inclusive spatial bounds over represented f32 vertex coordinates.
+    VertexBounds {
+        min: [f64; 3],
+        max: [f64; 3],
+    },
     EdgeLoop {
         edge: EdgeId,
     },
@@ -123,6 +128,22 @@ pub fn evaluate(mesh: &PolyMesh, query: &Query) -> Result<QueryResult, ModelErro
             } else {
                 crate::quad_edit::ring_edges(mesh, *edge)?
             };
+            Ok(r)
+        }
+        Query::VertexBounds { min, max } => {
+            if min.iter().chain(max).any(|x| !x.is_finite()) || (0..3).any(|i| min[i] > max[i]) {
+                return Err(invalid("vertex bounds require finite ordered bounds"));
+            }
+            let mut r = empty(SelectionKind::Vertices);
+            r.vertices = mesh
+                .vertices
+                .iter()
+                .filter_map(|(&id, p)| {
+                    (0..3)
+                        .all(|i| f64::from(p[i]) >= min[i] && f64::from(p[i]) <= max[i])
+                        .then_some(id)
+                })
+                .collect();
             Ok(r)
         }
         Query::EdgeBounds { min, max, mode } => {

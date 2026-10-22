@@ -3287,5 +3287,309 @@
       }
     },
     "example_context": "Illustrative revision-scoped IDs only; requires a compatible validated solid and count-checked semantic selections. Program targets resolve again on regeneration."
+  },
+  "split_edges": {
+    "selection": "1..256 distinct existing boundary or interior polygon edges; selection wrapper uses edge selection; program uses count-checked edge target",
+    "constraints": [
+      "1..32 finite strictly increasing fractions with 0 < t < 1; direction from source PolyEdge.vertices[0] to vertices[1]",
+      "shared cut vertices conform to every incident face, including named hole boundaries; ordinary planar incident faces only; stored warped quads reject",
+      "each resulting ring <=64 corners; source <=4096 faces, <=16384 vertices and <=16384 triangles; result <=32768 triangles",
+      "f64 interpolation and f32 conversion error <=2e-6 times shortest requested subsegment; collapsed/unrepresentable segments reject",
+      "full source and candidate topology/attribute/triangulation/intersection validation; no mutation on failure",
+      "mesh_edit_primitives_v1 native capability"
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 1,
+        "max": 256
+      },
+      "fractions": {
+        "min": 1,
+        "max": 32
+      },
+      "corners_per_ring": 64,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "result_triangles": 32768,
+      "subsegment_relative_rounding_error": 2e-06
+    },
+    "face_roles": [
+      "faces"
+    ],
+    "edge_roles": [
+      "descendants"
+    ],
+    "vertex_roles": [
+      "inserted"
+    ],
+    "attribute_policy": "Retains face IDs, original corners, material, shading, holes and remote entities. New corners independently interpolate each incident face UV0, optional UV1 and RGBA. Descendant edges inherit source seam/crease; no cross-face chart averaging.",
+    "example": {
+      "kind": "split_edges",
+      "parameters": {
+        "edges": [
+          6
+        ],
+        "fractions": [
+          0.25,
+          0.75
+        ]
+      }
+    },
+    "example_context": "Direct example applies to a fresh primitive plane (size [2,2]): edge 6 joins vertices 1 and 2. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets."
+  },
+  "merge_vertices": {
+    "selection": "1..64 distinct existing vertices; explicit target vertex joins weld set even if omitted; complete 2..64 vertex weld set connected through source edges",
+    "constraints": [
+      "target is an existing vertex or a finite explicit position; existing target survives exactly, position target retains smallest selected vertex ID",
+      "retains every face and hole; consecutive selected corners collapse within each ring; reject fewer than three corners, repeated nonadjacent survivor or merging separate rings",
+      "ordinary planar incident faces only; reject stored warped quads, inverted/degenerate/nonplanar faces, geometric contacts and nonmanifold edge or vertex fans",
+      "removing seam/creased edges rejects; rewired edges that coincide must have identical source seam and crease",
+      "source <=4096 faces, <=16384 vertices and <=16384 triangles; target placement audited relative to shortest surviving incident segment",
+      "full source and candidate topology/attribute/triangulation/intersection validation; no mutation on failure",
+      "mesh_edit_primitives_v1 native capability"
+    ],
+    "limits": {
+      "selected_vertices": {
+        "min": 1,
+        "max": 64
+      },
+      "complete_weld_vertices": {
+        "min": 2,
+        "max": 64
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384
+    },
+    "face_roles": [
+      "faces"
+    ],
+    "vertex_roles": [
+      "merged"
+    ],
+    "attribute_policy": "Survivor corner selects target vertex original corner in each consecutive run, else smallest original vertex ID in that run. UV0/UV1/RGBA use the same source corner independently per face; all other corners, materials, shading and named holes survive. Rewired seam/crease policies are preserved and conflicting policies reject.",
+    "example": {
+      "kind": "merge_vertices",
+      "parameters": {
+        "vertices": [
+          1,
+          2
+        ],
+        "target": {
+          "kind": "vertex",
+          "vertex": 2
+        }
+      }
+    },
+    "example_context": "Direct example applies to a fresh primitive plane (size [2,2]), retaining vertex 2. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets."
+  },
+  "bevel_vertices": {
+    "selection": "1..32 unique existing vertices on closed consistently oriented solid; selected vertices cannot share a source face",
+    "constraints": [
+      "positive finite physical width < half every incident edge length; 1..8 segments",
+      "one closed convex manifold fan of valence 3..16 per selected vertex; outer face corners only, ordinary planar incident faces; planar strictly convex equal-edge-distance cut ring",
+      "cut plane separates selected corner from all other incident-face corners, including hole boundaries; remote holes retained",
+      "segments is concentric planar cap refinement, not a rounded fillet: valence N creates N*segments vertices and N*(segments-1)+1 cap faces",
+      "f32 conversion error <=width*1e-5 per coordinate; width-relative planarity and convexity audits",
+      "full source/candidate validation and exact closed-shell orientation/nesting certification; all incident faces must uniformly have or omit colors",
+      "full source and candidate topology/attribute/triangulation/intersection validation; no mutation on failure",
+      "mesh_edit_primitives_v1 native capability",
+      "source <=4096 faces, <=16384 vertices and <=16384 triangles; result <=8192 faces, <=32768 vertices and <=32768 triangles"
+    ],
+    "limits": {
+      "selected_vertices": {
+        "min": 1,
+        "max": 32
+      },
+      "segments": {
+        "min": 1,
+        "max": 8
+      },
+      "valence": {
+        "min": 3,
+        "max": 16
+      },
+      "width_relative_rounding_error": 1e-05,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "result_faces": 8192,
+      "result_vertices": 32768,
+      "result_triangles": 32768
+    },
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "bevel_faces"
+    ],
+    "edge_roles": [
+      "bevel_boundary",
+      "trimmed_edges"
+    ],
+    "vertex_roles": [
+      "cut_vertices"
+    ],
+    "attribute_policy": "Retained corners keep UV0/UV1/RGBA/material/shading; new retained-face corners interpolate their own face endpoint fields. Planar cap metric UV0 and optional UV1 are fresh; material from lowest-ID incident face, flat shading, deterministic lowest-ID edge-owner colors and inner-ring mean interpolation. Shortened edges inherit source policy; cut boundary seam=true crease=1, inner refinement seam=false crease=0.",
+    "example": {
+      "kind": "bevel_vertices",
+      "parameters": {
+        "vertices": [
+          1
+        ],
+        "width": 0.2,
+        "segments": 3
+      }
+    },
+    "example_context": "Direct example applies to a fresh box primitive (size [2,2,2]), cutting vertex 1. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets."
+  },
+  "extrude_edges": {
+    "selection": "1..1024 distinct edges forming one simple connected boundary chain or loop; each selected edge has exactly one incident face",
+    "constraints": [
+      "finite nonzero world-space offset; 1..64 equal translation segments; ordering follows incident face winding independently of input order",
+      "branches, disconnected components, mixed winding, two-face edges and degenerate/colliding strips reject; coplanar outward extension allowed when valid",
+      "source <=4096 faces, <=16384 vertices and <=16384 triangles; <=16384 generated side faces and <=65536 generated vertices",
+      "f64 placement audited against shortest boundary edge and offset length per segment: coordinate magnitude <=dimension*1e8, rounding error <=dimension*2e-6",
+      "all side quads have persistent deterministic diagonal; full candidate contacts including remote geometry reject",
+      "full source and candidate topology/attribute/triangulation/intersection validation; no mutation on failure",
+      "mesh_edit_primitives_v1 native capability"
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 1,
+        "max": 1024
+      },
+      "segments": {
+        "min": 1,
+        "max": 64
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "generated_faces": 16384,
+      "generated_vertices": 65536,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06
+    },
+    "face_roles": [
+      "sides",
+      "side_faces"
+    ],
+    "edge_roles": [
+      "root",
+      "top"
+    ],
+    "vertex_roles": [
+      "top",
+      "ring_<segment>"
+    ],
+    "attribute_policy": "Original faces/corners and remote attributes retained. Each side inherits incident owner material/shading and endpoint RGBA, independent unit UV0 plus matching UV1 if that owner has UV1. Every wall perimeter is an explicit seam; corresponding parallel ring edges inherit source crease and root crease is retained.",
+    "example": {
+      "kind": "extrude_edges",
+      "parameters": {
+        "edges": [
+          6
+        ],
+        "offset": [
+          0,
+          0,
+          1
+        ],
+        "segments": 3
+      }
+    },
+    "example_context": "Direct example applies to a fresh primitive plane (size [2,2]): edge 6 joins vertices 1 and 2. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets."
+  },
+  "extrude_region_transform": {
+    "selection": "1..1024 ordinary coplanar edge-connected faces with one material/shading and consistent normals; one outer boundary, <=16 holes, each boundary 3..64 vertices",
+    "constraints": [
+      "finite world-space offset with nonzero common-normal component, positive final two-axis scale, explicit finite pivot and nonzero in-plane tangent",
+      "1..64 segments; abs(twist_degrees)<=360 and <=45 degrees per segment; right-handed rotation around common oriented normal",
+      "tangent normal residual <=1e-7 relative length; accepted residual projected out before normalization; second axis is normal cross tangent",
+      "at t=segment/segments: local scale linearly interpolates from one, then rotation t*twist, then translation t*offset; normal coordinate around pivot preserved; cap partitions and named holes retained",
+      "source <=4096 faces, <=16384 vertices and <=16384 triangles; <=16384 generated side faces and <=65536 generated vertices",
+      "dimension is shortest boundary edge, normal displacement per segment and scaled boundary dimension; coordinate magnitude <=dimension*1e8, rounding <=dimension*2e-6, represented normal displacement <=dimension*4e-6",
+      "closed source/result receive exact shell orientation/nesting certification; either extrusion direction supported when candidate valid; neighboring faces are not trimmed",
+      "ordinary planar caps and explicit stored side-quad diagonals; full candidate contacts/intersections reject",
+      "full source and candidate topology/attribute/triangulation/intersection validation; no mutation on failure",
+      "mesh_edit_primitives_v1 native capability"
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 1024
+      },
+      "segments": {
+        "min": 1,
+        "max": 64
+      },
+      "holes": {
+        "min": 0,
+        "max": 16
+      },
+      "corners_per_boundary": {
+        "min": 3,
+        "max": 64
+      },
+      "absolute_twist_degrees": 360,
+      "twist_degrees_per_segment": 45,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "generated_faces": 16384,
+      "generated_vertices": 65536,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06,
+      "dimension_relative_normal_displacement_error": 4e-06
+    },
+    "face_roles": [
+      "cap",
+      "top",
+      "sides",
+      "side_faces",
+      "outer_walls",
+      "hole_walls.<name>"
+    ],
+    "edge_roles": [
+      "root",
+      "top"
+    ],
+    "vertex_roles": [
+      "top",
+      "ring_<segment>"
+    ],
+    "attribute_policy": "Retains cap face IDs, individual corner UV0/optional UV1/RGBA/material/shading and hole metadata, including internal chart seams and partitions. Mapped cap edges inherit source seam/crease. Each side inherits boundary owner material/shading/endpoint RGBA, independent unit UV0 and matching UV1 when owner has it. All wall perimeters are seams; ring edges inherit source crease; remote attrs retained.",
+    "example": {
+      "kind": "extrude_region_transform",
+      "parameters": {
+        "faces": [
+          10
+        ],
+        "params": {
+          "offset": [
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            0.75,
+            1.25
+          ],
+          "twist_degrees": 30,
+          "segments": 3,
+          "pivot": [
+            0,
+            0,
+            1
+          ],
+          "tangent": [
+            1,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "example_context": "Direct example applies to a fresh box primitive (size [2,2,2]), whose upward face is 10. For other meshes resolve revision-scoped IDs; prefer semantic count-checked program targets."
   }
 }

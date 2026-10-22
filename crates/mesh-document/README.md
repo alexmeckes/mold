@@ -68,3 +68,10 @@ face component each time, allowing later whole-body edits to include newly gener
 walls and feature faces. Component definitions are transactional content and persist
 through previews, native save/load and history. They are separate from static named
 output sets and read-only assembly manifests. Optimization remains paused.
+
+`mesh_edit_primitives_v1` gates edge subdivision, target welds, vertex bevel,
+boundary/transform extrusion and `vertex_bounds` queries across saved current
+programs, history and retained requests. `mesh_edit::MergeTarget` names a secondary
+vertex selection; `program_mesh_edit::MergeTarget` uses a count-checked semantic
+program target. See [split/weld contracts](../../docs/edge-split-merge.md),
+[vertex bevel](../../docs/vertex-bevel.md) and [extrusions](../../docs/extrusion-primitives.md).

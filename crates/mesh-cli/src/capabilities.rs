@@ -198,6 +198,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
         },
         "operations": operation_names(),
         "queries": [
+            "vertex_bounds",
             "edge_loop",
             "edge_ring",
             "edge_bounds",

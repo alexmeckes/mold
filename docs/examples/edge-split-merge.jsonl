@@ -1,0 +1,7 @@
+{"command":"describe_operation","operation":"split_edges"}
+{"command":"describe_operation","operation":"merge_vertices"}
+{"command":"apply","request_id":"split-and-weld","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"cut":{"value":0.5,"min":0.25,"max":0.75}},"steps":[{"name":"sheet","action":{"kind":"plane","size":[2,2]}},{"name":"first","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-1,-1,0],"max":[1,-1,0],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"operation":{"kind":"split_edges","fractions":[{"parameter":"cut"}]}}},{"name":"second","action":{"kind":"edit","target":{"source":{"kind":"output","step":"first","role":"edges.descendants"},"entity_kind":"edge","min_count":2,"max_count":2},"operation":{"kind":"split_edges","fractions":[0.5]}}},{"name":"weld","action":{"kind":"edit","target":{"source":{"kind":"output","step":"second","role":"vertices.inserted"},"entity_kind":"vertex","min_count":2,"max_count":2},"operation":{"kind":"merge_vertices","target":{"kind":"vertex","target":{"source":{"kind":"output","step":"first","role":"vertices.inserted"},"entity_kind":"vertex","min_count":1,"max_count":1}}}}}]}}]}
+{"command":"resolve","name":"weld.vertices.merged"}
+{"command":"apply","request_id":"move-cut","expected_revision":1,"commands":[{"command":"set_parameters","values":{"cut":0.25}}]}
+{"command":"resolve","name":"weld.vertices.merged"}
+{"command":"inspect"}

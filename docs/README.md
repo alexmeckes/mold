@@ -16,6 +16,10 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Edge subdivision and vertex welds](edge-split-merge.md): shared polygon boundary cuts and explicit target/position merges.
+- [Vertex bevel](vertex-bevel.md): convex corner truncation with editable planar cap rings.
+- [Extrusion primitives](extrusion-primitives.md): connected boundary strips and segmented region scale/twist/translation.
+
 - [Pocket and lip finishing](pocket-finishing.md): complete mitered mouth, floor and support-lip edge profiles.
 - [Integrated raised profiles](raised-profiles.md): strictly contained planar pads, ribs and tabs.
 - [Planar path features](path-features.md): open-polyline grooves and ribs with explicit miter joins and butt caps.

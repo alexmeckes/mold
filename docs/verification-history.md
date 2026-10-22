@@ -9,6 +9,17 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [mesh editing primitive milestone](../artifacts/mesh-edit-primitives/verification.md)
+passed **745 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus formatting, strict Clippy and reference/actual-GPU smoke. Edge subdivision,
+target/position welds, planar vertex truncation, boundary extrusion and segmented
+region scale/twist/translation are available through Rust, selections, programs and
+JSONL discovery. A semantic program chains all five into a 32-face open mesh;
+default/resized GPU and reference results match exactly. Independent volume,
+incidence, attributes, regeneration and native-continuation checks pass. The GLB
+has no validation errors or warnings. Vertex-bevel segmentation refines a planar
+cap, and welds preserve every face and hole. Optimization remains paused.
+
 The [closed features and live component milestone](../artifacts/closed-features/verification.md)
 passed **704 workspace tests, zero failures and one existing ignored manual diagnostic**,
 plus formatting, strict Clippy and reference/actual-GPU smoke. Closed-loop grooves/ribs,

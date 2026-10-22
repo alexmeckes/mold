@@ -55,6 +55,7 @@ fn native_capability_order_is_stable() {
             "integrated_pockets_v1",
             "feature_finishing_v1",
             "closed_features_v1",
+            "mesh_edit_primitives_v1",
         ]
     );
 }
@@ -1814,4 +1815,107 @@ fn closed_features_capability_guards_current_history_and_abandoned_requests() {
         &json!({"kind":"component","name":"body"})
     ));
     assert!(!uses_closed_features(&json!({"components":{}})));
+}
+
+#[test]
+fn mesh_edit_primitives_capability_guards_current_history_and_abandoned_requests() {
+    use serde_json::json;
+    let face = json!({"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1});
+    let edges = json!({"source":{"kind":"face_edges","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"edge","min_count":4,"max_count":4});
+    let corner = json!({"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[0.99,0.99,0.99],"max":[1.01,1.01,1.01]}},"entity_kind":"vertex","min_count":1,"max_count":1});
+    let base = json!({"name":"box","action":{"kind":"box","size":[2,2,2]}});
+    let mut programs = vec![
+        json!({"version":1,"parameters":{},"steps":[base,{"name":"detail","action":{"kind":"edit","target":face,"operation":{"kind":"extrude_region_transform","params":{"offset":[0,0,1],"scale":[0.8,0.8],"twist_degrees":0,"segments":2,"pivot":[0,0,1],"tangent":[1,0,0]}}}}]}),
+        json!({"version":1,"parameters":{},"steps":[base,{"name":"detail","action":{"kind":"edit","target":corner,"operation":{"kind":"bevel_vertices","width":0.2,"segments":2}}}]}),
+        json!({"version":1,"parameters":{},"steps":[base,{"name":"detail","action":{"kind":"edit","target":edges,"operation":{"kind":"split_edges","fractions":[0.5]}}}]}),
+    ];
+    // Merge a new boundary midpoint into its adjacent corner, preserving every face.
+    let split_edge = json!({"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-1,-1,1],"max":[1,-1,1],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1});
+    programs.push(json!({"version":1,"parameters":{},"steps":[base,{"name":"split","action":{"kind":"edit","target":split_edge,"operation":{"kind":"split_edges","fractions":[0.5]}}},{"name":"detail","action":{"kind":"edit","target":{"source":{"kind":"output","step":"split","role":"vertices.inserted"},"entity_kind":"vertex","min_count":1,"max_count":1},"operation":{"kind":"merge_vertices","target":{"kind":"vertex","target":{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[-1,-1,1],"max":[-1,-1,1]}},"entity_kind":"vertex","min_count":1,"max_count":1}}}}}]}));
+    programs.push(json!({"version":1,"parameters":{},"steps":[{"name":"plane","action":{"kind":"plane","size":[2,2]}},{"name":"detail","action":{"kind":"edit","target":edges,"operation":{"kind":"extrude_edges","offset":[0,0,1],"segments":2}}}]}));
+    programs.push(json!({"version":1,"parameters":{},"steps":[base,{"name":"query_only","action":{"kind":"edit","target":corner,"operation":{"kind":"transform","matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[0,0,0]}}}]}));
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before("mesh_edit_primitives_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&"mesh_edit_primitives_v1".into())
+    );
+    for p in programs {
+        let mut document = Document::new(PolyMesh::default()).unwrap();
+        document
+            .apply_commands(
+                "feature",
+                vec![Command::DefineProgram {
+                    program: serde_json::from_value(p).unwrap(),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                document.undo().unwrap();
+            }
+            if stage == 2 {
+                document
+                    .apply(
+                        "branch",
+                        vec![Operation::Primitive(mesh_model::Primitive::Box {
+                            size: [1.; 3],
+                        })],
+                        &mut Reference,
+                    )
+                    .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&document.state).unwrap()).unwrap();
+            match stage {
+                0 => {
+                    assert!(uses_mesh_edit_primitives(&state.content));
+                    state.history.clear();
+                    state.requests.clear();
+                }
+                1 => {
+                    assert!(!uses_mesh_edit_primitives(&state.content));
+                    assert!(state.history.iter().any(uses_mesh_edit_primitives));
+                    state.requests.clear();
+                }
+                2 => {
+                    assert!(!uses_mesh_edit_primitives(&state.content));
+                    assert!(!state.history.iter().any(uses_mesh_edit_primitives));
+                    assert!(state.requests.values().any(uses_mesh_edit_primitives));
+                }
+                _ => unreachable!(),
+            }
+            state.capabilities = capabilities_before("mesh_edit_primitives_v1");
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("mesh_edit_primitives_v1")
+            );
+        }
+    }
+    assert!(uses_mesh_edit_primitives(
+        &json!({"kind":"vertex_bounds","min":[0,0,0],"max":[1,1,1]})
+    ));
+}
+
+#[test]
+fn mesh_edit_capability_recognizes_each_independent_wire_kind() {
+    for kind in [
+        "split_edges",
+        "merge_vertices",
+        "bevel_vertices",
+        "extrude_edges",
+        "extrude_region_transform",
+        "vertex_bounds",
+    ] {
+        assert!(uses_mesh_edit_primitives(&serde_json::json!({"kind":kind})));
+    }
+    assert!(!uses_mesh_edit_primitives(
+        &serde_json::json!({"kind":"extrude_region"})
+    ));
 }

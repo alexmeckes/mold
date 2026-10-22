@@ -15,6 +15,17 @@ Status reviewed October 22, 2026. This is a roadmap with partial implementations
 not a claim that every milestone below has passed. The [README](../README.md) is the
 current runnable entry point; [feature guides](README.md) specify supported contracts.
 
+## Mesh editing primitives
+
+Implemented through model operations, document selections and parameterized programs:
+conforming edge subdivision, connected target/position welds, convex planar vertex
+truncation, boundary extrusion and segmented region scale/twist/translation. Their
+[contracts](edge-split-merge.md), [corner limits](vertex-bevel.md) and
+[extrusion limits](extrusion-primitives.md) define supported topology and fields.
+The combined [editable fixture](../artifacts/mesh-edit-primitives/program.json) chains
+all five operations. Rounded vertex fillets, arbitrary nonplanar vertex truncation
+and topology-changing weld repair remain separate future work. Optimization is paused.
+
 ## Current priority: core modeling
 
 Optimization is paused. Implemented work now includes persistent polygon identity,

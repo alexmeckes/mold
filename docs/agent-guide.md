@@ -20,6 +20,13 @@ Use this guide to find the correct interface and make a bounded edit. Start with
 CLI orchestration stays in [`main.rs`](../crates/mesh-cli/src/main.rs); runtime
 capability assembly lives in [`capabilities.rs`](../crates/mesh-cli/src/capabilities.rs).
 
+For low-level mesh edits, use [edge subdivision and vertex welds](edge-split-merge.md),
+[vertex bevel](vertex-bevel.md), and [segmented extrusions](extrusion-primitives.md).
+`vertex_bounds` queries select corners by inclusive represented coordinates. Target
+welds accept a separately count-checked vertex target in programs; resolve that target
+again during regeneration. Vertex bevel `segments` refines a planar cut cap, not a
+rounded fillet. Split fractions follow each edge's stored endpoint order.
+
 For integrated enclosure features, consult [closed path features](closed-path-features.md),
 [edge flanges](edge-flanges.md), and [feature patterns](feature-patterns.md). These
 edit the existing surface with shared topology and explicit bounds. They do not

@@ -164,6 +164,23 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    SplitEdges {
+        fractions: Vec<Scalar>,
+    },
+    MergeVertices {
+        target: crate::program_mesh_edit::MergeTarget,
+    },
+    BevelVertices {
+        width: Scalar,
+        segments: u32,
+    },
+    ExtrudeEdges {
+        offset: [Scalar; 3],
+        segments: u32,
+    },
+    ExtrudeRegionTransform {
+        params: crate::program_mesh_edit::ExtrudeRegionTransform,
+    },
     Game {
         edit: Box<crate::program_game::Edit>,
     },
@@ -870,6 +887,14 @@ pub(crate) fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f3
     Ok(result)
 }
 impl Edit {
+    fn merge_target(&self) -> Option<&Target> {
+        match self {
+            Self::MergeVertices {
+                target: crate::program_mesh_edit::MergeTarget::Vertex { target },
+            } => Some(target),
+            _ => None,
+        }
+    }
     fn exit_target(&self) -> Option<&Target> {
         match self {
             Self::FeaturePattern { params } => params.exit(),
@@ -880,6 +905,37 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::SplitEdges { fractions } => SelectionOperation::SplitEdges {
+                fractions: fractions
+                    .iter()
+                    .map(|v| v.evaluate(p))
+                    .collect::<Result<_>>()?,
+            },
+            Self::BevelVertices { width, segments } => SelectionOperation::BevelVertices {
+                width: width.evaluate(p)?,
+                segments: *segments,
+            },
+            Self::ExtrudeEdges { offset, segments } => SelectionOperation::ExtrudeEdges {
+                offset: values(offset, p)?,
+                segments: *segments,
+            },
+            Self::ExtrudeRegionTransform { params } => SelectionOperation::ExtrudeRegionTransform {
+                params: params.compile(p)?,
+            },
+            Self::MergeVertices { target } => SelectionOperation::MergeVertices {
+                target: match target {
+                    crate::program_mesh_edit::MergeTarget::Vertex { .. } => {
+                        crate::mesh_edit::MergeTarget::Vertex {
+                            selection: String::new(),
+                        }
+                    }
+                    crate::program_mesh_edit::MergeTarget::Position { position } => {
+                        crate::mesh_edit::MergeTarget::Position {
+                            position: values(position, p)?,
+                        }
+                    }
+                },
+            },
             Self::Game { edit } => SelectionOperation::Game {
                 edit: edit.compile(p)?,
             },
@@ -1342,6 +1398,20 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        if let Some(merge_target) = operation.merge_target() {
+                            dependencies.push(merge_target);
+                            if merge_target.entity_kind != EntityKind::Vertex
+                                || merge_target.min_count != 1
+                                || merge_target.max_count != 1
+                            {
+                                return Err(failure(
+                                    None,
+                                    "merge target requires exactly one vertex target",
+                                ));
+                            }
+                            merge_target
+                                .validate(&names.difference(&body_names).cloned().collect())?;
+                        }
                         if let Some(exit) = operation.exit_target() {
                             dependencies.push(exit);
                         }
@@ -1876,6 +1946,17 @@ impl Step {
                 let name = format!("target:{}", self.name);
                 c.selections.insert(name.clone(), selection);
                 let mut compiled = operation.compile(p)?;
+                if let Some(target) = operation.merge_target() {
+                    let selected = target.resolve(c, &self.name)?;
+                    let target_name = format!("merge_target:{}", self.name);
+                    c.selections.insert(target_name.clone(), selected);
+                    if let SelectionOperation::MergeVertices {
+                        target: crate::mesh_edit::MergeTarget::Vertex { selection },
+                    } = &mut compiled
+                    {
+                        *selection = target_name;
+                    }
+                }
                 if let Edit::EdgeFlange { edge, .. } = operation {
                     let selected = edge.resolve(c, &self.name)?;
                     let edge_name = format!("edge:{}", self.name);

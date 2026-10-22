@@ -12,11 +12,13 @@ use std::{
 };
 pub mod assembly;
 pub mod components;
+pub mod mesh_edit;
 mod native;
 pub mod program;
 pub mod program_detail;
 pub mod program_features;
 pub mod program_game;
+pub mod program_mesh_edit;
 pub mod program_pockets;
 pub mod schema;
 use native::capabilities;
@@ -166,6 +168,23 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    SplitEdges {
+        fractions: Vec<f32>,
+    },
+    MergeVertices {
+        target: mesh_edit::MergeTarget,
+    },
+    BevelVertices {
+        width: f32,
+        segments: u32,
+    },
+    ExtrudeEdges {
+        offset: [f32; 3],
+        segments: u32,
+    },
+    ExtrudeRegionTransform {
+        params: mesh_model::region_extrude_transform::Params,
+    },
     Game {
         edit: mesh_model::game::Edit,
     },
@@ -1427,7 +1446,56 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             })
             .collect::<Result<Vec<_>>>()
     };
+    let vertices = || {
+        s.entities
+            .iter()
+            .map(|r| match r {
+                EntityRef::Vertex(id) => Ok(*id),
+                _ => Err(DocumentError::Invalid("operation requires vertices".into())),
+            })
+            .collect::<Result<Vec<_>>>()
+    };
     Ok(match op {
+        SelectionOperation::SplitEdges { fractions } => Operation::SplitEdges {
+            edges: edges()?,
+            fractions: fractions.clone(),
+        },
+        SelectionOperation::BevelVertices { width, segments } => Operation::BevelVertices {
+            vertices: vertices()?,
+            width: *width,
+            segments: *segments,
+        },
+        SelectionOperation::ExtrudeEdges { offset, segments } => Operation::ExtrudeEdges {
+            edges: edges()?,
+            offset: *offset,
+            segments: *segments,
+        },
+        SelectionOperation::ExtrudeRegionTransform { params } => {
+            Operation::ExtrudeRegionTransform {
+                faces: faces()?,
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::MergeVertices { target } => Operation::MergeVertices {
+            vertices: vertices()?,
+            target: match target {
+                mesh_edit::MergeTarget::Position { position } => {
+                    mesh_model::merge_vertices::Target::Position {
+                        position: *position,
+                    }
+                }
+                mesh_edit::MergeTarget::Vertex { selection } => {
+                    let target = resolve(c, selection)?;
+                    let refs = target.entities.iter().collect::<Vec<_>>();
+                    let [EntityRef::Vertex(vertex)] = refs.as_slice() else {
+                        return Err(DocumentError::Invalid(
+                            "merge target requires exactly one vertex".into(),
+                        ));
+                    };
+                    mesh_model::merge_vertices::Target::Vertex { vertex: *vertex }
+                }
+            },
+        },
         SelectionOperation::Mirror {
             origin,
             normal,

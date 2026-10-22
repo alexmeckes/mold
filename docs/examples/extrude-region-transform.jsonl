@@ -1,0 +1,6 @@
+{"command":"describe_operation","operation":"extrude_region_transform"}
+{"command":"apply","request_id":"define-transformed-cap","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"height":{"value":1,"min":0.25,"max":2}},"steps":[{"name":"source","action":{"kind":"box","size":[2,2,2]}},{"name":"raised","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"extrude_region_transform","params":{"offset":[0,0,{"parameter":"height"}],"scale":[0.75,1.25],"twist_degrees":30,"segments":3,"pivot":[0,0,1],"tangent":[1,0,0]}}}}]}}]}
+{"command":"resolve","name":"raised.cap"}
+{"command":"resolve","name":"raised.edges.top"}
+{"command":"apply","request_id":"extend-transformed-cap","expected_revision":1,"commands":[{"command":"set_parameters","values":{"height":1.5}}]}
+{"command":"inspect"}

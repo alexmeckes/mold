@@ -1,0 +1,6 @@
+{"command":"describe_operation","operation":"extrude_edges"}
+{"command":"apply","request_id":"define-boundary-strip","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"height":{"value":1,"min":0.25,"max":2}},"steps":[{"name":"source","action":{"kind":"plane","size":[2,2]}},{"name":"raised","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-1,-1,0],"max":[1,1,0],"mode":"contained"}},"entity_kind":"edge","min_count":4,"max_count":4},"operation":{"kind":"extrude_edges","offset":[0,0,{"parameter":"height"}],"segments":3}}}]}}]}
+{"command":"resolve","name":"raised.edges.top"}
+{"command":"resolve","name":"raised.vertices.ring_1"}
+{"command":"apply","request_id":"extend-boundary-strip","expected_revision":1,"commands":[{"command":"set_parameters","values":{"height":1.5}}]}
+{"command":"inspect"}

@@ -106,3 +106,9 @@ Cyclic grooves/ribs retain a separately editable island; bounded orthogonal edge
 attachments extend the footprint; patterns repeat face-local edits atomically.
 All retain operation-specific collision, shell nesting, attribute and f32 audits.
 Topology planning remains CPU work; the configured executor constructs the recipe.
+
+[Mesh editing primitives](../../docs/edge-split-merge.md) add polygon boundary
+subdivision and connected target welds. [Vertex bevel](../../docs/vertex-bevel.md)
+truncates convex corners with planar cap refinement; [segmented extrusion](../../docs/extrusion-primitives.md)
+extends open boundaries or translates/scales/twists coplanar regions with holes.
+All use bounded CPU plans, explicit attribute transfer and normal recipe execution.
