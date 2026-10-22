@@ -3,6 +3,24 @@
 pub mod articulated;
 pub mod assembly;
 mod attribute_transfer;
+/// Attribute policy for newly generated isolated prismatic bevel strips.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum BevelAttributePolicy {
+    /// Preserve this operation's legacy optional-channel contract.
+    #[default]
+    Legacy,
+    /// Preserve retained charts; create a strip chart and sample colors from
+    /// the lower-ID side face's original edge endpoints, without cross-chart blending.
+    GeneratedCharts,
+}
+impl BevelAttributePolicy {
+    pub fn is_legacy(&self) -> bool {
+        *self == Self::Legacy
+    }
+}
 pub mod collision;
 use serde::{Deserialize, Serialize};
 pub mod bevel;
@@ -379,6 +397,8 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         width: f32,
         segments: u32,
+        #[serde(default, skip_serializing_if = "BevelAttributePolicy::is_legacy")]
+        attribute_policy: BevelAttributePolicy,
     },
     ShellFinish {
         faces: Vec<FaceId>,
@@ -453,6 +473,8 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         width: f32,
         segments: u32,
+        #[serde(default, skip_serializing_if = "BevelAttributePolicy::is_legacy")]
+        attribute_policy: BevelAttributePolicy,
     },
     SetQuadDiagonal {
         faces: Vec<FaceId>,
@@ -1091,6 +1113,22 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     if let Operation::Game(op) = operation {
         return game::plan(source, op);
     }
+    if let Operation::BevelProfile {
+        edges,
+        width,
+        segments,
+        attribute_policy: BevelAttributePolicy::GeneratedCharts,
+    } = operation
+    {
+        return prismatic_bevel::build(
+            source,
+            edges,
+            *width,
+            *segments,
+            BevelAttributePolicy::GeneratedCharts,
+            false,
+        );
+    }
     if !source.game_attributes.is_empty()
         && !matches!(
             operation,
@@ -1511,8 +1549,16 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             edges,
             width,
             segments,
+            attribute_policy,
         } => {
-            return prismatic_bevel::build(source, edges, *width, *segments);
+            return prismatic_bevel::build(
+                source,
+                edges,
+                *width,
+                *segments,
+                *attribute_policy,
+                true,
+            );
         }
         Operation::ShellFinish { faces, params } => {
             let out = shell_finish::finish(source, faces, params)?;
@@ -1706,6 +1752,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             edges,
             width,
             segments,
+            attribute_policy: _,
         } => {
             let result = bevel_profile::apply_edges(
                 source,
@@ -1715,6 +1762,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 *segments,
                 &mut recipes,
                 &mut provenance,
+                BevelAttributePolicy::Legacy,
             )?;
             roles.insert("bevel_faces".into(), result.bevel_faces);
             roles.insert("modified_faces".into(), result.modified_faces);

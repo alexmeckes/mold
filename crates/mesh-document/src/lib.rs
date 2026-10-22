@@ -234,6 +234,11 @@ pub enum SelectionOperation {
     PrismaticBevel {
         width: f32,
         segments: u32,
+        #[serde(
+            default,
+            skip_serializing_if = "mesh_model::BevelAttributePolicy::is_legacy"
+        )]
+        attribute_policy: mesh_model::BevelAttributePolicy,
     },
     LocalBevel {
         width: f32,
@@ -284,6 +289,11 @@ pub enum SelectionOperation {
     BevelProfile {
         width: f32,
         segments: u32,
+        #[serde(
+            default,
+            skip_serializing_if = "mesh_model::BevelAttributePolicy::is_legacy"
+        )]
+        attribute_policy: mesh_model::BevelAttributePolicy,
     },
     SetQuadDiagonal {
         diagonal: Option<QuadDiagonal>,
@@ -564,10 +574,28 @@ fn pre_curved_quad_capabilities() -> Vec<String> {
     c.push("prismatic_bevel_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_finishing_attributes_capabilities() -> Vec<String> {
     let mut c = pre_curved_quad_capabilities();
     c.push("curved_quad_editing_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_finishing_attributes_capabilities();
+    c.push("finishing_attributes_v1".into());
+    c
+}
+fn uses_finishing_attributes<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("attribute_policy").and_then(|v| v.as_str()) == Some("generated_charts")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed finishing attributes serialize"))
 }
 fn uses_curved_quad_editing<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -2084,6 +2112,17 @@ impl Document {
                     "curved quad editing data requires curved_quad_editing_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_finishing_attributes_capabilities();
+        }
+        if state.capabilities == pre_finishing_attributes_capabilities() {
+            if uses_finishing_attributes(&state.content)
+                || state.history.iter().any(uses_finishing_attributes)
+                || state.requests.values().any(uses_finishing_attributes)
+            {
+                return Err(DocumentError::Invalid(
+                    "generated bevel charts require finishing_attributes_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2359,10 +2398,15 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             faces: faces()?,
             decay: *decay,
         },
-        SelectionOperation::PrismaticBevel { width, segments } => Operation::PrismaticBevel {
+        SelectionOperation::PrismaticBevel {
+            width,
+            segments,
+            attribute_policy,
+        } => Operation::PrismaticBevel {
             edges: edges()?,
             width: *width,
             segments: *segments,
+            attribute_policy: *attribute_policy,
         },
 
         SelectionOperation::LocalBevel { width, segments } => Operation::LocalBevel {
@@ -2776,10 +2820,15 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             }
         }
         SelectionOperation::DissolveEdges {} => Operation::DissolveEdges { edges: edges()? },
-        SelectionOperation::BevelProfile { width, segments } => Operation::BevelProfile {
+        SelectionOperation::BevelProfile {
+            width,
+            segments,
+            attribute_policy,
+        } => Operation::BevelProfile {
             edges: edges()?,
             width: *width,
             segments: *segments,
+            attribute_policy: *attribute_policy,
         },
         SelectionOperation::SetQuadDiagonal { diagonal } => Operation::SetQuadDiagonal {
             faces: faces()?,
@@ -3723,6 +3772,7 @@ mod persistence_tests {
                 edges: vec![edge],
                 width: 0.1,
                 segments: 3,
+                attribute_policy: Default::default(),
             }],
             &mut Reference,
         )
@@ -3757,6 +3807,77 @@ mod persistence_tests {
             &serde_json::json!({"nested":[{"kind":"prismatic_bevel"}]})
         ));
         assert!(!uses_curved(&serde_json::json!({"kind":"prismatic_bevel"})));
+    }
+    #[test]
+    fn finishing_attribute_capability_checks_current_history_and_abandoned_receipts() {
+        let mut old = checkpoint();
+        old.capabilities = pre_finishing_attributes_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .capabilities()
+                .contains(&"finishing_attributes_v1".into())
+        );
+        for profile in [false, true] {
+            let mut d = Document::new(PolyMesh::default()).unwrap();
+            d.apply(
+                "box",
+                vec![Operation::Primitive(mesh_model::Primitive::Box {
+                    size: [2.; 3],
+                })],
+                &mut Reference,
+            )
+            .unwrap();
+            let edge = *d.mesh().edges.keys().next().unwrap();
+            let op = if profile {
+                Operation::BevelProfile {
+                    edges: vec![edge],
+                    width: 0.1,
+                    segments: 3,
+                    attribute_policy: mesh_model::BevelAttributePolicy::GeneratedCharts,
+                }
+            } else {
+                Operation::PrismaticBevel {
+                    edges: vec![edge],
+                    width: 0.1,
+                    segments: 3,
+                    attribute_policy: mesh_model::BevelAttributePolicy::GeneratedCharts,
+                }
+            };
+            d.apply("finish", vec![op], &mut Reference).unwrap();
+            for stage in 0..3 {
+                if stage == 1 {
+                    d.undo().unwrap();
+                }
+                if stage == 2 {
+                    d.apply(
+                        "branch",
+                        vec![Operation::SetMaterial {
+                            faces: d.mesh().faces.keys().copied().collect(),
+                            material: 2,
+                        }],
+                        &mut Reference,
+                    )
+                    .unwrap();
+                }
+                let mut state: Checkpoint =
+                    serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+                state.capabilities = pre_finishing_attributes_capabilities();
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains("finishing_attributes_v1")
+                );
+            }
+        }
+        assert!(uses_finishing_attributes(
+            &serde_json::json!({"nested":[{"kind":"prismatic_bevel","attribute_policy":"generated_charts"}]})
+        ));
+        assert!(!uses_finishing_attributes(
+            &serde_json::json!({"kind":"prismatic_bevel"})
+        ));
     }
     #[test]
     fn curved_classifier_covers_nested_program_and_selection_payloads() {

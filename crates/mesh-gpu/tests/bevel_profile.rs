@@ -49,6 +49,7 @@ fn actual_gpu_nonorthogonal_rounded_bevel_matches_geometry_uv_and_analytic_volum
                 edges: vec![edge],
                 width: 0.4,
                 segments,
+                attribute_policy: Default::default(),
             },
         )
         .unwrap();

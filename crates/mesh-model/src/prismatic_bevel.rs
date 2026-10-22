@@ -7,7 +7,14 @@ pub(crate) fn build(
     edges: &[EdgeId],
     width: f32,
     segments: u32,
+    attribute_policy: BevelAttributePolicy,
+    bounded: bool,
 ) -> Result<OperationPlan, ModelError> {
+    if !bounded && edges.len() != 1 {
+        return Err(unsupported(
+            "profile bevel supports exactly one isolated edge; connected joins are unsupported",
+        ));
+    }
     if edges.is_empty()
         || edges.len() > 32
         || edges.iter().collect::<BTreeSet<_>>().len() != edges.len()
@@ -50,7 +57,12 @@ pub(crate) fn build(
         let before = mesh.clone();
         let mut recipes = BTreeMap::new();
         let mut provenance = BTreeMap::new();
-        let result = bevel_profile::apply_bounded(
+        let apply = if bounded {
+            bevel_profile::apply_bounded
+        } else {
+            bevel_profile::apply_edges
+        };
+        let result = apply(
             &before,
             &mut mesh,
             &[id],
@@ -58,6 +70,7 @@ pub(crate) fn build(
             segments,
             &mut recipes,
             &mut provenance,
+            attribute_policy,
         )?;
         // Local f64 displacement followed by one f32 rounding matches the
         // bounded builder's audit. Affine terms remain available for channels.
@@ -72,9 +85,23 @@ pub(crate) fn build(
             }
             mesh.vertices.insert(vertex, p.map(|x| x as f32));
         }
-        attribute_transfer::bevel(&before, &mut mesh, &recipes, &provenance)?;
+        attribute_transfer::bevel_with_policy(
+            &before,
+            &mut mesh,
+            &recipes,
+            &provenance,
+            attribute_policy,
+        )?;
         prune(&mut mesh);
         rebuild_edges(&mut mesh)?;
+        if !attribute_policy.is_legacy() {
+            attribute_transfer::bevel_edge_policies(
+                &before,
+                &mut mesh,
+                &recipes,
+                &result.bevel_faces,
+            );
+        }
         validate(&mesh)?;
         modified.extend(result.modified_faces);
         bevel.extend(result.bevel_faces);

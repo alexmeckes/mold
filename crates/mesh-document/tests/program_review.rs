@@ -324,6 +324,7 @@ fn legacy_checkpoints_migrate_only_when_entire_history_is_program_free() {
             && v != "shell_finishing_v1"
             && v != "curved_quad_editing_v1"
             && v != "surface_attachments_v1"
+            && v != "finishing_attributes_v1"
             && v != "prismatic_bevel_v1"
     });
     let loaded = Document::from_json(&checkpoint(legacy)).unwrap();
@@ -356,6 +357,7 @@ fn legacy_checkpoints_migrate_only_when_entire_history_is_program_free() {
             && v != "shell_finishing_v1"
             && v != "curved_quad_editing_v1"
             && v != "surface_attachments_v1"
+            && v != "finishing_attributes_v1"
             && v != "prismatic_bevel_v1"
     });
     assert!(Document::from_json(&checkpoint(invalid)).is_err());
@@ -391,6 +393,7 @@ fn legacy_checkpoints_migrate_only_when_entire_history_is_program_free() {
             && v != "shell_finishing_v1"
             && v != "curved_quad_editing_v1"
             && v != "surface_attachments_v1"
+            && v != "finishing_attributes_v1"
             && v != "prismatic_bevel_v1"
     });
     assert!(
@@ -473,6 +476,7 @@ fn profile_capability_cannot_be_removed_from_current_or_abandoned_history() {
             && c != "shell_finishing_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
+            && c != "finishing_attributes_v1"
             && c != "prismatic_bevel_v1"
     });
     assert!(Document::from_json(&checkpoint(current)).is_err());
@@ -503,6 +507,7 @@ fn profile_capability_cannot_be_removed_from_current_or_abandoned_history() {
             && c != "shell_finishing_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
+            && c != "finishing_attributes_v1"
             && c != "prismatic_bevel_v1"
     });
     assert!(Document::from_json(&checkpoint(abandoned)).is_err());
@@ -528,6 +533,7 @@ fn profile_capability_cannot_be_removed_from_current_or_abandoned_history() {
             && c != "shell_finishing_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
+            && c != "finishing_attributes_v1"
             && c != "prismatic_bevel_v1"
     });
     let restored = Document::from_json(&checkpoint(old)).unwrap();
