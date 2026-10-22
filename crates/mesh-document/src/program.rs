@@ -233,6 +233,12 @@ pub enum Edit {
     SubdivideSemiSharp {
         decay: Scalar,
     },
+    OpeningRim {
+        hole: String,
+        width: Scalar,
+        segments: u32,
+        profile: mesh_model::opening_rim::Profile,
+    },
     PrismaticBevel {
         width: Scalar,
         segments: u32,
@@ -884,6 +890,17 @@ impl Edit {
             Self::Subdivide {} => SelectionOperation::Subdivide {},
             Self::SubdivideSemiSharp { decay } => SelectionOperation::SubdivideSemiSharp {
                 decay: decay.evaluate(p)?,
+            },
+            Self::OpeningRim {
+                hole,
+                width,
+                segments,
+                profile,
+            } => SelectionOperation::OpeningRim {
+                hole: hole.clone(),
+                width: width.evaluate(p)?,
+                segments: *segments,
+                profile: *profile,
             },
             Self::PrismaticBevel { width, segments } => SelectionOperation::PrismaticBevel {
                 width: width.evaluate(p)?,

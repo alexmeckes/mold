@@ -2494,5 +2494,31 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "opening_rim": {
+    "selection": "one planar rectangular cap with one named rectangular opening",
+    "constraints": [
+      "opening_rims_v1; complete connected aperture loop with shared mitered corners, no spherical corner blend",
+      "Positive finite width; round profile 1..16 segments; chamfer profile exactly one segment",
+      "Aligned rectangular outer cap and one rectangular hole; four full planar perpendicular uniform-depth bore walls; strictly positive remaining wall clearance and bore depth greater than width",
+      "Source <=8192 vertices/faces; no protected creases touching opening corners; reject unsupported topology and all invalid candidates atomically",
+      "Retained source charts interpolate represented source triangles; UV0 and UV1 explicit perimeter/profile distance on new strips, colors duplicate cap edge corners; optional channels must cover all five touched charts or none; generated chart boundaries are seams",
+      "Per-coordinate f64-to-f32 construction error <= width*1e-5; unresolved tiny widths or far-origin geometry reject"
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "rim_faces"
+    ],
+    "example": {
+      "kind": "opening_rim",
+      "parameters": {
+        "face": 1,
+        "hole": "opening",
+        "width": 0.1,
+        "segments": 4,
+        "profile": "round"
+      }
+    }
   }
 }

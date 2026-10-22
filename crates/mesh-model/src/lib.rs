@@ -19,6 +19,7 @@ mod local_bevel;
 pub mod loft;
 pub mod mechanical;
 pub mod multi_sweep;
+pub mod opening_rim;
 mod prismatic_bevel;
 mod profile_tools;
 mod region;
@@ -374,6 +375,13 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         width: f32,
         segments: u32,
+    },
+    OpeningRim {
+        face: FaceId,
+        hole: String,
+        width: f32,
+        segments: u32,
+        profile: opening_rim::Profile,
     },
     PrismaticBevel {
         edges: Vec<EdgeId>,
@@ -1101,6 +1109,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::SubdivideSemiSharp { .. }
                 | Operation::LocalBevel { .. }
                 | Operation::PrismaticBevel { .. }
+                | Operation::OpeningRim { .. }
                 | Operation::Conform { .. }
                 | Operation::ConformSurface { .. }
                 | Operation::MultiSweep { .. }
@@ -1506,6 +1515,15 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             )?;
             roles.extend(result.roles);
             revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::OpeningRim {
+            face,
+            hole,
+            width,
+            segments,
+            profile,
+        } => {
+            return opening_rim::build(source, *face, hole, *width, *segments, *profile);
         }
         Operation::PrismaticBevel {
             edges,

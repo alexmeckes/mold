@@ -231,6 +231,12 @@ pub enum SelectionOperation {
     SubdivideSemiSharp {
         decay: f32,
     },
+    OpeningRim {
+        hole: String,
+        width: f32,
+        segments: u32,
+        profile: mesh_model::opening_rim::Profile,
+    },
     PrismaticBevel {
         width: f32,
         segments: u32,
@@ -564,10 +570,28 @@ fn pre_curved_quad_capabilities() -> Vec<String> {
     c.push("prismatic_bevel_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_opening_rim_capabilities() -> Vec<String> {
     let mut c = pre_curved_quad_capabilities();
     c.push("curved_quad_editing_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_opening_rim_capabilities();
+    c.push("opening_rims_v1".into());
+    c
+}
+fn uses_opening_rim<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("opening_rim")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed opening rim serializes"))
 }
 fn uses_curved_quad_editing<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -2084,6 +2108,17 @@ impl Document {
                     "curved quad editing data requires curved_quad_editing_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_opening_rim_capabilities();
+        }
+        if state.capabilities == pre_opening_rim_capabilities() {
+            if uses_opening_rim(&state.content)
+                || state.history.iter().any(uses_opening_rim)
+                || state.requests.values().any(uses_opening_rim)
+            {
+                return Err(DocumentError::Invalid(
+                    "opening rim data requires opening_rims_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2359,6 +2394,26 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             faces: faces()?,
             decay: *decay,
         },
+        SelectionOperation::OpeningRim {
+            hole,
+            width,
+            segments,
+            profile,
+        } => {
+            let fs = faces()?;
+            if fs.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "opening rim requires exactly one cap face".into(),
+                ));
+            }
+            Operation::OpeningRim {
+                face: fs[0],
+                hole: hole.clone(),
+                width: *width,
+                segments: *segments,
+                profile: *profile,
+            }
+        }
         SelectionOperation::PrismaticBevel { width, segments } => Operation::PrismaticBevel {
             edges: edges()?,
             width: *width,
@@ -3696,6 +3751,96 @@ mod persistence_tests {
                 .len(),
             16
         );
+    }
+    #[test]
+    fn opening_rim_capability_migrates_only_clean_states_and_checks_all_ledgers() {
+        let mut old = checkpoint();
+        old.capabilities = pre_opening_rim_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .capabilities()
+                .contains(&"opening_rims_v1".into())
+        );
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        let profile = mesh_model::Profile {
+            outer: mesh_model::ProfileShape::Rectangle {
+                center: [0.; 2],
+                size: [8., 6.],
+            },
+            holes: vec![mesh_model::ProfileHole {
+                name: "opening".into(),
+                shape: mesh_model::ProfileShape::Rectangle {
+                    center: [0.; 2],
+                    size: [4., 2.],
+                },
+            }],
+        };
+        d.apply(
+            "profile",
+            vec![Operation::Primitive(mesh_model::Primitive::Profile {
+                profile,
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        let face = *d.mesh().faces.keys().next().unwrap();
+        d.apply(
+            "prism",
+            vec![Operation::ExtrudeProfile { face, height: 3. }],
+            &mut Reference,
+        )
+        .unwrap();
+        let face = *d
+            .mesh()
+            .faces
+            .iter()
+            .find(|(_, f)| {
+                !f.hole_names.is_empty() && f.vertices.iter().all(|v| d.mesh().vertices[v][2] == 3.)
+            })
+            .unwrap()
+            .0;
+        d.apply(
+            "rim",
+            vec![Operation::OpeningRim {
+                face,
+                hole: "opening".into(),
+                width: 0.2,
+                segments: 4,
+                profile: mesh_model::opening_rim::Profile::Round,
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "branch",
+                    vec![Operation::SetMaterial {
+                        faces: d.mesh().faces.keys().copied().collect(),
+                        material: 2,
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_opening_rim_capabilities();
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("opening_rims_v1")
+            );
+        }
+        assert!(uses_opening_rim(
+            &serde_json::json!({"nested":[{"kind":"opening_rim"}]})
+        ));
     }
     #[test]
     fn prismatic_capability_checks_current_history_and_abandoned_receipts() {
