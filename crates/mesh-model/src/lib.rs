@@ -328,6 +328,10 @@ pub enum Operation {
         faces: Vec<FaceId>,
         distance: f32,
     },
+    ProfileOffsetMiter {
+        face: FaceId,
+        distance: f32,
+    },
     ProfileOffset {
         face: FaceId,
         distance: f32,
@@ -1183,6 +1187,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::ChamferNetwork { .. }
                 | Operation::Boolean { .. }
                 | Operation::BooleanSolid { .. }
+                | Operation::ProfileOffsetMiter { .. }
                 | Operation::Transform { .. }
                 | Operation::SetMaterial { .. }
                 | Operation::SetFaceShading { .. }
@@ -1374,6 +1379,11 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 &mut recipes,
                 &mut provenance,
             )?);
+        }
+        Operation::ProfileOffsetMiter { face, distance } => {
+            profile_tools::offset_miter(source, *face, *distance, &mut recipes)?;
+            roles.insert("faces".into(), vec![*face]);
+            provenance.insert(*face, vec![*face]);
         }
         Operation::ProfileOffset { face, distance } => {
             profile_tools::offset(source, &mut m, *face, *distance, &mut recipes)?;

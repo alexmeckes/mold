@@ -183,6 +183,9 @@ pub enum SelectionOperation {
         radius: f32,
         segments: u32,
     },
+    ProfileOffsetMiter {
+        distance: f32,
+    },
     ProfileOffset {
         distance: f32,
     },
@@ -632,15 +635,33 @@ fn uses_finishing_attributes<T: Serialize>(data: &T) -> bool {
     }
     visit(&serde_json::to_value(data).expect("typed capability data serializes"))
 }
-fn pre_shaped_opening_rim_capabilities() -> Vec<String> {
+fn pre_concave_offset_capabilities() -> Vec<String> {
     let mut c = pre_fitted_panel_capabilities();
     c.push("fitted_panels_v1".into());
+    c
+}
+fn pre_shaped_opening_rim_capabilities() -> Vec<String> {
+    let mut c = pre_concave_offset_capabilities();
+    c.push("concave_profile_offsets_v1".into());
     c
 }
 fn capabilities() -> Vec<String> {
     let mut c = pre_shaped_opening_rim_capabilities();
     c.push("shaped_opening_rims_v1".into());
     c
+}
+fn uses_concave_offsets<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("profile_offset_miter")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed offset data serializes"))
 }
 fn uses_shaped_opening_rim<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -2216,6 +2237,18 @@ impl Document {
                     "fitted panel data requires fitted_panels_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_concave_offset_capabilities();
+        }
+        if state.capabilities == pre_concave_offset_capabilities() {
+            if uses_concave_offsets(&state.content)
+                || state.history.iter().any(uses_concave_offsets)
+                || state.requests.values().any(uses_concave_offsets)
+            {
+                return Err(DocumentError::Invalid(
+                    "miter profile offset data requires concave_profile_offsets_v1 capability"
+                        .into(),
+                ));
+            }
             state.capabilities = pre_shaped_opening_rim_capabilities();
         }
         if state.capabilities == pre_shaped_opening_rim_capabilities() {
@@ -2863,6 +2896,18 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 edges: selected,
                 rails,
                 factor: *factor,
+            }
+        }
+        SelectionOperation::ProfileOffsetMiter { distance } => {
+            let f = faces()?;
+            if f.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "miter profile offset requires one face".into(),
+                ));
+            }
+            Operation::ProfileOffsetMiter {
+                face: f[0],
+                distance: *distance,
             }
         }
         SelectionOperation::ProfileOffset { distance } => {
@@ -4262,5 +4307,52 @@ mod persistence_tests {
         assert!(!uses_fitted_panels(
             &serde_json::json!({"kind":"shell_finish"})
         ));
+    }
+    #[test]
+    fn concave_offset_capability_covers_current_history_and_abandoned_receipts() {
+        let mut clean = checkpoint();
+        clean.capabilities = pre_concave_offset_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(clean))
+                .unwrap()
+                .capabilities()
+                .contains(&"concave_profile_offsets_v1".into())
+        );
+        let program = serde_json::from_str(include_str!(
+            "../../../artifacts/concave-offsets/offset-program.json"
+        ))
+        .unwrap();
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            "offset",
+            vec![Command::DefineProgram { program }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [1.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_concave_offset_capabilities();
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap();
+            assert!(
+                error.to_string().contains("concave_profile_offsets_v1"),
+                "{error}"
+            );
+        }
     }
 }
