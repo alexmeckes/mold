@@ -13,6 +13,7 @@ pub mod curve_repeat;
 pub mod deform;
 mod detail_plan;
 mod fillet;
+pub mod fitted_panel;
 pub mod game;
 mod lattice;
 mod local_bevel;
@@ -379,6 +380,11 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         width: f32,
         segments: u32,
+    },
+    FittedPanel {
+        faces: Vec<FaceId>,
+        target_faces: Vec<FaceId>,
+        params: fitted_panel::Params,
     },
     ShellFinish {
         faces: Vec<FaceId>,
@@ -1105,6 +1111,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::ConformSurface { .. }
                 | Operation::MultiSweep { .. }
                 | Operation::ShellFinish { .. }
+                | Operation::FittedPanel { .. }
                 | Operation::CurveRepeat { .. }
                 | Operation::SurfaceAttach { .. }
                 | Operation::SurfaceRegion { .. }
@@ -1513,6 +1520,14 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             segments,
         } => {
             return prismatic_bevel::build(source, edges, *width, *segments);
+        }
+        Operation::FittedPanel {
+            faces,
+            target_faces,
+            params,
+        } => {
+            let out = fitted_panel::build(source, faces, target_faces, params)?;
+            return detail_plan::finish(source, out.mesh, out.roles, out.provenance);
         }
         Operation::ShellFinish { faces, params } => {
             let out = shell_finish::finish(source, faces, params)?;

@@ -2494,5 +2494,53 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+  },
+  "fitted_panel": {
+    "selection": "complete open source sheet face components; disjoint selected target faces in same document",
+    "constraints": [
+      "1..512 unique source triangles/quads without face holes, <=1024 source vertices; every selected sheet component open with unbranched boundary loops. Complete source components and vertex-disjoint targets required.",
+      "Explicit nearest or forward directional projection, max_distance in (0,1e6], explicit hit_triangle/interpolated_smooth normal policy and reject/canonical feature-normal ambiguity; every source vertex must hit, no keep or fallback.",
+      "clearance, minimum_separation and thickness positive finite <=1e6; minimum_separation <= clearance. Near = hit + clearance * target normal; far = near + thickness * same normal at vertices, with bounded f32 reconstruction. Retained source faces form far/front skin and must face the target normals.",
+      "Atomic project + straight shell topology using supplied target-normal frames; no source-face averaged-normal thickness. Explicit zero_two source quads; both skins and all sidewalls represented by declared triangles. Full document exact represented-triangle intersection validation includes adjacent pairs and unselected target walls.",
+      "Post-build per-contact near-hit, far-hit and far-near vector audits use tolerance1e-5*min(clearance,thickness), with conservative f64 arithmetic error consuming that budget; distant coordinates or tiny unrepresentable offsets reject even when max_distance is large and separation passes.",
+      "Whole panel including rims vs SELECTED target triangles must pass minimum_separation certificates. <=2048 target triangles and <=2000000 panel-target triangle pairs. Approximate closest-feature axes only propose directions; outward-rounded f64 interval dot products, axis norm and division give conservative lower distance bounds. Uncertifiable cases reject, including equality at precision limit.",
+      "clearance and thickness are sampled target-normal vertex offsets, not constant continuous-surface distances. minimum_separation certifies distance between represented triangle surfaces only; no guarantee on unsampled mathematical curvature, unselected target clearance, enclosed-solid membership or swept removal motion.",
+      "Retained far/front UV0, optional UV1/colors, shading/material/IDs preserved. Near/back reverses each own corner chart/color order and diagonal. Generated straight rim UV0/UV1 charts per boundary edge use conformed edge length by thickness; colors duplicate owning boundary corners; seams mark all rim edges. No averaging unrelated charts.",
+      "Selection/program target_selection resolves named target face outputs. Program distance/clearance/separation/thickness and directional components accept bounded Scalars. inspect_fitted_panel computes same fully validated candidate without modifying revision/allocator and reports contact hits, achieved offsets/thickness, panel bounds and conservative distance bounds."
+    ],
+    "face_roles": [
+      "front",
+      "back",
+      "rim",
+      "faces"
+    ],
+    "example": {
+      "kind": "fitted_panel",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "target_faces": [
+          2
+        ],
+        "params": {
+          "projection": {
+            "kind": "directional",
+            "direction": [
+              0,
+              0,
+              -1
+            ]
+          },
+          "max_distance": 3,
+          "clearance": 0.04,
+          "minimum_separation": 0.02,
+          "thickness": 0.08,
+          "normal_policy": "interpolated_smooth",
+          "ambiguity": "reject",
+          "material": 2
+        }
+      }
+    }
   }
 }
