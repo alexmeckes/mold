@@ -534,3 +534,47 @@ fn concave_outer_caps_and_either_prismatic_mouth_are_supported() {
         }
     }
 }
+
+#[test]
+fn enormous_outer_cap_cannot_hide_a_skewed_small_bore() {
+    let mut m = prism_with_outer(
+        ProfileShape::Rectangle {
+            center: [0.; 2],
+            size: [1_000.; 2],
+        },
+        vec![(
+            "port",
+            ProfileShape::Rectangle {
+                center: [0.; 2],
+                size: [4.; 2],
+            },
+        )],
+    );
+    let face = cap(&m);
+    plan(
+        &m,
+        &operation(face, "port", 0.15, 1, opening_rim::Profile::Chamfer),
+    )
+    .unwrap();
+    let bottom = m
+        .faces
+        .iter()
+        .find(|(_, f)| {
+            f.hole_names == ["port"] && f.vertices.iter().all(|v| m.vertices[v][2] == 0.)
+        })
+        .unwrap()
+        .1
+        .rings()
+        .unwrap()[1]
+        .to_vec();
+    for v in bottom {
+        m.vertices.get_mut(&v).unwrap()[0] += 0.00002;
+    }
+    validate(&m).unwrap();
+    let error = plan(
+        &m,
+        &operation(face, "port", 0.15, 1, opening_rim::Profile::Chamfer),
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("perpendicular bore"), "{error}");
+}

@@ -2583,7 +2583,7 @@
       "Resolved noncollinear neighboring edges; miter reach <=64*width; no collapsed or reversed offset edges. Reject self-intersections, neighbor openings, prior rims, outer-boundary contacts, protected creases, nonplanar walls and every invalid complete candidate atomically",
       "Apply once per named mouth; successive different-hole operations retain cap ID and untouched hole IDs. Fresh named rim_faces output has selected_corner_count*segments faces; modified_faces is cap plus selected bore walls",
       "Retained source charts interpolate their represented triangles; UV0/UV1 on new strips explicitly use perimeter/profile distance, colors duplicate selected cap edge corners; optional channels cover all touched charts or none; generated boundaries are seams. Materials, shading and unrelated charts retained",
-      "Local f64 cap-plane calculations; per-coordinate reconstruction error <=width*1e-5. Far-origin unresolved widths reject; no implied analytic circle/slot remeshing or topology-changing offset"
+      "Local f64 cap-plane calculations and opening-relative geometry tolerances; per-coordinate reconstruction error <=width*1e-5. Far-origin unresolved widths reject; no implied analytic circle/slot remeshing or topology-changing offset"
     ],
     "face_roles": [
       "faces",
