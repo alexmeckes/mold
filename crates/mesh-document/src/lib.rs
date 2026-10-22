@@ -4660,4 +4660,51 @@ mod persistence_tests {
             assert!(error.to_string().contains("profile_append_v1"), "{error}");
         }
     }
+    #[test]
+    fn connected_bevel_capability_guards_current_history_and_abandoned_receipts() {
+        let mut clean = checkpoint();
+        clean.capabilities = pre_connected_bevel_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(clean))
+                .unwrap()
+                .capabilities()
+                .contains(&"connected_bevel_v1".into())
+        );
+        let example: serde_json::Value =
+            serde_json::from_str(include_str!("../../../docs/examples/connected-bevel.jsonl"))
+                .unwrap();
+        let program = serde_json::from_value(example["commands"][0]["program"].clone()).unwrap();
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            "connected",
+            vec![Command::DefineProgram { program }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [1.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_connected_bevel_capabilities();
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap();
+            assert!(error.to_string().contains("connected_bevel_v1"), "{error}");
+        }
+        assert!(uses_connected_bevel(
+            &serde_json::json!({"nested":[{"kind":"connected_bevel"}]})
+        ));
+    }
 }

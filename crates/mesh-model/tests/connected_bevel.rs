@@ -116,14 +116,16 @@ fn u_outline_mixed_sign_three_way_and_open_chain() {
         })
         .collect::<Vec<_>>();
     assert_eq!(edges.len(), 16);
-    let p = plan(
-        &m,
-        &Operation::ConnectedBevel {
-            edges,
-            width: 0.025,
-        },
-    )
-    .unwrap();
-    closed(&evaluate_reference(&p).unwrap());
-    assert!(!p.output_roles["junction_faces"].is_empty());
+    for width in [0.025, 0.04, 0.055] {
+        let p = plan(
+            &m,
+            &Operation::ConnectedBevel {
+                edges: edges.clone(),
+                width,
+            },
+        )
+        .unwrap();
+        closed(&evaluate_reference(&p).unwrap());
+        assert!(!p.output_roles["junction_faces"].is_empty());
+    }
 }
