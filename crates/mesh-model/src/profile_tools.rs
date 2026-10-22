@@ -1,4 +1,4 @@
-//! Convex XY profile offsets and hollow extrusions. Host offset construction,
+//! XY profile offsets and convex hollow extrusions. Host offset construction,
 //! GPU literal positions; no arbitrary mesh shelling or implicit topology repair.
 use super::*;
 fn boundary(source: &PolyMesh, face: FaceId) -> Result<Vec<[f64; 2]>, ModelError> {
@@ -244,4 +244,215 @@ pub(crate) fn hollow(
         )?;
     }
     Ok(roles)
+}
+
+/// Offset oriented XY profile loops with straight miter corners, preserving topology.
+/// The outer loop must be CCW and holes CW. Positive distance expands material:
+/// the outline expands and holes contract. Counts and corner order are unchanged.
+/// Rejects collinear/near-parallel corners, any continuous collision or collapse,
+/// and unsupported f32 reconstruction. This helper does not create mesh IDs.
+pub fn offset_profile_loops(
+    loops: &[Vec<[f32; 2]>],
+    distance: f32,
+) -> Result<Vec<Vec<[f32; 2]>>, ModelError> {
+    if !distance.is_finite() {
+        return Err(invalid("profile miter offset must be finite"));
+    }
+    if loops.is_empty()
+        || loops.len() > 17
+        || loops
+            .iter()
+            .any(|p| !(3..=64).contains(&p.len()) || p.iter().flatten().any(|x| !x.is_finite()))
+    {
+        return Err(unsupported(
+            "miter profile requires an outer loop and at most 16 holes, each with 3..64 finite corners",
+        ));
+    }
+    let validate = |rings: &[Vec<[f32; 2]>]| -> Result<(), ModelError> {
+        let mut p = vec![];
+        let mut ranges = vec![];
+        for (i, ring) in rings.iter().enumerate() {
+            let start = p.len();
+            p.extend(ring.iter().copied());
+            ranges.push(start..p.len());
+            let origin = ring[0].map(f64::from);
+            let area = (0..ring.len())
+                .map(|k| {
+                    let a = ring[k].map(f64::from);
+                    let b = ring[(k + 1) % ring.len()].map(f64::from);
+                    cross(sub(a, origin), sub(b, origin))
+                })
+                .sum::<f64>();
+            if !area.is_finite() || (i == 0 && area <= 0.) || (i > 0 && area >= 0.) {
+                return Err(unsupported(
+                    "miter profile requires CCW outer and CW hole loops without orientation reversal",
+                ));
+            }
+        }
+        profile::check(&p, &ranges)
+    };
+    validate(loops)?;
+    let mut output = vec![];
+    for p in loops {
+        let p64 = p.iter().map(|a| a.map(f64::from)).collect::<Vec<_>>();
+        let mut normals = vec![];
+        let mut minimum_edge = f64::INFINITY;
+        for i in 0..p.len() {
+            let d = sub(p64[(i + 1) % p.len()], p64[i]);
+            let length = d[0].hypot(d[1]);
+            minimum_edge = minimum_edge.min(length);
+            normals.push([d[1] / length, -d[0] / length]);
+        }
+        let precision_scale = if distance == 0. {
+            minimum_edge
+        } else {
+            minimum_edge.min(f64::from(distance.abs()))
+        };
+        if distance != 0.
+            && p64
+                .iter()
+                .flatten()
+                .any(|x| x.abs() > f64::from(distance.abs()) * 1e8)
+        {
+            return Err(unsupported(
+                "miter profile exceeds distance-relative coordinate audit range 1e8",
+            ));
+        }
+        let mut q = vec![];
+        for i in 0..p.len() {
+            let a = normals[(i + p.len() - 1) % p.len()];
+            let b = normals[i];
+            let det = cross(a, b);
+            if !det.is_finite() || det.abs() < 1e-8 {
+                return Err(unsupported(
+                    "miter profile has a collinear or near-parallel corner",
+                ));
+            }
+            let point = [
+                p64[i][0] + f64::from(distance) * (b[1] - a[1]) / det,
+                p64[i][1] + f64::from(distance) * (a[0] - b[0]) / det,
+            ];
+            let rounded = point.map(|x| x as f32);
+            if point
+                .iter()
+                .zip(rounded)
+                .any(|(x, y)| !y.is_finite() || (x - f64::from(y)).abs() > precision_scale * 2e-6)
+            {
+                return Err(unsupported(
+                    "miter profile exceeds f32 distance/edge-relative error bound",
+                ));
+            }
+            q.push(rounded);
+        }
+        for i in 0..p.len() {
+            let j = (i + 1) % p.len();
+            let before = sub(p64[j], p64[i]);
+            let after = sub(q[j].map(f64::from), q[i].map(f64::from));
+            if dot(before, after) <= dot(before, before) * 1e-10 {
+                return Err(unsupported(
+                    "miter offset collapses or reverses a profile edge",
+                ));
+            }
+            let k = (j + 1) % p.len();
+            let before_turn = cross(before, sub(p64[k], p64[j]));
+            let after_turn = cross(after, sub(q[k].map(f64::from), q[j].map(f64::from)));
+            if before_turn * after_turn <= 0. {
+                return Err(unsupported(
+                    "miter offset loses a corner during f32 reconstruction",
+                ));
+            }
+        }
+        output.push(q);
+    }
+    validate(&output)?;
+    // Endpoint checks alone can miss holes that pass through each other and end
+    // disjoint. Certify the whole linear corner motion, including rounded output.
+    let mut edges = vec![];
+    for (r, ring) in loops.iter().enumerate() {
+        for i in 0..ring.len() {
+            let j = (i + 1) % ring.len();
+            edges.push((r, i, j));
+        }
+    }
+    for (index, &(r, i, j)) in edges.iter().enumerate() {
+        for &(s, k, l) in &edges[index + 1..] {
+            if r == s && (i == k || i == l || j == k || j == l) {
+                continue;
+            }
+            let before =
+                [loops[r][i], loops[r][j], loops[s][k], loops[s][l]].map(|p| p.map(f64::from));
+            let after =
+                [output[r][i], output[r][j], output[s][k], output[s][l]].map(|p| p.map(f64::from));
+            if moving_edges_touch(before, after) {
+                return Err(unsupported(
+                    "miter offset crosses a topology event (boundary collision, split or hole merger)",
+                ));
+            }
+        }
+    }
+    Ok(output)
+}
+fn sub(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
+    [a[0] - b[0], a[1] - b[1]]
+}
+fn cross(a: [f64; 2], b: [f64; 2]) -> f64 {
+    a[0] * b[1] - a[1] * b[0]
+}
+fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
+    a[0] * b[0] + a[1] * b[1]
+}
+fn moving_edges_touch(p: [[f64; 2]; 4], q: [[f64; 2]; 4]) -> bool {
+    let v = std::array::from_fn::<_, 4, _>(|i| sub(q[i], p[i]));
+    for [a, b, c] in [[0, 1, 2], [0, 1, 3], [2, 3, 0], [2, 3, 1]] {
+        let e = sub(p[b], p[a]);
+        let f = sub(v[b], v[a]);
+        let g = sub(p[c], p[a]);
+        let h = sub(v[c], v[a]);
+        let coefficients = [cross(e, g), cross(e, h) + cross(f, g), cross(f, h)];
+        let scale = coefficients.iter().map(|x| x.abs()).fold(0., f64::max);
+        let mut times = vec![0., 1.];
+        if scale == 0. {
+            // Always collinear: projected overlap may begin between endpoints.
+            for endpoint in [a, b] {
+                for axis in 0..2 {
+                    let denominator = v[c][axis] - v[endpoint][axis];
+                    if denominator != 0. {
+                        times.push((p[endpoint][axis] - p[c][axis]) / denominator);
+                    }
+                }
+            }
+        } else {
+            let [c0, c1, c2] = coefficients.map(|x| x / scale);
+            if c2.abs() < 1e-14 {
+                if c1.abs() > 1e-14 {
+                    times.push(-c0 / c1);
+                } else if c0.abs() < 1e-12 {
+                    return true;
+                }
+            } else {
+                let discriminant = c1 * c1 - 4. * c2 * c0;
+                if discriminant >= -1e-12 {
+                    let root = discriminant.max(0.).sqrt();
+                    times.extend([(-c1 - root) / (2. * c2), (-c1 + root) / (2. * c2)]);
+                }
+            }
+        }
+        for t in times {
+            if !(-1e-12..=1. + 1e-12).contains(&t) {
+                continue;
+            }
+            let at = |i: usize| [p[i][0] + t * v[i][0], p[i][1] + t * v[i][1]];
+            let edge = sub(at(b), at(a));
+            let relative = sub(at(c), at(a));
+            let length2 = dot(edge, edge);
+            let tolerance = length2.max(dot(relative, relative)) * 1e-10;
+            if cross(edge, relative).abs() <= tolerance
+                && dot(relative, edge) >= -tolerance
+                && dot(relative, edge) <= length2 + tolerance
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
