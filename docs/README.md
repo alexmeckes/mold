@@ -17,6 +17,7 @@ retain the conclusions and test counts from their recorded revisions.
 - [Shaped openings and matching panel seats](shaped-openings-panel-seats.md): equipment enclosure workflow.
 - [Append profiles](append-profiles.md): independent profile construction in an existing document.
 - [Concave profile offsets](concave-profile-offsets.md): topology-preserving miters with named holes.
+- [Edited opening rims](edited-opening-rims.md): segmented bore walls and asymmetric finishing of both mouths.
 - [Shaped opening rims](shaped-opening-rims.md): polygonal ports and independent rims on multi-hole caps.
 - [Matching panel seats](panel-seats.md): shared-outline support, cover and gasket construction.
 - [Openings and fitted panels](openings-fitted-panels.md): receiver acceptance workflow and bounded contracts.

@@ -420,6 +420,14 @@ pub enum Operation {
         profile: opening_rim::Profile,
         corners: opening_rim::Corners,
     },
+    EditedOpeningRim {
+        face: FaceId,
+        hole: String,
+        width: f32,
+        segments: u32,
+        profile: opening_rim::Profile,
+        corners: opening_rim::Corners,
+    },
     PrismaticBevel {
         edges: Vec<EdgeId>,
         width: f32,
@@ -1177,6 +1185,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::PrismaticBevel { .. }
                 | Operation::OpeningRim { .. }
                 | Operation::ShapedOpeningRim { .. }
+                | Operation::EditedOpeningRim { .. }
                 | Operation::Conform { .. }
                 | Operation::ConformSurface { .. }
                 | Operation::MultiSweep { .. }
@@ -1611,6 +1620,18 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             corners,
         } => {
             return opening_rim::build_shaped(
+                source, *face, hole, *width, *segments, *profile, *corners,
+            );
+        }
+        Operation::EditedOpeningRim {
+            face,
+            hole,
+            width,
+            segments,
+            profile,
+            corners,
+        } => {
+            return opening_rim::build_edited(
                 source, *face, hole, *width, *segments, *profile, *corners,
             );
         }
