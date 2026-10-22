@@ -75,3 +75,11 @@ programs, history and retained requests. `mesh_edit::MergeTarget` names a second
 vertex selection; `program_mesh_edit::MergeTarget` uses a count-checked semantic
 program target. See [split/weld contracts](../../docs/edge-split-merge.md),
 [vertex bevel](../../docs/vertex-bevel.md) and [extrusions](../../docs/extrusion-primitives.md).
+
+[Vertex normal offsets](../../docs/shrink-fatten.md),
+[loop shaping](../../docs/loop-shaping.md), and
+[attached spin/screw extrusion](../../docs/spin-extrude.md) support explicit
+normal weighting, circle/ellipse frames, pinned source-arc redistribution and
+segmented axial rotation. All four are available through direct operations,
+named selections and parameterized programs. `mesh_shaping_v1` guards current,
+historical and retained-request use in native checkpoints. Optimization is paused.

@@ -112,3 +112,11 @@ subdivision and connected target welds. [Vertex bevel](../../docs/vertex-bevel.m
 truncates convex corners with planar cap refinement; [segmented extrusion](../../docs/extrusion-primitives.md)
 extends open boundaries or translates/scales/twists coplanar regions with holes.
 All use bounded CPU plans, explicit attribute transfer and normal recipe execution.
+
+[Vertex normal offsets](../../docs/shrink-fatten.md),
+[loop shaping](../../docs/loop-shaping.md), and
+[attached spin/screw extrusion](../../docs/spin-extrude.md) support explicit
+normal weighting, circle/ellipse frames, pinned source-arc redistribution and
+segmented axial rotation. All four are available through direct operations,
+named selections and parameterized programs. `mesh_shaping_v1` guards current,
+historical and retained-request use in native checkpoints. Optimization is paused.

@@ -1,0 +1,22 @@
+{
+  "format": "lossless gzip, mtime=0",
+  "original_backup": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/mesh-shaping-workflow-protocol-originals-yi2ri_x8",
+  "records": [
+    {
+      "path": "gpu/protocol.json.gz",
+      "raw_bytes": 26596323,
+      "gzip_bytes": 1012265,
+      "raw_sha256": "e62f288690a6a600cf524ee3cbe6a327e883252b057fd76838e219eb950b519c",
+      "gzip_sha256": "b709bb098cd9667938aa95209245771eaf90b855063a62b7b900e1b3e7a2fb8e",
+      "exact_decompression": true
+    },
+    {
+      "path": "reference/protocol.json.gz",
+      "raw_bytes": 26592252,
+      "gzip_bytes": 1010287,
+      "raw_sha256": "2eabce4b4484c6054d819088b609ad45e5378442800603df1ad5a12cfd55da26",
+      "gzip_sha256": "7730f184e7242fa22a07fb8f016e5340ad9ede1b29e896050415a4bdebac3ce1",
+      "exact_decompression": true
+    }
+  ]
+}

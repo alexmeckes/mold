@@ -1,12 +1,15 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [explicit triangulation and triangle-pair quads](face-conversion.md),
-[vertex slide](vertex-slide.md), and [edge/vertex rip](rip.md). Five operation variants
-are exposed through Rust operations, named document selections, parameterized programs
-and JSONL discovery. Triangle-pair quads retain the original diagonal and corner fields;
-slides follow explicit or uniquely resolved adjacent rails; rips require a separate
-count-checked face-side target. The [editable armor panel](../artifacts/topology-editing/program.json)
-composes these with existing local modeling tools.
+Current modeling milestone: [signed vertex normal offsets](shrink-fatten.md),
+[circle/ellipse shaping and pinned loop spacing](loop-shaping.md), and
+[attached spin/screw extrusion](spin-extrude.md). All four operations are exposed
+through Rust operations, named document selections, scalar-parameterized programs
+and JSONL discovery. Position-only edits retain topology and attached attributes;
+spin publishes frontier edges for subsequent modeling. Ordinary polygons remain
+planar, explicit quad diagonals remain authored, and unsupported results reject
+atomically. Native checkpoints gate these operations with `mesh_shaping_v1`.
+The preceding [face conversion](face-conversion.md), [vertex slide](vertex-slide.md)
+and [edge/vertex rip](rip.md) milestone remains available.
 The [Blender comparison suite](blender-comparison.md) checks bounded geometry and
 attribute behavior against native BMesh; it does not measure MCP or agent success.
 Optimization remains paused; historical performance targets below are unchanged.

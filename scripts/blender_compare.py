@@ -273,13 +273,13 @@ def kernel_fixture(binary, output, fixture, fields, reference):
         save(output / 'source.json', source)
         operation = dict(fixture['operation'])
         kind = operation.pop('kind')
-        if kind in ['vertex_slide', 'rip_vertices', 'dissolve_vertices']:
+        if kind in ['shrink_fatten', 'vertex_slide', 'rip_vertices', 'dissolve_vertices']:
             operation['vertices'] = [vertices[i] for i in operation.pop('vertex_indices')]
             if kind == 'vertex_slide':
                 operation['rails'] = [[vertices[a], vertices[b]] for a, b in operation.pop('rail_indices')]
             if kind == 'rip_vertices':
                 operation['side_faces'] = [faces[i] for i in operation.pop('side_face_indices')]
-        elif kind in ['rip_edges', 'triangles_to_quads', 'dissolve_edges_region']:
+        elif kind in ['spin_extrude', 'rip_edges', 'triangles_to_quads', 'dissolve_edges_region']:
             operation['edges'] = [edge_map[tuple(sorted((vertices[a], vertices[b])))]
                                   for a, b in operation.pop('edge_indices')]
             if kind == 'rip_edges':
@@ -338,7 +338,7 @@ def assert_field_policy(fixture, comparison, kernel_mesh):
             affine_join_domain(kernel_mesh)
             return [fixture['representation_note']]
         return []
-    assert fixture['comparison'] in ['unit_rim_charts', 'unit_side_charts']
+    assert fixture['comparison'] in ['unit_rim_charts', 'unit_side_charts', 'unit_attached_side_charts']
     expected = fixture['expected_uv_difference_faces']
     assert fields['uv0'] == fields['uv1'] == expected, comparison
     assert comparison['edge_policy_mismatch_count'] > 0, comparison
@@ -354,12 +354,27 @@ def assert_field_policy(fixture, comparison, kernel_mesh):
     assert len(mismatched) == expected and side_edges
     # compare() maps the native side to kernel indices, so these keys use the
     # kernel vertex domain as does kernel_mesh here.
-    assert side_edges == {tuple(edge) for edge in comparison['mismatch_edges']}, comparison
+    preserved_root_edges = set()
+    if fixture['comparison'] == 'unit_attached_side_charts':
+        # Attached spin retains the authored root seam flag. Resolve source
+        # endpoints by unchanged coordinates, never by generated numeric IDs.
+        def source_vertex(index):
+            point = fixture['points'][index]
+            matches = [i for i, q in enumerate(kernel_mesh['vertices'])
+                       if max(abs(a-b) for a, b in zip(point, q)) <= POSITION_TOLERANCE]
+            assert len(matches) == 1, ('ambiguous preserved spin source vertex', index)
+            return matches[0]
+        preserved_root_edges = {tuple(sorted((source_vertex(a), source_vertex(b))))
+                                for a, b in fixture['operation']['edge_indices']}
+        assert preserved_root_edges <= side_edges, 'Spin root must attach to generated sides'
+        assert not fixture.get('source_edge_policy', {}).get('seam', False), 'Bounded spin fixture expects unmarked roots'
+    assert side_edges-preserved_root_edges == {tuple(edge) for edge in comparison['mismatch_edges']}, comparison
     assert all(change['native'] is False and change['kernel'] is True for change in comparison['seam_changes']), comparison
     kernel_edges = {tuple(sorted(edge['vertices'])): edge for edge in kernel_mesh['edges']}
-    assert all(kernel_edges[edge]['seam'] for edge in side_edges), comparison
+    assert all(kernel_edges[edge]['seam'] for edge in side_edges-preserved_root_edges), comparison
+    assert all(not kernel_edges[edge]['seam'] for edge in preserved_root_edges), comparison
     return ['Native BMesh interpolates UV0/UV1; kernel caps retain/sample their source charts and each generated rim/side owns a unit chart.',
-            'Kernel marks every generated rim/side boundary seam; native BMesh retains source seam defaults.']
+            'Kernel marks generated rim/side boundary seams; attached spin preserves its authored root edge flags. Native BMesh retains source seam defaults.']
 
 
 def run(args, output):
@@ -386,7 +401,7 @@ def run(args, output):
                    environment=dict(python=sys.version, platform=platform.platform(),
                                     rust_toolchain=(ROOT / 'rust-toolchain.toml').read_text(),
                                     git_parent=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()),
-                   fixture_lineage=lineage, fixtures=[])
+                   fixture_lineage=lineage, unsupported_native_comparisons=payload.get('unsupported_native_comparisons', []), fixtures=[])
     save(output / 'summary.json', summary)
     try:
         command = [str(blender), '--background', '--factory-startup', '--disable-autoexec',
@@ -455,6 +470,7 @@ def run(args, output):
             documented_field_policy_differences=sum(r['status'] == 'match_with_documented_policy_difference' for r in summary['fixtures']),
             documented_representation_differences=sum(r['status'] == 'match_with_documented_representation_difference' for r in summary['fixtures']),
             controlled_support_differences=sum(r['status'] == 'intentional_support_difference' for r in summary['fixtures']),
+            unavailable_native_comparisons=len(summary['unsupported_native_comparisons']),
             not_covered=['interactive Knife UI', 'bent or closed knife paths against an independent Blender baseline',
                          'general nonplanar subdivision', 'arbitrary meshes or exhaustive numerical inputs',
                          'interactive vertex slide/rip UI', 'non-affine or warped joined-quad tessellation parity',

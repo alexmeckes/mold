@@ -1,0 +1,5 @@
+{"command":"describe_operation","operation":"spin_extrude"}
+{"command":"apply","request_id":"spin-extrude","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"amount":{"value":45,"min":0,"max":180}},"steps":[{"name":"base","action":{"kind":"plane","size":[2,2]}},{"name":"shape","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-1,1,0],"max":[1,1,0],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"operation":{"kind":"spin_extrude","center":[0,0,0],"axis":[1,0,0],"angle_degrees":{"parameter":"amount"},"axial_distance":0,"segments":4}}}]}}]}
+{"command":"resolve","name":"shape.edges.frontier"}
+{"command":"apply","request_id":"regenerate-spin-extrude","expected_revision":1,"commands":[{"command":"set_parameters","values":{"amount":90}}]}
+{"command":"inspect"}

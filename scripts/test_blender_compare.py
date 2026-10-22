@@ -145,5 +145,47 @@ class BlenderComparisonTests(unittest.TestCase):
         self.assertEqual(operations, {'triangulate_faces', 'triangles_to_quads', 'vertex_slide', 'rip_edges', 'rip_vertices'})
 
 
+    def test_attached_side_root_keeps_authored_unmarked_seam(self):
+        native = mesh()
+        kernel = mesh(unit_chart=True, seams=True)
+        kernel['edges'][0]['seam'] = False
+        fixture = dict(comparison='unit_attached_side_charts', expected_uv_difference_faces=1,
+                       points=copy.deepcopy(kernel['vertices']),
+                       operation=dict(edge_indices=[[0, 1]]))
+        comparison = blender_compare.compare(native, kernel)
+        self.assertTrue(blender_compare.assert_field_policy(fixture, comparison, kernel))
+        for mutation in ['root', 'generated']:
+            broken = copy.deepcopy(kernel)
+            broken['edges'][0 if mutation == 'root' else 1]['seam'] = mutation == 'root'
+            comparison = blender_compare.compare(native, broken)
+            with self.assertRaises(AssertionError):
+                blender_compare.assert_field_policy(fixture, comparison, broken)
+
+    def test_shaping_extension_preserves_all_eighteen_prior_fixtures(self):
+        prior = json.loads((blender_compare.ROOT / 'artifacts/topology-editing/blender-fixtures.json').read_text())
+        extended = json.loads((blender_compare.ROOT / 'artifacts/mesh-shaping/blender-fixtures.json').read_text())
+        self.assertEqual(extended['fixtures'][:18], prior['fixtures'])
+        self.assertEqual(len(extended['fixtures']), 23)
+        additions = extended['fixtures'][18:]
+        self.assertEqual({f['operation']['kind'] for f in additions}, {'shrink_fatten', 'spin_extrude'})
+        normal_modes = {f['operation']['normal_mode'] for f in additions
+                        if f['operation']['kind'] == 'shrink_fatten'}
+        self.assertEqual(normal_modes, {'angle_weighted'})
+        unavailable = extended['unsupported_native_comparisons']
+        self.assertEqual({f['operation'] for f in unavailable}, {'circularize_loop', 'space_loop'})
+        self.assertTrue(all(f['status'] == 'not_compared' for f in unavailable))
+
+    def test_spin_analytic_expectations_are_independent_closed_forms(self):
+        extended = json.loads((blender_compare.ROOT / 'artifacts/mesh-shaping/blender-fixtures.json').read_text())
+        for fixture in extended['fixtures'][18:]:
+            op = fixture['operation']
+            if op['kind'] == 'spin_extrude':
+                n, theta = op['segments'], blender_compare.math.radians(op['angle_degrees'])
+                self.assertAlmostEqual(fixture['expected']['area'],
+                                       4+4*n*abs(blender_compare.math.sin(theta/(2*n))))
+                self.assertAlmostEqual(fixture['expected']['signed_volume'],
+                                       (2/3)*(n*blender_compare.math.sin(theta/n)-2*blender_compare.math.sin(theta)))
+
+
 if __name__ == '__main__':
     unittest.main()

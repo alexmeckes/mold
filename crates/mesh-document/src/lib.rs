@@ -168,6 +168,28 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    ShrinkFatten {
+        distance: f32,
+        normal_mode: mesh_model::shrink_fatten::NormalMode,
+    },
+    CircularizeLoop {
+        center: [f32; 3],
+        normal: [f32; 3],
+        axis: [f32; 3],
+        radii: [f32; 2],
+        strength: f32,
+    },
+    SpaceLoop {
+        pins: Option<String>,
+        strength: f32,
+    },
+    SpinExtrude {
+        center: [f32; 3],
+        axis: [f32; 3],
+        angle_degrees: f32,
+        axial_distance: f32,
+        segments: u32,
+    },
     TriangulateFaces {},
     TrianglesToQuads {},
     VertexSlide {
@@ -1487,6 +1509,51 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::ShrinkFatten {
+            distance,
+            normal_mode,
+        } => Operation::ShrinkFatten {
+            vertices: vertices()?,
+            distance: *distance,
+            normal_mode: *normal_mode,
+        },
+        SelectionOperation::CircularizeLoop {
+            center,
+            normal,
+            axis,
+            radii,
+            strength,
+        } => Operation::CircularizeLoop {
+            edges: edges()?,
+            center: *center,
+            normal: *normal,
+            axis: *axis,
+            radii: *radii,
+            strength: *strength,
+        },
+        SelectionOperation::SpaceLoop { pins, strength } => Operation::SpaceLoop {
+            edges: edges()?,
+            pins: pins
+                .as_deref()
+                .map(|name| mesh_edit::pin_vertices(c, name))
+                .transpose()?
+                .unwrap_or_default(),
+            strength: *strength,
+        },
+        SelectionOperation::SpinExtrude {
+            center,
+            axis,
+            angle_degrees,
+            axial_distance,
+            segments,
+        } => Operation::SpinExtrude {
+            edges: edges()?,
+            center: *center,
+            axis: *axis,
+            angle_degrees: *angle_degrees,
+            axial_distance: *axial_distance,
+            segments: *segments,
+        },
         SelectionOperation::TriangulateFaces {} => Operation::TriangulateFaces { faces: faces()? },
         SelectionOperation::TrianglesToQuads {} => Operation::TrianglesToQuads { edges: edges()? },
         SelectionOperation::VertexSlide {

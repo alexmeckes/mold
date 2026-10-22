@@ -1,0 +1,5 @@
+{"command":"describe_operation","operation":"circularize_loop"}
+{"command":"apply","request_id":"circularize-loop","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"amount":{"value":2,"min":0,"max":180}},"steps":[{"name":"base","action":{"kind":"plane","size":[2,2]}},{"name":"shape","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-1,-1,0],"max":[1,1,0],"mode":"contained"}},"entity_kind":"edge","min_count":4,"max_count":4},"operation":{"kind":"circularize_loop","center":[0,0,0],"normal":[0,0,1],"axis":[1,0,0],"radii":[{"parameter":"amount"},2],"strength":1}}}]}}]}
+{"command":"resolve","name":"shape.edges.loop"}
+{"command":"apply","request_id":"regenerate-circularize-loop","expected_revision":1,"commands":[{"command":"set_parameters","values":{"amount":2.5}}]}
+{"command":"inspect"}

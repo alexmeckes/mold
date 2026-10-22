@@ -72,7 +72,57 @@ def run(fixture, fields):
         source = mesh_record(bm, layers)
         operation = fixture['operation']
         kind = operation['kind']
-        if kind == 'triangulate_faces':
+        if kind == 'shrink_fatten':
+            assert operation['normal_mode'] == 'angle_weighted', 'Native normal baseline is angle weighted'
+            # Invoke Blender's actual edit transform in a private temporary object;
+            # merely translating Python-computed normals is not a native baseline.
+            bpy.ops.object.select_all(action='DESELECT')
+            mesh = bpy.data.meshes.new('comparison-shrink-fatten')
+            obj = bpy.data.objects.new('comparison-shrink-fatten', mesh)
+            bpy.context.collection.objects.link(obj)
+            bpy.context.view_layer.objects.active = obj
+            obj.select_set(True)
+            try:
+                for vertex in bm.verts:
+                    vertex.select_set(False)
+                for edge in bm.edges:
+                    edge.select_set(False)
+                for face in bm.faces:
+                    face.select_set(False)
+                for index in operation['vertex_indices']:
+                    verts[index].select_set(True)
+                bm.to_mesh(mesh)
+                bpy.context.tool_settings.mesh_select_mode = (True, False, False)
+                bpy.ops.object.mode_set(mode='EDIT')
+                result = bpy.ops.transform.shrink_fatten(value=operation['distance'],
+                                                       use_even_offset=False,
+                                                       use_proportional_edit=False)
+                assert result == {'FINISHED'}, result
+                bpy.ops.object.mode_set(mode='OBJECT')
+                bm.clear()
+                bm.from_mesh(mesh)
+                # Layer handles belonged to the prior BMesh custom-data layout.
+                layers = dict(uv0=bm.loops.layers.uv['UVMap'],
+                              uv1=bm.loops.layers.uv['UV1'],
+                              color=bm.loops.layers.float_color['Color'],
+                              crease=bm.edges.layers.float['crease_edge'])
+            finally:
+                if obj.mode != 'OBJECT':
+                    bpy.ops.object.mode_set(mode='OBJECT')
+                bpy.data.objects.remove(obj, do_unlink=True)
+                bpy.data.meshes.remove(mesh)
+        elif kind == 'spin_extrude':
+            edges = [bm.edges.get((verts[a], verts[b])) for a, b in operation['edge_indices']]
+            assert all(edge is not None for edge in edges)
+            selected = list({vertex for edge in edges for vertex in edge.verts})
+            axis = Vector(operation['axis']).normalized()
+            bmesh.ops.spin(bm, geom=selected+edges, cent=Vector(operation['center']),
+                           axis=axis,
+                           dvec=axis*(operation['axial_distance']/operation['segments']),
+                           angle=math.radians(operation['angle_degrees']),
+                           steps=operation['segments'], use_merge=False,
+                           use_normal_flip=False, use_duplicate=False)
+        elif kind == 'triangulate_faces':
             bmesh.ops.triangulate(bm, faces=faces,
                                   quad_method=fixture['blender_quad_method'],
                                   ngon_method='EAR_CLIP')

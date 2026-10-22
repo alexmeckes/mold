@@ -88,3 +88,19 @@ pub(crate) fn slide_rails(
     }
     Ok(rails)
 }
+
+pub(crate) fn pin_vertices(
+    c: &crate::Content,
+    name: &str,
+) -> crate::Result<Vec<mesh_model::VertexId>> {
+    crate::resolve(c, name)?
+        .entities
+        .into_iter()
+        .map(|e| match e {
+            crate::EntityRef::Vertex(id) => Ok(id),
+            _ => Err(crate::DocumentError::Invalid(
+                "space loop pins requires only vertices".into(),
+            )),
+        })
+        .collect()
+}

@@ -16,6 +16,10 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Shrink/fatten](shrink-fatten.md): signed vertex offsets with explicit source-normal weighting and retained topology.
+- [Loop shaping](loop-shaping.md): circle/ellipse projection and pinned arc-length spacing of existing loops and chains.
+- [Spin/screw extrusion](spin-extrude.md): attached segmented boundary rotation with optional axial travel and named frontier edges.
+- [Editable grip, guard and socket](mesh-shaping-workflow.md): combined shaping, thickness, independent geometric checks and native continuation.
 - [Face conversion](face-conversion.md): deterministic polygon triangulation and explicit triangle-pair quads preserving the source diagonal.
 - [Vertex slide](vertex-slide.md): simultaneous vertex motion on explicit or uniquely resolved adjacent edge rails.
 - [Local edge and vertex rip](rip.md): displaced fan separation with a separate count-checked side-face target.

@@ -1,0 +1,220 @@
+{
+  "status": "pass",
+  "optimization": "paused",
+  "purpose": "bounded editable cosmetic sci-fi grip integration; no functional mechanisms or performance inference",
+  "timestamp_utc": "2026-10-22T18:02:31.216751+00:00",
+  "inputs": {
+    "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/target/release/mesh-cli",
+    "binary_sha256": "5ca6cfee7c76fd7c88342ca8726d99a30b6988feff3677a08efbf167081dbc4f",
+    "program_sha256": "b943d2417bf0fcb5e7d994a74881ecace05ba430f6f473724391d99c039097a0",
+    "driver_sha256": "e9dcb1599afaa5d687ba4e93392fa501f47a15b98d024c0ed56f82df9ddcf24d",
+    "runner_sha256": "084ea421835d11a8850699570c5be67eb99cb4cc00bbe7a919918455d4cc162c",
+    "git_head": "14f75d11469208352fa287ba24404bdb35e95690"
+  },
+  "reference": {
+    "backend": "explicit-reference",
+    "adapter": null,
+    "source_default": {
+      "vertices": 72,
+      "edges": 210,
+      "faces": 140,
+      "boundary_edges": 0,
+      "components": 1,
+      "component_euler_characteristics": [
+        2
+      ],
+      "signed_volume": 1.0417289115705834,
+      "source_position_max_error": 8.738491439151989e-08,
+      "expected_signed_volume": 1.041728938480443,
+      "expected_sheet_area": 4.166915753921772,
+      "heel_samples": [
+        -0.725,
+        -0.3
+      ],
+      "spin_samples": 14,
+      "spin_angle_degrees": 140,
+      "spacing_and_attached_spin_independent_positions": true
+    },
+    "source_regenerated": {
+      "vertices": 72,
+      "edges": 210,
+      "faces": 140,
+      "boundary_edges": 0,
+      "components": 1,
+      "component_euler_characteristics": [
+        2
+      ],
+      "signed_volume": 1.062331479259287,
+      "source_position_max_error": 8.919445096232923e-08,
+      "expected_signed_volume": 1.0623315000336964,
+      "expected_sheet_area": 4.2493260001347855,
+      "heel_samples": [
+        -0.6666666666666666,
+        -0.3333333333333333
+      ],
+      "spin_samples": 14,
+      "spin_angle_degrees": 150,
+      "spacing_and_attached_spin_independent_positions": true
+    },
+    "default": {
+      "vertices": 136,
+      "edges": 338,
+      "faces": 204,
+      "boundary_edges": 0,
+      "components": 2,
+      "component_euler_characteristics": [
+        0,
+        2
+      ],
+      "signed_volume": 2.0153458365076546,
+      "normal_displacement_max_error": 8.547450573391962e-08,
+      "expected_socket_outer_radius": 0.4,
+      "expected_socket_inner_radius": 0.2776490610150018,
+      "socket_volume": 0.07614880480257433,
+      "expected_socket_volume": 0.07614879755174997,
+      "socket_aperture_open": true,
+      "normal_distance": 0.1,
+      "uv1_and_colors_all_faces": true,
+      "assembly_gap": "upper socket is deliberately separate from grip/guard"
+    },
+    "glb": {
+      "bytes": 60796,
+      "primitives": 2,
+      "uv0_uv1_colors_normals": true
+    },
+    "regenerated": {
+      "vertices": 136,
+      "edges": 338,
+      "faces": 204,
+      "boundary_edges": 0,
+      "components": 2,
+      "component_euler_characteristics": [
+        0,
+        2
+      ],
+      "signed_volume": 2.2580767340061056,
+      "normal_displacement_max_error": 1.1828096959289848e-07,
+      "expected_socket_outer_radius": 0.34,
+      "expected_socket_inner_radius": 0.2176490610150018,
+      "socket_volume": 0.062664156778655,
+      "expected_socket_volume": 0.06266415449399518,
+      "socket_aperture_open": true,
+      "normal_distance": 0.12,
+      "uv1_and_colors_all_faces": true,
+      "assembly_gap": "upper socket is deliberately separate from grip/guard"
+    },
+    "private_preview": true,
+    "exact_replay": true,
+    "parameter_failure_atomic": true,
+    "undo_redo": true,
+    "native_continue_attributed_graph_equal": true
+  },
+  "gpu": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "source_default": {
+      "vertices": 72,
+      "edges": 210,
+      "faces": 140,
+      "boundary_edges": 0,
+      "components": 1,
+      "component_euler_characteristics": [
+        2
+      ],
+      "signed_volume": 1.0417289115705834,
+      "source_position_max_error": 8.738491439151989e-08,
+      "expected_signed_volume": 1.041728938480443,
+      "expected_sheet_area": 4.166915753921772,
+      "heel_samples": [
+        -0.725,
+        -0.3
+      ],
+      "spin_samples": 14,
+      "spin_angle_degrees": 140,
+      "spacing_and_attached_spin_independent_positions": true
+    },
+    "source_regenerated": {
+      "vertices": 72,
+      "edges": 210,
+      "faces": 140,
+      "boundary_edges": 0,
+      "components": 1,
+      "component_euler_characteristics": [
+        2
+      ],
+      "signed_volume": 1.062331479259287,
+      "source_position_max_error": 8.919445096232923e-08,
+      "expected_signed_volume": 1.0623315000336964,
+      "expected_sheet_area": 4.2493260001347855,
+      "heel_samples": [
+        -0.6666666666666666,
+        -0.3333333333333333
+      ],
+      "spin_samples": 14,
+      "spin_angle_degrees": 150,
+      "spacing_and_attached_spin_independent_positions": true
+    },
+    "default": {
+      "vertices": 136,
+      "edges": 338,
+      "faces": 204,
+      "boundary_edges": 0,
+      "components": 2,
+      "component_euler_characteristics": [
+        0,
+        2
+      ],
+      "signed_volume": 2.0153458365076546,
+      "normal_displacement_max_error": 8.547450573391962e-08,
+      "expected_socket_outer_radius": 0.4,
+      "expected_socket_inner_radius": 0.2776490610150018,
+      "socket_volume": 0.07614880480257433,
+      "expected_socket_volume": 0.07614879755174997,
+      "socket_aperture_open": true,
+      "normal_distance": 0.1,
+      "uv1_and_colors_all_faces": true,
+      "assembly_gap": "upper socket is deliberately separate from grip/guard"
+    },
+    "glb": {
+      "bytes": 60796,
+      "primitives": 2,
+      "uv0_uv1_colors_normals": true
+    },
+    "regenerated": {
+      "vertices": 136,
+      "edges": 338,
+      "faces": 204,
+      "boundary_edges": 0,
+      "components": 2,
+      "component_euler_characteristics": [
+        0,
+        2
+      ],
+      "signed_volume": 2.2580767340061056,
+      "normal_displacement_max_error": 1.1828096959289848e-07,
+      "expected_socket_outer_radius": 0.34,
+      "expected_socket_inner_radius": 0.2176490610150018,
+      "socket_volume": 0.062664156778655,
+      "expected_socket_volume": 0.06266415449399518,
+      "socket_aperture_open": true,
+      "normal_distance": 0.12,
+      "uv1_and_colors_all_faces": true,
+      "assembly_gap": "upper socket is deliberately separate from grip/guard"
+    },
+    "private_preview": true,
+    "exact_replay": true,
+    "parameter_failure_atomic": true,
+    "undo_redo": true,
+    "native_continue_attributed_graph_equal": true
+  },
+  "binary_sha256_after": "5ca6cfee7c76fd7c88342ca8726d99a30b6988feff3677a08efbf167081dbc4f",
+  "gpu_reference_full_mesh_equal": true,
+  "all_four_shaping_operations": true,
+  "independent_sample_positions_volume_normal_displacement_manifold_and_open_socket": true
+}

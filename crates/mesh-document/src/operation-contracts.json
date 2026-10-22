@@ -4201,5 +4201,273 @@
       "relative_coordinate_bound": 100000000.0
     },
     "attribute_policy": "Preserve exact corner UV0, independently authored UV1/colors, material, shading, hole names/ring ordering and explicit quad diagonals on existing face IDs. Fields remain attached to corners and deform with geometry, without chart averaging or world-space resampling. Rewired edge descendants inherit source seams/creases on both sides of the opened boundary; an original edge ID survives whenever its endpoint pair survives. Original vertices and remote faces/positions remain unchanged. Duplicated/retained vertex roles pair in ascending original-ID order; changed faces retain self ancestry. Program secondary face targets resolve their own earlier-step dependencies and cardinality on regeneration."
+  },
+  "shrink_fatten": {
+    "selection": "1..256 distinct live vertices with a non-cancelling incident source-triangle normal",
+    "constraints": [
+      "distance must be finite nonzero and signed; normal_mode is explicit area_weighted or angle_weighted",
+      "all represented incident source triangles contribute; area_weighted sums oriented area vectors, angle_weighted sums unit triangle normals times vertex corner angle; normalize once per vertex in f64 before simultaneous movement",
+      "normal magnitude must exceed total positive weights times max(1e-8, 64*f64::EPSILON*(incident_triangle_count+1)/1e-6); selected vertices without incident triangles reject; normal conditioning is audited before normalization and f32 placement",
+      "1..1024 affected faces with 3..64 corners and no holes; ordinary polygons remain planar within 2e-7 times local extent",
+      "affected explicit-diagonal quads retain their diagonal and must pass the existing fold validator",
+      "every old affected triangle must retain a strictly positive old/new normal dot product; no inversion or collapse",
+      "f64 placement rounding <=2e-6 times minimum absolute distance and source/result incident edge lengths; coordinate magnitude <=1e8 times that dimension; represented movement must not vanish",
+      "whole-source and whole-candidate topology/contact validation; source entity and derived-triangle budgets precede source geometry validation"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "vertex_roles": [
+      "moved"
+    ],
+    "example": {
+      "kind": "shrink_fatten",
+      "parameters": {
+        "vertices": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "distance": 0.25,
+        "normal_mode": "angle_weighted"
+      }
+    },
+    "example_context": "Create an empty-document size-[2,2] plane first; its vertices 1..4 move to z=0.25. These IDs describe only this fixture; use semantic count-checked vertex targets for editable programs.",
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "selected_vertices": {
+        "min": 1,
+        "max": 256
+      },
+      "affected_faces": 1024,
+      "corners_per_affected_face": {
+        "min": 3,
+        "max": 64
+      },
+      "relative_planarity": 2e-07,
+      "relative_placement_error": 2e-06,
+      "relative_coordinate_bound": 100000000.0,
+      "minimum_normal_resultant_ratio": 1e-08,
+      "relative_normalization_error_budget": 1e-06,
+      "normal_contribution_roundoff_factor": 64,
+      "normal_resultant_ratio_formula": "max(1e-8, 64*f64::EPSILON*(incident_triangle_count+1)/1e-6)"
+    },
+    "attribute_policy": "UV0, optional UV1, colors, material, shading, seams, creases and stored quad diagonals remain exactly attached to existing corners/faces/edges. No fields are resampled in world space. No topology or IDs change; untouched positions remain unchanged. Affected faces retain self ancestry. Shading, seams and creases do not split the geometric vertex normal. Program distance may be a scalar parameter expression."
+  },
+  "circularize_loop": {
+    "constraints": [
+      "finite center and nonzero frame normal/axis with normalized absolute dot <=1e-6; frame normalized and orthogonalized; positive finite radii",
+      "source projected ellipse-normalized direction is retained; target center + u*a*x/hypot(x,y) + v*b*y/hypot(x,y), x=dot(source-center,u)/a, y=dot(source-center,v)/b; projected center vertices reject; no implicit equal angular spacing",
+      "largest absolute center coordinate, radius and source-minus-center coordinate <=1e8 times minimum incident edge and meaningful motion dimension; conditioning audit precedes arithmetic-noise/no-op acceptance",
+      "direction error scale max(radii)*max(abs(source-center))/min(radii)/hypot(dot(d,u)/r0,dot(d,v)/r1) is also <=1e8 times the same local dimension, rejecting unresolved near-normal-axis or anisotropic-ellipse projection",
+      "finite strength in (0,1]; simultaneous source + strength*(target-source) interpolation",
+      "selected edge graph must be connected, simple and unbranched; input edge order does not affect results",
+      "1..1024 affected faces with 3..64 corners and no holes; ordinary polygons remain planar within 2e-7 times local extent",
+      "explicit quad diagonals are retained and existing fold validation must pass; each old affected triangle retains strictly positive old/new normal dot product",
+      "f64 targets round within 2e-6 times minimum travel and incident source/result edge lengths; coordinate magnitude <=1e8 times that dimension",
+      "motion <=1e-12 times minimum incident edge length is arithmetic noise; other motion must remain distinct in f32; whole source/candidate topology/contact validation"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "vertex_roles": [
+      "moved"
+    ],
+    "edge_roles": [
+      "loop"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "affected_faces": 1024,
+      "corners_per_affected_face": {
+        "min": 3,
+        "max": 64
+      },
+      "relative_planarity": 2e-07,
+      "relative_placement_error": 2e-06,
+      "relative_coordinate_bound": 100000000.0,
+      "selected_edges": {
+        "min": 3,
+        "max": 256
+      },
+      "relative_projection_operand_bound": 100000000.0
+    },
+    "attribute_policy": "UV0, optional UV1, colors, material, shading, seams, creases and stored quad diagonals remain exactly attached to existing corners/faces/edges. Fields are not resampled in world space. No topology or IDs change; untouched positions remain unchanged. Affected faces retain self ancestry. Role moved contains only changed represented positions; loop contains selected edges (also for chains).",
+    "selection": "3..256 distinct live edges forming one simple closed loop",
+    "example": {
+      "kind": "circularize_loop",
+      "parameters": {
+        "edges": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "center": [
+          0,
+          0,
+          0
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "radii": [
+          1,
+          1
+        ],
+        "strength": 1
+      }
+    },
+    "example_context": "Create an empty-document size-[2,2] plane. Its boundary edge IDs are 6..9 in this fixture only. Targets are the radius-one circle; named/count-checked edge selections should be used in editable clients. See docs/loop-shaping.md."
+  },
+  "space_loop": {
+    "constraints": [
+      "chain endpoints are implicit fixed pins; loops require at least one explicit pin; every pin belongs to the selected edge graph",
+      "between consecutive pins, n source edges of length L are sampled at original polyline arc distances i*L/n; interpolation is piecewise along original edges, not along the endpoint chord",
+      "resulting straight-edge lengths can differ across bends; pins retain exact source positions; one loop pin fixes a complete cyclic interval",
+      "selection pins may name a separate vertex selection; programs may supply a separate count-checked vertex target, resolved again on regeneration",
+      "finite strength in (0,1]; simultaneous source + strength*(target-source) interpolation",
+      "selected edge graph must be connected, simple and unbranched; input edge order does not affect results",
+      "1..1024 affected faces with 3..64 corners and no holes; ordinary polygons remain planar within 2e-7 times local extent",
+      "explicit quad diagonals are retained and existing fold validation must pass; each old affected triangle retains strictly positive old/new normal dot product",
+      "f64 targets round within 2e-6 times minimum travel and incident source/result edge lengths; coordinate magnitude <=1e8 times that dimension",
+      "motion <=1e-12 times minimum incident edge length is arithmetic noise; other motion must remain distinct in f32; whole source/candidate topology/contact validation"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "vertex_roles": [
+      "moved",
+      "pins"
+    ],
+    "edge_roles": [
+      "loop"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "affected_faces": 1024,
+      "corners_per_affected_face": {
+        "min": 3,
+        "max": 64
+      },
+      "relative_planarity": 2e-07,
+      "relative_placement_error": 2e-06,
+      "relative_coordinate_bound": 100000000.0,
+      "selected_edges": {
+        "min": 2,
+        "max": 256
+      },
+      "explicit_pins": {
+        "min": 0,
+        "max": 256
+      }
+    },
+    "attribute_policy": "UV0, optional UV1, colors, material, shading, seams, creases and stored quad diagonals remain exactly attached to existing corners/faces/edges. Fields are not resampled in world space. No topology or IDs change; untouched positions remain unchanged. Affected faces retain self ancestry. Role moved contains only changed represented positions; loop contains selected edges (also for chains). Role pins includes explicit pins and implicit chain endpoints.",
+    "selection": "2..256 distinct live edges forming one simple chain or closed loop, plus 0..256 distinct selected-path vertex pins; closed loops require at least one explicit pin",
+    "example": {
+      "kind": "space_loop",
+      "parameters": {
+        "edges": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "pins": [
+          1
+        ],
+        "strength": 1
+      }
+    },
+    "example_context": "Create an empty-document size-[2,2] plane. Its boundary edges are 6..9 and vertex 1 is a pin in this fixture only. The regular source is already equally spaced, so this succeeds without moving vertices. See docs/loop-shaping.md for open chains and pin intervals."
+  },
+  "spin_extrude": {
+    "selection": "1..1024 distinct edges forming one oriented attached boundary chain or loop, exactly one incident face per edge",
+    "constraints": [
+      "finite center and nonzero finite axis normalized in f64",
+      "finite signed nonzero angle within +/-1440 degrees; 1..256 segments; <=45 degrees per segment",
+      "finite signed axial distance independently follows normalized axis",
+      "source endpoints farther than shortest selected edge * 1e-8 from axis",
+      "zero axial travel with absolute angle >=360 degrees rejected; no implicit closure or welding",
+      "source <=4096 faces, <=16384 vertices, <=32768 edges and <=16384 derived triangles checked before geometry validation",
+      "<=16384 generated side faces and <=65536 generated vertices",
+      "full candidate topology, attribute, triangulation and contact validation; spatial work limits still apply",
+      "f64 source-relative Rodrigues displacement; each center and source-minus-center component <= sampling_dimension * 1e8 to bound frame conditioning, including remote parallel equivalent-axis centers"
+    ],
+    "face_roles": [
+      "sides",
+      "side_faces"
+    ],
+    "edge_roles": [
+      "root",
+      "top",
+      "frontier"
+    ],
+    "vertex_roles": [
+      "top",
+      "frontier",
+      "ring_<N>"
+    ],
+    "example": {
+      "kind": "spin_extrude",
+      "parameters": {
+        "edges": [
+          9
+        ],
+        "center": [
+          0,
+          -2,
+          0
+        ],
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "angle_degrees": 90,
+        "axial_distance": 0,
+        "segments": 4
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a current boundary edge with endpoints off the axis and an intersection-free candidate.",
+    "limits": {
+      "selected_edges": {
+        "min": 1,
+        "max": 1024
+      },
+      "segments": {
+        "min": 1,
+        "max": 256
+      },
+      "max_absolute_angle_degrees": 1440,
+      "max_angle_degrees_per_segment": 45,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "generated_faces": 16384,
+      "generated_vertices": 65536,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06,
+      "source_edges": 32768,
+      "dimension_relative_frame_operand_bound": 100000000.0
+    },
+    "attribute_policy": "Source faces, UV0/UV1/colors, material/shading, source edge seam/crease and unrelated components remain intact. Generated side inherits incident owner material/shading, independent unit UV0 and owner-presence unit UV1, endpoint colors and owner provenance. Generated edges are seams; parallel ring edges inherit source crease. Explicit quad diagonals; top/frontier identify the separate terminal boundary."
   }
 }

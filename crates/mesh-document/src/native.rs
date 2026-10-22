@@ -333,6 +333,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "mesh_shaping_v1",
+        diagnostic: "shrink/fatten, circularize, loop spacing and spin extrusion require mesh_shaping_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_mesh_shaping,
+                uses_mesh_shaping,
+                uses_mesh_shaping,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1270,4 +1282,20 @@ fn uses_topology_editing<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed topology editing data serializes"))
+}
+
+fn uses_mesh_shaping<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some("shrink_fatten" | "circularize_loop" | "space_loop" | "spin_extrude")
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed mesh shaping data serializes"))
 }

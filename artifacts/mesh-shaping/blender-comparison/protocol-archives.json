@@ -1,0 +1,420 @@
+{
+  "status": "pass",
+  "raw_backup_ignored": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/mesh-shaping-blender-protocol-originals-2c7ph4a6",
+  "entries": [
+    {
+      "path": "difference-dissolve-shape-changing/gpu/protocol.json",
+      "archive": "difference-dissolve-shape-changing/gpu/protocol.json.gz",
+      "raw_bytes": 265569,
+      "gzip_bytes": 43983,
+      "raw_sha256": "6f96bbff237185433c12d58cd9cae2316e1c44382cd099ae5812aa1c928b14b7",
+      "gzip_sha256": "09f038d26b3b7901b01fdc1f2f91cf2c51b267daa819de31b71dad69f56ab9c4",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "difference-dissolve-shape-changing/reference/protocol.json",
+      "archive": "difference-dissolve-shape-changing/reference/protocol.json.gz",
+      "raw_bytes": 265170,
+      "gzip_bytes": 43895,
+      "raw_sha256": "bfa3e31151d3b1965ed1befbfb915550343ef8d9d13deecee3c0725a4358ec4f",
+      "gzip_sha256": "ae03df7971528e01ae0905195db2360595e5cc09fcf05150216af56bd4954946",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "difference-dissolve-uv-discontinuity/gpu/protocol.json",
+      "archive": "difference-dissolve-uv-discontinuity/gpu/protocol.json.gz",
+      "raw_bytes": 277306,
+      "gzip_bytes": 44316,
+      "raw_sha256": "82acef47f66021af934b6d8aa56f79d96e4dc1e364ac88e3171d0d6f7ad18f68",
+      "gzip_sha256": "138a731049b4e233fd87eeb38cc9a6495e9ffb53aec39cada57b1646acff3340",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "difference-dissolve-uv-discontinuity/reference/protocol.json",
+      "archive": "difference-dissolve-uv-discontinuity/reference/protocol.json.gz",
+      "raw_bytes": 276907,
+      "gzip_bytes": 44228,
+      "raw_sha256": "9680e077612f815ade692775ee71c1eda382a4f2734e8143d94d5c590d424051",
+      "gzip_sha256": "6919c3ba612f5b3849112c33f4177eeaf3032e0c64bfcad4b336dab3e8bcc283",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "difference-join-protected-seam/gpu/protocol.json",
+      "archive": "difference-join-protected-seam/gpu/protocol.json.gz",
+      "raw_bytes": 269592,
+      "gzip_bytes": 44062,
+      "raw_sha256": "81fc8619eb2dc3197213d7c85857a0918dbffa91b03de3d3a47e624eb883dbe9",
+      "gzip_sha256": "c0b1e28c9178b0b12cef6123380a1ae9a0a9fcb2c3edda76ce7684c541931911",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "difference-join-protected-seam/reference/protocol.json",
+      "archive": "difference-join-protected-seam/reference/protocol.json.gz",
+      "raw_bytes": 269153,
+      "gzip_bytes": 43974,
+      "raw_sha256": "b35d73e0f17b16b581303260169c37708e0e39df079d7d13feb13ec04a9b0ad8",
+      "gzip_sha256": "5162d0bd524fa89e168903e5968f6f57a3b2210a82870d224e1de0865ed86929",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "difference-subdivide-warped/gpu/protocol.json",
+      "archive": "difference-subdivide-warped/gpu/protocol.json.gz",
+      "raw_bytes": 264401,
+      "gzip_bytes": 44015,
+      "raw_sha256": "207e9128f9ec06c41faa155ec3c15c7213ae0db2e9cdd3d8e8edca69d6f78b8d",
+      "gzip_sha256": "8a8d6daa53c20d8a735f212a2558464d7a997f046f6d75537bc013e88f0b1baf",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "difference-subdivide-warped/reference/protocol.json",
+      "archive": "difference-subdivide-warped/reference/protocol.json.gz",
+      "raw_bytes": 263922,
+      "gzip_bytes": 43921,
+      "raw_sha256": "848bfc30b4464720c38c892ec51edd91edc8186f94a74b028687f3e97f734e28",
+      "gzip_sha256": "64650e597c4137c66e5070c6a3e232d983d11902c42ba52cf11a257d64078386",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "dissolve-collinear-vertex/gpu/protocol.json",
+      "archive": "dissolve-collinear-vertex/gpu/protocol.json.gz",
+      "raw_bytes": 262298,
+      "gzip_bytes": 43921,
+      "raw_sha256": "45bd8a1795a5d5df9fc62576b70ae454a50e10f1bec5a2970cc5953cd95635b0",
+      "gzip_sha256": "a5e6fa4c29fe56d786075ef7da9f44252c4693a8e7c22b7fe6e124554496d876",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "dissolve-collinear-vertex/reference/protocol.json",
+      "archive": "dissolve-collinear-vertex/reference/protocol.json.gz",
+      "raw_bytes": 261819,
+      "gzip_bytes": 43834,
+      "raw_sha256": "d136e82b7ba0cc6305667ec600a1855f803f983c2875a437d593866c795509c0",
+      "gzip_sha256": "356cc742137b405be0929eacf6bafb4655b27c8da2030071dbb244bd991b2208",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "dissolve-face-region/gpu/protocol.json",
+      "archive": "dissolve-face-region/gpu/protocol.json.gz",
+      "raw_bytes": 272030,
+      "gzip_bytes": 44197,
+      "raw_sha256": "b5398c13db40bb1297599b5809d96c2e4eff04a3ed1307e2a3c208fccc9143d6",
+      "gzip_sha256": "1d3c6523fc7ccf45c82fab557234eea384b642f696b44e04633e244562491c99",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "dissolve-face-region/reference/protocol.json",
+      "archive": "dissolve-face-region/reference/protocol.json.gz",
+      "raw_bytes": 271551,
+      "gzip_bytes": 44111,
+      "raw_sha256": "c9366daa5071b8992bc1c222fd1273ada65e5244034c6ca135fd22715b89c643",
+      "gzip_sha256": "5afad1be912341fdafbe96316580addad24a80e39000c7f8a700944fdc8bbf29",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "dissolve-region-edge/gpu/protocol.json",
+      "archive": "dissolve-region-edge/gpu/protocol.json.gz",
+      "raw_bytes": 272019,
+      "gzip_bytes": 44211,
+      "raw_sha256": "476ff534d1bc78a548ee0baed81fcbc03a8cc7617d27d33b9b4db33d6c148810",
+      "gzip_sha256": "88a3e3e688ea2bf282bbb76b0d82a6852a605ad227f2f5e2ad51dc4f84de0dc1",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "dissolve-region-edge/reference/protocol.json",
+      "archive": "dissolve-region-edge/reference/protocol.json.gz",
+      "raw_bytes": 271540,
+      "gzip_bytes": 44124,
+      "raw_sha256": "a34db7bd816b776d69136a9fb2da507bbb52d723348ae81f405852f7a5f58bc6",
+      "gzip_sha256": "88b17555e850c99df6d7c43f1c7c508885115e74035922945b7a465d0cbbe282",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "extrude-individual-scaled/gpu/protocol.json",
+      "archive": "extrude-individual-scaled/gpu/protocol.json.gz",
+      "raw_bytes": 313968,
+      "gzip_bytes": 45735,
+      "raw_sha256": "b0a2eb5b967ccf66f3bb8f00b8b26d5e4274d96f8bd0d4424e9fe5774a478830",
+      "gzip_sha256": "bff051a78674875e0bc301aabe8aa3baf41b90b5ebd083f1e36568d26fdf7e3a",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "extrude-individual-scaled/reference/protocol.json",
+      "archive": "extrude-individual-scaled/reference/protocol.json.gz",
+      "raw_bytes": 313489,
+      "gzip_bytes": 45642,
+      "raw_sha256": "2cc2ea264cf2bbe14870a8608f8d9990aa1d2caefde727f9d8e98b84415fc3b7",
+      "gzip_sha256": "8fbf038df8acd83d6040877f5c39a734cd0f75d2b3ec4945c202acc78ae95a41",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "inset-individual-adjacent/gpu/protocol.json",
+      "archive": "inset-individual-adjacent/gpu/protocol.json.gz",
+      "raw_bytes": 308761,
+      "gzip_bytes": 45539,
+      "raw_sha256": "4f5c1136880f38d91d7869130cf1da8c63b596add01ba2d0e968080fc446970c",
+      "gzip_sha256": "5af6ee3de8afdfd8e9591564242b06c893a1fd9c28e2d8f15b7301ab63082f4d",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "inset-individual-adjacent/reference/protocol.json",
+      "archive": "inset-individual-adjacent/reference/protocol.json.gz",
+      "raw_bytes": 308282,
+      "gzip_bytes": 45448,
+      "raw_sha256": "e3622e8161ff8ba57c16844e73e0ed080d0e60cc60d90aae74a96be6e18bae4d",
+      "gzip_sha256": "d74978c1a141c75dbb5c67d4fe69e8688b28a39dcdd024f289ab8e268c9b865c",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "join-explicit-triangle-pair/gpu/protocol.json",
+      "archive": "join-explicit-triangle-pair/gpu/protocol.json.gz",
+      "raw_bytes": 264131,
+      "gzip_bytes": 43998,
+      "raw_sha256": "f3444a5afcfa8a2d6c68a0623bc938dd54b9131cd09c12a521eb6608d1f618d7",
+      "gzip_sha256": "8be9100608fa640d347cf7e9c4bb374db7b148dfa0a556e4fdbfb8c979702cca",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "join-explicit-triangle-pair/reference/protocol.json",
+      "archive": "join-explicit-triangle-pair/reference/protocol.json.gz",
+      "raw_bytes": 263652,
+      "gzip_bytes": 43913,
+      "raw_sha256": "aec46b99242721c01e82c16f1d3b47eb1f9d7c3afa71084dd5bb4f6b6a368629",
+      "gzip_sha256": "23dba3b69c5bfb7c6bd4bfdd729ff6fa106f4e57cbfd01ecf5fe1ba0b2d9122d",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "knife-straight-multiface/gpu/protocol.json",
+      "archive": "knife-straight-multiface/gpu/protocol.json.gz",
+      "raw_bytes": 284365,
+      "gzip_bytes": 44643,
+      "raw_sha256": "eae7f45f2b06f084ef0aaa66eea89e9727130c4984918b34a79f57b37242b45b",
+      "gzip_sha256": "cac59832e6cc0a2332bfdc72b0affec7da60ea6f77b5f47fac2decf1e9a0c796",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "knife-straight-multiface/reference/protocol.json",
+      "archive": "knife-straight-multiface/reference/protocol.json.gz",
+      "raw_bytes": 283886,
+      "gzip_bytes": 44554,
+      "raw_sha256": "c99a005d72de078d3d0c8ce8743b42545f2a76393cf5861c1da6d8954557e928",
+      "gzip_sha256": "33f5f3ac299f5c1de5cec22c0e331bf2e7684d8e54c6f07f64514971dee10fcb",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "rip-boundary-to-boundary-edge/gpu/protocol.json",
+      "archive": "rip-boundary-to-boundary-edge/gpu/protocol.json.gz",
+      "raw_bytes": 278561,
+      "gzip_bytes": 44514,
+      "raw_sha256": "2644e70c8f78a1a33b5bb37a6c70e1aa97d11016df5bbb3d4021ee4476e0e644",
+      "gzip_sha256": "8cfdcbf1321eb706d8a308bb76effb4ce489309a47fb165741ab54dcbb0d6c4b",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "rip-boundary-to-boundary-edge/reference/protocol.json",
+      "archive": "rip-boundary-to-boundary-edge/reference/protocol.json.gz",
+      "raw_bytes": 278042,
+      "gzip_bytes": 44420,
+      "raw_sha256": "cc2da327375366f087518b730addc1a1b75fdecbf4397269f70935e7fe5e274a",
+      "gzip_sha256": "11718726af0a3092b646d56289b47989076b5631683c5f57e282c5e9a6097e62",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "rip-one-interior-vertex-fan/gpu/protocol.json",
+      "archive": "rip-one-interior-vertex-fan/gpu/protocol.json.gz",
+      "raw_bytes": 357419,
+      "gzip_bytes": 47918,
+      "raw_sha256": "ae828e40cbc5d6baac254ca38197d67d96abbc1734c824f0ec759c9e2e9bed96",
+      "gzip_sha256": "0257ab238315a35c65fbfc76838e509841158df517fc7feaa5ad76213c5ed03a",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "rip-one-interior-vertex-fan/reference/protocol.json",
+      "archive": "rip-one-interior-vertex-fan/reference/protocol.json.gz",
+      "raw_bytes": 356900,
+      "gzip_bytes": 47790,
+      "raw_sha256": "64b9f021ce3771aee7ef5ca2426325746cda7c96a1f7e0fb3f476425d2c4e91d",
+      "gzip_sha256": "5ba43b78247c7fe4cfce77986d70491179fae76ce41715d75891701061cf6a12",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "screw-full-turn-travel/gpu/protocol.json",
+      "archive": "screw-full-turn-travel/gpu/protocol.json.gz",
+      "raw_bytes": 348596,
+      "gzip_bytes": 47070,
+      "raw_sha256": "45c0c44125e98493e47940c92c9f63c2318630d34b3c8b25ca3f635cb2ac541e",
+      "gzip_sha256": "a2f8b8e9eebaaadcfbce7719a8b2acd6545fd1f76a2e4bd8d9b15d662aa46e6a",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "screw-full-turn-travel/reference/protocol.json",
+      "archive": "screw-full-turn-travel/reference/protocol.json.gz",
+      "raw_bytes": 348117,
+      "gzip_bytes": 46982,
+      "raw_sha256": "c1683fb3d2d3c2a95300a7f4c6b9f046a019f4f8bb120e93414ddd419c4cbd47",
+      "gzip_sha256": "bd0ecd4926af7b53b7dff487b8168ddf37dc2a7894998cdaad43c01ce92c3eac",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "shrink-fatten-angle-weighted-cube/gpu/protocol.json",
+      "archive": "shrink-fatten-angle-weighted-cube/gpu/protocol.json.gz",
+      "raw_bytes": 302483,
+      "gzip_bytes": 45463,
+      "raw_sha256": "cb8b84a691607260cfa265115b0de8b88333c4ab2f0175a73a1129ebf74e189c",
+      "gzip_sha256": "d2a2f187d8870f5a7f171cfe8e792db66b43ba45d80c5d10b9f13951e1d40389",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "shrink-fatten-angle-weighted-cube/reference/protocol.json",
+      "archive": "shrink-fatten-angle-weighted-cube/reference/protocol.json.gz",
+      "raw_bytes": 302004,
+      "gzip_bytes": 45342,
+      "raw_sha256": "077c101f1c0f73d3d270c025ed03bd5bdf85625ebd0f890ed5e5526d2fe37bd5",
+      "gzip_sha256": "9822c02fe2c93fac32e9087aaa04a2169bf9246048aff40d6af614ca014c3099",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "shrink-fatten-negative-plane/gpu/protocol.json",
+      "archive": "shrink-fatten-negative-plane/gpu/protocol.json.gz",
+      "raw_bytes": 259998,
+      "gzip_bytes": 43821,
+      "raw_sha256": "f57fe9ed598ddcd65049b528d03a9bcda82804a2b74d0e51cd45de371391943f",
+      "gzip_sha256": "5e30ddb2c329c1391f8c0a4cf25ac453d1aa894be7c780a252b7d1e132fd5c58",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "shrink-fatten-negative-plane/reference/protocol.json",
+      "archive": "shrink-fatten-negative-plane/reference/protocol.json.gz",
+      "raw_bytes": 259519,
+      "gzip_bytes": 43734,
+      "raw_sha256": "99aedbfd38dc732dccb07492c8f02c2e940adcfe8c7cb4ec9996ebeaf17b0641",
+      "gzip_sha256": "d6b637f605c05fe80072e3371cdbadd0931b949d2171db1a66353d760373e4d6",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "slide-explicit-boundary-rails/gpu/protocol.json",
+      "archive": "slide-explicit-boundary-rails/gpu/protocol.json.gz",
+      "raw_bytes": 261650,
+      "gzip_bytes": 43899,
+      "raw_sha256": "8b0fa5590ed6a4c31f143b3b2b0324a81717564c64fcdfdfd503c12ccd72ba6d",
+      "gzip_sha256": "ecb2519bd6133915e7f661b4bb852ef084322d22330aebe9ce7f35ec715583cb",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "slide-explicit-boundary-rails/reference/protocol.json",
+      "archive": "slide-explicit-boundary-rails/reference/protocol.json.gz",
+      "raw_bytes": 261131,
+      "gzip_bytes": 43807,
+      "raw_sha256": "c2a8f00dc30dc92c09cc3bf675e9549508dfc0dd110d1da8f81ca5cf24699caf",
+      "gzip_sha256": "2e0737de572d4aeaec47770956d0639fa1da31afcebbcda0db9a6cbba636dde0",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "spin-negative-quarter-turn/gpu/protocol.json",
+      "archive": "spin-negative-quarter-turn/gpu/protocol.json.gz",
+      "raw_bytes": 282657,
+      "gzip_bytes": 44723,
+      "raw_sha256": "ee9e584d4010019e39aad97ecaa6481fc8b4272ec954049c1f2fbacd11409f47",
+      "gzip_sha256": "7284447b4c3f385c7bf0329ff913f903e008afe142e2d832aba86b1c73ae4317",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "spin-negative-quarter-turn/reference/protocol.json",
+      "archive": "spin-negative-quarter-turn/reference/protocol.json.gz",
+      "raw_bytes": 282178,
+      "gzip_bytes": 44634,
+      "raw_sha256": "31fa97d0501beeaac82b9073d6f73fd78f7a9b53a9495f58e3d882d952305c3d",
+      "gzip_sha256": "4d2ca1e8b55fd51e263293c8386fc068df07dd0b8ce315dcec1e249e7d568480",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "spin-quarter-turn/gpu/protocol.json",
+      "archive": "spin-quarter-turn/gpu/protocol.json.gz",
+      "raw_bytes": 282639,
+      "gzip_bytes": 44717,
+      "raw_sha256": "5972c2c064c34d46e92cb9b94b32d8c64b01fb09bc102e24f47d42e4404fe7e8",
+      "gzip_sha256": "a117d33634a6a6988fb4ba0b00c87f0486773b86b486a1dbc61a2e0c6b4716ab",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "spin-quarter-turn/reference/protocol.json",
+      "archive": "spin-quarter-turn/reference/protocol.json.gz",
+      "raw_bytes": 282160,
+      "gzip_bytes": 44626,
+      "raw_sha256": "cd60733a622a6dbb4d1fc9d9b6beab83f47aa535219198d4794fe68ca0288619",
+      "gzip_sha256": "581f358a5ed3e5228b74ddc343b411661007873bed99e00540411d081b0534f1",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "subdivide-mixed/gpu/protocol.json",
+      "archive": "subdivide-mixed/gpu/protocol.json.gz",
+      "raw_bytes": 296669,
+      "gzip_bytes": 45100,
+      "raw_sha256": "5a311737b50d71f8552a8b126875e3b69d4bddbe64f9847bb090dbc4996293d8",
+      "gzip_sha256": "94668a035c3c7e6f523845a50e70e62de7f2781f3d9fa4aeea8430b67c32950d",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "subdivide-mixed/reference/protocol.json",
+      "archive": "subdivide-mixed/reference/protocol.json.gz",
+      "raw_bytes": 296190,
+      "gzip_bytes": 45012,
+      "raw_sha256": "7fbb85fb307000c8f7f23c01dc690518600f0ef26315d0bb6628a0fc57de4f58",
+      "gzip_sha256": "dd8d427945a8fa1f85267589f1191f6584afd9b0bee5a764d3f1a3ad6fbe7fa1",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "subdivide-quad/gpu/protocol.json",
+      "archive": "subdivide-quad/gpu/protocol.json.gz",
+      "raw_bytes": 300241,
+      "gzip_bytes": 45308,
+      "raw_sha256": "68909c2b6103a6f4c5edbe517d9eb578f0580ba340325cf87867708745b19021",
+      "gzip_sha256": "029a38571e54c02c90dc4a2155fbccb485362c3c4476f340e3c80b78bf5d6c11",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "subdivide-quad/reference/protocol.json",
+      "archive": "subdivide-quad/reference/protocol.json.gz",
+      "raw_bytes": 299762,
+      "gzip_bytes": 45216,
+      "raw_sha256": "1dbd41227e478b96661699def0b0cb307d2ac7a222b8b85d1022086da05e4086",
+      "gzip_sha256": "7e6bd799706b496b35a762aa01c403e469354f05793042e9eeb328551a942319",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "triangulate-one_three/gpu/protocol.json",
+      "archive": "triangulate-one_three/gpu/protocol.json.gz",
+      "raw_bytes": 264412,
+      "gzip_bytes": 43996,
+      "raw_sha256": "d86c0a339dc5e940dc3afec1a0d9d48fb7d0727dc751051cf99b5f1ad87a2bc3",
+      "gzip_sha256": "b4e7779b1a941ef64f85a040cd828e0cc155e0fe1145bca454a9686d1dd9bd5b",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "triangulate-one_three/reference/protocol.json",
+      "archive": "triangulate-one_three/reference/protocol.json.gz",
+      "raw_bytes": 263853,
+      "gzip_bytes": 43904,
+      "raw_sha256": "a5d7f275e7ac2165a012425d7ce95cb7ad298ef310421add40c0592fb025a205",
+      "gzip_sha256": "836c418910e490bde54d0378b718cf90f89cdf088d0271636f397abf681cd3bd",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "triangulate-zero_two/gpu/protocol.json",
+      "archive": "triangulate-zero_two/gpu/protocol.json.gz",
+      "raw_bytes": 264408,
+      "gzip_bytes": 43994,
+      "raw_sha256": "308e416cf6553bbdf923cba2a830b6c66d79feed3c52fe55f4188fa16c5f5359",
+      "gzip_sha256": "38ce3073425081dd032307c8d95bc21a66502079eb478ae29ef2adde97631d6e",
+      "exact_roundtrip": true
+    },
+    {
+      "path": "triangulate-zero_two/reference/protocol.json",
+      "archive": "triangulate-zero_two/reference/protocol.json.gz",
+      "raw_bytes": 263849,
+      "gzip_bytes": 43897,
+      "raw_sha256": "b8d84a87d535441f513780e2e17d89f4da9129adfbf27c026ef7ffecae52eed3",
+      "gzip_sha256": "012c22b81d8bf00cdf0e3ada0c16219f3f244a0aa224f882562bdc4d0c17e186",
+      "exact_roundtrip": true
+    }
+  ]
+}

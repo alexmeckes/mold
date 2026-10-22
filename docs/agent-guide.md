@@ -36,6 +36,14 @@ operations take face IDs, selection operations name a face selection, and progra
 use a separate count-checked face `Target`. Resolve both targets again on parameter
 regeneration; a rip opens boundaries without adding closing walls or caps.
 
+For position-only shaping, use [shrink/fatten](shrink-fatten.md) with an explicit
+normal weighting rule, or [loop shaping](loop-shaping.md) for circles, ellipses and
+arc-length spacing. Closed-loop spacing requires at least one pin; selection edits
+name a vertex selection and programs use a separate count-checked vertex `Target`.
+[Spin/screw extrusion](spin-extrude.md) extends an existing boundary and publishes
+frontier edges for subsequent edits. These operations retain ordinary polygon
+planarity and reject invalid results atomically.
+
 For local topology work, use [selective face subdivision](face-subdivision.md) for
 conforming triangle/quad grids and [individual faces](individual-faces.md) for
 independent inset panels and signed normal extrusion with area-centroid scaling.

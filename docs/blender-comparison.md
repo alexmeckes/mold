@@ -1,6 +1,6 @@
 # Native Blender comparison for local modeling
 
-The local modeling comparison suite runs real native BMesh operators in a separate
+The local modeling comparison suite runs real native Blender mesh operators in a separate
 headless Blender process, then runs the same fixture inputs through the kernel's
 explicit reference executor and actual GPU executor. It compares represented
 geometry, oriented polygon topology and selected face/corner/edge fields without
@@ -10,16 +10,23 @@ performance, portability or agent-success claim.
 The original [fixture definitions](../artifacts/local-mesh-modeling/blender-fixtures.json)
 cover eleven small cases. The [topology-editing extension](../artifacts/topology-editing/blender-fixtures.json)
 preserves those inputs and adds seven cases for face conversion, explicit-rail
-vertex slide and local fan ripping. The [driver](../scripts/blender_compare.py) uses the public
+vertex slide and local fan ripping. The [mesh-shaping extension](../artifacts/mesh-shaping/blender-fixtures.json)
+preserves all eighteen and adds five native shrink/fatten and attached spin/screw cases.
+Circularize and loop spacing are explicitly recorded as not compared against native
+Blender and excluded from its native-match counts. The [driver](../scripts/blender_compare.py) uses the public
 JSONL protocol; the [worker](../scripts/blender_compare_worker.py) imports `bmesh`
 inside Blender. Blender is a verification dependency only. It is not a dependency
 of the Rust kernel or document runtime.
 
 ## Baseline and method
 
-Both recorded suites use **Blender 5.1.1, build `b70da489d7f4`**, with
+The recorded suites use **Blender 5.1.1, build `b70da489d7f4`**, with
 `--background --factory-startup --disable-autoexec --threads 1`. It creates private
-BMesh values and invokes their native operators. It does not connect to, modify,
+BMesh values and invokes their native operators. The shrink/fatten cases additionally
+create a temporary object in that private background process, enter vertex edit mode,
+and invoke the actual `bpy.ops.transform.shrink_fatten` transform with even offset
+and proportional editing disabled. They remove that private object afterward. The worker
+does not connect to, modify,
 or save the user's open Blender session. It does not use the interactive Knife
 UI. The straight knife baseline is explicitly `bmesh.ops.bisect_plane`, without
 clearing either side, across a two-face patch.
@@ -95,6 +102,48 @@ The topology extension adds these bounded cases:
 | Rip one interior vertex fan in a 3×3 quad grid | Native `bmesh.utils.vert_separate` at the moved/retained fan frontier, then translate its selected-side copy | 17 vertices, 26 edges, 9 quads, area 8.75, Euler characteristic 0; fields and policies match |
 | Join a protected seam | Native `join_triangles(cmp_seam=False)` deliberately ignores the seam | Native join succeeds; kernel rejects removal of the protected seam |
 
+The mesh-shaping extension adds these cases:
+
+| Fixture | Native Blender baseline | Independent expectation / classification |
+| --- | --- | --- |
+| Attached boundary quarter turn, +90 degrees, 4 segments | `bmesh.ops.spin`, no merging, no axial travel | 12 vertices, 16 edges, 5 faces, area `4 + 16 sin(π/16)`; UV/seam policy difference |
+| Attached boundary quarter turn, −90 degrees, 4 segments | Same native spin with negative angle | Same counts/area, opposite signed Z sweep and algebraic volume; UV/seam policy difference |
+| Attached screw, 360 degrees, 16 segments, axial travel 8 | `bmesh.ops.spin`, `dvec = axis * travel / segments`, no merging | 36 vertices, 52 edges, 17 faces, area `4 + 64 sin(π/16)`; separate terminal frontier and UV/seam policy difference |
+| Symmetric cube shrink/fatten, distance +0.25 | Actual `bpy.ops.transform.shrink_fatten(use_even_offset=False)` | Angle-weighted unit normals; 8 vertices, 6 faces, area `24r²`, volume `8r³`, where `r = 1 + 0.25/√3`; direct match |
+| Planar shrink/fatten, distance −0.5 | Same actual transform with signed negative distance | 4 vertices, 1 face, area 4, every Z coordinate −0.5; direct match |
+
+The shrink/fatten fixtures explicitly select the kernel's `angle_weighted` mode.
+The cube's equal face angles yield unit diagonally outward vertex normals; all
+planar normals are +Z. These cases establish agreement for those represented
+normals, signs and shapes. They do not establish equivalence of arbitrary normal
+weighting, the kernel's `area_weighted` mode or Blender's even-offset option.
+The baseline invokes Blender's native transform; it does not substitute Python
+normal-offset calculations for that transform.
+
+The spin cases operate on one attached edge of a source quad, retain the source
+face and disable native merging. Native BMesh propagates source material, smooth
+shading and constant colors. Its side UV fields repeat source endpoint values;
+the kernel creates independent unit UV0/UV1 charts. Exactly 4, 4 and 16 generated
+faces respectively differ in both UV channels. Kernel seams differ on exactly
+12, 12 and 48 generated edges. The original root edge retains its authored
+unmarked seam in both systems, and an unexpected root seam or a missing generated
+seam fails comparison. Stored kernel quad diagonals and native tessellation are
+reported separately, as for the other planar quad fixtures.
+
+The spin geometry has unit radius and source edge length 2. For `N` segments and
+signed angle `θ`, its independent total area is
+`4 + 4N |sin(θ/(2N))|`, and its algebraic signed volume is
+`(2/3)(N sin(θ/N) − 2 sin(θ))`. Axial travel shears each planar side parallelogram
+along X without changing these values. The full-turn screw retains distinct root
+and terminal coordinates; the comparison makes no zero-travel seam-closure claim.
+
+`circularize_loop` and `space_loop` appear under the fixture file's
+`unsupported_native_comparisons` with status `not_compared`. No matching native
+comparator for their explicit frame/radius/spacing and ordered arclength contracts
+is implemented here. They do not add passing native cases, and a Python
+reimplementation is not counted as independent Blender evidence. Focused Rust
+coverage remains separate.
+
 The fixed-triangulation fixture supplies a native `quad_method` corresponding to
 the kernel's stored diagonal. Native source quads themselves do not carry that
 kernel metadata; the report can therefore show a different source derived
@@ -152,7 +201,7 @@ Metal** for actual GPU execution. Maximum accepted Blender/kernel vertex error
 is `1.1920928955078125e-7`, below the declared `2e-6` tolerance. The source and final
 kernel binary SHA-256 hashes are equal; the exact hash is retained in the report.
 That report remains retained as its original milestone evidence. The current
-comparator has fourteen pure-Python regression tests, including separate derived
+comparator has seventeen pure-Python regression tests, including separate derived
 triangle reporting, rejection of warped/non-affine join claims, forced diagonal
 checking, nonzero crease inheritance and preservation of the original eleven inputs.
 
@@ -168,6 +217,20 @@ The [archive manifest](../artifacts/topology-editing/blender-comparison/protocol
 records thirty-six compressed protocol logs, each verified to decompress exactly;
 raw originals are retained in the ignored backup location named by that manifest.
 The original eleven-case report and fixtures are unchanged.
+
+The retained [mesh-shaping comparison summary](../artifacts/mesh-shaping/blender-comparison/summary.json)
+reports **23/23 classified native cases passing**: thirteen direct matches, five
+asserted UV/seam policy differences, one explicit-versus-derived quad
+representation difference and four controlled support differences. Two additional
+operations are explicitly not compared and excluded from those counts. All
+twenty-three reference/GPU source and result meshes match exactly on **Apple M5 Pro /
+Metal**, using **Blender 5.1.1, build `b70da489d7f4`**. Maximum accepted vertex error
+is `4.76837158203125e-7`; the cube and planar shrink/fatten fixtures match positions
+exactly. The frozen kernel SHA-256 before and after is
+`5ca6cfee7c76fd7c88342ca8726d99a30b6988feff3677a08efbf167081dbc4f`.
+The [archive manifest](../artifacts/mesh-shaping/blender-comparison/protocol-archives.json)
+records forty-six losslessly compressed protocol logs and exact decompression
+verification. The original eleven-case and eighteen-case evidence is unchanged.
 
 Build from the workspace root using the pinned toolchain and lockfile:
 
@@ -192,10 +255,17 @@ Run the eighteen-case topology extension explicitly:
 python3 scripts/blender_compare.py --fixtures artifacts/topology-editing/blender-fixtures.json
 ```
 
+Run the twenty-three-case mesh-shaping extension explicitly:
+
+```sh
+python3 scripts/blender_compare.py --fixtures artifacts/mesh-shaping/blender-fixtures.json
+```
+
 For a new retained run, add `--out` with a directory that does not exist, such as
 `artifacts/topology-editing/blender-comparison-attempt-2`. The original evidence
 and inputs are preserved. The extension includes a lineage guard that verifies
-all eleven original fixtures are unchanged and records their file hash.
+the complete preceding fixture prefix is unchanged and records its file hash
+(eleven inputs for the topology extension, eighteen for mesh shaping).
 
 The driver refuses an existing output directory and records SHA-256 hashes of the
 kernel binary, Blender binary, fixture file and both Python scripts. It checks
@@ -217,5 +287,7 @@ difference. It does not independently compare bent/closed knife paths, neighbor
 holes, arbitrary non-affine colors, general nonplanar subdivision, warped or
 non-affine joined-quad interpolation, interior-tip or closed-loop ripping,
 rendered shading, interactive tool behavior or arbitrary meshes against Blender.
-Focused Rust tests cover additional kernel contracts; those tests are separate
+The mesh-shaping extension does not establish general normal-mode equivalence,
+area-weighted shrink/fatten or even-offset parity, circularize/spacing parity,
+axis-pole spin fans or welded full-turn seam closure. Focused Rust tests cover additional kernel contracts; those tests are separate
 from this Blender evidence.

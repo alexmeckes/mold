@@ -1,0 +1,5 @@
+{"command":"describe_operation","operation":"space_loop"}
+{"command":"apply","request_id":"space-loop","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"amount":{"value":0.5,"min":0,"max":180}},"steps":[{"name":"base","action":{"kind":"plane","size":[4,2]}},{"name":"shape","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-2,-1,0],"max":[2,1,0],"mode":"contained"}},"entity_kind":"edge","min_count":4,"max_count":4},"operation":{"kind":"space_loop","pins":{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[-2,-1,0],"max":[-2,-1,0]}},"entity_kind":"vertex","min_count":1,"max_count":1},"strength":{"parameter":"amount"}}}}]}}]}
+{"command":"resolve","name":"shape.vertices.pins"}
+{"command":"apply","request_id":"regenerate-space-loop","expected_revision":1,"commands":[{"command":"set_parameters","values":{"amount":1}}]}
+{"command":"inspect"}

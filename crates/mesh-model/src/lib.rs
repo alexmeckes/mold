@@ -11,9 +11,12 @@ pub mod face_conversion;
 pub mod face_subdivide;
 pub mod individual_faces;
 pub mod knife_path;
+pub mod loop_shaping;
 pub mod merge_vertices;
 pub mod region_extrude_transform;
 pub mod rip;
+pub mod shrink_fatten;
+pub mod spin_extrude;
 pub mod vertex_bevel;
 pub mod vertex_slide;
 /// Attribute policy for newly generated isolated prismatic bevel strips.
@@ -312,6 +315,32 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    ShrinkFatten {
+        vertices: Vec<VertexId>,
+        distance: f32,
+        normal_mode: shrink_fatten::NormalMode,
+    },
+    CircularizeLoop {
+        edges: Vec<EdgeId>,
+        center: [f32; 3],
+        normal: [f32; 3],
+        axis: [f32; 3],
+        radii: [f32; 2],
+        strength: f32,
+    },
+    SpaceLoop {
+        edges: Vec<EdgeId>,
+        pins: Vec<VertexId>,
+        strength: f32,
+    },
+    SpinExtrude {
+        edges: Vec<EdgeId>,
+        center: [f32; 3],
+        axis: [f32; 3],
+        angle_degrees: f32,
+        axial_distance: f32,
+        segments: u32,
+    },
     TriangulateFaces {
         faces: Vec<FaceId>,
     },
@@ -1294,6 +1323,46 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::ShrinkFatten {
+            vertices,
+            distance,
+            normal_mode,
+        } => return shrink_fatten::build(source, vertices, *distance, *normal_mode),
+        Operation::CircularizeLoop {
+            edges,
+            center,
+            normal,
+            axis,
+            radii,
+            strength,
+        } => {
+            return loop_shaping::build_circularize(
+                source, edges, *center, *normal, *axis, *radii, *strength,
+            );
+        }
+        Operation::SpaceLoop {
+            edges,
+            pins,
+            strength,
+        } => return loop_shaping::build_space(source, edges, pins, *strength),
+        Operation::SpinExtrude {
+            edges,
+            center,
+            axis,
+            angle_degrees,
+            axial_distance,
+            segments,
+        } => {
+            return spin_extrude::build(
+                source,
+                edges,
+                *center,
+                *axis,
+                *angle_degrees,
+                *axial_distance,
+                *segments,
+            );
+        }
         Operation::TriangulateFaces { faces } => {
             return face_conversion::triangulate(source, faces);
         }
@@ -1514,6 +1583,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::ShrinkFatten { .. }
+        | Operation::CircularizeLoop { .. }
+        | Operation::SpaceLoop { .. }
+        | Operation::SpinExtrude { .. }
         | Operation::TriangulateFaces { .. }
         | Operation::TrianglesToQuads { .. }
         | Operation::VertexSlide { .. }

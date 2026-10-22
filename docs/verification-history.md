@@ -9,6 +9,17 @@ separates CLI protocol/discovery and native persistence, adds focused operation
 schemas, and provides repeatable reference/GPU check commands. Differential checks
 preserve existing capabilities, schemas and historical checkpoint bytes.
 
+The [mesh shaping and grip milestone](../artifacts/mesh-shaping/verification.md)
+passed **873 workspace tests, zero failures and one existing ignored manual diagnostic**,
+plus formatting, strict Clippy, 24 Python checks and reference/actual-Metal smoke. It adds signed normal offsets, circle/ellipse loop shaping, pinned source-arc spacing
+and attached spin/screw extrusion through Rust, selections, programs and JSONL.
+The editable grip, curved guard and hollow socket have 136 vertices and 268 triangles.
+Independent sample, normal, volume, manifold and aperture checks pass, along with
+exact CPU/Metal meshes, native continuation and GLB validation without errors or
+warnings. Twenty schemas and 94 operation contracts are checked. Twenty-three native
+Blender cases pass their declared classifications; circularization and loop spacing
+are excluded from native comparisons. Optimization remains paused.
+
 The [topology editing and armor-panel milestone](../artifacts/topology-editing/verification.md)
 passed **831 workspace tests, zero failures and one existing ignored manual diagnostic**,
 plus formatting, strict Clippy, 21 Python checks and reference/actual-Metal smoke.

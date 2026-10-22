@@ -1,0 +1,152 @@
+{
+  "name": "rip-one-interior-vertex-fan",
+  "status": "match",
+  "operation": "rip_vertices",
+  "baseline": "bmesh.utils.vert_separate at the two explicit moved/retained fan-frontier edges; translate only the selected-face vertex copy",
+  "policy": "exact",
+  "reference_backend": "explicit-reference",
+  "gpu_backend": "wgpu recipe construction + CPU logical planning/validation",
+  "gpu_adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "gpu_reference_full_mesh_equal": true,
+  "same_source_vertices_oriented_polygons_corner_samples_and_edge_policies": true,
+  "source_derived_triangle_topology_match": true,
+  "source_metrics": {
+    "vertices": 16,
+    "edges": 24,
+    "faces": 9,
+    "triangles": 18,
+    "area": 9.0,
+    "signed_volume": 0.0,
+    "boundary_edges": 12,
+    "nonmanifold_edges": 0,
+    "loose_edges": 0,
+    "euler": 1,
+    "bounds": {
+      "min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max": [
+        3.0,
+        3.0,
+        0.0
+      ]
+    },
+    "corner_channels": {
+      "uv0": 9,
+      "uv1": 9,
+      "colors": 9
+    }
+  },
+  "blender_metrics": {
+    "vertices": 17,
+    "edges": 26,
+    "faces": 9,
+    "triangles": 18,
+    "area": 8.75,
+    "signed_volume": 0.0,
+    "boundary_edges": 16,
+    "nonmanifold_edges": 0,
+    "loose_edges": 0,
+    "euler": 0,
+    "bounds": {
+      "min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max": [
+        3.0,
+        3.0,
+        0.0
+      ]
+    },
+    "corner_channels": {
+      "uv0": 9,
+      "uv1": 9,
+      "colors": 9
+    }
+  },
+  "independent_expectations": {
+    "vertices": 17,
+    "edges": 26,
+    "faces": 9,
+    "triangles": 18,
+    "area": 8.75,
+    "signed_volume": 0,
+    "boundary_edges": 16,
+    "euler": 0,
+    "bounds": {
+      "min": [
+        0,
+        0,
+        0
+      ],
+      "max": [
+        3,
+        3,
+        0
+      ]
+    }
+  },
+  "kernel_metrics": {
+    "vertices": 17,
+    "edges": 26,
+    "faces": 9,
+    "triangles": 18,
+    "area": 8.75,
+    "signed_volume": 0.0,
+    "boundary_edges": 16,
+    "nonmanifold_edges": 0,
+    "loose_edges": 0,
+    "euler": 0,
+    "bounds": {
+      "min": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max": [
+        3.0,
+        3.0,
+        0.0
+      ]
+    },
+    "corner_channels": {
+      "uv0": 9,
+      "uv1": 9,
+      "colors": 9
+    }
+  },
+  "comparison": {
+    "geometry_and_oriented_polygon_topology_match": true,
+    "maximum_position_error": 0.0,
+    "derived_triangle_topology_match": true,
+    "corner_field_mismatch_faces": {
+      "uv0": 0,
+      "uv1": 0,
+      "colors": 0,
+      "material": 0,
+      "smooth": 0
+    },
+    "edge_policy_mismatch_count": 0,
+    "mismatch_faces": {
+      "uv0": [],
+      "uv1": [],
+      "colors": [],
+      "material": [],
+      "smooth": []
+    },
+    "mismatch_edges": [],
+    "seam_changes": [],
+    "crease_changes": []
+  },
+  "differences": []
+}

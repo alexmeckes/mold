@@ -164,6 +164,28 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    ShrinkFatten {
+        distance: Scalar,
+        normal_mode: mesh_model::shrink_fatten::NormalMode,
+    },
+    CircularizeLoop {
+        center: [Scalar; 3],
+        normal: [Scalar; 3],
+        axis: [Scalar; 3],
+        radii: [Scalar; 2],
+        strength: Scalar,
+    },
+    SpaceLoop {
+        pins: Option<Target>,
+        strength: Scalar,
+    },
+    SpinExtrude {
+        center: [Scalar; 3],
+        axis: [Scalar; 3],
+        angle_degrees: Scalar,
+        axial_distance: Scalar,
+        segments: u32,
+    },
     TriangulateFaces {},
     TrianglesToQuads {},
     VertexSlide {
@@ -918,6 +940,12 @@ pub(crate) fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f3
     Ok(result)
 }
 impl Edit {
+    fn pin_target(&self) -> Option<&Target> {
+        match self {
+            Self::SpaceLoop { pins, .. } => pins.as_ref(),
+            _ => None,
+        }
+    }
     fn rip_target(&self) -> Option<&Target> {
         match self {
             Self::RipEdges { side_faces, .. } | Self::RipVertices { side_faces, .. } => {
@@ -944,6 +972,43 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::ShrinkFatten {
+                distance,
+                normal_mode,
+            } => SelectionOperation::ShrinkFatten {
+                distance: distance.evaluate(p)?,
+                normal_mode: *normal_mode,
+            },
+            Self::CircularizeLoop {
+                center,
+                normal,
+                axis,
+                radii,
+                strength,
+            } => SelectionOperation::CircularizeLoop {
+                center: values(center, p)?,
+                normal: values(normal, p)?,
+                axis: values(axis, p)?,
+                radii: values(radii, p)?,
+                strength: strength.evaluate(p)?,
+            },
+            Self::SpaceLoop { strength, .. } => SelectionOperation::SpaceLoop {
+                pins: None,
+                strength: strength.evaluate(p)?,
+            },
+            Self::SpinExtrude {
+                center,
+                axis,
+                angle_degrees,
+                axial_distance,
+                segments,
+            } => SelectionOperation::SpinExtrude {
+                center: values(center, p)?,
+                axis: values(axis, p)?,
+                angle_degrees: angle_degrees.evaluate(p)?,
+                axial_distance: axial_distance.evaluate(p)?,
+                segments: *segments,
+            },
             Self::TriangulateFaces {} => SelectionOperation::TriangulateFaces {},
             Self::TrianglesToQuads {} => SelectionOperation::TrianglesToQuads {},
             Self::VertexSlide {
@@ -1474,6 +1539,19 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        if let Some(pins) = operation.pin_target() {
+                            if pins.entity_kind != EntityKind::Vertex
+                                || pins.min_count < 1
+                                || pins.max_count > 256
+                            {
+                                return Err(failure(
+                                    None,
+                                    "space loop pins requires a count-checked vertex target with 1..256 vertices",
+                                ));
+                            }
+                            pins.validate(&names.difference(&body_names).cloned().collect())?;
+                            dependencies.push(pins);
+                        }
                         if let Some(side) = operation.rip_target() {
                             if side.entity_kind != EntityKind::Face || side.min_count < 1 {
                                 return Err(failure(
@@ -2033,6 +2111,16 @@ impl Step {
                 let name = format!("target:{}", self.name);
                 c.selections.insert(name.clone(), selection);
                 let mut compiled = operation.compile(p)?;
+                if let Some(pins) = operation.pin_target() {
+                    let selected = pins
+                        .resolve(c, &self.name)
+                        .map_err(|e| attach_step(&self.name, e))?;
+                    let pin_name = format!("space_pins:{}", self.name);
+                    c.selections.insert(pin_name.clone(), selected);
+                    if let SelectionOperation::SpaceLoop { pins, .. } = &mut compiled {
+                        *pins = Some(pin_name);
+                    }
+                }
                 if let Some(side) = operation.rip_target() {
                     let selected = side
                         .resolve(c, &self.name)
