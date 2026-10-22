@@ -356,7 +356,13 @@ pub fn offset_profile_loops(
             let k = (j + 1) % p.len();
             let before_turn = cross(before, sub(p64[k], p64[j]));
             let after_turn = cross(after, sub(q[k].map(f64::from), q[j].map(f64::from)));
-            if before_turn * after_turn <= 0. {
+            if before_turn * after_turn <= 0.
+                || !corner_motion_preserves_turn(
+                    [p[i], p[j], p[k]],
+                    [q[i], q[j], q[k]],
+                    before_turn > 0.,
+                )
+            {
                 return Err(unsupported(
                     "miter offset loses a corner during f32 reconstruction",
                 ));
@@ -401,58 +407,113 @@ fn cross(a: [f64; 2], b: [f64; 2]) -> f64 {
 fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
+fn corner_motion_preserves_turn(p: [[f32; 2]; 3], q: [[f32; 2]; 3], positive: bool) -> bool {
+    use num_rational::BigRational as R;
+    let p = p.map(|p| p.map(|x| R::from_float(f64::from(x)).unwrap()));
+    let q = q.map(|p| p.map(|x| R::from_float(f64::from(x)).unwrap()));
+    let sub = |a: &[R; 2], b: &[R; 2]| [&a[0] - &b[0], &a[1] - &b[1]];
+    let cross = |a: &[R; 2], b: &[R; 2]| &a[0] * &b[1] - &a[1] * &b[0];
+    let e = sub(&p[1], &p[0]);
+    let g = sub(&p[2], &p[1]);
+    let f = sub(&sub(&q[1], &q[0]), &e);
+    let h = sub(&sub(&q[2], &q[1]), &g);
+    let c0 = cross(&e, &g);
+    let c1 = cross(&e, &h) + cross(&f, &g);
+    let c2 = cross(&f, &h);
+    let two = R::from_integer(2.into());
+    let zero = R::from_integer(0.into());
+    [&c0, &(&c0 + &c1 / &two), &(c0.clone() + c1 + c2)]
+        .into_iter()
+        .all(|x| if positive { x > &zero } else { x < &zero })
+}
+// Exact dyadic endpoint coordinates make the quadratic orientation polynomial
+// exact. Its Bernstein convex hull bounds orientation throughout each interval.
+// Unresolved intervals are rejected, never guessed from approximate roots.
 fn moving_edges_touch(p: [[f64; 2]; 4], q: [[f64; 2]; 4]) -> bool {
-    let v = std::array::from_fn::<_, 4, _>(|i| sub(q[i], p[i]));
-    for [a, b, c] in [[0, 1, 2], [0, 1, 3], [2, 3, 0], [2, 3, 1]] {
-        let e = sub(p[b], p[a]);
-        let f = sub(v[b], v[a]);
-        let g = sub(p[c], p[a]);
-        let h = sub(v[c], v[a]);
-        let coefficients = [cross(e, g), cross(e, h) + cross(f, g), cross(f, h)];
-        let scale = coefficients.iter().map(|x| x.abs()).fold(0., f64::max);
-        let mut times = vec![0., 1.];
-        if scale == 0. {
-            // Always collinear: projected overlap may begin between endpoints.
-            for endpoint in [a, b] {
-                for axis in 0..2 {
-                    let denominator = v[c][axis] - v[endpoint][axis];
-                    if denominator != 0. {
-                        times.push((p[endpoint][axis] - p[c][axis]) / denominator);
-                    }
-                }
-            }
-        } else {
-            let [c0, c1, c2] = coefficients.map(|x| x / scale);
-            if c2.abs() < 1e-14 {
-                if c1.abs() > 1e-14 {
-                    times.push(-c0 / c1);
-                } else if c0.abs() < 1e-12 {
-                    return true;
-                }
-            } else {
-                let discriminant = c1 * c1 - 4. * c2 * c0;
-                if discriminant >= -1e-12 {
-                    let root = discriminant.max(0.).sqrt();
-                    times.extend([(-c1 - root) / (2. * c2), (-c1 + root) / (2. * c2)]);
-                }
-            }
-        }
-        for t in times {
-            if !(-1e-12..=1. + 1e-12).contains(&t) {
-                continue;
-            }
-            let at = |i: usize| [p[i][0] + t * v[i][0], p[i][1] + t * v[i][1]];
-            let edge = sub(at(b), at(a));
-            let relative = sub(at(c), at(a));
-            let length2 = dot(edge, edge);
-            let tolerance = length2.max(dot(relative, relative)) * 1e-10;
-            if cross(edge, relative).abs() <= tolerance
-                && dot(relative, edge) >= -tolerance
-                && dot(relative, edge) <= length2 + tolerance
-            {
-                return true;
-            }
+    for axis in 0..2 {
+        let bounds = |a: usize, b: usize| {
+            let values = [p[a][axis], p[b][axis], q[a][axis], q[b][axis]];
+            (
+                values.into_iter().fold(f64::INFINITY, f64::min),
+                values.into_iter().fold(f64::NEG_INFINITY, f64::max),
+            )
+        };
+        let (amin, amax) = bounds(0, 1);
+        let (bmin, bmax) = bounds(2, 3);
+        if amax < bmin || bmax < amin {
+            return false;
         }
     }
+    use num_rational::BigRational as R;
+    let p = p.map(|p| p.map(|x| R::from_float(x).unwrap()));
+    let q = q.map(|p| p.map(|x| R::from_float(x).unwrap()));
+    let sub = |a: &[R; 2], b: &[R; 2]| [&a[0] - &b[0], &a[1] - &b[1]];
+    let cross = |a: &[R; 2], b: &[R; 2]| &a[0] * &b[1] - &a[1] * &b[0];
+    let v = std::array::from_fn::<_, 4, _>(|i| sub(&q[i], &p[i]));
+    let two = R::from_integer(2.into());
+    let zero = R::from_integer(0.into());
+    let curves = [[0, 1, 2], [0, 1, 3], [2, 3, 0], [2, 3, 1]].map(|[a, b, c]| {
+        let e = sub(&p[b], &p[a]);
+        let f = sub(&v[b], &v[a]);
+        let g = sub(&p[c], &p[a]);
+        let h = sub(&v[c], &v[a]);
+        let c0 = cross(&e, &g);
+        let c1 = cross(&e, &h) + cross(&f, &g);
+        let c2 = cross(&f, &h);
+        [c0.clone(), &c0 + &c1 / &two, c0 + c1 + c2]
+    });
+    let mut pending = vec![(curves, 0u8)];
+    let mut visits = 0;
+    while let Some((curves, depth)) = pending.pop() {
+        visits += 1;
+        let sign = |curve: &[R; 3]| {
+            if curve.iter().all(|x| x > &zero) {
+                1
+            } else if curve.iter().all(|x| x < &zero) {
+                -1
+            } else {
+                0
+            }
+        };
+        if (sign(&curves[0]) != 0 && sign(&curves[0]) == sign(&curves[1]))
+            || (sign(&curves[2]) != 0 && sign(&curves[2]) == sign(&curves[3]))
+        {
+            continue;
+        }
+        // The bounded audit is conservative for collinear or very close motion.
+        if depth == 24 || visits >= 4096 {
+            return true;
+        }
+        let split = curves.map(|[a, b, c]| {
+            let ab = (&a + &b) / &two;
+            let bc = (&b + &c) / &two;
+            let middle = (&ab + &bc) / &two;
+            ([a, ab, middle.clone()], [middle, bc, c])
+        });
+        let left = std::array::from_fn(|i| split[i].0.clone());
+        let right = std::array::from_fn(|i| split[i].1.clone());
+        pending.push((right, depth + 1));
+        pending.push((left, depth + 1));
+    }
     false
+}
+
+#[cfg(test)]
+mod motion_tests {
+    use super::*;
+    #[test]
+    fn exact_interval_audit_rejects_crossing_with_disjoint_endpoints() {
+        let p = [[0., -1.], [0., 1.], [2., -1.], [2., 1.]];
+        let q = [[4., -1.], [4., 1.], [-2., -1.], [-2., 1.]];
+        assert!(moving_edges_touch(p, q));
+    }
+    #[test]
+    fn exact_interval_audit_handles_near_parallel_and_small_coefficients() {
+        let p = [[0., 0.], [2., 1e-20], [0., 1e-10], [2., 1e-10]];
+        assert!(!moving_edges_touch(p, p));
+        let q = [[0., 0.], [2., 1e-20], [0., -1e-10], [2., -1e-10]];
+        assert!(moving_edges_touch(p, q));
+        let shifted = p.map(|p| [p[0] + 1e7, p[1]]);
+        assert!(!moving_edges_touch(shifted, shifted));
+    }
 }
