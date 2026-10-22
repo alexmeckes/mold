@@ -14,6 +14,9 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Connected edge finishing](connected-edge-finishing.md): connected chamfer junctions, terminations and edited bore rims.
+- [Connected bevel](connected-bevel.md): straight chamfer networks on convex/reentrant planar neighborhoods.
+
 - [Shaped openings and matching panel seats](shaped-openings-panel-seats.md): equipment enclosure workflow.
 - [Append profiles](append-profiles.md): independent profile construction in an existing document.
 - [Concave profile offsets](concave-profile-offsets.md): topology-preserving miters with named holes.

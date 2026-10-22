@@ -1,0 +1,21 @@
+{
+  "status": "pass",
+  "schema_count": 19,
+  "operations": 64,
+  "game_contracts": 36,
+  "requests": 84,
+  "document_json_examples": 3,
+  "local_links": 156,
+  "documents": [
+    "README.md",
+    "docs/README.md",
+    "docs/architecture.md",
+    "docs/implementation-plan.md",
+    "docs/connected-bevel.md",
+    "docs/edited-opening-rims.md",
+    "docs/connected-edge-finishing.md",
+    "artifacts/connected-edge-finishing/README.md",
+    "artifacts/connected-edge-finishing/verification.md"
+  ],
+  "binary_sha256": "b02c075379a890b8b7d9156c255f3c7847585c0132c7044d9a8a933eb4c7d518"
+}

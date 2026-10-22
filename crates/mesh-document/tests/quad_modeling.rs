@@ -66,6 +66,7 @@ fn without_quad_capability(d: &Document) -> String {
             && c != "panel_seats_v1"
             && c != "profile_append_v1"
             && c != "edited_opening_rims_v1"
+            && c != "connected_bevel_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
             && c != "finishing_attributes_v1"
@@ -401,6 +402,7 @@ fn remove_curved_quad_capability(d: &Document) -> String {
             && c != "panel_seats_v1"
             && c != "profile_append_v1"
             && c != "edited_opening_rims_v1"
+            && c != "connected_bevel_v1"
             && c != "finishing_attributes_v1"
             && c != "fitted_panels_v1"
     });

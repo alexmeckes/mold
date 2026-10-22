@@ -1,0 +1,151 @@
+{
+  "status": "pass",
+  "variants": [
+    {
+      "backend": "gpu",
+      "variant": "default",
+      "frame": {
+        "selected_edges": 16,
+        "degree_counts": {
+          "1": 0,
+          "2": 4,
+          "3": 8
+        },
+        "checked_offset_corners": 100,
+        "dual_equation_corners": 36,
+        "strip_cutbacks": 64,
+        "signed_volume": 5.975285361411346
+      },
+      "crossbar": {
+        "selected_edges": 2,
+        "degree_counts": {
+          "1": 2,
+          "2": 1,
+          "3": 0
+        },
+        "checked_offset_corners": 11,
+        "dual_equation_corners": 7,
+        "strip_cutbacks": 4,
+        "signed_volume": 0.9838903225305441
+      },
+      "cover_volume": 1.990819104791261,
+      "rim_removed_volume": 0.00270879725122923,
+      "rim_rings_checked": 14,
+      "preserved_wall_cut_vertices": 20,
+      "consumed_cut_vertices": 20,
+      "consumed_band_faces": 20,
+      "retained_cover_uv1_error": 7.244944573159273e-07
+    },
+    {
+      "backend": "gpu",
+      "variant": "resized",
+      "frame": {
+        "selected_edges": 16,
+        "degree_counts": {
+          "1": 0,
+          "2": 4,
+          "3": 8
+        },
+        "checked_offset_corners": 100,
+        "dual_equation_corners": 36,
+        "strip_cutbacks": 64,
+        "signed_volume": 9.023418403334471
+      },
+      "crossbar": {
+        "selected_edges": 2,
+        "degree_counts": {
+          "1": 2,
+          "2": 1,
+          "3": 0
+        },
+        "checked_offset_corners": 11,
+        "dual_equation_corners": 7,
+        "strip_cutbacks": 4,
+        "signed_volume": 1.3525694275058564
+      },
+      "cover_volume": 2.486681153418222,
+      "rim_removed_volume": 0.00522872386829097,
+      "rim_rings_checked": 14,
+      "preserved_wall_cut_vertices": 20,
+      "consumed_cut_vertices": 20,
+      "consumed_band_faces": 20,
+      "retained_cover_uv1_error": 7.629394529473643e-07
+    },
+    {
+      "backend": "reference",
+      "variant": "default",
+      "frame": {
+        "selected_edges": 16,
+        "degree_counts": {
+          "1": 0,
+          "2": 4,
+          "3": 8
+        },
+        "checked_offset_corners": 100,
+        "dual_equation_corners": 36,
+        "strip_cutbacks": 64,
+        "signed_volume": 5.975285361411346
+      },
+      "crossbar": {
+        "selected_edges": 2,
+        "degree_counts": {
+          "1": 2,
+          "2": 1,
+          "3": 0
+        },
+        "checked_offset_corners": 11,
+        "dual_equation_corners": 7,
+        "strip_cutbacks": 4,
+        "signed_volume": 0.9838903225305441
+      },
+      "cover_volume": 1.990819104791261,
+      "rim_removed_volume": 0.00270879725122923,
+      "rim_rings_checked": 14,
+      "preserved_wall_cut_vertices": 20,
+      "consumed_cut_vertices": 20,
+      "consumed_band_faces": 20,
+      "retained_cover_uv1_error": 7.244944573159273e-07
+    },
+    {
+      "backend": "reference",
+      "variant": "resized",
+      "frame": {
+        "selected_edges": 16,
+        "degree_counts": {
+          "1": 0,
+          "2": 4,
+          "3": 8
+        },
+        "checked_offset_corners": 100,
+        "dual_equation_corners": 36,
+        "strip_cutbacks": 64,
+        "signed_volume": 9.023418403334471
+      },
+      "crossbar": {
+        "selected_edges": 2,
+        "degree_counts": {
+          "1": 2,
+          "2": 1,
+          "3": 0
+        },
+        "checked_offset_corners": 11,
+        "dual_equation_corners": 7,
+        "strip_cutbacks": 4,
+        "signed_volume": 1.3525694275058564
+      },
+      "cover_volume": 2.486681153418222,
+      "rim_removed_volume": 0.00522872386829097,
+      "rim_rings_checked": 14,
+      "preserved_wall_cut_vertices": 20,
+      "consumed_cut_vertices": 20,
+      "consumed_band_faces": 20,
+      "retained_cover_uv1_error": 7.629394529473643e-07
+    }
+  ],
+  "max_errors": {
+    "offset": 3.0517578125666134e-07,
+    "volume": 6.83587630945226e-10,
+    "height": 0.0
+  },
+  "scope": "Independent source-edge offsets, endpoint cap boundaries, represented cover volume, both rim profiles, preserved middle wall cuts and retained affine UV1. No rolling-ball or solid-containment claim."
+}

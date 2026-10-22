@@ -1,0 +1,1565 @@
+   Compiling mesh-reference v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-reference)
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-core v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-core)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+   Compiling mesh-prototype v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-prototype)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `release` profile [optimized] target(s) in 3m 49s
+     Running unittests src/main.rs (target/release/deps/mesh_cli-365f055d73055fb7)
+
+running 5 tests
+test tests::strict_request_schema ... ok
+test tests::oversized_request_is_drained ... ok
+test inspect::tests::analytic_measurements_and_boundary_loops ... ok
+test inspect::tests::export_preserves_large_ids_and_escapes_embedded_json ... ok
+test inspect::shading_export_tests::obj_and_viewer_use_derived_normals_and_declared_diagonal ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/angled_workflow.rs (target/release/deps/angled_workflow-6d2cf9d5612b1fcf)
+
+running 1 test
+test gpu_angled_duct_api_preserves_features_geometry_and_persistence ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 52.77s
+
+     Running tests/append_profile.rs (target/release/deps/append_profile-2107df5f40535113)
+
+running 1 test
+test jsonl_append_profile_gpu_reference_and_collision_atomicity ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/boolean_workflow.rs (target/release/deps/boolean_workflow-9f092451e6b0c076)
+
+running 1 test
+test gpu_boolean_pocket_cavity_union_intersection_native_obj_and_viewer ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+     Running tests/cli.rs (target/release/deps/cli-2575647088fd19f1)
+
+running 7 tests
+test malformed_usage_exits_two ... ok
+test obj_import_is_atomic_and_preserves_polygon_uvs_and_material_groups ... ok
+test private_previews_publish_once_and_reject_stale_candidates ... ok
+test reference_protocol_revision_guards_replay_persistence_and_recovery ... ok
+test actual_gpu_demo_creates_validated_artifacts ... ok
+test spatial_queries_report_intersection_targets_and_recover_atomically ... ok
+test panel_seat_program_jsonl_schema_and_invalid_fit_are_atomic ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+
+     Running tests/composable_workflow.rs (target/release/deps/composable_workflow-c0d83c7181288d43)
+
+running 1 test
+test gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports has been running for over 60 seconds
+test gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 60.94s
+
+     Running tests/concave_offsets.rs (target/release/deps/concave_offsets-f0959baa0ce1fe3a)
+
+running 1 test
+test jsonl_gpu_and_reference_regeneration_reject_collapse_atomically ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+     Running tests/edited_opening_rim.rs (target/release/deps/edited_opening_rim-6484d7f848a835e4)
+
+running 1 test
+test default_gpu_jsonl_routes_edited_rims_and_reports_schema_and_capability ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/fitted_panel_gpu.rs (target/release/deps/fitted_panel_gpu-b65aaf829f161cdf)
+
+running 1 test
+test fitted_panel_gpu_matches_reference_replay_and_read_only_candidate_report ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.61s
+
+     Running tests/game_assets.rs (target/release/deps/game_assets-66ecb5c74b770f88)
+
+running 5 tests
+test articulated_read_api_is_discoverable_strict_and_revision_preserving ... ok
+test curved_program_named_conform_lattice_and_uv_are_gpu_cpu_equal_and_atomic ... ok
+test game_kit_api_exports_and_preserves_attributes ... ok
+test lod_api_reports_real_reduction_without_replacing_document ... ok
+test parameterized_nonorthogonal_fillets_match_gpu_and_reopen ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.91s
+
+     Running tests/loft_workflow.rs (target/release/deps/loft_workflow-b4e6040485468e88)
+
+running 2 tests
+test reference_hollow_loft_parameters_rejection_history_native_and_obj ... ok
+test gpu_hollow_loft_parameters_rejection_history_native_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s
+
+     Running tests/mechanical_workflow.rs (target/release/deps/mechanical_workflow-d3d8399d5b281119)
+
+running 2 tests
+test schemas_cover_advertised_operations_and_parameterized_input ... ok
+test gpu_mechanical_parts_preserve_named_features_and_export_native_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 37.23s
+
+     Running tests/modeling_primitives_workflow.rs (target/release/deps/modeling_primitives_workflow-0f93b900cc957f79)
+
+running 2 tests
+test gpu_gasket_chamfer_and_deformation_programs_publish ... ok
+test gpu_rounded_enclosure_resizes_rejects_invalid_thickness_and_exports ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.32s
+
+     Running tests/panel_seat_gpu.rs (target/release/deps/panel_seat_gpu-43acc6bbae4b899f)
+
+running 1 test
+test panel_seat_gpu_matches_reference_parameter_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.20s
+
+     Running tests/profile_consumers.rs (target/release/deps/profile_consumers-3801ebdcca7c44fb)
+
+running 2 tests
+test rotated_profile_extrudes_along_normal_and_query_void_stays_open ... ok
+test queries_and_bevel_follow_boundaries_and_preserve_hole_attributes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/profile_workflow.rs (target/release/deps/profile_workflow-021066bdd4044dd5)
+
+running 2 tests
+test actual_gpu_mounting_plate_keeps_holes_after_resize ... ok
+test reference_mounting_plate_regenerates_rejects_unsafe_holes_and_reopens ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 52.15s
+
+     Running tests/program.rs (target/release/deps/program-479ba497a4a1aefc)
+
+running 2 tests
+test actual_gpu_program_regeneration_preserves_named_intent ... ok
+test reference_program_edits_atomic_failure_preview_save_and_second_shape ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.18s
+
+     Running tests/program_gpu.rs (target/release/deps/program_gpu-b74254af322ca15f)
+
+running 1 test
+test device_regeneration_matches_reference_on_cylinder_and_imported_plane ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+     Running tests/quad_workflow.rs (target/release/deps/quad_workflow-d576ed6ddb2713cb)
+
+running 3 tests
+test explicit_nonplanar_quad_requires_diagonal_and_exports_two_triangles ... ok
+test reference_quad_enclosure_loop_slide_inset_chamfer_recovery ... ok
+test gpu_quad_enclosure_loop_slide_inset_chamfer_recovery ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.75s
+
+     Running tests/repetition_subdivision_workflow.rs (target/release/deps/repetition_subdivision_workflow-4caa721da8050fc7)
+
+running 2 tests
+test reference_repetition_subdivision_programs ... ok
+test gpu_repetition_subdivision_programs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.42s
+
+     Running tests/revolve_workflow.rs (target/release/deps/revolve_workflow-4e35ac1eb10af101)
+
+running 2 tests
+test actual_gpu_full_and_capped_partial_revolve ... ok
+test reference_bushing_parameter_recovery_persistence_partial_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.58s
+
+     Running tests/surface_detailing_api.rs (target/release/deps/surface_detailing_api-018103d7a5fffe20)
+
+running 2 tests
+test explicit_smooth_projection_diagnostics_and_surface_cut_preserve_channels ... ok
+test curved_region_and_cubic_section_program_replay_attrs_and_atomicity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.22s
+
+     Running tests/sweep_workflow.rs (target/release/deps/sweep_workflow-7ed094d620f5d4d7)
+
+running 2 tests
+test reference_straight_bent_twisted_recovery_persistence_and_obj ... ok
+test gpu_straight_bent_twisted_recovery_persistence_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.69s
+
+     Running tests/uv_authoring_api.rs (target/release/deps/uv_authoring_api-45e06f990038e17a)
+
+running 1 test
+test scalar_pins_and_chart_stitching_are_gpu_reference_equivalent_and_atomic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running unittests src/lib.rs (target/release/deps/mesh_core-fe746585be567ab7)
+
+running 11 tests
+test changed_region::tests::actual_output_discovery_and_conservative_fallback ... ok
+test changed_region::tests::complete_fans_and_disconnected_components ... ok
+test predicates::tests::adversarial_subnormal_translated_and_near_collinear_inputs ... ok
+test predicates::tests::certifies_clear_sign_and_falls_back_for_nonzero_cancellation_and_zero ... ok
+test scoring::tests::radial_objective_has_analytical_audit_and_target_zero ... ok
+test scoring::tests::reduction_order_and_padding_are_explicit ... ok
+test profile_tests::profiled_and_normal_validation_preserve_acceptance_and_errors ... ok
+test validation::tests::domain_topology_and_high_valence_match_oracle ... ok
+test validation::tests::deterministic_mutations_and_coordinate_extremes_match_oracle ... ok
+test changed_region::tests::arbitrary_corruption_matches_independent_full_oracle ... ok
+test predicates::tests::random_finite_bit_patterns_match_independent_bigint_oracle ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/changed_region_review.rs (target/release/deps/changed_region_review-2997045f8f06af1b)
+
+running 3 tests
+test changed_region_checks_unmodified_neighbors_and_owns_its_base ... ok
+test large_edits_fall_back_but_high_valence_fans_remain_complete ... ok
+test arbitrary_materialized_output_matches_full_validation ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/validation_review.rs (target/release/deps/validation_review-6bb5d1ebe104776c)
+
+running 2 tests
+test disconnected_surfaces_are_valid_and_face_order_does_not_matter ... ok
+test globally_connected_surface_can_have_disconnected_vertex_fans ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/release/deps/mesh_document-5a56daa4a46ff94d)
+
+running 28 tests
+test persistence_tests::curved_classifier_covers_nested_program_and_selection_payloads ... ok
+test persistence_tests::detailing_classifier_covers_all_new_payloads ... ok
+test persistence_tests::articulated_classifier_covers_program_and_selection_payloads ... ok
+test persistence_tests::equal_revision_foreign_prepared_owner_is_rejected ... ok
+test persistence_tests::game_capability_required_for_history_and_old_checkpoints_upgrade ... ok
+test persistence_tests::detailing_capability_checks_current_history_and_abandoned_receipts ... ok
+test persistence_tests::modular_capability_checks_abandoned_history_and_upgrades_old_game_documents ... ok
+test persistence_tests::angled_capability_guards_active_history_and_abandoned_requests ... ok
+test persistence_tests::shell_classifier_distinguishes_legacy_multi_sweep ... ok
+test schema::tests::every_operation_has_a_semantic_contract_and_deserializable_example ... ok
+test schema::tests::game_surface_and_edit_variants_have_contracts ... ok
+test persistence_tests::shell_capability_checks_current_history_and_abandoned_receipts ... ok
+test persistence_tests::prismatic_capability_checks_current_history_and_abandoned_receipts ... ok
+test persistence_tests::semantic_history_and_allocator_corruption_rejected_even_with_recomputed_checksum ... ok
+test persistence_tests::profile_append_capability_guards_current_history_and_abandoned_receipts ... ok
+test persistence_tests::articulated_capability_checks_current_history_and_abandoned_receipts ... ok
+test persistence_tests::curved_capability_checks_current_history_and_abandoned_receipts ... ok
+test persistence_tests::concave_offset_capability_covers_current_history_and_abandoned_receipts ... ok
+test persistence_tests::finishing_attribute_capability_checks_current_history_and_abandoned_receipts ... ok
+test persistence_tests::attachment_capability_covers_current_history_and_abandoned_receipts ... ok
+test persistence_tests::mechanical_capability_guards_active_and_abandoned_requests ... ok
+test persistence_tests::opening_rim_capability_migrates_only_clean_states_and_checks_all_ledgers ... ok
+test persistence_tests::panel_seat_capability_covers_current_history_and_receipts ... ok
+test persistence_tests::connected_bevel_capability_guards_current_history_and_abandoned_receipts ... ok
+test persistence_tests::edited_opening_rim_capability_guards_program_history_and_abandoned_receipts ... ok
+test persistence_tests::prismatic_program_parameter_replay_and_native_roundtrip ... ok
+test persistence_tests::shaped_opening_rim_capability_guards_program_history_and_abandoned_receipts ... ok
+test persistence_tests::fitted_capability_covers_current_history_and_abandoned_receipts ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.58s
+
+     Running tests/angled_modeling.rs (target/release/deps/angled_modeling-7f9cac2411923e6d)
+
+running 2 tests
+test small_oblique_composition_rejection_leaves_the_document_unchanged ... ok
+test angled_duct_regenerates_reopens_and_rejects_atomically has been running for over 60 seconds
+test angled_duct_regenerates_reopens_and_rejects_atomically ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 86.45s
+
+     Running tests/append_profile.rs (target/release/deps/append_profile-17e76851cb81437b)
+
+running 1 test
+test append_program_scalars_roles_collision_and_native_roundtrip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/composable.rs (target/release/deps/composable-adf91693f1f9b3f2)
+
+running 4 tests
+test named_body_validation_rejects_forward_nested_and_wrong_kind_dependencies ... ok
+test named_body_uses_the_configured_executor_and_failure_is_atomic ... ok
+test capability_guard_includes_raw_requests_after_undo_and_branch ... ok
+test mounting_bracket_repeated_cuts_and_reusable_edited_bodies has been running for over 60 seconds
+test mounting_bracket_repeated_cuts_and_reusable_edited_bodies ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 63.51s
+
+     Running tests/concave_offsets.rs (target/release/deps/concave_offsets-044aa9e22208833e)
+
+running 1 test
+test program_regeneration_roundtrip_and_failure_are_atomic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+     Running tests/connected_bevel.rs (target/release/deps/connected_bevel-10b0027d526e6916)
+
+running 2 tests
+test published_example_is_a_valid_program_and_new_profile_options_reject ... ok
+test selection_program_parameters_history_and_native_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+
+     Running tests/curved_uv.rs (target/release/deps/curved_uv-1fe20be76b7bb483)
+
+running 1 test
+test parameterized_disk_uv_replays_resizes_and_reopens ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/edited_opening_rim.rs (target/release/deps/edited_opening_rim-104e8d01f238bb07)
+
+running 2 tests
+test selection_route_and_required_corner_policy_are_explicit ... ok
+test multi_port_parameter_replay_native_undo_and_atomic_failed_replay ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.75s
+
+     Running tests/finishing_attributes.rs (target/release/deps/finishing_attributes-0442f60b7c4c151f)
+
+running 2 tests
+test documented_json_examples_deserialize_as_direct_selection_and_program_operations ... ok
+test generated_charts_replay_selection_parameter_undo_redo_and_native_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests/fitted_panel.rs (target/release/deps/fitted_panel-d5a3802f227a7750)
+
+running 2 tests
+test face_selection_routes_fitted_panel_and_inspection_is_read_only ... ok
+test fitted_program_replays_parameters_undo_redo_native_and_atomic_rejection ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.22s
+
+     Running tests/game_assets.rs (target/release/deps/game_assets-e9ca1727b33a163b)
+
+running 1 test
+test game_kit_regenerates_reopens_and_rejects_atomically ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.38s
+
+     Running tests/game_curves.rs (target/release/deps/game_curves-cdb568f6d0375d5e)
+
+running 1 test
+test parameterized_cable_reopens ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.28s
+
+     Running tests/mechanical_modeling.rs (target/release/deps/mechanical_modeling-c3a6ea1dcac849ec)
+
+running 2 tests
+test exact_reconstruction_accepts_previously_rejected_curved_assemblies ... ok
+test enclosure_and_lid_regenerate_preserve_roles_and_reopen_atomically has been running for over 60 seconds
+test enclosure_and_lid_regenerate_preserve_roles_and_reopen_atomically ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 78.59s
+
+     Running tests/modeling_primitives.rs (target/release/deps/modeling_primitives-56bf97cf05a483ee)
+
+running 3 tests
+test new_capability_guards_nested_profiles_and_abandoned_raw_requests ... ok
+test closed_sweep_chamfer_and_deformation_programs_run_and_roundtrip ... ok
+test enclosure_regenerates_named_floor_and_reopens_atomically ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.75s
+
+     Running tests/opening_rim.rs (target/release/deps/opening_rim-ace07ad63f2e6d91)
+
+running 2 tests
+test direct_named_selection_is_atomic_and_runnable_example_installs ... ok
+test parameter_replay_undo_native_and_atomic_rejection ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+     Running tests/panel_seat.rs (target/release/deps/panel_seat-122aed4008bfded0)
+
+running 2 tests
+test direct_selection_routes_one_outline ... ok
+test replay_selection_native_undo_and_atomic_invalid_fit ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s
+
+     Running tests/program_review.rs (target/release/deps/program_review-7b1c8a466097ec35)
+
+running 8 tests
+test public_parameter_setter_is_atomic_for_invalid_patches ... ok
+test dependencies_kind_and_cardinality_fail_in_named_steps_without_publication ... ok
+test immutable_nonempty_base_ids_survive_and_regeneration_is_not_cumulative ... ok
+test profile_capability_cannot_be_removed_from_current_or_abandoned_history ... ok
+test legacy_checkpoints_migrate_only_when_entire_history_is_program_free ... ok
+test checkpoint_rejects_invalid_definition_and_base_without_reexecuting ... ok
+test active_program_gate_bake_and_stale_preview_are_undoable ... ok
+test failed_regeneration_preserves_every_published_field_and_replay_is_execution_free ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/quad_modeling.rs (target/release/deps/quad_modeling-64b80d57f8e93db4)
+
+running 4 tests
+test declared_quad_surface_and_shading_survive_native_persistence_and_guard_old_edits ... ok
+test curved_support_program_regenerates_retains_attributes_and_guards_history_capability ... ok
+test seed_ids_are_forbidden_in_programs_and_ambiguous_slide_direction_rejects ... ok
+test quad_program_regenerates_semantic_rails_and_rejects_atomically ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/revolve.rs (target/release/deps/revolve-d3029b77de474c1e)
+
+running 4 tests
+test revolve_selection_requires_exactly_one_face_and_strict_fields ... ok
+test direct_revolve_request_ledger_keeps_capability_after_undo_branch ... ok
+test revolve_capability_cannot_be_removed_from_active_baked_or_abandoned_program ... ok
+test parameterized_revolve_atomic_replay_and_persistence ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+
+     Running tests/shaped_opening_rim.rs (target/release/deps/shaped_opening_rim-e6dd1836d0437a14)
+
+running 2 tests
+test selection_route_and_required_corner_policy_are_explicit ... ok
+test multi_port_parameter_replay_native_undo_and_atomic_failed_replay ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.97s
+
+     Running tests/shell_finishing.rs (target/release/deps/shell_finishing-121ac845efd896aa)
+
+running 2 tests
+test selections_apply_both_operations_and_preserve_atomicity ... ok
+test scalar_programs_replay_undo_redo_reopen_and_reject_atomically ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/solid_tools.rs (target/release/deps/solid_tools-fedd12ee68f28c70)
+
+running 4 tests
+test parameterized_hollow_loft_regeneration_is_atomic_and_persistent ... ok
+test repeated_components_regenerate_and_collisions_leave_revision_unchanged ... ok
+test boolean_program_all_modes_parameters_cut_material_and_invalid_operand ... ok
+test subdivision_program_two_passes_and_selection_capability_history ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+
+     Running tests/surface_attach.rs (target/release/deps/surface_attach-e50e68011109f242)
+
+running 1 test
+test program_reprojects_named_target_and_roundtrips ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/sweep_constructors.rs (target/release/deps/sweep_constructors-2e98d9176e6bb40a)
+
+running 4 tests
+test sweep_selection_is_single_face_and_schema_is_strict ... ok
+test direct_constructor_request_keeps_capability_after_undo_and_branch ... ok
+test sweep_persistence_replay_undo_and_capability_survive_abandoned_history ... ok
+test constructors_compile_parameters_regenerate_and_require_their_capability ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.10s
+
+     Running tests/transactions.rs (target/release/deps/transactions-1a3729f385b5b49e)
+
+running 7 tests
+test protocol_unknown_fields_and_wrong_kind_selections_rejected ... ok
+test invalid_backend_output_never_publishes ... ok
+test composite_backend_failure_is_atomic_no_fallback ... ok
+test preview_named_composite_commit_reject_undo_redo ... ok
+test stale_foreign_revision_refs_and_request_replay ... ok
+test intersection_diagnostic_ids_cannot_be_reused_by_a_retry ... ok
+test save_load_history_integrity_and_allocator_after_branch ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running unittests src/lib.rs (target/release/deps/mesh_gpu-b8b492dad93dbeb1)
+
+running 5 tests
+test profiling::tests::copy_before_compute_timestamp_diagnostic ... ignored, manual Metal timestamp copy-before-compute diagnostic
+test profiling::tests::repeated_nonzero_samples_from_completed_cycles_are_stale ... ok
+test profiling::tests::missing_samples_are_not_zero_duration_and_conversion_is_explicit ... ok
+test profiling::tests::disabled_context_has_explicit_no_data_and_no_buffers ... ok
+test profiling::tests::supported_named_passes_collect_and_reuse_bounded_resources ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/angled_modeling.rs (target/release/deps/angled_modeling-61094dc3836282d2)
+
+running 1 test
+test gpu_cut_concave_operand_face_frame_and_partial_fillets_match_reference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.31s
+
+     Running tests/append_profile.rs (target/release/deps/append_profile-8e29746ebcd9bc0e)
+
+running 1 test
+test actual_gpu_append_profile_preserves_existing_component_and_matches_reference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/bevel_network.rs (target/release/deps/bevel_network-95684aee765f5a78)
+
+running 1 test
+test bottom_ring_and_degree_three_corner_construct_on_gpu_with_attributes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/bevel_profile.rs (target/release/deps/bevel_profile-63ca2fa28841b039)
+
+running 1 test
+test actual_gpu_nonorthogonal_rounded_bevel_matches_geometry_uv_and_analytic_volume ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/boolean.rs (target/release/deps/boolean-48d6b779381dc85e)
+
+running 2 tests
+test actual_gpu_nonbox_convex_intersection_has_independent_volume ... ok
+test actual_gpu_builds_boolean_clipped_solids_cavity_and_empty_result ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/branch_review.rs (target/release/deps/branch_review-e51b65f47b98b734)
+
+running 1 test
+test four_dependent_steps_large_patches_and_mixed_statuses ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/branches.rs (target/release/deps/branches-eb7db88f02e88eff)
+
+running 1 test
+test parallel_dependent_patches_match_dense_and_reference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/concave_offsets.rs (target/release/deps/concave_offsets-914d97a394223bb7)
+
+running 1 test
+test actual_gpu_concave_offsets_with_holes_match_reference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/connected_bevel.rs (target/release/deps/connected_bevel-298cee0e51cd3a88)
+
+running 1 test
+test gpu_materializes_mixed_reentrant_connected_chamfer_junctions_and_channels ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/constructors.rs (target/release/deps/constructors-b66782ddac172556)
+
+running 1 test
+test actual_gpu_builds_all_sampled_constructors_with_analytic_volumes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/curved_hard_surface.rs (target/release/deps/curved_hard_surface-ba838f82eaf0d792)
+
+running 1 test
+test gpu_materializes_nonorthogonal_bevel_network_and_fractional_creases ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/edited_opening_rim.rs (target/release/deps/edited_opening_rim-f5ac62c5dd644892)
+
+running 1 test
+test actual_gpu_matches_segmented_bore_and_asymmetric_second_mouth ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+
+     Running tests/enclosure.rs (target/release/deps/enclosure-dc3927fb6f00d444)
+
+running 1 test
+test actual_gpu_enclosure_bevel_and_attributes_match_reference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/finishing_attributes.rs (target/release/deps/finishing_attributes-95154b68704db9aa)
+
+running 1 test
+test actual_gpu_materializes_varying_retained_channels_and_explicit_generated_charts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/game_assets.rs (target/release/deps/game_assets-2f52093474cd4391)
+
+running 1 test
+test game_surface_edit_and_attribute_recipes_match_reference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+     Running tests/gpu_split.rs (target/release/deps/gpu_split-b6659cb304cf998a)
+
+running 3 tests
+test preserved_bits_and_rounded_degenerate_rejection ... ok
+test independent_batch_empty_and_failures ... ok
+test resident_dependent_splits_seams_and_branch_isolation ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/layouts.rs (target/release/deps/layouts-a6048554af5fbf65)
+
+running 3 tests
+test closed_tetrahedron ... ok
+test single_boundary_triangle ... ok
+test open_grid_boundaries_crossings_and_corner_seams ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/loft.rs (target/release/deps/loft-7ec4215fab9e0fba)
+
+running 1 test
+test actual_gpu_loft_hollow_taper_and_bent_outlet_preserve_caps_quads_uv_and_attributes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/mechanical_modeling.rs (target/release/deps/mechanical_modeling-9b822e5b687dd807)
+
+running 1 test
+test gpu_region_holes_connected_fillets_and_axial_features_match_oracle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.09s
+
+     Running tests/modeling.rs (target/release/deps/modeling-6b7ebf723867f31b)
+
+running 3 tests
+test actual_gpu_intersection_validation_preserves_structured_diagnostics ... ok
+test validated_resident_snapshots_chain_without_four_step_bound_and_reject_bad_plans ... ok
+test real_gpu_polygon_operations_match_independent_reference_and_attributes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/modeling_primitives.rs (target/release/deps/modeling_primitives-49a246afac119744)
+
+running 1 test
+test actual_gpu_new_primitives_and_operations_match_recipe_oracle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+
+     Running tests/modular_game_assets.rs (target/release/deps/modular_game_assets-5b8833b03cbc441e)
+
+running 2 tests
+test gpu_attributed_extrusion_then_subdivision_preserves_distinct_corner_charts ... ok
+test gpu_quad_bridge_grid_fill_and_variable_bezier_match_reference ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+     Running tests/opening_rim.rs (target/release/deps/opening_rim-8f87d1f07b46a118)
+
+running 1 test
+test gpu_executes_complete_opening_rim_and_explicit_optional_charts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/prismatic_bevel.rs (target/release/deps/prismatic_bevel-e2c765415c43e3cd)
+
+running 1 test
+test gpu_materializes_nonconvex_bore_profiles_with_named_holes_and_channels ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/profile_extrude.rs (target/release/deps/profile_extrude-7078041e31c1a42c)
+
+running 2 tests
+test gpu_closed_profile_has_analytic_volume_genus_and_open_bore ... ok
+test gpu_profile_flattened_corner_count_can_exceed_one_loop_budget ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.45s
+
+     Running tests/quad_edit.rs (target/release/deps/quad_edit-5cff5d25b1c683f5)
+
+running 2 tests
+test actual_gpu_quad_cut_slide_dissolve_preserves_attributes_and_identity ... ok
+test actual_gpu_curved_cut_slide_and_support_loop_preserve_stencils_and_channels ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/quad_shading.rs (target/release/deps/quad_shading-3e6e1dd074b60834)
+
+running 1 test
+test actual_gpu_preserves_declared_quad_diagonal_and_split_shading ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/repetition_subdivision.rs (target/release/deps/repetition_subdivision-252aa46ab9310eb3)
+
+running 1 test
+test actual_gpu_mirror_arrays_and_catmull_clark_masks_match_independent_fixtures ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/reuse.rs (target/release/deps/reuse-ec0f458c4f3780b4)
+
+running 3 tests
+test profiled_fresh_and_reused_calls_report_passes_and_reset_queries ... ok
+test reusable_workspace_resets_every_lifecycle_and_checks_identity ... ok
+test active_schedule_matches_fixed_for_zero_through_four_dependent_steps ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/revolve.rs (target/release/deps/revolve-d90ae1e9e86b6d4b)
+
+running 3 tests
+test revolve_rejects_invalid_axis_angle_segments_and_crossing_before_gpu_publication ... ok
+test equivalent_distant_axis_origins_preserve_actual_gpu_shape_or_reject_explicitly ... ok
+test gpu_revolve_full_partial_poles_and_resident_chaining ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.93s
+
+     Running tests/shaped_opening_rim.rs (target/release/deps/shaped_opening_rim-65fea57699bac462)
+
+running 1 test
+test real_gpu_matches_multi_port_chamfer_round_and_rotated_attribute_recipes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.29s
+
+     Running tests/surface_attach.rs (target/release/deps/surface_attach-9619c8038c947385)
+
+running 1 test
+test gpu_rotates_attributed_scaled_source_onto_actual_selected_contact ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/surface_score.rs (target/release/deps/surface_score-c48cc1a074c38e25)
+
+running 4 tests
+test nonfinite_radial_intermediates_exclude_without_readback_or_validation ... ok
+test brush_rejection_and_prepared_centroid_overflow_preserve_legacy_policy ... ok
+test cached_dirty_masks_cover_both_halves_and_tile_boundaries ... ok
+test parallel_surface_scores_match_materialized_objective_and_keep_one_output ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/sweep.rs (target/release/deps/sweep-1418c24ecdb0cd88)
+
+running 3 tests
+test distant_long_sweep_does_not_silently_distort_small_cross_section ... ok
+test actual_gpu_sweep_holed_straight_bent_twisted_and_resident_chain ... ok
+test sparse_twist_alias_rejects_and_large_caps_survive_gpu_construction ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s
+
+     Running tests/winner.rs (target/release/deps/winner-a9131b308cafb06e)
+
+running 6 tests
+test selected_invalid_mesh_is_rejected_without_fallback ... ok
+test winner_preserves_untouched_float_words_and_finite_extreme_uvs ... ok
+test selected_winner_explicit_validator_modes_preserve_policy ... ok
+test winner_phase_timings_are_disjoint_and_no_winner_is_zero ... ok
+test resident_selection_and_single_output ... ok
+test changed_region_validates_actual_boundary_seam_and_dependent_winners ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running unittests src/lib.rs (target/release/deps/mesh_model-04980bb2a257efd7)
+
+running 14 tests
+test fitted_panel::interval_tests::skew_vertex_face_and_edge_edge_distance_bounds ... ok
+test fitted_panel::interval_tests::projected_interval_certificates_never_exceed_rotated_analytic_gap ... ok
+test profile_tools::motion_tests::exact_interval_audit_rejects_crossing_with_disjoint_endpoints ... ok
+test connected_bevel_junction::tests::oblique_spatial_corner_measures_perpendicular_width ... ok
+test connected_bevel_junction::tests::axis_corner_single_and_double_offsets_have_requested_dimensions ... ok
+test connected_bevel_junction::tests::unstable_width_and_rounding_reject_instead_of_publishing_bad_corners ... ok
+test connected_bevel_junction::tests::reflex_face_corner_uses_signed_offsets_and_extrapolation ... ok
+test connected_bevel_junction::tests::winding_reversal_keeps_the_same_inward_offset ... ok
+test connected_bevel_junction::tests::nearly_straight_boundary_corner_rejects_ill_conditioned_join ... ok
+test profile_tools::motion_tests::exact_interval_audit_handles_near_parallel_and_small_coefficients ... ok
+test boolean::rounding_tests::rounding_quotient_removes_only_a_collapsed_edge_subdivision ... ok
+test boolean::rounding_tests::reconstruction_keeps_protected_collinear_attribute_endpoints ... ok
+test boolean::rounding_tests::reconstruction_preserves_authored_boundaries_and_uv_discontinuities ... ok
+test boolean::rounding_tests::rounding_quotient_rejects_nonlocal_collisions_and_shell_collapse ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/angled_modeling.rs (target/release/deps/angled_modeling-a364ae95be5c1264)
+
+running 9 tests
+test fillet_protected_edges_and_mixed_face_frames_reject_without_changes ... ok
+test plane_cut_open_tangent_empty_and_invalid_contracts ... ok
+test concave_operands_support_all_modes_and_shell_orientation ... ok
+test intersecting_concave_operands_obey_independent_volume_identities ... ok
+test arbitrary_plane_bisects_with_independent_volume_and_hole_caps ... ok
+test oblique_counterbores_and_bosses_use_the_outward_face_frame ... ok
+test partial_fillets_single_turn_chain_and_cycle_remain_closed ... ok
+test oblique_nondyadic_frame_regression ... ok
+test face_local_features_follow_an_oblique_face_and_reject_bad_frames ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.77s
+
+     Running tests/append_profile.rs (target/release/deps/append_profile-27ba973f2aa99017)
+
+running 2 tests
+test append_collision_and_invalid_profile_reject_without_mutating_source ... ok
+test append_preserves_attributed_existing_component_and_exposes_only_new_faces ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/articulated.rs (target/release/deps/articulated-f1bb97dd32c3a48f)
+
+running 4 tests
+test pivot_chain_slider_and_collider_follow_pose ... ok
+test clip_sampling_and_invalid_rigs_are_atomic ... ok
+test glb_preserves_hierarchy_hinge_pivot_and_animation_channels ... ok
+test step_clips_roundtrip_and_rotated_bind_frames ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/assembly.rs (target/release/deps/assembly-12b13fd925e8c74b)
+
+running 3 tests
+test rotated_socket_snap_matches_world_frames_without_double_pivot ... ok
+test arbitrary_output_rejects_empty_parts_and_overflowing_world_sockets ... ok
+test local_pivot_snap_and_validation ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/assembly_export.rs (target/release/deps/assembly_export-a85e3408aff57ab2)
+
+running 2 tests
+test multiple_parts_remap_all_binary_and_texture_indices ... ok
+test reusable_meshes_named_nodes_and_socket_frames ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/attribute_transfer.rs (target/release/deps/attribute_transfer-d465cd503ceef8fe)
+
+running 5 tests
+test extrusion_duplicates_boundary_corners_without_merging_charts ... ok
+test boolean_rejects_nonconstant_surviving_source_chart_and_invalid_operand_channels ... ok
+test bevel_rejects_ambiguous_charts_atomically_and_accepts_shared_constant ... ok
+test subdivision_interpolates_each_chart_independently ... ok
+test boolean_transfers_both_origins_and_rejects_nonconstant_without_mutation ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/attributed_delete.rs (target/release/deps/attributed_delete-315a1a0d2de184a0)
+
+running 1 test
+test delete_faces_removes_only_deleted_corner_attributes_and_rejects_missing_ids ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/bevel.rs (target/release/deps/bevel-d5569806964c9e74)
+
+running 9 tests
+test orthogonal_bevel_rejects_sheared_endpoint_neighborhood ... ok
+test isolated_short_edge_keeps_original_width_contract ... ok
+test simultaneous_bottom_ring_preserves_face_materials_uvs_and_unaffected_edge_metadata ... ok
+test bevel_network_rejects_disconnected_duplicate_protected_and_oversized_requests ... ok
+test bevel_rejects_unsupported_width_protected_and_high_valence_endpoints_atomically ... ok
+test attribute_operations_are_strict_and_preserve_geometry_and_identity ... ok
+test simultaneous_two_and_three_edge_corners_share_miters_and_corner_patches ... ok
+test complete_box_edge_network_has_eight_explicit_corner_patches ... ok
+test enclosure_cavity_then_real_outer_edge_bevel_has_expected_volume ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/bevel_profile.rs (target/release/deps/bevel_profile-13422432a76bccdb)
+
+running 4 tests
+test rejects_unsupported_joins_tapers_protected_edges_and_parameter_ranges ... ok
+test shading_and_material_policies_are_preserved_without_invented_creases ... ok
+test old_connected_bevel_keeps_its_existing_scope ... ok
+test arbitrary_dihedral_circular_profile_has_independent_polygonal_cut_volume ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+
+     Running tests/boolean.rs (target/release/deps/boolean-bbf9dc5e1e0cd34f)
+
+running 5 tests
+test isolated_points_reject_and_operand_has_upfront_budget ... ok
+test boolean_tangent_edges_open_and_inward_inputs_reject ... ok
+test oblique_convex_clipping_preserves_volume_identities_and_edge_attributes ... ok
+test convex_nonbox_clipping_has_independent_prism_volume ... ok
+test exact_boolean_crossing_coplanar_identical_disjoint_and_cavity ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+
+     Running tests/collision.rs (target/release/deps/collision-d33f97955c93ffff)
+
+running 6 tests
+test malformed_frames_dimensions_and_degenerate_hulls_reject ... ok
+test hull_is_true_tetrahedron_and_handles_coplanar_interior_points ... ok
+test hull_audits_extremes_duplicates_and_interior_points ... ok
+test deserialized_outputs_must_remain_closed_convex_solids ... ok
+test compound_preserves_doorway_and_named_ray_hits ... ok
+test curved_proxies_and_rotated_frame_have_valid_closed_meshes ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+     Running tests/composable.rs (target/release/deps/composable-773f7720a82a0ca7)
+
+running 4 tests
+test boolean_operand_meshes_roundtrip_inside_tagged_operations ... ok
+test operand_roles_and_intersection_edges_have_explicit_origins ... ok
+test inward_and_incorrectly_nested_sources_reject_and_legacy_stays_convex_only ... ok
+test concave_and_nested_cavity_sources_compose_with_independent_volumes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+
+     Running tests/concave_offsets.rs (target/release/deps/concave_offsets-1cf51a1bb16d01bc)
+
+running 5 tests
+test concave_miters_have_exact_dimensions_in_both_directions ... ok
+test disconnected_lobes_and_bounded_domain_reject ... ok
+test rejects_topology_events_and_unsupported_input_without_mutation ... ok
+test concave_hole_and_two_distinct_named_holes_succeed ... ok
+test hole_offsets_expand_material_and_preserve_face_identity_and_attributes ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/connected_bevel.rs (target/release/deps/connected_bevel-957c179c9d2d1e48)
+
+running 5 tests
+test invalid_width_precision_and_protected_neighborhoods_reject_without_mutation ... ok
+test source_seam_does_not_spread_to_a_near_collinear_disconnected_component ... ok
+test reentrant_fill_reaching_a_remote_component_rejects_exactly ... ok
+test explicit_junction_panels_and_open_ends ... ok
+test u_outline_mixed_sign_three_way_and_open_chain ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+     Running tests/connected_bevel_junctions.rs (target/release/deps/connected_bevel_junctions-5d90a306be51b6cc)
+
+running 6 tests
+test shortened_source_seam_has_an_explicit_descendant ... ok
+test incompatible_channels_and_out_of_range_signed_color_extrapolation_reject_atomically ... ok
+test isolated_concave_edge_has_exact_fill_volume_and_clean_partial_terminations ... ok
+test varying_retained_channels_and_remote_policies_survive_mixed_junctions ... ok
+test mixed_convex_concave_two_and_three_way_chains_have_exact_slice_integral_volumes ... ok
+test convex_single_two_and_three_way_junctions_keep_analytic_chamfer_volume ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/constructors.rs (target/release/deps/constructors-abb791cbfd77262a)
+
+running 2 tests
+test constructor_invalid_parameters_reject_without_touching_source ... ok
+test sampled_constructors_match_independent_faceted_volume_and_genus ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/curve_repeat.rs (target/release/deps/curve_repeat-5506b2e2d936f141)
+
+running 6 tests
+test transported_tangent_and_twist_map_source_axes ... ok
+test count_uses_sampled_arclength_and_copies_attributes ... ok
+test spacing_margins_anchor_and_retained_source ... ok
+test invalid_paths_counts_frames_contacts_are_atomic ... ok
+test sampled_curved_armor_border_places_fasteners_on_samples ... ok
+test unrelated_component_stays_identical_and_partial_selection_rejects ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/curved_deform.rs (target/release/deps/curved_deform-f4738103df0d193e)
+
+running 4 tests
+test lattice_bounds_fold_and_boundary_contracts_are_atomic ... ok
+test lattice_identity_affine_and_nonaffine_preserve_ids_and_charts ... ok
+test conform_nearest_and_directional_use_oriented_offset_and_preserve_attributes ... ok
+test conform_misses_collapses_and_touching_components_reject_atomically ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/curved_uv.rs (target/release/deps/curved_uv-faeab3c73fbba22d)
+
+running 8 tests
+test diagnostics_never_publish_nonfinite_stretch_for_finite_extreme_inputs ... ok
+test overlap_clipping_excludes_aabb_only_contacts_and_reports_degenerate_uvs ... ok
+test diagnostics_find_real_triangle_overlap_and_density_changes ... ok
+test public_partial_unwrap_marks_new_uv_discontinuities ... ok
+test warped_quads_and_other_attributes_survive_disk_unwrap ... ok
+test no_seam_closed_holed_and_excessive_charts_reject_atomically ... ok
+test nonplanar_cylinder_and_cable_flatten_as_one_continuous_chart ... ok
+test solve_budget_and_duplicate_selection_fail_without_mutation ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.21s
+
+     Running tests/edited_opening_rim.rs (target/release/deps/edited_opening_rim-62252b1020a5ef88)
+
+running 4 tests
+test legacy_shaped_far_mouth_accepts_a_new_asymmetric_chamfer ... ok
+test protected_consumed_cuts_partial_channels_and_precision_reject_atomically ... ok
+test crossing_bands_then_finishing_opposite_mouth_preserves_far_faces_and_attributes ... ok
+test rotated_bands_finish_and_skewed_or_incomplete_bores_reject ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+
+     Running tests/finishing_attributes.rs (target/release/deps/finishing_attributes-51a7676c25b95728)
+
+running 2 tests
+test generated_policy_rejects_partial_side_channels_atomically_and_legacy_stays_opt_in ... ok
+test generated_charts_preserve_varying_parent_charts_and_sample_one_explicit_color_ancestor ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/fitted_panel.rs (target/release/deps/fitted_panel-576ed2825961f36c)
+
+running 5 tests
+test distant_noncollapsing_f32_panel_rejects_inaccurate_clearance_and_thickness ... ok
+test concave_fold_and_oppositely_wound_source_reject ... ok
+test positive_nonintersecting_sidewall_gap_below_required_separation_rejects ... ok
+test planar_separation_bounds_and_explicit_policies ... ok
+test curved_fit_preserves_varying_corner_channels_and_builds_closed_rims ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+
+     Running tests/game_assets.rs (target/release/deps/game_assets-89e62217a04eff8f)
+
+running 12 tests
+test atomic_stitch_accepts_coincident_boundaries_without_attribute_loss ... ok
+test invalid_inputs_reject_without_mutating_source ... ok
+test mirror_and_weld_join_only_boundaries ... ok
+test packing_preserves_continuous_island_and_untouched_geometry ... ok
+test deformations_use_falloff_and_preserve_open_boundaries ... ok
+test fills_open_box_and_bridges_unequal_loops ... ok
+test thickness_closes_grid_and_ring_with_roles ... ok
+test cylinders_projection_and_solidify_metadata_are_explicit ... ok
+test uv_attributes_pack_trim_export_and_reject_loss ... ok
+test constructors_are_manifold_and_deterministic ... ok
+test simplification_and_colliders_are_measurable ... ok
+test lod_preserves_secondary_uvs_colors_and_pins_seams ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.37s
+
+     Running tests/game_curves_quad.rs (target/release/deps/game_curves_quad-ad7ce298872cce53)
+
+running 3 tests
+test segmented_quad_bridge ... ok
+test grid_fill_and_bounded_queries ... ok
+test nonplanar_variable_cable_preserves_channels ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/local_bevel.rs (target/release/deps/local_bevel-4f7695e92a291682)
+
+running 5 tests
+test invalid_or_unsupported_bevel_rejects_without_source_mutation ... ok
+test untouched_face_surface_definition_is_retained ... ok
+test face_attributes_materials_provenance_and_disjoint_component_stay_explicit ... ok
+test arbitrary_valence_convex_pyramid_and_single_edge ... ok
+test skew_chain_and_three_way_spatial_miters ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/loft.rs (target/release/deps/loft-8af67267dc567b98)
+
+running 5 tests
+test malformed_correspondence_frames_and_fold_contacts_reject ... ok
+test seam_offsets_are_explicit_and_all_uv_discontinuities_are_marked ... ok
+test append_preserves_source_and_rejects_contact_or_far_offset_distortion ... ok
+test three_section_bent_smaller_rotated_hollow_outlet_has_valid_folded_quads ... ok
+test straight_tapered_and_reversed_hollow_lofts_have_analytic_volume ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/mechanical_modeling.rs (target/release/deps/mechanical_modeling-0c8c07e45939474f)
+
+running 7 tests
+test feature_and_fillet_rejections_do_not_modify_source ... ok
+test region_rejects_disconnected_material_uv_and_protected_boundaries ... ok
+test inset_region_cap_can_extrude_inward_without_changing_rim ... ok
+test split_face_region_merges_internal_partition_and_rejects_unsafe_offsets ... ok
+test holed_and_concave_regions_inset_and_raise_with_independent_volumes ... ok
+test connected_round_fillets_share_spherical_junctions_and_converge ... ok
+test counterbores_countersinks_and_hollow_bosses_match_faceted_volumes ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.18s
+
+     Running tests/model.rs (target/release/deps/model-fced0324e3515ce6)
+
+running 13 tests
+test edge_flip_rejects_exterior_diagonal_in_concave_patch ... ok
+test collapsing_unprotected_edge_cannot_destroy_adjacent_protected_edge ... ok
+test face_split_retires_parent_and_records_two_fresh_descendants ... ok
+test conservative_collapse_rejects_surviving_triangle_inversion ... ok
+test serialized_operation_and_plan_reject_unknown_fields ... ok
+test split_flip_delete_transform_and_collapse_are_checked ... ok
+test translated_concave_faces_and_oversized_inset_remain_checked ... ok
+test unsupported_and_bad_attributes_never_repair_silently ... ok
+test logical_normal_query_is_deterministic_and_rejects_bad_parameters ... ok
+test bridge_equal_boundary_loops_and_connected_region_extrusion ... ok
+test forged_plans_never_fall_back_to_template_geometry ... ok
+test primitives_and_concave_polygon_triangulate_deterministically ... ok
+test complete_box_extrude_inset_loop_and_atomic_rejection ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/modeling_primitives.rs (target/release/deps/modeling_primitives-4f77228250890336)
+
+running 10 tests
+test tiny_nonzero_bend_retains_large_radius_displacement ... ok
+test numerical_ranges_and_unsafe_deformations_reject_without_geometry_repair ... ok
+test closed_square_sweep_shares_seam_and_has_analytic_volume ... ok
+test profile_offsets_and_hollow_extrusion_preserve_exact_rectangular_dimensions ... ok
+test chamfer_network_handles_oblique_connected_corners ... ok
+test partial_oblique_chamfers_preserve_metadata_and_reject_protected_edges ... ok
+test closed_sweep_reversed_profile_preserves_surface_and_holed_sections_remain_closed ... ok
+test closed_nonplanar_sweep_corrects_holonomy_and_rejects_fractional_turn ... ok
+test deformations_keep_ids_uvs_and_match_independent_targets ... ok
+test rounded_slot_and_regular_profiles_have_independent_bounds_and_areas ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/multi_sweep.rs (target/release/deps/multi_sweep-b0904d24f9fc2a9d)
+
+running 11 tests
+test coincident_path_endpoints_reject_even_for_disjoint_offset_sections ... ok
+test represented_selfintersection_and_sampled_reversal_rejected ... ok
+test invalid_join_profile_scales_and_sampling_are_rejected ... ok
+test controls_are_cubic_scales_and_radian_twist_not_endpoint_only ... ok
+test holes_reject_outside_intersections_and_budget_without_mutation ... ok
+test flat_rectangle_and_open_sweep_have_expected_boundaries ... ok
+test two_bores_have_exact_straight_annular_volume_and_cap_area ... ok
+test legacy_serialized_sweep_has_identical_mesh_when_holes_omitted ... ok
+test connected_nonplanar_concave_variable_section_and_twist ... ok
+test hollow_bent_variable_scale_twist_is_closed_and_has_named_walls ... ok
+test operation_appends_without_losing_source_attributes_and_is_atomic ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/obj.rs (target/release/deps/obj-24e8fec3c4252687)
+
+running 11 tests
+test malformed_unsafe_and_unsupported_inputs_are_rejected ... ok
+test exported_numeric_material_names_preserve_ids ... ok
+test nonmanifold_geometry_and_repeated_polygons_are_not_repaired ... ok
+test authored_normals_and_metadata_are_explicitly_diagnosed ... ok
+test explicit_weld_never_removes_unsafe_faces_or_repairs_nonmanifold_edges ... ok
+test intersecting_surfaces_report_source_line_and_persistent_face ... ok
+test explicit_scale_triangulation_and_rounding_policy ... ok
+test polygon_negative_indices_seams_materials_and_allocator ... ok
+test explicit_exact_weld_preserves_uv_seams_materials_and_reserves_merged_ids ... ok
+test triangulation_expansion_is_rejected_before_constructing_derived_faces ... ok
+test metadata_warning_record_and_material_budgets_are_explicit ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/opening_rim.rs (target/release/deps/opening_rim-763a989a4bd1c2c3)
+
+running 7 tests
+test unresolved_tiny_width_far_origin_and_degenerate_axes_reject_atomically ... ok
+test unsupported_or_overlapping_edits_are_atomic ... ok
+test retained_varying_charts_and_generated_explicit_charts ... ok
+test legacy_rotated_rectangle_keeps_its_original_bitwise_frame_and_construction ... ok
+test either_mouth_is_supported_and_nonrectangular_or_protected_neighborhoods_reject ... ok
+test rigid_orientation_and_translation_preserve_the_complete_geometry ... ok
+test complete_rims_are_closed_mitered_and_remove_the_predicted_volume ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/panel_seat.rs (target/release/deps/panel_seat-524b7ccef62cdce1)
+
+running 4 tests
+test invalid_fit_offsets_precision_and_other_components_are_atomic ... ok
+test tiny_residual_support_and_recess_reject_but_exact_flush_is_supported ... ok
+test unrelated_component_attributes_and_ids_survive ... ok
+test concave_seat_has_actual_recess_support_matching_cover_and_closed_parts ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/prismatic_bevel.rs (target/release/deps/prismatic_bevel-50787fcb47ab32d9)
+
+running 4 tests
+test overlapping_or_protected_or_junction_edits_reject_atomically ... ok
+test generated_charts_finish_four_reentrant_bore_edges_after_varying_attribute_authoring ... ok
+test several_bore_corners_preserve_remote_faces_policies_and_attribute_stencils ... ok
+test concave_bore_and_convex_outer_corner_have_correct_radius_and_signed_volume ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+
+     Running tests/prismatic_fillet.rs (target/release/deps/prismatic_fillet-de11911e62ce9401)
+
+running 3 tests
+test invalid_selections_widths_and_angles_are_atomic ... ok
+test fillet_selection_order_does_not_change_result_or_roles ... ok
+test adjacent_nonorthogonal_profile_corners_get_multiple_circular_fillets ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+
+     Running tests/profile_review.rs (target/release/deps/profile_review-2e1d07295e4a7059)
+
+running 3 tests
+test adversarial_profile_boundaries_reject_touch_cross_nest_and_degeneracy ... ok
+test malformed_hole_metadata_is_rejected_without_panics ... ok
+test multiple_holes_have_exact_area_and_no_triangles_cover_voids ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/profiles.rs (target/release/deps/profiles-48a77190fd9d5930)
+
+running 3 tests
+test concave_outer_and_reversed_input_loops_are_normalized ... ok
+test touching_crossing_outside_nested_duplicate_names_and_bad_offsets_reject ... ok
+test mounting_plate_four_holes_preserves_named_boundaries_and_exact_topology ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+     Running tests/quad_edit.rs (target/release/deps/quad_edit-1a1aad201cb9e4b0)
+
+running 8 tests
+test invalid_factors_ambiguity_and_protected_dissolve_never_repair ... ok
+test dissolve_retires_both_parents_preserves_boundary_and_rejects_attribute_loss ... ok
+test curved_reprofile_cut_preserves_actual_edge_stencils_and_measures_surface_change ... ok
+test curved_slide_retains_attributes_and_rejects_inverted_neighbors_atomically ... ok
+test cut_strip_interpolates_geometry_uvs_material_and_split_edge_protection ... ok
+test slide_explicit_rails_moves_cut_loop_and_preserves_topology_and_attributes ... ok
+test loop_and_ring_queries_stop_at_boundary_and_select_different_quad_directions ... ok
+test cut_is_orientation_independent_and_closed_box_strip_is_watertight ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/quad_review.rs (target/release/deps/quad_review-064cfc00035372df)
+
+running 2 tests
+test explicit_quad_diagonal_survives_affine_transform_and_changes_the_surface_when_switched ... ok
+test narrow_bevel_at_large_world_offset_must_not_silently_change_requested_width ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/quad_shading.rs (target/release/deps/quad_shading-b6deaf0619e86343)
+
+running 3 tests
+test nonplanar_quad_requires_declaration_and_preserves_selected_diagonal ... ok
+test smooth_normals_split_on_flat_faces_and_creased_edges ... ok
+test declared_quad_rejects_fold_degeneracy_and_nonquad_metadata ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/queries.rs (target/release/deps/queries-fc2ebccd6c5cf9a8)
+
+running 3 tests
+test connected_material_barrier_and_boundary_order ... ok
+test invalid_queries_and_unknown_protocol_fields_fail ... ok
+test box_queries_are_typed_stable_and_geometric ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/region_modeling.rs (target/release/deps/region_modeling-8e355afd1792aaba)
+
+running 4 tests
+test plane_cut_conforms_neighbors_and_interpolates_each_chart ... ok
+test corner_connection_and_atomic_invalid_cuts ... ok
+test regional_cut_tolerance_uses_selection_and_rejects_near_plane_features ... ok
+test extraction_duplicate_and_separate_preserve_all_channels_and_provenance ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/repetition_subdivision.rs (target/release/deps/repetition_subdivision-351849a2c241e968)
+
+running 5 tests
+test mirror_reverses_winding_preserves_metadata_and_never_welds ... ok
+test binary_crease_boundary_and_uv_masks_are_explicit ... ok
+test arrays_have_explicit_counts_and_reject_contacts_and_partial_components ... ok
+test support_loop_controls_subdivision_band_and_large_offset_rounding_is_rejected ... ok
+test catmull_clark_cube_independent_masks_and_complete_quad_topology ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/revolve.rs (target/release/deps/revolve-3361ccae1f764bf7)
+
+running 5 tests
+test invalid_numeric_axis_and_crossing_contracts_are_explicit_errors ... ok
+test poles_are_shared_and_axis_edges_do_not_generate_degenerate_faces ... ok
+test every_generated_uv_discontinuity_has_an_explicit_seam ... ok
+test stepped_bushing_preserves_material_uv_seam_and_edge_flags ... ok
+test annulus_full_and_partial_have_sampled_volume_and_semantic_roles ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/revolve_review.rs (target/release/deps/revolve_review-1d7c819df6eb9a60)
+
+running 5 tests
+test translated_oblique_axis_matches_independent_radial_volume ... ok
+test a_small_positive_bore_is_not_welded_to_the_axis ... ok
+test unrelated_component_and_source_remain_unchanged ... ok
+test equivalent_distant_axis_origin_cannot_silently_distort_the_solid ... ok
+test winding_axis_sign_and_radial_side_all_produce_outward_solids ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/semi_sharp.rs (target/release/deps/semi_sharp-54f6a9805679f762)
+
+running 4 tests
+test unequal_sharpness_blends_two_strongest_crease_mask_and_boundary_stays_hard ... ok
+test valid_large_constant_uvs_do_not_overflow_or_drift ... ok
+test zero_and_permanent_binary_masks_match_legacy_exactly ... ok
+test fractional_corner_masks_decay_without_changing_legacy_contract ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/shaped_opening_rim.rs (target/release/deps/shaped_opening_rim-c346f6e3f477f756)
+
+running 9 tests
+test enormous_outer_cap_cannot_hide_a_skewed_small_bore ... ok
+test concave_offset_edge_collapse_and_outer_boundary_collision_reject ... ok
+test rotated_caps_work_and_unresolved_far_origin_widths_reject ... ok
+test concave_outer_caps_and_either_prismatic_mouth_are_supported ... ok
+test attributes_interpolate_each_source_chart_and_second_hole_colors_use_its_own_corners ... ok
+test named_neighbor_ports_are_preserved_and_sequential_rims_reject_collisions ... ok
+test independent_polygon_offset_area_integral_matches_removed_volume ... ok
+test varying_color_charts_preserve_opaque_alpha_through_sequential_rotated_rims ... ok
+test sampled_circles_slots_and_concave_polygons_have_shared_closed_miters ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
+
+     Running tests/shell_finish.rs (target/release/deps/shell_finish-5247fadb958379bc)
+
+running 4 tests
+test attributed_shell_reverses_back_and_authors_nondegenerate_rims ... ok
+test legacy_solidify_preserves_attributed_charts_and_rim_ancestry ... ok
+test bounded_profiles_are_closed_and_atomic ... ok
+test curved_vented_shoulder_fixture ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.47s
+
+     Running tests/spatial.rs (target/release/deps/spatial-6233303d5c5397de)
+
+running 6 tests
+test ray_and_nearest_report_persistent_faces_and_validate_inputs ... ok
+test exact_contacts_survive_translation_and_extreme_dyadic_scales ... ok
+test exact_crossings_coplanar_contacts_and_legal_shared_simplices ... ok
+test deterministic_bvh_candidates_match_brute_force_boxes ... ok
+test diagnostic_and_capacity_limits_are_explicit ... ok
+test broadphase_pair_budget_rejects_explicitly_instead_of_unbounded_enumeration ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/surface_attach.rs (target/release/deps/surface_attach-99cd19907e520def)
+
+running 3 tests
+test rejects_partial_source_and_parallel_frames ... ok
+test multiple_samples_follow_opposite_oriented_triangle_normals ... ok
+test seated_contacts_preserve_attrs_and_atomic_misses ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/surface_detail.rs (target/release/deps/surface_detail-3c495e2f834ad3f4)
+
+running 9 tests
+test shared_edge_trace_fix_does_not_accept_folded_layers ... ok
+test projection_normals_respect_shading_creases_and_explicit_ambiguity ... ok
+test explicit_conform_rejects_feature_atomically_and_legacy_remains_available ... ok
+test surface_paths_reject_nonconvex_outside_grazing_and_short_rays_atomically ... ok
+test rotated_direction_trace_after_cut_remains_fully_covered ... ok
+test diagonal_trace_after_cut_uses_canonical_shared_edge_intervals ... ok
+test convex_contour_segment_touching_concave_patch_boundary_rejects ... ok
+test projected_curve_traces_all_triangle_crossings_and_real_cut_transfers_charts ... ok
+test cutting_partial_patch_conforms_unselected_neighbors_and_panel_can_use_inside ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/surface_finishing.rs (target/release/deps/surface_finishing-2a7c1ec63ab10ecd)
+
+running 5 tests
+test material_texture_requirements_apply_only_to_faces_using_that_material ... ok
+test explicit_opaque_overrides_auto_alpha_and_uv1_normal_map_rejects ... ok
+test connected_charts_share_uvs_and_density_has_physical_units ... ok
+test texture_uris_explicit_alpha_and_mikk_frames_export ... ok
+test bends_split_charts_and_mirrored_uvs_flip_handedness ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/surface_region.rs (target/release/deps/surface_region-2f8f967cae7404be)
+
+running 6 tests
+test invalid_bounds_closed_disconnected_and_holed_selections_are_atomic ... ok
+test ordinary_quad_caps_keep_the_source_derived_one_three_surface ... ok
+test curved_shared_patch_retains_caps_charts_protected_edges_and_border_ancestry ... ok
+test thin_patch_fold_and_unrelated_component_contact_are_rejected ... ok
+test public_operation_materializes_the_complete_attributed_result_and_roles ... ok
+test inset_and_signed_extrusion_keep_one_connected_boundary_and_optional_presence ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/sweep.rs (target/release/deps/sweep-e5a068a6494ac031)
+
+running 6 tests
+test sparse_twist_aliasing_and_long_path_coordinate_distortion_reject ... ok
+test unsupported_profile_plane_and_self_contact_fail_atomically ... ok
+test oblique_frames_twist_and_uv_seams_are_explicit ... ok
+test invalid_paths_up_and_unrepresentable_positions_reject_without_mutation ... ok
+test straight_hollow_sweep_has_analytic_volume_and_named_boundaries ... ok
+test bent_hollow_path_remains_closed_and_keeps_void ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/sweep_review.rs (target/release/deps/sweep_review-83eb902f8b4bc259)
+
+running 3 tests
+test inserting_a_collinear_path_sample_preserves_untwisted_geometry_volume ... ok
+test reversing_profile_winding_preserves_the_triangulated_side_surface ... ok
+test rigidly_moving_path_and_up_rigidly_moves_every_output_vertex ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/tangent_export.rs (target/release/deps/tangent_export-0fba17ed7821b263)
+
+running 2 tests
+test finite_zero_mikk_corner_gets_explicit_valid_fallback_without_normal_map ... ok
+test ordinary_mikk_frames_keep_compatibility_marker ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/uv_authoring.rs (target/release/deps/uv_authoring-7795de7f5c62a900)
+
+running 9 tests
+test tiny_chart_density_quantization_rejects_without_mutation ... ok
+test tiny_world_perturbation_does_not_reorder_equal_height_chart_placements ... ok
+test packing_matches_density_in_rectangular_texture_without_rescaling_no_fit ... ok
+test moved_pin_report_separates_original_and_constrained_energy ... ok
+test stitching_aligns_shared_edge_and_clears_only_compatible_seam ... ok
+test warped_chart_and_explicit_pins_have_lower_energy_and_exact_targets ... ok
+test conformal_solve_reduces_measured_distortion_and_preserves_attributes ... ok
+test malformed_pins_and_overlapping_inputs_reject_atomically ... ok
+test automatic_boundary_anchors_stay_stable_under_one_ulp_geometry_change ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running unittests src/lib.rs (target/release/deps/mesh_prototype-bda40c20af6abd16)
+
+running 3 tests
+test tests::parsing ... ok
+test tests::percentiles ... ok
+test tests::deterministic_disjoint ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/release/deps/mesh_prototype-7474414b2dbf226f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/mesh-scaling.rs (target/release/deps/mesh_scaling-0f2fd9c0e9ee3019)
+
+running 4 tests
+test tests::deterministic_order ... ok
+test tests::bounded_parser ... ok
+test tests::manifest_and_phases ... ok
+test tests::maximum_seed_has_bounded_query_indices ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/mesh-surface.rs (target/release/deps/mesh_surface-7cc0d47535ee467c)
+
+running 3 tests
+test tests::bounded_options ... ok
+test tests::materialized_oracle_proves_spread_and_unique_target ... ok
+test tests::offset_objective_is_nonzero ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/bin/mesh-winner.rs (target/release/deps/mesh_winner-18d86e00001e02ba)
+
+running 2 tests
+test tests::bounded ... ok
+test tests::distinct_and_interior ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/incidence_review.rs (target/release/deps/incidence_review-61751e4915df15a4)
+
+running 3 tests
+test indexed_lookup_matches_scan_for_selection_failures_and_ties ... ok
+test indexed_source_table_extremes_and_full_overlay ... ok
+test indexed_overlay_handles_replaced_and_appended_neighbors ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/review_regressions.rs (target/release/deps/review_regressions-fb33808c59575983)
+
+running 2 tests
+test rejected_conflict_does_not_modify_existing_branch ... ok
+test closed_surface_all_edge_orientations_and_seams ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/storage_review.rs (target/release/deps/storage_review-ed6e1b5819465536)
+
+running 1 test
+test four_disjoint_interior_splits_fill_eight_private_patches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/surface_review.rs (target/release/deps/surface_review-6ddd1be34643f068)
+
+running 1 test
+test nonzero_whole_surface_objective_matches_independent_analytic_audit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/winner_review.rs (target/release/deps/winner_review-415712d752507697)
+
+running 1 test
+test cpu_gpu_share_selection_and_publication_policy ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running unittests src/lib.rs (target/release/deps/mesh_reference-0ddfa2acf289be13)
+
+running 16 tests
+test tests::conversion_policy ... ok
+test prepared::tests::rejected_selected_winner_has_no_fallback ... ok
+test tests::bad_topology_rejected ... ok
+test tests::exact_adversaries ... ok
+test prepared::tests::selection_and_counters ... ok
+test tests::interior_split_preserves_seam_and_order ... ok
+test tests::rounded_child_and_grid_limits ... ok
+test tests::reversed_request_is_equivalent ... ok
+test tests::disjoint_batch_preserves_untouched_faces ... ok
+test tests::conflicts_and_invalid_requests_reject_atomically ... ok
+test prepared::tests::surface_numeric_domain_and_nonfinite_centroid_are_explicit ... ok
+test prepared::tests::both_full_validators_publish_the_same_winner ... ok
+test prepared::tests::changed_region_winner_has_truthful_validation_counters ... ok
+test prepared::tests::parallel_selection_matches_serial_for_ties_and_none ... ok
+test prepared::tests::intermediate_overlay_matches_reference ... ok
+test prepared::tests::surface_scores_match_independent_materialized_oracle_and_ties ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests mesh_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mesh_document
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mesh_gpu
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mesh_model
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mesh_prototype
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests mesh_reference
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

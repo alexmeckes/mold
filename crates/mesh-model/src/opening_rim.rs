@@ -72,7 +72,15 @@ pub(crate) fn build(
     segments: u32,
     profile: Profile,
 ) -> Result<OperationPlan, ModelError> {
-    build_impl(source, face, hole, width, segments, profile, false, false)
+    build_impl(
+        source,
+        face,
+        hole,
+        width,
+        segments,
+        profile,
+        Mode::Rectangular,
+    )
 }
 pub(crate) fn build_shaped(
     source: &PolyMesh,
@@ -83,7 +91,7 @@ pub(crate) fn build_shaped(
     profile: Profile,
     _corners: Corners,
 ) -> Result<OperationPlan, ModelError> {
-    build_impl(source, face, hole, width, segments, profile, true, false)
+    build_impl(source, face, hole, width, segments, profile, Mode::Shaped)
 }
 pub(crate) fn build_edited(
     source: &PolyMesh,
@@ -94,8 +102,21 @@ pub(crate) fn build_edited(
     profile: Profile,
     _corners: Corners,
 ) -> Result<OperationPlan, ModelError> {
-    build_impl(source, face, hole, width, segments, profile, true, true)
+    build_impl(source, face, hole, width, segments, profile, Mode::Edited)
 }
+
+enum Mode {
+    Rectangular,
+    Shaped,
+    Edited,
+}
+type BandTraversal = (
+    Vec<FaceId>,
+    BTreeMap<VertexId, VertexId>,
+    BTreeMap<VertexId, usize>,
+    BTreeSet<FaceId>,
+    Vec<Vec<FaceId>>,
+);
 
 // Walk matching quad bands, including an untouched finished far mouth. Every
 // layer shares its exact corner IDs; no coordinate weld or chart inference.
@@ -107,16 +128,7 @@ fn edited_bands(
     n: [f64; 3],
     width: f32,
     eps: f64,
-) -> Result<
-    (
-        Vec<FaceId>,
-        BTreeMap<VertexId, VertexId>,
-        BTreeMap<VertexId, usize>,
-        BTreeSet<FaceId>,
-        Vec<Vec<FaceId>>,
-    ),
-    ModelError,
-> {
+) -> Result<BandTraversal, ModelError> {
     let count = ids.len();
     let mut ring = ids.to_vec();
     let mut previous = vec![face; count];
@@ -283,9 +295,10 @@ fn build_impl(
     width: f32,
     segments: u32,
     profile: Profile,
-    shaped: bool,
-    edited: bool,
+    mode: Mode,
 ) -> Result<OperationPlan, ModelError> {
+    let shaped = !matches!(mode, Mode::Rectangular);
+    let edited = matches!(mode, Mode::Edited);
     if !width.is_finite()
         || width <= 0.
         || !(1..=16).contains(&segments)

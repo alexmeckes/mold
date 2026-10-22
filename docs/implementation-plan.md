@@ -1,11 +1,11 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [shaped openings and matching panel seats](shaped-openings-panel-seats.md),
-covering topology-preserving concave/holed profile offsets, polygonal port rims,
-and a shared-outline cover/seat/gasket constructor. Acceptance uses an equipment
-enclosure with a concave access opening and three slot vents. The preceding
-[openings and fitted panels](openings-fitted-panels.md) milestone added rectangular
-rims, fitted curved panels and explicit generated bevel charts.
+Current modeling milestone: [connected edge finishing](connected-edge-finishing.md),
+covering connected convex/reentrant chamfers, explicit two-/three-edge junctions,
+partial-chain terminations, and edited rims on subdivided and double-ended bores.
+Acceptance uses an armored hatch with a concave frame and removable vented cover.
+The preceding [shaped openings and panel seats](shaped-openings-panel-seats.md)
+milestone added topology-preserving offsets and matching cover/seat/gasket parts.
 Optimization remains paused; the historical performance targets below are unchanged.
 
 Status reviewed October 22, 2026. This is a roadmap with partial implementations,
@@ -47,8 +47,8 @@ vertical slices; that does not make their full acceptance gates complete.
 
 [Composable solids](composable-solids.md) now support repeated Booleans on validated
 concave sources with concave or convex named operands. Remaining modeling work includes
-connected nonorthogonal/concave rounded junctions beyond the implemented orthogonal
-networks and endpoint-disjoint prismatic bevels, topology-changing profile offsets,
+circular-profile nonorthogonal/concave junctions beyond the implemented orthogonal
+networks, straight connected chamfers and endpoint-disjoint prismatic bevels, topology-changing profile offsets,
 additional correspondence policies,
 limit-surface subdivision, and stronger assembly/edit composition. These need their
 own contracts and adversarial fixtures. No new optimization work is scheduled here.

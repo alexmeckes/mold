@@ -1,0 +1,402 @@
+[
+  {
+    "request": {
+      "command": "load",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/connected-edge-finishing/verified/attempt03/resized-document.json",
+      "expected_revision": 0
+    },
+    "ok": true,
+    "error": null,
+    "diagnostic": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null,
+    "diagnostic": null
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "continue",
+      "expected_revision": 4,
+      "commands": [
+        {
+          "command": "set_parameters",
+          "values": {
+            "frame_scale": 1,
+            "frame_depth": 0.5,
+            "bevel_width": 0.04,
+            "cover_depth": 0.25,
+            "front_rim": 0.04,
+            "back_rim": 0.025
+          }
+        }
+      ]
+    },
+    "ok": true,
+    "error": null,
+    "diagnostic": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null,
+    "diagnostic": null
+  },
+  {
+    "request": {
+      "command": "intersections"
+    },
+    "ok": true,
+    "error": null,
+    "diagnostic": null
+  },
+  {
+    "request": {
+      "command": "ray_cast",
+      "origin": [
+        4.75,
+        0,
+        2
+      ],
+      "direction": [
+        0,
+        0,
+        -1
+      ]
+    },
+    "ok": true,
+    "error": null,
+    "diagnostic": null
+  },
+  {
+    "request": {
+      "command": "ray_cast",
+      "origin": [
+        6.25,
+        0,
+        2
+      ],
+      "direction": [
+        0,
+        0,
+        -1
+      ]
+    },
+    "ok": true,
+    "error": null,
+    "diagnostic": null
+  },
+  {
+    "request": {
+      "command": "ray_cast",
+      "origin": [
+        0,
+        0,
+        2
+      ],
+      "direction": [
+        0,
+        0,
+        -1
+      ]
+    },
+    "ok": true,
+    "error": null,
+    "diagnostic": null
+  },
+  {
+    "request": {
+      "command": "ray_cast",
+      "origin": [
+        5.5,
+        0,
+        2
+      ],
+      "direction": [
+        0,
+        0,
+        -1
+      ]
+    },
+    "ok": true,
+    "error": null,
+    "diagnostic": null
+  },
+  {
+    "request": {
+      "command": "assemble",
+      "assembly": {
+        "parts": [
+          {
+            "name": "frame_mesh",
+            "selection": "frame_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "crossbar_mesh",
+            "selection": "crossbar_color.faces",
+            "pivot": [
+              0,
+              5,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "cover_mesh",
+            "selection": "cover_part.faces",
+            "pivot": [
+              5.5,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "fastener_mesh",
+            "selection": "fastener_color.faces",
+            "pivot": [
+              0,
+              -5,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "frame",
+            "part": "frame_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "crossbar",
+            "part": "crossbar_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  1.75,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "cover",
+            "part": "cover_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0.25,
+                  0.21
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "fastener_0",
+            "part": "fastener_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -1.6,
+                  -0.6,
+                  0.49
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "fastener_1",
+            "part": "fastener_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -1.6,
+                  1.1,
+                  0.49
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "fastener_2",
+            "part": "fastener_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  1.6,
+                  -0.6,
+                  0.49
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "fastener_3",
+            "part": "fastener_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  1.6,
+                  1.1,
+                  0.49
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "ok": true,
+    "error": null,
+    "diagnostic": null
+  }
+]

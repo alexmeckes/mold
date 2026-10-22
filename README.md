@@ -17,7 +17,7 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | --- | --- | --- |
 | Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; quad grids, segmented boxes, discs/rings, wedges, icospheres, ribbons, cubic variable sweeps, multi-span arbitrary-profile sweeps with named holes | Explicit polygonal sampling and per-constructor budgets |
 | Profiles and surfaces | Rounded/slot/polygon profiles, named holes, offsets, hollow extrusion, revolve, open/closed sweep, loft | Topology-preserving miter offsets; explicit path sampling; matched loft boundaries |
-| Local modeling | Attributed extract/duplicate/separate, conforming regional cuts, corner connects, region inset/extrusion, bridge/split/flip/collapse/delete, chamfers, orthogonal/prismatic fillets, convex local bevel networks, bounded convex/concave prismatic bevels, rectangular and shaped opening rims, matching panel seats/covers/gaskets, fitted curved panels, bend/taper/twist, lattice FFD and vertex conforming with explicit normal policies, curved-region edits and projected surface cuts | Operation-specific topology, field and geometry audits |
+| Local modeling | Attributed extract/duplicate/separate, conforming regional cuts, corner connects, region inset/extrusion, bridge/split/flip/collapse/delete, chamfers, orthogonal/prismatic fillets, convex local bevel networks, bounded convex/concave prismatic bevels, rectangular, shaped and edited opening rims, connected chamfer junctions, matching panel seats/covers/gaskets, fitted curved panels, bend/taper/twist, lattice FFD and vertex conforming with explicit normal policies, curved-region edits and projected surface cuts | Operation-specific topology, field and geometry audits |
 | Quads and shading | Loop/ring queries, planar and explicit curved reprofile cuts/slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
 | Repetition and joining | Mirror, welded mirror, linear/radial arrays, curve-following and surface-attached copies, boundary weld, atomic mesh stitch, unequal-loop bridge, boundary caps, attributed solidify, profiled shell rims | Explicit tolerances and topology contracts; arrays do not weld implicitly |
 | Solid operations | Concave-input CSG, plane cut/cap/bisect, named bodies; axial and face-local screw features | Closed oriented inputs; bounded clipping and f32 conversion |
@@ -27,7 +27,12 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | Documents | Parameters, named outputs, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
 | Inspection | JSONL commands and generated schemas, queries, ray/nearest hits, OBJ import/export, GLB export, complete mesh/shading reads, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
 
-The newest [shaped opening and panel-seat tools](docs/shaped-openings-panel-seats.md)
+The newest [connected edge-finishing tools](docs/connected-edge-finishing.md) add
+connected convex/reentrant chamfers with explicit junctions and terminations, and
+edited opening rims that traverse subdivided walls and finish both bore ends.
+The chamfer and rim bounds remain explicit; optimization is paused.
+
+The [shaped opening and panel-seat tools](docs/shaped-openings-panel-seats.md)
 add concave profile offsets with holes, sampled polygonal aperture rims, and
 matching stepped seats, covers and gaskets from one outline. Explicit profile
 append supports composing several independent profile-derived parts. Their separate
@@ -113,7 +118,16 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
-The current workspace suite passes **544 tests, zero failures and one existing
+The [connected-edge finishing milestone](artifacts/connected-edge-finishing/verification.md)
+passed **574 workspace tests, zero failures and one existing ignored manual
+diagnostic**, plus strict Clippy and formatting. Its armored hatch exercises mixed
+convex/reentrant chamfer junctions and double-ended segmented bore rims across
+four reusable parts and seven instances (614 triangles). Actual GPU/reference
+geometry and UVs match exactly before and after resize; full native continuation,
+independent geometry/export audits, glTF validation and Godot 4.7 import pass.
+The API now exposes 19 schemas, 64 operation contracts and 36 game contracts.
+
+The preceding shaped-opening milestone passed **544 tests, zero failures and one existing
 ignored manual diagnostic**, with strict Clippy and formatting passing.
 
 The [equipment-enclosure workflow](artifacts/shaped-openings-panel-seats/verification.md)

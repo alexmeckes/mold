@@ -48,9 +48,11 @@ Incident creases reject.
 Every selected edge must exceed four widths. Each local corner displacement's
 neighbor coefficients must have magnitude below 0.4. The source budget is 8192
 vertices/faces. Construction uses local f64 offsets and audits f32 literals to
-`width * 1e-5`; unrepresentable widths reject. Collapsed strips, branching
+`width * 1e-5`; unrepresentable widths reject. Collapsed strips, higher-valence
 junctions, invalid attributes and all exact represented-triangle intersections
-reject before publication. Failure preserves revision, allocator and history.
+reject before publication. Failure preserves published content, revision, history
+and request receipts. Pure planning leaves its input unchanged; failed program
+replay may reserve provisional allocator IDs under the existing document contract.
 
 [The runnable JSONL example](examples/connected-bevel.jsonl) extrudes a concave U
 outline and edits a 16-edge network with both convex/reentrant edges and two-/

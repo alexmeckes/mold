@@ -1,0 +1,43 @@
+{
+  "diagnostic": {
+    "candidate_count": 0,
+    "candidates": [],
+    "cause": {
+      "code": "unsupported_operation",
+      "condition": "connected bevel corner width exceeds 0.4 of an adjacent boundary segment",
+      "operation": {
+        "kind": "connected_bevel",
+        "parameters": {
+          "edges": [
+            2488,
+            2489,
+            2490,
+            2491,
+            2492,
+            2512,
+            2513,
+            2514,
+            2515,
+            2516,
+            2517,
+            2521,
+            2522,
+            2523,
+            2524,
+            2525
+          ],
+          "width": 2.0
+        }
+      },
+      "operation_index": 0
+    },
+    "code": "program_failed",
+    "condition": "step_execution_failed",
+    "entity_scope": "unpublished_candidate",
+    "remedy": "revise parameters or the named step; the published document is unchanged",
+    "step": "frame_finish"
+  },
+  "error": "construction program Some(\"frame_finish\"): step_execution_failed",
+  "ok": false,
+  "revision": 2
+}

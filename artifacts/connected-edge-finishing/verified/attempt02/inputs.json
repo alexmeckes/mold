@@ -1,0 +1,8 @@
+{
+  "target/release/mesh-cli": "b02c075379a890b8b7d9156c255f3c7847585c0132c7044d9a8a933eb4c7d518",
+  "artifacts/connected-edge-finishing/hatch-program.json": "c1ea025069e89272ebee650047f62c246f5bd82ad1614223168289b93d1430cd",
+  "artifacts/connected-edge-finishing/assembly.json": "546eb46fbe3a967ea2dd5676877c6117c3725e8e525ee7ae36afa81e3aa96636",
+  "artifacts/connected-edge-finishing/resized-assembly.json": "acd3553c44bc066cde61ecdd6ff1c8a1e0b0d2161998f02c314df6e8522c1043",
+  "artifacts/connected-edge-finishing/export-options.json": "4c15d060158c833b7686569b55becd404ff1fdcc408bd299e0272611f2ff33b0",
+  "artifacts/connected-edge-finishing/verify.py": "a54f3c73f4e2307688cccd753b57a2db0185c49c5aa611fe507d98a160e05fd0"
+}

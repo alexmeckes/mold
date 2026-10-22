@@ -2724,7 +2724,7 @@
   "connected_bevel": {
     "selection": "1..64 unique connected interior edges; closed trivalent selected endpoint neighborhoods",
     "constraints": [
-      "Positive finite uniform tangent-travel width; chamfer only; no segments field or circular/rolling-ball profile",
+      "Positive finite uniform perpendicular setback within each incident face; chamfer only; no segments field or circular/rolling-ball profile",
       "Simple planar touched faces; arbitrary remote nonconvex components; convex and concave dihedrals; no incident creases",
       "Each selected edge longer than four widths; corner affine coefficients abs <0.4; explicit 2-edge miter panels and 3-edge central triangle; degree1 splice into retained cap",
       "Retained UV0/UV1/colors use independent affine source-corner stencils, including signed extrapolation at reflex face corners; invalid channel ranges reject atomically",

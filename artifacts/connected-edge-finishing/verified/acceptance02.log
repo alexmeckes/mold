@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/connected-edge-finishing/verify.py", line 177, in <module>
+    both(lambda client: client.apply('hatch', [dict(command='define_program', program=program)]))
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/connected-edge-finishing/verify.py", line 80, in both
+    future.result()
+  File "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/concurrent/futures/_base.py", line 445, in result
+    return self.__get_result()
+  File "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/concurrent/futures/_base.py", line 390, in __get_result
+    raise self._exception
+  File "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/concurrent/futures/thread.py", line 52, in run
+    result = self.fn(*self.args, **self.kwargs)
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/connected-edge-finishing/verify.py", line 177, in <lambda>
+    both(lambda client: client.apply('hatch', [dict(command='define_program', program=program)]))
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/connected-edge-finishing/verify.py", line 57, in apply
+    return self.call(dict(command='apply', request_id=name, expected_revision=self.rev,
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/connected-edge-finishing/verify.py", line 49, in call
+    raise AssertionError(value)
+AssertionError: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'unsupported_operation', 'condition': 'quad edit affine interpolation exceeds relative edge error bound 2e-6', 'operation': {'kind': 'loop_cut', 'parameters': {'edge': 381, 'factor': 0.15000000596046448}}, 'operation_index': 0}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'vent_1_back_subdivide'}, 'error': 'construction program Some("vent_1_back_subdivide"): step_execution_failed', 'ok': False, 'revision': 0}

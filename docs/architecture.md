@@ -37,6 +37,16 @@ in the polygon path; certified GPU predicates and broad backend portability rema
 See [solid modeling](solid-modeling.md) and [quad modeling](quad-and-hard-surface-modeling.md)
 and [new modeling primitives](modeling-primitives.md) for bounded contracts and verification.
 
+## Connected edge-finishing status
+
+[Connected edge finishing](connected-edge-finishing.md) adds bounded local chamfer
+networks with explicit junction/termination topology and edited bore rims across
+matching quad bands. Source-edge ancestry controls seam descendants; local face
+charts retain their documented affine/interpolated attributes. Generated patches
+have explicit chart policies. Separate capability guards cover native content,
+history and receipts. CPU planning, configured recipe execution and full validation
+remain unchanged; optimization is paused.
+
 ## Shaped openings and panel-seat status
 
 [Shaped opening and panel-seat tools](shaped-openings-panel-seats.md) extend

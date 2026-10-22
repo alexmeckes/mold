@@ -263,8 +263,7 @@ fn reentrant_fill_reaching_a_remote_component_rejects_exactly() {
             width: 0.1,
         },
     )
-    .err()
-    .expect("remote faces must cross the new chamfer");
+    .expect_err("remote faces must cross the new chamfer");
     assert!(matches!(error, ModelError::Intersection { .. }), "{error}");
     assert_eq!(source, before);
 }
