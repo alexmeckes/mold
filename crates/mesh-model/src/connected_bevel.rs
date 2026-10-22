@@ -207,8 +207,9 @@ pub(crate) fn build(
     let mut q = BTreeMap::<(VertexId, FaceId), VertexId>::new();
     let mut precise = BTreeMap::new();
     let mut stencils = BTreeMap::<(FaceId, VertexId), Stencil>::new();
-    // Face offset intersections, with a single shared point on each retained
-    // unselected incident edge. This is local welding of known ancestry only.
+    let mut retained_points = BTreeMap::<[VertexId; 2], BTreeSet<VertexId>>::new();
+    // Face offset intersections share equal points on retained source edges.
+    // Different signed offsets remain distinct and receive a transition patch.
     for (&v, faces) in &stars {
         let mut edge_points = BTreeMap::<[VertexId; 2], (VertexId, [f64; 3])>::new();
         for &fid in faces {
@@ -232,12 +233,11 @@ pub(crate) fn build(
             };
             let id = if let Some(pair) = unselected {
                 if let Some((id, p)) = edge_points.get(&pair) {
-                    if (0..3).any(|k| (p[k] - corner.position[k]).abs() > width * 1e-7) {
-                        return Err(unsupported(
-                            "connected bevel incident face offsets disagree on a retained edge",
-                        ));
+                    if (0..3).all(|k| (p[k] - corner.position[k]).abs() <= width * 1e-7) {
+                        *id
+                    } else {
+                        point(&mut mesh, corner.position, width)?
                     }
-                    *id
                 } else {
                     let id = point(&mut mesh, corner.position, width)?;
                     edge_points.insert(pair, (id, corner.position));
@@ -246,6 +246,9 @@ pub(crate) fn build(
             } else {
                 point(&mut mesh, corner.position, width)?
             };
+            if let Some(pair) = unselected {
+                retained_points.entry(pair).or_default().insert(id);
+            }
             precise.entry(id).or_insert(corner.position);
             q.insert((v, fid), id);
             stencils.insert(
@@ -354,16 +357,61 @@ pub(crate) fn build(
                 points.push(v);
                 stencils.insert((fid, v), BTreeMap::from([(v, 1.)]));
             }
-            for id in points {
-                let s = &stencils[&(fid, id)];
-                vertices.push(id);
-                uv.push(sample(f, &f.corner_uvs, s)?);
-                if let Some(out) = uv1.as_mut() {
-                    out.push(sample(f, &source.game_attributes.uv1[&fid], s)?);
+            vertices.extend(points);
+        }
+        // Opposite-sign miters can end at distinct positions on the same
+        // retained source edge. Split the longer face edge at the other miter
+        // point so the remote tail remains a single conforming shared edge.
+        let mut conforming = Vec::new();
+        for i in 0..vertices.len() {
+            let a = vertices[i];
+            let b = vertices[(i + 1) % vertices.len()];
+            conforming.push(a);
+            let pa = mesh.vertices[&a];
+            let d = sub(mesh.vertices[&b], pa);
+            let l2 = dot(d, d);
+            let mut inserts = Vec::new();
+            for (pair, candidates) in &retained_points {
+                if !f
+                    .boundary_corner_pairs()?
+                    .iter()
+                    .any(|(i, j)| key([f.vertices[*i], f.vertices[*j]]) == *pair)
+                {
+                    continue;
                 }
-                if let Some(out) = colors.as_mut() {
-                    out.push(sample(f, &source.game_attributes.colors[&fid], s)?);
+                for &id in candidates {
+                    if vertices.contains(&id) {
+                        continue;
+                    }
+                    let p = mesh.vertices[&id];
+                    let t = dot(sub(p, pa), d) / l2;
+                    let residual =
+                        delta(p.map(f64::from), add(pa.map(f64::from), d.map(|x| x * t)));
+                    if t > 1e-7 && t < 1. - 1e-7 && dot(residual, residual) <= width * width * 1e-12
+                    {
+                        inserts.push((t, id));
+                        let olda = source.vertices[&pair[0]];
+                        let oldd = sub(source.vertices[&pair[1]], olda);
+                        let oldt = dot(sub(p, olda), oldd) / dot(oldd, oldd);
+                        stencils.insert(
+                            (fid, id),
+                            BTreeMap::from([(pair[0], 1. - oldt), (pair[1], oldt)]),
+                        );
+                    }
                 }
+            }
+            inserts.sort_by(|a, b| a.0.total_cmp(&b.0));
+            conforming.extend(inserts.into_iter().map(|(_, id)| id));
+        }
+        vertices = conforming;
+        for &id in &vertices {
+            let s = &stencils[&(fid, id)];
+            uv.push(sample(f, &f.corner_uvs, s)?);
+            if let Some(out) = uv1.as_mut() {
+                out.push(sample(f, &source.game_attributes.uv1[&fid], s)?);
+            }
+            if let Some(out) = colors.as_mut() {
+                out.push(sample(f, &source.game_attributes.colors[&fid], s)?);
             }
         }
         let mut new = f.clone();
@@ -382,7 +430,6 @@ pub(crate) fn build(
     }
     let mut bevel = vec![];
     let mut junction = vec![];
-    let mut node_edges = BTreeMap::<VertexId, BTreeMap<VertexId, VertexId>>::new();
     for &eid in ids {
         let e = &source.edges[&eid];
         let parents = &incidence[&key(e.vertices)];
@@ -431,21 +478,49 @@ pub(crate) fn build(
                 parents.clone(),
                 &mut provenance,
             )?);
-            if degree[&v] == 3 {
-                let (from, to) = if start { (qb, qa) } else { (qa, qb) };
-                node_edges.entry(v).or_default().insert(from, to);
-            }
         }
     }
-    for (v, mut edges) in node_edges {
-        let start = *edges.keys().next().unwrap();
+    for (&v, &count) in &degree {
+        if count < 2 {
+            continue;
+        }
+        let points = stars[&v]
+            .iter()
+            .map(|fid| q[&(v, *fid)])
+            .collect::<BTreeSet<_>>();
+        if points.len() == 2 {
+            continue;
+        }
+        let mut boundary = BTreeMap::<[VertexId; 2], Vec<(VertexId, VertexId)>>::new();
+        for face in mesh.faces.values() {
+            for (i, j) in face.boundary_corner_pairs()? {
+                let a = face.vertices[i];
+                let b = face.vertices[j];
+                if points.contains(&a) && points.contains(&b) {
+                    boundary.entry(key([a, b])).or_default().push((a, b));
+                }
+            }
+        }
+        let mut edges = BTreeMap::new();
+        for users in boundary.values() {
+            if users.len() == 1 {
+                let (a, b) = users[0];
+                if edges.insert(b, a).is_some() {
+                    return Err(unsupported("connected bevel junction boundary branches"));
+                }
+            }
+        }
+        let start = *edges
+            .keys()
+            .next()
+            .ok_or_else(|| unsupported("connected bevel junction has no exposed boundary"))?;
         let mut ring = vec![start];
         let mut cur = edges.remove(&start).unwrap();
         while cur != start {
             ring.push(cur);
-            cur = edges.remove(&cur).ok_or_else(|| {
-                unsupported("connected bevel three-edge junction boundary branches")
-            })?;
+            cur = edges
+                .remove(&cur)
+                .ok_or_else(|| unsupported("connected bevel junction boundary is open"))?;
             if ring.len() > 3 {
                 return Err(unsupported("connected bevel junction is not triangular"));
             }
