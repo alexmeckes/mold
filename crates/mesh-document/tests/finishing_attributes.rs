@@ -137,3 +137,17 @@ fn generated_charts_replay_selection_parameter_undo_redo_and_native_roundtrip() 
         );
     }
 }
+
+#[test]
+fn documented_json_examples_deserialize_as_direct_selection_and_program_operations() {
+    let examples = include_str!("../../../docs/finishing-attributes.md")
+        .split("```json\n")
+        .skip(1)
+        .map(|s| s.split("```").next().unwrap())
+        .map(|s| serde_json::from_str::<serde_json::Value>(s).unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(examples.len(), 2);
+    serde_json::from_value::<Operation>(examples[0].clone()).unwrap();
+    serde_json::from_value::<SelectionOperation>(examples[1].clone()).unwrap();
+    serde_json::from_value::<mesh_document::program::Edit>(examples[1].clone()).unwrap();
+}

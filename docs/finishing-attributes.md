@@ -6,8 +6,17 @@ selection operations and program edits. Width remains scalar-programmable.
 Omitting the field preserves the legacy contract and serialized representation.
 Existing operations and legacy rejection behavior remain unchanged.
 
+Direct operations include explicit edge IDs under `parameters`:
+
 ```json
-{"kind":"prismatic_bevel","edges":[1],"width":0.1,"segments":4,"attribute_policy":"generated_charts"}
+{"kind":"prismatic_bevel","parameters":{"edges":[1],"width":0.1,"segments":4,"attribute_policy":"generated_charts"}}
+```
+
+Selection operations and program edits obtain edges from their selected target
+and use a flat operation payload:
+
+```json
+{"kind":"prismatic_bevel","width":0.1,"segments":4,"attribute_policy":"generated_charts"}
 ```
 
 The explicit policy allows edits after UV1 and vertex-color authoring:
