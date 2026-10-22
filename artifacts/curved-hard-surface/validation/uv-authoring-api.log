@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `release` profile [optimized] target(s) in 1m 24s
+     Running tests/uv_authoring_api.rs (target/release/deps/uv_authoring_api-510819350aca3b47)
+
+running 1 test
+test scalar_pins_and_chart_stitching_are_gpu_reference_equivalent_and_atomic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+

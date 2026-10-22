@@ -1,0 +1,877 @@
+[
+  {
+    "request": {
+      "command": "load",
+      "expected_revision": 0,
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-hard-surface/verified/helmet/document.json"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "shading_frames"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "export_articulated_glb",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-hard-surface/verified/helmet/helmet.glb",
+      "assembly": {
+        "parts": [
+          {
+            "name": "shell_mesh",
+            "selection": "part_0.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "visor_mesh",
+            "selection": "part_1.faces",
+            "pivot": [
+              0,
+              -0.75,
+              0.48
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "trim_mesh",
+            "selection": "part_2.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "hinge_mesh",
+            "selection": "hinge_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "shell",
+            "part": "shell_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "visor",
+            "part": "visor_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "brow_trim",
+            "part": "trim_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "left_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "right_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "rig": {
+        "links": [
+          {
+            "instance": "shell"
+          },
+          {
+            "instance": "visor",
+            "parent": "shell",
+            "joint": {
+              "name": "visor_hinge",
+              "kind": {
+                "kind": "hinge",
+                "axis": [
+                  -1,
+                  0,
+                  0
+                ],
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "min": 0,
+              "max": 1.4,
+              "default": 0
+            }
+          },
+          {
+            "instance": "brow_trim",
+            "parent": "shell"
+          },
+          {
+            "instance": "left_hinge",
+            "parent": "shell"
+          },
+          {
+            "instance": "right_hinge",
+            "parent": "shell"
+          }
+        ],
+        "clips": [
+          {
+            "name": "visor_open_close",
+            "tracks": [
+              {
+                "joint": "visor_hinge",
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0
+                  },
+                  {
+                    "time": 0.5,
+                    "value": 1.2
+                  },
+                  {
+                    "time": 1,
+                    "value": 0
+                  }
+                ],
+                "interpolation": "linear"
+              }
+            ]
+          }
+        ],
+        "colliders": [
+          {
+            "name": "headform",
+            "instance": "shell",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.7,
+                1.4,
+                1.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "visor_proxy",
+            "instance": "visor",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.5,
+                0.2,
+                0.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                -0.53
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "values": {
+        "visor_hinge": 0
+      },
+      "options": {
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "materials": {
+          "0": {
+            "base_color": [
+              0.32,
+              0.38,
+              0.43,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          },
+          "1": {
+            "base_color": [
+              0.1,
+              0.6,
+              0.75,
+              0.4
+            ],
+            "metallic": 0.05,
+            "roughness": 0.12,
+            "double_sided": true,
+            "alpha_mode": "BLEND"
+          },
+          "2": {
+            "base_color": [
+              0.95,
+              0.35,
+              0.06,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": true,
+            "alpha_mode": "OPAQUE"
+          },
+          "3": {
+            "base_color": [
+              0.18,
+              0.22,
+              0.26,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          },
+          "4": {
+            "base_color": [
+              0.06,
+              0.1,
+              0.12,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          }
+        }
+      }
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "export_articulated_glb",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-hard-surface/verified/helmet/helmet-open.glb",
+      "assembly": {
+        "parts": [
+          {
+            "name": "shell_mesh",
+            "selection": "part_0.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "visor_mesh",
+            "selection": "part_1.faces",
+            "pivot": [
+              0,
+              -0.75,
+              0.48
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "trim_mesh",
+            "selection": "part_2.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "hinge_mesh",
+            "selection": "hinge_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "shell",
+            "part": "shell_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "visor",
+            "part": "visor_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "brow_trim",
+            "part": "trim_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "left_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "right_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "rig": {
+        "links": [
+          {
+            "instance": "shell"
+          },
+          {
+            "instance": "visor",
+            "parent": "shell",
+            "joint": {
+              "name": "visor_hinge",
+              "kind": {
+                "kind": "hinge",
+                "axis": [
+                  -1,
+                  0,
+                  0
+                ],
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "min": 0,
+              "max": 1.4,
+              "default": 0
+            }
+          },
+          {
+            "instance": "brow_trim",
+            "parent": "shell"
+          },
+          {
+            "instance": "left_hinge",
+            "parent": "shell"
+          },
+          {
+            "instance": "right_hinge",
+            "parent": "shell"
+          }
+        ],
+        "clips": [
+          {
+            "name": "visor_open_close",
+            "tracks": [
+              {
+                "joint": "visor_hinge",
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0
+                  },
+                  {
+                    "time": 0.5,
+                    "value": 1.2
+                  },
+                  {
+                    "time": 1,
+                    "value": 0
+                  }
+                ],
+                "interpolation": "linear"
+              }
+            ]
+          }
+        ],
+        "colliders": [
+          {
+            "name": "headform",
+            "instance": "shell",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.7,
+                1.4,
+                1.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "visor_proxy",
+            "instance": "visor",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.5,
+                0.2,
+                0.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                -0.53
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "values": {
+        "visor_hinge": 1.2
+      },
+      "options": {
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "materials": {
+          "0": {
+            "base_color": [
+              0.32,
+              0.38,
+              0.43,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          },
+          "1": {
+            "base_color": [
+              0.1,
+              0.6,
+              0.75,
+              0.4
+            ],
+            "metallic": 0.05,
+            "roughness": 0.12,
+            "double_sided": true,
+            "alpha_mode": "BLEND"
+          },
+          "2": {
+            "base_color": [
+              0.95,
+              0.35,
+              0.06,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": true,
+            "alpha_mode": "OPAQUE"
+          },
+          "3": {
+            "base_color": [
+              0.18,
+              0.22,
+              0.26,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          },
+          "4": {
+            "base_color": [
+              0.06,
+              0.1,
+              0.12,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          }
+        }
+      }
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "inspect"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "view",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-hard-surface/verified/helmet/source.html"
+    },
+    "ok": true,
+    "error": null
+  }
+]

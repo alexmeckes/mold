@@ -1,0 +1,663 @@
+[
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "after",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "command": "define_program",
+          "program": {
+            "version": 1,
+            "parameters": {
+              "width": {
+                "value": 2,
+                "min": 1.9,
+                "max": 2.1
+              },
+              "sharpness": {
+                "value": 0.6,
+                "min": 0.45,
+                "max": 0.75
+              }
+            },
+            "steps": [
+              {
+                "name": "cage",
+                "action": {
+                  "kind": "box",
+                  "size": [
+                    {
+                      "parameter": "width",
+                      "scale": 1,
+                      "offset": 0
+                    },
+                    1.7,
+                    2
+                  ]
+                }
+              },
+              {
+                "name": "open_head_entry",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "normal",
+                        "direction": [
+                          0,
+                          0,
+                          -1
+                        ],
+                        "min_dot": 0.999
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "delete_faces"
+                  }
+                }
+              },
+              {
+                "name": "cage_sharpness",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_edges",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_edge_attributes",
+                    "seam": false,
+                    "crease": {
+                      "parameter": "sharpness"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "refine_one",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "subdivide_semi_sharp",
+                    "decay": 0.3
+                  }
+                }
+              },
+              {
+                "name": "refine_two",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "subdivide_semi_sharp",
+                    "decay": 0.3
+                  }
+                }
+              },
+              {
+                "name": "forehead_lattice",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "deform",
+                    "deformation": {
+                      "kind": "lattice",
+                      "min": [
+                        {
+                          "parameter": "width",
+                          "scale": -0.5,
+                          "offset": 0
+                        },
+                        -0.85,
+                        -1
+                      ],
+                      "max": [
+                        {
+                          "parameter": "width",
+                          "scale": 0.5,
+                          "offset": 0
+                        },
+                        0.85,
+                        1
+                      ],
+                      "resolution": [
+                        3,
+                        3,
+                        3
+                      ],
+                      "control_points": [
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          -1
+                        ],
+                        [
+                          0,
+                          -0.85,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0,
+                          -1
+                        ],
+                        [
+                          0,
+                          0,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          -1
+                        ],
+                        [
+                          0,
+                          0.85,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          0
+                        ],
+                        [
+                          0,
+                          -0.9299999999999999,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          0
+                        ],
+                        [
+                          0,
+                          0.85,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          1
+                        ],
+                        [
+                          0,
+                          -0.9299999999999999,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0,
+                          1
+                        ],
+                        [
+                          0,
+                          0,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          1
+                        ],
+                        [
+                          0,
+                          0.85,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          1
+                        ]
+                      ],
+                      "outside": "reject"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "eye_region",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          -0.8,
+                          -2,
+                          -0.45
+                        ],
+                        "max": [
+                          0.8,
+                          -0.35,
+                          0.45
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 16
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "flatten",
+                      "origin": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "normal": [
+                        0,
+                        0,
+                        1
+                      ],
+                      "strength": 0
+                    }
+                  }
+                }
+              },
+              {
+                "name": "visor_grid",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "grid",
+                    "size": [
+                      1.45,
+                      0.75
+                    ],
+                    "divisions": [
+                      7,
+                      4
+                    ]
+                  },
+                  "origin": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "material": 1
+                }
+              },
+              {
+                "name": "visor_position",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "transform",
+                    "matrix": [
+                      [
+                        1,
+                        0,
+                        0
+                      ],
+                      [
+                        0,
+                        0,
+                        -1
+                      ],
+                      [
+                        0,
+                        1,
+                        0
+                      ]
+                    ],
+                    "offset": [
+                      0,
+                      -1.4,
+                      -0.05
+                    ]
+                  }
+                }
+              },
+              {
+                "name": "visor_wrap",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "conform",
+                    "target_selection": "refine_two.faces",
+                    "projection": {
+                      "kind": "directional",
+                      "direction": [
+                        0,
+                        1,
+                        0
+                      ]
+                    },
+                    "max_distance": 2,
+                    "offset": 0.045,
+                    "miss": "reject"
+                  }
+                }
+              },
+              {
+                "name": "part_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        1,
+                        1,
+                        1,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_disk_0_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_disk",
+                      "channel": 0,
+                      "padding": 0.005
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_conformal_0_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "conformal_uv",
+                      "channel": 0,
+                      "pins": [
+                        {
+                          "face_index": 0,
+                          "corner": 0,
+                          "uv": [
+                            0.05,
+                            0.05
+                          ]
+                        },
+                        {
+                          "face_index": 27,
+                          "corner": 2,
+                          "uv": [
+                            0.35,
+                            0.3
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_1.faces",
+      "channel": 0,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  }
+]

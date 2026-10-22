@@ -1,0 +1,53 @@
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `release` profile [optimized] target(s) in 1m 32s
+     Running tests/game_assets.rs (target/release/deps/game_assets-76ead8cc09e8f3f9)
+
+running 5 tests
+test articulated_read_api_is_discoverable_strict_and_revision_preserving ... ok
+test curved_program_named_conform_lattice_and_uv_are_gpu_cpu_equal_and_atomic ... ok
+test game_kit_api_exports_and_preserves_attributes ... ok
+test lod_api_reports_real_reduction_without_replacing_document ... ok
+test parameterized_nonorthogonal_fillets_match_gpu_and_reopen ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.29s
+
+     Running tests/uv_authoring_api.rs (target/release/deps/uv_authoring_api-510819350aca3b47)
+
+running 1 test
+test scalar_pins_and_chart_stitching_are_gpu_reference_equivalent_and_atomic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/game_assets.rs (target/release/deps/game_assets-1ec74e087a5ca034)
+
+running 12 tests
+test atomic_stitch_accepts_coincident_boundaries_without_attribute_loss ... ok
+test invalid_inputs_reject_without_mutating_source ... ok
+test mirror_and_weld_join_only_boundaries ... ok
+test packing_preserves_continuous_island_and_untouched_geometry ... ok
+test deformations_use_falloff_and_preserve_open_boundaries ... ok
+test fills_open_box_and_bridges_unequal_loops ... ok
+test cylinders_projection_and_solidify_metadata_are_explicit ... ok
+test thickness_closes_grid_and_ring_with_roles ... ok
+test uv_attributes_pack_trim_export_and_reject_loss ... ok
+test constructors_are_manifold_and_deterministic ... ok
+test simplification_and_colliders_are_measurable ... ok
+test lod_preserves_secondary_uvs_colors_and_pins_seams ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.42s
+
+     Running tests/uv_authoring.rs (target/release/deps/uv_authoring-4d26701b9c4abd8f)
+
+running 7 tests
+test tiny_chart_density_quantization_rejects_without_mutation ... ok
+test packing_matches_density_in_rectangular_texture_without_rescaling_no_fit ... ok
+test moved_pin_report_separates_original_and_constrained_energy ... ok
+test stitching_aligns_shared_edge_and_clears_only_compatible_seam ... ok
+test warped_chart_and_explicit_pins_have_lower_energy_and_exact_targets ... ok
+test conformal_solve_reduces_measured_distortion_and_preserves_attributes ... ok
+test malformed_pins_and_overlapping_inputs_reject_atomically ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+

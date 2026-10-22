@@ -65,10 +65,64 @@ fn recipe(
         offset: [0.; 3],
     })
 }
+fn smooth_weights(
+    v: VertexId,
+    source: &PolyMesh,
+    selected: &BTreeSet<FaceId>,
+    vertex_edges: &BTreeMap<VertexId, Vec<[VertexId; 2]>>,
+    face_weights: &BTreeMap<FaceId, Weights>,
+) -> Result<Weights, ModelError> {
+    let edges = &vertex_edges[&v];
+    let n = edges.len();
+    let incident = selected
+        .iter()
+        .filter(|f| source.faces[f].vertices.contains(&v))
+        .collect::<Vec<_>>();
+    if n < 3 || incident.len() != n {
+        return Err(unsupported(
+            "subdivision smooth vertex requires a complete interior fan",
+        ));
+    }
+    let mut w = Weights::new();
+    for f in incident {
+        accumulate(&mut w, &face_weights[f], 1. / (n * n) as f64);
+    }
+    for pair in edges {
+        accumulate(&mut w, &average(pair), 2. / (n * n) as f64);
+    }
+    accumulate(&mut w, &point(v), (n as f64 - 3.) / n as f64);
+    Ok(w)
+}
 pub(crate) fn apply(
     source: &PolyMesh,
     out: &mut PolyMesh,
     faces: &[FaceId],
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<RepeatOutput, ModelError> {
+    apply_impl(source, out, faces, None, recipes, provenance)
+}
+/// Explicit fractional policy. Edge masks blend by sharpness; vertex masks use
+/// the second/third strongest incident sharpness for crease/corner blends.
+/// Sharpness is bounded to the mesh's 0..1 range and decays on child edges.
+pub(crate) fn apply_semi_sharp(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    faces: &[FaceId],
+    decay: f32,
+    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
+    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<RepeatOutput, ModelError> {
+    if !decay.is_finite() || !(0.0..=1.0).contains(&decay) {
+        return Err(invalid("semi-sharp decay must be finite in 0..1"));
+    }
+    apply_impl(source, out, faces, Some(decay), recipes, provenance)
+}
+fn apply_impl(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    faces: &[FaceId],
+    decay: Option<f32>,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<RepeatOutput, ModelError> {
@@ -125,10 +179,11 @@ pub(crate) fn apply(
     let mut edge_points = BTreeMap::new();
     let mut hard_neighbors: BTreeMap<VertexId, Vec<VertexId>> = BTreeMap::new();
     let mut vertex_edges: BTreeMap<VertexId, Vec<[VertexId; 2]>> = BTreeMap::new();
+    let mut sharp_neighbors: BTreeMap<VertexId, Vec<(VertexId, f64)>> = BTreeMap::new();
     let mut attributes = BTreeMap::new();
     for (&pair, adjacent) in &incidence {
         let e = edge_lookup[&pair];
-        if e.crease != 0. && e.crease != 1. {
+        if decay.is_none() && e.crease != 0. && e.crease != 1. {
             return Err(unsupported(
                 "subdivision supports binary crease values 0 or 1 only",
             ));
@@ -136,6 +191,14 @@ pub(crate) fn apply(
         let hard = adjacent.len() == 1 || e.crease == 1.;
         for v in pair {
             vertex_edges.entry(v).or_default().push(pair);
+            sharp_neighbors.entry(v).or_default().push((
+                if pair[0] == v { pair[1] } else { pair[0] },
+                if adjacent.len() == 1 {
+                    1.
+                } else {
+                    f64::from(e.crease)
+                },
+            ));
             if hard {
                 hard_neighbors.entry(v).or_default().push(if pair[0] == v {
                     pair[1]
@@ -156,16 +219,49 @@ pub(crate) fn apply(
         } else {
             return Err(unsupported("subdivision requires manifold edges"));
         }
+        if decay.is_some() && !hard {
+            let mut blended = Weights::new();
+            accumulate(&mut blended, &weights, 1. - f64::from(e.crease));
+            accumulate(&mut blended, &average(&pair), f64::from(e.crease));
+            weights = blended;
+        }
         let id = add_vertex(out, [0.; 3])?;
         recipes.insert(id, recipe(source, tolerance, id, &weights)?);
         edge_points.insert(pair, id);
         for v in pair {
-            attributes.insert(key([v, id]), (e.seam, e.crease));
+            attributes.insert(
+                key([v, id]),
+                (e.seam, decay.map_or(e.crease, |d| (e.crease - d).max(0.))),
+            );
         }
     }
     for &v in &vertices {
         let hard = hard_neighbors.get(&v).map_or(&[][..], |v| v.as_slice());
-        let weights = if hard.len() >= 3 {
+        let weights = if decay.is_some() {
+            let mut neighbors = sharp_neighbors[&v].clone();
+            neighbors.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            let second = neighbors.get(1).map_or(0., |p| p.1);
+            let third = neighbors.get(2).map_or(0., |p| p.1);
+            let mut weights = Weights::new();
+            if second < 1. {
+                accumulate(
+                    &mut weights,
+                    &smooth_weights(v, source, &selected, &vertex_edges, &face_weights)?,
+                    1. - second,
+                );
+            }
+            if second > third {
+                let mut crease = Weights::from([(v, 0.75)]);
+                for &(n, _) in neighbors.iter().take(2) {
+                    accumulate(&mut crease, &point(n), 0.125);
+                }
+                accumulate(&mut weights, &crease, second - third);
+            }
+            if third > 0. {
+                accumulate(&mut weights, &point(v), third);
+            }
+            weights
+        } else if hard.len() >= 3 {
             point(v)
         } else if hard.len() == 2 {
             let mut w = point(v);
@@ -177,27 +273,7 @@ pub(crate) fn apply(
             }
             w
         } else {
-            // A single sharp edge is the standard Catmull–Clark dart: smooth vertex mask.
-            let edges = &vertex_edges[&v];
-            let n = edges.len();
-            let incident = selected
-                .iter()
-                .filter(|f| source.faces[f].vertices.contains(&v))
-                .collect::<Vec<_>>();
-            if n < 3 || incident.len() != n {
-                return Err(unsupported(
-                    "subdivision smooth vertex requires a complete interior fan",
-                ));
-            }
-            let mut w = Weights::new();
-            for f in incident {
-                accumulate(&mut w, &face_weights[f], 1. / (n * n) as f64);
-            }
-            for pair in edges {
-                accumulate(&mut w, &average(pair), 2. / (n * n) as f64);
-            }
-            accumulate(&mut w, &point(v), (n as f64 - 3.) / n as f64);
-            w
+            smooth_weights(v, source, &selected, &vertex_edges, &face_weights)?
         };
         recipes.insert(v, recipe(source, tolerance, v, &weights)?);
     }
@@ -205,17 +281,16 @@ pub(crate) fn apply(
     for &fid in &selected {
         let f = &source.faces[&fid];
         let n = f.vertices.len();
-        let center = f.corner_uvs.iter().fold([0.; 2], |mut a, b| {
-            for k in 0..2 {
-                a[k] += b[k] / n as f32;
-            }
-            a
+        let center = std::array::from_fn(|k| {
+            (f.corner_uvs.iter().map(|uv| f64::from(uv[k])).sum::<f64>() / n as f64) as f32
         });
         for i in 0..n {
             let previous = (i + n - 1) % n;
             let next = (i + 1) % n;
             let midpoint = |a: usize, b: usize| {
-                std::array::from_fn(|k| (f.corner_uvs[a][k] + f.corner_uvs[b][k]) * 0.5)
+                std::array::from_fn(|k| {
+                    ((f64::from(f.corner_uvs[a][k]) + f64::from(f.corner_uvs[b][k])) * 0.5) as f32
+                })
             };
             let id = add_face(
                 out,

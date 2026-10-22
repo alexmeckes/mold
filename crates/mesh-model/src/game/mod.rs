@@ -9,6 +9,8 @@ mod prism_fillet;
 mod region_edit;
 pub use region_edit::{RegionCap, extract};
 pub mod curved_uv;
+pub mod uv_authoring;
+pub use uv_authoring::UvPin;
 pub mod export;
 mod quad;
 mod uv;
@@ -127,6 +129,21 @@ pub enum Projection {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    ConformalUv {
+        channel: u32,
+        pins: Vec<UvPin>,
+    },
+    StitchUv {
+        channel: u32,
+        face_index: u32,
+        corner: u32,
+    },
+    PackUvDensity {
+        channel: u32,
+        pixels_per_unit: f32,
+        texture_size: [u32; 2],
+        padding_pixels: u32,
+    },
     DuplicateRegion {
         offset: [f32; 3],
         cap: RegionCap,

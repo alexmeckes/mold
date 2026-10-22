@@ -1,0 +1,5275 @@
+[
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "helmet",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "command": "define_program",
+          "program": {
+            "version": 1,
+            "parameters": {
+              "width": {
+                "value": 2,
+                "min": 1.9,
+                "max": 2.1
+              },
+              "sharpness": {
+                "value": 0.6,
+                "min": 0.45,
+                "max": 0.75
+              }
+            },
+            "steps": [
+              {
+                "name": "cage",
+                "action": {
+                  "kind": "box",
+                  "size": [
+                    {
+                      "parameter": "width",
+                      "scale": 1,
+                      "offset": 0
+                    },
+                    1.7,
+                    2
+                  ]
+                }
+              },
+              {
+                "name": "open_head_entry",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "normal",
+                        "direction": [
+                          0,
+                          0,
+                          -1
+                        ],
+                        "min_dot": 0.999
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "delete_faces"
+                  }
+                }
+              },
+              {
+                "name": "cage_sharpness",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_edges",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_edge_attributes",
+                    "seam": false,
+                    "crease": {
+                      "parameter": "sharpness"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "refine_one",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "subdivide_semi_sharp",
+                    "decay": 0.3
+                  }
+                }
+              },
+              {
+                "name": "refine_two",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "subdivide_semi_sharp",
+                    "decay": 0.3
+                  }
+                }
+              },
+              {
+                "name": "forehead_lattice",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "deform",
+                    "deformation": {
+                      "kind": "lattice",
+                      "min": [
+                        {
+                          "parameter": "width",
+                          "scale": -0.5,
+                          "offset": 0
+                        },
+                        -0.85,
+                        -1
+                      ],
+                      "max": [
+                        {
+                          "parameter": "width",
+                          "scale": 0.5,
+                          "offset": 0
+                        },
+                        0.85,
+                        1
+                      ],
+                      "resolution": [
+                        3,
+                        3,
+                        3
+                      ],
+                      "control_points": [
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          -1
+                        ],
+                        [
+                          0,
+                          -0.85,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0,
+                          -1
+                        ],
+                        [
+                          0,
+                          0,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          -1
+                        ],
+                        [
+                          0,
+                          0.85,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          -1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          0
+                        ],
+                        [
+                          0,
+                          -0.9299999999999999,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0,
+                          0
+                        ],
+                        [
+                          0,
+                          0,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          0
+                        ],
+                        [
+                          0,
+                          0.85,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          0
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          1
+                        ],
+                        [
+                          0,
+                          -0.9299999999999999,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          -0.85,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0,
+                          1
+                        ],
+                        [
+                          0,
+                          0,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": -0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          1
+                        ],
+                        [
+                          0,
+                          0.85,
+                          1
+                        ],
+                        [
+                          {
+                            "parameter": "width",
+                            "scale": 0.5,
+                            "offset": 0
+                          },
+                          0.85,
+                          1
+                        ]
+                      ],
+                      "outside": "reject"
+                    }
+                  }
+                }
+              },
+              {
+                "name": "eye_region",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          -0.8,
+                          -2,
+                          -0.45
+                        ],
+                        "max": [
+                          0.8,
+                          -0.35,
+                          0.45
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 16
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "flatten",
+                      "origin": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "normal": [
+                        0,
+                        0,
+                        1
+                      ],
+                      "strength": 0
+                    }
+                  }
+                }
+              },
+              {
+                "name": "visor_grid",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "grid",
+                    "size": [
+                      1.45,
+                      0.75
+                    ],
+                    "divisions": [
+                      7,
+                      4
+                    ]
+                  },
+                  "origin": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "material": 1
+                }
+              },
+              {
+                "name": "visor_position",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "transform",
+                    "matrix": [
+                      [
+                        1,
+                        0,
+                        0
+                      ],
+                      [
+                        0,
+                        0,
+                        -1
+                      ],
+                      [
+                        0,
+                        1,
+                        0
+                      ]
+                    ],
+                    "offset": [
+                      0,
+                      -1.4,
+                      -0.05
+                    ]
+                  }
+                }
+              },
+              {
+                "name": "visor_wrap",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "conform",
+                    "target_selection": "refine_two.faces",
+                    "projection": {
+                      "kind": "directional",
+                      "direction": [
+                        0,
+                        1,
+                        0
+                      ]
+                    },
+                    "max_distance": 2,
+                    "offset": 0.045,
+                    "miss": "reject"
+                  }
+                }
+              },
+              {
+                "name": "eye_aperture",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "eye_region",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "delete_faces"
+                  }
+                }
+              },
+              {
+                "name": "helmet_wall",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "solidify",
+                      "thickness": 0.05,
+                      "material": 0
+                    }
+                  }
+                }
+              },
+              {
+                "name": "trim_grid",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "grid",
+                    "size": [
+                      1.15,
+                      0.12
+                    ],
+                    "divisions": [
+                      7,
+                      1
+                    ]
+                  },
+                  "origin": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "material": 2
+                }
+              },
+              {
+                "name": "trim_position",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "transform",
+                    "matrix": [
+                      [
+                        1,
+                        0,
+                        0
+                      ],
+                      [
+                        0,
+                        0,
+                        -1
+                      ],
+                      [
+                        0,
+                        1,
+                        0
+                      ]
+                    ],
+                    "offset": [
+                      0,
+                      -1.5,
+                      0.56
+                    ]
+                  }
+                }
+              },
+              {
+                "name": "raised_trim",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "conform",
+                    "target_selection": "helmet_wall.faces",
+                    "projection": {
+                      "kind": "directional",
+                      "direction": [
+                        0,
+                        1,
+                        0
+                      ]
+                    },
+                    "max_distance": 2,
+                    "offset": 0.055,
+                    "miss": "reject"
+                  }
+                }
+              },
+              {
+                "name": "hinge_blank",
+                "action": {
+                  "kind": "game_surface",
+                  "surface": {
+                    "kind": "segmented_box",
+                    "size": [
+                      0.14,
+                      0.45,
+                      0.38
+                    ],
+                    "divisions": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "origin": [
+                    0,
+                    0,
+                    0
+                  ],
+                  "material": 3
+                }
+              },
+              {
+                "name": "hinge_oblique",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_vertices",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "vertex",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "transform",
+                    "matrix": [
+                      [
+                        1,
+                        0.15,
+                        0.1
+                      ],
+                      [
+                        0,
+                        1,
+                        0.05
+                      ],
+                      [
+                        0,
+                        0,
+                        1
+                      ]
+                    ],
+                    "offset": [
+                      0,
+                      0,
+                      0
+                    ]
+                  }
+                }
+              },
+              {
+                "name": "hinge_panel_ref",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          0,
+                          -0.5,
+                          -0.3
+                        ],
+                        "max": [
+                          0.3,
+                          0.5,
+                          0.3
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "flatten",
+                      "origin": [
+                        0,
+                        0,
+                        0
+                      ],
+                      "normal": [
+                        0,
+                        0,
+                        1
+                      ],
+                      "strength": 0
+                    }
+                  }
+                }
+              },
+              {
+                "name": "hinge_clear_seams",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_edges",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_edge_attributes",
+                    "seam": false,
+                    "crease": 0
+                  }
+                }
+              },
+              {
+                "name": "hinge_local_bevel",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_edges",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "local_bevel",
+                    "width": 0.025,
+                    "segments": 3
+                  }
+                }
+              },
+              {
+                "name": "hinge_panel_inset",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "hinge_panel_ref",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "inset_region",
+                    "distance": 0.016
+                  }
+                }
+              },
+              {
+                "name": "hinge_panel_recess",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "hinge_panel_inset",
+                      "role": "inset"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "extrude_region",
+                    "distance": -0.012
+                  }
+                }
+              },
+              {
+                "name": "panel_finish",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "hinge_panel_recess",
+                      "role": "cap"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "set_material",
+                    "material": 4
+                  }
+                }
+              },
+              {
+                "name": "smooth_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_face_shading",
+                    "shading": "smooth"
+                  }
+                }
+              },
+              {
+                "name": "smooth_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_face_shading",
+                    "shading": "smooth"
+                  }
+                }
+              },
+              {
+                "name": "smooth_2",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_face_shading",
+                    "shading": "smooth"
+                  }
+                }
+              },
+              {
+                "name": "uv_chart_seams_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_edges",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_edge_attributes",
+                    "seam": true,
+                    "crease": 0
+                  }
+                }
+              },
+              {
+                "name": "uv_disk_0_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_disk",
+                      "channel": 0,
+                      "padding": 0.005
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_conformal_0_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "conformal_uv",
+                      "channel": 0,
+                      "pins": []
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_density_0_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "pack_uv_density",
+                      "channel": 0,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        2048,
+                        2048
+                      ],
+                      "padding_pixels": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_disk_1_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_disk",
+                      "channel": 1,
+                      "padding": 0.005
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_conformal_1_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "conformal_uv",
+                      "channel": 1,
+                      "pins": []
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_density_1_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "pack_uv_density",
+                      "channel": 1,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        2048,
+                        2048
+                      ],
+                      "padding_pixels": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "part_0",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 0
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        1,
+                        1,
+                        1,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_disk_0_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_disk",
+                      "channel": 0,
+                      "padding": 0.005
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_conformal_0_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "conformal_uv",
+                      "channel": 0,
+                      "pins": [
+                        {
+                          "face_index": 0,
+                          "corner": 0,
+                          "uv": [
+                            0.05,
+                            0.05
+                          ]
+                        },
+                        {
+                          "face_index": 27,
+                          "corner": 2,
+                          "uv": [
+                            0.35,
+                            0.3
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_density_0_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "pack_uv_density",
+                      "channel": 0,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        2048,
+                        2048
+                      ],
+                      "padding_pixels": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_disk_1_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_disk",
+                      "channel": 1,
+                      "padding": 0.005
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_conformal_1_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "conformal_uv",
+                      "channel": 1,
+                      "pins": [
+                        {
+                          "face_index": 0,
+                          "corner": 0,
+                          "uv": [
+                            0.05,
+                            0.05
+                          ]
+                        },
+                        {
+                          "face_index": 27,
+                          "corner": 2,
+                          "uv": [
+                            0.35,
+                            0.3
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_density_1_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "pack_uv_density",
+                      "channel": 1,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        2048,
+                        2048
+                      ],
+                      "padding_pixels": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "part_1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 1
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        1,
+                        1,
+                        1,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_disk_0_2",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_disk",
+                      "channel": 0,
+                      "padding": 0.005
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_conformal_0_2",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "conformal_uv",
+                      "channel": 0,
+                      "pins": []
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_density_0_2",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "pack_uv_density",
+                      "channel": 0,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        2048,
+                        2048
+                      ],
+                      "padding_pixels": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_disk_1_2",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_disk",
+                      "channel": 1,
+                      "padding": 0.005
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_conformal_1_2",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "conformal_uv",
+                      "channel": 1,
+                      "pins": []
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_density_1_2",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "pack_uv_density",
+                      "channel": 1,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        2048,
+                        2048
+                      ],
+                      "padding_pixels": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "part_2",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 2
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        1,
+                        1,
+                        1,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_chart_seams_3",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_edges",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_edge_attributes",
+                    "seam": true,
+                    "crease": 0
+                  }
+                }
+              },
+              {
+                "name": "uv_disk_0_3",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_disk",
+                      "channel": 0,
+                      "padding": 0.005
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_density_0_3",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "pack_uv_density",
+                      "channel": 0,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        2048,
+                        2048
+                      ],
+                      "padding_pixels": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_disk_1_3",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_disk",
+                      "channel": 1,
+                      "padding": 0.005
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_density_1_3",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "pack_uv_density",
+                      "channel": 1,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        2048,
+                        2048
+                      ],
+                      "padding_pixels": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "part_3",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 3
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        1,
+                        1,
+                        1,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_chart_seams_4",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "face_edges",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "set_edge_attributes",
+                    "seam": true,
+                    "crease": 0
+                  }
+                }
+              },
+              {
+                "name": "uv_disk_0_4",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_disk",
+                      "channel": 0,
+                      "padding": 0.005
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_conformal_0_4",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "conformal_uv",
+                      "channel": 0,
+                      "pins": []
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_density_0_4",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "pack_uv_density",
+                      "channel": 0,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        2048,
+                        2048
+                      ],
+                      "padding_pixels": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_disk_1_4",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "unwrap_disk",
+                      "channel": 1,
+                      "padding": 0.005
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_conformal_1_4",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "conformal_uv",
+                      "channel": 1,
+                      "pins": []
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv_density_1_4",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "pack_uv_density",
+                      "channel": 1,
+                      "pixels_per_unit": 128,
+                      "texture_size": [
+                        2048,
+                        2048
+                      ],
+                      "padding_pixels": 4
+                    }
+                  }
+                }
+              },
+              {
+                "name": "part_4",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "material",
+                        "material": 4
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        1,
+                        1,
+                        1,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "hinge_part",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "query",
+                      "query": {
+                        "kind": "face_bounds",
+                        "min": [
+                          -0.2,
+                          -0.3,
+                          -0.25
+                        ],
+                        "max": [
+                          0.2,
+                          0.3,
+                          0.25
+                        ],
+                        "mode": "contained"
+                      }
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 4096
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        1,
+                        1,
+                        1,
+                        1
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "save",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-hard-surface/verified/helmet/baseline-document.json"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "intersections"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_0.faces",
+      "channel": 0,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_0.faces",
+      "channel": 1,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_1.faces",
+      "channel": 0,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_1.faces",
+      "channel": 1,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_2.faces",
+      "channel": 0,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_2.faces",
+      "channel": 1,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_3.faces",
+      "channel": 0,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_3.faces",
+      "channel": 1,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_4.faces",
+      "channel": 0,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_4.faces",
+      "channel": 1,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "shading_frames"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "sample_assembly_clip",
+      "assembly": {
+        "parts": [
+          {
+            "name": "shell_mesh",
+            "selection": "part_0.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "visor_mesh",
+            "selection": "part_1.faces",
+            "pivot": [
+              0,
+              -0.75,
+              0.48
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "trim_mesh",
+            "selection": "part_2.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "hinge_mesh",
+            "selection": "hinge_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "shell",
+            "part": "shell_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "visor",
+            "part": "visor_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "brow_trim",
+            "part": "trim_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "left_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "right_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "rig": {
+        "links": [
+          {
+            "instance": "shell"
+          },
+          {
+            "instance": "visor",
+            "parent": "shell",
+            "joint": {
+              "name": "visor_hinge",
+              "kind": {
+                "kind": "hinge",
+                "axis": [
+                  -1,
+                  0,
+                  0
+                ],
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "min": 0,
+              "max": 1.4,
+              "default": 0
+            }
+          },
+          {
+            "instance": "brow_trim",
+            "parent": "shell"
+          },
+          {
+            "instance": "left_hinge",
+            "parent": "shell"
+          },
+          {
+            "instance": "right_hinge",
+            "parent": "shell"
+          }
+        ],
+        "clips": [
+          {
+            "name": "visor_open_close",
+            "tracks": [
+              {
+                "joint": "visor_hinge",
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0
+                  },
+                  {
+                    "time": 0.5,
+                    "value": 1.2
+                  },
+                  {
+                    "time": 1,
+                    "value": 0
+                  }
+                ],
+                "interpolation": "linear"
+              }
+            ]
+          }
+        ],
+        "colliders": [
+          {
+            "name": "headform",
+            "instance": "shell",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.7,
+                1.4,
+                1.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "visor_proxy",
+            "instance": "visor",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.5,
+                0.2,
+                0.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                -0.53
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "clip": "visor_open_close",
+      "time": 0
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "sample_assembly_clip",
+      "assembly": {
+        "parts": [
+          {
+            "name": "shell_mesh",
+            "selection": "part_0.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "visor_mesh",
+            "selection": "part_1.faces",
+            "pivot": [
+              0,
+              -0.75,
+              0.48
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "trim_mesh",
+            "selection": "part_2.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "hinge_mesh",
+            "selection": "hinge_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "shell",
+            "part": "shell_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "visor",
+            "part": "visor_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "brow_trim",
+            "part": "trim_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "left_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "right_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "rig": {
+        "links": [
+          {
+            "instance": "shell"
+          },
+          {
+            "instance": "visor",
+            "parent": "shell",
+            "joint": {
+              "name": "visor_hinge",
+              "kind": {
+                "kind": "hinge",
+                "axis": [
+                  -1,
+                  0,
+                  0
+                ],
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "min": 0,
+              "max": 1.4,
+              "default": 0
+            }
+          },
+          {
+            "instance": "brow_trim",
+            "parent": "shell"
+          },
+          {
+            "instance": "left_hinge",
+            "parent": "shell"
+          },
+          {
+            "instance": "right_hinge",
+            "parent": "shell"
+          }
+        ],
+        "clips": [
+          {
+            "name": "visor_open_close",
+            "tracks": [
+              {
+                "joint": "visor_hinge",
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0
+                  },
+                  {
+                    "time": 0.5,
+                    "value": 1.2
+                  },
+                  {
+                    "time": 1,
+                    "value": 0
+                  }
+                ],
+                "interpolation": "linear"
+              }
+            ]
+          }
+        ],
+        "colliders": [
+          {
+            "name": "headform",
+            "instance": "shell",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.7,
+                1.4,
+                1.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "visor_proxy",
+            "instance": "visor",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.5,
+                0.2,
+                0.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                -0.53
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "clip": "visor_open_close",
+      "time": 0.25
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "sample_assembly_clip",
+      "assembly": {
+        "parts": [
+          {
+            "name": "shell_mesh",
+            "selection": "part_0.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "visor_mesh",
+            "selection": "part_1.faces",
+            "pivot": [
+              0,
+              -0.75,
+              0.48
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "trim_mesh",
+            "selection": "part_2.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "hinge_mesh",
+            "selection": "hinge_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "shell",
+            "part": "shell_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "visor",
+            "part": "visor_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "brow_trim",
+            "part": "trim_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "left_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "right_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "rig": {
+        "links": [
+          {
+            "instance": "shell"
+          },
+          {
+            "instance": "visor",
+            "parent": "shell",
+            "joint": {
+              "name": "visor_hinge",
+              "kind": {
+                "kind": "hinge",
+                "axis": [
+                  -1,
+                  0,
+                  0
+                ],
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "min": 0,
+              "max": 1.4,
+              "default": 0
+            }
+          },
+          {
+            "instance": "brow_trim",
+            "parent": "shell"
+          },
+          {
+            "instance": "left_hinge",
+            "parent": "shell"
+          },
+          {
+            "instance": "right_hinge",
+            "parent": "shell"
+          }
+        ],
+        "clips": [
+          {
+            "name": "visor_open_close",
+            "tracks": [
+              {
+                "joint": "visor_hinge",
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0
+                  },
+                  {
+                    "time": 0.5,
+                    "value": 1.2
+                  },
+                  {
+                    "time": 1,
+                    "value": 0
+                  }
+                ],
+                "interpolation": "linear"
+              }
+            ]
+          }
+        ],
+        "colliders": [
+          {
+            "name": "headform",
+            "instance": "shell",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.7,
+                1.4,
+                1.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "visor_proxy",
+            "instance": "visor",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.5,
+                0.2,
+                0.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                -0.53
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "clip": "visor_open_close",
+      "time": 0.5
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "sample_assembly_clip",
+      "assembly": {
+        "parts": [
+          {
+            "name": "shell_mesh",
+            "selection": "part_0.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "visor_mesh",
+            "selection": "part_1.faces",
+            "pivot": [
+              0,
+              -0.75,
+              0.48
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "trim_mesh",
+            "selection": "part_2.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "hinge_mesh",
+            "selection": "hinge_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "shell",
+            "part": "shell_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "visor",
+            "part": "visor_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "brow_trim",
+            "part": "trim_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "left_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "right_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "rig": {
+        "links": [
+          {
+            "instance": "shell"
+          },
+          {
+            "instance": "visor",
+            "parent": "shell",
+            "joint": {
+              "name": "visor_hinge",
+              "kind": {
+                "kind": "hinge",
+                "axis": [
+                  -1,
+                  0,
+                  0
+                ],
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "min": 0,
+              "max": 1.4,
+              "default": 0
+            }
+          },
+          {
+            "instance": "brow_trim",
+            "parent": "shell"
+          },
+          {
+            "instance": "left_hinge",
+            "parent": "shell"
+          },
+          {
+            "instance": "right_hinge",
+            "parent": "shell"
+          }
+        ],
+        "clips": [
+          {
+            "name": "visor_open_close",
+            "tracks": [
+              {
+                "joint": "visor_hinge",
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0
+                  },
+                  {
+                    "time": 0.5,
+                    "value": 1.2
+                  },
+                  {
+                    "time": 1,
+                    "value": 0
+                  }
+                ],
+                "interpolation": "linear"
+              }
+            ]
+          }
+        ],
+        "colliders": [
+          {
+            "name": "headform",
+            "instance": "shell",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.7,
+                1.4,
+                1.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "visor_proxy",
+            "instance": "visor",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.5,
+                0.2,
+                0.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                -0.53
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "clip": "visor_open_close",
+      "time": 0.75
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "sample_assembly_clip",
+      "assembly": {
+        "parts": [
+          {
+            "name": "shell_mesh",
+            "selection": "part_0.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "visor_mesh",
+            "selection": "part_1.faces",
+            "pivot": [
+              0,
+              -0.75,
+              0.48
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "trim_mesh",
+            "selection": "part_2.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "hinge_mesh",
+            "selection": "hinge_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "shell",
+            "part": "shell_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "visor",
+            "part": "visor_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "brow_trim",
+            "part": "trim_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "left_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "right_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "rig": {
+        "links": [
+          {
+            "instance": "shell"
+          },
+          {
+            "instance": "visor",
+            "parent": "shell",
+            "joint": {
+              "name": "visor_hinge",
+              "kind": {
+                "kind": "hinge",
+                "axis": [
+                  -1,
+                  0,
+                  0
+                ],
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "min": 0,
+              "max": 1.4,
+              "default": 0
+            }
+          },
+          {
+            "instance": "brow_trim",
+            "parent": "shell"
+          },
+          {
+            "instance": "left_hinge",
+            "parent": "shell"
+          },
+          {
+            "instance": "right_hinge",
+            "parent": "shell"
+          }
+        ],
+        "clips": [
+          {
+            "name": "visor_open_close",
+            "tracks": [
+              {
+                "joint": "visor_hinge",
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0
+                  },
+                  {
+                    "time": 0.5,
+                    "value": 1.2
+                  },
+                  {
+                    "time": 1,
+                    "value": 0
+                  }
+                ],
+                "interpolation": "linear"
+              }
+            ]
+          }
+        ],
+        "colliders": [
+          {
+            "name": "headform",
+            "instance": "shell",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.7,
+                1.4,
+                1.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "visor_proxy",
+            "instance": "visor",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.5,
+                0.2,
+                0.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                -0.53
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "clip": "visor_open_close",
+      "time": 1
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "resize",
+      "expected_revision": 1,
+      "commands": [
+        {
+          "command": "set_parameters",
+          "values": {
+            "width": 2.08,
+            "sharpness": 0.55
+          }
+        }
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "assemble",
+      "assembly": {
+        "parts": [
+          {
+            "name": "shell_mesh",
+            "selection": "part_0.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "visor_mesh",
+            "selection": "part_1.faces",
+            "pivot": [
+              0,
+              -0.75,
+              0.48
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "trim_mesh",
+            "selection": "part_2.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "hinge_mesh",
+            "selection": "hinge_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "shell",
+            "part": "shell_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "visor",
+            "part": "visor_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "brow_trim",
+            "part": "trim_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "left_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "right_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "invalid",
+      "expected_revision": 2,
+      "commands": [
+        {
+          "command": "set_parameters",
+          "values": {
+            "width": -1
+          }
+        }
+      ]
+    },
+    "ok": false,
+    "error": "construction program None: invalid parameter or bounds: width"
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "undo",
+      "expected_revision": 2
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "redo",
+      "expected_revision": 3
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "save",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-hard-surface/verified/helmet/resized-document.json"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "baseline",
+      "expected_revision": 4,
+      "commands": [
+        {
+          "command": "set_parameters",
+          "values": {
+            "width": 2,
+            "sharpness": 0.6
+          }
+        }
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_0.faces",
+      "channel": 0,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_0.faces",
+      "channel": 1,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_1.faces",
+      "channel": 0,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_1.faces",
+      "channel": 1,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_2.faces",
+      "channel": 0,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_2.faces",
+      "channel": 1,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_3.faces",
+      "channel": 0,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_3.faces",
+      "channel": 1,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_4.faces",
+      "channel": 0,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "uv_diagnostics",
+      "selection": "part_4.faces",
+      "channel": 1,
+      "texture_size": [
+        2048,
+        2048
+      ]
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "save",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-hard-surface/verified/helmet/document.json"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "view",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-hard-surface/verified/helmet/source.html"
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "export_articulated_glb",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-hard-surface/verified/helmet/helmet.glb",
+      "assembly": {
+        "parts": [
+          {
+            "name": "shell_mesh",
+            "selection": "part_0.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "visor_mesh",
+            "selection": "part_1.faces",
+            "pivot": [
+              0,
+              -0.75,
+              0.48
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "trim_mesh",
+            "selection": "part_2.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "hinge_mesh",
+            "selection": "hinge_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "shell",
+            "part": "shell_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "visor",
+            "part": "visor_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "brow_trim",
+            "part": "trim_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "left_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "right_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "rig": {
+        "links": [
+          {
+            "instance": "shell"
+          },
+          {
+            "instance": "visor",
+            "parent": "shell",
+            "joint": {
+              "name": "visor_hinge",
+              "kind": {
+                "kind": "hinge",
+                "axis": [
+                  -1,
+                  0,
+                  0
+                ],
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "min": 0,
+              "max": 1.4,
+              "default": 0
+            }
+          },
+          {
+            "instance": "brow_trim",
+            "parent": "shell"
+          },
+          {
+            "instance": "left_hinge",
+            "parent": "shell"
+          },
+          {
+            "instance": "right_hinge",
+            "parent": "shell"
+          }
+        ],
+        "clips": [
+          {
+            "name": "visor_open_close",
+            "tracks": [
+              {
+                "joint": "visor_hinge",
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0
+                  },
+                  {
+                    "time": 0.5,
+                    "value": 1.2
+                  },
+                  {
+                    "time": 1,
+                    "value": 0
+                  }
+                ],
+                "interpolation": "linear"
+              }
+            ]
+          }
+        ],
+        "colliders": [
+          {
+            "name": "headform",
+            "instance": "shell",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.7,
+                1.4,
+                1.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "visor_proxy",
+            "instance": "visor",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.5,
+                0.2,
+                0.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                -0.53
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "values": {
+        "visor_hinge": 0
+      },
+      "options": {
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "materials": {
+          "0": {
+            "base_color": [
+              0.32,
+              0.38,
+              0.43,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          },
+          "1": {
+            "base_color": [
+              0.1,
+              0.6,
+              0.75,
+              0.4
+            ],
+            "metallic": 0.05,
+            "roughness": 0.12,
+            "double_sided": true,
+            "alpha_mode": "BLEND"
+          },
+          "2": {
+            "base_color": [
+              0.95,
+              0.35,
+              0.06,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": true,
+            "alpha_mode": "OPAQUE"
+          },
+          "3": {
+            "base_color": [
+              0.18,
+              0.22,
+              0.26,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          },
+          "4": {
+            "base_color": [
+              0.06,
+              0.1,
+              0.12,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          }
+        }
+      }
+    },
+    "ok": true,
+    "error": null
+  },
+  {
+    "request": {
+      "command": "export_articulated_glb",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/curved-hard-surface/verified/helmet/helmet-open.glb",
+      "assembly": {
+        "parts": [
+          {
+            "name": "shell_mesh",
+            "selection": "part_0.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "visor_mesh",
+            "selection": "part_1.faces",
+            "pivot": [
+              0,
+              -0.75,
+              0.48
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "trim_mesh",
+            "selection": "part_2.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "hinge_mesh",
+            "selection": "hinge_part.faces",
+            "pivot": [
+              0,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "shell",
+            "part": "shell_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "visor",
+            "part": "visor_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "brow_trim",
+            "part": "trim_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "left_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  -0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "right_hinge",
+            "part": "hinge_mesh",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0.82,
+                  -0.75,
+                  0.48
+                ],
+                "rotation": [
+                  [
+                    -1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    -1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "rig": {
+        "links": [
+          {
+            "instance": "shell"
+          },
+          {
+            "instance": "visor",
+            "parent": "shell",
+            "joint": {
+              "name": "visor_hinge",
+              "kind": {
+                "kind": "hinge",
+                "axis": [
+                  -1,
+                  0,
+                  0
+                ],
+                "pivot": [
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "min": 0,
+              "max": 1.4,
+              "default": 0
+            }
+          },
+          {
+            "instance": "brow_trim",
+            "parent": "shell"
+          },
+          {
+            "instance": "left_hinge",
+            "parent": "shell"
+          },
+          {
+            "instance": "right_hinge",
+            "parent": "shell"
+          }
+        ],
+        "clips": [
+          {
+            "name": "visor_open_close",
+            "tracks": [
+              {
+                "joint": "visor_hinge",
+                "keys": [
+                  {
+                    "time": 0,
+                    "value": 0
+                  },
+                  {
+                    "time": 0.5,
+                    "value": 1.2
+                  },
+                  {
+                    "time": 1,
+                    "value": 0
+                  }
+                ],
+                "interpolation": "linear"
+              }
+            ]
+          }
+        ],
+        "colliders": [
+          {
+            "name": "headform",
+            "instance": "shell",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.7,
+                1.4,
+                1.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                0,
+                0
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          },
+          {
+            "name": "visor_proxy",
+            "instance": "visor",
+            "shape": {
+              "kind": "box",
+              "size": [
+                1.5,
+                0.2,
+                0.8
+              ]
+            },
+            "frame": {
+              "translation": [
+                0,
+                -0.1,
+                -0.53
+              ],
+              "rotation": [
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  0,
+                  1
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "values": {
+        "visor_hinge": 1.2
+      },
+      "options": {
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "materials": {
+          "0": {
+            "base_color": [
+              0.32,
+              0.38,
+              0.43,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          },
+          "1": {
+            "base_color": [
+              0.1,
+              0.6,
+              0.75,
+              0.4
+            ],
+            "metallic": 0.05,
+            "roughness": 0.12,
+            "double_sided": true,
+            "alpha_mode": "BLEND"
+          },
+          "2": {
+            "base_color": [
+              0.95,
+              0.35,
+              0.06,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": true,
+            "alpha_mode": "OPAQUE"
+          },
+          "3": {
+            "base_color": [
+              0.18,
+              0.22,
+              0.26,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          },
+          "4": {
+            "base_color": [
+              0.06,
+              0.1,
+              0.12,
+              1
+            ],
+            "metallic": 0.45,
+            "roughness": 0.32,
+            "double_sided": false,
+            "alpha_mode": "OPAQUE"
+          }
+        }
+      }
+    },
+    "ok": true,
+    "error": null
+  }
+]

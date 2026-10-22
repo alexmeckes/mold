@@ -17,17 +17,20 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | --- | --- | --- |
 | Constructors | Plane, box, cylinder, sphere, cone, frustum, torus, capsule; quad grids, segmented boxes, discs/rings, wedges, icospheres, ribbons, cubic variable sweeps | Explicit polygonal sampling and per-constructor budgets |
 | Profiles and surfaces | Rounded/slot/polygon profiles, named holes, offsets, hollow extrusion, revolve, open/closed sweep, loft | Convex offsets; explicit path sampling; matched loft boundaries |
-| Local modeling | Attributed extract/duplicate/separate, conforming regional cuts, corner connects, region inset/extrusion, bridge/split/flip/collapse/delete, chamfers, orthogonal and prismatic fillets, bend/taper/twist | Operation-specific topology and geometric preconditions |
+| Local modeling | Attributed extract/duplicate/separate, conforming regional cuts, corner connects, region inset/extrusion, bridge/split/flip/collapse/delete, chamfers, orthogonal/prismatic fillets, convex local bevel networks, bend/taper/twist, lattice FFD and vertex conforming | Operation-specific topology, field and geometry audits |
 | Quads and shading | Loop/ring queries, cuts, slides, dissolve, stored quad diagonals, split normals | Ordinary polygons are planar; explicit warped quads have bounded folds |
 | Repetition and joining | Mirror, welded mirror, linear/radial arrays, boundary weld, atomic mesh stitch, unequal-loop bridge, boundary caps, solidify | Explicit tolerances and topology contracts; arrays do not weld implicitly |
 | Solid operations | Concave-input CSG, plane cut/cap/bisect, named bodies; axial and face-local screw features | Closed oriented inputs; bounded clipping and f32 conversion |
-| Game shape/attributes | Falloff transforms, flatten, relax, seeded displacement, UV projection/packing/trim alignment, UV1, corner colors, tangent frames | Planar or seam-bounded harmonic disk charts; bounded solve and operation-specific transfer |
+| Game shape/attributes | Falloff transforms, flatten, relax, seeded displacement, UV projection/packing/trim alignment, pinned conformal solves, stitching, density atlases, UV1, corner colors, tangent frames | Bounded seam charts and harmonic/LSCM solves; selected-triangle overlap audits |
 | Derived game assets | Seam-aware LODs, compound collision, GLB PBR/textures, named reusable assemblies, rigid hierarchy/joints/clips | CPU derivation; target counts can be protected; explicit proxies do not fit themselves |
-| Subdivision | Catmull–Clark refinement, support-loop workflows, hard creases | One pass per operation; binary creases; no limit-surface evaluation |
+| Subdivision | Catmull–Clark refinement, support-loop workflows, normalized fractional crease masks with explicit decay | One pass per operation; complete components; no limit-surface evaluation |
 | Documents | Parameters, named outputs, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
 | Inspection | JSONL commands and generated schemas, queries, ray/nearest hits, OBJ import/export, GLB export, complete mesh/shading reads, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
 
-The newest [articulated game asset tools](docs/articulated-game-assets.md) add
+The newest [curved hard-surface tools](docs/curved-hard-surface.md) add fractional
+crease refinement, bounded lattice deformation and vertex conforming, convex
+local bevel networks, pinned conformal UV charts, stitching and density-aware atlases.
+The [articulated game asset tools](docs/articulated-game-assets.md) add
 attributed region extraction/cutting, multiple prismatic corner fillets, curved disk
 UV charts and diagnostics, rigid hinge/slider hierarchies and animation clips.
 The [modular game asset tools](docs/modular-game-assets.md) add segmented quad
@@ -90,7 +93,16 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo fmt --all --check
 ```
 
-The articulated game-asset milestone passes **386 tests, 0 failed, 1 existing
+The curved hard-surface milestone records **410 workspace tests passed, 0 failed,
+1 existing ignored manual diagnostic**, followed by focused UV, tangent and JSONL
+regression checks after review fixes. Strict workspace Clippy and formatting pass.
+Sixteen schemas, 46 operation examples and 36 game contracts are discoverable.
+The helmet workflow exercises editable crease/lattice controls, conforming,
+bevels, two UV channels, regeneration, persistence, articulated export and Godot
+import. See [curved hard-surface verification](artifacts/curved-hard-surface/verification.md)
+for measured GPU/reference tolerances, independent export checks and bounded claims.
+
+The previous articulated game-asset milestone passed **386 tests, 0 failed, 1 existing
 ignored manual diagnostic**, plus strict workspace Clippy and formatting. Sixteen
 schemas and 33 game contracts are discoverable. Independent Godot import checks, with animation key reduction disabled, verify
 rigid animation, fixed hinge pivots and attached collision; one axis-parallel physics

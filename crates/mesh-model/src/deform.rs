@@ -1,8 +1,17 @@
 //! Sampled deformations around local Z, with existing identities and surface definitions.
 use super::*;
+pub use crate::lattice::Outside as LatticeOutside;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Deformation {
+    /// Bernstein displacement FFD, absolute controls indexed x-fastest.
+    Lattice {
+        min: [f32; 3],
+        max: [f32; 3],
+        resolution: [u32; 3],
+        control_points: Vec<[f32; 3]>,
+        outside: LatticeOutside,
+    },
     Bend {
         origin: [f32; 3],
         length: f32,
@@ -41,7 +50,27 @@ pub(crate) fn apply(
     }) {
         return Err(unsupported("deformation requires complete components"));
     }
+    if let Deformation::Lattice {
+        min,
+        max,
+        resolution,
+        control_points,
+        outside,
+    } = deformation
+    {
+        return crate::lattice::apply(
+            source,
+            &selected,
+            *min,
+            *max,
+            *resolution,
+            control_points,
+            *outside,
+            recipes,
+        );
+    }
     let (origin, length, amount) = match *deformation {
+        Deformation::Lattice { .. } => unreachable!("lattice handled above"),
         Deformation::Bend {
             origin,
             length,

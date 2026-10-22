@@ -243,3 +243,104 @@ fn parameterized_nonorthogonal_fillets_match_gpu_and_reopen() {
     );
     std::fs::remove_file(path).unwrap();
 }
+
+fn assert_curved_mesh_equivalent(actual: &Value, expected: &Value) {
+    let a = actual["vertices"].as_object().unwrap();
+    let b = expected["vertices"].as_object().unwrap();
+    assert_eq!(a.keys().collect::<Vec<_>>(), b.keys().collect::<Vec<_>>());
+    for (id, p) in a {
+        for k in 0..3 {
+            let x = p[k].as_f64().unwrap();
+            let y = b[id][k].as_f64().unwrap();
+            assert!(
+                (x - y).abs() <= 2e-6 * x.abs().max(y.abs()).max(1.),
+                "vertex {id}, axis {k}: {x} vs {y}"
+            );
+        }
+    }
+    let mut a = actual.clone();
+    let mut b = expected.clone();
+    a.as_object_mut().unwrap().remove("vertices");
+    b.as_object_mut().unwrap().remove("vertices");
+    assert_eq!(a, b, "topology and all attributes must agree exactly");
+}
+
+#[test]
+fn curved_program_named_conform_lattice_and_uv_are_gpu_cpu_equal_and_atomic() {
+    let face_target = |material| json!({"source":{"kind":"query","query":{"kind":"material","material":material}},"entity_kind":"face","min_count":1,"max_count":256});
+    let vertex_target = |material| json!({"source":{"kind":"face_vertices","query":{"kind":"material","material":material}},"entity_kind":"vertex","min_count":1,"max_count":256});
+    let edit = |name, target, operation| json!({"name":name,"action":{"kind":"edit","target":target,"operation":operation}});
+    let mut controls = Vec::new();
+    for z in [0.5, 1.5] {
+        for y in [-1., 1.] {
+            for x in [-1., 1.] {
+                controls.push(json!([x,y,{"parameter":"lift","offset":z}]));
+            }
+        }
+    }
+    let program = json!({"version":1,"parameters":{"lift":{"value":0.1,"min":0.,"max":0.3},"gap":{"value":0.2,"min":0.,"max":0.4}},"steps":[
+        {"name":"target","action":{"kind":"game_surface","surface":{"kind":"grid","size":[4,4],"divisions":[2,2]},"origin":[0,0,0],"material":0}},
+        {"name":"source","action":{"kind":"game_surface","surface":{"kind":"grid","size":[2,2],"divisions":[2,2]},"origin":[0,0,1],"material":1}},
+        edit("paint",face_target(1),json!({"kind":"game","edit":{"kind":"set_colors","rgba":[0.2,0.4,0.6,1]}})),
+        edit("lattice",vertex_target(1),json!({"kind":"deform","deformation":{"kind":"lattice","min":[-1,-1,0.5],"max":[1,1,1.5],"resolution":[2,2,2],"control_points":controls,"outside":"reject"}})),
+        edit("conform",vertex_target(1),json!({"kind":"conform","target_selection":"target.faces","projection":{"kind":"directional","direction":[0,0,{"parameter":"lift","scale":-1,"offset":-1}]},"max_distance":2,"offset":{"parameter":"gap"},"miss":"reject"})),
+        edit("refine",face_target(1),json!({"kind":"subdivide_semi_sharp","decay":0.25})),
+        edit("disk",face_target(1),json!({"kind":"game","edit":{"kind":"unwrap_disk","channel":0,"padding":0.02}})),
+        edit("conformal",face_target(1),json!({"kind":"game","edit":{"kind":"conformal_uv","channel":0,"pins":[]}})),
+        edit("atlas",face_target(1),json!({"kind":"game","edit":{"kind":"pack_uv_density","channel":0,"pixels_per_unit":32,"texture_size":[256,128],"padding_pixels":4}}))
+    ]});
+    let mut cpu = Client::new(true);
+    let mut gpu = Client::new(false);
+    for c in [&mut cpu, &mut gpu] {
+        let caps = c.ok(json!({"command":"capabilities"}));
+        assert!(
+            caps["document_capabilities"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("curved_hard_surface_v1"))
+        );
+        c.apply(
+            "curved",
+            json!([{"command":"define_program","program":program}]),
+        );
+    }
+    let first = gpu.ok(json!({"command":"get_mesh"}))["mesh"].clone();
+    let oracle = cpu.ok(json!({"command":"get_mesh"}))["mesh"].clone();
+    assert_curved_mesh_equivalent(&first, &oracle);
+    assert!(
+        !first["game_attributes"]["colors"]
+            .as_object()
+            .unwrap()
+            .is_empty()
+    );
+    for c in [&mut cpu, &mut gpu] {
+        c.apply(
+            "resize",
+            json!([{"command":"set_parameters","values":{"gap":0.3,"lift":0.2}}]),
+        );
+    }
+    let mesh = gpu.ok(json!({"command":"get_mesh"}))["mesh"].clone();
+    assert_curved_mesh_equivalent(&mesh, &cpu.ok(json!({"command":"get_mesh"}))["mesh"]);
+    let diagnostics=gpu.ok(json!({"command":"uv_diagnostics","selection":"atlas.faces","channel":0,"texture_size":[256,128]}));
+    assert!(
+        diagnostics["diagnostics"]["overlaps"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let before = gpu.revision;
+    let bad=gpu.send(json!({"command":"apply","request_id":"contact","expected_revision":before,"commands":[{"command":"set_parameters","values":{"gap":0}}]}));
+    assert_eq!(bad["ok"], false, "{bad}");
+    assert_eq!(gpu.revision, before);
+    assert_eq!(mesh, gpu.ok(json!({"command":"get_mesh"}))["mesh"]);
+    let path = std::env::temp_dir().join(format!("geometry-curved-{}.json", std::process::id()));
+    gpu.ok(json!({"command":"save","path":path}));
+    gpu.ok(json!({"command":"undo","expected_revision":gpu.revision}));
+    gpu.ok(json!({"command":"load","path":path,"expected_revision":gpu.revision}));
+    assert_eq!(mesh, gpu.ok(json!({"command":"get_mesh"}))["mesh"]);
+    gpu.apply(
+        "continue",
+        json!([{"command":"set_parameters","values":{"gap":0.35}}]),
+    );
+    std::fs::remove_file(path).unwrap();
+}

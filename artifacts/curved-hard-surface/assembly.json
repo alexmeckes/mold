@@ -1,0 +1,201 @@
+{
+  "parts": [
+    {
+      "name": "shell_mesh",
+      "selection": "part_0.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "visor_mesh",
+      "selection": "part_1.faces",
+      "pivot": [
+        0,
+        -0.75,
+        0.48
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "trim_mesh",
+      "selection": "part_2.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "hinge_mesh",
+      "selection": "hinge_part.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "shell",
+      "part": "shell_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "visor",
+      "part": "visor_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            -0.75,
+            0.48
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "brow_trim",
+      "part": "trim_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "left_hinge",
+      "part": "hinge_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -0.82,
+            -0.75,
+            0.48
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "right_hinge",
+      "part": "hinge_mesh",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0.82,
+            -0.75,
+            0.48
+          ],
+          "rotation": [
+            [
+              -1,
+              0,
+              0
+            ],
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

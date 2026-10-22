@@ -217,6 +217,20 @@ pub enum Edit {
         count: u32,
     },
     Subdivide {},
+    SubdivideSemiSharp {
+        decay: Scalar,
+    },
+    LocalBevel {
+        width: Scalar,
+        segments: u32,
+    },
+    Conform {
+        target_selection: String,
+        projection: ConformProjection,
+        max_distance: Scalar,
+        offset: Scalar,
+        miss: mesh_model::conform::MissPolicy,
+    },
     LoopCut {
         factor: Scalar,
     },
@@ -485,7 +499,30 @@ impl Constructor {
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ConformProjection {
+    Nearest,
+    Directional { direction: [Scalar; 3] },
+}
+impl ConformProjection {
+    fn compile(&self, p: &Program) -> Result<mesh_model::conform::Projection> {
+        Ok(match self {
+            Self::Nearest => mesh_model::conform::Projection::Nearest,
+            Self::Directional { direction } => mesh_model::conform::Projection::Directional {
+                direction: values(direction, p)?,
+            },
+        })
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Deformation {
+    Lattice {
+        min: [Scalar; 3],
+        max: [Scalar; 3],
+        resolution: [u32; 3],
+        control_points: Vec<[Scalar; 3]>,
+        outside: mesh_model::deform::LatticeOutside,
+    },
     Bend {
         origin: [Scalar; 3],
         length: Scalar,
@@ -506,6 +543,22 @@ impl Deformation {
     fn compile(&self, p: &Program) -> Result<mesh_model::deform::Deformation> {
         use mesh_model::deform::Deformation as D;
         Ok(match self {
+            Self::Lattice {
+                min,
+                max,
+                resolution,
+                control_points,
+                outside,
+            } => D::Lattice {
+                min: values(min, p)?,
+                max: values(max, p)?,
+                resolution: *resolution,
+                control_points: control_points
+                    .iter()
+                    .map(|v| values(v, p))
+                    .collect::<Result<_>>()?,
+                outside: *outside,
+            },
             Self::Bend {
                 origin,
                 length,
@@ -773,6 +826,26 @@ impl Edit {
                 count: *count,
             },
             Self::Subdivide {} => SelectionOperation::Subdivide {},
+            Self::SubdivideSemiSharp { decay } => SelectionOperation::SubdivideSemiSharp {
+                decay: decay.evaluate(p)?,
+            },
+            Self::LocalBevel { width, segments } => SelectionOperation::LocalBevel {
+                width: width.evaluate(p)?,
+                segments: *segments,
+            },
+            Self::Conform {
+                target_selection,
+                projection,
+                max_distance,
+                offset,
+                miss,
+            } => SelectionOperation::Conform {
+                target_selection: target_selection.clone(),
+                projection: projection.compile(p)?,
+                max_distance: max_distance.evaluate(p)?,
+                offset: offset.evaluate(p)?,
+                miss: *miss,
+            },
             Self::LoopCut { factor } => SelectionOperation::LoopCut {
                 factor: factor.evaluate(p)?,
             },

@@ -1,0 +1,260 @@
+[
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "grid",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "command": "operation",
+          "operation": {
+            "kind": "game",
+            "parameters": {
+              "kind": "create",
+              "surface": {
+                "kind": "grid",
+                "size": [
+                  2,
+                  1
+                ],
+                "divisions": [
+                  2,
+                  1
+                ]
+              },
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "material": 0
+            }
+          }
+        }
+      ]
+    },
+    "response": {
+      "ok": true
+    }
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "response": {
+      "ok": true
+    }
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "uv1",
+      "expected_revision": 1,
+      "commands": [
+        {
+          "command": "operation",
+          "operation": {
+            "kind": "game",
+            "parameters": {
+              "kind": "edit",
+              "faces": [
+                7,
+                8
+              ],
+              "edit": {
+                "kind": "unwrap_disk",
+                "channel": 1,
+                "padding": 0.04
+              }
+            }
+          }
+        }
+      ]
+    },
+    "response": {
+      "ok": true
+    }
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "colors",
+      "expected_revision": 2,
+      "commands": [
+        {
+          "command": "operation",
+          "operation": {
+            "kind": "game",
+            "parameters": {
+              "kind": "edit",
+              "faces": [
+                7,
+                8
+              ],
+              "edit": {
+                "kind": "set_colors",
+                "rgba": [
+                  0.2,
+                  0.4,
+                  0.6,
+                  1
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "response": {
+      "ok": true
+    }
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "offset_chart",
+      "expected_revision": 3,
+      "commands": [
+        {
+          "command": "operation",
+          "operation": {
+            "kind": "set_corner_uvs",
+            "parameters": {
+              "face": 8,
+              "uvs": [
+                [
+                  2.5,
+                  0.0
+                ],
+                [
+                  3.0,
+                  0.0
+                ],
+                [
+                  3.0,
+                  1.0
+                ],
+                [
+                  2.5,
+                  1.0
+                ]
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "response": {
+      "ok": true
+    }
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "response": {
+      "ok": true
+    }
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "stitch",
+      "expected_revision": 4,
+      "commands": [
+        {
+          "command": "operation",
+          "operation": {
+            "kind": "game",
+            "parameters": {
+              "kind": "edit",
+              "faces": [
+                7,
+                8
+              ],
+              "edit": {
+                "kind": "stitch_uv",
+                "channel": 0,
+                "face_index": 0,
+                "corner": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "response": {
+      "ok": true
+    }
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "response": {
+      "ok": true
+    }
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "invalid_corner",
+      "expected_revision": 5,
+      "commands": [
+        {
+          "command": "operation",
+          "operation": {
+            "kind": "game",
+            "parameters": {
+              "kind": "edit",
+              "faces": [
+                7,
+                8
+              ],
+              "edit": {
+                "kind": "stitch_uv",
+                "channel": 0,
+                "face_index": 0,
+                "corner": 99
+              }
+            }
+          }
+        }
+      ]
+    },
+    "response": {
+      "diagnostic": {
+        "code": "invalid_geometry",
+        "condition": "stitch corner outside face boundary",
+        "operation": {
+          "kind": "game",
+          "parameters": {
+            "edit": {
+              "channel": 0,
+              "corner": 99,
+              "face_index": 0,
+              "kind": "stitch_uv"
+            },
+            "faces": [
+              7,
+              8
+            ],
+            "kind": "edit"
+          }
+        },
+        "operation_index": 0
+      },
+      "error": "operation 0: invalid model: stitch corner outside face boundary",
+      "ok": false,
+      "revision": 5
+    }
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "response": {
+      "ok": true
+    }
+  }
+]

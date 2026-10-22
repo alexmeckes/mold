@@ -1,0 +1,5 @@
+{
+  "native": "artifacts/curved-hard-surface/verified/helmet/baseline-document.json",
+  "sha256": "30c9b509cefd0a16eb98ab0743638ed8131977106563667ac0d29285723ed182",
+  "scope": "13 uniformly sampled represented-mesh poses; no continuous-motion clearance guarantee"
+}

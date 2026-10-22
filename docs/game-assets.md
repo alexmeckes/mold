@@ -139,8 +139,9 @@ nonfinite values and colors outside 0–1 reject.
   corners; native meshes can also contain independently authored corner values.
 - Existing flat/smooth shading and area-weighted split normals remain available.
   MikkTSpace tangents use the reference implementation with UV0 and split normals.
-  Diagnostic frames can fall back on degenerate UVs; normal-textured GLB export
-  requires valid MikkTSpace frames. See [finishing](modular-game-assets.md#uv-tangent-and-material-finishing).
+  Diagnostic and non-normal-textured GLB frames can fall back on degenerate UVs or
+  unsupported narrow-corner Mikk frames; normal-textured export requires audited
+  valid MikkTSpace frames. See [finishing](modular-game-assets.md#uv-tangent-and-material-finishing).
 
 Legacy operations without an extended-attribute transfer policy still reject
 UV1/colors. Extrude, subdivision, bounded bevel/chamfer and Boolean/BooleanSolid

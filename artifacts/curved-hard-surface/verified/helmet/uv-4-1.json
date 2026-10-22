@@ -1,0 +1,54 @@
+{
+  "channel": 1,
+  "charts": [
+    {
+      "bounds_fill_ratio": 0.5,
+      "density_max": 128.00000315025434,
+      "density_min": 128.00000218031565,
+      "density_ratio": 1.0000000075776458,
+      "faces": [
+        4226
+      ],
+      "summed_unit_tile_area": 0.0004363508094434865,
+      "summed_uv_area": 0.0004363508094434865,
+      "uv_max": [
+        0.032791078090667725,
+        0.030252721160650253
+      ],
+      "uv_min": [
+        0.001953125,
+        0.001953125
+      ]
+    }
+  ],
+  "density_max": 128.00000315025434,
+  "density_min": 128.00000218031565,
+  "density_ratio": 1.0000000075776458,
+  "overlaps": [],
+  "texture_size": [
+    2048,
+    2048
+  ],
+  "triangles": [
+    {
+      "chart": 0,
+      "face": 4226,
+      "signed_uv_area": 0.00021817539813273005,
+      "stretch_max": 0.0625000017726526,
+      "stretch_min": 0.0625000003565619,
+      "texels_per_unit": 128.00000218031565,
+      "triangle": 0,
+      "world_area": 0.05585290001921401
+    },
+    {
+      "chart": 0,
+      "face": 4226,
+      "signed_uv_area": 0.00021817541131075643,
+      "stretch_max": 0.06250000324070018,
+      "stretch_min": 0.062499999835720126,
+      "texels_per_unit": 128.00000315025434,
+      "triangle": 1,
+      "world_area": 0.0558529025463216
+    }
+  ]
+}

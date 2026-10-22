@@ -74,6 +74,7 @@ fn without(d: &Document, names: &[&str]) -> String {
             && c != "game_assets_v1"
             && c != "modular_game_assets_v1"
             && c != "articulated_game_assets_v1"
+            && c != "curved_hard_surface_v1"
     });
     checkpoint(s)
 }

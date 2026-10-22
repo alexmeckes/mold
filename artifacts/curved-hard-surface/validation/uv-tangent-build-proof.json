@@ -1,0 +1,6 @@
+{
+  "binary_sha256": "52b9636330c3d9e20c93292ddce2e20889883cda07b4ddb9585a524694beaa38",
+  "export_contract": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. External URI textures and explicit alpha modes; Audited MikkTSpace tangents for compatible UV0 and geometry; normal mapping rejects undefined or invalid tangent frames. Other materials may use explicitly marked ORTHOGONAL_FALLBACK frames, which are not normal-map compatible. No texture embedding or skinning.",
+  "model_test_log": "uv-tangent-tests.log",
+  "api_test_log": "uv-authoring-api.log"
+}

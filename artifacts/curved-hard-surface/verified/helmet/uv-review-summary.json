@@ -1,0 +1,92 @@
+[
+  {
+    "material": 0,
+    "channel": 0,
+    "charts": 178,
+    "overlaps": 0,
+    "triangles": 356,
+    "artifact": "uv-0-0.svg",
+    "mean_stretch_ratio": 1.0000019913802904
+  },
+  {
+    "material": 0,
+    "channel": 1,
+    "charts": 178,
+    "overlaps": 0,
+    "triangles": 356,
+    "artifact": "uv-0-1.svg",
+    "mean_stretch_ratio": 1.0000019913802904
+  },
+  {
+    "material": 1,
+    "channel": 0,
+    "charts": 1,
+    "overlaps": 0,
+    "triangles": 56,
+    "artifact": "uv-1-0.svg",
+    "mean_stretch_ratio": 1.0012471341468592
+  },
+  {
+    "material": 1,
+    "channel": 1,
+    "charts": 1,
+    "overlaps": 0,
+    "triangles": 56,
+    "artifact": "uv-1-1.svg",
+    "mean_stretch_ratio": 1.0012471341468592
+  },
+  {
+    "material": 2,
+    "channel": 0,
+    "charts": 1,
+    "overlaps": 0,
+    "triangles": 14,
+    "artifact": "uv-2-0.svg",
+    "mean_stretch_ratio": 1.000000322935706
+  },
+  {
+    "material": 2,
+    "channel": 1,
+    "charts": 1,
+    "overlaps": 0,
+    "triangles": 14,
+    "artifact": "uv-2-1.svg",
+    "mean_stretch_ratio": 1.000000322935706
+  },
+  {
+    "material": 3,
+    "channel": 0,
+    "charts": 49,
+    "overlaps": 0,
+    "triangles": 170,
+    "artifact": "uv-3-0.svg",
+    "mean_stretch_ratio": 3.612912078347308
+  },
+  {
+    "material": 3,
+    "channel": 1,
+    "charts": 49,
+    "overlaps": 0,
+    "triangles": 170,
+    "artifact": "uv-3-1.svg",
+    "mean_stretch_ratio": 3.612912078347308
+  },
+  {
+    "material": 4,
+    "channel": 0,
+    "charts": 1,
+    "overlaps": 0,
+    "triangles": 2,
+    "artifact": "uv-4-0.svg",
+    "mean_stretch_ratio": 1.000000038568566
+  },
+  {
+    "material": 4,
+    "channel": 1,
+    "charts": 1,
+    "overlaps": 0,
+    "triangles": 2,
+    "artifact": "uv-4-1.svg",
+    "mean_stretch_ratio": 1.000000038568566
+  }
+]

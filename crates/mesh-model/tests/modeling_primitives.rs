@@ -318,6 +318,9 @@ fn deformations_keep_ids_uvs_and_match_independent_targets() {
         for (id, p) in &m.vertices {
             let [x, y, z] = p.map(f64::from);
             let expected = match d {
+                Deformation::Lattice { .. } => {
+                    unreachable!("lattice has separate Bernstein fixtures")
+                }
                 Deformation::Taper { .. } => {
                     let s = 1. - 0.5 * (z / 2. + 0.5);
                     [x * s, y * s, z]

@@ -394,7 +394,8 @@
     "constraints": [
       "bend/taper/twist local Z interval",
       "no resampling",
-      "explicit quad surface definitions preserved"
+      "explicit quad surface definitions preserved",
+      "New lattice kind: displacement-form Bernstein FFD,2..5absolute controls/axis,x-fastest order;4096selected vertices/8192source faces;bounds/control coordinates within1e6;extent1e-6..1e6;full components required;rowsum displacement derivative bound<.95 certifies continuous map injectivity;represented polygon mesh also validated. Outside keep requires every boundary control at canonical f32 rest point. UV0/UV1/colors preserved, touched quads declare diagonals; legacy bend/twist/taper transfer limits unchanged."
     ],
     "face_roles": [],
     "example": {
@@ -1950,6 +1951,88 @@
           0
         ],
         "material": 0
+      }
+    }
+  },
+  "subdivide_semi_sharp": {
+    "selection": "complete face components",
+    "constraints": [
+      "One Catmull\u2013Clark pass; simple manifold faces, no holes",
+      "Finite edge sharpness and decay in0..1; boundary edges always hard",
+      "Smooth/crease/corner stencils blended by second/third incident sharpness; child sharpness=max(parent-decay,0)",
+      "UV0/UV1/colors interpolated per parent face; material/shading/provenance preserved; bounded affine stencils and mesh capacity"
+    ],
+    "face_roles": [
+      "faces",
+      "quads"
+    ],
+    "example": {
+      "kind": "subdivide_semi_sharp",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "decay": 0.25
+      }
+    }
+  },
+  "local_bevel": {
+    "selection": "connected selected edge network on one closed convex component",
+    "constraints": [
+      "Connected1..64 selected edges,1..16segments,<=512 clipping planes",
+      "One closed outward convex simple planar component,<=256vertices/512faces; face-normal cosine in[-0.98,0.9999)",
+      "Positive tangent-travel width, circular profile chords; shared corners are convex miters, not rolling-ball blends",
+      "Reject seam/crease edges in selected vertex neighborhood; cuts may not reach unrelated source vertices or consume original faces",
+      "Retained face corner channels interpolate; generated patches require same constant optional UV1/colors on their two source faces; new material from lower-ID adjacent face",
+      "<=8192intermediate vertices,4096faces,64corners per cap; width-relative f32 error<=1e-5"
+    ],
+    "face_roles": [
+      "faces",
+      "bevel_faces",
+      "modified_faces"
+    ],
+    "example": {
+      "kind": "local_bevel",
+      "parameters": {
+        "edges": [
+          1,
+          2
+        ],
+        "width": 0.1,
+        "segments": 3
+      }
+    }
+  },
+  "conform": {
+    "selection": "complete source vertex components; independent target mesh",
+    "constraints": [
+      "1..1024 unique source vertices selecting complete components;<=8192source faces; independent validated target with1..2048triangles",
+      "Finite nearest or forward directional projection, max_distance in(0,1e6], offset magnitude<=1e6, explicit reject/keep misses",
+      "Offsets follow hit triangle oriented normals; distance applies to pre-offset hit; deterministic nearest ties; f32 error<=2e-6*max(distance,abs(offset))",
+      "Vertex sampling does not certify whole-edge or whole-face offset distance. Candidate topology/geometry/intersections validated; quad diagonals declared; attrs/IDs retained",
+      "Selection/program target_selection resolves disjoint named target faces in current document; low-level independent target mesh need not be resident"
+    ],
+    "face_roles": [],
+    "example": {
+      "kind": "conform",
+      "parameters": {
+        "vertices": [
+          1,
+          2,
+          3
+        ],
+        "target": {
+          "vertices": {},
+          "edges": {},
+          "faces": {},
+          "next_id": 1
+        },
+        "projection": {
+          "kind": "nearest"
+        },
+        "max_distance": 1,
+        "offset": 0.01,
+        "miss": "reject"
       }
     }
   }

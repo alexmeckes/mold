@@ -1,0 +1,69 @@
+{
+  "pivot": [
+    0,
+    0,
+    0
+  ],
+  "materials": {
+    "0": {
+      "base_color": [
+        0.32,
+        0.38,
+        0.43,
+        1
+      ],
+      "metallic": 0.45,
+      "roughness": 0.32,
+      "double_sided": false,
+      "alpha_mode": "OPAQUE"
+    },
+    "1": {
+      "base_color": [
+        0.1,
+        0.6,
+        0.75,
+        0.4
+      ],
+      "metallic": 0.05,
+      "roughness": 0.12,
+      "double_sided": true,
+      "alpha_mode": "BLEND"
+    },
+    "2": {
+      "base_color": [
+        0.95,
+        0.35,
+        0.06,
+        1
+      ],
+      "metallic": 0.45,
+      "roughness": 0.32,
+      "double_sided": true,
+      "alpha_mode": "OPAQUE"
+    },
+    "3": {
+      "base_color": [
+        0.18,
+        0.22,
+        0.26,
+        1
+      ],
+      "metallic": 0.45,
+      "roughness": 0.32,
+      "double_sided": false,
+      "alpha_mode": "OPAQUE"
+    },
+    "4": {
+      "base_color": [
+        0.06,
+        0.1,
+        0.12,
+        1
+      ],
+      "metallic": 0.45,
+      "roughness": 0.32,
+      "double_sided": false,
+      "alpha_mode": "OPAQUE"
+    }
+  }
+}

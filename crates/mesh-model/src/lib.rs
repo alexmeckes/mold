@@ -8,9 +8,12 @@ use serde::{Deserialize, Serialize};
 pub mod bevel;
 pub mod bevel_profile;
 pub mod boolean;
+pub mod conform;
 pub mod deform;
 mod fillet;
 pub mod game;
+mod lattice;
+mod local_bevel;
 pub mod loft;
 pub mod mechanical;
 mod profile_tools;
@@ -354,6 +357,23 @@ pub enum Operation {
     },
     Subdivide {
         faces: Vec<FaceId>,
+    },
+    SubdivideSemiSharp {
+        faces: Vec<FaceId>,
+        decay: f32,
+    },
+    LocalBevel {
+        edges: Vec<EdgeId>,
+        width: f32,
+        segments: u32,
+    },
+    Conform {
+        vertices: Vec<VertexId>,
+        target: Box<PolyMesh>,
+        projection: conform::Projection,
+        max_distance: f32,
+        offset: f32,
+        miss: conform::MissPolicy,
     },
     LoopCut {
         edge: EdgeId,
@@ -1014,6 +1034,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             operation,
             Operation::Extrude { .. }
                 | Operation::Subdivide { .. }
+                | Operation::SubdivideSemiSharp { .. }
+                | Operation::LocalBevel { .. }
+                | Operation::Conform { .. }
+                | Operation::Deform {
+                    deformation: deform::Deformation::Lattice { .. },
+                    ..
+                }
                 | Operation::Bevel { .. }
                 | Operation::BevelEdges { .. }
                 | Operation::ChamferNetwork { .. }
@@ -1271,6 +1298,15 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             deformation,
         } => {
             deform::apply(source, vertices, deformation, &mut recipes)?;
+            if matches!(deformation, deform::Deformation::Lattice { .. }) {
+                for f in m.faces.values_mut().filter(|f| {
+                    f.vertices.len() == 4
+                        && f.hole_starts.is_empty()
+                        && f.vertices.iter().any(|v| vertices.contains(v))
+                }) {
+                    f.quad_diagonal.get_or_insert(QuadDiagonal::ZeroTwo);
+                }
+            }
         }
         Operation::Loft { sections, material } => {
             let result = loft::apply(
@@ -1368,6 +1404,61 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             )?;
             roles.extend(result.roles);
             revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::SubdivideSemiSharp { faces, decay } => {
+            let result = subdivision::apply_semi_sharp(
+                source,
+                &mut m,
+                faces,
+                *decay,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::LocalBevel {
+            edges,
+            width,
+            segments,
+        } => {
+            let result = local_bevel::apply(
+                source,
+                &mut m,
+                edges,
+                *width,
+                *segments,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::Conform {
+            vertices,
+            target,
+            projection,
+            max_distance,
+            offset,
+            miss,
+        } => {
+            conform::apply(
+                source,
+                vertices,
+                target,
+                projection,
+                *max_distance,
+                *offset,
+                *miss,
+                &mut recipes,
+            )?;
+            for f in m.faces.values_mut().filter(|f| {
+                f.vertices.len() == 4
+                    && f.hole_starts.is_empty()
+                    && f.vertices.iter().any(|v| vertices.contains(v))
+            }) {
+                f.quad_diagonal.get_or_insert(QuadDiagonal::ZeroTwo);
+            }
         }
         Operation::Subdivide { faces } => {
             let result = subdivision::apply(source, &mut m, faces, &mut recipes, &mut provenance)?;

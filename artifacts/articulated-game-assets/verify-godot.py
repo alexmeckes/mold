@@ -19,10 +19,11 @@ parser.add_argument("--godot", default="/Applications/Godot.app/Contents/MacOS/G
 parser.add_argument("--disable-animation-optimization", action="store_true", help="Disable Godot animation optimizer/compression for joint conformance checks")
 args = parser.parse_args()
 repo = Path(__file__).resolve().parents[2]
-allowed = (repo / "artifacts/articulated-game-assets/verified").resolve()
+allowed = [(repo / "artifacts" / milestone / "verified").resolve()
+           for milestone in ["articulated-game-assets", "curved-hard-surface"]]
 project = args.project.resolve()
-if not project.is_relative_to(allowed) or project == allowed:
-    parser.error("--project must be a child of artifacts/articulated-game-assets/verified")
+if not any(project.is_relative_to(root) and project != root for root in allowed):
+    parser.error("--project must be a child of an articulated-game-assets or curved-hard-surface verified directory")
 project.mkdir(parents=True, exist_ok=True)
 (project / "project.godot").write_text('[application]\nconfig/name="Geometry isolated import verification"\n[rendering]\nrenderer/rendering_method="gl_compatibility"\n')
 shutil.copy2(args.glb.resolve(), project / "asset.glb")

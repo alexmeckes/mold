@@ -230,9 +230,9 @@ fn material_texture_requirements_apply_only_to_faces_using_that_material() {
     };
     let j = json(&glb(&m, &options).unwrap());
     assert!(j["meshes"][0]["primitives"][0]["attributes"]["TANGENT"].is_number());
-    assert!(
-        j["meshes"][0]["primitives"][1]["attributes"]
-            .get("TANGENT")
-            .is_none()
+    assert!(j["meshes"][0]["primitives"][1]["attributes"]["TANGENT"].is_number());
+    assert_eq!(
+        j["meshes"][0]["primitives"][1]["extras"]["geometryTangentSpace"],
+        "ORTHOGONAL_FALLBACK"
     );
 }

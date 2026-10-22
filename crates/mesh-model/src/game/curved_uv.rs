@@ -147,7 +147,7 @@ pub(super) fn charts(
     }
     Ok(result)
 }
-fn flatten(c: &Chart) -> Result<Vec<[f64; 2]>, ModelError> {
+pub(super) fn flatten(c: &Chart) -> Result<Vec<[f64; 2]>, ModelError> {
     let n = c.positions.len();
     if n > 512 {
         return Err(unsupported("disk chart vertex budget 512"));

@@ -217,6 +217,20 @@ pub enum SelectionOperation {
         count: u32,
     },
     Subdivide {},
+    SubdivideSemiSharp {
+        decay: f32,
+    },
+    LocalBevel {
+        width: f32,
+        segments: u32,
+    },
+    Conform {
+        target_selection: String,
+        projection: mesh_model::conform::Projection,
+        max_distance: f32,
+        offset: f32,
+        miss: mesh_model::conform::MissPolicy,
+    },
     LoopCut {
         factor: f32,
     },
@@ -479,10 +493,38 @@ fn pre_articulated_capabilities() -> Vec<String> {
     c.push("modular_game_assets_v1".into());
     c
 }
-fn capabilities() -> Vec<String> {
+fn pre_curved_capabilities() -> Vec<String> {
     let mut c = pre_articulated_capabilities();
     c.push("articulated_game_assets_v1".into());
     c
+}
+fn capabilities() -> Vec<String> {
+    let mut c = pre_curved_capabilities();
+    c.push("curved_hard_surface_v1".into());
+    c
+}
+fn uses_curved<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|k| {
+                    matches!(
+                        k,
+                        "subdivide_semi_sharp"
+                            | "local_bevel"
+                            | "conform"
+                            | "lattice"
+                            | "conformal_uv"
+                            | "stitch_uv"
+                            | "pack_uv_density"
+                    )
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed curved modeling data serializes"))
 }
 fn uses_articulated<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {
@@ -1819,6 +1861,17 @@ impl Document {
                     "articulated data requires articulated_game_assets_v1 capability".into(),
                 ));
             }
+            state.capabilities = pre_curved_capabilities();
+        }
+        if state.capabilities == pre_curved_capabilities() {
+            if uses_curved(&state.content)
+                || state.history.iter().any(uses_curved)
+                || state.requests.values().any(uses_curved)
+            {
+                return Err(DocumentError::Invalid(
+                    "curved modeling data requires curved_hard_surface_v1 capability".into(),
+                ));
+            }
             state.capabilities = capabilities();
         }
         let doc = Self {
@@ -2065,6 +2118,67 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             count: *count,
         },
         SelectionOperation::Subdivide {} => Operation::Subdivide { faces: faces()? },
+        SelectionOperation::SubdivideSemiSharp { decay } => Operation::SubdivideSemiSharp {
+            faces: faces()?,
+            decay: *decay,
+        },
+        SelectionOperation::LocalBevel { width, segments } => Operation::LocalBevel {
+            edges: edges()?,
+            width: *width,
+            segments: *segments,
+        },
+        SelectionOperation::Conform {
+            target_selection,
+            projection,
+            max_distance,
+            offset,
+            miss,
+        } => {
+            let vertices = s
+                .entities
+                .iter()
+                .map(|r| match r {
+                    EntityRef::Vertex(v) => Ok(*v),
+                    _ => Err(DocumentError::Invalid(
+                        "conform requires vertex selection".into(),
+                    )),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let target_faces = resolve(c, target_selection)?
+                .entities
+                .iter()
+                .map(|r| match r {
+                    EntityRef::Face(f) => Ok(*f),
+                    _ => Err(DocumentError::Invalid(
+                        "conform target requires face selection".into(),
+                    )),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            if target_faces.iter().any(|f| {
+                c.mesh.faces[f]
+                    .vertices
+                    .iter()
+                    .any(|v| vertices.contains(v))
+            }) {
+                return Err(DocumentError::Invalid(
+                    "conform source and target must be disjoint".into(),
+                ));
+            }
+            let target = mesh_model::game::extract(
+                &c.mesh,
+                &target_faces,
+                mesh_model::game::RegionCap::Open,
+            )
+            .map_err(|e| DocumentError::Invalid(e.to_string()))?;
+            Operation::Conform {
+                vertices,
+                target: Box::new(target),
+                projection: projection.clone(),
+                max_distance: *max_distance,
+                offset: *offset,
+                miss: *miss,
+            }
+        }
         SelectionOperation::LoopCut { factor } => {
             let e = edges()?;
             if e.len() != 1 {
@@ -2853,6 +2967,76 @@ mod persistence_tests {
             ));
         }
         assert!(!uses_articulated(&serde_json::json!({"kind":"grid"})));
+    }
+    #[test]
+    fn curved_capability_checks_current_history_and_abandoned_receipts() {
+        let mut old = checkpoint();
+        old.capabilities = pre_curved_capabilities();
+        assert!(
+            Document::from_json(&with_valid_checksum(old))
+                .unwrap()
+                .capabilities()
+                .contains(&"curved_hard_surface_v1".into())
+        );
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply(
+            "box",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        d.apply(
+            "refine",
+            vec![Operation::SubdivideSemiSharp {
+                faces: d.mesh().faces.keys().copied().collect(),
+                decay: 0.25,
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "new-branch",
+                    vec![Operation::SetMaterial {
+                        faces: d.mesh().faces.keys().copied().collect(),
+                        material: 2,
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = pre_curved_capabilities();
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("curved_hard_surface_v1")
+            );
+        }
+    }
+    #[test]
+    fn curved_classifier_covers_nested_program_and_selection_payloads() {
+        for kind in [
+            "subdivide_semi_sharp",
+            "local_bevel",
+            "lattice",
+            "conform",
+            "conformal_uv",
+            "stitch_uv",
+            "pack_uv_density",
+        ] {
+            assert!(uses_curved(&serde_json::json!({"nested":[{"kind":kind}]})));
+        }
+        assert!(!uses_curved(&serde_json::json!({"kind":"subdivide"})));
     }
     #[test]
     fn equal_revision_foreign_prepared_owner_is_rejected() {

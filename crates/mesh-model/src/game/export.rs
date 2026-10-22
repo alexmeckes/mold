@@ -113,6 +113,16 @@ fn attribute(
     accessors.push(a);
     id
 }
+fn fallback_frame(normal: [f32; 3]) -> Result<[f32; 4], ModelError> {
+    let n = unit(normal.map(f64::from))?;
+    let axis = if n[0].abs() < 0.9 {
+        [1., 0., 0.]
+    } else {
+        [0., 1., 0.]
+    };
+    let t = unit(cross(axis, n))?;
+    Ok([t[0] as f32, t[1] as f32, t[2] as f32, 1.])
+}
 /// MikkTSpace reference algorithm (mikktspace crate), using split normals and UV0.
 /// Degenerate UVs are rejected: normal-map frames require a defined parameterization.
 fn mikk_tangents(m: &PolyMesh) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
@@ -181,10 +191,31 @@ fn mikk_tangents_for(
     {
         return Err(invalid("MikkTSpace tangent generation failed"));
     }
+    // Mikk's f32 angle weighting can return a finite zero vector at a very
+    // narrow corner even with nonzero UV/world area. Success alone is insufficient.
+    for (triangle, ns) in g.output.iter_mut().zip(&g.normals) {
+        for (frame, &normal) in triangle.iter_mut().zip(ns) {
+            let n = unit(normal.map(f64::from))?;
+            let raw = [frame[0] as f64, frame[1] as f64, frame[2] as f64];
+            let length = dot(raw, raw).sqrt();
+            let orthogonal = dot(raw, n);
+            if !length.is_finite()
+                || (length - 1.).abs() > 1e-3
+                || orthogonal.abs() > 1e-3
+                || ![-1., 1.].contains(&frame[3])
+            {
+                return Err(unsupported(
+                    "MikkTSpace produced an unsupported nonunit or nonorthogonal tangent frame",
+                ));
+            }
+            let tangent = unit(std::array::from_fn(|k| raw[k] - n[k] * orthogonal))?;
+            frame[..3].copy_from_slice(&tangent.map(|x| x as f32));
+        }
+    }
     Ok(g.output)
 }
 /// MikkTSpace frames for valid UVs; deterministic orthogonal frames for degenerate
-/// UVs. Fallback frames are diagnostic only, and are not normal-map compatible.
+/// UVs or unsupported Mikk frames. Fallback frames are not normal-map compatible.
 pub fn tangents(m: &PolyMesh) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
     match mikk_tangents(m) {
         Ok(t) => Ok(t),
@@ -195,14 +226,7 @@ pub fn tangents(m: &PolyMesh) -> Result<Vec<[[f32; 4]; 3]>, ModelError> {
                 .map(|ns| {
                     let mut result = [[0.; 4]; 3];
                     for (i, n) in ns.into_iter().enumerate() {
-                        let n = n.map(f64::from);
-                        let axis = if n[0].abs() < 0.9 {
-                            [1., 0., 0.]
-                        } else {
-                            [0., 1., 0.]
-                        };
-                        let t = unit(cross(axis, n))?;
-                        result[i] = [t[0] as f32, t[1] as f32, t[2] as f32, 1.];
+                        result[i] = fallback_frame(n)?;
                     }
                     Ok(result)
                 })
@@ -287,15 +311,27 @@ pub fn glb(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
     let mut images = vec![];
     let mut textures = vec![];
     for (material, tris) in groups {
-        let tangents = mikk_tangents_for(m, Some(material));
         let mat = options
             .materials
             .get(&material)
             .cloned()
             .unwrap_or_default();
-        if mat.normal_texture.is_some() {
-            tangents.as_ref().map_err(|e| invalid(e.to_string()))?;
-        }
+        let (tangents, mikk_compatible) = match mikk_tangents_for(m, Some(material)) {
+            Ok(frames) => (frames, true),
+            Err(error) if mat.normal_texture.is_some() => return Err(error),
+            Err(_) => (
+                tris.iter()
+                    .map(|(_, _, ti)| {
+                        let mut triangle = [[0.; 4]; 3];
+                        for (i, &n) in normals[*ti].iter().enumerate() {
+                            triangle[i] = fallback_frame(n)?;
+                        }
+                        Ok(triangle)
+                    })
+                    .collect::<Result<Vec<_>, ModelError>>()?,
+                false,
+            ),
+        };
         let mat_index = materials.len();
         let mut value = json!({"name":format!("material_{material}"),"pbrMetallicRoughness":{"baseColorFactor":mat.base_color,"metallicFactor":mat.metallic,"roughnessFactor":mat.roughness},"doubleSided":mat.double_sided,"alphaMode":mat.alpha_mode.clone().unwrap_or_else(|| if mat.base_color[3]<1. || m.faces.iter().any(|(id,f)| f.material==material && m.game_attributes.colors.get(id).is_some_and(|c|c.iter().any(|v|v[3]<1.))) { AlphaMode::Blend } else { AlphaMode::Opaque })});
         if mat.alpha_mode == Some(AlphaMode::Mask) {
@@ -335,9 +371,7 @@ pub fn glb(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
                 }
                 pos.push(p.to_vec());
                 ns.push(normals[ti][k].to_vec());
-                if let Ok(tangents) = &tangents {
-                    ts.push(tangents[local_ti][k].to_vec());
-                }
+                ts.push(tangents[local_ti][k].to_vec());
                 uv0.push(f.corner_uvs[corner].to_vec());
                 uv1.push(
                     m.game_attributes
@@ -370,7 +404,7 @@ pub fn glb(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
                 bounds
             ));
         }
-        if tangents.is_ok() {
+        {
             attributes["TANGENT"] = json!(attribute(
                 &mut data,
                 &mut views,
@@ -400,7 +434,7 @@ pub fn glb(m: &PolyMesh, options: &Options) -> Result<Vec<u8>, ModelError> {
                 false
             ));
         }
-        primitives.push(json!({"attributes":attributes,"material":mat_index,"mode":4}));
+        primitives.push(json!({"attributes":attributes,"material":mat_index,"mode":4,"extras":{"geometryTangentSpace":if mikk_compatible {"MIKKTSPACE"}else{"ORTHOGONAL_FALLBACK"}}}));
     }
     let mut root = json!({"asset":{"version":"2.0","generator":"geometry owned mesh kernel"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0,"name":"asset","rotation":[-std::f64::consts::FRAC_1_SQRT_2,0.,0.,std::f64::consts::FRAC_1_SQRT_2]}],"meshes":[{"primitives":primitives}],"materials":materials,"buffers":[{"byteLength":data.len()}],"bufferViews":views,"accessors":accessors});
     if !images.is_empty() {

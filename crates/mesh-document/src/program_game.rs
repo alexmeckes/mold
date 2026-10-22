@@ -157,8 +157,30 @@ impl Projection {
     }
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct UvPin {
+    pub face_index: u32,
+    pub corner: u32,
+    pub uv: [Scalar; 2],
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    ConformalUv {
+        channel: u32,
+        pins: Vec<UvPin>,
+    },
+    StitchUv {
+        channel: u32,
+        face_index: u32,
+        corner: u32,
+    },
+    PackUvDensity {
+        channel: u32,
+        pixels_per_unit: Scalar,
+        texture_size: [u32; 2],
+        padding_pixels: u32,
+    },
     DuplicateRegion {
         offset: [Scalar; 3],
         cap: mesh_model::game::RegionCap,
@@ -248,6 +270,39 @@ pub enum Edit {
 impl Edit {
     pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::game::Edit> {
         Ok(match self {
+            Self::ConformalUv { channel, pins } => mesh_model::game::Edit::ConformalUv {
+                channel: *channel,
+                pins: pins
+                    .iter()
+                    .map(|pin| {
+                        Ok(mesh_model::game::UvPin {
+                            face_index: pin.face_index,
+                            corner: pin.corner,
+                            uv: values(&pin.uv, p)?,
+                        })
+                    })
+                    .collect::<Result<_>>()?,
+            },
+            Self::StitchUv {
+                channel,
+                face_index,
+                corner,
+            } => mesh_model::game::Edit::StitchUv {
+                channel: *channel,
+                face_index: *face_index,
+                corner: *corner,
+            },
+            Self::PackUvDensity {
+                channel,
+                pixels_per_unit,
+                texture_size,
+                padding_pixels,
+            } => mesh_model::game::Edit::PackUvDensity {
+                channel: *channel,
+                pixels_per_unit: pixels_per_unit.evaluate(p)?,
+                texture_size: *texture_size,
+                padding_pixels: *padding_pixels,
+            },
             Self::DuplicateRegion { offset, cap } => mesh_model::game::Edit::DuplicateRegion {
                 offset: values(offset, p)?,
                 cap: *cap,

@@ -1,0 +1,109 @@
+{
+  "target_pixels_per_unit": 128,
+  "texture_size": [
+    2048,
+    2048
+  ],
+  "materials": [
+    {
+      "material": 0,
+      "channel": 0,
+      "charts": 178,
+      "overlaps": 0,
+      "chart_density_min": 127.99947436994793,
+      "chart_density_max": 128.00023692607962,
+      "triangle_density_min": 127.99944768809642,
+      "triangle_density_max": 128.000612799937
+    },
+    {
+      "material": 0,
+      "channel": 1,
+      "charts": 178,
+      "overlaps": 0,
+      "chart_density_min": 127.99947436994793,
+      "chart_density_max": 128.00023692607962,
+      "triangle_density_min": 127.99944768809642,
+      "triangle_density_max": 128.000612799937
+    },
+    {
+      "material": 1,
+      "channel": 0,
+      "charts": 1,
+      "overlaps": 0,
+      "chart_density_min": 127.99999824803645,
+      "chart_density_max": 127.99999824803645,
+      "triangle_density_min": 127.80549696370491,
+      "triangle_density_max": 128.17444710410618
+    },
+    {
+      "material": 1,
+      "channel": 1,
+      "charts": 1,
+      "overlaps": 0,
+      "chart_density_min": 127.99999824803645,
+      "chart_density_max": 127.99999824803645,
+      "triangle_density_min": 127.80549696370491,
+      "triangle_density_max": 128.17444710410618
+    },
+    {
+      "material": 2,
+      "channel": 0,
+      "charts": 1,
+      "overlaps": 0,
+      "chart_density_min": 128.000002319493,
+      "chart_density_max": 128.000002319493,
+      "triangle_density_min": 127.99998770956128,
+      "triangle_density_max": 128.0000334642033
+    },
+    {
+      "material": 2,
+      "channel": 1,
+      "charts": 1,
+      "overlaps": 0,
+      "chart_density_min": 128.000002319493,
+      "chart_density_max": 128.000002319493,
+      "triangle_density_min": 127.99998770956128,
+      "triangle_density_max": 128.0000334642033
+    },
+    {
+      "material": 3,
+      "channel": 0,
+      "charts": 49,
+      "overlaps": 0,
+      "chart_density_min": 127.99979960033016,
+      "chart_density_max": 128.00053273317397,
+      "triangle_density_min": 31.182371669487246,
+      "triangle_density_max": 195.6940682163555
+    },
+    {
+      "material": 3,
+      "channel": 1,
+      "charts": 49,
+      "overlaps": 0,
+      "chart_density_min": 127.99979960033016,
+      "chart_density_max": 128.00053273317397,
+      "triangle_density_min": 31.182371669487246,
+      "triangle_density_max": 195.6940682163555
+    },
+    {
+      "material": 4,
+      "channel": 0,
+      "charts": 1,
+      "overlaps": 0,
+      "chart_density_min": 128.000002665285,
+      "chart_density_max": 128.000002665285,
+      "triangle_density_min": 128.00000218031565,
+      "triangle_density_max": 128.00000315025434
+    },
+    {
+      "material": 4,
+      "channel": 1,
+      "charts": 1,
+      "overlaps": 0,
+      "chart_density_min": 128.000002665285,
+      "chart_density_max": 128.000002665285,
+      "triangle_density_min": 128.00000218031565,
+      "triangle_density_max": 128.00000315025434
+    }
+  ]
+}

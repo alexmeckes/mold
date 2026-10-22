@@ -75,11 +75,14 @@ may move coordinates outside the atlas. Degenerate total UV area rejects.
 Program padding and density controls accept Scalars.
 
 GLB uses the `mikktspace` Rust implementation with split normals and UV0 for
-MikkTSpace tangents. Diagnostic `shading_frames` can return deterministic
-orthogonal fallback frames when tangent generation fails; those frames do not
-promise normal-map compatibility. Normal-textured GLB primitives require valid
-MikkTSpace tangents and reject incompatible UVs rather than exporting fallback
-normal-map frames.
+MikkTSpace tangents. Frames are audited for finite unit length, normal
+orthogonality and handedness; very narrow corners can yield a zero Mikk vector
+even when triangle UV/world areas are nonzero. `shading_frames` and GLB materials
+without a normal texture use deterministic orthogonal fallback frames when the
+Mikk audit fails. Fallbacks do not promise normal-map compatibility. Each exported
+primitive identifies its policy in `extras.geometryTangentSpace` as `MIKKTSPACE`
+or `ORTHOGONAL_FALLBACK`. Normal-textured primitives require valid MikkTSpace
+frames and reject unsupported corners/UVs rather than exporting fallback frames.
 
 Material options retain PBR factors and add optional `base_color_texture`,
 `metallic_roughness_texture` and `normal_texture`, each with `uri` and `tex_coord`.

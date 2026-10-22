@@ -156,6 +156,27 @@ pub(super) fn apply(
     let vs = vertices(m, fs)?;
     let mut roles = BTreeMap::from([("faces".into(), fs.to_vec())]);
     match edit {
+        Edit::ConformalUv { channel, pins } => {
+            uv_authoring::conformal(m, fs, *channel, pins)?;
+        }
+        Edit::StitchUv {
+            channel,
+            face_index,
+            corner,
+        } => uv_authoring::stitch(m, fs, *channel, *face_index, *corner)?,
+        Edit::PackUvDensity {
+            channel,
+            pixels_per_unit,
+            texture_size,
+            padding_pixels,
+        } => uv_authoring::pack_density(
+            m,
+            fs,
+            *channel,
+            *pixels_per_unit,
+            *texture_size,
+            *padding_pixels,
+        )?,
         Edit::DuplicateRegion { offset, cap } => {
             return region_edit::relocate(m, fs, *offset, false, *cap, provenance);
         }

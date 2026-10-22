@@ -244,5 +244,26 @@
       "fillet",
       "modified"
     ]
+  },
+  "conformal_uv": {
+    "category": "edit",
+    "constraints": "Existing UV0/1 charts must be positive, nonoverlapping seam-bounded disks; 1..2048 unique selected faces, <=2048 triangles, <=256 graph vertices per LSCM solve. At most128 explicit pins, face_index indexes canonical sorted selected faces and corner indexes that face; conflicting node pins reject. Each chart needs>=2 distinct pinned nodes/UV targets; empty pins retain canonical first boundary node and halfway-boundary-walk node per chart (distinct existing UVs), independent of floating distance ties. Targets/output finite within1e6. Pivoted normal-equation solve relative pivot cutoff1e-12, residual audit1e-7; reject folded/collapsed/overlapping represented UVs. Other channels unchanged. Direct report distinguishes actual original energy from pin-updated constrained baseline; solve must not regress constrained baseline within1e-8*(1+baseline), moved pins need not improve original energy.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "stitch_uv": {
+    "category": "edit",
+    "constraints": "Existing positive nonoverlapping UV0/1 selection, <=2048 faces/triangles. face_index indexes canonical sorted selection and corner starts its shared physical boundary edge; two selected incident faces must belong to different charts. Addressed chart remains fixed; opposite chart receives orientation-preserving endpoint similarity, endpoints exact. Reject zero-length edges, coordinate overflow>1e6 or resulting selected overlap. Clears only addressed seam and only when both authored UV channels match exactly (absent UV1 both sides allowed); other channel and inherited seams/creases retained. New discontinuities marked.",
+    "face_roles": [
+      "faces"
+    ]
+  },
+  "pack_uv_density": {
+    "category": "edit",
+    "constraints": "Existing positive UV0/1 charts,1..2048 unique faces and<=2048 triangles, positive finite pixels_per_unit, texture dimensions1..65536 and padding_pixels0..32768. Per-chart uniform pixel scaling sets area-based requested density, then deterministic canonical face-ID chart-order shelf translation into unit atlas without rotation or global density reduction. Reject no-fit, folded/collapsed/overlapping result or output coordinates>1e6; other channels unchanged. Density is area-based, not per-triangle stretch correction or packing-efficiency guarantee; selected-only overlap audit. Each original chart represented pixel/world area density must match target within relative1e-5 after f32 rounding, otherwise reject; per-triangle density variation remains allowed.",
+    "face_roles": [
+      "faces"
+    ]
   }
 }

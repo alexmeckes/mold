@@ -2,9 +2,10 @@
 """Inspect this milestone's exported nonindexed GLB with the repository's local WebGL viewer.
 Reads actual buffers, mesh references and node transforms; no scene reconstruction from manifests.
 """
-import json, struct, sys
+import argparse, html, json, struct
 from pathlib import Path
-file=Path(sys.argv[1]);raw=file.read_bytes();n=int.from_bytes(raw[12:16],'little');g=json.loads(raw[20:20+n]);data=raw[28+n:]
+parser=argparse.ArgumentParser(description=__doc__);parser.add_argument("glb",type=Path);parser.add_argument("--title",default="Equipment crate · exported GLB");args=parser.parse_args()
+file=args.glb;raw=file.read_bytes();n=int.from_bytes(raw[12:16],'little');g=json.loads(raw[20:20+n]);data=raw[28+n:]
 identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
 def mul(a,b):return [sum(a[k*4+r]*b[c*4+k] for k in range(4)) for c in range(4) for r in range(4)]
 def transform(a,p,w=1):return [sum(a[c*4+r]*p[c] for c in range(3))+a[12+r]*w for r in range(3)]
@@ -32,6 +33,6 @@ def visit(index,parent):
 for i in g['scenes'][g.get('scene',0)]['nodes']:visit(i,identity)
 s['edge_count']=len(s['edges'])
 template=(Path(__file__).resolve().parents[2]/'crates/mesh-cli/assets/viewer.html').read_text()
-html=template.replace('__MESH_SNAPSHOT__',json.dumps(s).replace('<','\\u003c')).replace('Geometry inspection','Equipment crate · exported GLB').replace('This is an immutable snapshot. Edits run through the headless command interface.','Exported rigid parts in their initial pose. Geometry-only inspection; animation is verified independently in Godot.')
+html=template.replace('__MESH_SNAPSHOT__',json.dumps(s).replace('<','\\u003c')).replace('Geometry inspection',html.escape(args.title)).replace('This is an immutable snapshot. Edits run through the headless command interface.','Exported rigid parts in their initial pose. Geometry-only inspection; animation is verified independently in Godot.')
 (file.parent/(file.stem+'-viewer.html')).write_text(html)
 print(json.dumps({'instances':len([n for n in g['nodes'] if 'mesh' in n]),'meshes':len(g['meshes']),'triangles':len(s['triangles'])}))

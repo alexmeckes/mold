@@ -1,0 +1,95 @@
+{
+  "density_target": 128,
+  "density_atlas": [
+    2048,
+    2048
+  ],
+  "density_reports": [
+    {
+      "material": 0,
+      "channel": 0,
+      "charts": 178,
+      "triangle_density_min": 127.99944768809642,
+      "triangle_density_max": 128.000612799937
+    },
+    {
+      "material": 0,
+      "channel": 1,
+      "charts": 178,
+      "triangle_density_min": 127.99944768809642,
+      "triangle_density_max": 128.000612799937
+    },
+    {
+      "material": 1,
+      "channel": 0,
+      "charts": 1,
+      "triangle_density_min": 127.80549696370491,
+      "triangle_density_max": 128.17444710410618
+    },
+    {
+      "material": 1,
+      "channel": 1,
+      "charts": 1,
+      "triangle_density_min": 127.80549696370491,
+      "triangle_density_max": 128.17444710410618
+    },
+    {
+      "material": 2,
+      "channel": 0,
+      "charts": 1,
+      "triangle_density_min": 127.99998770956128,
+      "triangle_density_max": 128.0000334642033
+    },
+    {
+      "material": 2,
+      "channel": 1,
+      "charts": 1,
+      "triangle_density_min": 127.99998770956128,
+      "triangle_density_max": 128.0000334642033
+    },
+    {
+      "material": 3,
+      "channel": 0,
+      "charts": 49,
+      "triangle_density_min": 31.182371669487246,
+      "triangle_density_max": 195.6940682163555
+    },
+    {
+      "material": 3,
+      "channel": 1,
+      "charts": 49,
+      "triangle_density_min": 31.182371669487246,
+      "triangle_density_max": 195.6940682163555
+    },
+    {
+      "material": 4,
+      "channel": 0,
+      "charts": 1,
+      "triangle_density_min": 128.00000218031565,
+      "triangle_density_max": 128.00000315025434
+    },
+    {
+      "material": 4,
+      "channel": 1,
+      "charts": 1,
+      "triangle_density_min": 128.00000218031565,
+      "triangle_density_max": 128.00000315025434
+    }
+  ],
+  "gpu_cpu_max_position_delta": 1.7881393432617188e-07,
+  "uv_maxima": {
+    "uv0": 1.1920928955078125e-07,
+    "uv1": 1.1920928955078125e-07
+  },
+  "uv_tolerance": 2e-06,
+  "topology_material_shading_edges_colors_exact": true,
+  "parameter_regeneration": true,
+  "undo_redo_native_reopen": true,
+  "invalid_parameter_atomic": true,
+  "uv_materials": 5,
+  "uv_channels": 2,
+  "explicit_visor_pins": 2,
+  "hinge_samples": 5,
+  "position_tolerance": 2e-06,
+  "native_reopen_continue": true
+}

@@ -1,0 +1,35 @@
+    Finished `release` profile [optimized] target(s) in 0.13s
+     Running tests/surface_finishing.rs (target/release/deps/surface_finishing-bd9e0c4fc8569c2f)
+
+running 5 tests
+test material_texture_requirements_apply_only_to_faces_using_that_material ... ok
+test explicit_opaque_overrides_auto_alpha_and_uv1_normal_map_rejects ... ok
+test texture_uris_explicit_alpha_and_mikk_frames_export ... ok
+test connected_charts_share_uvs_and_density_has_physical_units ... ok
+test bends_split_charts_and_mirrored_uvs_flip_handedness ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/tangent_export.rs (target/release/deps/tangent_export-3a51f0ff97dac3c4)
+
+running 2 tests
+test finite_zero_mikk_corner_gets_explicit_valid_fallback_without_normal_map ... ok
+test ordinary_mikk_frames_keep_compatibility_marker ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/uv_authoring.rs (target/release/deps/uv_authoring-eea7a35dd40eda73)
+
+running 9 tests
+test tiny_chart_density_quantization_rejects_without_mutation ... ok
+test packing_matches_density_in_rectangular_texture_without_rescaling_no_fit ... ok
+test tiny_world_perturbation_does_not_reorder_equal_height_chart_placements ... ok
+test moved_pin_report_separates_original_and_constrained_energy ... ok
+test stitching_aligns_shared_edge_and_clears_only_compatible_seam ... ok
+test warped_chart_and_explicit_pins_have_lower_energy_and_exact_targets ... ok
+test conformal_solve_reduces_measured_distortion_and_preserves_attributes ... ok
+test malformed_pins_and_overlapping_inputs_reject_atomically ... ok
+test automatic_boundary_anchors_stay_stable_under_one_ulp_geometry_change ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
