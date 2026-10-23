@@ -45,6 +45,33 @@ impl Patch {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct PartialStrip {
+    pub row: Vec<[Scalar; 3]>,
+    pub patch: Patch,
+    pub end_transitions: [Vec<u32>; 2],
+}
+impl PartialStrip {
+    pub(crate) fn compile(
+        &self,
+        program: &Program,
+    ) -> Result<mesh_model::partial_quad_strip_remove::Params> {
+        if !(4..=32).contains(&self.row.len()) {
+            return Err(failure(None, "partial strip requires 4..32 row anchors"));
+        }
+        Ok(mesh_model::partial_quad_strip_remove::Params {
+            row: self
+                .row
+                .iter()
+                .map(|v| values(v, program))
+                .collect::<Result<_>>()?,
+            patch: self.patch.compile(program)?,
+            end_transitions: self.end_transitions.clone(),
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Ring {
     pub fraction: Scalar,
     #[serde(default = "zero")]
@@ -80,7 +107,9 @@ impl Band {
 
 pub(crate) fn dependencies<'a>(edit: &'a Edit, primary: &Target) -> Result<Vec<&'a Target>> {
     let (kind, min, max) = match edit {
-        Edit::QuadPatchReplace { .. } => (EntityKind::Face, 1, 64),
+        Edit::PartialQuadStripRemove { .. } | Edit::QuadPatchReplace { .. } => {
+            (EntityKind::Face, 1, 64)
+        }
         Edit::InsetCurvedRegion { .. } | Edit::QuadRegionInset { .. } => (EntityKind::Face, 2, 32),
         Edit::QuadInsetBand { .. } => (EntityKind::Face, 1, 1),
         Edit::QuadStripRemove { .. } => (EntityKind::Edge, 4, 64),
@@ -176,5 +205,27 @@ impl CurvedInset {
                 })
                 .collect::<Result<_>>()?,
         })
+    }
+}
+
+#[cfg(test)]
+mod partial_strip_tests {
+    use super::*;
+    #[test]
+    fn partial_strip_scalars_resolve_and_target_kind_is_checked() {
+        let p: Program = serde_json::from_value(serde_json::json!({"version":1,"parameters":{"height":{"value":0.25,"min":0.1,"max":0.5}},"steps":[]})).unwrap();
+        let controls: PartialStrip = serde_json::from_value(serde_json::json!({"row":[[1,2,{"parameter":"height"}],[2,2,0],[3,2,0],[4,2,0]],"patch":{"boundary_anchor":[0,0,0],"anchor_tolerance":0.0001,"interior_points":[[1,1,{"parameter":"height"}]],"topology":{"kind":"authored","quads":[[0,1,2,3]]},"max_distance":{"parameter":"height"}},"end_transitions":[[0],[1]]})).unwrap();
+        let compiled = controls.compile(&p).unwrap();
+        assert_eq!(compiled.row[0][2], 0.25);
+        assert_eq!(compiled.patch.interior_points[0][2], 0.25);
+        assert_eq!(compiled.patch.max_distance, 0.25);
+        let edit = Edit::PartialQuadStripRemove {
+            params: Box::new(controls),
+        };
+        let face:Target=serde_json::from_value(serde_json::json!({"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.9}},"entity_kind":"face","min_count":20,"max_count":20})).unwrap();
+        assert!(dependencies(&edit, &face).is_ok());
+        let mut edge = face.clone();
+        edge.entity_kind = EntityKind::Edge;
+        assert!(dependencies(&edit, &edge).is_err());
     }
 }

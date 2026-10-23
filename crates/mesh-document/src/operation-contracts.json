@@ -8986,9 +8986,18 @@
       "2..32 source quads; 4..64 boundary samples; <=64 new guides and <=64 output quads; conservative pre-retirement source vertices plus guides <=16384, source faces plus generated faces <=4096, and <=32768 source edges; shared quad-junction field, winding and collision audits apply. Before f32 rounding, coordinates <=1e8 and roundoff <=8e-6 times min(source edges, width gaps, nonzero depths and successive depth differences); interior normalized solve pivots >1e-10 and residual <=1e-8 times that feature minimum."
     ],
     "limits": {
-      "selected_faces": {"min": 2, "max": 32},
-      "rings": {"min": 1, "max": 4},
-      "boundary_vertices": {"min": 4, "max": 64},
+      "selected_faces": {
+        "min": 2,
+        "max": 32
+      },
+      "rings": {
+        "min": 1,
+        "max": 4
+      },
+      "boundary_vertices": {
+        "min": 4,
+        "max": 64
+      },
       "new_guides": 64,
       "generated_quads": 64,
       "source_edges": 32768,
@@ -8997,8 +9006,8 @@
       "source_faces_plus_generated_faces": 4096,
       "miter_width_multiple": 8,
       "coordinate_feature_ratio": 100000000,
-      "relative_f32_roundoff": 0.000008,
-      "relative_solve_residual": 0.00000001
+      "relative_f32_roundoff": 8e-06,
+      "relative_solve_residual": 1e-08
     },
     "attribute_policy": "Uniform material/shading, coherent source UV0/optional UV1/colors sampled by shared quad-junction nearest-source-triangle field policy at new positions; source boundary and outside exact; protected retiring edges and incompatible fields reject. New edges unmarked.",
     "face_roles": [
@@ -9240,5 +9249,284 @@
       }
     },
     "example_context": "Direct shape on a size [2,2] plane with its quad explicitly marked ZeroTwo; resolve current face IDs. See runnable scalar patch example for a four-face cap and parameter regeneration."
+  },
+  "partial_quad_strip_remove": {
+    "native_capability": "partial_quad_strip_remove_v1",
+    "selection": "1..64 distinct all-quad faces forming one oriented manifold disk containing the open support row and both endpoint neighborhoods",
+    "constraints": [
+      "4..32 ordered unique finite row anchors uniquely resolve to interior source vertices within patch.anchor_tolerance. Consecutive anchors must share internal edges; the complete row retires.",
+      "Each core edge (all except first and last row edges) prescribes one exact merged quad from its two adjacent source quads. Authored output must contain every core quad once with matching orientation and positions.",
+      "Explicit authored topology only; no reference projection. Two nonempty disjoint face-index groups partition all non-core output quads. Each endpoint group is an oriented manifold disk attaching to its own core end rail and never the opposite end rail.",
+      "Output must strictly reduce face count. Boundary vertices/edges, outside geometry and corner fields remain exact. Interior valences 3..5; protected retired seams/creases and field discontinuities reject.",
+      "Inherits quad_patch_replace bounds: 1..64 output quads, 0..64 interior guides, 4..64 boundary vertices; positive finite max_distance <=1e6 is certified bidirectionally over complete represented triangle surfaces using exact rational distance bounds (depth 8, shared 2,000,000 triangle-pair budget). Uncertifiable bounds reject atomically.",
+      "Whole-source topology/precision/resource validation and all-quad authored end transitions prevent T junctions. New interior guides may add transition poles; no guide may exactly reinsert a retired row position."
+    ],
+    "attribute_policy": "Boundary/outside fields exact; coherent interior UV0/UV1/colors sample source triangles; uniform material/shading retained. Replacement faces record selected source ancestry. No retirement of protected seams or creases.",
+    "face_roles": [
+      "faces",
+      "patch",
+      "core",
+      "transition_start",
+      "transition_end"
+    ],
+    "edge_roles": [
+      "boundary",
+      "interior"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5"
+    ],
+    "example_context": "Illustrative revision-scoped IDs; use named face outputs or count-checked program targets. See docs/partial-quad-strip-removal.md for a reusable complete authored template.",
+    "example": {
+      "kind": "partial_quad_strip_remove",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "params": {
+          "row": [
+            [
+              1,
+              2,
+              0
+            ],
+            [
+              2,
+              2,
+              0
+            ],
+            [
+              3,
+              2,
+              0
+            ],
+            [
+              4,
+              2,
+              0
+            ]
+          ],
+          "patch": {
+            "boundary_anchor": [
+              0,
+              0,
+              0
+            ],
+            "anchor_tolerance": 0.0001,
+            "interior_points": [
+              [
+                1.5377944596416508,
+                1.346694999163242,
+                0
+              ],
+              [
+                2.0,
+                1.0,
+                0
+              ],
+              [
+                3.0,
+                1.0,
+                0
+              ],
+              [
+                4.368672574826915,
+                1.5762667144798592,
+                0
+              ],
+              [
+                1.4794840267405798,
+                2.7988276533883134,
+                0
+              ],
+              [
+                4.765538953673589,
+                2.660264098499284,
+                0
+              ],
+              [
+                0.4908466356219625,
+                2.9908305311952614,
+                0
+              ],
+              [
+                2.0,
+                3.0,
+                0
+              ],
+              [
+                3.0,
+                3.0,
+                0
+              ],
+              [
+                4.54956111900114,
+                3.3029191603074977,
+                0
+              ]
+            ],
+            "topology": {
+              "kind": "authored",
+              "quads": [
+                [
+                  17,
+                  18,
+                  22,
+                  16
+                ],
+                [
+                  25,
+                  26,
+                  10,
+                  11
+                ],
+                [
+                  26,
+                  23,
+                  27,
+                  10
+                ],
+                [
+                  27,
+                  8,
+                  9,
+                  10
+                ],
+                [
+                  4,
+                  5,
+                  6,
+                  21
+                ],
+                [
+                  24,
+                  22,
+                  12,
+                  13
+                ],
+                [
+                  15,
+                  24,
+                  13,
+                  14
+                ],
+                [
+                  16,
+                  22,
+                  24,
+                  15
+                ],
+                [
+                  3,
+                  4,
+                  21,
+                  20
+                ],
+                [
+                  22,
+                  25,
+                  11,
+                  12
+                ],
+                [
+                  18,
+                  19,
+                  25,
+                  22
+                ],
+                [
+                  23,
+                  7,
+                  8,
+                  27
+                ],
+                [
+                  0,
+                  1,
+                  18,
+                  17
+                ],
+                [
+                  1,
+                  2,
+                  19,
+                  18
+                ],
+                [
+                  20,
+                  21,
+                  23,
+                  26
+                ],
+                [
+                  21,
+                  6,
+                  7,
+                  23
+                ],
+                [
+                  2,
+                  3,
+                  20,
+                  19
+                ],
+                [
+                  19,
+                  20,
+                  26,
+                  25
+                ]
+              ]
+            },
+            "max_distance": 0.1
+          },
+          "end_transitions": [
+            [
+              0,
+              1,
+              5,
+              6,
+              7,
+              9,
+              10,
+              12,
+              13,
+              16
+            ],
+            [
+              2,
+              3,
+              4,
+              8,
+              11,
+              14,
+              15
+            ]
+          ]
+        }
+      }
+    }
   }
 }
