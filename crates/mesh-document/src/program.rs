@@ -461,6 +461,9 @@ pub enum Edit {
         offset: [Scalar; 3],
         segments: u32,
     },
+    ExtrudeNormalRegion {
+        params: crate::program_mesh_edit::ExtrudeNormalRegion,
+    },
     ExtrudeCurvedRegion {
         params: crate::program_mesh_edit::ExtrudeCurvedRegion,
     },
@@ -1730,6 +1733,9 @@ impl Edit {
             Self::ExtrudeEdges { offset, segments } => SelectionOperation::ExtrudeEdges {
                 offset: values(offset, p)?,
                 segments: *segments,
+            },
+            Self::ExtrudeNormalRegion { params } => SelectionOperation::ExtrudeNormalRegion {
+                params: params.compile(p)?,
             },
             Self::ExtrudeCurvedRegion { params } => SelectionOperation::ExtrudeCurvedRegion {
                 params: params.compile(p)?,

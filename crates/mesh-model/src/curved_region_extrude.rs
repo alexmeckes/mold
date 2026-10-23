@@ -17,7 +17,7 @@ pub struct Params {
     pub tangent: [f32; 3],
 }
 
-fn closed(source: &PolyMesh) -> Result<bool, ModelError> {
+pub(crate) fn closed(source: &PolyMesh) -> Result<bool, ModelError> {
     let mut incidence = BTreeMap::new();
     for f in source.faces.values() {
         for (i, j) in f.boundary_corner_pairs()? {
@@ -271,7 +271,7 @@ pub(crate) fn build(
     Ok(plan)
 }
 
-fn curved_region(
+pub(crate) fn curved_region(
     m: &PolyMesh,
     ids: &[FaceId],
     direction: [f32; 3],

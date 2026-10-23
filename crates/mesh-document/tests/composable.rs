@@ -229,6 +229,7 @@ fn without_composable(d: &Document) -> String {
             && c != "quad_region_inset_v1"
             && c != "curved_region_extrusion_v1"
             && c != "fit_loop_curve_v1"
+            && c != "extrude_normal_region_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
             && c != "finishing_attributes_v1"

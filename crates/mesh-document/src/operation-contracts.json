@@ -8976,4 +8976,76 @@
     },
     "example_context": "Create a size-[2,2] plane. Fixture IDs only; prefer named/count-checked edge outputs. See docs/fit-loop-curve.md."
   }
+,
+  "extrude_normal_region": {
+    "native_capability": "extrude_normal_region_v1",
+    "selection": "1..1024 edge-connected quad faces forming one consistently oriented topological disk; one 3..64-vertex boundary; ordinary planar or explicit warped quads",
+    "constraints": [
+      "finite nonzero signed distance, finite positive taper; 1..64 wall segments",
+      "normal per source vertex is normalized sum of vector areas of selected incident faces only; face vector area is sum of its oriented represented triangle cross products, with full face contribution once per incident vertex; frozen for all segments",
+      "centroid is arithmetic mean of unique selected source vertices; at t=segment/segments target = centroid + (1+t*(taper-1))*(source-centroid) + t*distance*source_vertex_normal; uniform taper scales all three coordinate components, including curved source depth",
+      "one coherently oriented quad disk, no holes; every source triangle must have cosine >0.25 with selected area-average direction and with every selected face vertex normal; represented cap triangles retain source-facing cosine >0.25",
+      "source <=4096 faces, <=16384 vertices and <=16384 triangles; selected <=1024 quads; boundary 3..64 vertices; generated <=16384 wall faces and <=65536 vertices",
+      "dimension is minimum of shortest selected edge, absolute distance/segments and shortest edge times min(1,taper); source coordinates, centroid, distance, tapered source radius and generated coordinates bounded by dimension*1e8; represented target error <=dimension*8e-6; normal travel from tapered source point retains sign with error <=dimension*16e-6",
+      "cap graph and individual face/corner fields retained; generated walls use explicit bounded-fold quad diagonals; neighboring faces remain fixed",
+      "positive distance raises along oriented normals; negative distance creates an inward recess when the full candidate remains valid; closed source and candidate receive shell orientation/nesting certification",
+      "full source/candidate topology, fields, triangulation and spatial contact/intersection validation; no publication on failure; no automatic trimming or self-collision repair"
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 1024
+      },
+      "segments": {
+        "min": 1,
+        "max": 64
+      },
+      "holes": {
+        "min": 0,
+        "max": 0
+      },
+      "corners_per_boundary": {
+        "min": 3,
+        "max": 64
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "generated_faces": 16384,
+      "generated_vertices": 65536,
+      "minimum_source_and_cap_normal_cosine": 0.25,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 8e-06
+    },
+    "face_roles": [
+      "cap",
+      "top",
+      "sides",
+      "side_faces",
+      "outer_walls"
+    ],
+    "edge_roles": [
+      "root",
+      "top"
+    ],
+    "vertex_roles": [
+      "top",
+      "ring_<segment>"
+    ],
+    "attribute_policy": "Retains cap face IDs, individual corner UV0/optional UV1/RGBA/material/shading and hole metadata, including internal chart seams and partitions. Mapped cap edges inherit source seam/crease. Each side inherits boundary owner material/shading/endpoint RGBA, independent unit UV0 and matching UV1 when owner has it. All wall perimeters are seams; ring edges inherit source crease; remote attrs retained.",
+    "example": {
+      "kind": "extrude_normal_region",
+      "parameters": {
+        "faces": [
+          10
+        ],
+        "params": {
+          "distance": -0.25,
+          "taper": 0.8,
+          "segments": 2
+        }
+      }
+    },
+    "example_context": "Direct example on upward face 10 of a fresh size [2,2,2] box. For curved surfaces resolve current named/count-checked face targets; see docs/examples/extrude-normal-region.jsonl."
+  }
 }

@@ -1,0 +1,6 @@
+{"command":"describe_operation","operation":"extrude_normal_region"}
+{"command":"apply","request_id":"normal-recess","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"distance":{"value":-0.08,"min":-0.3,"max":0.3},"taper":{"value":0.9,"min":0.6,"max":1.2}},"steps":[{"name":"head","action":{"kind":"sphere","radius":1,"segments":16,"rings":8}},{"name":"recess","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,1,0],"min_dot":0.9}},"entity_kind":"face","min_count":4,"max_count":4},"operation":{"kind":"extrude_normal_region","params":{"distance":{"parameter":"distance"},"taper":{"parameter":"taper"},"segments":2}}}}]}}]}
+{"command":"resolve","name":"recess.cap"}
+{"command":"apply","request_id":"regenerate-normal","expected_revision":1,"commands":[{"command":"set_parameters","values":{"distance":0.12,"taper":1}}]}
+{"command":"resolve","name":"recess.edges.top"}
+{"command":"inspect"}
