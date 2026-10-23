@@ -70,6 +70,9 @@ fn native_capability_order_is_stable() {
             "anatomy_modeling_tools_v1",
             "facial_modeling_tools_v1",
             "subdivision_topology_tools_v1",
+            "quad_region_inset_v1",
+            "curved_region_extrusion_v1",
+            "fit_loop_curve_v1",
         ]
     );
 }
@@ -3525,4 +3528,42 @@ fn curved_region_extrusion_capability_guards_current_history_and_abandoned_recei
     assert!(!uses_curved_region_extrusion(
         &serde_json::json!({"kind":"spherize"})
     ));
+}
+
+#[test]
+fn fit_loop_curve_capability_guard_covers_retained_program_requests() {
+    let request: serde_json::Value = serde_json::from_str(
+        include_str!("../../../../docs/examples/fit-loop-curve.jsonl")
+            .lines()
+            .nth(1)
+            .unwrap(),
+    )
+    .unwrap();
+    let program: program::Program =
+        serde_json::from_value(request["commands"][0]["program"].clone()).unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "fit",
+        vec![Command::DefineProgram { program }],
+        &mut Reference,
+    )
+    .unwrap();
+    d.undo().unwrap();
+    let mut state: FileEnvelope = serde_json::from_str(&d.to_json().unwrap()).unwrap();
+    state.payload.capabilities = capabilities_before("fit_loop_curve_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state.payload))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("fit_loop_curve_v1")
+    );
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("fit_loop_curve_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"fit_loop_curve_v1".into())
+    );
 }

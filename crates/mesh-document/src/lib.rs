@@ -401,6 +401,11 @@ pub enum SelectionOperation {
         radii: [f32; 2],
         strength: f32,
     },
+    FitLoopCurve {
+        points: Vec<[f32; 3]>,
+        landmarks: Vec<mesh_model::loop_shaping::CurveLandmark>,
+        strength: f32,
+    },
     SpaceLoop {
         pins: Option<String>,
         strength: f32,
@@ -2116,6 +2121,16 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             normal: *normal,
             axis: *axis,
             radii: *radii,
+            strength: *strength,
+        },
+        SelectionOperation::FitLoopCurve {
+            points,
+            landmarks,
+            strength,
+        } => Operation::FitLoopCurve {
+            edges: edges()?,
+            points: points.clone(),
+            landmarks: landmarks.clone(),
             strength: *strength,
         },
         SelectionOperation::SpaceLoop { pins, strength } => Operation::SpaceLoop {

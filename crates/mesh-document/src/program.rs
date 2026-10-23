@@ -15,6 +15,14 @@ pub struct Parameter {
     pub max: f64,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CurveLandmark {
+    pub source: [Scalar; 3],
+    pub point_index: u32,
+    pub pinned: bool,
+}
+
 /// A literal or a bounded affine reference; no scripting or arbitrary expressions.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(untagged)]
@@ -390,6 +398,11 @@ pub enum Edit {
         normal: [Scalar; 3],
         axis: [Scalar; 3],
         radii: [Scalar; 2],
+        strength: Scalar,
+    },
+    FitLoopCurve {
+        points: Vec<[Scalar; 3]>,
+        landmarks: Vec<CurveLandmark>,
         strength: Scalar,
     },
     SpaceLoop {
@@ -1627,6 +1640,27 @@ impl Edit {
                 normal: values(normal, p)?,
                 axis: values(axis, p)?,
                 radii: values(radii, p)?,
+                strength: strength.evaluate(p)?,
+            },
+            Self::FitLoopCurve {
+                points,
+                landmarks,
+                strength,
+            } => SelectionOperation::FitLoopCurve {
+                points: points
+                    .iter()
+                    .map(|v| values(v, p))
+                    .collect::<Result<Vec<_>>>()?,
+                landmarks: landmarks
+                    .iter()
+                    .map(|v| {
+                        Ok(mesh_model::loop_shaping::CurveLandmark {
+                            source: values(&v.source, p)?,
+                            point_index: v.point_index,
+                            pinned: v.pinned,
+                        })
+                    })
+                    .collect::<Result<Vec<_>>>()?,
                 strength: strength.evaluate(p)?,
             },
             Self::SpaceLoop { strength, .. } => SelectionOperation::SpaceLoop {
