@@ -21,6 +21,25 @@ FIXTURE = ROOT/'artifacts/subdivision-surface-control/gpu/after-controls-cage.na
 f32 = control.f32
 
 
+
+class Session(control.Session):
+    def checkpoint(self, label):
+        replay = driver.Session(self.binary, self.out/(label+'-replay'), self.reference)
+        try:
+            replay.call(dict(command='load', expected_revision=replay.rev, path=str(self.source)))
+            if self.commands:
+                # The inherited checkpoint retains earlier surface-control receipts.
+                # This workflow owns its replay IDs; a reused ID must still conflict.
+                replay.apply('subdivision-form-controls-'+label, self.commands)
+            assert replay.mesh() == self.mesh()
+            path = self.out/(label+'.native.json')
+            replay.call(dict(command='save', path=str(path)))
+            replay.evidence['exact_cage_replay'] = True
+            return path
+        finally:
+            replay.finish()
+
+
 def sub(a, b):
     return [x-y for x, y in zip(a, b)]
 
@@ -212,7 +231,7 @@ def view_fit(s):
 
 
 def run(binary,output,reference,source):
-    s = control.Session(binary,output,reference,source)
+    s = Session(binary,output,reference,source)
     try:
         for operation in ('subdivision_directional_handles','subdivision_frame_fit','subdivision_view_contour_fit'):
             s.call(dict(command='describe_operation',operation=operation))

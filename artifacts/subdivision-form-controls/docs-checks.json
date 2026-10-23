@@ -1,0 +1,13 @@
+{
+  "status": "pass",
+  "local_path_links": 384,
+  "files": [
+    "README.md",
+    "docs/README.md",
+    "docs/agent-guide.md",
+    "docs/subdivision-form-controls.md",
+    "docs/verification-history.md",
+    "artifacts/subdivision-form-controls/verification.md"
+  ],
+  "anchors": "not checked by this path-existence check"
+}

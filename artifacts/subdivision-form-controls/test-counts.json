@@ -1,0 +1,15 @@
+{
+  "status": "pass",
+  "rust_passed": 1408,
+  "rust_failed": 0,
+  "rust_ignored": 1,
+  "test_groups": 335,
+  "python_runner_tests": 24,
+  "executors": [
+    "explicit CPU reference",
+    "Apple M5 Pro / Metal"
+  ],
+  "workspace_command": "cargo test --release --workspace",
+  "release_lto": "off",
+  "ignored": "existing manual Metal diagnostic"
+}

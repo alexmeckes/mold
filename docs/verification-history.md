@@ -1,5 +1,16 @@
 # Recorded verification
 
+The [subdivision form control milestone](../artifacts/subdivision-form-controls/verification.md)
+adds axis/plane/source-normal handles, geometric triangle-frame fitting and explicit
+orthographic contour correspondences through Rust, named selections, typed programs
+and JSONL. The connected head retains **980 cage quads**, then **3,920 subdivided
+quads**. All **18 CPU/Metal mesh pairs** match exactly, 12 GLB pairs are byte-identical,
+and all 24 exports validate without errors or warnings. Native replay, partial blink,
+smile, fixed vertices and fields pass; coarse visual pinching remains. The full gate
+passes **1,408 Rust tests, zero failures and one existing ignored diagnostic**,
+strict Clippy, formatting, 24 Python checks and reference/Metal smoke. All 27 example
+responses pass. Optimization remains paused.
+
 The [subdivision surface control milestone](../artifacts/subdivision-surface-control/verification.md)
 adds sampled surface handles, authored contour fitting and selected reference patch
 fitting through the Rust, named-selection, typed-program and JSONL APIs. The head

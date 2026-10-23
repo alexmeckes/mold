@@ -122,10 +122,18 @@ their geometry-derived source sample addresses are revision scoped.
 - [Triangle frame fitting](examples/subdivision-frame-fit.jsonl)
 - [Orthographic contour fitting](examples/subdivision-view-contour-fit.jsonl)
 
-The examples are checked by the
-[connected acceptance driver](../scripts/verify_subdivision_form_controls.py),
-which creates disposable evidence under a caller-selected fresh
+The CLI integration test executes these examples. The
+[connected acceptance driver](../scripts/verify_subdivision_form_controls.py)
+creates disposable head-workflow evidence under a caller-selected fresh
 `artifacts/local/` directory. See its `--help` output for invocation and executor
 options. The driver retains the connected head cage, posed variants, independent
 finite subdivision audits and native/program replay evidence; it does not
 establish a performance comparison.
+
+## Recorded acceptance
+
+The [connected head acceptance report](../artifacts/subdivision-form-controls/verification.md)
+records directional cheek motion, eyelid/lip frame fitting, oblique view fitting,
+native replay and neutral/partial-blink/smile exports on reference and actual Metal.
+It includes geometric error bounds, retained screenshots and the coarse fixture's
+visual limitations. Optimization remains paused.
