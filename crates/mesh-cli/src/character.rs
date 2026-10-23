@@ -183,6 +183,12 @@ pub(crate) enum SurfaceRequest {
         selection: String,
         params: mesh_document::program_anatomy::SelectionTrace,
     },
+    InspectSubdivisionPatchFair {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        params: mesh_model::subdivision_patch_fair::Params,
+    },
     InspectArap {
         selection: String,
         #[serde(default)]
@@ -323,6 +329,26 @@ pub(crate) fn surface(
                 ))
             })?;
             json!({"report":mesh_model::surface_trace::inspect(mesh,&faces,&params)?})
+        }
+        SurfaceRequest::InspectSubdivisionPatchFair {
+            selection,
+            pins,
+            params,
+        } => {
+            let faces = selected_faces(
+                document,
+                &selection,
+                "subdivision fairing requires face selection",
+            )?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let (_, report) = mesh_model::subdivision_patch_fair::build_with_report(
+                mesh, &faces, &pins, &params,
+            )?;
+            json!({"report":report})
         }
         SurfaceRequest::InspectArap {
             selection,

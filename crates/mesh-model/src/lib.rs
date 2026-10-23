@@ -130,6 +130,7 @@ pub mod repetition;
 pub mod shell_finish;
 mod solid_orientation;
 pub mod subdivision;
+pub mod subdivision_patch_fair;
 pub mod surface_attach;
 pub mod surface_path;
 pub mod surface_region;
@@ -441,6 +442,12 @@ pub enum Operation {
         pins: Vec<VertexId>,
         handles: Vec<arap_deform::Handle>,
         params: arap_deform::Params,
+    },
+    SubdivisionPatchFair {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: subdivision_patch_fair::Params,
     },
     SolvedQuadJunction {
         faces: Vec<FaceId>,
@@ -1744,6 +1751,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             handles,
             params,
         } => return arap_deform::build(source, vertices, pins, handles, params),
+        Operation::SubdivisionPatchFair {
+            faces,
+            pins,
+            params,
+        } => {
+            return subdivision_patch_fair::build(source, faces, pins, params);
+        }
         Operation::SolvedQuadJunction { faces, params } => {
             return solved_quad_junction::build(source, faces, params);
         }
@@ -2305,6 +2319,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::SurfaceTrace { .. }
         | Operation::CurveSculpt { .. }
         | Operation::ArapDeform { .. }
+        | Operation::SubdivisionPatchFair { .. }
         | Operation::SolvedQuadJunction { .. }
         | Operation::QuadJunction { .. }
         | Operation::RetopoStrip { .. }
