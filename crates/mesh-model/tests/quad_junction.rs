@@ -591,7 +591,7 @@ fn pole_relocation_moves_pair_with_fixed_surface_and_boundary() {
             id,
             face.corner_uvs
                 .iter()
-                .map(|p| [p[0], p[1], 0.25, 1.])
+                .map(|p| [0.5 + p[0] * 0.25, 0.5 + p[1] * 0.25, 0.25, 1.])
                 .collect(),
         );
     }
