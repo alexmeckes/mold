@@ -1,0 +1,1 @@
+Earlier orchestrator workspace run, before a7893ff. Failed the new exact no-op fit_patch_boundary regression; not included as a passing final check. The final run is recorded separately.

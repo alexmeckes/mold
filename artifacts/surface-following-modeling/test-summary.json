@@ -1,0 +1,8 @@
+{
+  "passed": 1298,
+  "failed": 0,
+  "ignored": 1,
+  "groups": 310,
+  "executor": "orchestrator; CPU reference and actual Metal tests",
+  "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --release --workspace"
+}

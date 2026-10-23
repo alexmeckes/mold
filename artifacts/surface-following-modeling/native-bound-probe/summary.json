@@ -1,0 +1,7 @@
+{
+  "exact_final_mesh_match": true,
+  "save": "rejected",
+  "error": "Unexpected response to save: {'diagnostic': {'code': 'document_error', 'condition': 'invalid document: checkpoint exceeds 64 MiB bound'}, 'error': 'invalid document: checkpoint exceeds 64 MiB bound', 'ok': False, 'revision': 1}",
+  "binary_sha256": "5f5639e085140bf9376751da201a7acc0e25e45600cc5af0595d694739ce0b8c",
+  "executor": "GPT-6.1 Sol execution agent; explicit-reference only"
+}

@@ -1,0 +1,96 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "5ffefcea28e9f8bb8ac2289cf51b209f744ca99cfe8c689fc4899cf0f0141e87",
+  "checks": {
+    "base": {
+      "authored_uv1_faces": 96,
+      "authored_color_faces": 96,
+      "vertices": 98,
+      "edges": 192,
+      "faces": 96,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 3.834271219415836
+    },
+    "panel_bands": {
+      "maximum_chart_lift_target_error": 2.8380800865894098e-08,
+      "maximum_interior_mvc_lift_error": 1.4305114759416426e-08,
+      "independently_checked_interior_vertices": 1,
+      "complete_uv1_color_faces": 112,
+      "unchanged_outside_field_faces": 92,
+      "maximum_constant_color_error": 2.384185793236071e-08,
+      "vertices": 114,
+      "edges": 224,
+      "faces": 112,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 3.807653197867144
+    },
+    "panel_ridge": {
+      "maximum_cap_target_error": 4.226461606257636e-08,
+      "maximum_segment_ring_target_error": 4.226461606257636e-08,
+      "signed_distance": 0.065,
+      "taper": 0.98,
+      "preserved_cap_uv1_faces": 4,
+      "preserved_cap_color_faces": 4,
+      "complete_uv1_color_faces": 128,
+      "unchanged_outside_field_faces": 108,
+      "maximum_constant_color_error": 2.384185793236071e-08,
+      "vertices": 130,
+      "edges": 256,
+      "faces": 128,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 3.913967810741502
+    },
+    "panel_contour": {
+      "boundary_pins": 2,
+      "interior_vertices": 1,
+      "maximum_boundary_target_error": 2.5749206544745107e-08,
+      "maximum_interior_displacement": 0.008985173625745179,
+      "interior_check": "movement and constraints; rigid ARAP target oracle covered by focused model tests",
+      "vertices": 130,
+      "edges": 256,
+      "faces": 128,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 3.9055005179267526
+    },
+    "native_cage_history": "same commands in one transaction; exact mesh, distinct history",
+    "native_reload_exact": true,
+    "armor_smooth_level_1": {
+      "vertices": 514,
+      "edges": 1024,
+      "faces": 512,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 3.6924074835722003,
+      "maximum_retained_vertex_stencil_error": 5.494803190231323e-08,
+      "maximum_retained_vertex_displacement": 0.1510751679057419
+    },
+    "armor_smooth_level_2": {
+      "vertices": 2050,
+      "edges": 4096,
+      "faces": 2048,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 3.642618307184311,
+      "maximum_retained_vertex_stencil_error": 5.587935447692871e-08,
+      "maximum_retained_vertex_displacement": 0.029843751741813158
+    },
+    "mesh_snapshots": 7,
+    "artifact_sha256": {
+      "armor-cage.native.json": "40736e49848d930b823e215a3826554d9d65db89d1eaec7bc74b2493513dc8ea",
+      "armor-smooth-level-1.glb": "8839215706dad908cfbd9377b92a8958cefa37db33a6fc260d9192d3367ce544",
+      "armor-smooth-level-2.glb": "505a9493838dc088c4cbd2bc2950fc1043f2e56339697995eeb0ae092df39a68",
+      "armor-cage.glb": "25ead447104c6234680eede4b1c69dc036e0e800c53ecf73cc69040a60c7d2c5"
+    }
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "status": "pass",
+  "links": [
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "../../docs/extrude-normal-region.md"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "../../docs/inset-curved-region.md"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "../../docs/fit-patch-boundary.md"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "review-regression-failure/summary.json"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "workflow-summary.json"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "source-manifest.json"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "glb-validation.jsonl"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "gpu/head/head-smooth-level-2.html"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "gpu/armor/armor-smooth-level-2.html"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "gpu/head/review-front.png"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "gpu/head/review-three-quarter.png"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "gpu/armor/review-isometric.png"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "native-bound-probe/summary.json"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "schema-report.json"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "examples-report.json"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "checks/summary.json"
+    },
+    {
+      "source": "artifacts/surface-following-modeling/verification.md",
+      "target": "test-summary.json"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+Sol agent reference-only exploratory probe using mesh-cli-probe, before the exact no-op fix. Same successful authored commands replayed as one transaction. Exact final mesh match, then expected64MiB native save rejection. This is not the final binary acceptance run.

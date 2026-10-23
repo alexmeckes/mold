@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [surface-following modeling milestone](../artifacts/surface-following-modeling/verification.md)
+adds source-normal region extrusion, width/depth curved insets and boundary-driven
+ARAP patch fitting. The head reaches **504 → 2,016 → 8,064 quads**, and curved armor
+**128 → 512 → 2,048**, with independent placement, field and subdivision checks.
+All 25 CPU/Metal mesh pairs match exactly; seven GLB pairs are byte-identical and
+all 14 exports validate with zero errors/warnings. Editable cages reload exactly
+as meshes; the final subdivided head exceeds the existing 64 MiB native bound and
+is retained as snapshots/HTML/GLB. The complete workspace run passes **1,298 tests,
+zero failures and one existing ignored manual diagnostic**, formatting, strict
+Clippy, 24 Python checks and actual Metal/reference smoke. All 33 schemas,
+145 operation contracts and 356 request shapes validate. Optimization remains paused.
+
 The [curved character modeling milestone](../artifacts/curved-character-modeling/verification.md)
 adds curved quad-region extrusion, authored multi-face quad insets and closed-loop
 polyline fitting with landmarks and pins. The closed head combines attached nose

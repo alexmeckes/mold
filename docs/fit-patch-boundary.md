@@ -26,7 +26,9 @@ landmarks stay exactly fixed; a pinned boundary vertex must already equal its
 strength-scaled target. Every vertex outside the selected patch remains exact.
 Shared boundary vertices move neighboring owner faces, which undergo the same
 complete final geometry validation. No boundary-only intermediate is published
-or required to pass validation.
+or required to pass validation. Exactly unchanged constraints preserve source
+positions after the complete solver and input audits; this does not snap small
+authored motion to zero.
 
 Select 1..256 explicit-diagonal quads without holes, forming one consistently
 oriented manifold disk with one 3..256-edge boundary. Interior vertices cannot
