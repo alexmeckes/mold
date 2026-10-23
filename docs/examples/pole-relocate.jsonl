@@ -1,6 +1,6 @@
 {"command":"describe_operation","operation":"quad_pole_relocate"}
 {"command":"import_obj","expected_revision":0,"path":"docs/examples/pole-relocate-source.obj"}
-{"command":"apply","request_id":"move","expected_revision":1,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"bound":{"value":0.01,"min":0.005,"max":0.1}},"steps":[{"name":"moved","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-0.151,0.999,-0.001],"max":[1.142,1.351,0.001],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"operation":{"kind":"quad_pole_relocate","rotation":1,"max_distance":{"parameter":"bound"}}}}]}}]}
+{"command":"apply","request_id":"move","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"bound":{"value":0.01,"min":0.005,"max":0.1}},"steps":[{"name":"moved","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-0.151,0.999,-0.001],"max":[1.142,1.351,0.001],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"operation":{"kind":"quad_pole_relocate","rotation":1,"max_distance":{"parameter":"bound"}}}}]}}]}
 {"command":"resolve","name":"moved.vertices.pole_3"}
 {"command":"resolve","name":"moved.vertices.pole_5"}
-{"command":"apply","request_id":"bound","expected_revision":2,"commands":[{"command":"set_parameters","values":{"bound":0.02}}]}
+{"command":"apply","request_id":"bound","expected_revision":1,"commands":[{"command":"set_parameters","values":{"bound":0.02}}]}
