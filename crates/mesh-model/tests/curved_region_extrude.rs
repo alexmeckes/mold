@@ -242,9 +242,20 @@ fn nonplanar_closed_head_supports_nose_and_both_ears_with_projected_volume_expec
     .unwrap();
     let initial_faces = m.faces.len();
     for direction in [[0., 1., 0.], [1., 0., 0.], [-1., 0., 0.]] {
-        let ids = select_normal(&m, direction, 0.9).unwrap();
-        assert_eq!(ids.len(), 4);
         let axial = direction.iter().position(|v| *v != 0.).unwrap();
+        // A normal alone also matches new nose sidewalls when selecting an ear.
+        // Keep the intended outer sphere region spatially bounded at this step.
+        let ids = select_normal(&m, direction, 0.9)
+            .unwrap()
+            .into_iter()
+            .filter(|id| {
+                m.faces[id]
+                    .vertices
+                    .iter()
+                    .all(|v| f64::from(m.vertices[v][axial]) * direction[axial] > 0.8)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(ids.len(), 4);
         let i = (axial + 1) % 3;
         let j = (axial + 2) % 3;
         let projected_area: f64 = ids

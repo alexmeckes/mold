@@ -368,7 +368,7 @@
   "crates/mesh-model/tests/curve_repeat.rs": "45b36a996a75d5a10a5735c3b08ac33457b25b7e68bb2e25e3a964402e43a805",
   "crates/mesh-model/tests/curve_sculpt.rs": "683418816822e68d5fb8d637e9899a417e25165d03e71621311c048c277c029d",
   "crates/mesh-model/tests/curved_deform.rs": "4dbd289e53f9ec302fb205cb3184841e9efa6e79e37adec4d9e3f87fc3947c32",
-  "crates/mesh-model/tests/curved_region_extrude.rs": "34f610bfbdb101eabff99011e42fa714e9b7bde1de29b1eb4ff4ab60e378aa6e",
+  "crates/mesh-model/tests/curved_region_extrude.rs": "7bd52ad0a7b2e880935973b0c2cec183a307f377f4a2982b7a35b22e7172711f",
   "crates/mesh-model/tests/curved_uv.rs": "045d90209c83633ed70b38c18fb965216216976f1d20b1d722d4297cd2e15f64",
   "crates/mesh-model/tests/custom_profile_bevel.rs": "6198e164ac88f82693fb8f5400e1cbbe0a40fe8d864d7da0a9b6e07117fc3dc1",
   "crates/mesh-model/tests/dissolve.rs": "d74fd169d264a52fabcaef5afcbf0b40d2a39b7cffc7bef71616f1b9677700d6",

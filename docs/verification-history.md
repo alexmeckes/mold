@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [curved character modeling milestone](../artifacts/curved-character-modeling/verification.md)
+adds curved quad-region extrusion, authored multi-face quad insets and closed-loop
+polyline fitting with landmarks and pins. The closed head combines attached nose
+and ears, capped eye/mouth recesses, fitted contours and a masked jaw transform.
+Its 168-quad cage reaches 672 and 2,688 smooth quads with zero creases. Independent
+Catmull–Clark stencil error is below `5.41e-8`. All 14 CPU/Metal snapshots and four
+GLB pairs match exactly; all eight exports validate with zero errors and warnings.
+The full workspace run passes **1,271 tests, zero failures and one existing ignored
+manual diagnostic**, formatting, strict Clippy, 24 Python checks and reference/
+actual-Metal smoke. All 33 schemas, 142 operation contracts and 340 request shapes
+validate. These remain bounded authored primitives; optimization stays paused.
+
 The [subdivision-ready topology milestone](../artifacts/subdivision-topology-tools/verification.md)
 adds mixed-face quad patch replacement, curved chart inset bands and bounded closed
 quad-strip removal. The authored head passes eye-first validation, eye/mouth cavity

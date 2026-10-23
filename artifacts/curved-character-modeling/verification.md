@@ -22,6 +22,9 @@ edges. Cross-review also found that global arclength prefixes could corrupt a sh
 span after a long unsampled excursion. Per-span charts and a local arithmetic-error
 audit fix that case, with regressions for both the valid unsampled excursion and an
 ill-conditioned sampled excursion. No geometry or intersection guard was relaxed.
+The full suite also caught an overly broad ear selection in a new test: a normal
+query included freshly extruded nose walls. The fixture now combines direction
+with spatial bounds. The head driver already uses separate count-checked regions.
 
 ## Closed-head acceptance
 
@@ -63,10 +66,25 @@ in each executor's evidence file.
 ## API and documentation checks
 
 The [schema audit](schema-report.json) passes all **33 schemas, 142 operation
-contracts and 340 documented request shapes**. It also checks 1,006 local links.
+contracts and 340 documented request shapes**. It also checks 1,007 local links.
 The [runnable-example report](examples-report.json) separately records executing
 all 14 requests across the three new examples on each executor, with exact final
 mesh equality in all three comparisons. Schema validation alone is not execution.
+
+## Complete workspace regression
+
+The orchestrator's [final workspace run](checks/summary.json) passes **1,271 Rust
+tests, zero failures and one existing ignored manual Metal diagnostic**, plus
+formatting, strict workspace Clippy, 24 Python runner tests and explicit-reference
+and actual-Metal smoke. The smoke meshes match exactly. The
+[test totals](test-summary.json) summarize the complete log. All 14 new model tests,
+six new document tests and three native capability tests pass in this run.
+
+The checked executable hash matches the head, example and schema runs. All 484
+source-manifest entries were rechecked after the final run, including the corrected
+test fixture. Earlier failed review attempts remain in ignored local output;
+the retained workspace report is the complete passing rerun. No GPU check was
+substituted with CPU execution.
 
 ## Reproduce
 
