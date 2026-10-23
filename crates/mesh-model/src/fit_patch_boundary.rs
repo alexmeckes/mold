@@ -92,6 +92,22 @@ pub(crate) fn build(
         &targets,
         params,
     )?;
+    // Exact rest constraints admit the source itself with zero ARAP energy.
+    // The normalized solve can otherwise publish denormalization roundoff near
+    // zero (for example 2e-16 at a free vertex initially at the origin). Keep
+    // this canonical result only for exactly unchanged constraints, after the
+    // complete solver and parameter/geometry audits above have succeeded.
+    if targets
+        .iter()
+        .all(|(&v, &target)| target == source.vertices[&v].map(f64::from))
+    {
+        let mut exact =
+            detail_plan::finish(source, source.clone(), plan.output_roles, plan.provenance)?;
+        exact.vertex_roles = plan.vertex_roles;
+        exact.vertex_roles.insert("moved".into(), vec![]);
+        exact.edge_roles = plan.edge_roles;
+        plan = exact;
+    }
     loop_shaping::audit_fit_targets(source, &fit, |v| plan.topology.vertices[&v].map(f64::from))?;
     // Retain contour fitting's stronger travel-relative boundary placement audit.
     for (&v, &target) in &targets {

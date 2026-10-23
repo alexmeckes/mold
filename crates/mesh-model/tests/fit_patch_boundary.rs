@@ -163,23 +163,46 @@ fn exact_pin_and_partial_boundary_strength_with_atomic_bad_inputs() {
 #[test]
 fn no_op_and_all_pinned_constraints_preserve_mesh_exactly() {
     let m = grid(false);
-    for all_pinned in [false, true] {
+    for pin_mode in 0..3 {
         let mut operation = op(&m, [0.; 3]);
         if let Operation::FitPatchBoundary {
             pins, landmarks, ..
         } = &mut operation
         {
-            for l in landmarks {
-                l.pinned = true;
+            if pin_mode > 0 {
+                for l in landmarks {
+                    l.pinned = true;
+                }
             }
-            if all_pinned {
+            if pin_mode == 2 {
                 *pins = m.vertices.keys().copied().collect();
             }
         }
         let p = plan(&m, &operation).unwrap();
         assert_eq!(evaluate_reference(&p).unwrap(), m);
         assert!(p.vertex_roles["moved"].is_empty());
-        assert_eq!(p.vertex_roles["pins"].len(), if all_pinned { 9 } else { 8 });
+        assert_eq!(p.vertex_roles["pins"].len(), [0, 8, 9][pin_mode]);
+        // Exact rest constraints still take the complete checked solver path.
+        for case in 0..6 {
+            let mut invalid = operation.clone();
+            if let Operation::FitPatchBoundary {
+                params, strength, ..
+            } = &mut invalid
+            {
+                match case {
+                    0 => params.iterations = 0,
+                    1 => params.iterations = 257,
+                    2 => params.tolerance = f32::NAN,
+                    3 => params.tolerance = 1e-8,
+                    4 => params.tolerance = 0.1,
+                    _ => *strength = 0.,
+                }
+            }
+            assert!(
+                plan(&m, &invalid).is_err(),
+                "pin mode {pin_mode}, case {case}"
+            );
+        }
     }
 }
 #[test]
@@ -237,4 +260,19 @@ fn neighboring_boundary_owners_deform_but_other_positions_stay_exact() {
     assert_eq!(out.faces, m.faces);
     assert_eq!(out.edges, m.edges);
     validate(&out).unwrap();
+}
+
+#[test]
+fn small_authored_motion_is_not_canonicalized_as_a_no_op() {
+    let m = grid(false);
+    let motion = 1e-7;
+    let p = plan(&m, &op(&m, [0., 0., motion])).unwrap();
+    let out = evaluate_reference(&p).unwrap();
+    let center = *m.vertices.iter().find(|(_, p)| **p == [0.; 3]).unwrap().0;
+    assert_eq!(out.vertices[&center][2], motion);
+    assert!(p.vertex_roles["moved"].contains(&center));
+    assert_eq!(p.vertex_roles["moved"].len(), m.vertices.len());
+    assert_eq!(out.faces, m.faces);
+    assert_eq!(out.edges, m.edges);
+    assert_eq!(out.game_attributes, m.game_attributes);
 }
