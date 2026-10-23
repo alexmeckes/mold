@@ -81,6 +81,7 @@ fn native_capability_order_is_stable() {
             "partial_quad_strip_remove_v1",
             "solved_partial_quad_strip_remove_v1",
             "quad_pole_relocate_v1",
+            "partial_quad_strip_insert_v1",
         ]
     );
 }
@@ -4228,4 +4229,87 @@ fn quad_pole_relocation_native_guards_program_history_and_receipts() {
                 .contains("quad_pole_relocate_v1")
         );
     }
+}
+
+#[test]
+fn partial_quad_strip_insert_capability_guards_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("partial_quad_strip_insert_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"partial_quad_strip_insert_v1".into())
+    );
+    {
+        let name = "solved_partial_quad_strip_insert";
+        let example = crate::schema::contracts()[name]["example"].clone();
+        let operation: mesh_model::Operation = serde_json::from_value(example).unwrap();
+        assert!(uses_partial_quad_strip_insert(&operation));
+    }
+    let params =
+        serde_json::json!({"boundary_anchor":[0,0,0],"anchor_tolerance":0.0001,"max_distance":0.1});
+    let program = serde_json::json!({"version":1,"parameters":{},"steps":[{"name":"row","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.99}},"entity_kind":"face","min_count":2,"max_count":2},"operation":{"kind":"solved_partial_quad_strip_insert","params":params}}}]});
+    let mesh = mesh_model::obj::import_obj(
+        include_str!("../../../../docs/examples/partial-row-insert-source.obj"),
+        &mesh_model::obj::ImportOptions::default(),
+        1,
+    )
+    .unwrap()
+    .mesh;
+    let mut d = Document::new(mesh).unwrap();
+    d.apply_commands(
+        "character",
+        vec![Command::DefineProgram {
+            program: serde_json::from_value(program).unwrap(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces(d.mesh().faces.keys().copied()),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        match stage {
+            0 => {
+                assert!(uses_partial_quad_strip_insert(&state.content));
+                state.history.clear();
+                state.requests.clear();
+            }
+            1 => {
+                assert!(!uses_partial_quad_strip_insert(&state.content));
+                assert!(state.history.iter().any(uses_partial_quad_strip_insert));
+                state.requests.clear();
+            }
+            _ => {
+                assert!(!uses_partial_quad_strip_insert(&state.content));
+                assert!(!state.history.iter().any(uses_partial_quad_strip_insert));
+                assert!(state.requests.values().any(uses_partial_quad_strip_insert));
+            }
+        }
+        state.capabilities = capabilities_before("partial_quad_strip_insert_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("partial_quad_strip_insert_v1")
+        );
+    }
+    assert!(!uses_partial_quad_strip_insert(
+        &serde_json::json!({"kind":"spherize"})
+    ));
 }

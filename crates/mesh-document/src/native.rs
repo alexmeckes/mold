@@ -17,7 +17,6 @@ const BASE_CAPABILITIES: &[&str] = &[
     "transactions_v1",
     "named_selections_v1",
     "linear_history_v1",
-
 ];
 
 struct CapabilityUpgrade {
@@ -607,6 +606,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
                 uses_quad_pole_relocate,
                 uses_quad_pole_relocate,
                 uses_quad_pole_relocate,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "partial_quad_strip_insert_v1",
+        diagnostic: "partial quad strip insertion requires partial_quad_strip_insert_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_partial_quad_strip_insert,
+                uses_partial_quad_strip_insert,
+                uses_partial_quad_strip_insert,
             )
         },
     },
@@ -1930,4 +1941,22 @@ fn uses_quad_pole_relocate<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed pole relocation data serializes"))
+}
+
+fn uses_partial_quad_strip_insert<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|kind| {
+                    matches!(
+                        kind,
+                        "partial_quad_strip_insert" | "solved_partial_quad_strip_insert"
+                    )
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed partial strip data serializes"))
 }

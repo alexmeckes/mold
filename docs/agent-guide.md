@@ -452,3 +452,6 @@ retired IDs change. See the [combined workflow](local-quad-contour-modeling.md).
 Use [local pole relocation](quad-pole-relocate.md) to move a supported 3/5 pair
 one explicitly selected diagonal step, with fixed vertices and a conservative
 represented-surface distance bound.
+
+[Partial support-row insertion](partial-quad-strip-insertion.md) includes an array-free
+two-quad harmonic template, preserving the boundary and adding one short open row.

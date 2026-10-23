@@ -193,6 +193,12 @@ pub enum SelectionOperation {
     SolvedPartialQuadStripRemove {
         params: Box<mesh_model::solved_partial_quad_strip_remove::Params>,
     },
+    SolvedPartialQuadStripInsert {
+        params: mesh_model::solved_partial_quad_strip_insert::Params,
+    },
+    PartialQuadStripInsert {
+        params: Box<mesh_model::partial_quad_strip_insert::Params>,
+    },
     PartialQuadStripRemove {
         params: Box<mesh_model::partial_quad_strip_remove::Params>,
     },
@@ -1790,6 +1796,18 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
         },
         SelectionOperation::SolvedPartialQuadStripRemove { params } => {
             Operation::SolvedPartialQuadStripRemove {
+                faces: faces()?,
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::SolvedPartialQuadStripInsert { params } => {
+            Operation::SolvedPartialQuadStripInsert {
+                faces: faces()?,
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::PartialQuadStripInsert { params } => {
+            Operation::PartialQuadStripInsert {
                 faces: faces()?,
                 params: params.clone(),
             }
