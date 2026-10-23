@@ -477,6 +477,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "quad_region_inset_v1",
+        diagnostic: "quad region inset requires quad_region_inset_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_quad_region_inset,
+                uses_quad_region_inset,
+                uses_quad_region_inset,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1643,4 +1655,18 @@ fn uses_subdivision_topology_tools<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed subdivision topology data serializes"))
+}
+
+fn uses_quad_region_inset<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("quad_region_inset")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed region inset data serializes"))
 }
