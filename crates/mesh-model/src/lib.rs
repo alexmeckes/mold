@@ -464,6 +464,11 @@ pub enum Operation {
         masks: Vec<character_shape::VertexMaskGroup>,
         params: Box<character_shape::CharacterShapeParams>,
     },
+    QuadPoleRelocate {
+        edge: EdgeId,
+        rotation: u32,
+        max_distance: f32,
+    },
     QuadRotateEdge {
         edge: EdgeId,
         rotation: u32,
@@ -1750,6 +1755,18 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             masks,
             params,
         } => return character_shape::build(source, vertices, seeds, pins, masks, params),
+        Operation::QuadPoleRelocate {
+            edge,
+            rotation,
+            max_distance,
+        } => {
+            return character_topology::relocate_quad_poles(
+                source,
+                *edge,
+                *rotation,
+                *max_distance,
+            );
+        }
         Operation::QuadRotateEdge { edge, rotation } => {
             return character_topology::rotate_quad_edge(source, *edge, *rotation);
         }
@@ -2268,6 +2285,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::RetopoPatch { .. }
         | Operation::RemeshTriangles { .. }
         | Operation::CharacterShape { .. }
+        | Operation::QuadPoleRelocate { .. }
         | Operation::QuadRotateEdge { .. }
         | Operation::RetopoDrawQuad { .. }
         | Operation::RetopoExtrudeQuad { .. }

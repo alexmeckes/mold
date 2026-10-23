@@ -263,6 +263,10 @@ pub enum Edit {
         masks: Vec<crate::program_character::ProgramMask>,
         params: Box<crate::program_character::Params>,
     },
+    QuadPoleRelocate {
+        rotation: u32,
+        max_distance: Scalar,
+    },
     QuadRotateEdge {
         rotation: u32,
     },
@@ -1410,6 +1414,13 @@ impl Edit {
                     .collect::<Result<_>>()?,
                 params: Box::new(params.compile(p)?),
             },
+            Self::QuadPoleRelocate {
+                rotation,
+                max_distance,
+            } => SelectionOperation::QuadPoleRelocate {
+                rotation: *rotation,
+                max_distance: max_distance.evaluate(p)?,
+            },
             Self::QuadRotateEdge { rotation } => SelectionOperation::QuadRotateEdge {
                 rotation: *rotation,
             },
@@ -2412,7 +2423,9 @@ impl Program {
                         }
                         if matches!(
                             operation,
-                            Edit::QuadRotateEdge { .. } | Edit::RetopoExtrudeQuad { .. }
+                            Edit::QuadPoleRelocate { .. }
+                                | Edit::QuadRotateEdge { .. }
+                                | Edit::RetopoExtrudeQuad { .. }
                         ) && (target.entity_kind != EntityKind::Edge
                             || target.min_count != 1
                             || target.max_count != 1)

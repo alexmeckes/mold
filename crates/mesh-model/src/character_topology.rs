@@ -300,6 +300,74 @@ pub fn rotate_quad_edge(
     Ok(plan)
 }
 
+/// Move a 3/5 pole pair by one explicitly selected diagonal rotation.
+/// The two source endpoints are 5/4 and the destination endpoints are 3/4.
+/// All affected stars must be interior quad stars; positions remain exact.
+pub fn relocate_quad_poles(
+    source: &PolyMesh,
+    edge: EdgeId,
+    rotation: u32,
+    max_distance: f32,
+) -> Result<OperationPlan, ModelError> {
+    if !max_distance.is_finite() || max_distance <= 0. || max_distance > 1e6 {
+        return Err(invalid(
+            "quad pole relocation max_distance must be in (0,1e6]",
+        ));
+    }
+    let mut plan = rotate_quad_edge(source, edge, rotation)?;
+    let old = source.edges[&edge].vertices;
+    let new_edge = plan.edge_roles["rotated"][0];
+    let new = plan.topology.edges[&new_edge].vertices;
+    let degree = |v: VertexId| -> Result<usize, ModelError> {
+        let edges: Vec<_> = source
+            .edges
+            .values()
+            .filter(|e| e.vertices.contains(&v))
+            .collect();
+        let faces: Vec<_> = source
+            .faces
+            .values()
+            .filter(|f| f.vertices.contains(&v))
+            .collect();
+        if faces.len() != edges.len()
+            || faces
+                .iter()
+                .any(|f| f.vertices.len() != 4 || !f.hole_starts.is_empty())
+            || edges.iter().any(|e| e.seam || e.crease != 0.)
+        {
+            return Err(unsupported(
+                "quad pole relocation requires unprotected interior quad stars",
+            ));
+        }
+        quad_junction::disk(
+            &faces.iter().map(|f| f.vertices.clone()).collect::<Vec<_>>(),
+            None,
+        )?;
+        Ok(edges.len())
+    };
+    let old_degrees = [degree(old[0])?, degree(old[1])?];
+    let new_degrees = [degree(new[0])?, degree(new[1])?];
+    if !matches!(old_degrees, [5, 4] | [4, 5]) || !matches!(new_degrees, [3, 4] | [4, 3]) {
+        return Err(unsupported(
+            "quad pole relocation requires source 5/4 and destination 3/4 valences",
+        ));
+    }
+    let previous = vec![
+        old[usize::from(old_degrees[0] != 5)],
+        new[usize::from(new_degrees[0] != 3)],
+    ];
+    let pole_3 = old[usize::from(old_degrees[0] != 4)];
+    let pole_5 = new[usize::from(new_degrees[0] != 4)];
+    let faces = plan.output_roles["faces"].clone();
+    quad_patch_replace::audit_distance(source, &faces, &plan.topology, &faces, max_distance)?;
+    plan.output_roles.insert("patch".into(), faces);
+    plan.vertex_roles.insert("pole_3".into(), vec![pole_3]);
+    plan.vertex_roles.insert("pole_5".into(), vec![pole_5]);
+    plan.vertex_roles.insert("previous_poles".into(), previous);
+    plan.edge_roles.insert("relocated".into(), vec![new_edge]);
+    Ok(plan)
+}
+
 /// Existing conforming bilinear/barycentric density construction; no remesher.
 pub fn subdivide_density(
     source: &PolyMesh,

@@ -199,3 +199,5 @@ Raw trials live in [`benchmarks/`](../benchmarks/). Workflow fixtures, native fi
 exports, logs and verification reports live in [`artifacts/`](../artifacts/).
 Absolute paths in historical recordings identify the original machine; live tests
 and drivers resolve their checkout or temporary output directories at runtime.
+
+- [Local quad pole relocation](quad-pole-relocate.md): explicit one-step 3/5 pair movement.

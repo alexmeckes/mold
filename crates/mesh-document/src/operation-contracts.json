@@ -9706,5 +9706,36 @@
         }
       }
     }
+  },
+  "quad_pole_relocate": {
+    "selection": "Exactly one oriented internal edge; rotation 1 or 2 selects the new diagonal.",
+    "constraints": [
+      "One-step 3/5 pole-pair relocation: removed endpoints have valences 5/4, inserted endpoints 3/4; all four stars are interior unprotected quads.",
+      "Fixed six-vertex boundary and exact positions; conservative bidirectional represented triangle surface distance <= max_distance in (0,1e6]. Fixed audit budgets can reject tight bounds.",
+      "Reject seam/crease stars, incompatible corner fields, folds, diagonal collisions and unsupported valence layouts."
+    ],
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "vertex_roles": [
+      "pole_3",
+      "pole_5",
+      "previous_poles"
+    ],
+    "edge_roles": [
+      "rotated",
+      "relocated"
+    ],
+    "attribute_policy": "Reorders exact source vertex-corner channels; interior interpolation may change. Retains outer edge metadata; new internal edge is unprotected.",
+    "example": {
+      "kind": "quad_pole_relocate",
+      "parameters": {
+        "edge": 7,
+        "rotation": 1,
+        "max_distance": 0.01
+      }
+    },
+    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay."
   }
 }

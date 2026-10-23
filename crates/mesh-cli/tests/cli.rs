@@ -502,3 +502,27 @@ fn width_curved_region_inset_reference_discovery_example_and_rejection_continue(
     let cap = client.send(json!({"command":"resolve","name":"$again.cap"}));
     assert_eq!(cap["ok"], true, "{cap}");
 }
+
+#[test]
+fn reference_quad_pole_relocation_named_program_and_atomic_rejection() {
+    let mut c = Client::reference();
+    let discovery =
+        c.send(json!({"command":"describe_operation","operation":"quad_pole_relocate"}));
+    assert_eq!(discovery["ok"], true);
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/examples/pole-relocate-source.obj");
+    assert_eq!(
+        c.send(json!({"command":"import_obj","expected_revision":0,"path":source}))["ok"],
+        true
+    );
+    let commands = json!([{"command":"define_program","program":{"version":1,"parameters":{"bound":{"value":0.01,"min":0.005,"max":0.1}},"steps":[{"name":"moved","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-0.151,0.999,-0.001],"max":[1.142,1.351,0.001],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"operation":{"kind":"quad_pole_relocate","rotation":1,"max_distance":{"parameter":"bound"}}}}]}}]);
+    let response=c.send(json!({"command":"apply","request_id":"relocate","expected_revision":1,"commands":commands}));
+    assert_eq!(response["ok"], true, "{response}");
+    let role = c.send(json!({"command":"resolve","name":"moved.vertices.pole_3"}));
+    assert_eq!(role["ok"], true, "{role}");
+    let changed=c.send(json!({"command":"apply","request_id":"bound","expected_revision":2,"commands":[{"command":"set_parameters","values":{"bound":0.02}}]}));
+    assert_eq!(changed["ok"], true, "{changed}");
+    let bad=c.send(json!({"command":"apply","request_id":"bad","expected_revision":3,"commands":[{"command":"set_parameters","values":{"bound":-1}}]}));
+    assert_eq!(bad["ok"], false);
+    assert_eq!(bad["revision"], 3);
+}
