@@ -139,3 +139,8 @@ The [connected head driver](../scripts/verify_constrained_subdivision.py) requir
 a fresh output directory under `artifacts/local/`. `--probe` checks edits without
 native checkpoint/pose exports; full acceptance uses `--mode both` without that
 flag. Neither mode establishes a performance comparison.
+
+The [recorded head acceptance](../artifacts/constrained-subdivision-modeling/verification.md)
+retains exact CPU/Metal comparisons, native replay, sampled geometric audits,
+neutral/partial-blink/smile exports and visual review. Its coarse head is an
+engineering fixture, not a finished anatomical model.

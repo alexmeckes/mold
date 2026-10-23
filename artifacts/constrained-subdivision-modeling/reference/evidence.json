@@ -1,0 +1,525 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "b47334a85378ca96a686d027f1ee0a8abca35118135f72a5015a787ff00e1098",
+  "checks": {
+    "joint_fit": {
+      "max_cage_motion": 0.0276391396279268,
+      "fixed_vertices": 967,
+      "boundary_vertices": 20,
+      "pins": 1,
+      "solver": {
+        "converged": true,
+        "handles": 6,
+        "initial_objective": 0.07927004500887841,
+        "iterations": 145,
+        "max_displacement": 0.0276391396279268,
+        "max_quantization_error": 2.0533168322081813e-08,
+        "normalization_edge_length": 0.06677983518798124,
+        "normalized_quantization_error": 3.074755764862578e-07,
+        "objective": 0.00031587545190092805,
+        "projected_residual": 0.00014704363415337735,
+        "subdivision_levels": 1,
+        "target_max_error": 0.000315298875451094,
+        "target_rms_error": 0.0001379789960361492
+      },
+      "vertices": 982,
+      "edges": 1960,
+      "faces": 980,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.515168967617316,
+      "position_error": 4.944060893442137e-05,
+      "normal_error": 0.008618253374846199,
+      "tangent_error": 0.0037590510988243244,
+      "view_errors": [
+        1.664389186190725e-05,
+        4.6840247000818865e-05
+      ],
+      "view_depth_maxima": [
+        0.0259401798248291,
+        0.008733034133911133
+      ],
+      "corner_target_max_error": 0.00031530539625117303,
+      "report": {
+        "center_max_error": 4.944060893442137e-05,
+        "corner_target_max_error": 0.000315305396251173,
+        "normal_max_angle_radians": 0.0086182533748462,
+        "position_max_error": 4.944060893442137e-05,
+        "solver": {
+          "converged": true,
+          "handles": 6,
+          "initial_objective": 0.07927004500887841,
+          "iterations": 145,
+          "max_displacement": 0.0276391396279268,
+          "max_quantization_error": 2.0533168322081813e-08,
+          "normalization_edge_length": 0.06677983518798124,
+          "normalized_quantization_error": 3.074755764862578e-07,
+          "objective": 0.00031587545190092805,
+          "projected_residual": 0.00014704363415337735,
+          "subdivision_levels": 1,
+          "target_max_error": 0.000315298875451094,
+          "target_rms_error": 0.0001379789960361492
+        },
+        "tangent_max_angle_radians": 0.0037590510988243296,
+        "views": [
+          {
+            "max_depth_displacement": 0.0259401798248291,
+            "projected_target_max_error": 1.664389186190725e-05,
+            "projected_target_rms_error": 1.664389186190725e-05,
+            "rms_depth_displacement": 0.01873677968978882,
+            "solver": {
+              "converged": true,
+              "handles": 6,
+              "initial_objective": 0.07927004500887841,
+              "iterations": 145,
+              "max_displacement": 0.0276391396279268,
+              "max_quantization_error": 2.0533168322081813e-08,
+              "normalization_edge_length": 0.06677983518798124,
+              "normalized_quantization_error": 3.074755764862578e-07,
+              "objective": 0.00031587545190092805,
+              "projected_residual": 0.00014704363415337735,
+              "subdivision_levels": 1,
+              "target_max_error": 0.000315298875451094,
+              "target_rms_error": 0.0001379789960361492
+            }
+          },
+          {
+            "max_depth_displacement": 0.008733034133911133,
+            "projected_target_max_error": 4.684024700081886e-05,
+            "projected_target_rms_error": 4.684024700081886e-05,
+            "rms_depth_displacement": 0.006284862756729126,
+            "solver": {
+              "converged": true,
+              "handles": 6,
+              "initial_objective": 0.07927004500887841,
+              "iterations": 145,
+              "max_displacement": 0.0276391396279268,
+              "max_quantization_error": 2.0533168322081813e-08,
+              "normalization_edge_length": 0.06677983518798124,
+              "normalized_quantization_error": 3.074755764862578e-07,
+              "objective": 0.00031587545190092805,
+              "projected_residual": 0.00014704363415337735,
+              "subdivision_levels": 1,
+              "target_max_error": 0.000315298875451094,
+              "target_rms_error": 0.0001379789960361492
+            }
+          }
+        ]
+      },
+      "authored_motion": 0.02,
+      "sample_motion": 0.019950586168930515
+    },
+    "constrained_fair": {
+      "max_cage_motion": 0.02244227992556971,
+      "fixed_vertices": 967,
+      "boundary_vertices": 20,
+      "pins": 1,
+      "solver": {
+        "converged": true,
+        "handles": 6,
+        "initial_objective": 0.0006124884407418268,
+        "iterations": 97,
+        "max_displacement": 0.02244227992556971,
+        "max_quantization_error": 3.11338979380677e-08,
+        "normalization_edge_length": 0.06677983518798124,
+        "normalized_quantization_error": 4.662170526541079e-07,
+        "objective": 0.00033902946657362617,
+        "projected_residual": 0.00014867943970787396,
+        "subdivision_levels": 1,
+        "target_max_error": 0.00023432865701870543,
+        "target_rms_error": 0.00010058775900058796
+      },
+      "vertices": 982,
+      "edges": 1960,
+      "faces": 980,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.5152598825838424,
+      "position_error": 3.3039466122579926e-05,
+      "normal_error": 0.004587624002559015,
+      "tangent_error": 0.00044081528701824316,
+      "view_errors": [
+        2.9668122716625203e-05,
+        2.9034311148121737e-05
+      ],
+      "view_depth_maxima": [
+        0.01107865571975708,
+        0.02197614312171936
+      ],
+      "corner_target_max_error": 0.0002343205770211084,
+      "report": {
+        "bending": 0.0008788760942278844,
+        "fit": {
+          "center_max_error": 3.3039466122579926e-05,
+          "corner_target_max_error": 0.00023432057702110843,
+          "normal_max_angle_radians": 0.004587624002559051,
+          "position_max_error": 3.3039466122579926e-05,
+          "solver": {
+            "converged": true,
+            "handles": 6,
+            "initial_objective": 0.0006124884407418268,
+            "iterations": 97,
+            "max_displacement": 0.02244227992556971,
+            "max_quantization_error": 3.11338979380677e-08,
+            "normalization_edge_length": 0.06677983518798124,
+            "normalized_quantization_error": 4.662170526541079e-07,
+            "objective": 0.00033902946657362617,
+            "projected_residual": 0.00014867943970787396,
+            "subdivision_levels": 1,
+            "target_max_error": 0.00023432865701870543,
+            "target_rms_error": 0.00010058775900058796
+          },
+          "tangent_max_angle_radians": 0.00044081528701823535,
+          "views": [
+            {
+              "max_depth_displacement": 0.01107865571975708,
+              "projected_target_max_error": 2.9668122716625203e-05,
+              "projected_target_rms_error": 2.9668122716625203e-05,
+              "rms_depth_displacement": 6.109476089477539e-05,
+              "solver": {
+                "converged": true,
+                "handles": 6,
+                "initial_objective": 0.0006124884407418268,
+                "iterations": 97,
+                "max_displacement": 0.02244227992556971,
+                "max_quantization_error": 3.11338979380677e-08,
+                "normalization_edge_length": 0.06677983518798124,
+                "normalized_quantization_error": 4.662170526541079e-07,
+                "objective": 0.00033902946657362617,
+                "projected_residual": 0.00014867943970787396,
+                "subdivision_levels": 1,
+                "target_max_error": 0.00023432865701870543,
+                "target_rms_error": 0.00010058775900058796
+              }
+            },
+            {
+              "max_depth_displacement": 0.02197614312171936,
+              "projected_target_max_error": 2.9034311148121733e-05,
+              "projected_target_rms_error": 2.9034311148121733e-05,
+              "rms_depth_displacement": 3.159046173095703e-05,
+              "solver": {
+                "converged": true,
+                "handles": 6,
+                "initial_objective": 0.0006124884407418268,
+                "iterations": 97,
+                "max_displacement": 0.02244227992556971,
+                "max_quantization_error": 3.11338979380677e-08,
+                "normalization_edge_length": 0.06677983518798124,
+                "normalized_quantization_error": 4.662170526541079e-07,
+                "objective": 0.00033902946657362617,
+                "projected_residual": 0.00014867943970787396,
+                "subdivision_levels": 1,
+                "target_max_error": 0.00023432865701870543,
+                "target_rms_error": 0.00010058775900058796
+              }
+            }
+          ]
+        },
+        "initial_bending": 0.0020274245672588943
+      },
+      "independent_bending_before": 0.0020274245672588873,
+      "independent_bending_after": 0.0008788760942278794,
+      "reduction_fraction": 0.5665061435966838,
+      "bending_samples": 40,
+      "atomic_rejection": true
+    },
+    "brow_brush": {
+      "max_cage_motion": 0.019598186758233566,
+      "fixed_vertices": 949,
+      "boundary_vertices": 8,
+      "pins": 0,
+      "solver": {
+        "converged": true,
+        "handles": 3,
+        "initial_objective": 1.1393057285032362,
+        "iterations": 221,
+        "max_displacement": 0.01959818675823357,
+        "max_quantization_error": 3.2825073604925213e-08,
+        "normalization_edge_length": 0.0091337664893376,
+        "normalized_quantization_error": 3.593815721394226e-06,
+        "objective": 0.0016186085559532618,
+        "projected_residual": 0.00016520313217980033,
+        "subdivision_levels": 1,
+        "target_max_error": 9.098284419970167e-05,
+        "target_rms_error": 7.481221928347848e-05
+      },
+      "vertices": 982,
+      "edges": 1960,
+      "faces": 980,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.515283298801815,
+      "report": {
+        "affected_samples": 3,
+        "authored_target_max_error": 9.096484225560337e-05,
+        "solver": {
+          "converged": true,
+          "handles": 3,
+          "initial_objective": 1.1393057285032362,
+          "iterations": 221,
+          "max_displacement": 0.01959818675823357,
+          "max_quantization_error": 3.2825073604925213e-08,
+          "normalization_edge_length": 0.0091337664893376,
+          "normalized_quantization_error": 3.593815721394226e-06,
+          "objective": 0.0016186085559532618,
+          "projected_residual": 0.00016520313217980033,
+          "subdivision_levels": 1,
+          "target_max_error": 9.098284419970167e-05,
+          "target_rms_error": 7.481221928347848e-05
+        }
+      },
+      "independent_target_error": 9.096484225560339e-05,
+      "maximum_sample_motion": 0.011913190830786765
+    },
+    "eyelid_gap": {
+      "max_cage_motion": 0.011691418873956954,
+      "fixed_vertices": 951,
+      "boundary_vertices": 8,
+      "pins": 2,
+      "solver": {
+        "converged": true,
+        "handles": 4,
+        "initial_objective": 0.7451297832061529,
+        "iterations": 219,
+        "max_displacement": 0.011691418873956956,
+        "max_quantization_error": 2.73280907987372e-08,
+        "normalization_edge_length": 0.0091337664893376,
+        "normalized_quantization_error": 2.9919848323951505e-06,
+        "objective": 0.0011843848211228975,
+        "projected_residual": 0.00016072874511727868,
+        "subdivision_levels": 1,
+        "target_max_error": 7.348676369661916e-05,
+        "target_rms_error": 6.617441829923456e-05
+      },
+      "vertices": 982,
+      "edges": 1960,
+      "faces": 980,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.5153298663280177,
+      "report": {
+        "authored_target_max_error": 7.3486496794952e-05,
+        "final_separations": [
+          0.1419714465281487,
+          0.14191550238794265
+        ],
+        "gap_max_error": 0.00010570513723368036,
+        "midpoint_max_error": 1.954268988349844e-08,
+        "solver": {
+          "converged": true,
+          "handles": 4,
+          "initial_objective": 0.7451297832061529,
+          "iterations": 219,
+          "max_displacement": 0.011691418873956956,
+          "max_quantization_error": 2.73280907987372e-08,
+          "normalization_edge_length": 0.0091337664893376,
+          "normalized_quantization_error": 2.9919848323951505e-06,
+          "objective": 0.0011843848211228975,
+          "projected_residual": 0.00016072874511727868,
+          "subdivision_levels": 1,
+          "target_max_error": 7.348676369661916e-05,
+          "target_rms_error": 6.617441829923456e-05
+        },
+        "transverse_max_error": 0.00010213845279203958
+      },
+      "authored_gaps": [
+        0.14202668981546868,
+        0.14180979725070897
+      ],
+      "independent_gap_max_error": 0.00010570513723370811,
+      "independent_midpoint_max_error": 1.954268988349844e-08,
+      "pinned_corners": [
+        3773,
+        3777
+      ]
+    },
+    "lip_gap": {
+      "max_cage_motion": 0.012715117380791828,
+      "fixed_vertices": 951,
+      "boundary_vertices": 8,
+      "pins": 2,
+      "solver": {
+        "converged": true,
+        "handles": 4,
+        "initial_objective": 0.6771594661479563,
+        "iterations": 215,
+        "max_displacement": 0.012715117380791828,
+        "max_quantization_error": 3.0416156684801365e-08,
+        "normalization_edge_length": 0.010336496589707084,
+        "normalized_quantization_error": 2.942598241176733e-06,
+        "objective": 0.0011492038062905709,
+        "projected_residual": 0.00016048060710708719,
+        "subdivision_levels": 1,
+        "target_max_error": 8.522763042166755e-05,
+        "target_rms_error": 7.761939365734368e-05
+      },
+      "vertices": 982,
+      "edges": 1960,
+      "faces": 980,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.515424256377947,
+      "report": {
+        "authored_target_max_error": 8.523160930133843e-05,
+        "final_separations": [
+          0.1534417834214407,
+          0.15282720855432078
+        ],
+        "gap_max_error": 0.00011247375966139117,
+        "midpoint_max_error": 2.9803018711441645e-08,
+        "solver": {
+          "converged": true,
+          "handles": 4,
+          "initial_objective": 0.6771594661479563,
+          "iterations": 215,
+          "max_displacement": 0.012715117380791828,
+          "max_quantization_error": 3.0416156684801365e-08,
+          "normalization_edge_length": 0.010336496589707084,
+          "normalized_quantization_error": 2.942598241176733e-06,
+          "objective": 0.0011492038062905709,
+          "projected_residual": 0.00016048060710708719,
+          "subdivision_levels": 1,
+          "target_max_error": 8.522763042166755e-05,
+          "target_rms_error": 7.761939365734368e-05
+        },
+        "transverse_max_error": 0.00012813207633207717
+      },
+      "authored_gaps": [
+        0.15349581546056285,
+        0.15271473479465938
+      ],
+      "independent_gap_max_error": 0.00011247375966136341,
+      "independent_midpoint_max_error": 2.9803018711441645e-08,
+      "pinned_corners": [
+        3919,
+        3915
+      ]
+    },
+    "before-neutral-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.49803231680801
+    },
+    "before_blink": {
+      "maximum_target_error": 0.0,
+      "fixed_zero_weight_vertices": 954,
+      "inserted_vertex_motion": [
+        0.001953125,
+        0.0078125,
+        0.0078125,
+        0.0078125
+      ],
+      "opening_before": 0.1405297021071116,
+      "opening_after": 0.1294619937737783
+    },
+    "before-blink-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.4979313323495407
+    },
+    "before_smile": {
+      "maximum_target_error": 0.0,
+      "fixed_zero_weight_vertices": 906,
+      "relocated_pole_motion": [
+        0.005859375,
+        0.005859375
+      ],
+      "mean_corner_lift": 0.015625
+    },
+    "before-smile-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.4975683151554535
+    },
+    "after-neutral-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.499181121201471
+    },
+    "after_blink": {
+      "maximum_target_error": 0.0,
+      "fixed_zero_weight_vertices": 954,
+      "inserted_vertex_motion": [
+        0.001953125,
+        0.0078125,
+        0.0078125,
+        0.0078125
+      ],
+      "opening_before": 0.12136792639891308,
+      "opening_after": 0.11030021806557971
+    },
+    "after-blink-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.4990781437911185
+    },
+    "after_smile": {
+      "maximum_target_error": 0.0,
+      "fixed_zero_weight_vertices": 906,
+      "relocated_pole_motion": [
+        0.005859375,
+        0.005859375
+      ],
+      "mean_corner_lift": 0.015625
+    },
+    "after-smile-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.4987076531175347
+    },
+    "native_pose_continuation": "exact cage reload; frozen partial-blink/smile controls before and after",
+    "mesh_snapshots": 19,
+    "artifact_sha256": {
+      "after-constrained-cage.native.json": "a03fd2195a116ab6309f45ddba61d6391e1073ae2462a2853ce9e3dfdd09a43b",
+      "before-constrained-cage.native.json": "066ef9c1739c1320fd6d0c0ca6978d9af9b32955aa6ea2dd0cc929aded572016",
+      "after-blink-smooth.glb": "4807b41ba870f5f8808553ed066c89b992563b1ab19f38143793ce1ee9b836c6",
+      "before-neutral-cage.glb": "711aef6284ad34716b53e8831f968f3924ca75ad7423137a1fdffc7c9c1bb3ab",
+      "after-smile-smooth.glb": "ba494df12cf83b9aa833b35a6b6994117c01c8f4d1986f39b5a071ff166d3e6b",
+      "after-neutral-smooth.glb": "dfaba2d18082fee5458f0d9e4f34bfe07027dde165c299ea9fe3b3eae26fe16d",
+      "after-blink-cage.glb": "f4a7a05867592349e12d61ac0b51c98dbeb628ab62bdc9943d25dd679eeb013f",
+      "before-blink-cage.glb": "ce9570715e00fdc7de404fc8c14bb971b644d9343e44a7042766bac795460e2a",
+      "before-smile-smooth.glb": "cdd30d6746b22c66c1fb7207d47ceb1057703473a1b1036f2ed113b92a1a86df",
+      "before-neutral-smooth.glb": "d21f3eaa6872bf7d297470438a7838a1918115e50d17d2ebf21b617bd746b425",
+      "before-smile-cage.glb": "2f19c8757dec7c9758ef9310c12b5f882445ff529ba4b0ad17f62b544aa7303f",
+      "after-neutral-cage.glb": "b0bb6db56140b47185ec819c7f50377cc903c0286036bb6986796928273af906",
+      "after-smile-cage.glb": "8e992455303aa5d4aa5fa1d1ff9b9fd16d43ce82d5635a98284d2842a79220a6",
+      "before-blink-smooth.glb": "13da4bb1b60f4524c04e5ba61d2e7c2b9ea43773a0ca0ef094157ffcd8022637"
+    }
+  }
+}

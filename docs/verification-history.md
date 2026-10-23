@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [constrained subdivision milestone](../artifacts/constrained-subdivision-modeling/verification.md)
+adds joint position/frame/multi-view fitting, constrained finite-surface fairing,
+curve-guided quad-cage brushes and paired contour spacing through Rust, named
+selections, Scalar programs and JSONL. The connected head retains **980 cage quads**
+and **3,920 subdivided quads**. All **19 CPU/Metal mesh pairs** match exactly, 12 GLB
+pairs are byte-identical and all 24 exports validate without errors or warnings.
+Selected-patch bending drops **56.65%** while authored target tolerances hold. Native
+replay, partial blink, smile, fixed vertices and fields pass; coarse visual pinching
+remains. The full gate passes **1,426 Rust tests, zero failures and 1 existing
+ignored diagnostic**, strict Clippy, formatting, 24 Python checks and reference/Metal
+smoke. All 28 example responses pass. Optimization remains paused.
+
 The [subdivision form control milestone](../artifacts/subdivision-form-controls/verification.md)
 adds axis/plane/source-normal handles, geometric triangle-frame fitting and explicit
 orthographic contour correspondences through Rust, named selections, typed programs

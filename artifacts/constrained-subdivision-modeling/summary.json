@@ -1,0 +1,22 @@
+{
+  "status": "pass",
+  "probe": false,
+  "binary_sha256": "66a527534a310569dba33ffcfde92de5ed5c4ed1c2f25f549b7a4b680068113b",
+  "comparison": {
+    "exact_mesh_pairs": 19,
+    "byte_identical_glb_pairs": 12
+  },
+  "fixture_sha256": "29ac9e8c29df6cd7a3f996ee0da30aac4d68faa73930c9ef72907265bb882668",
+  "driver_sha256": "c0ecb767957f8d99ca8ded9856d79702e9e7cb6f26f72fd959c0a6f841a9347d",
+  "helper_sha256": {
+    "scripts/verify_subdivision_form_controls.py": "6b075390b430218022cd63368397cf6f73af7e4689ea29d4794078d3119054e7",
+    "scripts/verify_subdivision_surface_control.py": "0b31c5d6c040cc5994486b1ec68749714e982d9142ad17cf4b16269ddbe47652",
+    "scripts/verify_quad_shape_control.py": "5fed2fa5da9f4a80a61332d7c8bbdebde9108dc5e062c1387a093cd10ee051e3",
+    "scripts/verify_local_quad_detail.py": "a4121c34631665850f221d0ce3b5f4a2841023f6254514fcc85ec86a08136bb1",
+    "scripts/verify_local_quad_contours.py": "2146637a18f63e0a53ba1f672b4ea221eabbe30b84441efb5be42ca4002907a1",
+    "scripts/verify_surface_following.py": "e177711144d82c0851573a79706ab38ef7cb8922a19b5173f552c06fc47fc5d9",
+    "scripts/verify_curved_character.py": "b448acfabe40da1ccf681d6dd43357111d10e0e0b0fba775491e48b501db2d54",
+    "artifacts/subdivision-topology-tools/verify-head.py": "d03cf0324c3cd2d3d4e0327d96eb916ad03cc0353efb7d2d2ba7528eaa7c54de",
+    "artifacts/character-foundations/driver.py": "9dbb49549a30896191c81b2f428b375920452607ffa3f9da5fb12175d99e425a"
+  }
+}
