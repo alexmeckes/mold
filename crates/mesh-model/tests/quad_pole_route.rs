@@ -121,21 +121,16 @@ fn rejects_interrupted_unrelated_ambiguous_and_backtracking_routes() {
     assert!(quad_pole_route::build(&source, seed, &ambiguous).is_err());
     let first = character_topology::relocate_quad_poles(&source, seed, 1, 0.01).unwrap();
     let last = &first.topology;
-    let candidates: Vec<_> = last
-        .edges
-        .keys()
-        .flat_map(|&e| (1..=2).map(move |r| (e, r)))
-        .filter_map(|(e, r)| {
-            character_topology::relocate_quad_poles(last, e, r, 0.01)
+    let inserted = first.edge_roles["relocated"][0];
+    let reverse = (1..=2)
+        .find_map(|rotation| {
+            character_topology::relocate_quad_poles(last, inserted, rotation, 0.01)
                 .ok()
-                .map(|p| (e, r, p))
-        })
-        .collect();
-    let reverse = candidates
-        .iter()
-        .find(|(_, _, p)| {
-            p.vertex_roles["pole_5"] == vec![first.vertex_roles["previous_poles"][0]]
-                && p.vertex_roles["pole_3"] == vec![first.vertex_roles["previous_poles"][1]]
+                .filter(|p| {
+                    p.vertex_roles["pole_5"] == vec![first.vertex_roles["previous_poles"][0]]
+                        && p.vertex_roles["pole_3"] == vec![first.vertex_roles["previous_poles"][1]]
+                })
+                .map(|_| (inserted, rotation))
         })
         .unwrap();
     let mut cycle = params.clone();
@@ -222,4 +217,28 @@ fn rejects_interrupted_unrelated_ambiguous_and_backtracking_routes() {
             .iter()
             .all(|v| defects.contains(v))
     );
+}
+
+#[test]
+fn curved_two_hop_surface_bound_is_enforced() {
+    let (mut source, seed, mut params) = fixture();
+    // Bilinear depth gives nonplanar represented source quads, while preserving
+    // a strictly convex XY layout and the same two-hop combinatorial corridor.
+    for p in source.vertices.values_mut() {
+        p[2] = 0.01 * p[0] * p[1];
+    }
+    for f in source.faces.values_mut() {
+        f.quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+    }
+    for step in &mut params.steps {
+        for p in &mut step.endpoints {
+            p[2] = 0.01 * p[0] * p[1];
+        }
+    }
+    params.max_distance = 0.1;
+    let plan = quad_pole_route::build(&source, seed, &params).unwrap();
+    assert_eq!(plan.topology.vertices, source.vertices);
+    assert_eq!(plan.output_roles["patch"].len(), 4);
+    params.max_distance = 0.000001;
+    assert!(quad_pole_route::build(&source, seed, &params).is_err());
 }
