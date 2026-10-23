@@ -82,6 +82,9 @@ fn native_capability_order_is_stable() {
             "solved_partial_quad_strip_remove_v1",
             "quad_pole_relocate_v1",
             "partial_quad_strip_insert_v1",
+            "quad_pole_route_v1",
+            "quad_support_rows_v1",
+            "subdivision_patch_fair_v1",
         ]
     );
 }
