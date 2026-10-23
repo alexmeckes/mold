@@ -11,7 +11,9 @@ Discover `character_shape`, `quad_rotate_edge`, `retopo_draw_quad`,
 `retopo_extrude_quad`, `retopo_relax`, `retopo_strip`, `retopo_bridge`, `retopo_patch`
 `remesh_triangles`, `surface_trace`, `curve_sculpt`, `arap_deform` and
 `quad_junction`, `surface_offset_band`, `irregular_quad_fill`, `remesh_density` and
-`volume_arap` with `describe_operation` and `schema`.
+`volume_arap`, `quad_patch_replace`, `quad_inset_band`, `quad_strip_remove`,
+`extrude_curved_region`, `quad_region_inset` and `fit_loop_curve` with
+`describe_operation` and `schema`.
 All use normal preview/commit, replay, undo/redo and native persistence.
 
 `character_shape` takes a main vertex selection, optional separate seed and pin
@@ -47,6 +49,12 @@ brushes, bounded hard-handle ARAP and authored 3/5-pole quad patches. Route entr
 are separate exactly-one-face targets; handles, pins and masks are separate vertex
 targets. All resolve again on replay. Native capability is
 `anatomy_modeling_tools_v1`; see the [runnable program](examples/anatomy-modeling.jsonl).
+
+[Curved region tools](curved-character-modeling-plan.md) add attached cap extrusion,
+authored multi-face support rings and contour fitting. Their source targets are
+faces for extrusion/inset and edges for fitting. Curve landmarks address exact
+represented positions in the current cage; update them when upstream parameters
+move their source vertices. The feature guides describe each native capability.
 
 ## Read-only derived surfaces
 

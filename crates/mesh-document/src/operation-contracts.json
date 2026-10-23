@@ -8750,6 +8750,7 @@
     }
   },
   "extrude_curved_region": {
+    "native_capability": "curved_region_extrusion_v1",
     "selection": "1..1024 edge-connected quad faces forming one consistently oriented topological disk; one 3..64-vertex boundary; ordinary planar or explicit warped quads",
     "constraints": [
       "finite world-space offset with nonzero authored-direction component, positive final two-axis scale, explicit finite pivot and nonzero in-plane tangent",
@@ -8853,9 +8854,9 @@
       "Fit to a new authored closed 3D polyline of 3..1024 finite points; closure is implicit and consecutive points including closure must differ. No spline or analytic approximation.",
       "3..256 landmarks source positions uniquely identify distinct selected vertices by exact represented f32 equality. point_index starts at zero, strictly increases and remains below points length.",
       "Landmark array fixes cyclic source traversal: rotate to first anchor and choose the unique traversal meeting every landmark in authored order. At least three anchors make orientation independent of entity IDs and input edge order; scrambled orders reject.",
-      "Each n-edge landmark span samples the corresponding authored polyline interval at exact f64 cumulative arc distances i*L/n. Last interval wraps to point zero. Straight output edge lengths may differ at bends; output vertices need not sample every authored corner.",
+      "Each n-edge landmark span uses its own local f64 cumulative arc chart, sampling distances i*L/n. Other spans cannot perturb its prefix arithmetic. Last interval wraps to point zero. Straight output edge lengths may differ at bends; output vertices need not sample every authored corner.",
       "Pinned landmarks require source position equal authored point and remain fixed. Unpinned landmarks move to their authored points. Strength interpolates simultaneously; partial strength does not lie on the authored polyline.",
-      "Every authored segment length must exceed 1e-12 times total polyline length to bound cumulative arclength conditioning; represented placement and complete candidate validation remain mandatory.",
+      "Every authored segment must have positive finite length. Interpolated samples require a conservative f64 forward-error allowance for local arc accumulation and coordinate interpolation <=1e-8 times minimum source/result incident edge length and meaningful target motion; directly assigned landmarks bypass arc interpolation. Represented placement and complete candidate validation remain mandatory.",
       "finite strength in (0,1]; simultaneous source + strength*(target-source) interpolation",
       "selected edge graph must be connected, simple and unbranched; input edge order does not affect results",
       "1..1024 affected faces with 3..64 corners and no holes; ordinary polygons remain planar within 2e-7 times local extent",

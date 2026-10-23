@@ -3381,7 +3381,8 @@ fn quad_region_inset_capability_guards_current_history_and_abandoned_receipts() 
             .capabilities()
             .contains(&"quad_region_inset_v1".into())
     );
-    for name in ["quad_region_inset"] {
+    {
+        let name = "quad_region_inset";
         let example = crate::schema::contracts()[name]["example"].clone();
         let operation: mesh_model::Operation = serde_json::from_value(example).unwrap();
         assert!(uses_quad_region_inset(&operation));
@@ -3458,7 +3459,8 @@ fn curved_region_extrusion_capability_guards_current_history_and_abandoned_recei
             .capabilities()
             .contains(&"curved_region_extrusion_v1".into())
     );
-    for name in ["extrude_curved_region"] {
+    {
+        let name = "extrude_curved_region";
         let example = crate::schema::contracts()[name]["example"].clone();
         let operation: mesh_model::Operation = serde_json::from_value(example).unwrap();
         assert!(uses_curved_region_extrusion(&operation));
@@ -3508,12 +3510,7 @@ fn curved_region_extrusion_capability_guards_current_history_and_abandoned_recei
             _ => {
                 assert!(!uses_curved_region_extrusion(&state.content));
                 assert!(!state.history.iter().any(uses_curved_region_extrusion));
-                assert!(
-                    state
-                        .requests
-                        .values()
-                        .any(uses_curved_region_extrusion)
-                );
+                assert!(state.requests.values().any(uses_curved_region_extrusion));
             }
         }
         state.capabilities = capabilities_before("curved_region_extrusion_v1");

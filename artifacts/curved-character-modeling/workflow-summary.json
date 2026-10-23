@@ -1,0 +1,319 @@
+{
+  "status": "pass",
+  "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/curved-character-crryk4ih/mesh-cli-reviewed",
+  "binary_sha256": "3be163bab17f2f14f0046bf5e223d6c7dd57b1da9baf1677993e2eaca4ce21d3",
+  "driver_sha256": "b448acfabe40da1ccf681d6dd43357111d10e0e0b0fba775491e48b501db2d54",
+  "comparison": {
+    "exact_snapshots": 14,
+    "exact_glbs": 4
+  },
+  "mode": "both",
+  "checks": {
+    "reference": {
+      "backend": "explicit-reference",
+      "adapter": null,
+      "protocol_sha256": "fcfa21e1a7abe973e53a7bfd402b0810a372aa987979aadabc9d4c9ebe22e8f4",
+      "checks": {
+        "base": {
+          "vertices": 98,
+          "edges": 192,
+          "faces": 96,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.2356706807260185
+        },
+        "nose": {
+          "vertices": 110,
+          "edges": 216,
+          "faces": 108,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.281669409705459,
+          "maximum_cap_transform_error": 3.099665396604233e-08
+        },
+        "left_ear": {
+          "vertices": 122,
+          "edges": 240,
+          "faces": 120,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.328471671803831,
+          "maximum_cap_transform_error": 3.68970633063263e-08
+        },
+        "right_ear": {
+          "vertices": 134,
+          "edges": 264,
+          "faces": 132,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.3742128821920145,
+          "maximum_cap_transform_error": 3.68970633063263e-08
+        },
+        "left_eye_inset": {
+          "vertices": 146,
+          "edges": 288,
+          "faces": 144,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.369030336428006
+        },
+        "left_eye_fit": {
+          "pinned_landmarks": 3,
+          "maximum_target_error": 2.731879555906147e-08,
+          "vertices": 146,
+          "edges": 288,
+          "faces": 144,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.369072471627623
+        },
+        "right_eye_inset": {
+          "vertices": 158,
+          "edges": 312,
+          "faces": 156,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.36411306338606
+        },
+        "right_eye_fit": {
+          "pinned_landmarks": 3,
+          "maximum_target_error": 2.731879555906147e-08,
+          "vertices": 158,
+          "edges": 312,
+          "faces": 156,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.364189830487638
+        },
+        "lips_inset": {
+          "vertices": 170,
+          "edges": 336,
+          "faces": 168,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.354749835620681
+        },
+        "lips_fit": {
+          "pinned_landmarks": 4,
+          "maximum_target_error": 1.2045105302060932e-08,
+          "vertices": 170,
+          "edges": 336,
+          "faces": 168,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.354884254381896
+        },
+        "native_reload_exact": true,
+        "expression": {
+          "maximum_displacement": 0.013416376327619202,
+          "vertices": 170,
+          "edges": 336,
+          "faces": 168,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.367537343393105
+        },
+        "feature-head_smooth_level_1": {
+          "vertices": 674,
+          "edges": 1344,
+          "faces": 672,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.142649579173397,
+          "maximum_retained_vertex_stencil_error": 5.21540641784668e-08,
+          "maximum_retained_vertex_displacement": 0.1253877939098013
+        },
+        "feature-head_smooth_level_2": {
+          "vertices": 2690,
+          "edges": 5376,
+          "faces": 2688,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.089925606907641,
+          "maximum_retained_vertex_stencil_error": 5.4016709327697754e-08,
+          "maximum_retained_vertex_displacement": 0.02687376794228763
+        },
+        "mesh_snapshots": 14,
+        "artifact_sha256": {
+          "expression-cage.native.json": "830ddeb1e91e4f33a76ab0490fbafc4fb5ab54296f4aea5c706432e9abde645a",
+          "feature-head-smooth-level-2.native.json": "07fa2b65ac44fabe39a6900cae648e6df1527516c5431e1cca51c4e99ef25ee5",
+          "feature-head-cage.native.json": "a3e4a1976db70982082b3c5e7b377236308765cbaa93642a3e8ac0a0da1a4eef",
+          "feature-head-smooth-level-1.native.json": "d6399cbf73c89e74ac24f603aa00cb7fc01fbe9a2cdd29b4359129040d704e0d",
+          "feature-head-smooth-level-2.glb": "fbfffdfbffe164f872ac4e9e55859416b546629c3e5079ffb97c4ffad7121e4c",
+          "feature-head-cage.glb": "ac0e582c5c309e838b1f615b61b3c4fe3cffe19b878409423d96f5f129f3c805",
+          "expression-cage.glb": "6f8b2c68488b4c0227e6dec9e8ebee96e4c4d6279ffe010401299e0707251374",
+          "feature-head-smooth-level-1.glb": "b82a19da6d93ac148838c77ad8daf66e8047eca92c532ae9df94b43dc3e0af20"
+        }
+      }
+    },
+    "gpu": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "protocol_sha256": "63451a66885c8f096dc17e2b11ef4f9c5120cd100ad21b94604493a6c28f136d",
+      "checks": {
+        "base": {
+          "vertices": 98,
+          "edges": 192,
+          "faces": 96,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.2356706807260185
+        },
+        "nose": {
+          "vertices": 110,
+          "edges": 216,
+          "faces": 108,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.281669409705459,
+          "maximum_cap_transform_error": 3.099665396604233e-08
+        },
+        "left_ear": {
+          "vertices": 122,
+          "edges": 240,
+          "faces": 120,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.328471671803831,
+          "maximum_cap_transform_error": 3.68970633063263e-08
+        },
+        "right_ear": {
+          "vertices": 134,
+          "edges": 264,
+          "faces": 132,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.3742128821920145,
+          "maximum_cap_transform_error": 3.68970633063263e-08
+        },
+        "left_eye_inset": {
+          "vertices": 146,
+          "edges": 288,
+          "faces": 144,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.369030336428006
+        },
+        "left_eye_fit": {
+          "pinned_landmarks": 3,
+          "maximum_target_error": 2.731879555906147e-08,
+          "vertices": 146,
+          "edges": 288,
+          "faces": 144,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.369072471627623
+        },
+        "right_eye_inset": {
+          "vertices": 158,
+          "edges": 312,
+          "faces": 156,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.36411306338606
+        },
+        "right_eye_fit": {
+          "pinned_landmarks": 3,
+          "maximum_target_error": 2.731879555906147e-08,
+          "vertices": 158,
+          "edges": 312,
+          "faces": 156,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.364189830487638
+        },
+        "lips_inset": {
+          "vertices": 170,
+          "edges": 336,
+          "faces": 168,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.354749835620681
+        },
+        "lips_fit": {
+          "pinned_landmarks": 4,
+          "maximum_target_error": 1.2045105302060932e-08,
+          "vertices": 170,
+          "edges": 336,
+          "faces": 168,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.354884254381896
+        },
+        "native_reload_exact": true,
+        "expression": {
+          "maximum_displacement": 0.013416376327619202,
+          "vertices": 170,
+          "edges": 336,
+          "faces": 168,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.367537343393105
+        },
+        "feature-head_smooth_level_1": {
+          "vertices": 674,
+          "edges": 1344,
+          "faces": 672,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.142649579173397,
+          "maximum_retained_vertex_stencil_error": 5.21540641784668e-08,
+          "maximum_retained_vertex_displacement": 0.1253877939098013
+        },
+        "feature-head_smooth_level_2": {
+          "vertices": 2690,
+          "edges": 5376,
+          "faces": 2688,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 4.089925606907641,
+          "maximum_retained_vertex_stencil_error": 5.4016709327697754e-08,
+          "maximum_retained_vertex_displacement": 0.02687376794228763
+        },
+        "mesh_snapshots": 14,
+        "artifact_sha256": {
+          "expression-cage.native.json": "83feb465829ec2aae33ba5b31de3a1a4eb868b4f9f4df270a136f7d0fb3b7944",
+          "feature-head-smooth-level-2.native.json": "b4d4069dd3f99fe8567001f3f24fb23c8789aec8d9568b23d2ffbe366d0c89b0",
+          "feature-head-cage.native.json": "93b5b10f3cfaa77ded25e9b2110694f00fd15bb86700197dada493cc70709465",
+          "feature-head-smooth-level-1.native.json": "d90a65e06a146298e3d3c0cd0739c24638237284d7450abdb51c5a95c5157d1c",
+          "feature-head-smooth-level-2.glb": "fbfffdfbffe164f872ac4e9e55859416b546629c3e5079ffb97c4ffad7121e4c",
+          "feature-head-cage.glb": "ac0e582c5c309e838b1f615b61b3c4fe3cffe19b878409423d96f5f129f3c805",
+          "expression-cage.glb": "6f8b2c68488b4c0227e6dec9e8ebee96e4c4d6279ffe010401299e0707251374",
+          "feature-head-smooth-level-1.glb": "b82a19da6d93ac148838c77ad8daf66e8047eca92c532ae9df94b43dc3e0af20"
+        }
+      }
+    }
+  }
+}

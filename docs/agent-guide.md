@@ -393,3 +393,19 @@ and rejects incompatible fields or protected retired edges. Its error bound appl
 to represented triangle surfaces. Consume new outputs after topology changes.
 The [scalar example](examples/subdivision-topology.jsonl) exercises all three and
 regeneration. Native recovery requires `subdivision_topology_tools_v1`.
+
+### Curved character regions
+
+Use [curved region extrusion](curved-region-extrude.md) on a quad disk facing an
+explicit frame direction. Taper and twist act in that frame; they do not follow
+each face's own normal. Consume `cap` and `edges.top` for continuation.
+[Multi-face inset rings](quad-region-inset.md) take world-space points in oriented
+boundary order starting at a uniquely matched geometric anchor. They retain the
+cap graph; cap interior positions stay fixed, and incompatible ring guides reject.
+[Curve fitting](fit-loop-curve.md) takes a closed authored polyline and ordered
+landmarks using exact represented source positions. Resolve the current loop
+before authoring those anchors; upstream geometry changes require updated anchors.
+Pinned landmarks must equal their authored target points. Uniform spacing applies
+to source vertices between landmarks along the authored polyline, not final chord
+lengths. All three expose selection and scalar-program wrappers; discover each
+schema rather than assuming a shared `params` envelope.

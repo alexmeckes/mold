@@ -25,8 +25,14 @@ A pinned landmark must equal its authored point and retains its source position.
 Other landmarks move to their corresponding authored points.
 
 Within each n-edge landmark interval, targets sample cumulative **authored
-polyline arclength** at i*L/n in f64. This is exact piecewise linear interpolation,
-not spline fitting. Every segment must exceed 1e-12 times total authored length.
+polyline arclength** at i*L/n in f64, using a separate local cumulative chart
+for each landmark span. This is piecewise linear interpolation, not spline fitting. Unsampled
+detours in other spans cannot perturb a local sample. For every interpolated
+sample, a conservative f64 forward-error allowance for arc accumulation and
+coordinate interpolation must be at most 1e-8 times the minimum source/result
+incident edge length and meaningful target motion. Ill-conditioned sampled spans
+reject before the f32 placement audit; directly assigned landmarks need no arc
+interpolation.
 Equal arc intervals can produce unequal straight output edges across corners;
 unsampled polyline corners need not appear in the resulting mesh. Strength in
 (0,1] interpolates from original positions; partial strength targets do not

@@ -166,3 +166,58 @@ fn geometric_landmarks_are_independent_of_generated_vertex_ids() {
     };
     assert_eq!(positions(&a), positions(&b));
 }
+
+#[test]
+fn unsampled_remote_detour_cannot_corrupt_another_landmark_span() {
+    let mesh = source();
+    let mut op = operation(&mesh);
+    if let Operation::FitLoopCurve {
+        points, landmarks, ..
+    } = &mut op
+    {
+        *points = vec![
+            [-1., -1., 0.],
+            [0., -1.5, 0.],
+            [1., -1., 0.],
+            [68_719_476_736., -1., 0.],
+            [68_719_476_736., 1., 0.],
+            [1., 1., 0.],
+            [-1., 1., 0.],
+        ];
+        landmarks[2].point_index = 5;
+    }
+    let result = evaluate_reference(&plan(&mesh, &op).unwrap()).unwrap();
+    let top = *mesh
+        .vertices
+        .iter()
+        .find(|(_, p)| **p == [0., 1., 0.])
+        .unwrap()
+        .0;
+    assert_eq!(result.vertices[&top], [-1. / 3., 1., 0.]);
+    let ordinary = evaluate_reference(&plan(&mesh, &operation(&mesh)).unwrap()).unwrap();
+    assert_eq!(result, ordinary);
+}
+
+#[test]
+fn sampled_remote_detour_rejects_ill_conditioned_arc_arithmetic() {
+    let mesh = source();
+    let mut op = operation(&mesh);
+    if let Operation::FitLoopCurve {
+        points, landmarks, ..
+    } = &mut op
+    {
+        *points = vec![
+            [-1., -1., 0.],
+            [68_719_476_736., -1.5, 0.],
+            [1., -1., 0.],
+            [1., 1., 0.],
+            [-1., 1., 0.],
+        ];
+        landmarks[2].point_index = 3;
+    }
+    let error = plan(&mesh, &op).unwrap_err();
+    assert!(
+        error.to_string().contains("local arithmetic conditioning"),
+        "{error}"
+    );
+}

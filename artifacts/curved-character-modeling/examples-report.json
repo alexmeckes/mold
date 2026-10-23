@@ -1,0 +1,61 @@
+{
+  "status": "pass",
+  "binary_sha256": "3be163bab17f2f14f0046bf5e223d6c7dd57b1da9baf1677993e2eaca4ce21d3",
+  "examples": [
+    {
+      "example": "curved-region-extrude",
+      "executor": "explicit-reference",
+      "adapter": null,
+      "requests": 5
+    },
+    {
+      "example": "quad-region-inset",
+      "executor": "explicit-reference",
+      "adapter": null,
+      "requests": 5
+    },
+    {
+      "example": "fit-loop-curve",
+      "executor": "explicit-reference",
+      "adapter": null,
+      "requests": 4
+    },
+    {
+      "example": "curved-region-extrude",
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "requests": 5
+    },
+    {
+      "example": "quad-region-inset",
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "requests": 5
+    },
+    {
+      "example": "fit-loop-curve",
+      "executor": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "requests": 4
+    }
+  ],
+  "exact_mesh_comparisons": 3
+}

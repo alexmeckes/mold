@@ -100,6 +100,10 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 ### Characters
 
+- [Curved character regions](curved-character-modeling-plan.md): attached curved extrusion, authored multi-face inset rings and landmark-based contour fitting.
+- [Curved region extrusion](curved-region-extrude.md): quad-disk cap transforms in an authored frame, with segmented quad walls.
+- [Multi-face quad insets](quad-region-inset.md): explicit spatial rings retaining source cap connectivity.
+- [Authored contour fitting](fit-loop-curve.md): closed polylines, exact source landmarks, pins and arc-length spacing.
 - [Subdivision-ready topology](subdivision-topology-plan.md): mixed-face quad replacement, curved inset bands and bounded strip removal.
 
 - [Character API and state](character-api.md): editable mesh operations, derived surfaces, skinning and explicit saved definitions.

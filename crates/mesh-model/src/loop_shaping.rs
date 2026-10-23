@@ -528,8 +528,8 @@ pub(crate) fn build_fit(
             ));
         }
     }
-    let mut lengths = vec![0.];
     let points64 = points.iter().map(|v| v.map(f64::from)).collect::<Vec<_>>();
+    let mut segments = Vec::with_capacity(points.len());
     for i in 0..points.len() {
         let length = distance(points64[i], points64[(i + 1) % points.len()]);
         if !length.is_finite() || length <= 0. {
@@ -537,16 +537,10 @@ pub(crate) fn build_fit(
                 "fit loop curve consecutive points including closure must differ",
             ));
         }
-        lengths.push(lengths.last().unwrap() + length);
-    }
-    let total = *lengths.last().unwrap();
-    // Extremely short segments cannot be located reliably in the cumulative chart.
-    if lengths.windows(2).any(|v| v[1] - v[0] <= total * 1e-12) {
-        return Err(unsupported(
-            "fit loop curve polyline arc lengths exceed conditioning bound",
-        ));
+        segments.push(length);
     }
     let mut targets = BTreeMap::new();
+    let mut errors = BTreeMap::new();
     let mut indices = anchors
         .iter()
         .map(|v| path.vertices.iter().position(|x| x == v).unwrap())
@@ -558,18 +552,67 @@ pub(crate) fn build_fit(
             .get(span + 1)
             .map_or(points.len(), |v| v.point_index as usize);
         let count = indices[span + 1] - indices[span];
+        // Each landmark interval owns its own arc chart. Unsampled detours in
+        // other intervals must not perturb a local interval by prefix subtraction.
+        let mut lengths = vec![0.];
+        for &length in &segments[a..b] {
+            lengths.push(lengths.last().unwrap() + length);
+        }
+        let total = *lengths.last().unwrap();
         for i in 0..count {
-            let goal = lengths[a] + (lengths[b] - lengths[a]) * i as f64 / count as f64;
-            let j = lengths.partition_point(|&v| v <= goal).min(points.len()) - 1;
-            let t = (goal - lengths[j]) / (lengths[j + 1] - lengths[j]);
-            let target = if i == 0 {
-                points64[a]
-            } else {
-                std::array::from_fn(|k| {
-                    points64[j][k] + (points64[(j + 1) % points.len()][k] - points64[j][k]) * t
+            let id = path.vertices[indices[span] + i];
+            if i == 0 {
+                targets.insert(id, points64[a]);
+                errors.insert(id, 0.);
+                continue;
+            }
+            let goal = total * i as f64 / count as f64;
+            let j = lengths.partition_point(|&v| v <= goal).min(b - a) - 1;
+            let t = (goal - lengths[j]) / segments[a + j];
+            let left = points64[a + j];
+            let right = points64[(a + j + 1) % points.len()];
+            let target = std::array::from_fn(|k| left[k] + (right[k] - left[k]) * t);
+            // Conservative forward-error allowance for lengths, naive positive
+            // prefix sums, goal/subtraction and coordinate interpolation. Audit
+            // against actual local geometry below, before f32 publication can
+            // conceal arithmetic error in an already inaccurate f64 target.
+            let coordinate_scale = left
+                .into_iter()
+                .chain(right)
+                .map(f64::abs)
+                .fold(0., f64::max);
+            let error = f64::EPSILON * 32. * ((b - a + 4) as f64 * total + coordinate_scale);
+            targets.insert(id, target);
+            errors.insert(id, error);
+        }
+    }
+    for (&id, &error) in &errors {
+        let mut feature = f64::INFINITY;
+        for edge in source.edges.values().filter(|e| e.vertices.contains(&id)) {
+            let [a, b] = edge.vertices;
+            let position = |v| {
+                let old = source.vertices[&v].map(f64::from);
+                targets.get(&v).map_or(old, |target| {
+                    std::array::from_fn(|k| old[k] + (target[k] - old[k]) * strength)
                 })
             };
-            targets.insert(path.vertices[indices[span] + i], target);
+            feature = feature
+                .min(distance(
+                    source.vertices[&a].map(f64::from),
+                    source.vertices[&b].map(f64::from),
+                ))
+                .min(distance(position(a), position(b)));
+        }
+        let motion = distance(targets[&id], source.vertices[&id].map(f64::from)) * strength;
+        let dimension = if motion <= feature * 1e-12 {
+            feature
+        } else {
+            feature.min(motion)
+        };
+        if error * strength > dimension * 1e-8 {
+            return Err(unsupported(
+                "fit loop curve sampled span exceeds local arithmetic conditioning bound",
+            ));
         }
     }
     finish(source, edges, targets, Some(pins), strength, None)

@@ -264,10 +264,10 @@ fn nonplanar_closed_head_supports_nose_and_both_ears_with_projected_volume_expec
             .sum();
         let before = volume(&m);
         let p = curved_region_extrude::Params {
-            direction,
+            direction: direction.map(|v| v as f32),
             tangent: [0., 0., 1.],
             pivot: [0.; 3],
-            offset: direction.map(|x| x * 0.25),
+            offset: direction.map(|x| (x * 0.25) as f32),
             scale: [1.; 2],
             twist_degrees: 0.,
             segments: 2,
