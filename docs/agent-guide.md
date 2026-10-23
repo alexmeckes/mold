@@ -431,3 +431,19 @@ existing ARAP interior solver; separate optional vertex pins stay fixed. Selecti
 edits take solver settings in `params`, while programs take `iterations` and
 `tolerance` directly. Resolve secondary pins again on regeneration. Existing
 loop-only fitting remains available when no interior solve is wanted.
+
+### Local quad contours
+
+Use [open-chain fitting](fit-edge-chain.md) for an authored polyline with exact
+endpoint landmarks; both endpoints must be pinned. Its optional `deformation`
+region is a separately resolved vertex selection/target containing the entire
+chain. Retain enough fixed exterior constraints for the bounded ARAP solve.
+
+[Solving a junction](quad-junction.md#solved-preset-placement) chooses one supported
+pole-quartet layout and computes its nine interior positions with a fixed boundary.
+The final represented fixed-point residual must satisfy the requested tolerance.
+This does not infer topology or anatomy.
+
+[Partial strip removal](partial-quad-strip-removal.md) requires an explicit local
+replacement and endpoint transitions. Use its core and transition outputs after
+retired IDs change. See the [combined workflow](local-quad-contour-modeling.md).

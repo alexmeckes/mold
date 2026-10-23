@@ -1878,4 +1878,3 @@ fn uses_partial_quad_strip_remove<T: Serialize>(data: &T) -> bool {
     }
     visit(&serde_json::to_value(data).expect("typed partial strip data serializes"))
 }
-

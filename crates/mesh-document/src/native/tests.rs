@@ -76,6 +76,9 @@ fn native_capability_order_is_stable() {
             "extrude_normal_region_v1",
             "inset_curved_region_v1",
             "fit_patch_boundary_v1",
+            "solved_quad_junction_v1",
+            "fit_edge_chain_v1",
+            "partial_quad_strip_remove_v1",
         ]
     );
 }
