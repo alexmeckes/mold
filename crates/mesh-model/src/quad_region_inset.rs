@@ -16,6 +16,15 @@ pub fn build(
     faces: &[FaceId],
     params: &Params,
 ) -> Result<OperationPlan, ModelError> {
+    build_with_cap(source, faces, params, None)
+}
+
+pub(crate) fn build_with_cap(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    params: &Params,
+    cap_interior: Option<&BTreeMap<VertexId, [f32; 3]>>,
+) -> Result<OperationPlan, ModelError> {
     if !(2..=32).contains(&faces.len()) || !(1..=4).contains(&params.rings.len()) {
         return Err(invalid(
             "quad region inset requires 2..32 source quads and 1..4 authored rings",
@@ -94,7 +103,11 @@ pub fn build(
         ));
     }
     let mut points = params.rings.iter().flatten().copied().collect::<Vec<_>>();
-    points.extend(interior.iter().map(|v| source.vertices[v]));
+    points.extend(
+        interior
+            .iter()
+            .map(|v| cap_interior.map_or(source.vertices[v], |positions| positions[v])),
+    );
     let mut quads = vec![];
     for ring in 0..params.rings.len() {
         for i in 0..n {

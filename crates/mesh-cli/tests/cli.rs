@@ -477,3 +477,28 @@ fn reference_closed_feature_examples_and_live_component_commands_continue_after_
     );
     assert_eq!(client.send(json!({"command":"inspect"}))["ok"], true);
 }
+
+#[test]
+fn width_curved_region_inset_reference_discovery_example_and_rejection_continue() {
+    let mut client = Client::reference();
+    let described =
+        client.send(json!({"command":"describe_operation","operation":"inset_curved_region"}));
+    assert_eq!(described["ok"], true, "{described}");
+    assert_eq!(
+        described["result"]["contract"]["native_capability"],
+        "inset_curved_region_v1"
+    );
+    assert!(described["result"]["schemas"]["selection_operation"].is_object());
+    for line in include_str!("../../../docs/examples/inset-curved-region.jsonl").lines() {
+        let response = client.send(serde_json::from_str(line).unwrap());
+        assert_eq!(response["ok"], true, "{response}");
+    }
+    let bad=client.send(json!({"command":"apply","request_id":"bad-inset","expected_revision":2,"commands":[{"command":"bake_program"},{"command":"apply_to_selection","name":"$region.cap","operation":{"kind":"inset_curved_region","params":{"projection_normal":[0,0,1],"rings":[{"chart_width":100,"depth":0}]}},"output_prefix":"bad"}]}));
+    assert_eq!(bad["ok"], false, "{bad}");
+    let resolve = client.send(json!({"command":"resolve","name":"$region.cap"}));
+    assert_eq!(resolve["ok"], true, "{resolve}");
+    let good=client.send(json!({"command":"apply","request_id":"good-inset","expected_revision":2,"commands":[{"command":"bake_program"},{"command":"apply_to_selection","name":"$region.cap","operation":{"kind":"inset_curved_region","params":{"projection_normal":[0,0,1],"rings":[{"chart_width":0.1,"depth":0}]}},"output_prefix":"again"}]}));
+    assert_eq!(good["ok"], true, "{good}");
+    let cap = client.send(json!({"command":"resolve","name":"$again.cap"}));
+    assert_eq!(cap["ok"], true, "{cap}");
+}

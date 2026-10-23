@@ -10,6 +10,7 @@ pub mod character_skin;
 pub mod character_topology;
 pub mod character_weights;
 pub mod curve_sculpt;
+pub mod inset_curved_region;
 pub mod irregular_quad_fill;
 pub mod quad_inset_band;
 pub mod quad_junction;
@@ -365,6 +366,10 @@ pub enum Operation {
     QuadPatchReplace {
         faces: Vec<FaceId>,
         params: Box<quad_patch_replace::QuadPatchReplaceParams>,
+    },
+    InsetCurvedRegion {
+        faces: Vec<FaceId>,
+        params: inset_curved_region::Params,
     },
     QuadRegionInset {
         faces: Vec<FaceId>,
@@ -1635,6 +1640,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::QuadPatchReplace { faces, params } => {
             return quad_patch_replace::build(source, faces, params);
         }
+        Operation::InsetCurvedRegion { faces, params } => {
+            return inset_curved_region::build(source, faces, params);
+        }
         Operation::QuadRegionInset { faces, params } => {
             return quad_region_inset::build(source, faces, params);
         }
@@ -2180,6 +2188,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     match operation {
         Operation::Game(_)
         | Operation::QuadPatchReplace { .. }
+        | Operation::InsetCurvedRegion { .. }
         | Operation::QuadRegionInset { .. }
         | Operation::QuadInsetBand { .. }
         | Operation::QuadStripRemove { .. }

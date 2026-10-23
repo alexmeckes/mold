@@ -81,7 +81,7 @@ impl Band {
 pub(crate) fn dependencies<'a>(edit: &'a Edit, primary: &Target) -> Result<Vec<&'a Target>> {
     let (kind, min, max) = match edit {
         Edit::QuadPatchReplace { .. } => (EntityKind::Face, 1, 64),
-        Edit::QuadRegionInset { .. } => (EntityKind::Face, 2, 32),
+        Edit::InsetCurvedRegion { .. } | Edit::QuadRegionInset { .. } => (EntityKind::Face, 2, 32),
         Edit::QuadInsetBand { .. } => (EntityKind::Face, 1, 1),
         Edit::QuadStripRemove { .. } => (EntityKind::Edge, 4, 64),
         _ => return Ok(vec![]),
@@ -141,6 +141,39 @@ impl RegionInset {
                 .rings
                 .iter()
                 .map(|r| r.iter().map(|p| values(p, program)).collect())
+                .collect::<Result<_>>()?,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CurvedInsetRing {
+    pub chart_width: Scalar,
+    pub depth: Scalar,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CurvedInset {
+    pub projection_normal: [Scalar; 3],
+    pub rings: Vec<CurvedInsetRing>,
+}
+impl CurvedInset {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::inset_curved_region::Params> {
+        if !(1..=4).contains(&self.rings.len()) {
+            return Err(failure(None, "curved inset requires 1..4 rings"));
+        }
+        Ok(mesh_model::inset_curved_region::Params {
+            projection_normal: values(&self.projection_normal, p)?,
+            rings: self
+                .rings
+                .iter()
+                .map(|r| {
+                    Ok(mesh_model::inset_curved_region::Ring {
+                        chart_width: r.chart_width.evaluate(p)?,
+                        depth: r.depth.evaluate(p)?,
+                    })
+                })
                 .collect::<Result<_>>()?,
         })
     }

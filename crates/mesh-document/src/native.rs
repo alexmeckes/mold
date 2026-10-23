@@ -525,6 +525,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "inset_curved_region_v1",
+        diagnostic: "width-driven curved region inset requires inset_curved_region_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_inset_curved_region,
+                uses_inset_curved_region,
+                uses_inset_curved_region,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1747,4 +1759,18 @@ fn uses_extrude_normal_region<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed normal extrusion serializes"))
+}
+
+fn uses_inset_curved_region<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("inset_curved_region")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed region inset data serializes"))
 }
