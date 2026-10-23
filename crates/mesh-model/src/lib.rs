@@ -18,6 +18,7 @@ pub mod partial_quad_strip_remove;
 pub mod quad_inset_band;
 pub mod quad_junction;
 pub mod quad_patch_replace;
+pub mod quad_pole_route;
 pub mod quad_region_inset;
 pub mod quad_resample_boundary;
 pub mod quad_shell;
@@ -478,6 +479,10 @@ pub enum Operation {
         pins: Vec<VertexId>,
         masks: Vec<character_shape::VertexMaskGroup>,
         params: Box<character_shape::CharacterShapeParams>,
+    },
+    QuadPoleRoute {
+        edge: EdgeId,
+        params: quad_pole_route::Params,
     },
     QuadPoleRelocate {
         edge: EdgeId,
@@ -1779,6 +1784,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             masks,
             params,
         } => return character_shape::build(source, vertices, seeds, pins, masks, params),
+        Operation::QuadPoleRoute { edge, params } => {
+            return quad_pole_route::build(source, *edge, params);
+        }
         Operation::QuadPoleRelocate {
             edge,
             rotation,
@@ -2312,6 +2320,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::RetopoPatch { .. }
         | Operation::RemeshTriangles { .. }
         | Operation::CharacterShape { .. }
+        | Operation::QuadPoleRoute { .. }
         | Operation::QuadPoleRelocate { .. }
         | Operation::QuadRotateEdge { .. }
         | Operation::RetopoDrawQuad { .. }

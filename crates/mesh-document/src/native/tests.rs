@@ -4313,3 +4313,86 @@ fn partial_quad_strip_insert_capability_guards_current_history_and_abandoned_rec
         &serde_json::json!({"kind":"spherize"})
     ));
 }
+
+#[test]
+fn quad_pole_route_capability_guards_program_history_and_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("quad_pole_route_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"quad_pole_route_v1".into())
+    );
+    let operation: mesh_model::Operation =
+        serde_json::from_value(crate::schema::contracts()["quad_pole_route"]["example"].clone())
+            .unwrap();
+    assert!(uses_quad_pole_route(&operation));
+    let mesh = mesh_model::obj::import_obj(
+        include_str!("../../../../docs/examples/pole-route-source.obj"),
+        &mesh_model::obj::ImportOptions::default(),
+        1,
+    )
+    .unwrap()
+    .mesh;
+    let request: serde_json::Value = serde_json::from_str(
+        include_str!("../../../../docs/examples/pole-route.jsonl")
+            .lines()
+            .nth(2)
+            .unwrap(),
+    )
+    .unwrap();
+    let mut d = Document::new(mesh).unwrap();
+    d.apply_commands(
+        "route",
+        vec![Command::DefineProgram {
+            program: serde_json::from_value(request["commands"][0]["program"].clone()).unwrap(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces(d.mesh().faces.keys().copied()),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        match stage {
+            0 => {
+                assert!(uses_quad_pole_route(&state.content));
+                state.history.clear();
+                state.requests.clear();
+            }
+            1 => {
+                assert!(state.history.iter().any(uses_quad_pole_route));
+                state.requests.clear();
+            }
+            _ => {
+                assert!(!state.history.iter().any(uses_quad_pole_route));
+                assert!(state.requests.values().any(uses_quad_pole_route));
+            }
+        }
+        state.capabilities = capabilities_before("quad_pole_route_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("quad_pole_route_v1")
+        );
+    }
+    assert!(!uses_quad_pole_route(
+        &serde_json::json!({"kind":"quad_pole_relocate"})
+    ));
+}

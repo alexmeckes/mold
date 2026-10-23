@@ -526,3 +526,24 @@ fn reference_quad_pole_relocation_named_program_and_atomic_rejection() {
     assert_eq!(bad["ok"], false);
     assert_eq!(bad["revision"], 2);
 }
+
+#[test]
+fn reference_quad_pole_route_example_and_scalar_rejection() {
+    let mut c = Client::reference();
+    for line in include_str!("../../../docs/examples/pole-route.jsonl").lines() {
+        let mut request: Value = serde_json::from_str(line).unwrap();
+        if request["command"] == "import_obj" {
+            request["path"] = json!(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../../docs/examples/pole-route-source.obj")
+            );
+        }
+        let response = c.send(request);
+        assert_eq!(response["ok"], true, "{response}");
+    }
+    let before = c.send(json!({"command":"inspect"}));
+    let bad=c.send(json!({"command":"apply","request_id":"invalid-route-bound","expected_revision":2,"commands":[{"command":"set_parameters","values":{"bound":-1}}]}));
+    assert_eq!(bad["ok"], false);
+    assert_eq!(bad["revision"], 2);
+    assert_eq!(c.send(json!({"command":"inspect"})), before);
+}

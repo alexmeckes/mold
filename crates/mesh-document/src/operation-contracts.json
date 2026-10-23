@@ -9998,5 +9998,73 @@
         }
       }
     }
+  },
+  "quad_pole_route": {
+    "selection": "Exactly one seed edge; 2..16 ordered explicit endpoint-anchor steps.",
+    "constraints": [
+      "Each endpoint pair uniquely resolves one evolving edge within anchor_tolerance (0,1]; first edge must equal the seed. Endpoint order is immaterial; rotation 1 or 2 uses quad_rotate_edge orientation.",
+      "Every step must consume exactly the previous step's new three/five pair. Repeated pole states, interrupted or unrelated swaps and ambiguous anchors reject the entire route.",
+      "Uses the quad_pole_relocate interior unprotected 5/4-to-3/4 motif. Positions and all outside fields remain exact.",
+      "max_distance in (0,1e6] bounds every local hop AND original-to-final represented triangle surfaces across the complete touched-face union. Conservative exact rational audits have fixed work/subdivision budgets; uncertifiable bounds reject.",
+      "No subdivision-limit distance or deformation-quality guarantee. Every candidate remains private until all steps and final certificate succeed.",
+      "Source budgets: 4096 faces, 16384 vertices and 16384 represented triangles; each local validation and final audit retains fixed work limits."
+    ],
+    "face_roles": [
+      "patch",
+      "path"
+    ],
+    "vertex_roles": [
+      "pole_3",
+      "pole_5",
+      "initial_poles",
+      "path"
+    ],
+    "edge_roles": [
+      "path"
+    ],
+    "attribute_policy": "Exact vertex positions and existing vertex fields; matching materials/shading and continuous vertex-corner UV0/UV1/colors required by each hop. Nonretired edge metadata preserved. Faces retain IDs with transitive original-source ancestry; path edge role filters retired edges.",
+    "example": {
+      "kind": "quad_pole_route",
+      "parameters": {
+        "edge": 114,
+        "params": {
+          "steps": [
+            {
+              "endpoints": [
+                [
+                  -0.15,
+                  1.0,
+                  0.0
+                ],
+                [
+                  1.14089552,
+                  1.34985075,
+                  0.0
+                ]
+              ],
+              "rotation": 1
+            },
+            {
+              "endpoints": [
+                [
+                  -1.15,
+                  0.0,
+                  0.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              ],
+              "rotation": 1
+            }
+          ],
+          "anchor_tolerance": 1e-05,
+          "max_distance": 0.01
+        }
+      }
+    },
+    "example_context": "Illustrative seed ID is revision-scoped. Runnable example uses count-checked geometric selection and scalar program controls."
   }
 }

@@ -1,0 +1,6 @@
+{"command":"describe_operation","operation":"quad_pole_route"}
+{"command":"import_obj","expected_revision":0,"path":"docs/examples/pole-route-source.obj"}
+{"command":"apply","request_id":"route","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"bound":{"value":0.01,"min":0.005,"max":0.1}},"steps":[{"name":"routed","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-0.151,0.999,-0.001],"max":[1.142,1.351,0.001],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"operation":{"kind":"quad_pole_route","params":{"steps":[{"endpoints":[[-0.15,1.0,0.0],[1.14089552,1.34985075,0.0]],"rotation":1},{"endpoints":[[-1.15,0.0,0.0],[0.0,0.0,0.0]],"rotation":1}],"anchor_tolerance":1e-05,"max_distance":{"parameter":"bound"}}}}}]}}]}
+{"command":"resolve","name":"routed.vertices.pole_3"}
+{"command":"resolve","name":"routed.vertices.pole_5"}
+{"command":"apply","request_id":"bound","expected_revision":1,"commands":[{"command":"set_parameters","values":{"bound":0.02}}]}

@@ -273,6 +273,9 @@ pub enum SelectionOperation {
         masks: Vec<program_character::SelectionMask>,
         params: Box<mesh_model::character_shape::CharacterShapeParams>,
     },
+    QuadPoleRoute {
+        params: mesh_model::quad_pole_route::Params,
+    },
     QuadPoleRelocate {
         rotation: u32,
         max_distance: f32,
@@ -1922,6 +1925,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             seeds: program_character::resolve_vertices(c, seeds.as_deref())?,
             pins: program_character::resolve_vertices(c, pins.as_deref())?,
             masks: program_character::resolve_masks(c, masks)?,
+            params: params.clone(),
+        },
+        SelectionOperation::QuadPoleRoute { params } => Operation::QuadPoleRoute {
+            edge: program_character::one_edge(edges()?)?,
             params: params.clone(),
         },
         SelectionOperation::QuadPoleRelocate {
