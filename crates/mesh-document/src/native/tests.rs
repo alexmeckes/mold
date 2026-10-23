@@ -75,6 +75,7 @@ fn native_capability_order_is_stable() {
             "fit_loop_curve_v1",
             "extrude_normal_region_v1",
             "inset_curved_region_v1",
+            "fit_patch_boundary_v1",
         ]
     );
 }
@@ -3720,5 +3721,79 @@ fn inset_curved_region_capability_guards_current_history_and_abandoned_receipts(
     }
     assert!(!uses_inset_curved_region(
         &serde_json::json!({"kind":"spherize"})
+    ));
+}
+
+#[test]
+fn fit_patch_boundary_capability_guard_covers_current_history_redo_and_retained_receipts() {
+    let request: serde_json::Value = serde_json::from_str(
+        include_str!("../../../../docs/examples/fit-patch-boundary.jsonl")
+            .lines()
+            .nth(1)
+            .unwrap(),
+    )
+    .unwrap();
+    let program: program::Program =
+        serde_json::from_value(request["commands"][0]["program"].clone()).unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "patch",
+        vec![Command::DefineProgram { program }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        let state: FileEnvelope = serde_json::from_str(&d.to_json().unwrap()).unwrap();
+        let mut payload = state.payload;
+        match stage {
+            0 => {
+                assert!(uses_fit_patch_boundary(&payload.content));
+                payload.history.clear();
+                payload.requests.clear();
+            }
+            1 => {
+                assert!(!uses_fit_patch_boundary(&payload.content));
+                assert!(payload.history.iter().any(uses_fit_patch_boundary));
+                payload.requests.clear();
+            }
+            _ => {
+                assert!(!uses_fit_patch_boundary(&payload.content));
+                assert!(!payload.history.iter().any(uses_fit_patch_boundary));
+                assert!(payload.requests.values().any(uses_fit_patch_boundary));
+            }
+        }
+        payload.capabilities = capabilities_before("fit_patch_boundary_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(payload))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("fit_patch_boundary_v1"),
+            "stage {stage}"
+        );
+        if stage == 0 {
+            d.undo().unwrap();
+        } else if stage == 1 {
+            d.apply_commands(
+                "replace-redo",
+                vec![Command::Operation {
+                    operation: Operation::Primitive(Primitive::Plane { size: [2., 2.] }),
+                    output_prefix: None,
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+    }
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("fit_patch_boundary_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"fit_patch_boundary_v1".into())
+    );
+    assert!(!uses_fit_patch_boundary(
+        &serde_json::json!({"kind":"fit_loop_curve"})
     ));
 }

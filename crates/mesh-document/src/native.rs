@@ -537,6 +537,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "fit_patch_boundary_v1",
+        diagnostic: "boundary-driven patch fitting requires fit_patch_boundary_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_fit_patch_boundary,
+                uses_fit_patch_boundary,
+                uses_fit_patch_boundary,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1773,4 +1785,18 @@ fn uses_inset_curved_region<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed region inset data serializes"))
+}
+
+fn uses_fit_patch_boundary<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("fit_patch_boundary")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed patch fitting serializes"))
 }

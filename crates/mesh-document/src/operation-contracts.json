@@ -9033,8 +9033,7 @@
         }
       }
     }
-  }
-,
+  },
   "extrude_normal_region": {
     "native_capability": "extrude_normal_region_v1",
     "selection": "1..1024 edge-connected quad faces forming one consistently oriented topological disk; one 3..64-vertex boundary; ordinary planar or explicit warped quads",
@@ -9105,5 +9104,125 @@
       }
     },
     "example_context": "Direct example on upward face 10 of a fresh size [2,2,2] box. For curved surfaces resolve current named/count-checked face targets; see docs/examples/extrude-normal-region.jsonl."
+  },
+  "fit_patch_boundary": {
+    "constraints": [
+      "1..256 distinct live explicit-diagonal quads without holes form one connected consistently oriented manifold disk. Boundary is one simple 3..256 edge loop; selected interior cannot attach to outside faces.",
+      "Contour points and landmarks use the fit_loop_curve correspondence, implicit closure, exact represented geometric source anchors, authored cyclic traversal, per-span f64 arclength charts and cancellation guards. No boundary-only intermediate is validated.",
+      "Finite strength in (0,1] scales boundary displacement. Uniform vertex-spokes ARAP distributes that constrained motion to free interior vertices. There is no radial distance falloff, post-solve blending or independent interior strength.",
+      "Explicit pins are distinct patch vertices; pinned landmarks also become exact pins. A pinned boundary vertex must already equal its strength-scaled contour target. Every outside vertex remains exactly fixed; neighboring owner faces deform through shared boundary vertices.",
+      "Existing ARAP solve and numerical bounds are retained: 1..256 iterations, finite tolerance in 1e-7..1e-2, <=512 free vertices, <=16384 triangulated graph edges, bounded nonsingular factorization and three noncollinear original/result hard constraints per touched component.",
+      "Affected faces including outside owners require triangles or explicit-diagonal quads without holes. Existing proper rigid rotations are supported; convergence, energy, represented stationary residual, final-feature precision, fold and complete mesh/contact audits must all pass.",
+      "Boundary placement also retains fit-loop travel-relative f32 precision and local f64 arc-error audits. Failed solve, pins, correspondence or final geometry reject atomically."
+    ],
+    "selection": "1..256 count-checked face disk; optional independent named/count-checked vertex pins; landmarks identify boundary vertices by exact represented source position",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "vertex_roles": [
+      "selected",
+      "moved",
+      "pinned",
+      "handles",
+      "fixed_surrounding",
+      "boundary",
+      "interior",
+      "pins"
+    ],
+    "edge_roles": [
+      "loop"
+    ],
+    "limits": {
+      "source_vertices": 4096,
+      "source_edges": 8192,
+      "source_faces": 4096,
+      "patch_faces": 256,
+      "boundary_edges": 256,
+      "free_vertices": 512,
+      "triangulated_graph_edges": 16384,
+      "authored_points": 1024,
+      "landmarks": 256,
+      "iterations": 256,
+      "relative_tolerance_min": 1e-07,
+      "relative_tolerance_max": 0.01
+    },
+    "attribute_policy": "Position-only: topology, IDs, all corner UV/color fields, materials, shading, seams, creases and stored quad diagonals remain exact. Faces contains all patch-vertex owners, patch contains selected faces, each affected face retains self ancestry. Boundary edge IDs retain their original order from the disk. Outside positions and pins remain exact.",
+    "native_capability": "fit_patch_boundary_v1",
+    "example": {
+      "kind": "fit_patch_boundary",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "points": [
+          [
+            -1,
+            -1,
+            0
+          ],
+          [
+            1.1,
+            -1,
+            0
+          ],
+          [
+            1,
+            1,
+            0
+          ],
+          [
+            -1,
+            1,
+            0
+          ]
+        ],
+        "landmarks": [
+          {
+            "source": [
+              -1,
+              -1,
+              0
+            ],
+            "point_index": 0,
+            "pinned": true
+          },
+          {
+            "source": [
+              1,
+              -1,
+              0
+            ],
+            "point_index": 1,
+            "pinned": false
+          },
+          {
+            "source": [
+              1,
+              1,
+              0
+            ],
+            "point_index": 2,
+            "pinned": true
+          },
+          {
+            "source": [
+              -1,
+              1,
+              0
+            ],
+            "point_index": 3,
+            "pinned": true
+          }
+        ],
+        "pins": [],
+        "strength": 1,
+        "params": {
+          "iterations": 128,
+          "tolerance": 0.0001
+        }
+      }
+    },
+    "example_context": "Direct shape on a size [2,2] plane with its quad explicitly marked ZeroTwo; resolve current face IDs. See runnable scalar patch example for a four-face cap and secondary pin Target."
   }
 }

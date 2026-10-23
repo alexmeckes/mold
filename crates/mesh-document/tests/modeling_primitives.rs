@@ -206,6 +206,7 @@ fn without_new(d: &Document) -> String {
             && c != "fit_loop_curve_v1"
             && c != "extrude_normal_region_v1"
             && c != "inset_curved_region_v1"
+            && c != "fit_patch_boundary_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
             && c != "finishing_attributes_v1"

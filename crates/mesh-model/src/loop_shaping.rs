@@ -452,13 +452,20 @@ pub struct CurveLandmark {
     pub pinned: bool,
 }
 
-pub(crate) fn build_fit(
+pub(crate) struct CurveTargets {
+    pub targets: BTreeMap<VertexId, [f64; 3]>,
+    pub pins: Vec<VertexId>,
+    errors: BTreeMap<VertexId, f64>,
+    strength: f64,
+}
+
+pub(crate) fn fit_targets(
     source: &PolyMesh,
     edges: &[EdgeId],
     points: &[[f32; 3]],
     landmarks: &[CurveLandmark],
     value: f32,
-) -> Result<OperationPlan, ModelError> {
+) -> Result<CurveTargets, ModelError> {
     let strength = strength(value)?;
     if !(3..=1024).contains(&points.len())
         || !(3..=256).contains(&landmarks.len())
@@ -586,16 +593,30 @@ pub(crate) fn build_fit(
             errors.insert(id, error);
         }
     }
-    for (&id, &error) in &errors {
+    Ok(CurveTargets {
+        targets,
+        pins,
+        errors,
+        strength,
+    })
+}
+
+pub(crate) fn audit_fit_targets(
+    source: &PolyMesh,
+    fit: &CurveTargets,
+    position: impl Fn(VertexId) -> [f64; 3],
+) -> Result<(), ModelError> {
+    let CurveTargets {
+        targets,
+        errors,
+        strength,
+        ..
+    } = fit;
+    let strength = *strength;
+    for (&id, &error) in errors {
         let mut feature = f64::INFINITY;
         for edge in source.edges.values().filter(|e| e.vertices.contains(&id)) {
             let [a, b] = edge.vertices;
-            let position = |v| {
-                let old = source.vertices[&v].map(f64::from);
-                targets.get(&v).map_or(old, |target| {
-                    std::array::from_fn(|k| old[k] + (target[k] - old[k]) * strength)
-                })
-            };
             feature = feature
                 .min(distance(
                     source.vertices[&a].map(f64::from),
@@ -615,5 +636,29 @@ pub(crate) fn build_fit(
             ));
         }
     }
-    finish(source, edges, targets, Some(pins), strength, None)
+    Ok(())
+}
+
+pub(crate) fn build_fit(
+    source: &PolyMesh,
+    edges: &[EdgeId],
+    points: &[[f32; 3]],
+    landmarks: &[CurveLandmark],
+    value: f32,
+) -> Result<OperationPlan, ModelError> {
+    let fit = fit_targets(source, edges, points, landmarks, value)?;
+    audit_fit_targets(source, &fit, |v| {
+        let old = source.vertices[&v].map(f64::from);
+        fit.targets.get(&v).map_or(old, |target| {
+            std::array::from_fn(|k| old[k] + (target[k] - old[k]) * fit.strength)
+        })
+    })?;
+    finish(
+        source,
+        edges,
+        fit.targets,
+        Some(fit.pins),
+        fit.strength,
+        None,
+    )
 }
