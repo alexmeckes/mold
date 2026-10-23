@@ -21,7 +21,11 @@ limit-surface evaluator. `decay: 0` retains the normalized value. The existing
 `subdivide` operation still accepts binary creases only; old programs retain that
 behavior. Corner channels use the existing per-face subdivision interpolation.
 Holed faces require explicit tessellation. Source/output entity budgets and the
-source-edge-relative `1e-5` f32 rounding audit still apply.
+source-edge-relative `1e-5` f32 rounding audit still apply. As with binary refinement,
+the CPU planner evaluates bounded affine stencils in anchored f64 arithmetic,
+rounds each target once, and publishes audited literal position recipes through
+the configured executor. This avoids accumulated f32 weighted-sum error without
+relaxing the original source-edge or coordinate conditioning bounds.
 
 Program and selection edits use:
 

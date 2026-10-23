@@ -1,0 +1,22 @@
+{
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "protocol_sha256": "c1cee36927332f0869ddfa115a6a3285292d8e5e84bfdb852cbdefb36c0be12f",
+  "checks": {
+    "surface_draw_extend": {
+      "quads": 2,
+      "vertices": 6
+    },
+    "mesh_snapshots": 2,
+    "artifact_sha256": {
+      "forehead-strip.native.json": "e84c962f7afe9731d25f2eb473dc1db67ac4169d9eb68596c05c47f4c1250017",
+      "forehead-strip.glb": "298c1139fc9336fe67eb6d689a5855f95437a879f6ef70bd49f32dd43260743b"
+    }
+  }
+}

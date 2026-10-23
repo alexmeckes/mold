@@ -1,0 +1,17 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "0701d6d17e79fc50832c89e4516d6d484bdd0ead1ba87c7675de6f9c86086f7c",
+  "checks": {
+    "local_density": {
+      "quads": 9,
+      "vertices": 16,
+      "planar_area": 4
+    },
+    "mesh_snapshots": 1,
+    "artifact_sha256": {
+      "density-grid.native.json": "4206d40e0db9184bec5636608d6f469a8929e9ea3e8379a6399cf8604bf76041",
+      "density-grid.glb": "3bc129638e44c576527469b37d5566f66fd4d75d8ab36a30bb1eea9f7e254f18"
+    }
+  }
+}

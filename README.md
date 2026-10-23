@@ -8,7 +8,7 @@ Blender and external geometry kernels are not runtime dependencies.
 **Current focus: core modeling capabilities. Optimization is paused.** The architecture
 is GPU-first, but the modeling path currently plans topology on the CPU, constructs
 geometry through GPU recipes, then reads back and validates before publication.
-Boolean clipping and operand placement also run on the CPU; named-body construction
+Subdivision stencils, Boolean clipping and operand placement also run on the CPU; named-body construction
 steps use the configured executor. There is no silent CPU execution fallback and no established general GPU scaling advantage.
 
 ## What works
@@ -22,8 +22,10 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | Repetition and joining | Mirror, welded mirror, linear/radial arrays, curve-following and surface-attached copies, boundary weld, atomic mesh stitch, unequal-loop bridge, boundary caps, attributed solidify, profiled shell rims, atomic face-local feature patterns | Explicit tolerances and topology contracts; arrays do not weld implicitly |
 | Solid operations | Concave-input CSG, plane cut/cap/bisect, named bodies; axial and face-local screw features | Closed oriented inputs; bounded clipping and f32 conversion |
 | Game shape/attributes | Falloff transforms, flatten, relax, seeded displacement, UV projection/packing/trim alignment, pinned conformal solves, stitching, density atlases, UV1, corner colors, explicit generated bevel charts, tangent frames | Bounded seam charts and harmonic/LSCM solves; selected-triangle overlap audits |
+| Character modeling | Connected soft selection/masks/pins, volume-constrained relaxation, replayable symmetry and sculpt strokes, local quad-edge rotation, explicit-surface retopology | Edge-graph distance; bounded closed-volume solve; authored local topology, no automatic remesher |
+| Deforming characters | Editable skin weights, barycentric transfer, sparse morphs, pose diagnostics, skinned/morph GLB and STEP clips | Explicit revision/content-scoped definitions; linear blend skinning, up to four influences; sampled pose checks |
 | Derived game assets | Seam-aware LODs, compound collision, GLB PBR/textures, named reusable assemblies, rigid hierarchy/joints/clips | CPU derivation; target counts can be protected; explicit proxies do not fit themselves |
-| Subdivision | Catmull–Clark refinement, support-loop workflows, normalized fractional crease masks with explicit decay | One pass per operation; complete components; no limit-surface evaluation |
+| Subdivision | Catmull–Clark refinement, support loops, fractional crease masks, nondestructive cage evaluation and multiresolution detail | Bounded sampled levels; fixed topology/field correspondence; world-space residuals; no limit-surface evaluation |
 | Documents | Parameters, named outputs, live component selections, previews, atomic commit, undo/redo, native save/load | Full replay and snapshot history; generated IDs change on regeneration |
 | Inspection | JSONL commands and generated schemas, queries, ray/nearest hits, OBJ import/export, GLB export, complete mesh/shading reads, standalone HTML viewer | Native checkpoints retain editable intent; OBJ does not |
 

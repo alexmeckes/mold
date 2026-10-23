@@ -1,31 +1,18 @@
 use serde_json::{Value, json};
-use std::{
-    io::Write,
-    process::{Command, Stdio},
-};
+mod common;
 #[test]
 fn default_gpu_jsonl_routes_edited_rims_and_reports_schema_and_capability() {
     let fixture: Value = serde_json::from_str(include_str!(
         "../../../docs/examples/edited-opening-rim.jsonl"
     ))
     .unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_mesh-cli"))
-        .arg("run")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut input = child.stdin.take().unwrap();
-    for request in [
+    let requests = [
         json!({"command":"capabilities"}),
         json!({"command":"schema"}),
         fixture,
         json!({"command":"inspect"}),
-    ] {
-        writeln!(input, "{request}").unwrap();
-    }
-    drop(input);
-    let output = child.wait_with_output().unwrap();
+    ];
+    let output = common::run_jsonl(false, &requests);
     assert!(output.status.success());
     let lines: Vec<Value> = String::from_utf8(output.stdout)
         .unwrap()

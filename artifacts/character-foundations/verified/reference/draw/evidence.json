@@ -1,0 +1,16 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "fb43657aca7ca79e6382e7a3aa789a5612aab636c666df83090a3046dd99841a",
+  "checks": {
+    "surface_draw_extend": {
+      "quads": 2,
+      "vertices": 6
+    },
+    "mesh_snapshots": 2,
+    "artifact_sha256": {
+      "forehead-strip.native.json": "fc5dea3621d1f0cc2895fb0e7f95a8ca97122fed1322ef3f5f650bf42d8bedb0",
+      "forehead-strip.glb": "298c1139fc9336fe67eb6d689a5855f95437a879f6ef70bd49f32dd43260743b"
+    }
+  }
+}

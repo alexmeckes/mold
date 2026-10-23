@@ -18,6 +18,7 @@ pub mod program;
 pub mod program_attached_curve;
 pub mod program_attached_loft;
 pub mod program_boundary;
+pub mod program_character;
 pub mod program_detail;
 pub mod program_features;
 pub mod program_game;
@@ -173,6 +174,27 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    CharacterShape {
+        #[serde(default)]
+        seeds: Option<String>,
+        #[serde(default)]
+        pins: Option<String>,
+        #[serde(default)]
+        masks: Vec<program_character::SelectionMask>,
+        params: Box<mesh_model::character_shape::CharacterShapeParams>,
+    },
+    QuadRotateEdge {
+        rotation: u32,
+    },
+    RetopoExtrudeQuad {
+        points: [[f32; 3]; 2],
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
+    RetopoRelax {
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+        factor: f32,
+        iterations: u32,
+    },
     TaperedProfileBevel {
         reference_face: String,
         widths: Vec<program_shoulders::SelectionBevelWidth>,
@@ -1637,6 +1659,39 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::CharacterShape {
+            seeds,
+            pins,
+            masks,
+            params,
+        } => Operation::CharacterShape {
+            vertices: vertices()?,
+            seeds: program_character::resolve_vertices(c, seeds.as_deref())?,
+            pins: program_character::resolve_vertices(c, pins.as_deref())?,
+            masks: program_character::resolve_masks(c, masks)?,
+            params: params.clone(),
+        },
+        SelectionOperation::QuadRotateEdge { rotation } => Operation::QuadRotateEdge {
+            edge: program_character::one_edge(edges()?)?,
+            rotation: *rotation,
+        },
+        SelectionOperation::RetopoExtrudeQuad { points, reference } => {
+            Operation::RetopoExtrudeQuad {
+                edge: program_character::one_edge(edges()?)?,
+                points: *points,
+                reference: reference.clone(),
+            }
+        }
+        SelectionOperation::RetopoRelax {
+            reference,
+            factor,
+            iterations,
+        } => Operation::RetopoRelax {
+            vertices: vertices()?,
+            reference: reference.clone(),
+            factor: *factor,
+            iterations: *iterations,
+        },
         SelectionOperation::TaperedProfileBevel {
             reference_face,
             widths,

@@ -130,6 +130,17 @@ others. A direct `Operation` accepts typed entity IDs; `apply_to_selection` reso
 named document selections; program edits resolve named outputs, semantic queries or
 live components again on each regeneration. Do not transplant an example between these shapes.
 
+For characters, start with the [character API/state guide](character-api.md).
+`character_shape` has separately resolved seed/pin targets and disjoint mask groups;
+program scalar controls and symmetry constraints replay without stored generated IDs.
+`quad_rotate_edge` and `retopo_extrude_quad` take exactly one edge, while `retopo_relax`
+takes vertices and `retopo_draw_quad` is a constructor. Reference snapshots explicitly
+scope their own face IDs. Read-only `character_surface` and `character` requests
+require `expected_revision` and identify CPU-derived execution. Save the native cage,
+character definition and optional multires hierarchy as explicit related artifacts;
+source changes require validated rebind/rebuild/transfer. Discovery lists their typed
+schemas and contracts. No topology-unsafe automatic correspondence repair is implied.
+
 ## Extend an operation across layers
 
 Use the smallest supported surface, and document any layer that remains unavailable.
@@ -196,6 +207,11 @@ extrusion. This fixed example assumes the preceding lines succeeded. A controlle
 must check each response and selection count before sending dependent requests.
 A JSONL session continues after ordinary request errors: process exit status alone
 is not proof that every request succeeded.
+
+Pipe-based clients should read each response before sending the next request, or
+drain stdout concurrently while writing a batch. Writing the entire batch before
+reading can deadlock when a large schema or mesh response fills the output pipe.
+Redirecting a prepared request file to stdin also avoids a blocked pipe writer.
 
 Remove `--reference` to request actual GPU execution. Initialization/execution failure
 does not choose the reference executor. Report the backend from capabilities or

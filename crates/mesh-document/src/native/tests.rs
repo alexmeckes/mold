@@ -65,6 +65,7 @@ fn native_capability_order_is_stable() {
             "elbow_modeling_primitives_v1",
             "shoulder_modeling_primitives_v1",
             "wrist_topology_primitives_v1",
+            "character_modeling_v1",
         ]
     );
 }
@@ -2955,4 +2956,87 @@ fn wrist_topology_capability_guards_current_history_and_abandoned_receipts() {
         }
     }
     assert!(!uses_wrist_topology(&json!({"kind":"wireframe"})));
+}
+
+#[test]
+fn character_capability_guards_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("character_modeling_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"character_modeling_v1".into())
+    );
+    for name in [
+        "character_shape",
+        "quad_rotate_edge",
+        "retopo_draw_quad",
+        "retopo_extrude_quad",
+        "retopo_relax",
+    ] {
+        let example = crate::schema::contracts()[name]["example"].clone();
+        let operation: mesh_model::Operation = serde_json::from_value(example).unwrap();
+        assert!(uses_character_modeling(&operation));
+    }
+    let program = include_str!("../../../../docs/examples/character-shaping.jsonl")
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .find_map(|r| r["commands"][0].get("program").cloned())
+        .unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "character",
+        vec![Command::DefineProgram {
+            program: serde_json::from_value(program).unwrap(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces(d.mesh().faces.keys().copied()),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        match stage {
+            0 => {
+                assert!(uses_character_modeling(&state.content));
+                state.history.clear();
+                state.requests.clear();
+            }
+            1 => {
+                assert!(!uses_character_modeling(&state.content));
+                assert!(state.history.iter().any(uses_character_modeling));
+                state.requests.clear();
+            }
+            _ => {
+                assert!(!uses_character_modeling(&state.content));
+                assert!(!state.history.iter().any(uses_character_modeling));
+                assert!(state.requests.values().any(uses_character_modeling));
+            }
+        }
+        state.capabilities = capabilities_before("character_modeling_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("character_modeling_v1")
+        );
+    }
+    assert!(!uses_character_modeling(
+        &serde_json::json!({"kind":"spherize"})
+    ));
 }

@@ -12,6 +12,14 @@ use std::{
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Request {
+    Character {
+        expected_revision: u64,
+        request: Box<crate::character::CharacterRequest>,
+    },
+    CharacterSurface {
+        expected_revision: u64,
+        request: Box<crate::character::SurfaceRequest>,
+    },
     Query {
         query: mesh_model::queries::Query,
     },

@@ -1,19 +1,6 @@
 use serde_json::{Value, json};
-use std::{
-    io::Write,
-    process::{Command, Stdio},
-};
+mod common;
 fn run(reference: bool) -> Vec<Value> {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_mesh-cli"));
-    cmd.arg("run");
-    if reference {
-        cmd.arg("--reference");
-    }
-    let mut child = cmd
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
     let program: Value = serde_json::from_str(include_str!(
         "../../../artifacts/append-profile/program.json"
     ))
@@ -28,13 +15,7 @@ fn run(reference: bool) -> Vec<Value> {
         json!({"command":"apply","request_id":"inward","expected_revision":1,"commands":[{"command":"set_parameters","values":{"x":5}}]}),
         json!({"command":"inspect"}),
     ];
-    {
-        let mut input = child.stdin.take().unwrap();
-        for request in requests {
-            writeln!(input, "{request}").unwrap();
-        }
-    }
-    let output = child.wait_with_output().unwrap();
+    let output = common::run_jsonl(reference, &requests);
     assert!(output.status.success());
     let replies = String::from_utf8(output.stdout)
         .unwrap()

@@ -1,0 +1,13 @@
+{
+  "status": "fail",
+  "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/character-frozen-final/mesh-cli",
+  "sha256": "ad7e3be6a1e4d443338b2fe3ed180a1d6bf7a3032fd83d6f3fb865b950db6b35",
+  "driver_sha256": "2b03a89e6550fd91547968b0bab5adef567c793aa11475250eee87e8267113e6",
+  "program_sha256": "ce1eda2a75baee91cfb99c3abe9e00f4f14a1f6f780db5c4aab26d5e0c00b2b1",
+  "executors": [
+    "reference",
+    "gpu"
+  ],
+  "gpu_reference_bust_equal": true,
+  "error": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/character-foundations/verified/reference/retopo/retopology-mesh.json differs across executors"
+}

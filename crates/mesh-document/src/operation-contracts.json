@@ -1297,7 +1297,8 @@
     "constraints": [
       "one Catmull-Clark pass",
       "boundary masks",
-      "crease must be exactly 0 or 1"
+      "crease must be exactly 0 or 1",
+      "CPU evaluates at most 64-term f64 position stencils; explicit f32 targets must meet source-edge-relative error 1e-5 and coordinate/edge conditioning 1e8 before configured recipe execution"
     ],
     "face_roles": [
       "faces",
@@ -1970,7 +1971,8 @@
       "One Catmull\u2013Clark pass; simple manifold faces, no holes",
       "Finite edge sharpness and decay in0..1; boundary edges always hard",
       "Smooth/crease/corner stencils blended by second/third incident sharpness; child sharpness=max(parent-decay,0)",
-      "UV0/UV1/colors interpolated per parent face; material/shading/provenance preserved; bounded affine stencils and mesh capacity"
+      "UV0/UV1/colors interpolated per parent face; material/shading/provenance preserved; bounded affine stencils and mesh capacity",
+      "CPU evaluates at most 64-term f64 position stencils; explicit f32 targets must meet source-edge-relative error 1e-5 and coordinate/edge conditioning 1e8 before configured recipe execution"
     ],
     "face_roles": [
       "faces",
@@ -6668,5 +6670,474 @@
       }
     },
     "example_context": "Illustrative internal collar IDs; docs/examples/surface-support-loop.jsonl supplies a runnable curved collar program."
+  },
+  "character_shape": {
+    "selection": "1..4096 distinct vertices; separate selected seed/pin/mask vertex groups",
+    "constraints": [
+      "Connected edge-graph distance, not exact continuous geodesic; disconnected surfaces do not receive brush influence. Explicit masks in [0,1], disjoint groups, pins fixed.",
+      "Masked transforms, bounded volume-relax iterations, symmetrize and deterministic grab/inflate/crease/smooth stroke sequence. Symmetry constraint reconstructs geometric correspondence on each replay; ambiguous or incomplete pairs reject.",
+      "Volume relaxation requires complete closed selected components and preserves each signed volume within relative 2e-6 after representation. Constraint singularity/nonconvergence rejects.",
+      "Position-only edits preserve topology; existing triangles and explicit quad diagonals remain represented surfaces. Full candidate validation, source/final precision and bounded workload guards apply.",
+      "Position quantization error is bounded by 2e-6 times each moving vertex incident source/final edge/triangle-altitude feature. Sub-resolution nonzero movement can remain fixed and is disclosed through vertices.quantized; wholly ineffective intended edits reject."
+    ],
+    "example": {
+      "kind": "character_shape",
+      "parameters": {
+        "vertices": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "seeds": [
+          1
+        ],
+        "pins": [],
+        "masks": [],
+        "params": {
+          "kind": "masked_transform",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            0.1
+          ],
+          "radius": 4,
+          "falloff": "smooth",
+          "symmetry": null
+        }
+      }
+    },
+    "face_roles": [
+      "faces"
+    ],
+    "attribute_policy": "Retain exact corner UV0/UV1/colors, material/shading and seam/crease metadata. Explicit quad diagonals remain unchanged; ordinary polygons must remain planar, so author diagonals or triangulate before spatial shaping. Named selected/moved/pinned/influenced/quantized vertex roles are revision scoped.",
+    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay.",
+    "vertex_roles": [
+      "selected",
+      "moved",
+      "pinned",
+      "influenced",
+      "quantized"
+    ]
+  },
+  "quad_rotate_edge": {
+    "selection": "Exactly one internal unprotected edge between two compatible quads",
+    "constraints": [
+      "Explicit alternatives rotation=1 or 2 across an oriented six-vertex disk. Existing boundary and vertex positions retained; rerouting may change the curved interior surface.",
+      "No seam/crease removal, repeated corner, straight corner, fold or external new-edge collision. Shared vertex corner channels must agree; material/shading match.",
+      "Output legal explicit diagonals selected deterministically; full represented candidate validation."
+    ],
+    "example": {
+      "kind": "quad_rotate_edge",
+      "parameters": {
+        "edge": 7,
+        "rotation": 1
+      }
+    },
+    "face_roles": [
+      "faces"
+    ],
+    "attribute_policy": "Reorders exact source vertex-corner channels; interior interpolation may change. Retains outer edge metadata; new internal edge is unprotected.",
+    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay."
+  },
+  "retopo_draw_quad": {
+    "selection": "Four authored points and explicit reference mesh/face subset",
+    "constraints": [
+      "Each point projects to nearest selected reference triangle within max_distance; references are explicit immutable snapshots.",
+      "Creates one validated quad; vertices lie on reference, planar triangle interiors need not follow a curved target. No implicit weld, arbitrary automatic retopology or remeshing.",
+      "Projection ties use canonical policy; inspect projection report before choosing among nearby surfaces."
+    ],
+    "example": {
+      "kind": "retopo_draw_quad",
+      "parameters": {
+        "points": [
+          [
+            -1,
+            -1,
+            0.2
+          ],
+          [
+            1,
+            -1,
+            0.2
+          ],
+          [
+            1,
+            1,
+            0.2
+          ],
+          [
+            -1,
+            1,
+            0.2
+          ]
+        ],
+        "reference": {
+          "mesh": {
+            "edges": {
+              "6": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  2
+                ]
+              },
+              "7": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  4
+                ]
+              },
+              "8": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  2,
+                  3
+                ]
+              },
+              "9": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  3,
+                  4
+                ]
+              }
+            },
+            "faces": {
+              "5": {
+                "corner_uvs": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    1.0
+                  ],
+                  [
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "material": 0,
+                "vertices": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              }
+            },
+            "next_id": 10,
+            "vertices": {
+              "1": [
+                -2.0,
+                -2.0,
+                0.0
+              ],
+              "2": [
+                2.0,
+                -2.0,
+                0.0
+              ],
+              "3": [
+                2.0,
+                2.0,
+                0.0
+              ],
+              "4": [
+                -2.0,
+                2.0,
+                0.0
+              ]
+            }
+          },
+          "faces": [
+            5
+          ],
+          "max_distance": 1
+        },
+        "material": 0
+      }
+    },
+    "face_roles": [
+      "faces"
+    ],
+    "attribute_policy": "Fresh unit quad UV0; explicit material, no implicit optional-channel transfer from reference.",
+    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay."
+  },
+  "retopo_extrude_quad": {
+    "selection": "Exactly one open boundary edge; two authored projected frontier points",
+    "constraints": [
+      "Endpoint order follows source boundary winding; source root retained and two new frontier points project to explicit reference subset.",
+      "New quad must remain valid, correctly oriented and nonintersecting; no implicit resampling or source root movement."
+    ],
+    "example": {
+      "kind": "retopo_extrude_quad",
+      "parameters": {
+        "edge": 7,
+        "points": [
+          [
+            1,
+            -2,
+            0.2
+          ],
+          [
+            -1,
+            -2,
+            0.2
+          ]
+        ],
+        "reference": {
+          "mesh": {
+            "edges": {
+              "6": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  2
+                ]
+              },
+              "7": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  4
+                ]
+              },
+              "8": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  2,
+                  3
+                ]
+              },
+              "9": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  3,
+                  4
+                ]
+              }
+            },
+            "faces": {
+              "5": {
+                "corner_uvs": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    1.0
+                  ],
+                  [
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "material": 0,
+                "vertices": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              }
+            },
+            "next_id": 10,
+            "vertices": {
+              "1": [
+                -2.0,
+                -2.0,
+                0.0
+              ],
+              "2": [
+                2.0,
+                -2.0,
+                0.0
+              ],
+              "3": [
+                2.0,
+                2.0,
+                0.0
+              ],
+              "4": [
+                -2.0,
+                2.0,
+                0.0
+              ]
+            }
+          },
+          "faces": [
+            5
+          ],
+          "max_distance": 1
+        }
+      }
+    },
+    "face_roles": [
+      "faces"
+    ],
+    "attribute_policy": "Retains source fields and copies source edge endpoint channels into generated strip; material/shading inherit owner. See feature guide for generated UV chart policy.",
+    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay."
+  },
+  "retopo_relax": {
+    "selection": "Selected vertices and an explicit reference surface snapshot",
+    "constraints": [
+      "Bounded simultaneous neighbor averaging followed by nearest projection restricted to reference faces; max_distance limits each projection.",
+      "Selected vertices are constrained to reference; mesh retains topology and fields. This is neither volume-preserving relaxation nor a global retopology solve."
+    ],
+    "example": {
+      "kind": "retopo_relax",
+      "parameters": {
+        "vertices": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "reference": {
+          "mesh": {
+            "edges": {
+              "6": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  2
+                ]
+              },
+              "7": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  4
+                ]
+              },
+              "8": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  2,
+                  3
+                ]
+              },
+              "9": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  3,
+                  4
+                ]
+              }
+            },
+            "faces": {
+              "5": {
+                "corner_uvs": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    1.0
+                  ],
+                  [
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "material": 0,
+                "vertices": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              }
+            },
+            "next_id": 10,
+            "vertices": {
+              "1": [
+                -2.0,
+                -2.0,
+                0.0
+              ],
+              "2": [
+                2.0,
+                -2.0,
+                0.0
+              ],
+              "3": [
+                2.0,
+                2.0,
+                0.0
+              ],
+              "4": [
+                -2.0,
+                2.0,
+                0.0
+              ]
+            }
+          },
+          "faces": [
+            5
+          ],
+          "max_distance": 1
+        },
+        "factor": 0.1,
+        "iterations": 1
+      }
+    },
+    "face_roles": [
+      "faces"
+    ],
+    "attribute_policy": "Exact corner fields and edge policies retained; geometry change can stretch charts. Candidate validation rejects collapsed or intersecting geometry.",
+    "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay."
   }
 }

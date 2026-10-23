@@ -1,0 +1,19 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "b1b28012a8e19ed92f47a62dcd3bff98f64f7ea043b42fe79d7ccccf6b37a7a0",
+  "checks": {
+    "retopo_loops": {
+      "rings": 3,
+      "quads": 48,
+      "boundary_loops": 6,
+      "selected_reference_faces": 97
+    },
+    "mesh_snapshots": 1,
+    "artifact_sha256": {
+      "eye-mouth-rings.native.json": "056f80ef3a30d12953fe5f6ae4a6c272076f9d8e3cc79270675ef6e331dd54f2",
+      "eye-mouth-rings.glb": "0644e4a43c44c80fe62296017adad3e55f3368951ce67a257406c20be88ab02a",
+      "eye-mouth-program.json": "2eaa233f07972ed74a6bcec0e9162a53d55286e210e3a293f613ee46022ad5e9"
+    }
+  }
+}

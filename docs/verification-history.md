@@ -1,5 +1,20 @@
 # Recorded verification
 
+The [character foundations milestone](../artifacts/character-foundations/verification.md)
+adds organic shaping, replayable symmetry and brushes, quad flow and retopology,
+derived subdivision/multiresolution detail, editable skin weights, morphs, pose
+diagnostics and skinned GLB export through Rust and JSONL. The combined audit checks
+nine exact CPU/Metal mesh pairs, three exact derived previews and five byte-identical
+static GLB pairs; all ten static exports plus the skinned export have zero glTF errors
+or warnings. Independent skin/decoded-export pose errors are about `1.18e-7`.
+Twenty-six schemas, 124 operation contracts and 306 example requests validate;
+both new runnable examples pass all 13 requests. The original retopology one-ULP
+comparison failure is retained separately from the corrected placement proof.
+The full workspace run passes **1,117 tests, zero failures and one existing ignored
+manual diagnostic**, plus formatting, strict Clippy, 24 Python checks and
+reference/actual-Metal smoke. These are bounded authored character tools, with separate guarded skin/detail JSON
+state, linear blend skinning and STEP clips. Optimization remains paused.
+
 The [wrist topology milestone](../artifacts/wrist-primitives/verification.md) adds
 zero-tip bevels, explicit 2:1 all-quad bridges, pinned quad collar resampling and
 physical support offsets on compatible faceted collars. The editable wrist body

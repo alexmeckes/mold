@@ -1,0 +1,44 @@
+{
+  "status": "pass",
+  "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/character-frozen-final/mesh-cli",
+  "sha256": "ad7e3be6a1e4d443338b2fe3ed180a1d6bf7a3032fd83d6f3fb865b950db6b35",
+  "checkpoint": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/character-foundations/verified/gpu/bust/stylized-bust.native.json",
+  "checkpoint_sha256": "b3a8148c4babb2fb282f6b72f4883636900b51e8467612ca2ac02c6cb16e7543",
+  "driver_sha256": "7f35aa31fdfcdcfe306f06b6563139a3f780fd8140d500cfd4de1fe07528e6cc",
+  "source_revision": 4,
+  "vertices": 192,
+  "triangles": 380,
+  "rest_error": 0.0,
+  "independent_lbs_error": 1.1829343863410573e-07,
+  "identical_surface_transfer_error": 0.0,
+  "pose_report": {
+    "closed_oriented_topology": true,
+    "collapsed_triangles": [],
+    "geometry_valid": true,
+    "intersection_check_error": null,
+    "intersections": [],
+    "max_edge_stretch": 1.0329720088752499,
+    "posed_signed_volume": 10.235736215475452,
+    "rest_signed_volume": 10.233217561415307,
+    "reversed_triangles": [],
+    "triangle_count": 380,
+    "undefined_orientation_triangles": []
+  },
+  "source_unchanged": true,
+  "glb": {
+    "corners": 1140,
+    "inverse_bind_error": 0.0,
+    "maximum_exported_pose_error": 1.1829343823274005e-07,
+    "joint_count": 3,
+    "morph_count": 1,
+    "animation_channels": 7
+  },
+  "validator": {
+    "errors": 0,
+    "warnings": 0,
+    "infos": 2
+  },
+  "backend": "explicit-reference",
+  "executor": "cpu-derived-character",
+  "sparse_morph_vertices": 10
+}

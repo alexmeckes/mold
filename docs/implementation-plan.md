@@ -1,6 +1,17 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [tapered bevel tips](tapered-profile-bevel.md),
+Current character milestone: [organic shaping](character-shaping.md),
+[quad flow/retopology and multiresolution](character-topology.md), and
+[deforming characters](character-skinning.md), exposed through the
+[character APIs](character-api.md). The [acceptance plan](character-foundations-plan.md)
+separates modeled mutations from CPU-derived evaluations and export. These are bounded
+authored tools: edge-graph falloff, explicit symmetry constraints, closed-component
+volume constraints, local quad disk edits, sampled reference projection, fixed-cage
+world-space detail and linear blend skinning. Automatic remeshing, global retopology,
+continuous limit surfaces and automatic anatomical rigging remain separate work.
+Optimization remains paused.
+
+Previous modeling milestone: [tapered bevel tips](tapered-profile-bevel.md),
 [unequal quad bridges](quad-transition-bridge.md), [quad collar resampling](quad-resample-boundary.md),
 and [faceted physical support loops](surface-support-loop.md). All expose model operations,
 named selections, scalar programs and JSONL discovery, guarded by

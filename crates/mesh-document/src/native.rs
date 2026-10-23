@@ -417,6 +417,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "character_modeling_v1",
+        diagnostic: "character shaping, quad flow and retopology require character_modeling_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_character_modeling,
+                uses_character_modeling,
+                uses_character_modeling,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1492,4 +1504,26 @@ fn uses_wrist_topology<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed modeling data serializes"))
+}
+
+fn uses_character_modeling<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "character_shape"
+                            | "quad_rotate_edge"
+                            | "retopo_draw_quad"
+                            | "retopo_extrude_quad"
+                            | "retopo_relax"
+                    )
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed character data serializes"))
 }

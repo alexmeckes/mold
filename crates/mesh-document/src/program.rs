@@ -57,6 +57,11 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    RetopoDrawQuad {
+        points: [[Scalar; 3]; 4],
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+        material: u32,
+    },
     DefineComponent {
         selection: crate::components::ComponentSelection,
     },
@@ -164,6 +169,27 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    CharacterShape {
+        #[serde(default)]
+        seeds: Option<Target>,
+        #[serde(default)]
+        pins: Option<Target>,
+        #[serde(default)]
+        masks: Vec<crate::program_character::ProgramMask>,
+        params: Box<crate::program_character::Params>,
+    },
+    QuadRotateEdge {
+        rotation: u32,
+    },
+    RetopoExtrudeQuad {
+        points: [[Scalar; 3]; 2],
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
+    RetopoRelax {
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+        factor: Scalar,
+        iterations: u32,
+    },
     TaperedProfileBevel {
         reference_face: Target,
         widths: Vec<crate::program_shoulders::ProgramBevelWidth>,
@@ -1132,6 +1158,43 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::CharacterShape {
+                seeds,
+                pins,
+                masks,
+                params,
+            } => SelectionOperation::CharacterShape {
+                seeds: seeds.as_ref().map(|_| String::new()),
+                pins: pins.as_ref().map(|_| String::new()),
+                masks: masks
+                    .iter()
+                    .map(|m| {
+                        Ok(crate::program_character::SelectionMask {
+                            selection: String::new(),
+                            weight: m.weight.evaluate(p)?,
+                        })
+                    })
+                    .collect::<Result<_>>()?,
+                params: Box::new(params.compile(p)?),
+            },
+            Self::QuadRotateEdge { rotation } => SelectionOperation::QuadRotateEdge {
+                rotation: *rotation,
+            },
+            Self::RetopoExtrudeQuad { points, reference } => {
+                SelectionOperation::RetopoExtrudeQuad {
+                    points: [values(&points[0], p)?, values(&points[1], p)?],
+                    reference: reference.clone(),
+                }
+            }
+            Self::RetopoRelax {
+                reference,
+                factor,
+                iterations,
+            } => SelectionOperation::RetopoRelax {
+                reference: reference.clone(),
+                factor: factor.evaluate(p)?,
+                iterations: *iterations,
+            },
             Self::TaperedProfileBevel {
                 widths, profile, ..
             } => SelectionOperation::TaperedProfileBevel {
@@ -1931,6 +1994,54 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        if let Edit::CharacterShape {
+                            seeds, pins, masks, ..
+                        } = operation
+                        {
+                            if target.entity_kind != EntityKind::Vertex || masks.len() > 256 {
+                                return Err(failure(
+                                    None,
+                                    "character shape requires vertex target and at most 256 mask groups",
+                                ));
+                            }
+                            for secondary in seeds
+                                .iter()
+                                .chain(pins.iter())
+                                .chain(masks.iter().map(|m| &m.target))
+                            {
+                                if secondary.entity_kind != EntityKind::Vertex
+                                    || secondary.max_count > 4096
+                                {
+                                    return Err(failure(
+                                        None,
+                                        "character secondary targets require 1..4096 vertices",
+                                    ));
+                                }
+                                secondary
+                                    .validate(&names.difference(&body_names).cloned().collect())?;
+                                dependencies.push(secondary);
+                            }
+                        }
+                        if matches!(
+                            operation,
+                            Edit::QuadRotateEdge { .. } | Edit::RetopoExtrudeQuad { .. }
+                        ) && (target.entity_kind != EntityKind::Edge
+                            || target.min_count != 1
+                            || target.max_count != 1)
+                        {
+                            return Err(failure(
+                                None,
+                                "quad rotation/extrusion requires exactly one count-checked edge",
+                            ));
+                        }
+                        if matches!(operation, Edit::RetopoRelax { .. })
+                            && target.entity_kind != EntityKind::Vertex
+                        {
+                            return Err(failure(
+                                None,
+                                "retopology relaxation requires vertex target",
+                            ));
+                        }
                         if let Edit::VariableShell { weights, .. }
                         | Edit::QuadShell { weights, .. } = operation
                         {
@@ -2345,6 +2456,20 @@ impl Step {
     }
     fn constructor(&self, p: &Program) -> Result<Constructor> {
         match &self.action {
+            Action::RetopoDrawQuad {
+                points,
+                reference,
+                material,
+            } => Ok(Constructor::Mechanical(Operation::RetopoDrawQuad {
+                points: [
+                    values(&points[0], p)?,
+                    values(&points[1], p)?,
+                    values(&points[2], p)?,
+                    values(&points[3], p)?,
+                ],
+                reference: reference.clone(),
+                material: *material,
+            })),
             Action::AppendProfile { outer, holes } => {
                 Ok(Constructor::Mechanical(Operation::AppendProfile {
                     profile: self.compile_profile(outer, holes, p)?,
@@ -2504,7 +2629,8 @@ impl Step {
                 height: height.evaluate(p)?,
                 segments: *segments,
             },
-            Action::AppendProfile { .. }
+            Action::RetopoDrawQuad { .. }
+            | Action::AppendProfile { .. }
             | Action::GameConnect { .. }
             | Action::GameSurface { .. }
             | Action::MultiSweep { .. }
@@ -2605,6 +2731,38 @@ impl Step {
                 let name = format!("target:{}", self.name);
                 c.selections.insert(name.clone(), selection);
                 let mut compiled = operation.compile(p)?;
+                if let (
+                    Edit::CharacterShape {
+                        seeds, pins, masks, ..
+                    },
+                    SelectionOperation::CharacterShape {
+                        seeds: rs,
+                        pins: rp,
+                        masks: rm,
+                        ..
+                    },
+                ) = (operation, &mut compiled)
+                {
+                    for (label, target, result) in [("seeds", seeds, rs), ("pins", pins, rp)] {
+                        if let Some(target) = target {
+                            let selected = target
+                                .resolve(c, &self.name)
+                                .map_err(|e| attach_step(&self.name, e))?;
+                            let key = format!("character:{label}:{}", self.name);
+                            c.selections.insert(key.clone(), selected);
+                            *result = Some(key);
+                        }
+                    }
+                    for (i, (mask, result)) in masks.iter().zip(rm).enumerate() {
+                        let selected = mask
+                            .target
+                            .resolve(c, &self.name)
+                            .map_err(|e| attach_step(&self.name, e))?;
+                        let key = format!("character:mask:{}:{i}", self.name);
+                        c.selections.insert(key.clone(), selected);
+                        result.selection = key;
+                    }
+                }
                 if let (
                     Edit::VariableShell { weights, .. } | Edit::QuadShell { weights, .. },
                     SelectionOperation::VariableShell {

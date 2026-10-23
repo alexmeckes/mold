@@ -1,0 +1,18 @@
+{
+  "status": "pass",
+  "executor": "explicit-reference",
+  "input_method": "file redirection as documented in quickstart",
+  "binary_sha256": "ad7e3be6a1e4d443338b2fe3ed180a1d6bf7a3032fd83d6f3fb865b950db6b35",
+  "examples": [
+    {
+      "path": "docs/examples/character-shaping.jsonl",
+      "sha256": "ef0eb67c1dd476ab68dcc5d17b5b9eea8b9781601420e97319ff3751808c3eca",
+      "successful_requests": 6
+    },
+    {
+      "path": "docs/examples/character-modeling.jsonl",
+      "sha256": "e85fcd6103af5e4c8b6dcc0e99385e3fb3db64c7fe889c6670e2dd0f54acb59a",
+      "successful_requests": 7
+    }
+  ]
+}

@@ -121,6 +121,12 @@ pub fn bundle() -> Value {
         "schema_version": 1,
         "dialect": "https://json-schema.org/draft/2020-12/schema",
         "schemas": {
+            "character_definition": schemars::schema_for!(mesh_model::character_skin::Definition),
+            "character_pose": schemars::schema_for!(mesh_model::character_skin::Pose),
+            "character_deformed": schemars::schema_for!(mesh_model::character_skin::Deformed),
+            "multires_hierarchy": schemars::schema_for!(mesh_model::character_topology::MultiresHierarchy),
+            "subdivision_evaluation": schemars::schema_for!(mesh_model::character_topology::SubdivisionEvaluation),
+            "retopology_reference": schemars::schema_for!(mesh_model::character_topology::ReferenceSurface),
             "command": schemars::schema_for!(crate::Command),
             "operation": schemars::schema_for!(mesh_model::Operation),
             "selection_operation": schemars::schema_for!(crate::SelectionOperation),
@@ -144,6 +150,8 @@ pub fn bundle() -> Value {
         "contracts": contracts(),
         "game_contracts": game_contracts(),
         "derived_asset_contracts": {
+            "character": "Read-only derived CPU skinning, normalized editable influences, explicit barycentric weight transfer, sparse morph targets, discrete STEP clips and glTF skin/morph export. Source revision, topology and rest-content guards are mandatory. Definition JSON saves separately from native cage; rest changes require explicit rebind or transfer. Pose reports inspect represented triangles, not continuous swept motion.",
+            "character_surface": "Read-only CPU subdivision with retained cage, explicit bounded levels and serializable world-space detail residuals. Detail IDs are scoped to the hierarchy and level; topology/field changes reject rebuild. Current-cage equality required before evaluation; explicit rebuild after compatible position edits. Explicit reference mesh/face subset bounds retopology projection.",
             "generate_lods": "CPU midpoint collapse; <=2048 vertices/4096 source polygons, <=4096 candidate attempts, 1..8 decreasing targets. Pins boundaries, seams, creases, material/shading and UV/color discontinuities. Interpolates continuous corner attributes. Reports actual counts and target_reached. max_error bounds original cluster vertices relative to their representative, not Hausdorff surface distance.",
             "extract_region": "Read-only named face extraction preserving IDs and all attributes; explicit cap=open only, no inferred closing surfaces.",
             "project_surface_path": "Read-only directional projection of planar open/closed polylines into actual per-triangle intervals; selected single-valued disk <=128 triangles. Rejects uncovered, layered, grazing and out-of-range intervals; <=4096 trace pieces. Coordinates are f64 diagnostics, not new topology.",

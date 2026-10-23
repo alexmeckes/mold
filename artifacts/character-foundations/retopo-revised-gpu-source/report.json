@@ -1,0 +1,23 @@
+{
+  "status": "pass",
+  "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/character-frozen-final/mesh-cli",
+  "sha256": "ad7e3be6a1e4d443338b2fe3ed180a1d6bf7a3032fd83d6f3fb865b950db6b35",
+  "driver_sha256": "9dbb49549a30896191c81b2f428b375920452607ffa3f9da5fb12175d99e425a",
+  "verifier_sha256": "c43a367d8fcb50567c4d67492adc2b691db6082218d23400c4f9f7d5a9a5fec4",
+  "source_cage": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/character-foundations/verified/gpu/bust/regenerated-mesh.json",
+  "source_cage_sha256": "da9abb4830fbbfe22d019314d8f62279ee9d59ace3a90ad2a7df63fdd53d41c7",
+  "actual_gpu": true,
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "equal_mesh_snapshots": 1,
+  "byte_identical_glbs": 1,
+  "rings": 3,
+  "quads": 48,
+  "boundary_loops": 6
+}

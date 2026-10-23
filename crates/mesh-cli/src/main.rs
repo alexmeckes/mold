@@ -12,6 +12,7 @@ use std::{
     path::{Path, PathBuf},
 };
 mod capabilities;
+mod character;
 mod inspect;
 mod protocol;
 use protocol::{Request, diagnostic, read_request};
@@ -103,6 +104,20 @@ impl Session {
     }
     fn execute(&mut self, request: Request) -> Result<Value> {
         Ok(match request {
+            Request::Character {
+                expected_revision,
+                request,
+            } => {
+                self.guard(expected_revision)?;
+                character::execute(self.document.mesh(), self.document.revision(), *request)?
+            }
+            Request::CharacterSurface {
+                expected_revision,
+                request,
+            } => {
+                self.guard(expected_revision)?;
+                character::surface(&self.document, *request)?
+            }
             Request::Query { query } => {
                 let result = mesh_model::queries::evaluate(self.document.mesh(), &query)?;
                 json!({"document_id":self.document.id(),"revision":self.document.revision(),"selection":result})

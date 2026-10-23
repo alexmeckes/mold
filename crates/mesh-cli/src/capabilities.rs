@@ -146,6 +146,12 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
         "intersection_diagnostics": mesh_model::spatial::MAX_DIAGNOSTICS
     });
     json!({
+        "character_modeling": {
+            "mutation_operations": ["character_shape", "quad_rotate_edge", "retopo_draw_quad", "retopo_extrude_quad", "retopo_relax"],
+            "derived_commands": ["character", "character_surface"],
+            "state": "native cage/program plus explicit revision-scoped character definition and multires hierarchy JSON",
+            "execution": "configured recipe executor for mesh edits; explicitly CPU derived subdivision, detail, skinning and export"
+        },
         "protocol_schema": 1,
         "backend": backend.backend_name(),
         "adapter": backend.adapter_info(),

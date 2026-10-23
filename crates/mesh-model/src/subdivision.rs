@@ -1,4 +1,7 @@
-//! One Catmull–Clark pass over complete components, with binary hard creases.
+//! One Catmull–Clark pass over complete components, with binary/fractional creases.
+//! The CPU planner evaluates bounded affine stencils in anchored f64 arithmetic,
+//! audits one f32 conversion and emits literal position recipes. The configured
+//! executor constructs these recipes; no execution backend fallback is involved.
 use super::*;
 use crate::repetition::{RepeatOutput, complete_selection};
 type Weights = BTreeMap<VertexId, f64>;
@@ -35,34 +38,29 @@ fn recipe(
         ));
     }
     let anchor = source.vertices[weights.keys().next().unwrap()];
+    let mut offset = [0f32; 3];
     for (k, &base) in anchor.iter().enumerate() {
         let expected = f64::from(base)
             + weights
                 .iter()
                 .map(|(v, w)| w * (f64::from(source.vertices[v][k]) - f64::from(base)))
                 .sum::<f64>();
-        let mut actual = 0f32;
-        for (v, w) in weights.iter().filter(|(_, w)| w.abs() > 1e-14) {
-            actual += source.vertices[v][k] * (*w as f32);
-        }
+        // Absolute f32 weighted sums compound rounding over a high-valence
+        // stencil, even when the true target is representable within the
+        // unchanged source-edge tolerance. Round the anchored f64 target once.
+        let actual = expected as f32;
         if !actual.is_finite() || (f64::from(actual) - expected).abs() > tolerance {
             return Err(unsupported(
                 "subdivision stencil exceeds source-edge-relative f32 error bound 1e-5",
             ));
         }
+        offset[k] = actual;
     }
     Ok(PositionRecipe {
         vertex: id,
-        terms: weights
-            .iter()
-            .filter(|(_, w)| w.abs() > 1e-14)
-            .map(|(&source, &weight)| PositionTerm {
-                source,
-                weight: weight as f32,
-            })
-            .collect(),
+        terms: vec![],
         matrix: IDENTITY,
-        offset: [0.; 3],
+        offset,
     })
 }
 fn smooth_weights(

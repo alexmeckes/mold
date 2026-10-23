@@ -102,8 +102,12 @@ operation can accept any supplied mesh satisfying the input contract.
 face must have one boundary (holes reject). Repeating explicit program steps requests
 additional passes. The result consists of logical quads with stored `zero_two`
 diagonals, original-corner IDs, new edge/face-point IDs, and parent-face ancestry.
-GPU weighted source recipes reconstruct positions; masks are bounded to 64 source
-terms. Mesh, triangulation, numerical and full-validation budgets still apply.
+The CPU planner evaluates affine masks of at most 64 source terms using anchored
+f64 arithmetic. Each target rounds to f32 once and must remain within `1e-5` times
+the minimum selected source-edge length; the source coordinate/edge ratio is at
+most `1e8`. The configured executor constructs literal position recipes from these
+audited targets. This is CPU geometry planning with configured recipe publication,
+not an execution fallback. Mesh, triangulation and full-validation budgets still apply.
 
 Boundaries use hard-edge masks. Crease values must be exactly zero or one; fractional
 semi-sharp creases reject. Two hard neighbors use the `3/4, 1/8, 1/8` vertex mask;

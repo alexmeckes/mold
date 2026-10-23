@@ -170,3 +170,12 @@ transitions. All four expose model, selection and scalar-program APIs;
 `wrist_topology_primitives_v1` guards current programs, history and retained receipts.
 Support offsets partition represented source triangles and produce mixed faces.
 The [wrist workflow](../../docs/wrist-housing.md) demonstrates semantic continuation.
+
+
+[Character foundations](../../docs/character-api.md) add bounded graph-distance
+shaping, masks/pins, volume constraints, replayable symmetry/sculpt strokes and local
+quad/retopology operations. `character_topology` evaluates coarse cages and explicit
+multiresidual state without mutation. `character_skin` owns typed skeleton/weight/morph
+definitions, correspondence guards, derived pose diagnostics and actual glTF skin/morph
+payloads. Derived character utilities are CPU functions, separate from configured
+recipe execution for mesh mutations. Optimization remains paused.

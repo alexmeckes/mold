@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 //! Logical polygon modeling and bounded GPU construction recipes.
 pub mod branch_surface;
+pub mod character_shape;
+pub mod character_skin;
+pub mod character_topology;
 pub mod quad_resample_boundary;
 pub mod quad_shell;
 pub mod quad_transition_bridge;
@@ -343,6 +346,33 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    CharacterShape {
+        vertices: Vec<VertexId>,
+        seeds: Vec<VertexId>,
+        pins: Vec<VertexId>,
+        masks: Vec<character_shape::VertexMaskGroup>,
+        params: Box<character_shape::CharacterShapeParams>,
+    },
+    QuadRotateEdge {
+        edge: EdgeId,
+        rotation: u32,
+    },
+    RetopoDrawQuad {
+        points: [[f32; 3]; 4],
+        reference: Box<character_topology::ReferenceSurface>,
+        material: u32,
+    },
+    RetopoExtrudeQuad {
+        edge: EdgeId,
+        points: [[f32; 3]; 2],
+        reference: Box<character_topology::ReferenceSurface>,
+    },
+    RetopoRelax {
+        vertices: Vec<VertexId>,
+        reference: Box<character_topology::ReferenceSurface>,
+        factor: f32,
+        iterations: u32,
+    },
     TaperedProfileBevel {
         edges: Vec<EdgeId>,
         reference_face: FaceId,
@@ -1493,6 +1523,40 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::CharacterShape {
+            vertices,
+            seeds,
+            pins,
+            masks,
+            params,
+        } => return character_shape::build(source, vertices, seeds, pins, masks, params),
+        Operation::QuadRotateEdge { edge, rotation } => {
+            return character_topology::rotate_quad_edge(source, *edge, *rotation);
+        }
+        Operation::RetopoDrawQuad {
+            points,
+            reference,
+            material,
+        } => return character_topology::draw_quad(source, *points, reference, *material),
+        Operation::RetopoExtrudeQuad {
+            edge,
+            points,
+            reference,
+        } => return character_topology::extrude_boundary_quad(source, *edge, *points, reference),
+        Operation::RetopoRelax {
+            vertices,
+            reference,
+            factor,
+            iterations,
+        } => {
+            return character_topology::relax_on_surface(
+                source,
+                vertices,
+                reference,
+                *factor,
+                *iterations,
+            );
+        }
         Operation::TaperedProfileBevel {
             edges,
             reference_face,
@@ -1924,6 +1988,11 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::CharacterShape { .. }
+        | Operation::QuadRotateEdge { .. }
+        | Operation::RetopoDrawQuad { .. }
+        | Operation::RetopoExtrudeQuad { .. }
+        | Operation::RetopoRelax { .. }
         | Operation::TaperedProfileBevel { .. }
         | Operation::QuadTransitionBridge { .. }
         | Operation::QuadResampleBoundary { .. }

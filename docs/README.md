@@ -16,6 +16,13 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Character API and state](character-api.md): editable mesh operations, derived surfaces, skinning and explicit saved definitions.
+- [Organic shaping and sculpt strokes](character-shaping.md): connected falloff, masks/pins, volume relaxation and replayable symmetry.
+- [Character topology and detail](character-topology.md): quad flow, explicit-surface retopology, coarse cages and multiresolution.
+- [Deforming characters](character-skinning.md): skeletons, weights, morphs, pose inspection and real skin/morph export.
+- [Stylized character workflow](character-workflow.md): editable head/shoulder shaping, eye/mouth retopology and posed export.
+- [Character milestone scope](character-foundations-plan.md): implementation and acceptance criteria.
+
 - [Tapered bevel tips](tapered-profile-bevel.md): open convex rim bevels ending at shared zero-width tips.
 - [Unequal quad bridges](quad-transition-bridge.md): explicit 2:1 transition patterns retaining endpoint loops.
 - [Quad collar resampling](quad-resample-boundary.md): pinned mouth sampling with a fixed opposite ring.

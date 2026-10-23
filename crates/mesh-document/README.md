@@ -132,3 +132,11 @@ transitions. All four expose model, selection and scalar-program APIs;
 `wrist_topology_primitives_v1` guards current programs, history and retained receipts.
 Support offsets partition represented source triangles and produce mixed faces.
 The [wrist workflow](../../docs/wrist-housing.md) demonstrates semantic continuation.
+
+
+`character_modeling_v1` guards character shaping, quad flow and retopology in current
+content, history and retained requests. Scalar character programs resolve seed/pin/mask
+vertex targets on every regeneration. Independent retopology quads are constructors;
+attached extrusion/rotation/relaxation use typed selections. [Derived character state](../../docs/character-api.md)
+is explicitly serialized alongside the native cage rather than stored invisibly in
+the document. Source revision/content guards make rebind and rebuild deliberate.
