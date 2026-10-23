@@ -477,6 +477,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "fit_loop_curve_v1",
+        diagnostic: "authored loop curve fitting requires fit_loop_curve_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_fit_loop_curve,
+                uses_fit_loop_curve,
+                uses_fit_loop_curve,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1643,4 +1655,18 @@ fn uses_subdivision_topology_tools<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed subdivision topology data serializes"))
+}
+
+fn uses_fit_loop_curve<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("fit_loop_curve")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed fit loop curve data serializes"))
 }

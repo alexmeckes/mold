@@ -8661,5 +8661,132 @@
         }
       }
     }
+  },
+  "fit_loop_curve": {
+    "constraints": [
+      "Fit to a new authored closed 3D polyline of 3..1024 finite points; closure is implicit and consecutive points including closure must differ. No spline or analytic approximation.",
+      "3..256 landmarks source positions uniquely identify distinct selected vertices by exact represented f32 equality. point_index starts at zero, strictly increases and remains below points length.",
+      "Landmark array fixes cyclic source traversal: rotate to first anchor and choose the unique traversal meeting every landmark in authored order. At least three anchors make orientation independent of entity IDs and input edge order; scrambled orders reject.",
+      "Each n-edge landmark span samples the corresponding authored polyline interval at exact f64 cumulative arc distances i*L/n. Last interval wraps to point zero. Straight output edge lengths may differ at bends; output vertices need not sample every authored corner.",
+      "Pinned landmarks require source position equal authored point and remain fixed. Unpinned landmarks move to their authored points. Strength interpolates simultaneously; partial strength does not lie on the authored polyline.",
+      "Every authored segment length must exceed 1e-12 times total polyline length to bound cumulative arclength conditioning; represented placement and complete candidate validation remain mandatory.",
+      "finite strength in (0,1]; simultaneous source + strength*(target-source) interpolation",
+      "selected edge graph must be connected, simple and unbranched; input edge order does not affect results",
+      "1..1024 affected faces with 3..64 corners and no holes; ordinary polygons remain planar within 2e-7 times local extent",
+      "explicit quad diagonals are retained and existing fold validation must pass; each old affected triangle retains strictly positive old/new normal dot product",
+      "f64 targets round within 2e-6 times minimum travel and incident source/result edge lengths; coordinate magnitude <=1e8 times that dimension",
+      "motion <=1e-12 times minimum incident edge length is arithmetic noise; other motion must remain distinct in f32; whole source/candidate topology/contact validation"
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "vertex_roles": [
+      "moved",
+      "pins"
+    ],
+    "edge_roles": [
+      "loop"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "affected_faces": 1024,
+      "corners_per_affected_face": {
+        "min": 3,
+        "max": 64
+      },
+      "relative_planarity": 2e-07,
+      "relative_placement_error": 2e-06,
+      "relative_coordinate_bound": 100000000.0,
+      "selected_edges": {
+        "min": 3,
+        "max": 256
+      },
+      "authored_points": {
+        "min": 3,
+        "max": 1024
+      },
+      "landmarks": {
+        "min": 3,
+        "max": 256
+      }
+    },
+    "attribute_policy": "UV0, optional UV1, colors, material, shading, seams, creases and stored quad diagonals remain exactly attached to existing corners/faces/edges. Fields are not resampled in world space. No topology or IDs change; untouched positions remain unchanged. Affected faces retain self ancestry. Role moved contains only changed represented positions; loop contains selected edges (also for chains). Role pins contains only pinned geometric landmarks.",
+    "selection": "3..256 distinct live edges forming one simple closed loop; geometric landmarks identify selected vertices by exact represented f32 coordinates",
+    "example": {
+      "kind": "fit_loop_curve",
+      "parameters": {
+        "edges": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "points": [
+          [
+            -1,
+            -1,
+            0
+          ],
+          [
+            1.2,
+            -1,
+            0
+          ],
+          [
+            1,
+            1,
+            0
+          ],
+          [
+            -1,
+            1,
+            0
+          ]
+        ],
+        "landmarks": [
+          {
+            "source": [
+              -1,
+              -1,
+              0
+            ],
+            "point_index": 0,
+            "pinned": true
+          },
+          {
+            "source": [
+              1,
+              -1,
+              0
+            ],
+            "point_index": 1,
+            "pinned": false
+          },
+          {
+            "source": [
+              1,
+              1,
+              0
+            ],
+            "point_index": 2,
+            "pinned": false
+          },
+          {
+            "source": [
+              -1,
+              1,
+              0
+            ],
+            "point_index": 3,
+            "pinned": true
+          }
+        ],
+        "strength": 1
+      }
+    },
+    "example_context": "Create a size-[2,2] plane. Fixture IDs only; prefer named/count-checked edge outputs. See docs/fit-loop-curve.md."
   }
 }

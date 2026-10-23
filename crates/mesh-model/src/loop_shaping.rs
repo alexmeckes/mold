@@ -441,3 +441,136 @@ pub(crate) fn build_space(
         None,
     )
 }
+
+/// Explicit geometric correspondence on a closed selected loop.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CurveLandmark {
+    /// Exact represented source position; must uniquely identify a selected vertex.
+    pub source: [f32; 3],
+    pub point_index: u32,
+    pub pinned: bool,
+}
+
+pub(crate) fn build_fit(
+    source: &PolyMesh,
+    edges: &[EdgeId],
+    points: &[[f32; 3]],
+    landmarks: &[CurveLandmark],
+    value: f32,
+) -> Result<OperationPlan, ModelError> {
+    let strength = strength(value)?;
+    if !(3..=1024).contains(&points.len())
+        || !(3..=256).contains(&landmarks.len())
+        || points.iter().flatten().any(|v| !v.is_finite())
+        || landmarks
+            .iter()
+            .flat_map(|v| v.source)
+            .any(|v| !v.is_finite())
+    {
+        return Err(invalid(
+            "fit loop curve requires 3..1024 finite points and 3..256 finite landmarks",
+        ));
+    }
+    if landmarks[0].point_index != 0
+        || landmarks
+            .windows(2)
+            .any(|v| v[0].point_index >= v[1].point_index)
+        || landmarks.last().unwrap().point_index as usize >= points.len()
+    {
+        return Err(invalid(
+            "fit loop curve landmark point indices must start at zero and strictly increase within points",
+        ));
+    }
+    let mut path = path(source, edges, 3)?;
+    if !path.closed {
+        return Err(invalid("fit loop curve requires one closed simple loop"));
+    }
+    let mut anchors = Vec::new();
+    let mut pins = Vec::new();
+    for landmark in landmarks {
+        let matches = path
+            .vertices
+            .iter()
+            .copied()
+            .filter(|v| source.vertices[v] == landmark.source)
+            .collect::<Vec<_>>();
+        if matches.len() != 1 || anchors.contains(&matches[0]) {
+            return Err(invalid(
+                "fit loop curve source landmarks must uniquely identify distinct selected vertices by exact represented position",
+            ));
+        }
+        let id = matches[0];
+        if landmark.pinned {
+            if points[landmark.point_index as usize] != landmark.source {
+                return Err(invalid(
+                    "fit loop curve pinned landmark must equal its authored point",
+                ));
+            }
+            pins.push(id);
+        }
+        anchors.push(id);
+    }
+    let offset = path.vertices.iter().position(|v| *v == anchors[0]).unwrap();
+    path.vertices.rotate_left(offset);
+    let ordered = |vertices: &[VertexId]| {
+        let indices = anchors
+            .iter()
+            .map(|v| vertices.iter().position(|x| x == v).unwrap())
+            .collect::<Vec<_>>();
+        indices.windows(2).all(|v| v[0] < v[1])
+    };
+    if !ordered(&path.vertices) {
+        path.vertices[1..].reverse();
+        if !ordered(&path.vertices) {
+            return Err(invalid(
+                "fit loop curve landmarks must occur in their authored cyclic order",
+            ));
+        }
+    }
+    let mut lengths = vec![0.];
+    let points64 = points.iter().map(|v| v.map(f64::from)).collect::<Vec<_>>();
+    for i in 0..points.len() {
+        let length = distance(points64[i], points64[(i + 1) % points.len()]);
+        if !length.is_finite() || length <= 0. {
+            return Err(invalid(
+                "fit loop curve consecutive points including closure must differ",
+            ));
+        }
+        lengths.push(lengths.last().unwrap() + length);
+    }
+    let total = *lengths.last().unwrap();
+    // Extremely short segments cannot be located reliably in the cumulative chart.
+    if lengths.windows(2).any(|v| v[1] - v[0] <= total * 1e-12) {
+        return Err(unsupported(
+            "fit loop curve polyline arc lengths exceed conditioning bound",
+        ));
+    }
+    let mut targets = BTreeMap::new();
+    let mut indices = anchors
+        .iter()
+        .map(|v| path.vertices.iter().position(|x| x == v).unwrap())
+        .collect::<Vec<_>>();
+    indices.push(path.vertices.len());
+    for span in 0..landmarks.len() {
+        let a = landmarks[span].point_index as usize;
+        let b = landmarks
+            .get(span + 1)
+            .map_or(points.len(), |v| v.point_index as usize);
+        let count = indices[span + 1] - indices[span];
+        for i in 0..count {
+            let goal = lengths[a] + (lengths[b] - lengths[a]) * i as f64 / count as f64;
+            let j = lengths.partition_point(|&v| v <= goal).min(points.len()) - 1;
+            let t = (goal - lengths[j]) / (lengths[j + 1] - lengths[j]);
+            let target = if i == 0 {
+                points64[a]
+            } else {
+                std::array::from_fn(|k| {
+                    points64[j][k] + (points64[(j + 1) % points.len()][k] - points64[j][k]) * t
+                })
+            };
+            targets.insert(path.vertices[indices[span] + i], target);
+        }
+    }
+    finish(source, edges, targets, Some(pins), strength, None)
+}

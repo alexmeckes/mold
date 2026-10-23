@@ -616,6 +616,12 @@ pub enum Operation {
         radii: [f32; 2],
         strength: f32,
     },
+    FitLoopCurve {
+        edges: Vec<EdgeId>,
+        points: Vec<[f32; 3]>,
+        landmarks: Vec<loop_shaping::CurveLandmark>,
+        strength: f32,
+    },
     SpaceLoop {
         edges: Vec<EdgeId>,
         pins: Vec<VertexId>,
@@ -1900,6 +1906,12 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 source, edges, *center, *normal, *axis, *radii, *strength,
             );
         }
+        Operation::FitLoopCurve {
+            edges,
+            points,
+            landmarks,
+            strength,
+        } => return loop_shaping::build_fit(source, edges, points, landmarks, *strength),
         Operation::SpaceLoop {
             edges,
             pins,
@@ -2190,6 +2202,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::Spherize { .. }
         | Operation::ShrinkFatten { .. }
         | Operation::CircularizeLoop { .. }
+        | Operation::FitLoopCurve { .. }
         | Operation::SpaceLoop { .. }
         | Operation::SpinExtrude { .. }
         | Operation::TriangulateFaces { .. }
