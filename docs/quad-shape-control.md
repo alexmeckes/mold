@@ -29,14 +29,18 @@ Native capability order appends `quad_pole_route_v1`, `quad_support_rows_v1`, th
 retained receipts. Read each feature guide's runnable example and discover the
 current contract with `describe_operation` before composing requests.
 
-## Planned connected acceptance
+## Connected acceptance
 
-The planned [combined workflow driver](../scripts/verify_quad_shape_control.py)
-will compose pole routing, longer generated support insertion, nonuniform pinned
-spacing and finite fairing on one connected face cage, followed by facial poses,
-subdivision/export and native continuation. Its intended checks include exact
-boundary/outside fields, independent profile target positions, finite objective
-measurements, topology/contact validity and explicit reference versus actual GPU
-execution. This overview records the intended integration scope; it does not claim
-that the combined workflow has passed. Completed evidence belongs in the
-[verification history](verification-history.md) with the actual executor recorded.
+The [combined workflow driver](../scripts/verify_quad_shape_control.py) composes
+pole routing, longer generated support insertion, nonuniform pinned spacing and
+finite fairing on one connected 980-quad face cage, followed by neutral, partial
+blink and smile poses with 3,920-quad subdivision, exports and native continuation.
+Independent checks cover outside fields, oriented faces, profile/harmonic targets,
+finite bending, topology and actual retained subdivision stencils.
+
+[Recorded verification](../artifacts/quad-shape-control/verification.md) reports
+30 exact CPU/Metal mesh pairs, 12 byte-identical GLB pairs and all 24 exports valid
+without errors/warnings. The finite cheek bending metric falls about 30% with the
+same pose controls. The full workspace passes 1,370 Rust tests, with no failures
+and one existing ignored diagnostic. Fairing remains bounded and the coarse
+fixture retains visible pinching; this is no general animation-quality guarantee.

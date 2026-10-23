@@ -1,5 +1,16 @@
 # Recorded verification
 
+The [local quad shape control milestone](../artifacts/quad-shape-control/verification.md)
+adds longer generated support rows, physical spacing profiles with pins/tapers,
+atomic multi-hop pole corridors and finite-subdivision patch fairing. Its connected
+head reaches **980 → 3,920 quads**; all **30 CPU/Metal mesh pairs** match exactly,
+12 GLB pairs are byte-identical and all 24 exports validate without errors/warnings.
+The bounded cheek bending metric drops approximately 30% using the same pose masks;
+coarse visual pinching remains. Native continuation, partial blink, smile, outside
+fields and independent geometric expectations pass. The full workspace passes
+**1,370 Rust tests, zero failures and one existing ignored diagnostic**, formatting,
+strict Clippy, 24 Python checks and reference/Metal smoke. Optimization remains paused.
+
 The [local quad detail milestone](../artifacts/local-quad-detail/verification.md)
 adds short solved/authored row insertion, generated five-by-four strip termination
 and one-step 3/5 pole-pair relocation. Its connected face workflow verifies native

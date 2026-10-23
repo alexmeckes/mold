@@ -17,7 +17,8 @@ finite `anchor_tolerance`. They lie one boundary edge inward from opposite endca
 on opposite rails. They divide the oriented patch boundary into equal edge spans.
 The operation resolves orientation automatically; no connectivity arrays or interior
 guides are required. For a four-by-one planar strip with vertices `[x,y,0]` at
-integer `x=0..4`, `y=0..1`, use:
+integer `x=0..4`, `y=0..1`, put those faces in a named selection and use this
+selection operation:
 
 ```json
 {"kind":"solved_quad_strip_insert","params":{"start_anchor":[1,0,0],"end_anchor":[3,1,0],"anchor_tolerance":0.00001,"max_distance":0.1}}

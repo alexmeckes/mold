@@ -1,0 +1,10 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "5c0fe2e8e092212fec1e3218aef5fd0a5bcbb4fe60530c8c1a56a8ac01ff79b5",
+  "checks": {
+    "exact_cage_replay": true,
+    "mesh_snapshots": 0,
+    "artifact_sha256": {}
+  }
+}

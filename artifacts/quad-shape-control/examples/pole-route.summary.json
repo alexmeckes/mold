@@ -1,0 +1,12 @@
+{
+  "example": "pole-route",
+  "exit_code": 0,
+  "requests": 6,
+  "responses": 6,
+  "ok": 6,
+  "failures": [],
+  "response_file": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/quad-shape-examples-1/pole-route.responses.jsonl",
+  "stderr_file": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/quad-shape-examples-1/pole-route.stderr.txt",
+  "example_sha256": "0cdbbc9de9aeebbc39b00477745aad0482a79269f05e4b542fd5c03374621f92",
+  "passed": true
+}

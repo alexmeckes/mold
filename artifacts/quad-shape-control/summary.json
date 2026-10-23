@@ -1,0 +1,797 @@
+{
+  "status": "pass",
+  "binary_sha256": "a00c24074b751330d49871da1abc894728ecd6d57fb8be1be891066ad107a671",
+  "driver_sha256": "5fed2fa5da9f4a80a61332d7c8bbdebde9108dc5e062c1387a093cd10ee051e3",
+  "comparison": {
+    "exact_mesh_pairs": 30,
+    "byte_identical_glb_pairs": 12
+  },
+  "helper_sha256": {
+    "scripts/verify_local_quad_detail.py": "a4121c34631665850f221d0ce3b5f4a2841023f6254514fcc85ec86a08136bb1",
+    "scripts/verify_local_quad_contours.py": "2146637a18f63e0a53ba1f672b4ea221eabbe30b84441efb5be42ca4002907a1",
+    "scripts/verify_surface_following.py": "e177711144d82c0851573a79706ab38ef7cb8922a19b5173f552c06fc47fc5d9",
+    "scripts/verify_curved_character.py": "b448acfabe40da1ccf681d6dd43357111d10e0e0b0fba775491e48b501db2d54",
+    "artifacts/subdivision-topology-tools/verify-head.py": "d03cf0324c3cd2d3d4e0327d96eb916ad03cc0353efb7d2d2ba7528eaa7c54de",
+    "artifacts/character-foundations/driver.py": "9dbb49549a30896191c81b2f428b375920452607ffa3f9da5fb12175d99e425a"
+  },
+  "checks": {
+    "reference": {
+      "backend": "explicit-reference",
+      "adapter": null,
+      "protocol_sha256": "5cde0e5709f09c0cde247bd404dd60c160eb5128a41fe71f994d13668884c819",
+      "checks": {
+        "base": {
+          "vertices": 866,
+          "edges": 1728,
+          "faces": 864,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.514089532978838
+        },
+        "pole_route": {
+          "steps": 2,
+          "late_failure_atomic": true,
+          "fixed_vertices": 866,
+          "changed_faces": 4,
+          "complete_uv1_color_faces": 864,
+          "unchanged_outside_field_faces": 860,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 866,
+          "edges": 1728,
+          "faces": 864,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5125175315422394
+        },
+        "long_row": {
+          "source_faces": 4,
+          "replacement_faces": 8,
+          "interior_vertices": 4,
+          "maximum_harmonic_residual": 2.006130221163669e-08,
+          "complete_uv1_color_faces": 868,
+          "unchanged_outside_field_faces": 860,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 870,
+          "edges": 1736,
+          "faces": 868,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5124830979081114
+        },
+        "profile_row": {
+          "pinned_vertices": 3,
+          "moved_vertices": 3,
+          "motions": [
+            0.0018027027090542487,
+            0.0035757713010097867,
+            0.001349919557842928
+          ],
+          "maximum_target_error": 2.6116247903657497e-08,
+          "vertices": 870,
+          "edges": 1736,
+          "faces": 868,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5124835637453193
+        },
+        "left_eye_outline": {
+          "maximum_boundary_target_error": 1.4601257874481009e-08,
+          "vertices": 870,
+          "edges": 1736,
+          "faces": 868,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5124935774031587
+        },
+        "right_eye_outline": {
+          "maximum_boundary_target_error": 1.4601257874481009e-08,
+          "vertices": 870,
+          "edges": 1736,
+          "faces": 868,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.512469029554707
+        },
+        "lips_outline": {
+          "maximum_boundary_target_error": 6.7571764099858796e-09,
+          "vertices": 870,
+          "edges": 1736,
+          "faces": 868,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5120844274425216
+        },
+        "nose_feature": {
+          "maximum_cap_target_error": 2.748374514357262e-08,
+          "maximum_segment_ring_target_error": 2.8988219242673115e-08,
+          "signed_distance": 0.1,
+          "taper": 0.8,
+          "preserved_cap_uv1_faces": 4,
+          "preserved_cap_color_faces": 4,
+          "complete_uv1_color_faces": 884,
+          "unchanged_outside_field_faces": 864,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 886,
+          "edges": 1768,
+          "faces": 884,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5170501586610485
+        },
+        "left_eye_bands": {
+          "maximum_chart_lift_target_error": 3.0170104089361134e-08,
+          "maximum_interior_mvc_lift_error": 2.2573650716326617e-08,
+          "independently_checked_interior_vertices": 1,
+          "complete_uv1_color_faces": 900,
+          "unchanged_outside_field_faces": 880,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 902,
+          "edges": 1800,
+          "faces": 900,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5168716615895996
+        },
+        "left_eye_socket": {
+          "maximum_cap_target_error": 3.014837755987522e-08,
+          "maximum_segment_ring_target_error": 3.014837755987522e-08,
+          "signed_distance": -0.025,
+          "taper": 1.0,
+          "preserved_cap_uv1_faces": 4,
+          "preserved_cap_color_faces": 4,
+          "complete_uv1_color_faces": 916,
+          "unchanged_outside_field_faces": 896,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 918,
+          "edges": 1832,
+          "faces": 916,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5163558250716926
+        },
+        "right_eye_bands": {
+          "maximum_chart_lift_target_error": 3.1142585358530187e-08,
+          "maximum_interior_mvc_lift_error": 3.1477040266887526e-08,
+          "independently_checked_interior_vertices": 1,
+          "complete_uv1_color_faces": 932,
+          "unchanged_outside_field_faces": 912,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 934,
+          "edges": 1864,
+          "faces": 932,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5161817407878977
+        },
+        "right_eye_socket": {
+          "maximum_cap_target_error": 2.7910559609286435e-08,
+          "maximum_segment_ring_target_error": 3.161140732095061e-08,
+          "signed_distance": -0.025,
+          "taper": 1.0,
+          "preserved_cap_uv1_faces": 4,
+          "preserved_cap_color_faces": 4,
+          "complete_uv1_color_faces": 948,
+          "unchanged_outside_field_faces": 928,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 950,
+          "edges": 1896,
+          "faces": 948,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5156685089503767
+        },
+        "lip_bands": {
+          "maximum_chart_lift_target_error": 3.0281483235824484e-08,
+          "maximum_interior_mvc_lift_error": 1.5433894207444616e-08,
+          "independently_checked_interior_vertices": 1,
+          "complete_uv1_color_faces": 964,
+          "unchanged_outside_field_faces": 944,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 966,
+          "edges": 1928,
+          "faces": 964,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5155399456672507
+        },
+        "lip_fit": {
+          "maximum_target_error": 1.3113021779531664e-09,
+          "free_neighbor_motion": 0.002262336852007268,
+          "endpoint_pins": 2,
+          "atomic_rejection": true,
+          "vertices": 966,
+          "edges": 1928,
+          "faces": 964,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.515553433730633
+        },
+        "mouth_cavity": {
+          "maximum_cap_target_error": 2.3650737287431833e-08,
+          "maximum_segment_ring_target_error": 3.003421271139452e-08,
+          "signed_distance": -0.06,
+          "taper": 1.0,
+          "preserved_cap_uv1_faces": 4,
+          "preserved_cap_color_faces": 4,
+          "complete_uv1_color_faces": 980,
+          "unchanged_outside_field_faces": 960,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 982,
+          "edges": 1960,
+          "faces": 980,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.514045140753413
+        },
+        "fairing": {
+          "report": {
+            "bending": 0.0018169082373118907,
+            "converged": true,
+            "edge_samples": 24,
+            "fidelity": 0.003102357448390992,
+            "initial_bending": 0.0025973596865856425,
+            "initial_objective": 0.002337623656001198,
+            "iterations": 4,
+            "max_displacement": 0.008527579853525013,
+            "normalization_edge_length": 0.06826484149625595,
+            "objective": 0.0019454531890672983,
+            "projected_residual": 7.343865489595755e-07,
+            "subdivision_levels": 1,
+            "vertex_samples": 16
+          },
+          "independent_bending_before": 0.002597359686585643,
+          "independent_bending_after": 0.0018169082373118907,
+          "samples": 40,
+          "fixed_boundary_vertices": 20,
+          "explicit_pins": 1,
+          "max_motion": 0.008527579853525011,
+          "vertices": 982,
+          "edges": 1960,
+          "faces": 980,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5139950658924177
+        },
+        "before-neutral-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.4978436541508486
+        },
+        "before_blink": {
+          "maximum_target_error": 0.0,
+          "fixed_zero_weight_vertices": 954,
+          "inserted_vertex_motion": [
+            0.001953125,
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "opening_before": 0.13529657820860547,
+          "opening_after": 0.12422886987527215
+        },
+        "before-blink-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.497738229192072
+        },
+        "before_smile": {
+          "maximum_target_error": 0.0,
+          "fixed_zero_weight_vertices": 905,
+          "relocated_pole_motion": [
+            0.005859375,
+            0.005859375
+          ],
+          "mean_corner_lift": 0.015625
+        },
+        "before-smile-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.4973752096570765
+        },
+        "after-neutral-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.497797345774361
+        },
+        "after_blink": {
+          "maximum_target_error": 0.0,
+          "fixed_zero_weight_vertices": 954,
+          "inserted_vertex_motion": [
+            0.001953125,
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "opening_before": 0.13529657820860547,
+          "opening_after": 0.12422886987527215
+        },
+        "after-blink-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.497691920815584
+        },
+        "after_smile": {
+          "maximum_target_error": 0.0,
+          "fixed_zero_weight_vertices": 905,
+          "relocated_pole_motion": [
+            0.005859375,
+            0.005859375
+          ],
+          "mean_corner_lift": 0.015625
+        },
+        "after-smile-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.4973288171965926
+        },
+        "pose_bending_comparison": {
+          "before": {
+            "neutral": 0.002597359686585643,
+            "blink": 0.002597359686585643,
+            "smile": 0.0025910888675488675
+          },
+          "after": {
+            "neutral": 0.0018169082373118907,
+            "blink": 0.0018169082373118907,
+            "smile": 0.0018168805590416677
+          }
+        },
+        "mesh_snapshots": 30,
+        "artifact_sha256": {
+          "before-fair-cage.native.json": "1aae9ff0c4fff80b8dc4e5c35d89295ef60b072dd1647dbcb87082f50ca61750",
+          "after-fair-cage.native.json": "ee2c852fa0d73b3390ed7d1b3f5e72afa9459d4a7bfc1a88e8991af018c6ecfc",
+          "after-blink-smooth.glb": "c657794ecb9bd0defba1508a05876c5ff172372a7897f63f5e7142ce2b3fe0a4",
+          "before-neutral-cage.glb": "ad74311e9fa8bd6ea45cf5b14b3d6e1d08af4fc3aabcd0276621d4949671cf04",
+          "after-smile-smooth.glb": "f52bafd026a2d59ef150aaf2b0821971fe89b396f8d884088c9aab6f35ae54f2",
+          "after-neutral-smooth.glb": "6f89b12346df731604096204f1818125431939a0608d08cf7265e76f91a6aa73",
+          "after-blink-cage.glb": "c3209ecb172349391b9f9e817cf7494f05d205a7bba025fb4d1a3e292fd5e2ca",
+          "before-blink-cage.glb": "4a9e8566ac2d521aacd07fa84094ddbaab8ceaab20f234a85dc619e35b4eaa05",
+          "before-smile-smooth.glb": "aa06fefd95c84972ad7c44ca6fa596a82222dca20a8f898cb1974f6be0fe80e8",
+          "before-neutral-smooth.glb": "573fa1cf0f831f18c478a4d3f6e57e817b1b9b567187e13d771b9d3b70a11775",
+          "before-smile-cage.glb": "8fa4f98b07a3051d639eeeb5ab6f75bc974a03f2fd336aaf8ef2004ab3f9b060",
+          "after-neutral-cage.glb": "fb1371b14b412caaf3bf64761517ca576575daec26c8098aa5f4752142f11978",
+          "after-smile-cage.glb": "a00d257191cd4c64c31335c9154978ea9e86c41694a2167698d474ec2621139d",
+          "before-blink-smooth.glb": "c21160c54f60889c007fb7e0758ba1ad53e5c75c5796dd59268e3772fa3c8f63"
+        }
+      }
+    },
+    "gpu": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "protocol_sha256": "8023cc255da4384c8ab5bf1ffe81615b0d3a5f40c46ee9b0df332b3b4783fcdd",
+      "checks": {
+        "base": {
+          "vertices": 866,
+          "edges": 1728,
+          "faces": 864,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.514089532978838
+        },
+        "pole_route": {
+          "steps": 2,
+          "late_failure_atomic": true,
+          "fixed_vertices": 866,
+          "changed_faces": 4,
+          "complete_uv1_color_faces": 864,
+          "unchanged_outside_field_faces": 860,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 866,
+          "edges": 1728,
+          "faces": 864,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5125175315422394
+        },
+        "long_row": {
+          "source_faces": 4,
+          "replacement_faces": 8,
+          "interior_vertices": 4,
+          "maximum_harmonic_residual": 2.006130221163669e-08,
+          "complete_uv1_color_faces": 868,
+          "unchanged_outside_field_faces": 860,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 870,
+          "edges": 1736,
+          "faces": 868,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5124830979081114
+        },
+        "profile_row": {
+          "pinned_vertices": 3,
+          "moved_vertices": 3,
+          "motions": [
+            0.0018027027090542487,
+            0.0035757713010097867,
+            0.001349919557842928
+          ],
+          "maximum_target_error": 2.6116247903657497e-08,
+          "vertices": 870,
+          "edges": 1736,
+          "faces": 868,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5124835637453193
+        },
+        "left_eye_outline": {
+          "maximum_boundary_target_error": 1.4601257874481009e-08,
+          "vertices": 870,
+          "edges": 1736,
+          "faces": 868,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5124935774031587
+        },
+        "right_eye_outline": {
+          "maximum_boundary_target_error": 1.4601257874481009e-08,
+          "vertices": 870,
+          "edges": 1736,
+          "faces": 868,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.512469029554707
+        },
+        "lips_outline": {
+          "maximum_boundary_target_error": 6.7571764099858796e-09,
+          "vertices": 870,
+          "edges": 1736,
+          "faces": 868,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5120844274425216
+        },
+        "nose_feature": {
+          "maximum_cap_target_error": 2.748374514357262e-08,
+          "maximum_segment_ring_target_error": 2.8988219242673115e-08,
+          "signed_distance": 0.1,
+          "taper": 0.8,
+          "preserved_cap_uv1_faces": 4,
+          "preserved_cap_color_faces": 4,
+          "complete_uv1_color_faces": 884,
+          "unchanged_outside_field_faces": 864,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 886,
+          "edges": 1768,
+          "faces": 884,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5170501586610485
+        },
+        "left_eye_bands": {
+          "maximum_chart_lift_target_error": 3.0170104089361134e-08,
+          "maximum_interior_mvc_lift_error": 2.2573650716326617e-08,
+          "independently_checked_interior_vertices": 1,
+          "complete_uv1_color_faces": 900,
+          "unchanged_outside_field_faces": 880,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 902,
+          "edges": 1800,
+          "faces": 900,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5168716615895996
+        },
+        "left_eye_socket": {
+          "maximum_cap_target_error": 3.014837755987522e-08,
+          "maximum_segment_ring_target_error": 3.014837755987522e-08,
+          "signed_distance": -0.025,
+          "taper": 1.0,
+          "preserved_cap_uv1_faces": 4,
+          "preserved_cap_color_faces": 4,
+          "complete_uv1_color_faces": 916,
+          "unchanged_outside_field_faces": 896,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 918,
+          "edges": 1832,
+          "faces": 916,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5163558250716926
+        },
+        "right_eye_bands": {
+          "maximum_chart_lift_target_error": 3.1142585358530187e-08,
+          "maximum_interior_mvc_lift_error": 3.1477040266887526e-08,
+          "independently_checked_interior_vertices": 1,
+          "complete_uv1_color_faces": 932,
+          "unchanged_outside_field_faces": 912,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 934,
+          "edges": 1864,
+          "faces": 932,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5161817407878977
+        },
+        "right_eye_socket": {
+          "maximum_cap_target_error": 2.7910559609286435e-08,
+          "maximum_segment_ring_target_error": 3.161140732095061e-08,
+          "signed_distance": -0.025,
+          "taper": 1.0,
+          "preserved_cap_uv1_faces": 4,
+          "preserved_cap_color_faces": 4,
+          "complete_uv1_color_faces": 948,
+          "unchanged_outside_field_faces": 928,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 950,
+          "edges": 1896,
+          "faces": 948,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5156685089503767
+        },
+        "lip_bands": {
+          "maximum_chart_lift_target_error": 3.0281483235824484e-08,
+          "maximum_interior_mvc_lift_error": 1.5433894207444616e-08,
+          "independently_checked_interior_vertices": 1,
+          "complete_uv1_color_faces": 964,
+          "unchanged_outside_field_faces": 944,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 966,
+          "edges": 1928,
+          "faces": 964,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5155399456672507
+        },
+        "lip_fit": {
+          "maximum_target_error": 1.3113021779531664e-09,
+          "free_neighbor_motion": 0.002262336852007268,
+          "endpoint_pins": 2,
+          "atomic_rejection": true,
+          "vertices": 966,
+          "edges": 1928,
+          "faces": 964,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.515553433730633
+        },
+        "mouth_cavity": {
+          "maximum_cap_target_error": 2.3650737287431833e-08,
+          "maximum_segment_ring_target_error": 3.003421271139452e-08,
+          "signed_distance": -0.06,
+          "taper": 1.0,
+          "preserved_cap_uv1_faces": 4,
+          "preserved_cap_color_faces": 4,
+          "complete_uv1_color_faces": 980,
+          "unchanged_outside_field_faces": 960,
+          "maximum_constant_color_error": 2.384185793236071e-08,
+          "vertices": 982,
+          "edges": 1960,
+          "faces": 980,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.514045140753413
+        },
+        "fairing": {
+          "report": {
+            "bending": 0.0018169082373118907,
+            "converged": true,
+            "edge_samples": 24,
+            "fidelity": 0.003102357448390992,
+            "initial_bending": 0.0025973596865856425,
+            "initial_objective": 0.002337623656001198,
+            "iterations": 4,
+            "max_displacement": 0.008527579853525013,
+            "normalization_edge_length": 0.06826484149625595,
+            "objective": 0.0019454531890672983,
+            "projected_residual": 7.343865489595755e-07,
+            "subdivision_levels": 1,
+            "vertex_samples": 16
+          },
+          "independent_bending_before": 0.002597359686585643,
+          "independent_bending_after": 0.0018169082373118907,
+          "samples": 40,
+          "fixed_boundary_vertices": 20,
+          "explicit_pins": 1,
+          "max_motion": 0.008527579853525011,
+          "vertices": 982,
+          "edges": 1960,
+          "faces": 980,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.5139950658924177
+        },
+        "before-neutral-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.4978436541508486
+        },
+        "before_blink": {
+          "maximum_target_error": 0.0,
+          "fixed_zero_weight_vertices": 954,
+          "inserted_vertex_motion": [
+            0.001953125,
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "opening_before": 0.13529657820860547,
+          "opening_after": 0.12422886987527215
+        },
+        "before-blink-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.497738229192072
+        },
+        "before_smile": {
+          "maximum_target_error": 0.0,
+          "fixed_zero_weight_vertices": 905,
+          "relocated_pole_motion": [
+            0.005859375,
+            0.005859375
+          ],
+          "mean_corner_lift": 0.015625
+        },
+        "before-smile-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.4973752096570765
+        },
+        "after-neutral-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.497797345774361
+        },
+        "after_blink": {
+          "maximum_target_error": 0.0,
+          "fixed_zero_weight_vertices": 954,
+          "inserted_vertex_motion": [
+            0.001953125,
+            0.0078125,
+            0.0078125,
+            0.0078125
+          ],
+          "opening_before": 0.13529657820860547,
+          "opening_after": 0.12422886987527215
+        },
+        "after-blink-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.497691920815584
+        },
+        "after_smile": {
+          "maximum_target_error": 0.0,
+          "fixed_zero_weight_vertices": 905,
+          "relocated_pole_motion": [
+            0.005859375,
+            0.005859375
+          ],
+          "mean_corner_lift": 0.015625
+        },
+        "after-smile-smooth": {
+          "maximum_retained_stencil_error": 2.9802322387695312e-08,
+          "vertices": 3922,
+          "edges": 7840,
+          "faces": 3920,
+          "components": 1,
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "signed_volume": 2.4973288171965926
+        },
+        "pose_bending_comparison": {
+          "before": {
+            "neutral": 0.002597359686585643,
+            "blink": 0.002597359686585643,
+            "smile": 0.0025910888675488675
+          },
+          "after": {
+            "neutral": 0.0018169082373118907,
+            "blink": 0.0018169082373118907,
+            "smile": 0.0018168805590416677
+          }
+        },
+        "mesh_snapshots": 30,
+        "artifact_sha256": {
+          "before-fair-cage.native.json": "15c1bdbb0ae0cd86d21a1a9284ffc4faae6b109f34cf08123a74357a3de1c271",
+          "after-fair-cage.native.json": "f9129befea2db40d46932d06b9c18ab8737c645b4350516919dc59b185a8b9af",
+          "after-blink-smooth.glb": "c657794ecb9bd0defba1508a05876c5ff172372a7897f63f5e7142ce2b3fe0a4",
+          "before-neutral-cage.glb": "ad74311e9fa8bd6ea45cf5b14b3d6e1d08af4fc3aabcd0276621d4949671cf04",
+          "after-smile-smooth.glb": "f52bafd026a2d59ef150aaf2b0821971fe89b396f8d884088c9aab6f35ae54f2",
+          "after-neutral-smooth.glb": "6f89b12346df731604096204f1818125431939a0608d08cf7265e76f91a6aa73",
+          "after-blink-cage.glb": "c3209ecb172349391b9f9e817cf7494f05d205a7bba025fb4d1a3e292fd5e2ca",
+          "before-blink-cage.glb": "4a9e8566ac2d521aacd07fa84094ddbaab8ceaab20f234a85dc619e35b4eaa05",
+          "before-smile-smooth.glb": "aa06fefd95c84972ad7c44ca6fa596a82222dca20a8f898cb1974f6be0fe80e8",
+          "before-neutral-smooth.glb": "573fa1cf0f831f18c478a4d3f6e57e817b1b9b567187e13d771b9d3b70a11775",
+          "before-smile-cage.glb": "8fa4f98b07a3051d639eeeb5ab6f75bc974a03f2fd336aaf8ef2004ab3f9b060",
+          "after-neutral-cage.glb": "fb1371b14b412caaf3bf64761517ca576575daec26c8098aa5f4752142f11978",
+          "after-smile-cage.glb": "a00d257191cd4c64c31335c9154978ea9e86c41694a2167698d474ec2621139d",
+          "before-blink-smooth.glb": "c21160c54f60889c007fb7e0758ba1ad53e5c75c5796dd59268e3772fa3c8f63"
+        }
+      }
+    }
+  }
+}

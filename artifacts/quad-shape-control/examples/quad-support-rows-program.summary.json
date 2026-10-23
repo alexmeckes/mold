@@ -1,0 +1,12 @@
+{
+  "example": "quad-support-rows-program",
+  "exit_code": 0,
+  "requests": 6,
+  "responses": 6,
+  "ok": 6,
+  "failures": [],
+  "response_file": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/quad-shape-examples-1/quad-support-rows-program.responses.jsonl",
+  "stderr_file": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/quad-shape-examples-1/quad-support-rows-program.stderr.txt",
+  "example_sha256": "5b79a37164a5d6787a161c8789d8d26c94ac4737be04ffc3b0170258c36410ee",
+  "passed": true
+}

@@ -1,0 +1,18 @@
+{
+  "status": "pass",
+  "executor": "parent Python standard-library verification",
+  "local_links": 393,
+  "heading_fragments": 21,
+  "retained_artifact_and_protocol_hashes": 94,
+  "docs": [
+    "README.md",
+    "docs/README.md",
+    "docs/agent-guide.md",
+    "docs/verification-history.md",
+    "docs/quad-shape-control.md",
+    "docs/quad-support-rows.md",
+    "docs/quad-pole-route.md",
+    "docs/subdivision-patch-fairing.md",
+    "artifacts/quad-shape-control/verification.md"
+  ]
+}
