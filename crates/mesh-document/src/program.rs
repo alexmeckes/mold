@@ -258,6 +258,11 @@ pub enum Edit {
         handles: Vec<crate::program_anatomy::ProgramHandle>,
         params: crate::program_anatomy::Arap,
     },
+    SubdivisionPatchFair {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: crate::program_subdivision::Fair,
+    },
     SolvedQuadJunction {
         params: Box<crate::program_anatomy::SolvedJunction>,
     },
@@ -1284,7 +1289,8 @@ impl Edit {
         match self {
             Self::SpaceLoop { pins, .. }
             | Self::RemeshTriangles { pins, .. }
-            | Self::FitPatchBoundary { pins, .. } => pins.as_ref(),
+            | Self::FitPatchBoundary { pins, .. }
+            | Self::SubdivisionPatchFair { pins, .. } => pins.as_ref(),
             Self::ResampleBoundary { pins, .. } | Self::QuadResampleBoundary { pins, .. } => {
                 Some(pins)
             }
@@ -1414,6 +1420,10 @@ impl Edit {
                     .iter()
                     .map(|h| h.compile(p))
                     .collect::<Result<_>>()?,
+                params: params.compile(p)?,
+            },
+            Self::SubdivisionPatchFair { params, .. } => SelectionOperation::SubdivisionPatchFair {
+                pins: None,
                 params: params.compile(p)?,
             },
             Self::SolvedQuadJunction { params } => SelectionOperation::SolvedQuadJunction {
@@ -3365,6 +3375,7 @@ impl Step {
                     c.selections.insert(pin_name.clone(), selected);
                     match &mut compiled {
                         SelectionOperation::SpaceLoop { pins, .. }
+                        | SelectionOperation::SubdivisionPatchFair { pins, .. }
                         | SelectionOperation::FitPatchBoundary { pins, .. }
                         | SelectionOperation::RemeshTriangles { pins, .. } => {
                             *pins = Some(pin_name)

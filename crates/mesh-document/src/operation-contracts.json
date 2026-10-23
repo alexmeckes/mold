@@ -10229,5 +10229,60 @@
         }
       }
     }
+  },
+  "subdivision_patch_fair": {
+    "native_capability": "subdivision_patch_fair_v1",
+    "selection": "4..64 distinct explicit-diagonal quads forming one oriented manifold disk with <=81 vertices and at least one free interior vertex",
+    "constraints": [
+      "Position only: boundary and optional distinct selected vertex pins remain exact; source topology, face/edge/corner fields and outside geometry are unchanged. Interior fans must be complete inside the disk, with valence 3..16. Edges incident to interior vertices require zero crease weights.",
+      "Finite one-pass smooth Catmull\u2013Clark graph Laplacian samples: each updated selected-interior vertex minus the mean of its incident edgepoints; each selected internal edgepoint with both endpoints interior minus the mean of its two updated endpoint samples and two adjacent facepoints. Uses complete source fans, not artificial patch boundary rules.",
+      "Bending B=sum squared sample residuals/(sample_count*minimum_source_patch_edge_length^2). Fidelity D=sum free cage displacement squared/(free_count*same_edge_length^2). Minimize strength*B+(1-strength)*D by deterministic projected block minimization with fixed boundary/pins and source-centered displacement balls.",
+      "strength and tolerance finite in (0,1]; iterations 1..256. max_displacement finite in (0,1e6] and <=10 minimum patch edges. Final represented projected-coordinate residual/minimum source patch edge <=tolerance. Final represented bending AND total objective must strictly improve; ineffective, unconverged or unsafe candidates reject atomically.",
+      "Whole source <=4096 faces, 16384 vertices, 16384 represented triangles. Preserves existing full polygon/contact validation and feature-relative f32 precision; positive source triangle orientation and noncollapsed triangle altitudes required. No limit-surface, geodesic or broad fairing-convergence guarantee.",
+      "character_surface inspect_subdivision_patch_fair computes a CPU-derived prospective report at expected_revision without publication: one subdivision level, vertex/edge sample counts, normalization edge, initial/final bending and total objective, fidelity, represented max displacement, iteration count, projected residual and convergence."
+    ],
+    "attribute_policy": "All topology and face/edge/corner/game attributes remain exact; only unpinned interior vertex positions may change. No resampling or attribute transfer.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "pinned",
+      "moved"
+    ],
+    "example_context": "Illustrative revision-scoped face IDs; use named selections or count-checked face targets. Runnable docs/examples/subdivision-patch-fair.jsonl creates its own cage and regenerates scalar strength.",
+    "example": {
+      "kind": "subdivision_patch_fair",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "pins": [],
+        "params": {
+          "strength": 0.9,
+          "iterations": 256,
+          "tolerance": 1e-05,
+          "max_displacement": 0.5
+        }
+      }
+    }
   }
 }

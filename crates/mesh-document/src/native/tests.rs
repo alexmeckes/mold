@@ -4479,3 +4479,73 @@ fn quad_support_rows_capability_guards_current_history_and_abandoned_receipts() 
         &serde_json::json!({"kind":"spherize"})
     ));
 }
+
+#[test]
+fn subdivision_patch_fair_guard_checks_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("subdivision_patch_fair_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"subdivision_patch_fair_v1".into())
+    );
+    let request: serde_json::Value = serde_json::from_str(
+        include_str!("../../../../docs/examples/subdivision-patch-fair.jsonl")
+            .lines()
+            .nth(1)
+            .unwrap(),
+    )
+    .unwrap();
+    let program = serde_json::from_value(request["commands"][0]["program"].clone()).unwrap();
+    let mut d = Document::new(mesh_model::PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "fair",
+        vec![Command::DefineProgram { program }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces([]),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        match stage {
+            0 => {
+                assert!(uses_subdivision_patch_fair(&state.content));
+                state.history.clear();
+                state.requests.clear();
+            }
+            1 => {
+                assert!(!uses_subdivision_patch_fair(&state.content));
+                assert!(state.history.iter().any(uses_subdivision_patch_fair));
+                state.requests.clear();
+            }
+            _ => {
+                assert!(!uses_subdivision_patch_fair(&state.content));
+                assert!(!state.history.iter().any(uses_subdivision_patch_fair));
+                assert!(state.requests.values().any(uses_subdivision_patch_fair));
+            }
+        }
+        state.capabilities = capabilities_before("subdivision_patch_fair_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("subdivision_patch_fair_v1")
+        );
+    }
+}

@@ -246,6 +246,11 @@ pub enum SelectionOperation {
         handles: Vec<program_anatomy::SelectionHandle>,
         params: mesh_model::arap_deform::Params,
     },
+    SubdivisionPatchFair {
+        #[serde(default)]
+        pins: Option<String>,
+        params: mesh_model::subdivision_patch_fair::Params,
+    },
     SolvedQuadJunction {
         params: Box<mesh_model::solved_quad_junction::Params>,
     },
@@ -1892,6 +1897,13 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             handles: program_anatomy::resolve_handles(c, handles)?,
             params: *params,
         },
+        SelectionOperation::SubdivisionPatchFair { pins, params } => {
+            Operation::SubdivisionPatchFair {
+                faces: faces()?,
+                pins: program_character::resolve_vertices(c, pins.as_deref())?,
+                params: params.clone(),
+            }
+        }
         SelectionOperation::SolvedQuadJunction { params } => Operation::SolvedQuadJunction {
             faces: faces()?,
             params: params.clone(),

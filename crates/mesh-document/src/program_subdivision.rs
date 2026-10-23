@@ -121,6 +121,7 @@ pub(crate) fn dependencies<'a>(edit: &'a Edit, primary: &Target) -> Result<Vec<&
     let (kind, min, max) = match edit {
         Edit::SolvedQuadStripInsert { .. } => (EntityKind::Face, 3, 16),
         Edit::ProfileQuadRow { .. } => (EntityKind::Edge, 3, 33),
+        Edit::SubdivisionPatchFair { .. } => (EntityKind::Face, 4, 64),
         Edit::SolvedPartialQuadStripRemove { .. } => (EntityKind::Face, 20, 20),
         Edit::SolvedPartialQuadStripInsert { .. } => (EntityKind::Face, 2, 2),
         Edit::PartialQuadStripInsert { .. }
@@ -309,5 +310,27 @@ mod row_insert_tests {
         assert!(dependencies(&edit, &target).is_ok());
         target.entity_kind = EntityKind::Edge;
         assert!(dependencies(&edit, &target).is_err());
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Fair {
+    pub strength: Scalar,
+    pub iterations: u32,
+    pub tolerance: Scalar,
+    pub max_displacement: Scalar,
+}
+impl Fair {
+    pub(crate) fn compile(
+        &self,
+        program: &Program,
+    ) -> Result<mesh_model::subdivision_patch_fair::Params> {
+        Ok(mesh_model::subdivision_patch_fair::Params {
+            strength: self.strength.evaluate(program)?,
+            iterations: self.iterations,
+            tolerance: self.tolerance.evaluate(program)?,
+            max_displacement: self.max_displacement.evaluate(program)?,
+        })
     }
 }
