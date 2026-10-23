@@ -9240,5 +9240,121 @@
       }
     },
     "example_context": "Direct shape on a size [2,2] plane with its quad explicitly marked ZeroTwo; resolve current face IDs. See runnable scalar patch example for a four-face cap and parameter regeneration."
+  },
+  "fit_edge_chain": {
+    "constraints": [
+      "Fit to an authored open 3D polyline of 2..1024 finite points; consecutive points must differ. No spline approximation.",
+      "2..256 landmarks identify distinct selected vertices by exact represented source position, with strictly increasing authored point indices.",
+      "First and last landmarks must identify chain endpoints, be pinned and equal first and last authored points exactly. Endpoint correspondence fixes traversal independent of IDs and edge input order. Interior landmarks must follow traversal.",
+      "Each landmark span uses an independent f64 cumulative arclength chart and samples i*L/n for its n source edges. The last endpoint is assigned exactly. Unsampled authored corners may remain between vertices.",
+      "Pinned landmarks remain fixed; optional interior unpinned landmarks move toward authored points at strength in (0,1].",
+      "Every authored segment must have positive finite length. Interpolated samples require a conservative f64 forward-error allowance for local arc accumulation and coordinate interpolation <=1e-8 times minimum source/result incident edge length and meaningful target motion; directly assigned landmarks bypass arc interpolation. Represented placement and complete candidate validation remain mandatory.",
+      "finite strength in (0,1]; simultaneous source + strength*(target-source) interpolation",
+      "selected edge graph must be connected, simple and unbranched; input edge order does not affect results",
+      "1..1024 affected faces with 3..64 corners and no holes; ordinary polygons remain planar within 2e-7 times local extent",
+      "explicit quad diagonals are retained and existing fold validation must pass; each old affected triangle retains strictly positive old/new normal dot product",
+      "f64 targets round within 2e-6 times minimum travel and incident source/result edge lengths; coordinate magnitude <=1e8 times that dimension",
+      "motion <=1e-12 times minimum incident edge length is arithmetic noise; other motion must remain distinct in f32; whole source/candidate topology/contact validation",
+      "Optional deformation region must contain the entire chain and uses bounded ARAP in one final candidate: 4096 selected vertices, 512 free vertices, 256 targets, source 4096 vertices/8192 edges/4096 faces, and triangles or explicit-diagonal quads. Exterior and pinned landmarks remain fixed. Additional ARAP vertex roles exist only in this mode."
+    ],
+    "face_roles": [
+      "faces"
+    ],
+    "vertex_roles": [
+      "moved",
+      "pins",
+      "region",
+      "selected",
+      "pinned",
+      "handles",
+      "fixed_surrounding"
+    ],
+    "edge_roles": [
+      "chain"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "affected_faces": 1024,
+      "corners_per_affected_face": {
+        "min": 3,
+        "max": 64
+      },
+      "relative_planarity": 2e-07,
+      "relative_placement_error": 2e-06,
+      "relative_coordinate_bound": 100000000.0,
+      "selected_edges": {
+        "min": 2,
+        "max": 256
+      },
+      "authored_points": {
+        "min": 2,
+        "max": 1024
+      },
+      "landmarks": {
+        "min": 2,
+        "max": 256
+      },
+      "deformation": {
+        "source_vertices": 4096,
+        "source_edges": 8192,
+        "source_faces": 4096,
+        "region_vertices": 4096,
+        "free_vertices": 512,
+        "targets": 256
+      }
+    },
+    "attribute_policy": "UV0, optional UV1, colors, material, shading, seams, creases and stored quad diagonals remain exactly attached to existing corners/faces/edges. Fields are not resampled in world space. No topology or IDs change; untouched positions remain unchanged. Affected faces retain self ancestry. Role moved contains only changed represented positions; chain contains selected edges. Role pins contains only pinned geometric landmarks. Region mode adds region and inherited ARAP selected/pinned/handles/fixed_surrounding roles.",
+    "selection": "2..256 distinct live edges forming one simple open chain",
+    "example": {
+      "kind": "fit_edge_chain",
+      "parameters": {
+        "edges": [
+          8,
+          9
+        ],
+        "points": [
+          [
+            -1,
+            -1,
+            0
+          ],
+          [
+            0,
+            -1.2,
+            0
+          ],
+          [
+            1,
+            -1,
+            0
+          ]
+        ],
+        "landmarks": [
+          {
+            "source": [
+              -1,
+              -1,
+              0
+            ],
+            "point_index": 0,
+            "pinned": true
+          },
+          {
+            "source": [
+              1,
+              -1,
+              0
+            ],
+            "point_index": 2,
+            "pinned": true
+          }
+        ],
+        "strength": 1
+      }
+    },
+    "example_context": "Subdivide a size-[2,2] plane into four quads and select its two bottom boundary edges. Fixture IDs only; prefer count-checked targets. See docs/fit-edge-chain.md."
   }
 }

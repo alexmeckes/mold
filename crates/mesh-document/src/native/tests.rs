@@ -3799,3 +3799,41 @@ fn fit_patch_boundary_capability_guard_covers_current_history_redo_and_retained_
         &serde_json::json!({"kind":"fit_loop_curve"})
     ));
 }
+
+#[test]
+fn fit_edge_chain_capability_guard_covers_retained_program_requests() {
+    let request: serde_json::Value = serde_json::from_str(
+        include_str!("../../../../docs/examples/fit-edge-chain.jsonl")
+            .lines()
+            .nth(1)
+            .unwrap(),
+    )
+    .unwrap();
+    let program: program::Program =
+        serde_json::from_value(request["commands"][0]["program"].clone()).unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "fit",
+        vec![Command::DefineProgram { program }],
+        &mut Reference,
+    )
+    .unwrap();
+    d.undo().unwrap();
+    let mut state: FileEnvelope = serde_json::from_str(&d.to_json().unwrap()).unwrap();
+    state.payload.capabilities = capabilities_before("fit_edge_chain_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state.payload))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("fit_edge_chain_v1")
+    );
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("fit_edge_chain_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"fit_edge_chain_v1".into())
+    );
+}

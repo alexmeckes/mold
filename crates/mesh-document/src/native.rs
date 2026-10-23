@@ -549,6 +549,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "fit_edge_chain_v1",
+        diagnostic: "authored edge chain fitting requires fit_edge_chain_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_fit_edge_chain,
+                uses_fit_edge_chain,
+                uses_fit_edge_chain,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1799,4 +1811,18 @@ fn uses_fit_patch_boundary<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed patch fitting serializes"))
+}
+
+fn uses_fit_edge_chain<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("fit_edge_chain")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed fit edge chain data serializes"))
 }

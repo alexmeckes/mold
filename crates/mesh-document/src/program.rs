@@ -416,6 +416,13 @@ pub enum Edit {
         landmarks: Vec<CurveLandmark>,
         strength: Scalar,
     },
+    FitEdgeChain {
+        points: Vec<[Scalar; 3]>,
+        landmarks: Vec<CurveLandmark>,
+        strength: Scalar,
+        #[serde(default)]
+        deformation: Option<ChainDeformationTarget>,
+    },
     SpaceLoop {
         pins: Option<Target>,
         strength: Scalar,
@@ -1711,6 +1718,40 @@ impl Edit {
                     .collect::<Result<Vec<_>>>()?,
                 strength: strength.evaluate(p)?,
             },
+            Self::FitEdgeChain {
+                points,
+                landmarks,
+                strength,
+                deformation,
+            } => SelectionOperation::FitEdgeChain {
+                points: points
+                    .iter()
+                    .map(|v| values(v, p))
+                    .collect::<Result<Vec<_>>>()?,
+                landmarks: landmarks
+                    .iter()
+                    .map(|v| {
+                        Ok(mesh_model::loop_shaping::CurveLandmark {
+                            source: values(&v.source, p)?,
+                            point_index: v.point_index,
+                            pinned: v.pinned,
+                        })
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+                strength: strength.evaluate(p)?,
+                deformation: deformation
+                    .as_ref()
+                    .map(|d| {
+                        Ok::<_, DocumentError>(crate::ChainDeformationSelection {
+                            vertices: String::new(),
+                            params: mesh_model::arap_deform::Params {
+                                iterations: d.iterations,
+                                tolerance: d.tolerance.evaluate(p)?,
+                            },
+                        })
+                    })
+                    .transpose()?,
+            },
             Self::SpaceLoop { strength, .. } => SelectionOperation::SpaceLoop {
                 pins: None,
                 strength: strength.evaluate(p)?,
@@ -2264,6 +2305,32 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        if let Edit::FitEdgeChain { deformation, .. } = operation {
+                            if target.entity_kind != EntityKind::Edge
+                                || target.min_count < 2
+                                || target.max_count > 256
+                            {
+                                return Err(failure(
+                                    None,
+                                    "chain fitting requires 2..256 count-checked edges",
+                                ));
+                            }
+                            if let Some(d) = deformation {
+                                if d.vertices.entity_kind != EntityKind::Vertex
+                                    || d.vertices.min_count < 3
+                                    || d.vertices.max_count > 4096
+                                {
+                                    return Err(failure(
+                                        None,
+                                        "chain deformation requires 3..4096 count-checked vertices",
+                                    ));
+                                }
+                                d.vertices
+                                    .validate(&names.difference(&body_names).cloned().collect())?;
+                                dependencies.push(&d.vertices);
+                            }
+                        }
+
                         if matches!(operation, Edit::FitPatchBoundary { .. })
                             && (target.entity_kind != EntityKind::Face
                                 || target.min_count < 1
@@ -3175,6 +3242,25 @@ impl Step {
                         *second = second_name;
                     }
                 }
+                if let Edit::FitEdgeChain {
+                    deformation: Some(d),
+                    ..
+                } = operation
+                {
+                    let selected = d
+                        .vertices
+                        .resolve(c, &self.name)
+                        .map_err(|e| attach_step(&self.name, e))?;
+                    let name = format!("chain_region:{}", self.name);
+                    c.selections.insert(name.clone(), selected);
+                    if let SelectionOperation::FitEdgeChain {
+                        deformation: Some(compiled),
+                        ..
+                    } = &mut compiled
+                    {
+                        compiled.vertices = name;
+                    }
+                }
                 if let Some(pins) = operation.pin_target() {
                     let selected = pins
                         .resolve(c, &self.name)
@@ -3372,4 +3458,12 @@ mod subdivision_scalar_tests {
                 .is_err()
         );
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChainDeformationTarget {
+    pub vertices: Target,
+    pub iterations: u32,
+    pub tolerance: Scalar,
 }

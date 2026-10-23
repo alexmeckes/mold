@@ -643,6 +643,14 @@ pub enum Operation {
         landmarks: Vec<loop_shaping::CurveLandmark>,
         strength: f32,
     },
+    FitEdgeChain {
+        edges: Vec<EdgeId>,
+        points: Vec<[f32; 3]>,
+        landmarks: Vec<loop_shaping::CurveLandmark>,
+        strength: f32,
+        #[serde(default)]
+        deformation: Option<loop_shaping::ChainDeformation>,
+    },
     SpaceLoop {
         edges: Vec<EdgeId>,
         pins: Vec<VertexId>,
@@ -1959,6 +1967,22 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             landmarks,
             strength,
         } => return loop_shaping::build_fit(source, edges, points, landmarks, *strength),
+        Operation::FitEdgeChain {
+            edges,
+            points,
+            landmarks,
+            strength,
+            deformation,
+        } => {
+            return loop_shaping::build_fit_chain(
+                source,
+                edges,
+                points,
+                landmarks,
+                *strength,
+                deformation.as_ref(),
+            );
+        }
         Operation::SpaceLoop {
             edges,
             pins,
@@ -2259,6 +2283,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::CircularizeLoop { .. }
         | Operation::FitPatchBoundary { .. }
         | Operation::FitLoopCurve { .. }
+        | Operation::FitEdgeChain { .. }
         | Operation::SpaceLoop { .. }
         | Operation::SpinExtrude { .. }
         | Operation::TriangulateFaces { .. }

@@ -466,18 +466,31 @@ pub(crate) fn fit_targets(
     landmarks: &[CurveLandmark],
     value: f32,
 ) -> Result<CurveTargets, ModelError> {
+    curve_targets(source, edges, points, landmarks, value, false)
+}
+
+fn curve_targets(
+    source: &PolyMesh,
+    edges: &[EdgeId],
+    points: &[[f32; 3]],
+    landmarks: &[CurveLandmark],
+    value: f32,
+    open: bool,
+) -> Result<CurveTargets, ModelError> {
     let strength = strength(value)?;
-    if !(3..=1024).contains(&points.len())
-        || !(3..=256).contains(&landmarks.len())
+    if !((if open { 2 } else { 3 })..=1024).contains(&points.len())
+        || !((if open { 2 } else { 3 })..=256).contains(&landmarks.len())
         || points.iter().flatten().any(|v| !v.is_finite())
         || landmarks
             .iter()
             .flat_map(|v| v.source)
             .any(|v| !v.is_finite())
     {
-        return Err(invalid(
-            "fit loop curve requires 3..1024 finite points and 3..256 finite landmarks",
-        ));
+        return Err(invalid(if open {
+            "fit edge chain requires 2..1024 finite points and 2..256 finite landmarks"
+        } else {
+            "fit loop curve requires 3..1024 finite points and 3..256 finite landmarks"
+        }));
     }
     if landmarks[0].point_index != 0
         || landmarks
@@ -486,12 +499,16 @@ pub(crate) fn fit_targets(
         || landmarks.last().unwrap().point_index as usize >= points.len()
     {
         return Err(invalid(
-            "fit loop curve landmark point indices must start at zero and strictly increase within points",
+            "curve fitting landmark point indices must start at zero and strictly increase within points",
         ));
     }
-    let mut path = path(source, edges, 3)?;
-    if !path.closed {
-        return Err(invalid("fit loop curve requires one closed simple loop"));
+    let mut path = path(source, edges, if open { 2 } else { 3 })?;
+    if path.closed == open {
+        return Err(invalid(if open {
+            "fit edge chain requires one open simple chain"
+        } else {
+            "fit loop curve requires one closed simple loop"
+        }));
     }
     let mut anchors = Vec::new();
     let mut pins = Vec::new();
@@ -504,22 +521,38 @@ pub(crate) fn fit_targets(
             .collect::<Vec<_>>();
         if matches.len() != 1 || anchors.contains(&matches[0]) {
             return Err(invalid(
-                "fit loop curve source landmarks must uniquely identify distinct selected vertices by exact represented position",
+                "curve fitting source landmarks must uniquely identify distinct selected vertices by exact represented position",
             ));
         }
         let id = matches[0];
         if landmark.pinned {
             if points[landmark.point_index as usize] != landmark.source {
                 return Err(invalid(
-                    "fit loop curve pinned landmark must equal its authored point",
+                    "curve fitting pinned landmark must equal its authored point",
                 ));
             }
             pins.push(id);
         }
         anchors.push(id);
     }
-    let offset = path.vertices.iter().position(|v| *v == anchors[0]).unwrap();
-    path.vertices.rotate_left(offset);
+    if open {
+        if anchors[0] == *path.vertices.last().unwrap() {
+            path.vertices.reverse();
+        }
+        if anchors[0] != path.vertices[0]
+            || *anchors.last().unwrap() != *path.vertices.last().unwrap()
+            || landmarks.last().unwrap().point_index as usize != points.len() - 1
+            || !landmarks[0].pinned
+            || !landmarks.last().unwrap().pinned
+        {
+            return Err(invalid(
+                "fit edge chain requires pinned endpoint landmarks at first and last authored points",
+            ));
+        }
+    } else {
+        let offset = path.vertices.iter().position(|v| *v == anchors[0]).unwrap();
+        path.vertices.rotate_left(offset);
+    }
     let ordered = |vertices: &[VertexId]| {
         let indices = anchors
             .iter()
@@ -528,21 +561,25 @@ pub(crate) fn fit_targets(
         indices.windows(2).all(|v| v[0] < v[1])
     };
     if !ordered(&path.vertices) {
-        path.vertices[1..].reverse();
+        if !open {
+            path.vertices[1..].reverse();
+        }
         if !ordered(&path.vertices) {
             return Err(invalid(
-                "fit loop curve landmarks must occur in their authored cyclic order",
+                "curve landmarks must follow authored traversal order",
             ));
         }
     }
     let points64 = points.iter().map(|v| v.map(f64::from)).collect::<Vec<_>>();
     let mut segments = Vec::with_capacity(points.len());
-    for i in 0..points.len() {
+    for i in 0..points.len() - usize::from(open) {
         let length = distance(points64[i], points64[(i + 1) % points.len()]);
         if !length.is_finite() || length <= 0. {
-            return Err(invalid(
-                "fit loop curve consecutive points including closure must differ",
-            ));
+            return Err(invalid(if open {
+                "fit edge chain consecutive authored points must differ"
+            } else {
+                "fit loop curve consecutive points including closure must differ"
+            }));
         }
         segments.push(length);
     }
@@ -553,7 +590,7 @@ pub(crate) fn fit_targets(
         .map(|v| path.vertices.iter().position(|x| x == v).unwrap())
         .collect::<Vec<_>>();
     indices.push(path.vertices.len());
-    for span in 0..landmarks.len() {
+    for span in 0..landmarks.len() - usize::from(open) {
         let a = landmarks[span].point_index as usize;
         let b = landmarks
             .get(span + 1)
@@ -592,6 +629,10 @@ pub(crate) fn fit_targets(
             targets.insert(id, target);
             errors.insert(id, error);
         }
+    }
+    if open {
+        targets.insert(*anchors.last().unwrap(), *points64.last().unwrap());
+        errors.insert(*anchors.last().unwrap(), 0.);
     }
     Ok(CurveTargets {
         targets,
@@ -632,7 +673,7 @@ pub(crate) fn audit_fit_targets(
         };
         if error * strength > dimension * 1e-8 {
             return Err(unsupported(
-                "fit loop curve sampled span exceeds local arithmetic conditioning bound",
+                "curve fitting sampled span exceeds local arithmetic conditioning bound",
             ));
         }
     }
@@ -661,4 +702,148 @@ pub(crate) fn build_fit(
         fit.strength,
         None,
     )
+}
+
+/// Fit an open chain with exact, pinned endpoint correspondence.
+pub(crate) fn build_fit_chain(
+    source: &PolyMesh,
+    edges: &[EdgeId],
+    points: &[[f32; 3]],
+    landmarks: &[CurveLandmark],
+    value: f32,
+    deformation: Option<&ChainDeformation>,
+) -> Result<OperationPlan, ModelError> {
+    if deformation.is_some_and(|d| d.vertices.is_empty() || d.vertices.len() > 4096) {
+        return Err(invalid(
+            "fit edge chain deformation requires 1..4096 explicit region vertices",
+        ));
+    }
+    if deformation.is_some()
+        && (source.vertices.len() > 4096 || source.edges.len() > 8192 || source.faces.len() > 4096)
+    {
+        return Err(unsupported(
+            "fit edge chain deformation source exceeds 4096 vertices, 8192 edges or 4096 faces",
+        ));
+    }
+    let fit = curve_targets(source, edges, points, landmarks, value, true)?;
+    audit_fit_targets(source, &fit, |v| {
+        let old = source.vertices[&v].map(f64::from);
+        // Region deformation has no boundary-only intermediate. Audit local
+        // arithmetic against source features now and the solved geometry below.
+        if deformation.is_some() {
+            return old;
+        }
+        fit.targets.get(&v).map_or(old, |target| {
+            std::array::from_fn(|k| old[k] + (target[k] - old[k]) * fit.strength)
+        })
+    })?;
+    let mut plan = if let Some(deformation) = deformation {
+        let selected = deformation
+            .vertices
+            .iter()
+            .copied()
+            .collect::<BTreeSet<_>>();
+        if selected.len() != deformation.vertices.len()
+            || fit.targets.keys().any(|v| !selected.contains(v))
+        {
+            return Err(invalid(
+                "fit edge chain deformation region must contain every chain vertex without duplicates",
+            ));
+        }
+        let pinned = fit.pins.iter().copied().collect::<BTreeSet<_>>();
+        let targets = fit
+            .targets
+            .iter()
+            .filter(|(v, _)| !pinned.contains(v))
+            .map(|(&v, &p)| {
+                let old = source.vertices[&v].map(f64::from);
+                (
+                    v,
+                    std::array::from_fn(|k| old[k] + (p[k] - old[k]) * fit.strength),
+                )
+            })
+            .collect();
+        let mut plan = arap_deform::build_targets(
+            source,
+            &deformation.vertices,
+            &fit.pins,
+            &targets,
+            &deformation.params,
+        )?;
+        // The exact source is canonical when all hard constraints are unchanged.
+        // Validate the solver and parameters first, then avoid denormalization noise.
+        if targets
+            .iter()
+            .all(|(&v, &target)| target == source.vertices[&v].map(f64::from))
+        {
+            let mut exact =
+                detail_plan::finish(source, source.clone(), plan.output_roles, plan.provenance)?;
+            exact.vertex_roles = plan.vertex_roles;
+            exact.vertex_roles.insert("moved".into(), vec![]);
+            exact.edge_roles = plan.edge_roles;
+            plan = exact;
+        }
+        audit_fit_targets(source, &fit, |v| plan.topology.vertices[&v].map(f64::from))?;
+        for (&v, &target) in &targets {
+            let old = source.vertices[&v].map(f64::from);
+            let motion = distance(old, target);
+            let feature = source
+                .edges
+                .values()
+                .filter(|e| e.vertices.contains(&v))
+                .map(|e| {
+                    let [a, b] = e.vertices;
+                    distance(
+                        source.vertices[&a].map(f64::from),
+                        source.vertices[&b].map(f64::from),
+                    )
+                    .min(distance(
+                        plan.topology.vertices[&a].map(f64::from),
+                        plan.topology.vertices[&b].map(f64::from),
+                    ))
+                })
+                .fold(f64::INFINITY, f64::min);
+            if motion > feature * 1e-12
+                && (boundary_extrude::represented(target, feature.min(motion))?
+                    != plan.topology.vertices[&v]
+                    || plan.topology.vertices[&v] == source.vertices[&v])
+            {
+                return Err(unsupported(
+                    "fit edge chain movement unresolved at contour precision",
+                ));
+            }
+        }
+        plan.vertex_roles.insert("pins".into(), fit.pins.clone());
+        plan.vertex_roles
+            .insert("region".into(), deformation.vertices.clone());
+        plan
+    } else {
+        finish(
+            source,
+            edges,
+            fit.targets,
+            Some(fit.pins),
+            fit.strength,
+            None,
+        )?
+    };
+    plan.edge_roles.remove("loop");
+    plan.edge_roles.insert(
+        "chain".into(),
+        edges
+            .iter()
+            .copied()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect(),
+    );
+    Ok(plan)
+}
+
+/// Optional explicit ARAP active vertex region. Exterior vertices remain fixed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChainDeformation {
+    pub vertices: Vec<VertexId>,
+    pub params: arap_deform::Params,
 }
