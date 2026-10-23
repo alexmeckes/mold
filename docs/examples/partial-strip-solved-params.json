@@ -1,0 +1,33 @@
+{
+  "boundary_anchor": [
+    0,
+    0,
+    0
+  ],
+  "anchor_tolerance": 0.0001,
+  "row": [
+    [
+      1,
+      2,
+      0
+    ],
+    [
+      2,
+      2,
+      0
+    ],
+    [
+      3,
+      2,
+      0
+    ],
+    [
+      4,
+      2,
+      0
+    ]
+  ],
+  "iterations": 512,
+  "tolerance": 1e-05,
+  "max_distance": 0.1
+}

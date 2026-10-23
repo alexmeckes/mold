@@ -189,6 +189,9 @@ pub enum Edit {
     QuadInsetBand {
         params: crate::program_subdivision::Band,
     },
+    SolvedPartialQuadStripRemove {
+        params: Box<crate::program_subdivision::SolvedPartialStrip>,
+    },
     PartialQuadStripRemove {
         params: Box<crate::program_subdivision::PartialStrip>,
     },
@@ -1294,6 +1297,11 @@ impl Edit {
             Self::QuadInsetBand { params } => SelectionOperation::QuadInsetBand {
                 params: params.compile(p)?,
             },
+            Self::SolvedPartialQuadStripRemove { params } => {
+                SelectionOperation::SolvedPartialQuadStripRemove {
+                    params: Box::new(params.compile(p)?),
+                }
+            }
             Self::PartialQuadStripRemove { params } => SelectionOperation::PartialQuadStripRemove {
                 params: Box::new(params.compile(p)?),
             },
