@@ -1,0 +1,51 @@
+{
+  "validator": "Khronos glTF Validator",
+  "module": "/tmp/geometry-gltf-check/node_modules/gltf-validator/index.js",
+  "reports": [
+    {
+      "path": "gpu/bridge/bridge.glb.validation.json",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 2,
+      "input_sha256": "b4b2901ad01929f3624b7c1e26d0bab36ec8b19c991aa94813f67ea78e5a13e9"
+    },
+    {
+      "path": "gpu/face/lips_outer.glb.validation.json",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 6,
+      "input_sha256": "75e29621985c8a0fab806186244b71df605ab179d7c183e1e74f6315950d6001"
+    },
+    {
+      "path": "gpu/patch/patch.glb.validation.json",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 4,
+      "input_sha256": "2574ebb9cda8e4877cf8acbb79fd5ae509050330b9d5e8fca4aa52fb8380abc3"
+    },
+    {
+      "path": "reference/bridge/bridge.glb.validation.json",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 2,
+      "input_sha256": "b4b2901ad01929f3624b7c1e26d0bab36ec8b19c991aa94813f67ea78e5a13e9"
+    },
+    {
+      "path": "reference/face/lips_outer.glb.validation.json",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 6,
+      "input_sha256": "75e29621985c8a0fab806186244b71df605ab179d7c183e1e74f6315950d6001"
+    },
+    {
+      "path": "reference/patch/patch.glb.validation.json",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 4,
+      "input_sha256": "2574ebb9cda8e4877cf8acbb79fd5ae509050330b9d5e8fca4aa52fb8380abc3"
+    }
+  ],
+  "status": "pass",
+  "errors": 0,
+  "warnings": 0
+}

@@ -31,7 +31,7 @@ pub fn inspect_retopo_projection(
     }
     Ok(report)
 }
-fn filtered_reference(reference: &ReferenceSurface) -> Result<PolyMesh, ModelError> {
+pub(crate) fn filtered_reference(reference: &ReferenceSurface) -> Result<PolyMesh, ModelError> {
     boundary_extrude::source_budget(&reference.mesh)?;
     if reference.faces.is_empty() || reference.faces.len() > 1024 {
         return Err(invalid(
@@ -61,7 +61,10 @@ fn filtered_reference(reference: &ReferenceSurface) -> Result<PolyMesh, ModelErr
     rebuild_edges(&mut target)?;
     Ok(target)
 }
-fn project(reference: &ReferenceSurface, points: &[[f32; 3]]) -> Result<Vec<[f32; 3]>, ModelError> {
+pub(crate) fn project(
+    reference: &ReferenceSurface,
+    points: &[[f32; 3]],
+) -> Result<Vec<[f32; 3]>, ModelError> {
     let report = inspect_retopo_projection(reference, points)?;
     let triangles = triangulate(&filtered_reference(reference)?)?;
     report

@@ -1,0 +1,69 @@
+{
+  "status": "pass",
+  "reports": [
+    {
+      "path": "remesh-final/gpu/collapse/curved-patch.glb.validation.json",
+      "input_sha256": "37bd86d653c54c92ffb5d4184d9e3968035680d20286ecf1ea9ee75f51e6a4c4",
+      "validator_version": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 3
+    },
+    {
+      "path": "remesh-final/gpu/redistribute/curved-patch.glb.validation.json",
+      "input_sha256": "515f2a0f3e679d02362fa02db668ecae150a70339293cebc6e0e26ce22e8381c",
+      "validator_version": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 3
+    },
+    {
+      "path": "remesh-final/gpu/split/curved-patch.glb.validation.json",
+      "input_sha256": "b400ff503b6fd549402820e6a038ba9925d4a67732db5076a139d15d993dd2b4",
+      "validator_version": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 3
+    },
+    {
+      "path": "remesh-final/reference/collapse/curved-patch.glb.validation.json",
+      "input_sha256": "37bd86d653c54c92ffb5d4184d9e3968035680d20286ecf1ea9ee75f51e6a4c4",
+      "validator_version": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 3
+    },
+    {
+      "path": "remesh-final/reference/redistribute/curved-patch.glb.validation.json",
+      "input_sha256": "515f2a0f3e679d02362fa02db668ecae150a70339293cebc6e0e26ce22e8381c",
+      "validator_version": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 3
+    },
+    {
+      "path": "remesh-final/reference/split/curved-patch.glb.validation.json",
+      "input_sha256": "b400ff503b6fd549402820e6a038ba9925d4a67732db5076a139d15d993dd2b4",
+      "validator_version": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 3
+    },
+    {
+      "path": "remesh-multipass-final/gpu/multipass.glb.validation.json",
+      "input_sha256": "eba47f9797cfb30a49645fd095c35bff3d3c11b2fd05e7ac50bd0fbe48228787",
+      "validator_version": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 3
+    },
+    {
+      "path": "remesh-multipass-final/reference/multipass.glb.validation.json",
+      "input_sha256": "eba47f9797cfb30a49645fd095c35bff3d3c11b2fd05e7ac50bd0fbe48228787",
+      "validator_version": "2.0.0-dev.3.10",
+      "errors": 0,
+      "warnings": 0,
+      "infos": 3
+    }
+  ]
+}

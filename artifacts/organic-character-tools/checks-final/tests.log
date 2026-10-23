@@ -1,0 +1,444 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+   Compiling mesh-prototype v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-prototype)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `release` profile [optimized] target(s) in 7m 26s
+     Running unittests src/main.rs (target/release/deps/mesh_cli-365f055d73055fb7)
+
+running 5 tests
+test protocol::tests::strict_request_schema ... ok
+test protocol::tests::oversized_request_is_drained ... ok
+test inspect::tests::analytic_measurements_and_boundary_loops ... ok
+test inspect::tests::export_preserves_large_ids_and_escapes_embedded_json ... ok
+test inspect::shading_export_tests::obj_and_viewer_use_derived_normals_and_declared_diagonal ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/angled_workflow.rs (target/release/deps/angled_workflow-6d2cf9d5612b1fcf)
+
+running 1 test
+test gpu_angled_duct_api_preserves_features_geometry_and_persistence ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 38.57s
+
+     Running tests/append_profile.rs (target/release/deps/append_profile-2107df5f40535113)
+
+running 1 test
+test jsonl_append_profile_gpu_reference_and_collision_atomicity ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/armor_panel.rs (target/release/deps/armor_panel-3bbf334ebdfd576f)
+
+running 2 tests
+test armor_panel_reference_has_independent_area_boundaries_aperture_and_finishing ... ok
+test armor_panel_gpu_reference_preview_native_replay_history_and_rollback ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.09s
+
+     Running tests/boolean_workflow.rs (target/release/deps/boolean_workflow-9f092451e6b0c076)
+
+running 1 test
+test gpu_boolean_pocket_cavity_union_intersection_native_obj_and_viewer ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests/boundary_shape_primitives.rs (target/release/deps/boundary_shape_primitives-8844a4abf277d137)
+
+running 2 tests
+test boundary_shape_discovery_is_complete_and_strict ... ok
+test documented_boundary_shape_programs_regenerate_on_reference_and_actual_metal ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.01s
+
+     Running tests/character_modeling.rs (target/release/deps/character_modeling-69fc3fa6618c50a0)
+
+running 3 tests
+test shape_protocol_preview_replay_failure_and_continuation_preserve_revision_rules ... ok
+test character_discovery_is_complete_and_fixture_runs_with_explicit_reference_execution ... ok
+test character_and_surface_requests_are_read_only_revision_guarded_and_reject_stale_bindings ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/cli.rs (target/release/deps/cli-2575647088fd19f1)
+
+running 10 tests
+test malformed_usage_exits_two ... ok
+test obj_import_is_atomic_and_preserves_polygon_uvs_and_material_groups ... ok
+test private_previews_publish_once_and_reject_stale_candidates ... ok
+test reference_protocol_revision_guards_replay_persistence_and_recovery ... ok
+test focused_discovery_preserves_catalog_and_private_preview_state ... ok
+test spatial_queries_report_intersection_targets_and_recover_atomically ... ok
+test actual_gpu_demo_creates_validated_artifacts ... ok
+test reference_rounded_bevel_prepare_parameter_replay_and_recovery ... ok
+test panel_seat_program_jsonl_schema_and_invalid_fit_are_atomic ... ok
+test reference_closed_feature_examples_and_live_component_commands_continue_after_errors ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+
+     Running tests/composable_workflow.rs (target/release/deps/composable_workflow-c0d83c7181288d43)
+
+running 1 test
+test gpu_composable_mounting_bracket_regenerates_preserves_names_and_exports ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 38.92s
+
+     Running tests/concave_offsets.rs (target/release/deps/concave_offsets-f0959baa0ce1fe3a)
+
+running 1 test
+test jsonl_gpu_and_reference_regeneration_reject_collapse_atomically ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/edge_frame_primitives.rs (target/release/deps/edge_frame_primitives-a62c164e761a2df2)
+
+running 3 tests
+test four_edge_frame_operations_discover_complete_schemas_and_execute_contract_examples ... ok
+test actual_gpu_edge_frame_matches_reference_for_every_operation ... ok
+test documented_edge_frame_programs_regenerate_on_reference_and_actual_gpu ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.28s
+
+     Running tests/edited_opening_rim.rs (target/release/deps/edited_opening_rim-6484d7f848a835e4)
+
+running 1 test
+test default_gpu_jsonl_routes_edited_rims_and_reports_schema_and_capability ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/elbow_modeling_primitives.rs (target/release/deps/elbow_modeling_primitives-f00acc83d120df5a)
+
+running 2 tests
+test elbow_modeling_discovery_is_complete_and_strict ... ok
+test documented_elbow_modeling_programs_regenerate_on_reference_and_actual_metal ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.15s
+
+     Running tests/fitted_panel_gpu.rs (target/release/deps/fitted_panel_gpu-b65aaf829f161cdf)
+
+running 1 test
+test fitted_panel_gpu_matches_reference_replay_and_read_only_candidate_report ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.01s
+
+     Running tests/game_assets.rs (target/release/deps/game_assets-66ecb5c74b770f88)
+
+running 5 tests
+test articulated_read_api_is_discoverable_strict_and_revision_preserving ... ok
+test game_kit_api_exports_and_preserves_attributes ... ok
+test curved_program_named_conform_lattice_and_uv_are_gpu_cpu_equal_and_atomic ... ok
+test lod_api_reports_real_reduction_without_replacing_document ... ok
+test parameterized_nonorthogonal_fillets_match_gpu_and_reopen ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.41s
+
+     Running tests/integrated_pockets.rs (target/release/deps/integrated_pockets-b43bf4970ab2b161)
+
+running 4 tests
+test direct_selection_and_program_discovery_publish_the_policy_and_semantic_exit ... ok
+test generated_region_selection_and_failed_request_leave_reference_session_usable ... ok
+test reference_program_preview_replay_resize_failure_history_and_persistence_continue ... ok
+test actual_gpu_pockets_and_panel_programs_match_reference_meshes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.38s
+
+     Running tests/local_modeling.rs (target/release/deps/local_modeling-eec000a929d833ee)
+
+running 3 tests
+test seven_local_operations_discover_direct_selection_program_schemas_and_execute_contract_examples ... ok
+test documented_local_modeling_sessions_pass_on_explicit_reference ... ok
+test documented_local_modeling_sessions_pass_on_actual_gpu ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s
+
+     Running tests/local_modeling_workflow.rs (target/release/deps/local_modeling_workflow-8fa25419d6916d0f)
+
+running 2 tests
+test local_modeling_combines_four_families_with_independent_volume_and_atomic_recovery ... ok
+test local_modeling_actual_gpu_parameter_replay_preview_native_and_history_match_reference ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s
+
+     Running tests/loft_workflow.rs (target/release/deps/loft_workflow-b4e6040485468e88)
+
+running 2 tests
+test reference_hollow_loft_parameters_rejection_history_native_and_obj ... ok
+test gpu_hollow_loft_parameters_rejection_history_native_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+
+     Running tests/loop_connections.rs (target/release/deps/loop_connections-9f47db60873c86ab)
+
+running 2 tests
+test loop_connection_discovery_is_complete_and_strict ... ok
+test documented_loop_connection_programs_regenerate_on_reference_and_actual_metal ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.80s
+
+     Running tests/mechanical_workflow.rs (target/release/deps/mechanical_workflow-d3d8399d5b281119)
+
+running 2 tests
+test schemas_cover_advertised_operations_and_parameterized_input ... ok
+test gpu_mechanical_parts_preserve_named_features_and_export_native_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.70s
+
+     Running tests/mesh_edit_primitives.rs (target/release/deps/mesh_edit_primitives-de5af77318854650)
+
+running 2 tests
+test five_operations_are_discoverable_in_direct_selection_and_program_schemas_with_valid_examples ... ok
+test documented_semantic_program_sessions_execute_every_response_successfully ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/mesh_edit_workflow.rs (target/release/deps/mesh_edit_workflow-fdae0b6b739d9a42)
+
+running 2 tests
+test primitive_workflow_reference_has_analytic_volume_before_opening_and_rejects_atomically ... ok
+test all_five_primitives_compose_on_gpu_with_semantic_regeneration_and_native_continuation ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s
+
+     Running tests/mesh_shaping.rs (target/release/deps/mesh_shaping-14ed35f97a8ff54f)
+
+running 3 tests
+test four_shaping_operations_discover_complete_schemas_and_execute_contract_examples ... ok
+test actual_gpu_shaping_matches_reference_mesh_and_attributes_for_every_operation ... ok
+test documented_shaping_programs_regenerate_on_reference_and_actual_gpu ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/modeling_primitives_workflow.rs (target/release/deps/modeling_primitives_workflow-0f93b900cc957f79)
+
+running 2 tests
+test gpu_gasket_chamfer_and_deformation_programs_publish ... ok
+test gpu_rounded_enclosure_resizes_rejects_invalid_thickness_and_exports ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.21s
+
+     Running tests/organic_character.rs (target/release/deps/organic_character-1cad715b96b40424)
+
+running 1 test
+test organic_discovery_examples_and_derived_values_are_revision_guarded ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+     Running tests/panel_seat_gpu.rs (target/release/deps/panel_seat_gpu-43acc6bbae4b899f)
+
+running 1 test
+test panel_seat_gpu_matches_reference_parameter_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+
+     Running tests/profile_consumers.rs (target/release/deps/profile_consumers-3801ebdcca7c44fb)
+
+running 2 tests
+test rotated_profile_extrudes_along_normal_and_query_void_stays_open ... ok
+test queries_and_bevel_follow_boundaries_and_preserve_hole_attributes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/profile_workflow.rs (target/release/deps/profile_workflow-021066bdd4044dd5)
+
+running 2 tests
+test actual_gpu_mounting_plate_keeps_holes_after_resize ... ok
+test reference_mounting_plate_regenerates_rejects_unsafe_holes_and_reopens ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.83s
+
+     Running tests/program.rs (target/release/deps/program-479ba497a4a1aefc)
+
+running 2 tests
+test actual_gpu_program_regeneration_preserves_named_intent ... ok
+test reference_program_edits_atomic_failure_preview_save_and_second_shape ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+
+     Running tests/program_gpu.rs (target/release/deps/program_gpu-b74254af322ca15f)
+
+running 1 test
+test device_regeneration_matches_reference_on_cylinder_and_imported_plane ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+
+     Running tests/quad_workflow.rs (target/release/deps/quad_workflow-d576ed6ddb2713cb)
+
+running 3 tests
+test explicit_nonplanar_quad_requires_diagonal_and_exports_two_triangles ... ok
+test reference_quad_enclosure_loop_slide_inset_chamfer_recovery ... ok
+test gpu_quad_enclosure_loop_slide_inset_chamfer_recovery ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
+
+     Running tests/repetition_subdivision_workflow.rs (target/release/deps/repetition_subdivision_workflow-4caa721da8050fc7)
+
+running 2 tests
+test reference_repetition_subdivision_programs ... ok
+test gpu_repetition_subdivision_programs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+
+     Running tests/revolve_workflow.rs (target/release/deps/revolve_workflow-4e35ac1eb10af101)
+
+running 2 tests
+test actual_gpu_full_and_capped_partial_revolve ... ok
+test reference_bushing_parameter_recovery_persistence_partial_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.62s
+
+     Running tests/shoulder_modeling_primitives.rs (target/release/deps/shoulder_modeling_primitives-cfe3429dd8d0b594)
+
+running 2 tests
+test shoulder_modeling_discovery_is_complete_and_strict ... ok
+test documented_shoulder_modeling_programs_regenerate_on_reference_and_actual_metal ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.50s
+
+     Running tests/surface_detailing_api.rs (target/release/deps/surface_detailing_api-018103d7a5fffe20)
+
+running 2 tests
+test explicit_smooth_projection_diagnostics_and_surface_cut_preserve_channels ... ok
+test curved_region_and_cubic_section_program_replay_attrs_and_atomicity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s
+
+     Running tests/sweep_workflow.rs (target/release/deps/sweep_workflow-7ed094d620f5d4d7)
+
+running 2 tests
+test gpu_straight_bent_twisted_recovery_persistence_and_obj ... ok
+test reference_straight_bent_twisted_recovery_persistence_and_obj ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.60s
+
+     Running tests/topology_editing.rs (target/release/deps/topology_editing-439183e3c5c6b31c)
+
+running 3 tests
+test five_topology_operations_discover_strict_schemas_and_execute_contract_examples ... ok
+test documented_topology_editing_sessions_pass_on_explicit_reference ... ok
+test documented_topology_editing_sessions_pass_on_actual_gpu ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+
+     Running tests/uv_authoring_api.rs (target/release/deps/uv_authoring_api-45e06f990038e17a)
+
+running 1 test
+test scalar_pins_and_chart_stitching_are_gpu_reference_equivalent_and_atomic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/wrist_topology_primitives.rs (target/release/deps/wrist_topology_primitives-1d45727bcfe9cc6b)
+
+running 2 tests
+test wrist_topology_discovery_is_complete_and_strict ... ok
+test documented_wrist_topology_programs_regenerate_on_reference_and_actual_metal ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.27s
+
+     Running unittests src/lib.rs (target/release/deps/mesh_core-fe746585be567ab7)
+
+running 11 tests
+test scoring::tests::reduction_order_and_padding_are_explicit ... ok
+test predicates::tests::certifies_clear_sign_and_falls_back_for_nonzero_cancellation_and_zero ... ok
+test scoring::tests::radial_objective_has_analytical_audit_and_target_zero ... ok
+test changed_region::tests::actual_output_discovery_and_conservative_fallback ... ok
+test predicates::tests::adversarial_subnormal_translated_and_near_collinear_inputs ... ok
+test profile_tests::profiled_and_normal_validation_preserve_acceptance_and_errors ... ok
+test changed_region::tests::complete_fans_and_disconnected_components ... ok
+test validation::tests::domain_topology_and_high_valence_match_oracle ... ok
+test validation::tests::deterministic_mutations_and_coordinate_extremes_match_oracle ... ok
+test changed_region::tests::arbitrary_corruption_matches_independent_full_oracle ... ok
+test predicates::tests::random_finite_bit_patterns_match_independent_bigint_oracle ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/changed_region_review.rs (target/release/deps/changed_region_review-2997045f8f06af1b)
+
+running 3 tests
+test changed_region_checks_unmodified_neighbors_and_owns_its_base ... ok
+test large_edits_fall_back_but_high_valence_fans_remain_complete ... ok
+test arbitrary_materialized_output_matches_full_validation ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/validation_review.rs (target/release/deps/validation_review-6bb5d1ebe104776c)
+
+running 2 tests
+test globally_connected_surface_can_have_disconnected_vertex_fans ... ok
+test disconnected_surfaces_are_valid_and_face_order_does_not_matter ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/release/deps/mesh_document-5a56daa4a46ff94d)
+
+running 52 tests
+test native::tests::curved_classifier_covers_nested_program_and_selection_payloads ... ok
+test native::tests::detailing_classifier_covers_all_new_payloads ... ok
+test native::tests::articulated_classifier_covers_program_and_selection_payloads ... ok
+test native::tests::equal_revision_foreign_prepared_owner_is_rejected ... ok
+test native::tests::construction_program_guard_checks_history_and_abandoned_receipt_provenance ... ok
+test native::tests::detailing_capability_checks_current_history_and_abandoned_receipts ... ok
+test native::tests::character_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::game_capability_required_for_history_and_old_checkpoints_upgrade ... ok
+test native::tests::angled_capability_guards_active_history_and_abandoned_requests ... ok
+test native::tests::articulated_capability_checks_current_history_and_abandoned_receipts ... ok
+test native::tests::mesh_edit_capability_recognizes_each_independent_wire_kind ... ok
+test native::tests::curved_capability_checks_current_history_and_abandoned_receipts ... ok
+test native::tests::attachment_capability_covers_current_history_and_abandoned_receipts ... ok
+test native::tests::concave_offset_capability_covers_current_history_and_abandoned_receipts ... ok
+test native::tests::native_capability_order_is_stable ... FAILED
+test native::tests::mesh_shaping_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::finishing_attribute_capability_checks_current_history_and_abandoned_receipts ... ok
+test native::tests::modular_capability_checks_abandoned_history_and_upgrades_old_game_documents ... ok
+test native::tests::local_mesh_modeling_capability_guards_independent_operations_in_all_ledgers ... ok
+test native::tests::organic_character_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::edge_frame_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::prismatic_capability_checks_current_history_and_abandoned_receipts ... ok
+test native::tests::profile_append_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::mechanical_capability_guards_active_and_abandoned_requests ... ok
+test native::tests::semantic_history_and_allocator_corruption_rejected_even_with_recomputed_checksum ... ok
+test native::tests::shell_classifier_distinguishes_legacy_multi_sweep ... ok
+test native::tests::shell_capability_checks_current_history_and_abandoned_receipts ... ok
+test native::tests::opening_rim_capability_migrates_only_clean_states_and_checks_all_ledgers ... ok
+test native::tests::topology_editing_capability_guards_each_operation_in_current_history_and_receipts ... ok
+test native::tests::mesh_edit_primitives_capability_guards_current_history_and_abandoned_requests ... ok
+test native::tests::closed_features_capability_guards_current_history_and_abandoned_requests ... ok
+test native::tests::feature_finishing_capability_guards_each_operation_in_isolated_ledgers ... ok
+test schema::tests::every_operation_has_a_semantic_contract_and_deserializable_example ... ok
+test schema::tests::game_surface_and_edit_variants_have_contracts ... ok
+test schema::tests::unknown_operation_has_discovery_guidance ... ok
+test native::tests::panel_seat_capability_covers_current_history_and_receipts ... ok
+test native::tests::connected_bevel_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::rounded_bevel_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::integrated_pockets_capability_guards_each_operation_in_isolated_ledgers ... ok
+test native::tests::edited_opening_rim_capability_guards_program_history_and_abandoned_receipts ... ok
+test native::tests::boundary_shape_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::elbow_modeling_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::prismatic_program_parameter_replay_and_native_roundtrip ... ok
+test native::tests::typed_migration_guards_cover_current_history_and_abandoned_requests ... ok
+test schema::tests::focused_operation_schemas_have_only_reachable_resolved_definitions ... ok
+test native::tests::shaped_opening_rim_capability_guards_program_history_and_abandoned_receipts ... ok
+test native::tests::loop_connection_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::every_released_prefix_migrates_without_changing_checkpoint_data ... ok
+test native::tests::wrist_topology_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::shoulder_modeling_capability_guards_current_history_and_abandoned_receipts ... ok
+test native::tests::fitted_capability_covers_current_history_and_abandoned_receipts ... ok
+test native::tests::unreleased_capability_lists_keep_the_unsupported_checkpoint_diagnostic ... ok
+
+failures:
+
+---- native::tests::native_capability_order_is_stable stdout ----
+
+thread 'native::tests::native_capability_order_is_stable' (70722694) panicked at crates/mesh-document/src/native/tests.rs:17:5:
+assertion `left == right` failed
+  left: ["polygon_mesh_v1", "stable_ids_v1", "transactions_v1", "named_selections_v1", "linear_history_v1", "construction_program_v1", "profiles_with_holes_v1", "revolve_v1", "rotational_primitives_v1", "sweep_v1", "quad_modeling_v1", "solid_tools_v1", "composable_solids_v1", "modeling_primitives_v1", "mechanical_modeling_v1", "angled_modeling_v1", "game_assets_v1", "modular_game_assets_v1", "articulated_game_assets_v1", "curved_hard_surface_v1", "surface_detailing_v1", "shell_finishing_v1", "surface_attachments_v1", "prismatic_bevel_v1", "curved_quad_editing_v1", "opening_rims_v1", "finishing_attributes_v1", "fitted_panels_v1", "concave_profile_offsets_v1", "shaped_opening_rims_v1", "panel_seats_v1", "profile_append_v1", "edited_opening_rims_v1", "connected_bevel_v1", "rounded_bevel_v1", "integrated_pockets_v1", "feature_finishing_v1", "closed_features_v1", "mesh_edit_primitives_v1", "local_mesh_modeling_v1", "topology_editing_v1", "mesh_shaping_v1", "edge_frame_primitives_v1", "loop_connections_v1", "boundary_shape_primitives_v1", "elbow_modeling_primitives_v1", "shoulder_modeling_primitives_v1", "wrist_topology_primitives_v1", "character_modeling_v1", "organic_character_tools_v1"]
+ right: ["polygon_mesh_v1", "stable_ids_v1", "transactions_v1", "named_selections_v1", "linear_history_v1", "construction_program_v1", "profiles_with_holes_v1", "revolve_v1", "rotational_primitives_v1", "sweep_v1", "quad_modeling_v1", "solid_tools_v1", "composable_solids_v1", "modeling_primitives_v1", "mechanical_modeling_v1", "angled_modeling_v1", "game_assets_v1", "modular_game_assets_v1", "articulated_game_assets_v1", "curved_hard_surface_v1", "surface_detailing_v1", "shell_finishing_v1", "surface_attachments_v1", "prismatic_bevel_v1", "curved_quad_editing_v1", "opening_rims_v1", "finishing_attributes_v1", "fitted_panels_v1", "concave_profile_offsets_v1", "shaped_opening_rims_v1", "panel_seats_v1", "profile_append_v1", "edited_opening_rims_v1", "connected_bevel_v1", "rounded_bevel_v1", "integrated_pockets_v1", "feature_finishing_v1", "closed_features_v1", "mesh_edit_primitives_v1", "local_mesh_modeling_v1", "topology_editing_v1", "mesh_shaping_v1", "edge_frame_primitives_v1", "loop_connections_v1", "boundary_shape_primitives_v1", "elbow_modeling_primitives_v1", "shoulder_modeling_primitives_v1", "wrist_topology_primitives_v1", "character_modeling_v1"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    native::tests::native_capability_order_is_stable
+
+test result: FAILED. 51 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.73s
+
+error: test failed, to rerun pass `-p mesh-document --lib`

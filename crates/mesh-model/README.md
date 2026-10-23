@@ -179,3 +179,10 @@ multiresidual state without mutation. `character_skin` owns typed skeleton/weigh
 definitions, correspondence guards, derived pose diagnostics and actual glTF skin/morph
 payloads. Derived character utilities are CPU functions, separate from configured
 recipe execution for mesh mutations. Optimization remains paused.
+
+[Organic character tools](../../docs/organic-character-plan.md) add
+`character_retopology` for connected projected quad construction, `character_remesh`
+for protected triangle patches and planning reports, `character_detail` for explicit
+frame transport/reprojection, and `character_weights` for locked weight brushes and
+conditioned corrective inversion. Mutations publish regular plans; skin/detail
+utilities return guarded explicit derived values. Optimization remains paused.

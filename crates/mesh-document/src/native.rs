@@ -429,6 +429,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "organic_character_tools_v1",
+        diagnostic: "projected retopology and triangle remeshing require organic_character_tools_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_organic_character_tools,
+                uses_organic_character_tools,
+                uses_organic_character_tools,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1526,4 +1538,20 @@ fn uses_character_modeling<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed character data serializes"))
+}
+
+fn uses_organic_character_tools<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some("retopo_strip" | "retopo_bridge" | "retopo_patch" | "remesh_triangles")
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed organic character data serializes"))
 }

@@ -1,6 +1,9 @@
 //! Explicit derived character state. These requests never mutate the document cage.
 use crate::Result;
-use mesh_model::{PolyMesh, VertexId, character_skin as skin, character_topology as topology};
+use mesh_model::{
+    PolyMesh, VertexId, character_detail as detail, character_skin as skin,
+    character_topology as topology, character_weights as weights,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{io::Read, path::PathBuf};
@@ -8,6 +11,23 @@ use std::{io::Read, path::PathBuf};
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum CharacterRequest {
+    PaintWeights {
+        definition: Box<skin::Definition>,
+        params: weights::WeightPaint,
+    },
+    SmoothWeights {
+        definition: Box<skin::Definition>,
+        params: weights::WeightSmooth,
+    },
+    MirrorWeights {
+        definition: Box<skin::Definition>,
+        params: weights::WeightMirror,
+    },
+    CorrectiveFromPose {
+        definition: Box<skin::Definition>,
+        pose: skin::Pose,
+        params: weights::CorrectiveRequest,
+    },
     Bind {
         bones: Vec<skin::Bone>,
         weights: Vec<Vec<skin::Influence>>,
@@ -62,6 +82,22 @@ pub(crate) enum CharacterRequest {
 
 pub(crate) fn execute(mesh: &PolyMesh, revision: u64, request: CharacterRequest) -> Result<Value> {
     let result = match request {
+        CharacterRequest::PaintWeights { definition, params } => {
+            json!({"definition":weights::paint_weights(mesh,revision,&definition,&params)?})
+        }
+        CharacterRequest::SmoothWeights { definition, params } => {
+            json!({"definition":weights::smooth_weights(mesh,revision,&definition,&params)?})
+        }
+        CharacterRequest::MirrorWeights { definition, params } => {
+            json!({"definition":weights::mirror_weights(mesh,revision,&definition,&params)?})
+        }
+        CharacterRequest::CorrectiveFromPose {
+            definition,
+            pose,
+            params,
+        } => {
+            json!({"correction":weights::corrective_from_pose(mesh,revision,&definition,&pose,&params)?})
+        }
         CharacterRequest::Bind { bones, weights } => {
             json!({"definition":skin::bind(mesh, revision, bones, weights)?})
         }
@@ -129,6 +165,23 @@ pub(crate) fn execute(mesh: &PolyMesh, revision: u64, request: CharacterRequest)
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum SurfaceRequest {
+    TransportDetail {
+        hierarchy: Box<topology::MultiresHierarchy>,
+    },
+    ReprojectDetail {
+        hierarchy: Box<topology::MultiresHierarchy>,
+        levels: u32,
+        target_level: u32,
+        source_faces: Vec<mesh_model::FaceId>,
+        max_distance: f32,
+    },
+    InspectRemesh {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        reference: Box<topology::ReferenceSurface>,
+        params: mesh_model::character_remesh::RemeshParams,
+    },
     SoftSelection {
         selection: String,
         seeds: String,
@@ -196,6 +249,39 @@ pub(crate) fn surface(
             .collect()
     };
     let result = match request {
+        SurfaceRequest::TransportDetail { hierarchy } => {
+            json!({"hierarchy":detail::transport_detail(&hierarchy,mesh.clone())?})
+        }
+        SurfaceRequest::ReprojectDetail {
+            hierarchy,
+            levels,
+            target_level,
+            source_faces,
+            max_distance,
+        } => {
+            json!({"reprojection":detail::reproject_detail(&hierarchy,mesh.clone(),levels,target_level,&source_faces,max_distance)?})
+        }
+        SurfaceRequest::InspectRemesh {
+            selection,
+            pins,
+            reference,
+            params,
+        } => {
+            let faces = document
+                .resolve_selection(&selection)?
+                .into_iter()
+                .map(|r| match r.entity {
+                    mesh_document::EntityRef::Face(f) => Ok(f),
+                    _ => Err("remesh inspection requires face selection".into()),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            json!({"report":mesh_model::character_remesh::inspect_remesh(mesh,&faces,&pins,&reference,&params)?})
+        }
         SurfaceRequest::SoftSelection {
             selection,
             seeds,

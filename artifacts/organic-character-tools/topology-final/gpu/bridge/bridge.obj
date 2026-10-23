@@ -1,0 +1,159 @@
+# Owned mesh kernel; polygon OBJ; corner UVs and material groups preserved
+v -1 -1 0
+v 1 -1 0
+v 1 1 0
+v -1 1 0
+v -1 -1 2
+v 1 -1 2
+v 1 1 2
+v -1 1 2
+v -1 -1 1
+v 1 -1 1
+v 1 1 1
+v -1 1 1
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 -0 1
+vn 0 -0 1
+vn 0 -0 1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 -0
+vn 0 1 -0
+vn 0 1 -0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 -0
+vn 0 1 -0
+vn 0 1 -0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+# logical_face 9
+usemtl material_0
+f 1/1/2 2/2/3 3/3/5 4/4/1
+# logical_face 10
+usemtl material_0
+f 8/5/7 7/6/12 6/7/8 5/8/9
+# logical_face 23
+usemtl material_0
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 2/9/13 1/10/14 9/11/15
+f 2/9/16 9/11/17 10/12/18
+# logical_face 24
+usemtl material_0
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 3/13/19 2/14/20 10/15/21
+f 3/13/22 10/15/23 11/16/24
+# logical_face 25
+usemtl material_0
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 4/17/25 3/18/26 11/19/27
+f 4/17/28 11/19/29 12/20/30
+# logical_face 26
+usemtl material_0
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 1/21/31 4/22/32 12/23/33
+f 1/21/34 12/23/35 9/24/36
+# logical_face 27
+usemtl material_0
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 10/25/37 9/26/38 5/27/39
+f 10/25/40 5/27/41 6/28/42
+# logical_face 28
+usemtl material_0
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 11/29/43 10/30/44 6/31/45
+f 11/29/46 6/31/47 7/32/48
+# logical_face 29
+usemtl material_0
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 12/33/49 11/34/50 7/35/51
+f 12/33/52 7/35/53 8/36/54
+# logical_face 30
+usemtl material_0
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 9/37/55 12/38/56 8/39/57
+f 9/37/58 8/39/59 5/40/60

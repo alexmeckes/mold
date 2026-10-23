@@ -1,0 +1,9 @@
+{
+  "diagnostic": {
+    "code": "unsupported_operation",
+    "condition": "transported multires residual component is unresolved in f32"
+  },
+  "error": "unsupported operation: transported multires residual component is unresolved in f32",
+  "ok": false,
+  "revision": 3
+}

@@ -66,6 +66,7 @@ fn native_capability_order_is_stable() {
             "shoulder_modeling_primitives_v1",
             "wrist_topology_primitives_v1",
             "character_modeling_v1",
+            "organic_character_tools_v1",
         ]
     );
 }
@@ -3037,6 +3038,88 @@ fn character_capability_guards_current_history_and_abandoned_receipts() {
         );
     }
     assert!(!uses_character_modeling(
+        &serde_json::json!({"kind":"spherize"})
+    ));
+}
+
+#[test]
+fn organic_character_capability_guards_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("organic_character_tools_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"organic_character_tools_v1".into())
+    );
+    for name in [
+        "retopo_strip",
+        "retopo_bridge",
+        "retopo_patch",
+        "remesh_triangles",
+    ] {
+        let example = crate::schema::contracts()[name]["example"].clone();
+        let operation: mesh_model::Operation = serde_json::from_value(example).unwrap();
+        assert!(uses_organic_character_tools(&operation));
+    }
+    let program = include_str!("../../../../docs/examples/organic-character.jsonl")
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .find_map(|r| r["commands"][0].get("program").cloned())
+        .unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "character",
+        vec![Command::DefineProgram {
+            program: serde_json::from_value(program).unwrap(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces(d.mesh().faces.keys().copied()),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        match stage {
+            0 => {
+                assert!(uses_organic_character_tools(&state.content));
+                state.history.clear();
+                state.requests.clear();
+            }
+            1 => {
+                assert!(!uses_organic_character_tools(&state.content));
+                assert!(state.history.iter().any(uses_organic_character_tools));
+                state.requests.clear();
+            }
+            _ => {
+                assert!(!uses_organic_character_tools(&state.content));
+                assert!(!state.history.iter().any(uses_organic_character_tools));
+                assert!(state.requests.values().any(uses_organic_character_tools));
+            }
+        }
+        state.capabilities = capabilities_before("organic_character_tools_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("organic_character_tools_v1")
+        );
+    }
+    assert!(!uses_organic_character_tools(
         &serde_json::json!({"kind":"spherize"})
     ));
 }

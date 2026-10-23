@@ -1,9 +1,13 @@
 #![forbid(unsafe_code)]
 //! Logical polygon modeling and bounded GPU construction recipes.
 pub mod branch_surface;
+pub mod character_detail;
+pub mod character_remesh;
+pub mod character_retopology;
 pub mod character_shape;
 pub mod character_skin;
 pub mod character_topology;
+pub mod character_weights;
 pub mod quad_resample_boundary;
 pub mod quad_shell;
 pub mod quad_transition_bridge;
@@ -346,6 +350,28 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    RetopoStrip {
+        edges: Vec<EdgeId>,
+        params: character_retopology::StripParameters,
+        reference: Box<character_topology::ReferenceSurface>,
+    },
+    RetopoBridge {
+        first: Vec<EdgeId>,
+        second: Vec<EdgeId>,
+        params: Box<character_retopology::BridgeParameters>,
+        reference: Box<character_topology::ReferenceSurface>,
+    },
+    RetopoPatch {
+        edges: Vec<EdgeId>,
+        params: Box<NonplanarQuadFillParameters>,
+        reference: Box<character_topology::ReferenceSurface>,
+    },
+    RemeshTriangles {
+        faces: Vec<FaceId>,
+        pins: Vec<VertexId>,
+        params: character_remesh::RemeshParams,
+        reference: Box<character_topology::ReferenceSurface>,
+    },
     CharacterShape {
         vertices: Vec<VertexId>,
         seeds: Vec<VertexId>,
@@ -1523,6 +1549,28 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::RetopoStrip {
+            edges,
+            params,
+            reference,
+        } => return character_retopology::extrude_strip(source, edges, params, reference),
+        Operation::RetopoBridge {
+            first,
+            second,
+            params,
+            reference,
+        } => return character_retopology::bridge_loops(source, first, second, params, reference),
+        Operation::RetopoPatch {
+            edges,
+            params,
+            reference,
+        } => return character_retopology::fill_patch(source, edges, params, reference),
+        Operation::RemeshTriangles {
+            faces,
+            pins,
+            params,
+            reference,
+        } => return character_remesh::build(source, faces, pins, reference, params),
         Operation::CharacterShape {
             vertices,
             seeds,
@@ -1988,6 +2036,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::RetopoStrip { .. }
+        | Operation::RetopoBridge { .. }
+        | Operation::RetopoPatch { .. }
+        | Operation::RemeshTriangles { .. }
         | Operation::CharacterShape { .. }
         | Operation::QuadRotateEdge { .. }
         | Operation::RetopoDrawQuad { .. }

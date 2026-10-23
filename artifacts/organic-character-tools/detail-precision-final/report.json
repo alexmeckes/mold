@@ -1,0 +1,22 @@
+{
+  "status": "pass",
+  "binary_sha256": "204a44f1d006f0115c9b25dcd9e7795514b5551dad54e889a6d8ce47b892027c",
+  "diagnostic": {
+    "code": "unsupported_operation",
+    "condition": "transported multires residual component is unresolved in f32"
+  },
+  "revision_unchanged": true,
+  "cage_unchanged": true,
+  "history_unchanged": true,
+  "artifact_sha256": {
+    "evidence.json": "346b468dd1b6e80ebeb7a043eace5356a398490f6c83364f25affe4783d78300",
+    "stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "history-before.json": "9a7f0521b243c084c8726ce59dfc72c638cbba06cf17d4b386d74a22db7d109b",
+    "history-after.json": "9a7f0521b243c084c8726ce59dfc72c638cbba06cf17d4b386d74a22db7d109b",
+    "rejection.json": "0aa9bc8065e5eb33128eb8cb6295dcf984790cd92ccb87a6144e7c7e36900733",
+    "protocol.json.gz": "a869d5e33d052648d5726113d1479644dff24b405acdf7435883dafcd143ac07",
+    "cage-before.json": "d02ce4806600d94da9bf3face7157f194f8177ec93b927e04e726c8c72f03d5c",
+    "transport-request.json": "6f572edfee9a9b45be1cf08f5f43aa8e347408be5360a573f22fe2dc462f82f8",
+    "cage-after.json": "d02ce4806600d94da9bf3face7157f194f8177ec93b927e04e726c8c72f03d5c"
+  }
+}

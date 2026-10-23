@@ -1,0 +1,51 @@
+{
+  "status": "pass",
+  "validator_module": "/tmp/geometry-gltf-check/node_modules/gltf-validator/index.js",
+  "validator_version": "2.0.0-dev.3.10",
+  "readonly_helper": "artifacts/character-foundations/validate-glb.cjs",
+  "helper_sha256": "72c182f928e6b046bb73c87cdce111c0c136e45b130101d2442230d7fb432dcc",
+  "reports": [
+    {
+      "path": "gpu/collapse/curved-patch.glb.validation.json",
+      "num_errors": 0,
+      "num_warnings": 0,
+      "num_infos": 3,
+      "input_sha256": "37bd86d653c54c92ffb5d4184d9e3968035680d20286ecf1ea9ee75f51e6a4c4"
+    },
+    {
+      "path": "gpu/redistribute/curved-patch.glb.validation.json",
+      "num_errors": 0,
+      "num_warnings": 0,
+      "num_infos": 3,
+      "input_sha256": "515f2a0f3e679d02362fa02db668ecae150a70339293cebc6e0e26ce22e8381c"
+    },
+    {
+      "path": "gpu/split/curved-patch.glb.validation.json",
+      "num_errors": 0,
+      "num_warnings": 0,
+      "num_infos": 3,
+      "input_sha256": "b400ff503b6fd549402820e6a038ba9925d4a67732db5076a139d15d993dd2b4"
+    },
+    {
+      "path": "reference/collapse/curved-patch.glb.validation.json",
+      "num_errors": 0,
+      "num_warnings": 0,
+      "num_infos": 3,
+      "input_sha256": "37bd86d653c54c92ffb5d4184d9e3968035680d20286ecf1ea9ee75f51e6a4c4"
+    },
+    {
+      "path": "reference/redistribute/curved-patch.glb.validation.json",
+      "num_errors": 0,
+      "num_warnings": 0,
+      "num_infos": 3,
+      "input_sha256": "515f2a0f3e679d02362fa02db668ecae150a70339293cebc6e0e26ce22e8381c"
+    },
+    {
+      "path": "reference/split/curved-patch.glb.validation.json",
+      "num_errors": 0,
+      "num_warnings": 0,
+      "num_infos": 3,
+      "input_sha256": "b400ff503b6fd549402820e6a038ba9925d4a67732db5076a139d15d993dd2b4"
+    }
+  ]
+}

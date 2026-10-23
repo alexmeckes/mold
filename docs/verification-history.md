@@ -1,5 +1,19 @@
 # Recorded verification
 
+The [organic character tools milestone](../artifacts/organic-character-tools/verification.md)
+adds connected projected quad strips/bridges/fills, protected triangle remeshing,
+explicit detail transport/reprojection and locked weight/corrective authoring.
+The combined audit checks 16 exact CPU/Metal mesh pairs, four predictions, one
+full ancestry map and seven byte-identical static GLB pairs. All 14 static exports
+and the skinned export validate without errors or warnings. The shoulder corrective
+reconstructs 15 authored targets exactly; independent pose/export error is below
+1.031e-7. Twenty-nine schemas, 128 contracts and 311 example requests validate.
+Remeshing explicitly reports nonconvergence at the edit cap; fitting remains
+selected-surface and precision-bounded. Optimization remains paused.
+The full workspace run passes **1,154 tests, zero failures and 1 existing ignored
+manual diagnostic**, plus formatting, strict workspace Clippy, 24 Python checks
+and explicit-reference/actual-Metal protocol smoke with exact mesh agreement.
+
 The [character foundations milestone](../artifacts/character-foundations/verification.md)
 adds organic shaping, replayable symmetry and brushes, quad flow and retopology,
 derived subdivision/multiresolution detail, editable skin weights, morphs, pose

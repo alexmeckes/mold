@@ -23,6 +23,7 @@ pub mod program_detail;
 pub mod program_features;
 pub mod program_game;
 pub mod program_mesh_edit;
+pub mod program_organic;
 pub mod program_pockets;
 pub mod program_shoulders;
 pub mod program_variable_shell;
@@ -174,6 +175,25 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    RetopoStrip {
+        params: mesh_model::character_retopology::StripParameters,
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
+    RetopoBridge {
+        second: String,
+        params: Box<mesh_model::character_retopology::BridgeParameters>,
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
+    RetopoPatch {
+        params: Box<mesh_model::NonplanarQuadFillParameters>,
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
+    RemeshTriangles {
+        #[serde(default)]
+        pins: Option<String>,
+        params: mesh_model::character_remesh::RemeshParams,
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
     CharacterShape {
         #[serde(default)]
         seeds: Option<String>,
@@ -1659,6 +1679,36 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::RetopoStrip { params, reference } => Operation::RetopoStrip {
+            edges: edges()?,
+            params: params.clone(),
+            reference: reference.clone(),
+        },
+        SelectionOperation::RetopoBridge {
+            second,
+            params,
+            reference,
+        } => Operation::RetopoBridge {
+            first: edges()?,
+            second: mesh_edit::selected_edges(c, second)?,
+            params: params.clone(),
+            reference: reference.clone(),
+        },
+        SelectionOperation::RetopoPatch { params, reference } => Operation::RetopoPatch {
+            edges: edges()?,
+            params: params.clone(),
+            reference: reference.clone(),
+        },
+        SelectionOperation::RemeshTriangles {
+            pins,
+            params,
+            reference,
+        } => Operation::RemeshTriangles {
+            faces: faces()?,
+            pins: program_character::resolve_vertices(c, pins.as_deref())?,
+            params: params.clone(),
+            reference: reference.clone(),
+        },
         SelectionOperation::CharacterShape {
             seeds,
             pins,

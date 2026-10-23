@@ -8,7 +8,8 @@ skinning, diagnostics and export are explicitly CPU utilities.
 ## Mesh operations
 
 Discover `character_shape`, `quad_rotate_edge`, `retopo_draw_quad`,
-`retopo_extrude_quad` and `retopo_relax` with `describe_operation` and `schema`.
+`retopo_extrude_quad`, `retopo_relax`, `retopo_strip`, `retopo_bridge`, `retopo_patch`
+and `remesh_triangles` with `describe_operation` and `schema`.
 All use normal preview/commit, replay, undo/redo and native persistence.
 
 `character_shape` takes a main vertex selection, optional separate seed and pin
@@ -30,6 +31,15 @@ The [stylized character workflow](character-workflow.md) exercises these layers.
 See [shaping](character-shaping.md), [topology and detail](character-topology.md),
 [skinning](character-skinning.md) and the [agent guide](agent-guide.md).
 
+Connected [retopology](character-retopology.md) uses edge targets and scalar controls.
+The bridge has a separate count-checked `second` edge target; strips and patches
+retain the entire selected boundary. [Triangle remeshing](character-remesh.md)
+uses a main face target and optional separate `pins` vertex target (at most 256 in
+programs). Every secondary target resolves again on regeneration. These four
+mutations require native capability `organic_character_tools_v1`.
+The [runnable strip program](examples/organic-character.jsonl) demonstrates semantic
+selection and parameter regeneration.
+
 ## Read-only derived surfaces
 
 The JSONL request is `character_surface` with an `expected_revision` and nested
@@ -46,6 +56,9 @@ The JSONL request is `character_surface` with an `expected_revision` and nested
 | `set_detail` | Hierarchy, level, derived vertex and displacement; returns privately validated updated hierarchy |
 | `evaluate_multires` | Hierarchy; returns evaluation |
 | `rebuild_multires` | Hierarchy; explicitly rebuilds against the current compatible cage |
+| `transport_detail` | Hierarchy; rotates detail through local frames onto the current same-topology cage; returns `hierarchy` |
+| `reproject_detail` | Hierarchy, `levels`, `target_level`, explicit evaluated-source `source_faces`, `max_distance`; fits current replacement cage and returns `reprojection` with hierarchy and distance diagnostics |
+| `inspect_remesh` | Named face `selection`, optional named vertex `pins`, reference and remesh `params`; returns predicted `report` without executing or publishing |
 | `inspect_projection` | Reference snapshot and points; returns hit/facet/barycentric diagnostics |
 | `save_multires`, `load_multires` | Path and, for save, hierarchy; validated JSON persistence |
 
@@ -59,7 +72,8 @@ Multiresolution vertex IDs belong to an evaluated hierarchy level. Obtain them f
 that evaluation and keep the matching hierarchy. The current document cage must
 equal the hierarchy cage before editing/evaluation; position edits require explicit
 rebuild, and incompatible topology/fields reject. Detail residuals are world-space
-vectors, not automatically transported tangent-space displacement.
+vectors. `transport_detail` explicitly transports fixed-topology detail; `reproject_detail`
+explicitly fits onto replacement topology. Neither runs implicitly after an edit.
 
 ## Skinning and morphs
 
@@ -71,6 +85,8 @@ Responses identify `cpu-derived-character`, the source revision and `result`.
 | `bind` | Bones plus influence sets create a guarded character definition |
 | `validate`, `rebind` | Check a definition, or explicitly rebind compatible source correspondence |
 | `edit_weights` | Replace selected ordered-vertex influence sets with normalized weights |
+| `paint_weights`, `smooth_weights`, `mirror_weights` | Definition plus typed `params`; returns updated definition with explicit normalization and locked bones |
+| `corrective_from_pose` | Definition, pose and `params` containing absolute posed targets and solve bounds; returns `correction` with definition, reconstruction error, condition number and pose diagnostics |
 | `transfer_weights` | Transfer from an explicit source mesh/revision/definition onto the current cage |
 | `set_morph`, `set_clips` | Replace/add sparse morphs, or replace authored STEP clips |
 | `pose`, `sample_clip` | Return derived triangle geometry, fields and deformation diagnostics |

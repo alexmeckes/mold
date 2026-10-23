@@ -1,0 +1,39 @@
+{
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "protocol_sha256": "d1a0d852bca83f63c760bb69893b021eca801d8f735e2483187aeb2ef6cdaece",
+  "checks": {
+    "label": "redistribute",
+    "inspection_prediction": {
+      "budget_exhausted": false,
+      "changed": true,
+      "collapses": 0,
+      "converged": false,
+      "iterations": 1,
+      "moved_vertices": 1,
+      "protected_edges": 4,
+      "remaining_long_edges": 4,
+      "remaining_short_edges": 0,
+      "splits": 0
+    },
+    "projected_area_before": 4.0,
+    "projected_area_after": 4.0,
+    "protected_edges": 4,
+    "fixed_vertices": 4,
+    "source_immutable": true,
+    "read_only_inspection": true,
+    "native_reopen": true,
+    "semantic_continuation": true,
+    "mesh_snapshots": 3,
+    "artifact_sha256": {
+      "curved-patch.native.json": "371b09fa6278cb5d2eb50e132ccc8645fb5d1de11c0c12e036d46e7226997afd",
+      "curved-patch.glb": "515f2a0f3e679d02362fa02db668ecae150a70339293cebc6e0e26ce22e8381c"
+    }
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "status": "pass",
+  "binary_sha256": "204a44f1d006f0115c9b25dcd9e7795514b5551dad54e889a6d8ce47b892027c",
+  "driver_sha256": "3bad9016096072ee7af12a97daeea787972ebfa9a2e71cbebeaff596b7ad2730",
+  "optimization": "paused",
+  "mesh_pairs": 16,
+  "prediction_pairs": 4,
+  "ancestry_pairs": 1,
+  "byte_identical_static_glb_pairs": 7,
+  "validated_static_glbs": 14,
+  "validated_skinned_glbs": 1,
+  "mesh_evidence": [
+    "topology-final/reference/bridge/bridge-mesh.json",
+    "topology-final/reference/face/facial-base-mesh.json",
+    "topology-final/reference/face/facial-strips-mesh.json",
+    "topology-final/reference/face/reference-bust-mesh.json",
+    "topology-final/reference/patch/patch-mesh.json",
+    "remesh-final/reference/collapse/continued-mesh.json",
+    "remesh-final/reference/collapse/remeshed-mesh.json",
+    "remesh-final/reference/collapse/source-mesh.json",
+    "remesh-final/reference/redistribute/continued-mesh.json",
+    "remesh-final/reference/redistribute/remeshed-mesh.json",
+    "remesh-final/reference/redistribute/source-mesh.json",
+    "remesh-final/reference/split/continued-mesh.json",
+    "remesh-final/reference/split/remeshed-mesh.json",
+    "remesh-final/reference/split/source-mesh.json",
+    "remesh-multipass-final/reference/remeshed-mesh.json",
+    "remesh-multipass-final/reference/source-mesh.json"
+  ],
+  "prediction_evidence": [
+    "remesh-final/reference/collapse/prediction.json",
+    "remesh-final/reference/redistribute/prediction.json",
+    "remesh-final/reference/split/prediction.json",
+    "remesh-multipass-final/reference/prediction.json"
+  ],
+  "ancestry_evidence": [
+    "remesh-multipass-final/reference/face-ancestry.json"
+  ],
+  "glb_evidence": [
+    "topology-final/reference/bridge/bridge.glb",
+    "topology-final/reference/face/lips_outer.glb",
+    "topology-final/reference/patch/patch.glb",
+    "remesh-final/reference/collapse/curved-patch.glb",
+    "remesh-final/reference/redistribute/curved-patch.glb",
+    "remesh-final/reference/split/curved-patch.glb",
+    "remesh-multipass-final/reference/multipass.glb"
+  ],
+  "actual_gpu_adapters": {
+    "topology-final/gpu/face/evidence.json": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "topology-final/gpu/bridge/evidence.json": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "topology-final/gpu/patch/evidence.json": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "remesh-final/gpu/split/evidence.json": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "remesh-final/gpu/collapse/evidence.json": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "remesh-final/gpu/redistribute/evidence.json": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "remesh-multipass-final/gpu/evidence.json": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    }
+  },
+  "report_sha256": {
+    "artifacts/organic-character-tools/topology-final/report.json": "790b3251976aa7bcfbe207ef57fc39fe069d7e04b0a0fc4bfc5fd87f1b3faf04",
+    "artifacts/organic-character-tools/remesh-final/report.json": "74d75cc4f12ab0618e8fa446b9d1955a1167c94b13ac15f68bc8a373dd166be0",
+    "artifacts/organic-character-tools/remesh-multipass-final/report.json": "49a6a14e321b2c1553da84fb3464e9d4a865fd28f0ac4e89a0540a2d68986542",
+    "artifacts/organic-character-tools/deformation-final/report.json": "45d85339a7e58197d6249110b0988d792b162cfb1ccaeb76764bee94b2057542",
+    "artifacts/organic-character-tools/schema-final/report.json": "437e794abf8d1d2687ac6bbd303e691bd634bf79babb33ae0ac44664718b676f"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "protocol_sha256": "29729fefc28362a73c34d99d5b80388b5f45da3a4b760fe6029ada627c120b2d",
+  "checks": {
+    "request_replay_and_native_reload": true,
+    "connected_eyelids_lips": {
+      "features": 3,
+      "strips": 6,
+      "new_quads": 24,
+      "total_quads": 48,
+      "boundary_loops": 6,
+      "surface_distance": 3.882651723686285e-08,
+      "existing_samples_exact": true,
+      "context_overlay": "facial-context.obj: separate reference and retopology shells; no weld"
+    },
+    "mesh_snapshots": 3,
+    "artifact_sha256": {
+      "lips_outer.native.json": "4e5383b675061caacc7cb5910c9fb45a1988256128f9bfb16aa3317504c7c4a5",
+      "lips_outer.glb": "75e29621985c8a0fab806186244b71df605ab179d7c183e1e74f6315950d6001",
+      "facial-base-program.json": "09490c463c3257d2e7f8ae618599b388f0115895a34d1751b8e7e88b915acc5e"
+    }
+  }
+}

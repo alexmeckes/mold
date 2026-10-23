@@ -1,0 +1,9 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "0e4d61e42f51971b7cca48eb232f23aef89be6ae82a7187381bfc62e1f95c5ce",
+  "checks": {
+    "mesh_snapshots": 0,
+    "artifact_sha256": {}
+  }
+}

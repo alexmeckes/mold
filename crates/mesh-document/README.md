@@ -140,3 +140,9 @@ vertex targets on every regeneration. Independent retopology quads are construct
 attached extrusion/rotation/relaxation use typed selections. [Derived character state](../../docs/character-api.md)
 is explicitly serialized alongside the native cage rather than stored invisibly in
 the document. Source revision/content guards make rebind and rebuild deliberate.
+
+`organic_character_tools_v1` guards projected strips/bridges/fills and triangle
+remeshing across all native ledgers. `program_organic` compiles scalar controls;
+bridge second-loop and remesh pin targets resolve again on regeneration.
+[Derived skin/detail requests](../../docs/character-api.md) remain read-only with
+explicit revision guards and separate serialized state.

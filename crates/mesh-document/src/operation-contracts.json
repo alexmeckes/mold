@@ -7139,5 +7139,638 @@
     ],
     "attribute_policy": "Exact corner fields and edge policies retained; geometry change can stretch charts. Candidate validation rejects collapsed or intersecting geometry.",
     "example_context": "Illustrative direct input; entity IDs belong to the current source revision. Use named selections and count-checked program targets for replay."
+  },
+  "retopo_strip": {
+    "face_roles": [
+      "faces",
+      "strip"
+    ],
+    "example_context": "Illustrative revision-scoped IDs and explicit reference mesh; use count-checked program targets for replay.",
+    "native_capability": "organic_character_tools_v1",
+    "selection": "Connected open chain or closed loop of boundary edges; explicit geometric start anchor and frontier samples",
+    "constraints": [
+      "Projects new frontier vertices only onto explicitly selected reference faces; existing root endpoints must already lie on reference within documented tolerance.",
+      "Frontier samples follow anchored owner winding; one quad per edge; no implicit welding, boundary movement or automatic resampling.",
+      "Bounded source/selection/work budgets, local f32 placement and whole candidate geometry/contact validation; see docs/character-retopology.md."
+    ],
+    "example": {
+      "kind": "retopo_strip",
+      "parameters": {
+        "edges": [
+          6,
+          8
+        ],
+        "params": {
+          "anchor": [
+            -1,
+            -1,
+            0
+          ],
+          "anchor_tolerance": 0.001,
+          "frontier": [
+            [
+              -1,
+              -2,
+              0
+            ],
+            [
+              1,
+              -2,
+              0
+            ],
+            [
+              2,
+              1,
+              0
+            ]
+          ]
+        },
+        "reference": {
+          "mesh": {
+            "edges": {
+              "6": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  2
+                ]
+              },
+              "7": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  4
+                ]
+              },
+              "8": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  2,
+                  3
+                ]
+              },
+              "9": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  3,
+                  4
+                ]
+              }
+            },
+            "faces": {
+              "5": {
+                "corner_uvs": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    1.0
+                  ],
+                  [
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "material": 0,
+                "vertices": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              }
+            },
+            "next_id": 10,
+            "vertices": {
+              "1": [
+                -2.0,
+                -2.0,
+                0.0
+              ],
+              "2": [
+                2.0,
+                -2.0,
+                0.0
+              ],
+              "3": [
+                2.0,
+                2.0,
+                0.0
+              ],
+              "4": [
+                -2.0,
+                2.0,
+                0.0
+              ]
+            }
+          },
+          "faces": [
+            5
+          ],
+          "max_distance": 1
+        }
+      }
+    },
+    "attribute_policy": "Retains all source fields; generated strips inherit per-owner material/shading and explicitly generated/interpolated corner fields as documented.",
+    "edge_roles": [
+      "boundary",
+      "frontier"
+    ],
+    "vertex_roles": [
+      "source",
+      "projected"
+    ]
+  },
+  "retopo_bridge": {
+    "face_roles": [
+      "faces",
+      "bridge"
+    ],
+    "example_context": "Illustrative revision-scoped IDs and explicit reference mesh; use count-checked program targets for replay.",
+    "native_capability": "organic_character_tools_v1",
+    "selection": "Two equal-count boundary loops and distinct geometric correspondence anchors",
+    "constraints": [
+      "Existing curved-bridge domain: 3..64 edges per loop, 2..16 cubic intervals, zero twist and unit bulge.",
+      "Both boundary loops must already lie on selected reference surface; project only inserted vertices, preserving pinned boundary IDs and fields.",
+      "Explicit sampled reference; vertex projection does not certify whole-patch conformity. Full candidate validation after projection."
+    ],
+    "example": {
+      "kind": "retopo_bridge",
+      "parameters": {
+        "first": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "second": [
+          15,
+          16,
+          17,
+          18
+        ],
+        "params": {
+          "first_anchor": [
+            -1,
+            -1,
+            0
+          ],
+          "second_anchor": [
+            -1,
+            -1,
+            4
+          ],
+          "anchor_tolerance": 0.01,
+          "controls": [
+            [
+              0.5,
+              0,
+              1
+            ],
+            [
+              0.5,
+              0,
+              3
+            ]
+          ],
+          "segments": 4
+        },
+        "reference": {
+          "mesh": {
+            "edges": {
+              "6": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  2
+                ]
+              },
+              "7": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  4
+                ]
+              },
+              "8": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  2,
+                  3
+                ]
+              },
+              "9": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  3,
+                  4
+                ]
+              }
+            },
+            "faces": {
+              "5": {
+                "corner_uvs": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    1.0
+                  ],
+                  [
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "material": 0,
+                "vertices": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              }
+            },
+            "next_id": 10,
+            "vertices": {
+              "1": [
+                -2.0,
+                -2.0,
+                0.0
+              ],
+              "2": [
+                2.0,
+                -2.0,
+                0.0
+              ],
+              "3": [
+                2.0,
+                2.0,
+                0.0
+              ],
+              "4": [
+                -2.0,
+                2.0,
+                0.0
+              ]
+            }
+          },
+          "faces": [
+            5
+          ],
+          "max_distance": 1
+        }
+      }
+    },
+    "attribute_policy": "Retain source faces/fields and endpoint policies. Each strip uses first-loop incident owner material/shading; unit generated UV0 and UV1 charts when both corresponding owners haveUV1. Optional UV1/color presence must agree across corresponding owners. Colors blend corresponding source corner values by path fraction in f64. New edges are seams; intermediate circumferential crease is maximum corresponding source crease, new longitudinal creasezero. Each generated quad records both source incident owners.",
+    "edge_roles": [
+      "first",
+      "second"
+    ],
+    "vertex_roles": [
+      "inserted",
+      "projected"
+    ]
+  },
+  "retopo_patch": {
+    "face_roles": [
+      "fill"
+    ],
+    "example_context": "Illustrative revision-scoped IDs and explicit reference mesh; use count-checked program targets for replay.",
+    "native_capability": "organic_character_tools_v1",
+    "selection": "One four-sided closed boundary with matched opposite side counts",
+    "constraints": [
+      "Existing nonplanar quad-fill domain, 8..256 boundary edges, 2..64 segments per side; explicit corner anchors, projection normal and Coons controls.",
+      "Boundary samples remain pinned and must already lie on reference; only interior vertices project onto explicitly selected reference faces.",
+      "Projected result receives geometry, winding and global contact validation; unsupported folds reject atomically."
+    ],
+    "example": {
+      "kind": "retopo_patch",
+      "parameters": {
+        "edges": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "params": {
+          "corners": [
+            [
+              -1,
+              -1,
+              0.2
+            ],
+            [
+              1,
+              -1,
+              -0.2
+            ],
+            [
+              1,
+              1,
+              0.2
+            ],
+            [
+              -1,
+              1,
+              -0.2
+            ]
+          ],
+          "anchor_tolerance": 0.01,
+          "bulge": [
+            0,
+            0,
+            0.3
+          ],
+          "tangents": [
+            [
+              0,
+              0,
+              0.2
+            ],
+            [
+              0,
+              0,
+              0.1
+            ],
+            [
+              0,
+              0,
+              0.05
+            ],
+            [
+              0,
+              0,
+              0.15
+            ]
+          ],
+          "material": 9,
+          "projection_normal": [
+            0,
+            0,
+            1
+          ]
+        },
+        "reference": {
+          "mesh": {
+            "edges": {
+              "6": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  2
+                ]
+              },
+              "7": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  4
+                ]
+              },
+              "8": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  2,
+                  3
+                ]
+              },
+              "9": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  3,
+                  4
+                ]
+              }
+            },
+            "faces": {
+              "5": {
+                "corner_uvs": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    1.0
+                  ],
+                  [
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "material": 0,
+                "vertices": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              }
+            },
+            "next_id": 10,
+            "vertices": {
+              "1": [
+                -2.0,
+                -2.0,
+                0.0
+              ],
+              "2": [
+                2.0,
+                -2.0,
+                0.0
+              ],
+              "3": [
+                2.0,
+                2.0,
+                0.0
+              ],
+              "4": [
+                -2.0,
+                2.0,
+                0.0
+              ]
+            }
+          },
+          "faces": [
+            5
+          ],
+          "max_distance": 1
+        }
+      }
+    },
+    "attribute_policy": "All source positions/connectivity/IDs/UV0/UV1/colors/material/shading/seam/crease exact. New quads use explicit material, flat shading, ZeroTwo diagonal and continuous unit parametric UV0. Uniform owner UV1 presence generates matching UV1; uniform owner colors presence generates opaque white corner colors. Missing optional channels stay absent. Generated patch ancestry contains all boundary owners.",
+    "edge_roles": [
+      "boundary"
+    ],
+    "vertex_roles": [
+      "interior",
+      "projected"
+    ]
+  },
+  "remesh_triangles": {
+    "face_roles": [
+      "faces"
+    ],
+    "example_context": "Illustrative revision-scoped IDs and explicit reference mesh; use count-checked program targets for replay.",
+    "native_capability": "organic_character_tools_v1",
+    "selection": "One connected patch of 1..512 triangle faces with optional pinned vertices",
+    "constraints": [
+      "Deterministic split/collapse/relax iterations against explicit selected reference triangles; not automatic quad retopology.",
+      "Boundary edges, seam/crease/material/shading and corner-field discontinuities protected; pinned vertices remain fixed.",
+      "Target length is a request, not a convergence guarantee. inspect_remesh exposes counts, constrained residual lengths and budget exhaustion.",
+      "1..16 iterations, 1..256 topology edits, target_length positive finite, relaxation in [0,1]; bounded source and evolving patch, full validation."
+    ],
+    "example": {
+      "kind": "remesh_triangles",
+      "parameters": {
+        "faces": [
+          5,
+          6
+        ],
+        "pins": [],
+        "params": {
+          "target_length": 0.5,
+          "iterations": 2,
+          "max_edits": 32,
+          "relaxation": 0.1
+        },
+        "reference": {
+          "mesh": {
+            "edges": {
+              "6": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  2
+                ]
+              },
+              "7": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  4
+                ]
+              },
+              "8": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  2,
+                  3
+                ]
+              },
+              "9": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  3,
+                  4
+                ]
+              }
+            },
+            "faces": {
+              "5": {
+                "corner_uvs": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    1.0
+                  ],
+                  [
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "material": 0,
+                "vertices": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              }
+            },
+            "next_id": 10,
+            "vertices": {
+              "1": [
+                -2.0,
+                -2.0,
+                0.0
+              ],
+              "2": [
+                2.0,
+                -2.0,
+                0.0
+              ],
+              "3": [
+                2.0,
+                2.0,
+                0.0
+              ],
+              "4": [
+                -2.0,
+                2.0,
+                0.0
+              ]
+            }
+          },
+          "faces": [
+            5
+          ],
+          "max_distance": 1
+        }
+      }
+    },
+    "attribute_policy": "Preserves unaffected source fields and protected discontinuities; interpolates new corner fields inside compatible triangle patches. See docs/character-remesh.md for exact collapse and smoothing policies.",
+    "edge_roles": [
+      "patch",
+      "protected"
+    ],
+    "vertex_roles": [
+      "inserted",
+      "moved",
+      "pinned"
+    ]
   }
 }

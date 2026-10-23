@@ -1,0 +1,12 @@
+{
+  "budget_exhausted": true,
+  "changed": true,
+  "collapses": 1,
+  "converged": false,
+  "iterations": 1,
+  "moved_vertices": 1,
+  "protected_edges": 18,
+  "remaining_long_edges": 0,
+  "remaining_short_edges": 4,
+  "splits": 0
+}

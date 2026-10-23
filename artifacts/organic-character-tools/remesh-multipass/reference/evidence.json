@@ -1,0 +1,42 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "b00a26f2822c4aedc99b2fe44ca80099cb36ba8d21f23957757b4947ed2385ce",
+  "checks": {
+    "params": {
+      "target_length": 0.65,
+      "iterations": 3,
+      "max_edits": 24,
+      "relaxation": 0.1
+    },
+    "prediction": {
+      "budget_exhausted": true,
+      "changed": true,
+      "collapses": 0,
+      "converged": false,
+      "iterations": 3,
+      "moved_vertices": 34,
+      "protected_edges": 19,
+      "remaining_long_edges": 58,
+      "remaining_short_edges": 29,
+      "splits": 24
+    },
+    "before_vertices": 30,
+    "after_vertices": 54,
+    "before_faces": 40,
+    "after_faces": 88,
+    "protected_edges": 19,
+    "fixed_vertices": 20,
+    "projected_area": 20.0,
+    "maximum_reference_error": 6.366300383541043e-09,
+    "ancestral_source_faces": 40,
+    "maximum_descendants_per_source_face": 4,
+    "read_only_prediction": true,
+    "all_final_ancestry_valid": true,
+    "mesh_snapshots": 2,
+    "artifact_sha256": {
+      "multipass.native.json": "261ffb4a89e0c7fda3ccdd858a81d46574270137f0bb08a5b3ef9cf68310beaa",
+      "multipass.glb": "eba47f9797cfb30a49645fd095c35bff3d3c11b2fd05e7ac50bd0fbe48228787"
+    }
+  }
+}

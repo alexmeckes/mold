@@ -1,0 +1,390 @@
+{
+  "version": 1,
+  "cage": {
+    "vertices": {
+      "1": [
+        -1.0,
+        -1.0,
+        0.0
+      ],
+      "2": [
+        1.0,
+        -1.0,
+        0.0
+      ],
+      "3": [
+        1.0,
+        1.0,
+        0.0
+      ],
+      "4": [
+        -1.0,
+        1.0,
+        0.0
+      ],
+      "5": [
+        -1.0,
+        -1.0,
+        0.01
+      ],
+      "6": [
+        1.0,
+        -1.0,
+        0.01
+      ],
+      "7": [
+        1.0,
+        1.0,
+        0.01
+      ],
+      "8": [
+        -1.0,
+        1.0,
+        0.01
+      ]
+    },
+    "faces": {
+      "9": {
+        "vertices": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "corner_uvs": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        "material": 0
+      },
+      "10": {
+        "vertices": [
+          5,
+          6,
+          7,
+          8
+        ],
+        "corner_uvs": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        "material": 0
+      }
+    },
+    "edges": {
+      "11": {
+        "vertices": [
+          1,
+          2
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "12": {
+        "vertices": [
+          1,
+          4
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "13": {
+        "vertices": [
+          2,
+          3
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "14": {
+        "vertices": [
+          3,
+          4
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "15": {
+        "vertices": [
+          5,
+          6
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "16": {
+        "vertices": [
+          5,
+          8
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "17": {
+        "vertices": [
+          6,
+          7
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "18": {
+        "vertices": [
+          7,
+          8
+        ],
+        "seam": false,
+        "crease": 0.0
+      }
+    },
+    "next_id": 19
+  },
+  "levels": 1,
+  "detail": [
+    {
+      "level": 1,
+      "vertex": 1,
+      "displacement": [
+        0.0,
+        0.0,
+        0.05
+      ]
+    },
+    {
+      "level": 1,
+      "vertex": 19,
+      "displacement": [
+        0.0,
+        0.0,
+        0.05
+      ]
+    },
+    {
+      "level": 1,
+      "vertex": 2,
+      "displacement": [
+        0.0,
+        0.0,
+        0.05
+      ]
+    },
+    {
+      "level": 1,
+      "vertex": 21,
+      "displacement": [
+        0.0,
+        0.0,
+        0.05
+      ]
+    },
+    {
+      "level": 1,
+      "vertex": 22,
+      "displacement": [
+        0.0,
+        0.0,
+        0.05
+      ]
+    },
+    {
+      "level": 1,
+      "vertex": 23,
+      "displacement": [
+        0.0,
+        0.0,
+        0.05
+      ]
+    },
+    {
+      "level": 1,
+      "vertex": 24,
+      "displacement": [
+        0.0,
+        0.0,
+        0.05
+      ]
+    },
+    {
+      "level": 1,
+      "vertex": 3,
+      "displacement": [
+        0.0,
+        0.0,
+        0.05
+      ]
+    },
+    {
+      "level": 1,
+      "vertex": 4,
+      "displacement": [
+        0.0,
+        0.0,
+        0.05
+      ]
+    }
+  ],
+  "correspondence": {
+    "vertices": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "faces": {
+      "9": {
+        "vertices": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "corner_uvs": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        "material": 0
+      },
+      "10": {
+        "vertices": [
+          5,
+          6,
+          7,
+          8
+        ],
+        "corner_uvs": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ]
+        ],
+        "material": 0
+      }
+    },
+    "edges": {
+      "11": {
+        "vertices": [
+          1,
+          2
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "12": {
+        "vertices": [
+          1,
+          4
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "13": {
+        "vertices": [
+          2,
+          3
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "14": {
+        "vertices": [
+          3,
+          4
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "15": {
+        "vertices": [
+          5,
+          6
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "16": {
+        "vertices": [
+          5,
+          8
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "17": {
+        "vertices": [
+          6,
+          7
+        ],
+        "seam": false,
+        "crease": 0.0
+      },
+      "18": {
+        "vertices": [
+          7,
+          8
+        ],
+        "seam": false,
+        "crease": 0.0
+      }
+    },
+    "attributes": {},
+    "next_id": 19
+  }
+}

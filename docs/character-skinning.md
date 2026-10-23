@@ -95,7 +95,7 @@ The report includes:
 contact audit with no illegal contact. It does not certify acceptable stretch,
 volume preservation, anatomical quality or continuous motion. LBS can lose volume
 and produce twist artifacts; dual-quaternion skinning, muscle simulation, automatic
-weight painting, IK, constraints and corrective-pose solvers are not implemented.
+anatomical weight inference, IK, constraints and automatic corrective-pose drivers are not implemented.
 
 Clips contain strictly increasing nonnegative time keys and full poses. Sampling
 uses STEP interpolation, clamped to the first/last key. Checks apply only to evaluated
@@ -136,3 +136,70 @@ influences per vertex, 64 targets, one million sparse deltas total, 32 clips and
 1,024 total keys. Dense exported morph expansion is capped at eight million split
 corners times targets. All geometry and scalar inputs must be finite. These are
 resource bounds, not performance claims; optimization remains paused.
+
+## Connected weight brushes and explicit corrective conversion
+
+`character_weights` adds derived definition utilities; each accepts the source cage,
+source revision and validated definition and returns a new definition atomically.
+Ordered vertex indices retain the binding's revision/content scope. These utilities
+do not edit the cage or infer bone names, anatomical regions or mirror pairing.
+
+- `paint_weights(..., WeightPaint)` uses unique explicit seed indices, positive
+  radius at most 1e6, an unlocked live bone, unit target weight and unit strength.
+  Shortest distances follow actual source edges in f64; ties are ordered by vertex
+  index. Influence is linear in edge distance, zero at and outside the radius, and
+  cannot cross disconnected components. At a full-strength seed, normalization
+  preserves the requested painted weight and distributes remaining unlocked mass
+  proportionally across existing other unlocked influences. A target exceeding
+  the mass left by locks, or remaining mass without an unlocked support influence,
+  rejects rather than being clamped or assigned to an invented bone.
+- `smooth_weights(..., WeightSmooth)` averages immediate edge neighbors synchronously
+  for 1..32 iterations, blended by a factor in 0..1. Only the 1..4096 explicitly
+  selected vertices are written. Outside neighbors may supply values. Isolated
+  selected vertices remain unchanged.
+- `mirror_weights(..., WeightMirror)` copies from explicitly authored source/target
+  ordered-vertex pairs using a complete explicit injective bone map for every
+  positive source influence. JSON bone-map object keys are canonical unsigned
+  decimal bone indices (`"0"`, `"1"`, etc.; no leading zeros or signs). Target indices must be distinct; all source reads use
+  the original snapshot, so opposing pairs swap without read-after-write changes.
+  Geometric mirror pairing and bone-map inference are the caller's responsibility.
+
+All three take unique `locked_bones` and explicit `normalization`. Locked destination
+influences retain their exact represented weights, including absence (zero).
+`normalize_unlocked` scales only unlocked values into the remaining unit mass;
+painting additionally holds its painted target as described above. `require_unit`
+performs no redistribution and rejects totals outside 1e-6 of one; for paint its raw
+single-bone adjustment must already satisfy that total. Smooth/mirror normalization
+can change the unlocked candidate proportions only by one common scale. Any union
+exceeding four positive influences rejects; none are pruned. Positive influences
+that underflow f32 reject. Brush graphs have at most 16384 vertices and 32768 edges;
+paint seeds, smooth selections and mirror target pairs each have at most 4096
+entries. Existing definition validation and source binding guards remain mandatory.
+
+`corrective_from_pose(..., pose, CorrectiveRequest)` converts 1..4096 unique absolute
+posed target positions into a **new** sparse bind-space morph. The name must not
+already exist or occur in the supplied pose. Existing morphs remain active at their
+supplied pose weights; the solver subtracts their full pre-skinning contribution
+before forming the new additive delta. Only requested vertices receive new deltas.
+The result is a normal definition target, with no automatic pose activation rule.
+
+For each target, the utility forms the canonical character LBS affine matrix from
+all influences and the shared quaternion-canonicalized bone world/inverse-rest
+transforms, then inverts its actual blended 3x3 linear block in f64. A singular
+matrix (absolute determinant below 1e-15) or infinity-norm condition number above the
+explicit finite bound (1..1e6) rejects. Cancellation of opposed rotations can make
+LBS uninvertible even though each individual bone is a valid rigid transform.
+
+The solver independently evaluates the ordinary public deformation path with the
+new target at unit weight, including all previous pose morph weights. Maximum
+Euclidean error against the requested represented positions must meet the explicit
+absolute `max_reconstruction_error` in (0,1]. Ordinary morph magnitude, f32 placement,
+source/bone and sparse-target budgets still apply. `CorrectiveResult` reports the
+achieved error, maximum condition number and full reconstructed `pose_report`.
+Successful inversion establishes the requested sample reconstruction; inspect the
+pose report separately for collapsed/reversed geometry, intersections and audit
+availability. It does not imply an anatomically acceptable shape, valid continuous
+motion, automatic driver/IK or a general corrective authoring system.
+
+Focused CPU checks: `CARGO_PROFILE_RELEASE_LTO=off cargo test --release -p mesh-model
+--test character_weights` from the workspace root.

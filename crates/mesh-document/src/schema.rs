@@ -121,6 +121,9 @@ pub fn bundle() -> Value {
         "schema_version": 1,
         "dialect": "https://json-schema.org/draft/2020-12/schema",
         "schemas": {
+            "remesh_report": schemars::schema_for!(mesh_model::character_remesh::RemeshReport),
+            "detail_reprojection": schemars::schema_for!(mesh_model::character_detail::DetailReprojection),
+            "corrective_result": schemars::schema_for!(mesh_model::character_weights::CorrectiveResult),
             "character_definition": schemars::schema_for!(mesh_model::character_skin::Definition),
             "character_pose": schemars::schema_for!(mesh_model::character_skin::Pose),
             "character_deformed": schemars::schema_for!(mesh_model::character_skin::Deformed),

@@ -169,6 +169,25 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    RetopoStrip {
+        params: crate::program_organic::Strip,
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
+    RetopoBridge {
+        second: Target,
+        params: Box<crate::program_organic::Bridge>,
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
+    RetopoPatch {
+        params: Box<crate::program_attached_loft::PatchParams>,
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
+    RemeshTriangles {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: crate::program_organic::Remesh,
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
     CharacterShape {
         #[serde(default)]
         seeds: Option<Target>,
@@ -1108,7 +1127,8 @@ impl Edit {
     }
     fn bridge_target(&self) -> Option<&Target> {
         match self {
-            Self::QuadTransitionBridge { second, .. }
+            Self::RetopoBridge { second, .. }
+            | Self::QuadTransitionBridge { second, .. }
             | Self::CurvedBridge { second, .. }
             | Self::AttachedLoft { second, .. }
             | Self::SurfaceMatchedBridge { second, .. }
@@ -1124,7 +1144,7 @@ impl Edit {
     }
     fn pin_target(&self) -> Option<&Target> {
         match self {
-            Self::SpaceLoop { pins, .. } => pins.as_ref(),
+            Self::SpaceLoop { pins, .. } | Self::RemeshTriangles { pins, .. } => pins.as_ref(),
             Self::ResampleBoundary { pins, .. } | Self::QuadResampleBoundary { pins, .. } => {
                 Some(pins)
             }
@@ -1158,6 +1178,30 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::RetopoStrip { params, reference } => SelectionOperation::RetopoStrip {
+                params: params.compile(p)?,
+                reference: reference.clone(),
+            },
+            Self::RetopoBridge {
+                params, reference, ..
+            } => SelectionOperation::RetopoBridge {
+                second: String::new(),
+                params: Box::new(params.compile(p)?),
+                reference: reference.clone(),
+            },
+            Self::RetopoPatch { params, reference } => SelectionOperation::RetopoPatch {
+                params: Box::new(params.compile(p)?),
+                reference: reference.clone(),
+            },
+            Self::RemeshTriangles {
+                pins,
+                params,
+                reference,
+            } => SelectionOperation::RemeshTriangles {
+                pins: pins.as_ref().map(|_| String::new()),
+                params: params.compile(p)?,
+                reference: reference.clone(),
+            },
             Self::CharacterShape {
                 seeds,
                 pins,
@@ -1994,6 +2038,26 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        if matches!(
+                            operation,
+                            Edit::RetopoStrip { .. }
+                                | Edit::RetopoBridge { .. }
+                                | Edit::RetopoPatch { .. }
+                        ) && target.entity_kind != EntityKind::Edge
+                        {
+                            return Err(failure(
+                                None,
+                                "retopology construction requires count-checked boundary edges",
+                            ));
+                        }
+                        if matches!(operation, Edit::RemeshTriangles { .. })
+                            && (target.entity_kind != EntityKind::Face || target.max_count > 512)
+                        {
+                            return Err(failure(
+                                None,
+                                "triangle remeshing requires 1..512 count-checked faces",
+                            ));
+                        }
                         if let Edit::CharacterShape {
                             seeds, pins, masks, ..
                         } = operation
@@ -2847,7 +2911,8 @@ impl Step {
                         .map_err(|e| attach_step(&self.name, e))?;
                     let second_name = format!("bridge_second:{}", self.name);
                     c.selections.insert(second_name.clone(), selected);
-                    if let SelectionOperation::QuadTransitionBridge { second, .. }
+                    if let SelectionOperation::RetopoBridge { second, .. }
+                    | SelectionOperation::QuadTransitionBridge { second, .. }
                     | SelectionOperation::CurvedBridge { second, .. }
                     | SelectionOperation::AttachedLoft { second, .. }
                     | SelectionOperation::SurfaceMatchedBridge { second, .. }
@@ -2863,7 +2928,10 @@ impl Step {
                     let pin_name = format!("space_pins:{}", self.name);
                     c.selections.insert(pin_name.clone(), selected);
                     match &mut compiled {
-                        SelectionOperation::SpaceLoop { pins, .. } => *pins = Some(pin_name),
+                        SelectionOperation::SpaceLoop { pins, .. }
+                        | SelectionOperation::RemeshTriangles { pins, .. } => {
+                            *pins = Some(pin_name)
+                        }
                         SelectionOperation::ResampleBoundary { pins, .. }
                         | SelectionOperation::QuadResampleBoundary { pins, .. } => *pins = pin_name,
                         _ => unreachable!("pin target only exists on pin operations"),

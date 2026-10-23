@@ -1,15 +1,15 @@
 # Implementation plan for the Rust mesh kernel
 
-Current character milestone: [organic shaping](character-shaping.md),
-[quad flow/retopology and multiresolution](character-topology.md), and
-[deforming characters](character-skinning.md), exposed through the
-[character APIs](character-api.md). The [acceptance plan](character-foundations-plan.md)
-separates modeled mutations from CPU-derived evaluations and export. These are bounded
-authored tools: edge-graph falloff, explicit symmetry constraints, closed-component
-volume constraints, local quad disk edits, sampled reference projection, fixed-cage
-world-space detail and linear blend skinning. Automatic remeshing, global retopology,
-continuous limit surfaces and automatic anatomical rigging remain separate work.
-Optimization remains paused.
+Current character milestone: [connected projected retopology](character-retopology.md),
+[protected local triangle remeshing](character-remesh.md), explicit local-frame detail
+transport and replacement fitting in [multiresolution](character-topology.md), plus
+weight brushes and conditioned corrective conversion in [skinning](character-skinning.md).
+The [organic character plan](organic-character-plan.md) separates configured mesh
+mutation from CPU-derived state and export. All tools remain bounded: reference
+projection constrains samples; triangle remeshing can leave protected length violations;
+transport preserves residual lengths; corrective inversion does not infer activation
+or certify continuous motion. Global quad retopology, continuous limit surfaces,
+automatic anatomical rigging and optimization remain outside this milestone.
 
 Previous modeling milestone: [tapered bevel tips](tapered-profile-bevel.md),
 [unequal quad bridges](quad-transition-bridge.md), [quad collar resampling](quad-resample-boundary.md),

@@ -152,3 +152,57 @@ correspondence, rejects unresolved residual components and validates the complet
 candidate before returning it. The evaluated level inherits the shaping planner's
 4096-vertex/8192-edge/4096-face source budgets, even when a larger derived preview
 is valid. This composes the existing discrete edge-distance brush semantics; it does not introduce a separate continuous sculpt surface.
+
+## Explicit frame transport and replacement-topology fitting
+
+`character_detail::transport_detail(hierarchy, new_cage)` adds an explicit alternative
+to v1 `rebuild`: it rotates residual vectors between local frames of the old and new
+cage refinements and returns an ordinary version-1 world-residual hierarchy. The
+input hierarchy is unchanged. Existing `rebuild` and serialized v1 semantics remain
+world-space. No persistent frame state or automatic remapping is introduced.
+
+At each level, the frame uses the sampled area-weighted oriented incident triangle
+normal and the projected edge toward the lowest-ID topological neighbor. Its second
+tangent completes an orthonormal frame. Both meshes include previously transported
+lower-level detail before the next frame is computed. Frames have no preferred
+world axis, so transport commutes with a rigid rotation up to the audited f32
+placement tolerance. Nonuniform cage changes rotate detail without scaling residual
+lengths. Frames do not encode a deformation gradient or material stretch.
+
+Frozen vertex/face identities, fields, masks, allocation cursor and topology must
+still match exactly. A missing/isolated vertex, collapsed or cancelling incident
+normal (relative cancellation at most 1e-8), or nearly normal frame edge (projected
+length at most 1e-8 of edge length) rejects. Ordinary hierarchy validation also
+rejects invalid refined geometry. Rotated displacements and their reconstructed
+positions receive source-edge-relative f32 placement checks (2e-6), and all existing
+hierarchy budgets apply. A meaningful rotated component that disappears when the
+new base position and stored residual reconstruct in f32 rejects, including a
+whole residual lost after a cage translation. Only component magnitudes within
+`128 * f64::EPSILON * L1(input residual)` are exempt from this disappearance check;
+this bounds arithmetic noise from the two three-term orthonormal basis products,
+which can produce a tiny numerical component for an exactly zero rotated axis.
+The exemption does not relax the local placement-error bound. Symmetry is inherited only when the chosen topological
+frames are correspondingly symmetric; there is no anatomy-aware frame matching.
+
+`character_detail::reproject_detail(hierarchy, new_cage, levels, target_level,
+source_faces, max_distance)` explicitly fits a replacement subdivision level onto
+**only** the selected faces of the final evaluated detailed source. The returned
+`DetailReprojection` contains a new ordinary v1 hierarchy, the original selected-face
+projection diagnostics, and maximum/RMS distances from each unmodified target-level
+vertex to its selected source hit. These distances measure fitting mismatch before
+applying the residuals; they do not certify global surface coverage.
+
+The replacement may have different topology. Every vertex of `target_level` must
+hit the selected surface within the positive finite distance bound (at most 1e6),
+and there must be 1..1024 such vertices. Reference budgets and explicit face selection
+limits are the same as retopology projection above. The fit records residuals only
+at `target_level`; lower/finer residual decomposition and tangential authored detail
+are not preserved. Further requested refinement propagates that fitted level. No
+unselected layer participates, no source face is silently selected, and a miss
+rejects the whole fit. Representation is audited against both the target vertex's
+incident edge scale and the hit triangle's minimum edge/altitude scale; the final
+reconstructed sample must remain within 2e-6 of that local scale of the mathematical
+hit. Whole derived meshes still require hierarchy geometry/intersection validation.
+
+Focused CPU checks: `CARGO_PROFILE_RELEASE_LTO=off cargo test --release -p mesh-model
+--test character_detail` from the workspace root.

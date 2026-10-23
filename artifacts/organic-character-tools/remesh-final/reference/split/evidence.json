@@ -1,0 +1,33 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "de98f4294a108f39a3554432156da65692cf7ea6a6e52b7ecf5d81e11d3d69ea",
+  "checks": {
+    "label": "split",
+    "inspection_prediction": {
+      "budget_exhausted": true,
+      "changed": true,
+      "collapses": 0,
+      "converged": false,
+      "iterations": 1,
+      "moved_vertices": 0,
+      "protected_edges": 9,
+      "remaining_long_edges": 3,
+      "remaining_short_edges": 4,
+      "splits": 1
+    },
+    "projected_area_before": 4.0,
+    "projected_area_after": 4.0,
+    "protected_edges": 9,
+    "fixed_vertices": 9,
+    "source_immutable": true,
+    "read_only_inspection": true,
+    "native_reopen": true,
+    "semantic_continuation": true,
+    "mesh_snapshots": 3,
+    "artifact_sha256": {
+      "curved-patch.native.json": "d63ee3cbcfd9a0413b6cf19fc2f7c40010b2ed665acf0bb95e564edfb3acf415",
+      "curved-patch.glb": "b400ff503b6fd549402820e6a038ba9925d4a67732db5076a139d15d993dd2b4"
+    }
+  }
+}

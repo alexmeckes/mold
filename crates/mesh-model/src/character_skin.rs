@@ -277,7 +277,7 @@ pub fn rebind(
     validate(source, revision, &d)?;
     Ok(d)
 }
-fn validate_pose(d: &Definition, p: &Pose) -> Result<(), ModelError> {
+pub(crate) fn validate_pose(d: &Definition, p: &Pose) -> Result<(), ModelError> {
     if !p.local_transforms.is_empty() && p.local_transforms.len() != d.bones.len() {
         return Err(invalid("pose transforms must be empty or cover every bone"));
     }
@@ -466,9 +466,9 @@ fn quaternion(frame: &Frame) -> [f32; 4] {
     q.map(|x| (x / length) as f32)
 }
 #[derive(Clone)]
-struct DFrame {
-    translation: [f64; 3],
-    rotation: [[f64; 3]; 3],
+pub(crate) struct DFrame {
+    pub(crate) translation: [f64; 3],
+    pub(crate) rotation: [[f64; 3]; 3],
 }
 impl DFrame {
     fn from(f: &Frame) -> Self {
@@ -542,7 +542,7 @@ fn world64(d: &Definition, p: &Pose) -> Vec<DFrame> {
     }
     out
 }
-fn skin_frames(d: &Definition, p: &Pose) -> Vec<DFrame> {
+pub(crate) fn skin_frames(d: &Definition, p: &Pose) -> Vec<DFrame> {
     let rest = world64(d, &Pose::default());
     let posed = world64(d, p);
     posed

@@ -1,0 +1,16 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "9df35200ed8d5234d4747cb9384aba39166125a3bf00569523194139334e4bf7",
+  "checks": {
+    "rigid_transport_error": 0.0,
+    "bust_reprojection_rejected": {
+      "code": "unsupported_operation",
+      "condition": "extrusion exceeds dimension-relative f32 placement bound"
+    },
+    "source_detail_unchanged": true,
+    "replacement_cage_unchanged": true,
+    "mesh_snapshots": 0,
+    "artifact_sha256": {}
+  }
+}

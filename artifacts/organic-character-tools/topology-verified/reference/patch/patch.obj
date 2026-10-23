@@ -1,0 +1,182 @@
+# Owned mesh kernel; polygon OBJ; corner UVs and material groups preserved
+v -1 -1 0
+v 0 -1 0
+v 1 -1 0
+v 1 0 0
+v 1 1 0
+v 0 1 0
+v -1 1 0
+v -1 0 0
+v -1 -1 -1
+v 0 -1 -1
+v 1 -1 -1
+v 1 0 -1
+v 1 1 -1
+v 0 1 -1
+v -1 1 -1
+v -1 0 -1
+v 0 0 0.25
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0 0
+vt 0.5 0
+vt 0.5 0.5
+vt 0 0.5
+vt 0.5 0
+vt 1 0
+vt 1 0.5
+vt 0.5 0.5
+vt 0 0.5
+vt 0.5 0.5
+vt 0.5 1
+vt 0 1
+vt 0.5 0.5
+vt 1 0.5
+vt 1 1
+vt 0.5 1
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 -0
+vn 0 -1 -0
+vn 0 -1 -0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 -0
+vn 0 -1 -0
+vn 0 -1 -0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 -0
+vn 1 0 -0
+vn 1 0 -0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 -0
+vn 1 0 -0
+vn 1 0 -0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn 0 -0.24253562 0.9701425
+vn 0 -0.24253562 0.9701425
+vn 0 -0.24253562 0.9701425
+vn -0.24253562 0 0.9701425
+vn -0.24253562 0 0.9701425
+vn -0.24253562 0 0.9701425
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0.23570226 -0.23570226 0.94280905
+vn 0.23570226 -0.23570226 0.94280905
+vn 0.23570226 -0.23570226 0.94280905
+vn -0.23570226 0.23570226 0.94280905
+vn -0.23570226 0.23570226 0.94280905
+vn -0.23570226 0.23570226 0.94280905
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0.24253562 0 0.9701425
+vn 0.24253562 0 0.9701425
+vn 0.24253562 0 0.9701425
+vn 0 0.24253562 0.9701425
+vn 0 0.24253562 0.9701425
+vn 0 0.24253562 0.9701425
+# logical_face 17
+usemtl material_0
+f 9/1/1 10/2/6 2/3/2 1/4/3
+# logical_face 18
+usemtl material_0
+f 10/5/7 11/6/12 3/7/8 2/8/9
+# logical_face 19
+usemtl material_0
+f 11/9/14 12/10/15 4/11/17 3/12/13
+# logical_face 20
+usemtl material_0
+f 12/13/20 13/14/21 5/15/23 4/16/19
+# logical_face 21
+usemtl material_0
+f 13/17/26 14/18/27 6/19/29 5/20/25
+# logical_face 22
+usemtl material_0
+f 14/21/32 15/22/33 7/23/35 6/24/31
+# logical_face 23
+usemtl material_0
+f 15/25/37 16/26/42 8/27/38 7/28/39
+# logical_face 24
+usemtl material_0
+f 16/29/43 9/30/48 1/31/44 8/32/45
+# logical_face 50
+usemtl material_19
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 1/33/49 2/34/50 17/35/51
+f 1/33/52 17/35/53 8/36/54
+# logical_face 51
+usemtl material_19
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 2/37/55 3/38/56 4/39/57
+f 2/37/58 4/39/59 17/40/60
+# logical_face 52
+usemtl material_19
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 8/41/61 17/42/62 6/43/63
+f 8/41/64 6/43/65 7/44/66
+# logical_face 53
+usemtl material_19
+# logical face triangulated to preserve holes/declared diagonal; 0 holes
+f 17/45/67 4/46/68 5/47/69
+f 17/45/70 5/47/71 6/48/72

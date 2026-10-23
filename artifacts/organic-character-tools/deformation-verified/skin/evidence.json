@@ -1,0 +1,49 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "e26722a8fd2fd12f0143ba4b3a1fc1fa0381605f3ed1509723a831a641ba6902",
+  "checks": {
+    "source_unchanged": true,
+    "locked_weights_exact": true,
+    "mirror_pairs": 84,
+    "target_count": 15,
+    "target_error": 0.0,
+    "corrective_condition_number": 1.190876837049653,
+    "corrective_reported_error": 0.0,
+    "independent_lbs_error": 1.0301759169427191e-07,
+    "poses_checked": 3,
+    "glb": {
+      "corners": 1140,
+      "inverse_bind_error": 0.0,
+      "maximum_exported_pose_error": 1.0301759125391987e-07,
+      "joint_count": 3,
+      "morph_count": 1,
+      "animation_channels": 7
+    },
+    "validator": {
+      "numErrors": 0,
+      "numWarnings": 0,
+      "numInfos": 2,
+      "numHints": 0,
+      "messages": [
+        {
+          "code": "UNUSED_MESH_TANGENT",
+          "message": "Tangents are not used because the material has no normal texture.",
+          "severity": 2,
+          "pointer": "/meshes/0/primitives/0/attributes/TANGENT"
+        },
+        {
+          "code": "UNUSED_OBJECT",
+          "message": "This object may be unused.",
+          "severity": 2,
+          "pointer": "/meshes/0/primitives/0/attributes/TEXCOORD_0"
+        }
+      ],
+      "truncated": false
+    },
+    "mesh_snapshots": 0,
+    "artifact_sha256": {
+      "shoulder.glb": "4869b611feb611b53644753c78ba2e073e55e3736996df56b14178ca0c6b3e44"
+    }
+  }
+}

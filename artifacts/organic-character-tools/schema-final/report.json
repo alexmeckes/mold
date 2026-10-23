@@ -1,0 +1,11 @@
+{
+  "status": "pass",
+  "scope": "schemas, contract examples, request syntax and local Markdown links",
+  "binary_sha256": "204a44f1d006f0115c9b25dcd9e7795514b5551dad54e889a6d8ce47b892027c",
+  "driver_sha256": "d47ffb2b93e4bfec7206c4dc7f7146fac018fa51e1f2f5db8fe71fb187e0b95b",
+  "schema_count": 29,
+  "operation_contract_count": 128,
+  "validated_request_count": 311,
+  "documentation_files": 119,
+  "local_link_count": 862
+}

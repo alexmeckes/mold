@@ -1,0 +1,9 @@
+{
+  "diagnostic": {
+    "code": "unsupported_operation",
+    "condition": "extrusion exceeds dimension-relative f32 placement bound"
+  },
+  "error": "unsupported operation: extrusion exceeds dimension-relative f32 placement bound",
+  "ok": false,
+  "revision": 8
+}

@@ -1,0 +1,24 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "bcd16d92d571965fffacb8144e59f5896f6c8e27c66e3f39b9be54e710f99ba1",
+  "checks": {
+    "request_replay_and_native_reload": true,
+    "projected_four_sided_patch": {
+      "new_quads": 4,
+      "new_vertices": 1,
+      "projected_center": [
+        0,
+        0,
+        0.25
+      ],
+      "expected_area": 12.122212984588652,
+      "existing_samples_exact": true
+    },
+    "mesh_snapshots": 1,
+    "artifact_sha256": {
+      "patch.native.json": "ae2d885088992fe7255c2f7b7ac29ccf2c753bfb691a797b1d134e04d83fe4b6",
+      "patch.glb": "2574ebb9cda8e4877cf8acbb79fd5ae509050330b9d5e8fca4aa52fb8380abc3"
+    }
+  }
+}

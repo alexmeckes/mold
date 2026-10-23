@@ -292,3 +292,18 @@ Keep new logs, checkpoints and exports in a fresh subdirectory of ignored
 exports. Existing recorded drivers refuse to overwrite their evidence; use focused
 integration tests for ordinary reruns. Retained reports are indexed in the
 [verification history](verification-history.md) and describe their original revisions.
+
+## Organic character continuation
+
+Use [connected retopology](character-retopology.md) for boundary-attached projected
+strips, equal-count loop bridges and four-sided fills. Use [local triangle remeshing](character-remesh.md)
+for explicit triangle patches; call `character_surface` / `inspect_remesh` when the
+remaining edge-length violations matter. Its report is planning evidence, not a GPU
+execution receipt. `converged: false` can be a valid constrained result.
+
+[Character APIs](character-api.md) expose explicit `transport_detail`,
+`reproject_detail`, weight brushes and `corrective_from_pose`. Skin/detail values
+remain separate revision-scoped derived JSON. Obtain ordered vertex indices or
+derived-level face IDs from the matching bound snapshot; use named/count-checked
+targets for document edits. A successful corrective solve certifies requested sample
+reconstruction only; inspect `pose_report` and author activation explicitly.
