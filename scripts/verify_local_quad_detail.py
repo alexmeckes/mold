@@ -216,11 +216,13 @@ def blink(s):
         vertical = max(0., min(1., (p[2]-center[2])/height))
         vertical *= max(0., 1.-max(0., p[2]-center[2]-height)/(height*1.5))
         weights[int(key)] = round(8*lateral*depth*vertical)/8
-    report = masked_move(s, 'blink', weights, [0,0,-height*.25])
+    # A dyadic authored displacement keeps the targets representable even at
+    # the thin triangles next to the new support row; precision stays unchanged.
+    report = masked_move(s, 'blink', weights, [0,0,-1/64])
     after = s.snapshot('blink-cage')
     inserted = surface.ids(s, 'eyelid_row.vertices.interior', 2, 'vertex')
-    inserted_motion = max(math.dist(before['vertices'][str(v)],after['vertices'][str(v)]) for v in inserted)
-    assert inserted_motion > 1e-5
+    inserted_motion = [math.dist(before['vertices'][str(v)],after['vertices'][str(v)]) for v in inserted]
+    assert min(inserted_motion) > 1e-5
     report['inserted_support_motion'] = inserted_motion
     assert gap(after, upper, lower) < gap(before, upper, lower)-height*.05
     report.update(opening_before=gap(before, upper, lower), opening_after=gap(after, upper, lower),

@@ -33,7 +33,8 @@ after each topology change, and resolve count-checked targets on regeneration.
 
 `scripts/verify_local_quad_detail.py` constructs one closed face cage, redirects
 mouth-corner flow, generates a cheek strip termination and inserts a short row
-above the right eye. Existing contour, inset and extrusion tools form the eyes,+nose and mouth. The driver saves and reopens the editable native cage, applies
+above the right eye. Existing contour, inset and extrusion tools form the eyes,
+nose and mouth. The driver saves and reopens the editable native cage, applies
 separate authored partial-blink and smile masks, and subdivides each pose.
 
 Independent checks cover pole valence, harmonic insertion stencils, exact fixed
