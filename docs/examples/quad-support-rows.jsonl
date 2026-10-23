@@ -1,0 +1,10 @@
+{"command":"describe_operation","operation":"solved_quad_strip_insert"}
+{"command":"describe_operation","operation":"profile_quad_row"}
+{"command":"import_obj","path":"docs/examples/quad-support-strip.obj","expected_revision":0}
+{"command":"select_normal","request_id":"strip","expected_revision":0,"name":"strip","normal":[0,0,1],"min_dot":0.99}
+{"command":"apply","request_id":"add-long-row","expected_revision":1,"commands":[{"command":"apply_to_selection","name":"$strip","operation":{"kind":"solved_quad_strip_insert","params":{"start_anchor":[1,0,0],"end_anchor":[3,1,0],"anchor_tolerance":1e-05,"max_distance":0.1}},"output_prefix":"support"}]}
+{"command":"resolve","name":"support.vertices.row"}
+{"command":"apply","request_id":"profile","expected_revision":2,"commands":[{"command":"apply_to_selection","name":"$support.edges.row","operation":{"kind":"profile_quad_row","params":{"start_anchor":[1,0,0],"anchor_tolerance":1e-05,"pin_anchors":[[1.5714285714285714,0.5,0]],"rails":[{"vertex_anchor":[0.8571428571428571,0.5,0],"toward_anchor":[0,1,0]},{"vertex_anchor":[2.4285714285714284,0.5,0],"toward_anchor":[2,1,0]},{"vertex_anchor":[3.142857142857143,0.5,0],"toward_anchor":[4,0,0]}],"profile":[{"at":0,"distance":0.01},{"at":0.4,"distance":0.035},{"at":1,"distance":0.02}],"taper_length":1.2,"max_distance":0.1}},"output_prefix":"spacing"}]}
+{"command":"resolve","name":"spacing.vertices.pinned"}
+{"command":"resolve","name":"spacing.vertices.moved"}
+{"command":"inspect"}

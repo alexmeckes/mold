@@ -119,6 +119,8 @@ impl Band {
 
 pub(crate) fn dependencies<'a>(edit: &'a Edit, primary: &Target) -> Result<Vec<&'a Target>> {
     let (kind, min, max) = match edit {
+        Edit::SolvedQuadStripInsert { .. } => (EntityKind::Face, 3, 16),
+        Edit::ProfileQuadRow { .. } => (EntityKind::Edge, 3, 33),
         Edit::SolvedPartialQuadStripRemove { .. } => (EntityKind::Face, 20, 20),
         Edit::SolvedPartialQuadStripInsert { .. } => (EntityKind::Face, 2, 2),
         Edit::PartialQuadStripInsert { .. }
