@@ -123,3 +123,12 @@ and scalar-program forms. Secondary loops, reference faces, endpoint-width group
 and thickness groups resolve against the staged mesh on each regeneration, with
 explicit kind and cardinality checks. See the [shoulder workflow](../../docs/shoulder-housing.md)
 and [feature guides](../../docs/README.md) for contracts and runnable JSONL examples.
+
+[Tapered bevel tips](../../docs/tapered-profile-bevel.md),
+[2:1 quad transitions](../../docs/quad-transition-bridge.md),
+[pinned quad resampling](../../docs/quad-resample-boundary.md) and
+[faceted support offsets](../../docs/surface-support-loop.md) add bounded topology
+transitions. All four expose model, selection and scalar-program APIs;
+`wrist_topology_primitives_v1` guards current programs, history and retained receipts.
+Support offsets partition represented source triangles and produce mixed faces.
+The [wrist workflow](../../docs/wrist-housing.md) demonstrates semantic continuation.

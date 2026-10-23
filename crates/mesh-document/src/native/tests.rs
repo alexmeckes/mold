@@ -64,6 +64,7 @@ fn native_capability_order_is_stable() {
             "boundary_shape_primitives_v1",
             "elbow_modeling_primitives_v1",
             "shoulder_modeling_primitives_v1",
+            "wrist_topology_primitives_v1",
         ]
     );
 }
@@ -2858,4 +2859,100 @@ fn shoulder_modeling_capability_guards_current_history_and_abandoned_receipts() 
         }
     }
     assert!(!uses_shoulder_modeling(&json!({"kind":"wireframe"})));
+}
+
+fn wrist_topology_fixtures() -> [(&'static str, &'static str); 4] {
+    [
+        (
+            "tapered_profile_bevel",
+            include_str!("../../../../docs/examples/tapered-profile-bevel.jsonl"),
+        ),
+        (
+            "quad_transition_bridge",
+            include_str!("../../../../docs/examples/quad-transition-bridge.jsonl"),
+        ),
+        (
+            "quad_resample_boundary",
+            include_str!("../../../../docs/examples/quad-resample-boundary.jsonl"),
+        ),
+        (
+            "offset_surface_edge_loop",
+            include_str!("../../../../docs/examples/surface-support-loop.jsonl"),
+        ),
+    ]
+}
+
+#[test]
+fn wrist_topology_capability_guards_current_history_and_abandoned_receipts() {
+    use serde_json::json;
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("wrist_topology_primitives_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"wrist_topology_primitives_v1".into())
+    );
+    for (name, session) in wrist_topology_fixtures() {
+        let program = session
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find_map(|r| r["commands"][0].get("program").cloned())
+            .unwrap();
+        assert!(uses_wrist_topology(&program));
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            name,
+            vec![Command::DefineProgram {
+                program: serde_json::from_value(program).unwrap(),
+            }],
+            &mut Reference,
+        )
+        .unwrap_or_else(|e| panic!("{name}: {e}"));
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply_commands(
+                    "branch",
+                    vec![Command::SetSelection {
+                        name: "branch".into(),
+                        selection: Selection::faces(d.mesh().faces.keys().copied()),
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            match stage {
+                0 => {
+                    assert!(uses_wrist_topology(&state.content));
+                    state.history.clear();
+                    state.requests.clear();
+                }
+                1 => {
+                    assert!(!uses_wrist_topology(&state.content));
+                    assert!(state.history.iter().any(uses_wrist_topology));
+                    state.requests.clear();
+                }
+                _ => {
+                    assert!(!uses_wrist_topology(&state.content));
+                    assert!(!state.history.iter().any(uses_wrist_topology));
+                    assert!(state.requests.values().any(uses_wrist_topology));
+                }
+            }
+            state.capabilities = capabilities_before("wrist_topology_primitives_v1");
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("wrist_topology_primitives_v1"),
+                "{name} ledger{stage}"
+            );
+        }
+    }
+    assert!(!uses_wrist_topology(&json!({"kind":"wireframe"})));
 }

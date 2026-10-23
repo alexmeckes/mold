@@ -22,6 +22,19 @@ pub(crate) fn resolve_widths(
     c: &Content,
     widths: &[SelectionBevelWidth],
 ) -> Result<Vec<mesh_model::variable_profile_bevel::VertexBevelWidth>> {
+    resolve_width_groups(c, widths, false)
+}
+pub(crate) fn resolve_tapered_widths(
+    c: &Content,
+    widths: &[SelectionBevelWidth],
+) -> Result<Vec<mesh_model::variable_profile_bevel::VertexBevelWidth>> {
+    resolve_width_groups(c, widths, true)
+}
+fn resolve_width_groups(
+    c: &Content,
+    widths: &[SelectionBevelWidth],
+    allow_zero: bool,
+) -> Result<Vec<mesh_model::variable_profile_bevel::VertexBevelWidth>> {
     if widths.is_empty() || widths.len() > 65 {
         return Err(DocumentError::Invalid(
             "variable bevel requires 1..65 width groups".into(),
@@ -30,9 +43,9 @@ pub(crate) fn resolve_widths(
     let mut seen = BTreeSet::new();
     let mut result = Vec::new();
     for group in widths {
-        if !group.width.is_finite() || group.width <= 0. {
+        if !group.width.is_finite() || group.width < 0. || (!allow_zero && group.width == 0.) {
             return Err(DocumentError::Invalid(
-                "bevel widths must be positive and finite".into(),
+                "bevel widths must be finite and positive (zero is allowed only for tapered endpoints)".into(),
             ));
         }
         let selection = crate::resolve(c, &group.selection)?;

@@ -1,15 +1,17 @@
 # Implementation plan for the Rust mesh kernel
 
-Current modeling milestone: [variable-width profile bevels](variable-profile-bevel.md),
-[surface-matched bridges and fills](surface-blends.md), [quad-preserving shells](quad-shell.md)
-and [three-port branch surfaces](branch-surface.md). All expose model operations,
-named selections, scalar programs and JSONL discovery, guarded by the native capability
-`shoulder_modeling_primitives_v1`. The [robot shoulder workflow](shoulder-housing.md)
-composes them with regeneration and native continuation. These remain bounded sampled
-operations: convex trivalent reference rims, explicit sampled join-angle acceptance,
-complete open quad sheets and equal even-count ports with authored junction paths.
-General junction remeshing, arbitrary bevel networks, and analytic surface continuity
-remain outside these contracts. Earlier [elbow primitives](elbow-housing.md) remain available.
+Current modeling milestone: [tapered bevel tips](tapered-profile-bevel.md),
+[unequal quad bridges](quad-transition-bridge.md), [quad collar resampling](quad-resample-boundary.md),
+and [faceted physical support loops](surface-support-loop.md). All expose model operations,
+named selections, scalar programs and JSONL discovery, guarded by
+`wrist_topology_primitives_v1`. The [robot wrist workflow](wrist-housing.md) composes
+them with thickness, regeneration and native continuation. These are bounded operations:
+open convex trivalent bevel chains, explicit 2:1 quad transition templates, regular
+source collars, and compatible unfolded-facet offsets. Support cuts preserve source
+triangles using mixed face partitions; they do not promise all-quad output or global
+geodesic offsets. General remeshing, arbitrary bevel networks and analytic surface
+continuity remain outside these contracts. Earlier [shoulder](shoulder-housing.md)
+and [elbow](elbow-housing.md) primitives remain available.
 The [Blender comparison suite](blender-comparison.md) checks bounded geometry and
 attribute behavior against native BMesh; it does not measure MCP or agent success.
 Optimization remains paused; historical performance targets below are unchanged.

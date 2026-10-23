@@ -1,0 +1,9 @@
+{"command":"describe_operation","operation":"tapered_profile_bevel"}
+{"command":"apply","request_id":"tapered-profile-example","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"wide":{"value":0.25,"min":0.0625,"max":0.25}},"steps":[{"name":"body","action":{"kind":"box","size":[2,2,2]}},{"name":"fade","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-1,-1,1],"max":[1,-1,1],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"operation":{"kind":"tapered_profile_bevel","reference_face":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1},"widths":[{"target":{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[-1,-1,1],"max":[-1,-1,1]}},"entity_kind":"vertex","min_count":1,"max_count":1},"width":0},{"target":{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[1,-1,1],"max":[1,-1,1]}},"entity_kind":"vertex","min_count":1,"max_count":1},"width":{"parameter":"wide"}}],"profile":[[0,1],[0,0.75],[0.25,0.75],[0.25,0.25],[0.75,0.25],[1,0]]}}}]}}]}
+{"command":"resolve","name":"fade.vertices.tips"}
+{"command":"resolve","name":"fade.bevel_faces"}
+{"command":"resolve","name":"fade.profile_band_2"}
+{"command":"inspect"}
+{"command":"apply","request_id":"tapered-profile-regenerate","expected_revision":1,"commands":[{"command":"set_parameters","values":{"wide":0.1875}}]}
+{"command":"resolve","name":"fade.vertices.tips"}
+{"command":"inspect"}

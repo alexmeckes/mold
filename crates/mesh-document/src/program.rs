@@ -164,6 +164,27 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    TaperedProfileBevel {
+        reference_face: Target,
+        widths: Vec<crate::program_shoulders::ProgramBevelWidth>,
+        profile: Vec<[Scalar; 2]>,
+    },
+    QuadTransitionBridge {
+        second: Target,
+        first_anchor: [Scalar; 3],
+        second_anchor: [Scalar; 3],
+        anchor_tolerance: Scalar,
+    },
+    QuadResampleBoundary {
+        seed: Target,
+        pins: Target,
+        count: u32,
+    },
+    OffsetSurfaceEdgeLoop {
+        side_faces: Target,
+        distance: Scalar,
+        miter_limit: Scalar,
+    },
     VariableProfileBevel {
         reference_face: Target,
         widths: Vec<crate::program_shoulders::ProgramBevelWidth>,
@@ -1046,19 +1067,23 @@ impl Edit {
         match self {
             Self::CustomProfileBevel { reference_face, .. }
             | Self::AngledProfileBevel { reference_face, .. }
-            | Self::VariableProfileBevel { reference_face, .. } => Some(reference_face),
+            | Self::VariableProfileBevel { reference_face, .. }
+            | Self::TaperedProfileBevel { reference_face, .. } => Some(reference_face),
             _ => None,
         }
     }
     fn seed_target(&self) -> Option<&Target> {
         match self {
-            Self::ResampleBoundary { seed, .. } => Some(seed),
+            Self::ResampleBoundary { seed, .. } | Self::QuadResampleBoundary { seed, .. } => {
+                Some(seed)
+            }
             _ => None,
         }
     }
     fn bridge_target(&self) -> Option<&Target> {
         match self {
-            Self::CurvedBridge { second, .. }
+            Self::QuadTransitionBridge { second, .. }
+            | Self::CurvedBridge { second, .. }
             | Self::AttachedLoft { second, .. }
             | Self::SurfaceMatchedBridge { second, .. }
             | Self::BranchSurface { second, .. } => Some(second),
@@ -1074,13 +1099,16 @@ impl Edit {
     fn pin_target(&self) -> Option<&Target> {
         match self {
             Self::SpaceLoop { pins, .. } => pins.as_ref(),
-            Self::ResampleBoundary { pins, .. } => Some(pins),
+            Self::ResampleBoundary { pins, .. } | Self::QuadResampleBoundary { pins, .. } => {
+                Some(pins)
+            }
             _ => None,
         }
     }
     fn rip_target(&self) -> Option<&Target> {
         match self {
-            Self::OffsetInternalEdgeLoop { side_faces, .. }
+            Self::OffsetSurfaceEdgeLoop { side_faces, .. }
+            | Self::OffsetInternalEdgeLoop { side_faces, .. }
             | Self::RipEdges { side_faces, .. }
             | Self::RipVertices { side_faces, .. } => Some(side_faces),
             _ => None,
@@ -1104,6 +1132,24 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::TaperedProfileBevel {
+                widths, profile, ..
+            } => SelectionOperation::TaperedProfileBevel {
+                reference_face: String::new(),
+                widths: widths
+                    .iter()
+                    .map(|w| {
+                        Ok(crate::program_shoulders::SelectionBevelWidth {
+                            selection: String::new(),
+                            width: w.width.evaluate(p)?,
+                        })
+                    })
+                    .collect::<Result<_>>()?,
+                profile: profile
+                    .iter()
+                    .map(|v| values(v, p))
+                    .collect::<Result<_>>()?,
+            },
             Self::VariableProfileBevel {
                 widths, profile, ..
             } => SelectionOperation::VariableProfileBevel {
@@ -1121,6 +1167,31 @@ impl Edit {
                     .iter()
                     .map(|v| values(v, p))
                     .collect::<Result<_>>()?,
+            },
+            Self::QuadTransitionBridge {
+                first_anchor,
+                second_anchor,
+                anchor_tolerance,
+                ..
+            } => SelectionOperation::QuadTransitionBridge {
+                second: String::new(),
+                first_anchor: values(first_anchor, p)?,
+                second_anchor: values(second_anchor, p)?,
+                anchor_tolerance: anchor_tolerance.evaluate(p)?,
+            },
+            Self::QuadResampleBoundary { count, .. } => SelectionOperation::QuadResampleBoundary {
+                seed: String::new(),
+                pins: String::new(),
+                count: *count,
+            },
+            Self::OffsetSurfaceEdgeLoop {
+                distance,
+                miter_limit,
+                ..
+            } => SelectionOperation::OffsetSurfaceEdgeLoop {
+                side_faces: String::new(),
+                distance: distance.evaluate(p)?,
+                miter_limit: miter_limit.evaluate(p)?,
             },
             Self::QuadShell {
                 thickness,
@@ -1885,7 +1956,9 @@ impl Program {
                                 dependencies.push(&weight.target);
                             }
                         }
-                        if let Edit::VariableProfileBevel { widths, .. } = operation {
+                        if let Edit::VariableProfileBevel { widths, .. }
+                        | Edit::TaperedProfileBevel { widths, .. } = operation
+                        {
                             if widths.is_empty() || widths.len() > 65 {
                                 return Err(failure(
                                     None,
@@ -2553,8 +2626,12 @@ impl Step {
                     }
                 }
                 if let (
-                    Edit::VariableProfileBevel { widths, .. },
-                    SelectionOperation::VariableProfileBevel {
+                    Edit::VariableProfileBevel { widths, .. }
+                    | Edit::TaperedProfileBevel { widths, .. },
+                    SelectionOperation::TaperedProfileBevel {
+                        widths: resolved, ..
+                    }
+                    | SelectionOperation::VariableProfileBevel {
                         widths: resolved, ..
                     },
                 ) = (operation, &mut compiled)
@@ -2587,6 +2664,7 @@ impl Step {
                     c.selections.insert(reference_name.clone(), selected);
                     if let SelectionOperation::CustomProfileBevel { reference_face, .. }
                     | SelectionOperation::AngledProfileBevel { reference_face, .. }
+                    | SelectionOperation::TaperedProfileBevel { reference_face, .. }
                     | SelectionOperation::VariableProfileBevel { reference_face, .. } =
                         &mut compiled
                     {
@@ -2599,7 +2677,9 @@ impl Step {
                         .map_err(|e| attach_step(&self.name, e))?;
                     let seed_name = format!("resample_seed:{}", self.name);
                     c.selections.insert(seed_name.clone(), selected);
-                    if let SelectionOperation::ResampleBoundary { seed, .. } = &mut compiled {
+                    if let SelectionOperation::ResampleBoundary { seed, .. }
+                    | SelectionOperation::QuadResampleBoundary { seed, .. } = &mut compiled
+                    {
                         *seed = seed_name;
                     }
                 }
@@ -2609,7 +2689,8 @@ impl Step {
                         .map_err(|e| attach_step(&self.name, e))?;
                     let second_name = format!("bridge_second:{}", self.name);
                     c.selections.insert(second_name.clone(), selected);
-                    if let SelectionOperation::CurvedBridge { second, .. }
+                    if let SelectionOperation::QuadTransitionBridge { second, .. }
+                    | SelectionOperation::CurvedBridge { second, .. }
                     | SelectionOperation::AttachedLoft { second, .. }
                     | SelectionOperation::SurfaceMatchedBridge { second, .. }
                     | SelectionOperation::BranchSurface { second, .. } = &mut compiled
@@ -2625,7 +2706,8 @@ impl Step {
                     c.selections.insert(pin_name.clone(), selected);
                     match &mut compiled {
                         SelectionOperation::SpaceLoop { pins, .. } => *pins = Some(pin_name),
-                        SelectionOperation::ResampleBoundary { pins, .. } => *pins = pin_name,
+                        SelectionOperation::ResampleBoundary { pins, .. }
+                        | SelectionOperation::QuadResampleBoundary { pins, .. } => *pins = pin_name,
                         _ => unreachable!("pin target only exists on pin operations"),
                     }
                 }
@@ -2636,7 +2718,8 @@ impl Step {
                     let side_name = format!("rip_side:{}", self.name);
                     c.selections.insert(side_name.clone(), selected);
                     match &mut compiled {
-                        SelectionOperation::OffsetInternalEdgeLoop { side_faces, .. }
+                        SelectionOperation::OffsetSurfaceEdgeLoop { side_faces, .. }
+                        | SelectionOperation::OffsetInternalEdgeLoop { side_faces, .. }
                         | SelectionOperation::RipEdges { side_faces, .. }
                         | SelectionOperation::RipVertices { side_faces, .. } => {
                             *side_faces = side_name

@@ -405,6 +405,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "wrist_topology_primitives_v1",
+        diagnostic: "tapered bevel tips, quad transitions, quad resampling and surface support loops require wrist_topology_primitives_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_wrist_topology,
+                uses_wrist_topology,
+                uses_wrist_topology,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1451,6 +1463,27 @@ fn uses_shoulder_modeling<T: Serialize>(data: &T) -> bool {
                             | "surface_matched_fill"
                             | "quad_shell"
                             | "branch_surface"
+                    )
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed modeling data serializes"))
+}
+
+fn uses_wrist_topology<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "tapered_profile_bevel"
+                            | "quad_transition_bridge"
+                            | "quad_resample_boundary"
+                            | "offset_surface_edge_loop"
                     )
                 ) || object.values().any(visit)
             }

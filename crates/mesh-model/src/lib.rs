@@ -1,9 +1,12 @@
 #![forbid(unsafe_code)]
 //! Logical polygon modeling and bounded GPU construction recipes.
 pub mod branch_surface;
+pub mod quad_resample_boundary;
 pub mod quad_shell;
+pub mod quad_transition_bridge;
 pub mod surface_matched_bridge;
 pub mod surface_matched_fill;
+pub mod surface_support_loop;
 pub mod variable_profile_bevel;
 pub use surface_matched_bridge::SurfaceMatchedBridgeParameters;
 pub use surface_matched_fill::SurfaceMatchedFillParameters;
@@ -340,6 +343,30 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    TaperedProfileBevel {
+        edges: Vec<EdgeId>,
+        reference_face: FaceId,
+        params: variable_profile_bevel::VariableProfileBevelParams,
+    },
+    QuadTransitionBridge {
+        first: Vec<EdgeId>,
+        second: Vec<EdgeId>,
+        first_anchor: [f32; 3],
+        second_anchor: [f32; 3],
+        anchor_tolerance: f32,
+    },
+    QuadResampleBoundary {
+        edges: Vec<EdgeId>,
+        seed: VertexId,
+        pins: Vec<VertexId>,
+        count: u32,
+    },
+    OffsetSurfaceEdgeLoop {
+        edges: Vec<EdgeId>,
+        side_faces: Vec<FaceId>,
+        distance: f32,
+        miter_limit: f32,
+    },
     VariableProfileBevel {
         edges: Vec<EdgeId>,
         reference_face: FaceId,
@@ -1466,6 +1493,41 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::TaperedProfileBevel {
+            edges,
+            reference_face,
+            params,
+        } => return variable_profile_bevel::build_tapered(source, edges, *reference_face, params),
+        Operation::QuadTransitionBridge {
+            first,
+            second,
+            first_anchor,
+            second_anchor,
+            anchor_tolerance,
+        } => {
+            return quad_transition_bridge::build(
+                source,
+                first,
+                second,
+                *first_anchor,
+                *second_anchor,
+                *anchor_tolerance,
+            );
+        }
+        Operation::QuadResampleBoundary {
+            edges,
+            seed,
+            pins,
+            count,
+        } => return quad_resample_boundary::build(source, edges, *seed, pins, *count),
+        Operation::OffsetSurfaceEdgeLoop {
+            edges,
+            side_faces,
+            distance,
+            miter_limit,
+        } => {
+            return surface_support_loop::build(source, edges, side_faces, *distance, *miter_limit);
+        }
         Operation::VariableProfileBevel {
             edges,
             reference_face,
@@ -1862,6 +1924,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::TaperedProfileBevel { .. }
+        | Operation::QuadTransitionBridge { .. }
+        | Operation::QuadResampleBoundary { .. }
+        | Operation::OffsetSurfaceEdgeLoop { .. }
         | Operation::VariableProfileBevel { .. }
         | Operation::QuadShell { .. }
         | Operation::SurfaceMatchedBridge { .. }

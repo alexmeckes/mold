@@ -1,6 +1,7 @@
 //! Variable-width authored profile strips around a convex planar reference rim.
-//! Endpoint widths control shared three-plane miters; explicit diagonal quads
-//! retain deterministic piecewise-planar strips when widths differ.
+//! Positive endpoint widths control shared three-plane miters; explicit diagonal
+//! quads retain deterministic piecewise-planar strips when widths differ. The
+//! tapered mode shares original zero-width tips and emits triangle terminal bands.
 use super::*;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -213,6 +214,26 @@ pub(crate) fn build(
     reference_face: FaceId,
     params: &VariableProfileBevelParams,
 ) -> Result<OperationPlan, ModelError> {
+    build_impl(source, ids, reference_face, params, false)
+}
+
+/// Fade open-chain endpoints to shared source vertices, using triangle bands.
+pub(crate) fn build_tapered(
+    source: &PolyMesh,
+    ids: &[EdgeId],
+    reference_face: FaceId,
+    params: &VariableProfileBevelParams,
+) -> Result<OperationPlan, ModelError> {
+    build_impl(source, ids, reference_face, params, true)
+}
+
+fn build_impl(
+    source: &PolyMesh,
+    ids: &[EdgeId],
+    reference_face: FaceId,
+    params: &VariableProfileBevelParams,
+    tapered: bool,
+) -> Result<OperationPlan, ModelError> {
     // Bound input and derived work before face projection or validation.
     if source.vertices.len() > 8192
         || source.faces.len() > 8192
@@ -235,10 +256,12 @@ pub(crate) fn build(
     }
     let mut widths = BTreeMap::new();
     for entry in &params.widths {
-        if !entry.width.is_finite() || entry.width <= 0. {
-            return Err(invalid(
-                "variable profile bevel widths must be positive and finite; zero-width taper endpoints are unsupported",
-            ));
+        if !entry.width.is_finite() || entry.width < 0. || (!tapered && entry.width == 0.) {
+            return Err(invalid(if tapered {
+                "tapered profile bevel widths must be nonnegative and finite"
+            } else {
+                "variable profile bevel widths must be positive and finite; zero-width taper endpoints are unsupported"
+            }));
         }
         if widths.insert(entry.vertex, entry.width as f64).is_some() {
             return Err(invalid(
@@ -247,7 +270,13 @@ pub(crate) fn build(
         }
     }
     let width = widths.values().copied().fold(0., f64::max);
-    let min_width = widths.values().copied().fold(f64::INFINITY, f64::min);
+    // Tips have no width-scaled cells of their own. Their terminal triangles
+    // still participate in the final altitude/precision audit below.
+    let min_width = widths
+        .values()
+        .copied()
+        .filter(|w| *w > 0.)
+        .fold(f64::INFINITY, f64::min);
     let profile = &params.profile;
     if ids.is_empty()
         || ids.len() > 64
@@ -355,6 +384,22 @@ pub(crate) fn build(
             "variable profile bevel chain must be connected",
         ));
     }
+    if tapered {
+        if degree.values().filter(|&&d| d == 1).count() != 2 || degree.values().any(|&d| d > 2) {
+            return Err(unsupported(
+                "tapered profile bevel requires an open, unbranched connected chain",
+            ));
+        }
+        if widths.iter().any(|(v, &w)| w == 0. && degree[v] != 1) {
+            return Err(invalid(
+                "tapered profile bevel zero widths are allowed only at open-chain endpoints",
+            ));
+        }
+    }
+    let tips = widths
+        .iter()
+        .filter_map(|(&v, &w)| (w == 0.).then_some(v))
+        .collect::<Vec<_>>();
     let mut incidence = BTreeMap::<[VertexId; 2], Vec<FaceId>>::new();
     for (&fid, f) in &source.faces {
         for (a, b) in f.boundary_corner_pairs()? {
@@ -480,6 +525,13 @@ pub(crate) fn build(
         let origin = source.vertices[&v].map(f64::from);
         let selected_prev = selected.contains(&key([prev, v]));
         let selected_next = selected.contains(&key([v, next]));
+        if width == 0. {
+            // A tip is one existing shared vertex, never coincident generated
+            // stations or a zero-area closing polygon.
+            precise.insert(v, origin);
+            rings.insert(v, vec![v; profile.len()]);
+            continue;
+        }
         let mut ring = vec![];
         for &[x, y] in profile {
             // x is inward distance from each selected side plane, y is
@@ -525,7 +577,7 @@ pub(crate) fn build(
         let mut stencils = vec![];
         let mut is_termination = false;
         for (i, &v) in f.vertices.iter().enumerate() {
-            let Some(ring) = rings.get(&v) else {
+            let Some(ring) = rings.get(&v).filter(|_| widths[&v] > 0.) else {
                 vertices.push(v);
                 stencils.push(BTreeMap::from([(v, 1.)]));
                 continue;
@@ -606,12 +658,21 @@ pub(crate) fn build(
         generated_parents.sort();
         for (band, out_band) in bands.iter_mut().enumerate() {
             // Boundary direction on the reference face is outward-facing here.
-            let vertices = vec![
+            let mut vertices = vec![
                 rings[&a][band],
                 rings[&b][band],
                 rings[&b][band + 1],
                 rings[&a][band + 1],
             ];
+            vertices.dedup();
+            if vertices.first() == vertices.last() {
+                vertices.pop();
+            }
+            if vertices.len() < 3 {
+                return Err(unsupported(
+                    "tapered profile bevel band has no positive width",
+                ));
+            }
             let axis = difference(precise[&vertices[1]], precise[&vertices[0]]);
             let length = dot(axis, axis).sqrt();
             let source_axis = sub(source.vertices[&b], source.vertices[&a]);
@@ -621,7 +682,7 @@ pub(crate) fn build(
                 ));
             }
             let u = axis.map(|x| x / length);
-            let travel = difference(precise[&vertices[3]], precise[&vertices[0]]);
+            let travel = difference(precise[vertices.last().unwrap()], precise[&vertices[0]]);
             let surface_normal = cross(axis, travel);
             if dot(surface_normal, surface_normal).sqrt() <= length * feature * 1e-6 {
                 return Err(unsupported("variable profile bevel profile band collapses"));
@@ -650,7 +711,9 @@ pub(crate) fn build(
             mesh.faces.get_mut(&id).unwrap().shading = reference.shading;
             // Unequal endpoint widths generally make a nonplanar band. Keep
             // its editable quad and declare the represented two-triangle surface.
-            mesh.faces.get_mut(&id).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+            if vertices.len() == 4 {
+                mesh.faces.get_mut(&id).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+            }
             if source.game_attributes.uv1.contains_key(&reference_face) {
                 mesh.game_attributes.uv1.insert(id, uv);
             }
@@ -658,7 +721,9 @@ pub(crate) fn build(
                 let mean = std::array::from_fn(|k| {
                     (values.iter().map(|c| c[k] as f64).sum::<f64>() / values.len() as f64) as f32
                 });
-                mesh.game_attributes.colors.insert(id, vec![mean; 4]);
+                mesh.game_attributes
+                    .colors
+                    .insert(id, vec![mean; vertices.len()]);
             }
             provenance.insert(id, generated_parents.clone());
             bevel.push(id);
@@ -726,5 +791,9 @@ pub(crate) fn build(
     for (i, band) in bands.into_iter().enumerate() {
         roles.insert(format!("profile_band_{i}"), band);
     }
-    detail_plan::finish(source, mesh, roles, provenance)
+    let mut result = detail_plan::finish(source, mesh, roles, provenance)?;
+    if tapered {
+        result.vertex_roles.insert("tips".into(), tips);
+    }
+    Ok(result)
 }

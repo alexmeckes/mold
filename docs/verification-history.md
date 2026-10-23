@@ -1,5 +1,19 @@
 # Recorded verification
 
+The [wrist topology milestone](../artifacts/wrist-primitives/verification.md) adds
+zero-tip bevels, explicit 2:1 all-quad bridges, pinned quad collar resampling and
+physical support offsets on compatible faceted collars. The editable wrist body
+and separate rail contain 553 logical faces and 562 render triangles. All 22 full
+CPU/Metal snapshots and both GLBs match exactly; export validation reports zero
+errors or warnings. Independent geometry, source fields, regeneration, recovery
+and native continuation checks pass. Twenty schemas, 119 contracts and 293 example
+requests validate. The full workspace run passes **1,068 tests, zero failures and
+one existing ignored manual diagnostic**, plus formatting, strict Clippy, 24 Python
+checks and reference/actual-Metal smoke.
+Support cuts preserve source triangles through mixed partitions; the final variable
+shell publishes triangle skins. Optimization remains paused, with no new Blender
+parity or scaling claim.
+
 The [shoulder primitives milestone](../artifacts/shoulder-primitives/verification.md)
 adds variable-width profile bevels, surface-matched bridges/fills, quad-preserving
 shells and authored three-port surfaces through Rust, selections, programs and

@@ -173,6 +173,27 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    TaperedProfileBevel {
+        reference_face: String,
+        widths: Vec<program_shoulders::SelectionBevelWidth>,
+        profile: Vec<[f32; 2]>,
+    },
+    QuadTransitionBridge {
+        second: String,
+        first_anchor: [f32; 3],
+        second_anchor: [f32; 3],
+        anchor_tolerance: f32,
+    },
+    QuadResampleBoundary {
+        seed: String,
+        pins: String,
+        count: u32,
+    },
+    OffsetSurfaceEdgeLoop {
+        side_faces: String,
+        distance: f32,
+        miter_limit: f32,
+    },
     VariableProfileBevel {
         reference_face: String,
         widths: Vec<program_shoulders::SelectionBevelWidth>,
@@ -1616,6 +1637,18 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::TaperedProfileBevel {
+            reference_face,
+            widths,
+            profile,
+        } => Operation::TaperedProfileBevel {
+            edges: edges()?,
+            reference_face: mesh_edit::single_face(c, reference_face)?,
+            params: mesh_model::variable_profile_bevel::VariableProfileBevelParams {
+                widths: program_shoulders::resolve_tapered_widths(c, widths)?,
+                profile: profile.clone(),
+            },
+        },
         SelectionOperation::VariableProfileBevel {
             reference_face,
             widths,
@@ -1627,6 +1660,36 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 widths: program_shoulders::resolve_widths(c, widths)?,
                 profile: profile.clone(),
             },
+        },
+        SelectionOperation::QuadTransitionBridge {
+            second,
+            first_anchor,
+            second_anchor,
+            anchor_tolerance,
+        } => Operation::QuadTransitionBridge {
+            first: edges()?,
+            second: mesh_edit::selected_edges(c, second)?,
+            first_anchor: *first_anchor,
+            second_anchor: *second_anchor,
+            anchor_tolerance: *anchor_tolerance,
+        },
+        SelectionOperation::QuadResampleBoundary { seed, pins, count } => {
+            Operation::QuadResampleBoundary {
+                edges: edges()?,
+                seed: mesh_edit::single_vertex(c, seed)?,
+                pins: mesh_edit::pin_vertices(c, pins)?,
+                count: *count,
+            }
+        }
+        SelectionOperation::OffsetSurfaceEdgeLoop {
+            side_faces,
+            distance,
+            miter_limit,
+        } => Operation::OffsetSurfaceEdgeLoop {
+            edges: edges()?,
+            side_faces: mesh_edit::side_faces(c, side_faces)?,
+            distance: *distance,
+            miter_limit: *miter_limit,
         },
         SelectionOperation::QuadShell {
             thickness,

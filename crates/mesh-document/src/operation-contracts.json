@@ -6344,5 +6344,329 @@
       }
     },
     "example_context": "Illustrative IDs only for three four-edge uncapped tube ports; docs/examples/branch-surface.jsonl creates the source with semantic count-checked ports and scalar regeneration. Authored junction paths, not automatic fitting. CPU topology planning/validation with configured recipe executor; no GPU fallback."
+  },
+  "tapered_profile_bevel": {
+    "selection": "1..64 unique edges on one open convex planar reference-face rim chain; nonnegative widths exactly cover endpoints, zeros only at chain ends",
+    "constraints": [
+      "New tapered operation retains legacy variable_profile_bevel strictly-positive behavior. At least one width must be positive; only chain endpoints may have zero width; closed rims, interior zeros, negative/nonfinite widths and all-zero chains reject.",
+      "Each zero endpoint retains its original source vertex as a shared tip; positive-positive bands are explicit-diagonal quads and zero-positive terminal bands are genuine triangles. No duplicate tip vertices or zero-area quads.",
+      "2..17 monotone authored profile samples from [0,1] to [1,0]; existing convex planar reference/trivalent uncreased neighborhood and stable three-plane miter bounds apply.",
+      "All positive widths are below one quarter of every incident edge. Positive profile features and every affected ideal triangle altitude determine the final precision bound; zero widths do not disable source/operand/f32 audits.",
+      "Retained face identity and affine corner fields survive; generated bands have explicit charts and reference material/shading/mean colors. Full represented topology and contact validation precede publication.",
+      "Named vertex width groups must be nonempty, disjoint and cover all selected-edge vertices exactly; program groups and reference face resolve on every regeneration.",
+      "wrist_topology_primitives_v1 guards current content, history and retained request receipts. See docs/tapered-profile-bevel.md."
+    ],
+    "face_roles": [
+      "faces",
+      "modified_faces",
+      "bevel_faces",
+      "termination_faces",
+      "profile_band_<i>"
+    ],
+    "example": {
+      "kind": "tapered_profile_bevel",
+      "parameters": {
+        "edges": [
+          17
+        ],
+        "reference_face": 9,
+        "params": {
+          "widths": [
+            {
+              "vertex": 5,
+              "width": 0
+            },
+            {
+              "vertex": 6,
+              "width": 0.25
+            }
+          ],
+          "profile": [
+            [
+              0,
+              1
+            ],
+            [
+              0.25,
+              0.75
+            ],
+            [
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    "edge_roles": [],
+    "vertex_roles": [
+      "tips"
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 1,
+        "max": 64
+      },
+      "profile_samples": {
+        "min": 2,
+        "max": 17
+      },
+      "source_vertices": 8192,
+      "source_faces": 8192,
+      "source_edges": 16384,
+      "source_polygon_corners": 32768,
+      "reference_face_corners": 128,
+      "generated_vertices": 1105,
+      "generated_faces": 1024,
+      "minimum_normalized_profile_feature": 1e-06,
+      "maximum_width_to_incident_edge_ratio_exclusive": 0.25,
+      "maximum_retained_affine_fraction_exclusive": 0.4,
+      "relative_minimum_final_triangle_altitude_exclusive": 1e-08,
+      "minimum_retained_triangle_altitude_ratio": 0.999,
+      "relative_coordinate_bound": 100000000.0,
+      "relative_placement_error": 1e-05,
+      "minimum_dihedral_sine": 0.001,
+      "minimum_absolute_unit_normal_determinant": 0.0001,
+      "minimum_relative_face_normal_magnitude_exclusive": 1e-08,
+      "maximum_miter_width_ratio": 8,
+      "width_entries": {
+        "min": 1,
+        "max": 128
+      },
+      "resolved_selected_vertices": {
+        "min": 2,
+        "max": 65
+      },
+      "width_groups": {
+        "min": 1,
+        "max": 65
+      },
+      "minimum_width_scaled_profile_feature_to_maximum_width": 1e-06
+    },
+    "attribute_policy": "Touched retained charts must be per-face affine UV0/UV1/colors; nonaffine charts reject. Retained identity/material/shading and independently interpolated fields remain on source charts. Generated bands inherit reference-face material/shading, use individual projected local orthonormal metric UV0 and matching UV1 when present, and constant reference-face arithmetic mean color. Each optional channel is present on both incident parents or absent on both. Generated band boundaries are seams; split retained seam rails inherit seams; incident creases reject and untouched edge metadata remains. Modified faces retain self-provenance; generated faces name both incident source faces.",
+    "example_context": "Illustrative IDs only; see docs/examples/tapered-profile-bevel.jsonl for a semantic editable open-chain example."
+  },
+  "quad_transition_bridge": {
+    "selection": "Two disjoint oriented boundary loops in an exact 2:1 count ratio; even coarse count4..32, fine8..64; unique geometric anchors",
+    "constraints": [
+      "Explicit bounded transition template; anchors choose the phase. No arbitrary remeshing or smooth continuity promise.",
+      "Original endpoint vertices, source faces and their fields remain exact. An interior fine-count ring interpolates between source loops with t=0.5, except fine index4k+2 at0.625; corresponding coarse positions use even vertices or adjacent midpoint.",
+      "For coarse count N, produces 7N/2 genuine four-corner faces and2N interior vertices. Persistent diagonal chosen deterministically; straight/collapsed corners, folded faces, new contacts and unsupported correspondence reject.",
+      "Uniform source-owner material/shading, all-or-none UV1/colors and coherent shared-vertex colors required. Source seams retained; new interior edges are seams with crease0.",
+      "Budgets precede source validation; original f64 target and source operands audited against final triangle altitudes and edges. Full topology and represented spatial validation.",
+      "Direct arrays, separate named second selection and separately count-checked program second target; anchors and tolerance are scalar-program controls.",
+      "wrist_topology_primitives_v1 required; docs/quad-transition-bridge.md specifies exact limits."
+    ],
+    "face_roles": [
+      "faces",
+      "bridge"
+    ],
+    "edge_roles": [
+      "first",
+      "second"
+    ],
+    "vertex_roles": [
+      "first",
+      "second",
+      "inserted",
+      "transition",
+      "coarse_poles",
+      "fine_poles"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "result_faces": 16384,
+      "result_vertices": 65536,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06,
+      "coarse_edges": {
+        "min": 4,
+        "max": 32
+      },
+      "fine_edges": {
+        "min": 8,
+        "max": 64
+      },
+      "generated_quads": 112,
+      "generated_vertices": 64
+    },
+    "attribute_policy": "Original faces/UV0/UV1/colors unchanged. Generated quads use uniform owner material/shading, unit UV0 and optional matching UV1, exact endpoint and interpolated interior colors. Every generated face records all incident source owner ancestry. Existing edge metadata survives; new edges are seams.",
+    "example": {
+      "kind": "quad_transition_bridge",
+      "parameters": {
+        "first": [
+          10,
+          11,
+          12,
+          13
+        ],
+        "second": [
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37
+        ],
+        "first_anchor": [
+          1,
+          0,
+          0
+        ],
+        "second_anchor": [
+          1,
+          0,
+          2
+        ],
+        "anchor_tolerance": 0.01
+      }
+    },
+    "example_context": "Illustrative source boundary IDs; docs/examples/quad-transition-bridge.jsonl is runnable with semantic targets."
+  },
+  "quad_resample_boundary": {
+    "selection": "One regular one-quad-per-mouth-edge collar with a planar closed mouth and fixed disjoint opposite ring; one seed included among explicit pins",
+    "constraints": [
+      "4..64 source/output edges; equal counts or exact2:1 ratio with even coarse count. Source collar has one distinct quad per mouth edge and shared rails; no other source faces may attach to mouth vertices.",
+      "Pinned arc-length sampler retains pin IDs/positions and allocates at least one edge per pin interval. Unpinned bends may become chords; pin every corner when the source perimeter must remain exact.",
+      "Replaces the collar with genuine quads using the bridge transition template; fixed opposite ring and all unselected faces remain unchanged. Added/removed mouth vertices follow explicit pin policy.",
+      "Equal counts produce N quads; exact2:1 produces7*min(source_count,count)/2 quads and max(source_count,count) interior transition vertices.",
+      "The immediate source collar must be regular, with one distinct quad per mouth edge. An increased-resolution mouth can expose a valid regular fine collar and be resampled again; a reduced-resolution mouth generally lacks this layout and rejects. Named loop/opposite outputs support subsequent bridge, extrusion and shell operations.",
+      "Source-owner metadata coherence, original interpolation operands, resulting local feature precision, topology and contact checks match bounded quad transition policy.",
+      "Seed and pins are separate named vertex selections or count-checked program targets, resolved again on regeneration. wrist_topology_primitives_v1 required. See docs/quad-resample-boundary.md."
+    ],
+    "face_roles": [
+      "faces",
+      "resampled_faces"
+    ],
+    "edge_roles": [
+      "loop",
+      "opposite"
+    ],
+    "vertex_roles": [
+      "loop",
+      "pins",
+      "inserted",
+      "transition",
+      "opposite"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "result_faces": 16384,
+      "result_vertices": 65536,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06,
+      "selected_edges": {
+        "min": 4,
+        "max": 64
+      },
+      "count": {
+        "min": 4,
+        "max": 64
+      },
+      "pins": {
+        "min": 1,
+        "max": 64
+      }
+    },
+    "attribute_policy": "Retain fixed-ring positions and unaffected face fields. Rebuilt collar uses uniform owner material/shading, explicit unit UV0/optional UV1 charts, sampled mouth colors, exact fixed-ring colors and interpolated transition colors; optional presence/coherent source colors required. Preserve compatible resampled mouth seam/crease and surviving opposite policies; new interiors are seams. Generated ancestry names all replaced collar faces.",
+    "example": {
+      "kind": "quad_resample_boundary",
+      "parameters": {
+        "edges": [
+          10,
+          11,
+          12,
+          13
+        ],
+        "seed": 1,
+        "pins": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "count": 8
+      }
+    },
+    "example_context": "Illustrative collar IDs only; use docs/examples/quad-resample-boundary.jsonl."
+  },
+  "offset_surface_edge_loop": {
+    "selection": "3..256 distinct internal loop edges and equally many distinct quad side faces forming one compatible faceted collar",
+    "constraints": [
+      "Unfold each source quad across its represented triangle diagonal; cut at positive physical distance into selected side. This is distance from the root line in each developed quad, not arbitrary global geodesic propagation.",
+      "Both incident side faces must agree on each shared rail hit within final-feature bounds. Incompatible collars, boundary/open/branched loops, crossing opposite boundary, collapsed partitions or excessive displacement/distance beyond miter_limit[1,64] reject.",
+      "Partition each original represented triangle; source piecewise-planar surface is preserved. Each old quad yields four planar triangle/quad children, not an all-quad result. New loop has2N edges/vertices including source-diagonal crossings.",
+      "Original vertices and unselected face fields remain exact; child corner fields barycentrically sample each owner source triangle without averaging across seams.",
+      "Source plus candidate budgets4096faces,16384vertices,32768edges,16384triangles. Net+3Nfaces,+2Nvertices,+5Nedges,+4Nderivedtriangles.",
+      "Original operands, source feature scales, all child triangle altitudes, f32 conversion, represented facet membership and developed-distance residuals audited before full topology/contact validation.",
+      "Separate side_faces selection/program target resolves on regeneration. wrist_topology_primitives_v1 required; see docs/surface-support-loop.md."
+    ],
+    "face_roles": [
+      "strip",
+      "modified"
+    ],
+    "edge_roles": [
+      "root",
+      "loop",
+      "source_diagonals"
+    ],
+    "vertex_roles": [
+      "loop"
+    ],
+    "limits": {
+      "candidate_faces": 4096,
+      "candidate_vertices": 16384,
+      "candidate_edges": 32768,
+      "candidate_triangles": 16384,
+      "selected_edges": {
+        "min": 3,
+        "max": 256
+      },
+      "side_faces": {
+        "min": 3,
+        "max": 256
+      },
+      "corners_per_side_face": 4,
+      "generated_vertices": 512,
+      "replacement_faces": 1024,
+      "miter_limit": {
+        "min": 1,
+        "max": 64
+      },
+      "relative_planarity": 2e-06,
+      "relative_placement_error": 2e-06,
+      "relative_coordinate_bound": 100000000.0,
+      "relative_miter_operand_bound": 100000000.0,
+      "relative_physical_offset_residual": 2e-06
+    },
+    "attribute_policy": "Preserve the actual source triangles by subdivision. Material/shading/provenance follow each source face; UV0, independent optional UV1 and colors use original-triangle barycentrics. Original corners and unselected faces remain exact; source seams/creases survive split rails, fresh support edges are unseamed with crease0. Output is mixed triangles/quads; use variable_shell for subsequent thickness.",
+    "example": {
+      "kind": "offset_surface_edge_loop",
+      "parameters": {
+        "edges": [
+          23,
+          24,
+          25,
+          26
+        ],
+        "side_faces": [
+          15,
+          16,
+          17,
+          18
+        ],
+        "distance": 0.25,
+        "miter_limit": 4
+      }
+    },
+    "example_context": "Illustrative internal collar IDs; docs/examples/surface-support-loop.jsonl supplies a runnable curved collar program."
   }
 }

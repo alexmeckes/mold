@@ -1,0 +1,19 @@
+{
+  "status": "pass",
+  "purpose": "inspect real logical quad transitions before support partitions and shell",
+  "matches_acceptance_mesh": true,
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "binary_sha256": "05c7099dcde9cd57f2e662cc52a08b6babd3510a1767989f78137d0209bdfce6",
+  "program_steps": 7,
+  "logical_faces": 97,
+  "quad_faces": 93,
+  "program_sha256": "1c480fd543ed679fa6db922787deaaf3e18b07246c7e1b8e84a3078316b6b611",
+  "acceptance_snapshot_sha256": "1df3dbd338b35d2a2c96f5afc0eeadbad69aae18d5e798a70aebc9b5b9046b12"
+}

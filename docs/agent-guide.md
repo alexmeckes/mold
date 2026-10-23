@@ -45,6 +45,17 @@ for correspondence. [Surface wireframes](surface-wireframe.md) support developab
 faceted cages with bounded junction angles, not arbitrary doubly curved meshes.
 All secondary targets resolve again during parameter regeneration.
 
+Use [tapered bevels](tapered-profile-bevel.md) for shared zero-width endpoints on
+open convex rim chains; the original variable-width operation remains positive-only.
+[Quad transitions](quad-transition-bridge.md) join explicit 2:1 boundary counts without
+resampling their endpoints. [Quad resampling](quad-resample-boundary.md) instead rebuilds
+one regular collar, retaining pins and the opposite ring; `seed` and `pins` are separate
+vertex targets. [Faceted support offsets](surface-support-loop.md) use separate side-face
+targets and preserve source triangles by partitioning them, so their output contains
+triangles as well as quads. Use a complete-component variable shell after these cuts.
+All four expose direct, selection, scalar-program and JSONL APIs, guarded by
+`wrist_topology_primitives_v1`. See the [wrist workflow](wrist-housing.md).
+
 Use [variable-width bevels](variable-profile-bevel.md) with a separate exactly-one-face
 reference target and disjoint vertex width groups covering all selected edge endpoints.
 [Surface blends](surface-blends.md) derive slopes from adjacent source triangles;

@@ -16,6 +16,12 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Tapered bevel tips](tapered-profile-bevel.md): open convex rim bevels ending at shared zero-width tips.
+- [Unequal quad bridges](quad-transition-bridge.md): explicit 2:1 transition patterns retaining endpoint loops.
+- [Quad collar resampling](quad-resample-boundary.md): pinned mouth sampling with a fixed opposite ring.
+- [Faceted physical support loops](surface-support-loop.md): intrinsic cuts preserving source triangle surfaces.
+- [Robot wrist housing](wrist-housing.md): editable combined topology-transition workflow.
+
 - [Variable-width profile bevels](variable-profile-bevel.md): explicit endpoint widths on connected convex reference rims.
 - [Surface-matched bridges and fills](surface-blends.md): adjacent-face slope controls with a sampled join-angle acceptance bound.
 - [Quad shells](quad-shell.md): weighted thickness retaining logical quad skins and boundary walls.

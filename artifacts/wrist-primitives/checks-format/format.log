@@ -1,0 +1,32 @@
+Diff in /Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model/tests/quad_loop_transitions.rs:167:
+             assert_eq!(out.vertices[id], mesh.vertices[id]);
+         }
+         assert!(mesh.faces.keys().all(|id| !out.faces.contains_key(id)));
+-        assert!(out
+-            .edges
+-            .values()
+-            .all(|e| [1, 2].contains(&incidence(&out, e))));
++        assert!(
++            out.edges
++                .values()
++                .all(|e| [1, 2].contains(&incidence(&out, e)))
++        );
+         assert_quads(&out, &p.output_roles["faces"]);
+         for id in &p.output_roles["faces"] {
+             assert_eq!(p.provenance[id].len(), n);
+Diff in /Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model/tests/quad_loop_transitions.rs:279:
+             );
+         }
+ 
+-        assert!(out
+-            .edges
+-            .values()
+-            .all(|e| [1, 2].contains(&incidence(&out, e))));
++        assert!(
++            out.edges
++                .values()
++                .all(|e| [1, 2].contains(&incidence(&out, e)))
++        );
+     }
+ }
+ #[test]

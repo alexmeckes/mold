@@ -1,0 +1,21 @@
+{
+  "status": "fail",
+  "mode": "gpu",
+  "output": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/wrist-primitives/checks-final",
+  "checks": [
+    {
+      "name": "format",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--check"
+      ],
+      "exit_code": 1,
+      "seconds": 1.951
+    }
+  ],
+  "release_lto": "off",
+  "optimization": "paused",
+  "error": "format failed (1); see /Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/wrist-primitives/checks-final/format.log"
+}

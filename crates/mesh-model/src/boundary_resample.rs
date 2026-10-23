@@ -18,9 +18,9 @@ pub(crate) fn build(
     detailed(source, edges, seed, pins, count).map(|(plan, _)| plan)
 }
 
-type PreciseTargets = BTreeMap<VertexId, [f64; 3]>;
+pub(crate) type PreciseTargets = BTreeMap<VertexId, [f64; 3]>;
 
-fn detailed(
+pub(crate) fn detailed(
     source: &PolyMesh,
     edges: &[EdgeId],
     seed: VertexId,
@@ -304,7 +304,7 @@ fn detailed(
     Ok((plan, precise_targets))
 }
 
-fn interpolate<const N: usize>(
+pub(crate) fn interpolate<const N: usize>(
     values: &[[f32; N]],
     weights: &[(usize, f64)],
 ) -> Result<[f32; N], ModelError> {
@@ -352,7 +352,11 @@ fn interpolate<const N: usize>(
     Ok(represented)
 }
 
-fn audit(mesh: &PolyMesh, targets: &PreciseTargets, faces: &[FaceId]) -> Result<(), ModelError> {
+pub(crate) fn audit(
+    mesh: &PolyMesh,
+    targets: &PreciseTargets,
+    faces: &[FaceId],
+) -> Result<(), ModelError> {
     let position = |v: VertexId| {
         targets
             .get(&v)
