@@ -296,7 +296,9 @@ pub(crate) fn dependencies<'a>(edit: &'a Edit, primary: &Target) -> Result<Vec<&
                 dependencies.push(t);
             }
         }
-        Edit::QuadJunction { .. } => check_target(primary, EntityKind::Face, 64)?,
+        Edit::SolvedQuadJunction { .. } | Edit::QuadJunction { .. } => {
+            check_target(primary, EntityKind::Face, 64)?
+        }
         _ => {}
     }
     if let Some(path) = path {
@@ -371,4 +373,28 @@ pub(crate) fn bind(
         _ => {}
     }
     Ok(())
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SolvedJunction {
+    pub boundary_anchor: [Scalar; 3],
+    pub anchor_tolerance: Scalar,
+    pub topology: mesh_model::solved_quad_junction::Topology,
+    pub iterations: u32,
+    pub tolerance: Scalar,
+    #[serde(default)]
+    pub reference: Option<mesh_model::character_topology::ReferenceSurface>,
+}
+impl SolvedJunction {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::solved_quad_junction::Params> {
+        Ok(mesh_model::solved_quad_junction::Params {
+            boundary_anchor: values(&self.boundary_anchor, p)?,
+            anchor_tolerance: self.anchor_tolerance.evaluate(p)?,
+            topology: self.topology.clone(),
+            iterations: self.iterations,
+            tolerance: self.tolerance.evaluate(p)?,
+            reference: self.reference.clone(),
+        })
+    }
 }

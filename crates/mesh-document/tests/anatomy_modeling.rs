@@ -219,3 +219,56 @@ fn semantic_targets_and_new_catalogue_are_strict() {
             .is_err()
     );
 }
+
+#[test]
+fn solved_junction_program_regenerates_replays_and_rejects_atomically() {
+    let request: Value = include_str!("../../../docs/examples/solved-quad-junction.jsonl")
+        .lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap())
+        .find(|v| v["command"] == "apply")
+        .unwrap();
+    let program: Program =
+        serde_json::from_value(request["commands"][0]["program"].clone()).unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    let commands = vec![Command::DefineProgram {
+        program: program.clone(),
+    }];
+    d.apply_commands("solve", commands.clone(), &mut Reference)
+        .unwrap();
+    assert_eq!(
+        d.content().outputs["junction.vertices.poles_3"]
+            .entities
+            .len(),
+        2
+    );
+    assert!(
+        d.apply_commands("solve", commands, &mut Reference)
+            .unwrap()
+            .replayed
+    );
+    let mut loaded = Document::from_json(&d.to_json().unwrap()).unwrap();
+    loaded
+        .apply_commands(
+            "tighten",
+            vec![Command::SetParameters {
+                values: BTreeMap::from([("residual".into(), 1e-6)]),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    let old = loaded.content().clone();
+    let mut bad = serde_json::to_value(program).unwrap();
+    bad["steps"][2]["action"]["operation"]["params"]["iterations"] = json!(1);
+    assert!(
+        loaded
+            .apply_commands(
+                "bad",
+                vec![Command::DefineProgram {
+                    program: serde_json::from_value(bad).unwrap()
+                }],
+                &mut Reference
+            )
+            .is_err()
+    );
+    assert_eq!(*loaded.content(), old);
+}

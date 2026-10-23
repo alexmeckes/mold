@@ -459,3 +459,101 @@ fn curved_existing_quad_disk_keeps_spatial_boundary_and_projects_only_guides() {
         );
     }
 }
+
+#[test]
+fn solved_presets_are_harmonic_and_keep_exact_boundary() {
+    for topology in [
+        solved_quad_junction::Topology::HorizontalPoleQuartet {},
+        solved_quad_junction::Topology::VerticalPoleQuartet {},
+    ] {
+        let source = grid();
+        let faces = source.faces.keys().copied().collect::<Vec<_>>();
+        let params = solved_quad_junction::Params {
+            boundary_anchor: [0., 0., 0.],
+            anchor_tolerance: 1e-4,
+            topology,
+            iterations: 512,
+            tolerance: 1e-6,
+            reference: None,
+        };
+        let p = solved_quad_junction::build(&source, &faces, &params).unwrap();
+        check(&source, &p);
+        let mesh = evaluate_reference(&p).unwrap();
+        assert_eq!(
+            p,
+            solved_quad_junction::build(&source, &faces, &params).unwrap()
+        );
+        for v in &p.vertex_roles["boundary"] {
+            assert_eq!(mesh.vertices[v], source.vertices[v]);
+        }
+        for v in &p.vertex_roles["interior"] {
+            let adjacent = mesh
+                .edges
+                .values()
+                .filter(|e| e.vertices.contains(v))
+                .map(|e| {
+                    if e.vertices[0] == *v {
+                        e.vertices[1]
+                    } else {
+                        e.vertices[0]
+                    }
+                })
+                .collect::<Vec<_>>();
+            for k in 0..3 {
+                let avg = adjacent
+                    .iter()
+                    .map(|j| f64::from(mesh.vertices[j][k]))
+                    .sum::<f64>()
+                    / adjacent.len() as f64;
+                assert!(
+                    (f64::from(mesh.vertices[v][k]) - avg).abs() <= f64::from(params.tolerance)
+                );
+            }
+        }
+        let mut bad = params.clone();
+        bad.iterations = 1;
+        assert!(solved_quad_junction::build(&source, &faces, &bad).is_err());
+        bad.iterations = 4096;
+        bad.tolerance = 1e-12;
+        // f64 iterations can converge while represented f32 positions cannot
+        // certify the requested residual; reject instead of overstating fit.
+        assert!(solved_quad_junction::build(&source, &faces, &bad).is_err());
+    }
+}
+
+#[test]
+fn solved_curved_boundary_and_reference_are_bounded() {
+    let mut source = grid();
+    // A shallow spherical chart: explicit supported warped quads.
+    for p in source.vertices.values_mut() {
+        p[2] = 100. - (10000. - (p[0] - 2.).powi(2) - (p[1] - 2.).powi(2)).sqrt();
+    }
+    for f in source.faces.values_mut() {
+        f.quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+    }
+    validate(&source).unwrap();
+    let faces = source.faces.keys().copied().collect::<Vec<_>>();
+    let mut params = solved_quad_junction::Params {
+        boundary_anchor: source.vertices[&VertexId(1)],
+        anchor_tolerance: 1e-4,
+        topology: solved_quad_junction::Topology::HorizontalPoleQuartet {},
+        iterations: 512,
+        tolerance: 1e-6,
+        reference: None,
+    };
+    let p = solved_quad_junction::build(&source, &faces, &params).unwrap();
+    let mesh = evaluate_reference(&p).unwrap();
+    validate(&mesh).unwrap();
+    for v in &p.vertex_roles["boundary"] {
+        assert_eq!(source.vertices[v], mesh.vertices[v]);
+    }
+    params.reference = Some(character_topology::ReferenceSurface {
+        mesh: source.clone(),
+        faces: faces.clone(),
+        max_distance: 0.2,
+    });
+    let projected = solved_quad_junction::build(&source, &faces, &params).unwrap();
+    validate(&evaluate_reference(&projected).unwrap()).unwrap();
+    params.reference.as_mut().unwrap().max_distance = 1e-9;
+    assert!(solved_quad_junction::build(&source, &faces, &params).is_err());
+}

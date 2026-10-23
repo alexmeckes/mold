@@ -21,6 +21,7 @@ pub mod quad_resample_boundary;
 pub mod quad_shell;
 pub mod quad_strip_remove;
 pub mod quad_transition_bridge;
+pub mod solved_quad_junction;
 pub mod surface_matched_bridge;
 pub mod surface_matched_fill;
 pub mod surface_offset_band;
@@ -420,6 +421,10 @@ pub enum Operation {
         pins: Vec<VertexId>,
         handles: Vec<arap_deform::Handle>,
         params: arap_deform::Params,
+    },
+    SolvedQuadJunction {
+        faces: Vec<FaceId>,
+        params: Box<solved_quad_junction::Params>,
     },
     QuadJunction {
         faces: Vec<FaceId>,
@@ -1694,6 +1699,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             handles,
             params,
         } => return arap_deform::build(source, vertices, pins, handles, params),
+        Operation::SolvedQuadJunction { faces, params } => {
+            return solved_quad_junction::build(source, faces, params);
+        }
         Operation::QuadJunction { faces, params } => {
             return quad_junction::build(source, faces, params);
         }
@@ -2220,6 +2228,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::SurfaceTrace { .. }
         | Operation::CurveSculpt { .. }
         | Operation::ArapDeform { .. }
+        | Operation::SolvedQuadJunction { .. }
         | Operation::QuadJunction { .. }
         | Operation::RetopoStrip { .. }
         | Operation::RetopoBridge { .. }

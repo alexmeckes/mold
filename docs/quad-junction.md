@@ -127,3 +127,36 @@ root:
 ```sh
 CARGO_PROFILE_RELEASE_LTO=off cargo test --release -p mesh-model --test quad_junction --locked
 ```
+
+## Solved preset placement
+
+`solved_quad_junction` chooses `horizontal_pole_quartet` or
+`vertical_pole_quartet` connectivity and computes the nine interior positions.
+It accepts a quad disk with exactly sixteen boundary samples. Its `params` fields
+are `boundary_anchor`, `anchor_tolerance`, `topology`, `iterations`, `tolerance`
+and optional `reference`; there is no `interior_points` field. Direct operations
+include `faces`; selection edits consume a face selection, and scalar programs
+consume a count-checked face target. Program anchor, anchor tolerance and residual
+tolerance support scalar expressions; the iteration count is an integer.
+
+The solver starts all nine interiors at the boundary centroid, then performs
+simultaneous uniform graph Laplacian updates in deterministic index order using
+f64 arithmetic. If a reference is supplied, every update is projected to that
+explicit surface, within `max_distance`, before residual measurement. The boundary
+never projects or moves. This is a projected fixed-point solve, with no guarantee
+that a particular reference admits a valid solution.
+
+`iterations` must be 1..4096; `tolerance` must be finite in `(0,1]`. Convergence
+requires the maximum interior update distance divided by the minimum boundary
+edge length to be at most `tolerance`. The final represented f32 output is checked
+again using a fresh update, including reference projection. A residual that cannot
+be represented at the requested tolerance rejects. Failure to converge rejects the operation.
+A converged solution still must pass every source/output topology, strict convexity,
+precision, intersection and attribute check described above. A loose solver tolerance
+does not relax those checks. Attributes, ancestry and named outputs match the
+authored operation. No anatomical layout inference or automatic retopology is implied.
+Native replay requires `solved_quad_junction_v1`.
+
+The [runnable scalar example](examples/solved-quad-junction.jsonl) builds a planar
+4-by-4 disk, solves its horizontal pole quartet and regenerates with a tighter
+tolerance. Run it through `mesh-cli run --reference` and check every response.

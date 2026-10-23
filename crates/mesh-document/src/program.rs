@@ -226,6 +226,9 @@ pub enum Edit {
         handles: Vec<crate::program_anatomy::ProgramHandle>,
         params: crate::program_anatomy::Arap,
     },
+    SolvedQuadJunction {
+        params: Box<crate::program_anatomy::SolvedJunction>,
+    },
     QuadJunction {
         params: Box<crate::program_anatomy::Junction>,
     },
@@ -1344,6 +1347,9 @@ impl Edit {
                     .map(|h| h.compile(p))
                     .collect::<Result<_>>()?,
                 params: params.compile(p)?,
+            },
+            Self::SolvedQuadJunction { params } => SelectionOperation::SolvedQuadJunction {
+                params: Box::new(params.compile(p)?),
             },
             Self::QuadJunction { params } => SelectionOperation::QuadJunction {
                 params: Box::new(params.compile(p)?),
