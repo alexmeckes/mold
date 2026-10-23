@@ -178,6 +178,11 @@ def pole_route(s, front):
         poles.append(pole)
     s.evidence['pole_route'] = dict(steps=2,late_failure_atomic=True,fixed_vertices=len(before['vertices']),
         changed_faces=len(changed),**surface.audit_fields(before,after,changed),**head.closed(after,len(before['faces'])))
+    # Replaced source faces retire from static selections. Rebuild the target
+    # from surviving collar faces plus the junction's named replacement output.
+    collar=surface.ids(s,'fair_region',9)
+    patch=surface.ids(s,'corner_flow.faces',16)
+    local.named(s,'fair_region',sorted(set(collar+patch)),'face')
     return poles
 
 
@@ -273,7 +278,7 @@ def fair(s):
     boundary=set(previous.boundary(before,selected))
     interior={v for f in selected for v in before['faces'][str(f)]['vertices']}-boundary
     params=dict(strength=.9,iterations=256,tolerance=1e-5,max_displacement=.02)
-    report=s.surface(dict(kind='inspect_subdivision_patch_fair',selection='fair_region',pins='fair_landmark',params=params))['report']
+    report=s.surface(dict(kind='inspect_subdivision_patch_fair',selection='fair_region',pins='fair_landmark',params=params))['result']['report']
     head.apply(s,'fairing',dict(kind='subdivision_patch_fair',pins='fair_landmark',params=params),'fair_region')
     after=s.snapshot('after-fair-cage')
     assert before['faces']==after['faces'] and before['edges']==after['edges'] and before['game_attributes']==after['game_attributes']
