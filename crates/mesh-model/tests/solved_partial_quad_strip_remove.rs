@@ -76,3 +76,37 @@ fn topology_order_and_rigid_placement_do_not_change_template() {
             .any(|v| (0..3).all(|k| (plan.topology.vertices[v][k] - expected[k]).abs() < 0.00001))
     );
 }
+#[test]
+fn curved_source_distance_certificate_accepts_and_rejects_requested_bounds() {
+    let mut source = source();
+    let curve = |p: [f32; 3]| {
+        [
+            p[0],
+            p[1],
+            0.015 * p[0] * p[0] + 0.01 * p[1] * p[1] + 0.005 * p[0] * p[1],
+        ]
+    };
+    for p in source.vertices.values_mut() {
+        *p = curve(*p);
+    }
+    for face in source.faces.values_mut() {
+        face.quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+    }
+    let faces = source.faces.keys().copied().collect::<Vec<_>>();
+    let mut p = params();
+    p.boundary_anchor = curve(p.boundary_anchor);
+    p.row = p.row.into_iter().map(curve).collect();
+    p.max_distance = 0.1;
+    let plan = build(&source, &faces, &p).unwrap();
+    assert_eq!(plan.output_roles["patch"].len(), 18);
+    for id in &plan.vertex_roles["boundary"] {
+        assert_eq!(plan.topology.vertices[id], source.vertices[id]);
+    }
+    assert!(
+        plan.vertex_roles["interior"]
+            .iter()
+            .any(|v| plan.topology.vertices[v][2] > 0.1)
+    );
+    p.max_distance = 0.000001;
+    assert!(build(&source, &faces, &p).is_err());
+}
