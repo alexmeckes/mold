@@ -1,0 +1,5 @@
+{"command":"describe_operation","operation":"solved_quad_junction"}
+{"command":"apply","request_id":"solve","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"residual":{"value":1e-05,"min":1e-07,"max":0.001}},"steps":[{"name":"base","action":{"kind":"plane","size":[4,4]}},{"name":"grid","action":{"kind":"edit","target":{"source":{"kind":"output","step":"base","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"subdivide_faces","segments":4}}},{"name":"junction","action":{"kind":"edit","target":{"source":{"kind":"output","step":"grid","role":"faces"},"entity_kind":"face","min_count":16,"max_count":16},"operation":{"kind":"solved_quad_junction","params":{"boundary_anchor":[-2,-2,0],"anchor_tolerance":0.0001,"topology":{"kind":"horizontal_pole_quartet"},"iterations":512,"tolerance":{"parameter":"residual"}}}}}]}}]}
+{"command":"resolve","name":"junction.vertices.poles_3"}
+{"command":"apply","request_id":"refine","expected_revision":1,"commands":[{"command":"set_parameters","values":{"residual":1e-06}}]}
+{"command":"inspect"}

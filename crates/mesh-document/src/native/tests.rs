@@ -3799,3 +3799,79 @@ fn fit_patch_boundary_capability_guard_covers_current_history_redo_and_retained_
         &serde_json::json!({"kind":"fit_loop_curve"})
     ));
 }
+
+#[test]
+fn solved_quad_junction_capability_guard_covers_current_history_redo_and_retained_receipts() {
+    let request: serde_json::Value = serde_json::from_str(
+        include_str!("../../../../docs/examples/solved-quad-junction.jsonl")
+            .lines()
+            .nth(1)
+            .unwrap(),
+    )
+    .unwrap();
+    let program: program::Program =
+        serde_json::from_value(request["commands"][0]["program"].clone()).unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "patch",
+        vec![Command::DefineProgram { program }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        let state: FileEnvelope = serde_json::from_str(&d.to_json().unwrap()).unwrap();
+        let mut payload = state.payload;
+        match stage {
+            0 => {
+                assert!(uses_solved_quad_junction(&payload.content));
+                payload.history.clear();
+                payload.requests.clear();
+            }
+            1 => {
+                assert!(!uses_solved_quad_junction(&payload.content));
+                assert!(payload.history.iter().any(uses_solved_quad_junction));
+                payload.requests.clear();
+            }
+            _ => {
+                assert!(!uses_solved_quad_junction(&payload.content));
+                assert!(!payload.history.iter().any(uses_solved_quad_junction));
+                assert!(payload.requests.values().any(uses_solved_quad_junction));
+            }
+        }
+        payload.capabilities = capabilities_before("solved_quad_junction_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(payload))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("solved_quad_junction_v1"),
+            "stage {stage}"
+        );
+        if stage == 0 {
+            d.undo().unwrap();
+        } else if stage == 1 {
+            d.apply_commands(
+                "replace-redo",
+                vec![Command::Operation {
+                    operation: Operation::Primitive(mesh_model::Primitive::Plane {
+                        size: [2., 2.],
+                    }),
+                    output_prefix: None,
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+    }
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("solved_quad_junction_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"solved_quad_junction_v1".into())
+    );
+    assert!(!uses_solved_quad_junction(
+        &serde_json::json!({"kind":"fit_loop_curve"})
+    ));
+}

@@ -9240,5 +9240,67 @@
       }
     },
     "example_context": "Direct shape on a size [2,2] plane with its quad explicitly marked ZeroTwo; resolve current face IDs. See runnable scalar patch example for a four-face cap and parameter regeneration."
+  },
+  "solved_quad_junction": {
+    "native_capability": "solved_quad_junction_v1",
+    "selection": "1..64 quad faces forming a disk with exactly sixteen boundary vertices",
+    "constraints": [
+      "Choose horizontal_pole_quartet or vertical_pole_quartet; nine interior positions are solved deterministically using uniform graph Jacobi relaxation with fixed boundary. No authored connectivity, anatomy inference or global retopology.",
+      "iterations 1..4096 and tolerance (0,1] bound the fixed-point residual divided by minimum boundary edge length, certified again at final represented f32 positions using a fresh projected update. Nonconvergence or unrepresentable tolerance rejects atomically. Optional reference projects each interior update; boundaries never move.",
+      "All authored quad junction source/output, convexity, precision, spatial, attribute and resource checks apply independently of convergence."
+    ],
+    "example_context": "Illustrative revision-scoped IDs on a 4-by-4 quad disk spanning [0,4] in XY. Prefer the runnable count-checked scalar example in docs/examples/solved-quad-junction.jsonl.",
+    "attribute_policy": "Exact retained boundary IDs/positions/fields/edge policies; interior UV0/UV1/colors sample compatible old triangles; source interior topology retires with patch ancestry.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [
+      "boundary",
+      "interior"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5"
+    ],
+    "example": {
+      "kind": "solved_quad_junction",
+      "parameters": {
+        "faces": [
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41
+        ],
+        "params": {
+          "boundary_anchor": [
+            0,
+            0,
+            0
+          ],
+          "anchor_tolerance": 0.001,
+          "topology": {
+            "kind": "horizontal_pole_quartet"
+          },
+          "reference": null,
+          "iterations": 512,
+          "tolerance": 1e-05
+        }
+      }
+    }
   }
 }
