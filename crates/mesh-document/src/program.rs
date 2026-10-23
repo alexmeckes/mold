@@ -23,6 +23,20 @@ pub struct CurveLandmark {
     pub pinned: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PoleRouteStep {
+    pub endpoints: [[Scalar; 3]; 2],
+    pub rotation: u32,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PoleRouteParams {
+    pub steps: Vec<PoleRouteStep>,
+    pub anchor_tolerance: Scalar,
+    pub max_distance: Scalar,
+}
+
 /// A literal or a bounded affine reference; no scripting or arbitrary expressions.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(untagged)]
@@ -271,6 +285,9 @@ pub enum Edit {
         #[serde(default)]
         masks: Vec<crate::program_character::ProgramMask>,
         params: Box<crate::program_character::Params>,
+    },
+    QuadPoleRoute {
+        params: PoleRouteParams,
     },
     QuadPoleRelocate {
         rotation: u32,
@@ -1436,6 +1453,25 @@ impl Edit {
                     .collect::<Result<_>>()?,
                 params: Box::new(params.compile(p)?),
             },
+            Self::QuadPoleRoute { params } => SelectionOperation::QuadPoleRoute {
+                params: mesh_model::quad_pole_route::Params {
+                    steps: params
+                        .steps
+                        .iter()
+                        .map(|s| {
+                            Ok(mesh_model::quad_pole_route::Step {
+                                endpoints: [
+                                    values(&s.endpoints[0], p)?,
+                                    values(&s.endpoints[1], p)?,
+                                ],
+                                rotation: s.rotation,
+                            })
+                        })
+                        .collect::<Result<_>>()?,
+                    anchor_tolerance: params.anchor_tolerance.evaluate(p)?,
+                    max_distance: params.max_distance.evaluate(p)?,
+                },
+            },
             Self::QuadPoleRelocate {
                 rotation,
                 max_distance,
@@ -2445,7 +2481,8 @@ impl Program {
                         }
                         if matches!(
                             operation,
-                            Edit::QuadPoleRelocate { .. }
+                            Edit::QuadPoleRoute { .. }
+                                | Edit::QuadPoleRelocate { .. }
                                 | Edit::QuadRotateEdge { .. }
                                 | Edit::RetopoExtrudeQuad { .. }
                         ) && (target.entity_kind != EntityKind::Edge
