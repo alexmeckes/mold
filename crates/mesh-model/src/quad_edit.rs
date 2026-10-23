@@ -86,7 +86,7 @@ fn convex_quad(m: &PolyMesh, f: &PolyFace) -> Result<(), ModelError> {
     }
     Ok(())
 }
-fn eligible_quad(m: &PolyMesh, f: &PolyFace, curved: bool) -> Result<(), ModelError> {
+pub(crate) fn eligible_quad(m: &PolyMesh, f: &PolyFace, curved: bool) -> Result<(), ModelError> {
     if !simple_quad(f) {
         return Err(unsupported("quad edit requires simple four-corner faces"));
     }

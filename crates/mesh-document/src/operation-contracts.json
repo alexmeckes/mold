@@ -10066,5 +10066,168 @@
       }
     },
     "example_context": "Illustrative seed ID is revision-scoped. Runnable example uses count-checked geometric selection and scalar program controls."
+  },
+  "solved_quad_strip_insert": {
+    "native_capability": "quad_support_rows_v1",
+    "selection": "3..16 distinct oriented quads forming a regular one-face-wide disk strip; face adjacency is one open path and there are no interior source vertices",
+    "constraints": [
+      "start_anchor/end_anchor resolve uniquely within positive finite anchor_tolerance to vertices one boundary edge inward from opposite endcaps, on opposite rails. They divide the boundary into equal(n+1)-edge spans. No authored connectivity or interior guides.",
+      "Creates2n quads and n new interior row vertices for n source quads, retaining every source boundary vertex/edge and outside face. Generated connectivity has two single-quad endpoint transitions and2(n-1) core quads. Row is start,new0..new(n-1),end; new end-row vertices valence3 and middle vertices valence4.",
+      "Uniform graph Dirichlet placement solves a bounded n<=16 linear system with fixed boundary in f64. Both source and candidate edge lengths/triangle altitudes bound f32 placement error by2e-6 and coordinate conditioning by1e8. Convexity, orientation, topology and intersections reject unsupported curved/skewed neighborhoods.",
+      "Positive finite max_distance<=1e6 certifies complete represented source/replacement triangle surfaces bidirectionally with exact rational audit (depth8/shared2,000,000 pair-work bound). Uncertifiable bounds reject atomically.",
+      "Inherits quad_patch_replace field/protection bounds: coherent UV0/UV1/colors, uniform material/shading, protected retired seams/creases reject. Source<=4096 faces,16384 vertices,16384 triangles,32768 edges; boundary2n+2 and output2n<=32 quads."
+    ],
+    "attribute_policy": "Boundary/outside fields exact; coherent interior UV0/UV1/colors sample source triangles; uniform material/shading retained. New faces record selected source ancestry. No protected retired seam/crease.",
+    "face_roles": [
+      "faces",
+      "patch",
+      "core",
+      "transition_start",
+      "transition_end"
+    ],
+    "edge_roles": [
+      "row",
+      "boundary",
+      "interior"
+    ],
+    "vertex_roles": [
+      "row",
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5"
+    ],
+    "example_context": "Illustrative revision-scoped IDs. docs/examples/quad-support-rows.jsonl uses named/count-checked selection APIs.",
+    "example": {
+      "kind": "solved_quad_strip_insert",
+      "parameters": {
+        "faces": [
+          11,
+          12,
+          13,
+          14
+        ],
+        "params": {
+          "start_anchor": [
+            1,
+            0,
+            0
+          ],
+          "end_anchor": [
+            3,
+            1,
+            0
+          ],
+          "anchor_tolerance": 1e-05,
+          "max_distance": 0.1
+        }
+      }
+    }
+  },
+  "profile_quad_row": {
+    "native_capability": "quad_support_rows_v1",
+    "selection": "3..33 distinct edges forming one connected simple open row; start_anchor uniquely chooses an endpoint",
+    "constraints": [
+      "Endpoints remain pinned automatically. Optional0..32 pin_anchors uniquely resolve distinct interior row landmarks. Explicit rails cover every unpinned interior row vertex exactly once and connect its vertex_anchor to an adjacent off-row toward_anchor. All anchors use positive finite anchor_tolerance.",
+      "profile contains2..32 samples {at,distance}, strictly increasing at from0 to1 and physical nonnegative finite distance<=1e6. Source row arclength s_i fixes evaluation coordinate s_i/L. Piecewise linear interpolation uses f64 arithmetic on f32 controls.",
+      "Effective physical advance is profile(s_i/L)*min(1,min_pinned|s_i-s_pin|/taper_length); taper_length=0 disables attenuation. taper_length is finite in[0,1e6]. Pins remain exact regardless sampled profile. Motion follows each frozen source rail vector with magnitude equal to effective advance, not a uniform fraction.",
+      "Every effective advance must stay below rail_length*(1-1e-6); at least one represented vertex must move. Affected<=256 faces must remain simple eligible quads; ordinary quads remain planar. Original source triangle orientations must stay positive. Whole-mesh topology/intersection validation follows.",
+      "Geometry positions only: IDs, connectivity, face diagonals, all corner fields, seam/crease metadata and material/shading remain exact. Unselected and pinned positions remain exact. Source and candidate local incident triangle-altitude/edge minima bound target f32 error2e-6 and conditioning1e8.",
+      "Positive finite max_distance<=1e6 certifies complete affected source/candidate triangle surfaces bidirectionally with the exact conservative quad_patch_replace audit; uncertifiable bounds reject atomically. Source budgets match solved_quad_strip_insert."
+    ],
+    "attribute_policy": "All topology and attributes exact; only unpinned selected row positions may move. Provenance maps each affected face to itself.",
+    "face_roles": [
+      "faces"
+    ],
+    "edge_roles": [
+      "row"
+    ],
+    "vertex_roles": [
+      "row",
+      "moved",
+      "pinned"
+    ],
+    "example_context": "Illustrative revision-scoped IDs. Use support.edges.row from solved_quad_strip_insert and current geometric rail/pin anchors.",
+    "example": {
+      "kind": "profile_quad_row",
+      "parameters": {
+        "edges": [
+          21,
+          22,
+          23,
+          24,
+          25
+        ],
+        "params": {
+          "start_anchor": [
+            1,
+            0,
+            0
+          ],
+          "anchor_tolerance": 1e-05,
+          "pin_anchors": [
+            [
+              1.5714285714285714,
+              0.5,
+              0
+            ]
+          ],
+          "rails": [
+            {
+              "vertex_anchor": [
+                0.8571428571428571,
+                0.5,
+                0
+              ],
+              "toward_anchor": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "vertex_anchor": [
+                2.4285714285714284,
+                0.5,
+                0
+              ],
+              "toward_anchor": [
+                2,
+                1,
+                0
+              ]
+            },
+            {
+              "vertex_anchor": [
+                3.142857142857143,
+                0.5,
+                0
+              ],
+              "toward_anchor": [
+                4,
+                0,
+                0
+              ]
+            }
+          ],
+          "profile": [
+            {
+              "at": 0,
+              "distance": 0.01
+            },
+            {
+              "at": 0.4,
+              "distance": 0.035
+            },
+            {
+              "at": 1,
+              "distance": 0.02
+            }
+          ],
+          "taper_length": 1.2,
+          "max_distance": 0.1
+        }
+      }
+    }
   }
 }

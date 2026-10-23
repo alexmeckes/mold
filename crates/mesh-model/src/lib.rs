@@ -15,6 +15,7 @@ pub mod inset_curved_region;
 pub mod irregular_quad_fill;
 pub mod partial_quad_strip_insert;
 pub mod partial_quad_strip_remove;
+pub mod profile_quad_row;
 pub mod quad_inset_band;
 pub mod quad_junction;
 pub mod quad_patch_replace;
@@ -23,10 +24,12 @@ pub mod quad_region_inset;
 pub mod quad_resample_boundary;
 pub mod quad_shell;
 pub mod quad_strip_remove;
+mod quad_support_rows;
 pub mod quad_transition_bridge;
 pub mod solved_partial_quad_strip_insert;
 pub mod solved_partial_quad_strip_remove;
 pub mod solved_quad_junction;
+pub mod solved_quad_strip_insert;
 pub mod surface_matched_bridge;
 pub mod surface_matched_fill;
 pub mod surface_offset_band;
@@ -389,6 +392,14 @@ pub enum Operation {
     SolvedPartialQuadStripRemove {
         faces: Vec<FaceId>,
         params: Box<solved_partial_quad_strip_remove::Params>,
+    },
+    SolvedQuadStripInsert {
+        faces: Vec<FaceId>,
+        params: solved_quad_strip_insert::Params,
+    },
+    ProfileQuadRow {
+        edges: Vec<EdgeId>,
+        params: Box<profile_quad_row::Params>,
     },
     SolvedPartialQuadStripInsert {
         faces: Vec<FaceId>,
@@ -1704,6 +1715,12 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::SolvedPartialQuadStripRemove { faces, params } => {
             return solved_partial_quad_strip_remove::build(source, faces, params);
         }
+        Operation::SolvedQuadStripInsert { faces, params } => {
+            return solved_quad_strip_insert::build(source, faces, params);
+        }
+        Operation::ProfileQuadRow { edges, params } => {
+            return profile_quad_row::build(source, edges, params);
+        }
         Operation::SolvedPartialQuadStripInsert { faces, params } => {
             return solved_partial_quad_strip_insert::build(source, faces, params);
         }
@@ -2302,6 +2319,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::QuadRegionInset { .. }
         | Operation::QuadInsetBand { .. }
         | Operation::SolvedPartialQuadStripRemove { .. }
+        | Operation::SolvedQuadStripInsert { .. }
+        | Operation::ProfileQuadRow { .. }
         | Operation::SolvedPartialQuadStripInsert { .. }
         | Operation::PartialQuadStripInsert { .. }
         | Operation::PartialQuadStripRemove { .. }

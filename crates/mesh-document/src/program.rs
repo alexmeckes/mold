@@ -206,6 +206,12 @@ pub enum Edit {
     SolvedPartialQuadStripRemove {
         params: Box<crate::program_subdivision::SolvedPartialStrip>,
     },
+    SolvedQuadStripInsert {
+        params: crate::program_support_rows::Insert,
+    },
+    ProfileQuadRow {
+        params: Box<crate::program_support_rows::Profile>,
+    },
     SolvedPartialQuadStripInsert {
         params: crate::program_subdivision::SolvedInsert,
     },
@@ -1329,6 +1335,12 @@ impl Edit {
                     params: Box::new(params.compile(p)?),
                 }
             }
+            Self::SolvedQuadStripInsert { params } => SelectionOperation::SolvedQuadStripInsert {
+                params: params.compile(p)?,
+            },
+            Self::ProfileQuadRow { params } => SelectionOperation::ProfileQuadRow {
+                params: Box::new(params.compile(p)?),
+            },
             Self::SolvedPartialQuadStripInsert { params } => {
                 SelectionOperation::SolvedPartialQuadStripInsert {
                     params: params.compile(p)?,

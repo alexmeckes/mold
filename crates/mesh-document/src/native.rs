@@ -633,6 +633,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "quad_support_rows_v1",
+        diagnostic: "generated support rows and profiled spacing require quad_support_rows_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_quad_support_rows,
+                uses_quad_support_rows,
+                uses_quad_support_rows,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1985,4 +1997,19 @@ fn uses_quad_pole_route<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed quad pole route serializes"))
+}
+
+fn uses_quad_support_rows<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()).is_some_and(|kind| {
+                    matches!(kind, "solved_quad_strip_insert" | "profile_quad_row")
+                }) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed support row data serializes"))
 }

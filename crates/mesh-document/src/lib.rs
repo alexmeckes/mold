@@ -29,6 +29,7 @@ pub mod program_organic;
 pub mod program_pockets;
 pub mod program_shoulders;
 pub mod program_subdivision;
+pub mod program_support_rows;
 pub mod program_variable_shell;
 pub mod schema;
 use native::capabilities;
@@ -192,6 +193,12 @@ pub enum SelectionOperation {
     },
     SolvedPartialQuadStripRemove {
         params: Box<mesh_model::solved_partial_quad_strip_remove::Params>,
+    },
+    SolvedQuadStripInsert {
+        params: mesh_model::solved_quad_strip_insert::Params,
+    },
+    ProfileQuadRow {
+        params: Box<mesh_model::profile_quad_row::Params>,
     },
     SolvedPartialQuadStripInsert {
         params: mesh_model::solved_partial_quad_strip_insert::Params,
@@ -1803,6 +1810,14 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 params: params.clone(),
             }
         }
+        SelectionOperation::SolvedQuadStripInsert { params } => Operation::SolvedQuadStripInsert {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::ProfileQuadRow { params } => Operation::ProfileQuadRow {
+            edges: edges()?,
+            params: params.clone(),
+        },
         SelectionOperation::SolvedPartialQuadStripInsert { params } => {
             Operation::SolvedPartialQuadStripInsert {
                 faces: faces()?,
