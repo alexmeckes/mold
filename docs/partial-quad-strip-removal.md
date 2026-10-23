@@ -94,7 +94,8 @@ has the same valid endpoint layout.
 `solved_partial_quad_strip_remove` generates the eighteen-quad replacement for
 one oriented five-by-four source grid (twenty quads). It needs no authored quad
 indices or interior guides. Use the [source cage](examples/partial-strip-source.obj)
-and [solved parameters](examples/partial-strip-solved-params.json).
+and [solved parameters](examples/partial-strip-solved-params.json), or run the
+[complete generated-removal session](examples/solved-partial-quad-strip-removal.jsonl).
 `boundary_anchor` identifies the lower-left corner in the source winding: the
 boundary then runs five bottom edges, four right, five top and four left edges.
 `row` identifies the four interior vertices of the middle row, left to right.

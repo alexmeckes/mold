@@ -1,0 +1,9 @@
+{"command":"describe_operation","operation":"solved_partial_quad_strip_remove"}
+{"command":"import_obj","path":"docs/examples/partial-strip-source.obj","expected_revision":0}
+{"command":"select_normal","request_id":"patch","expected_revision":0,"name":"patch","normal":[0,0,1],"min_dot":0.999}
+{"command":"resolve","name":"patch"}
+{"command":"apply","request_id":"remove-partial-row","expected_revision":1,"commands":[{"command":"apply_to_selection","name":"$patch","operation":{"kind":"solved_partial_quad_strip_remove","params":{"boundary_anchor":[0,0,0],"anchor_tolerance":0.0001,"row":[[1,2,0],[2,2,0],[3,2,0],[4,2,0]],"iterations":512,"tolerance":1e-05,"max_distance":0.1}},"output_prefix":"simplified"}]}
+{"command":"resolve","name":"simplified.core"}
+{"command":"resolve","name":"simplified.transition_start"}
+{"command":"resolve","name":"simplified.transition_end"}
+{"command":"inspect"}

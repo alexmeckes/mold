@@ -28,7 +28,7 @@ Support is bounded by each operation's topology, precision, attribute and resour
 contracts. Ordinary polygons must remain planar; explicit warped quads have bounded
 folds. Boolean inputs must be closed and oriented; sampled surfaces and subdivision
 are not analytic limit surfaces. Character remeshing operates on bounded triangle patches; quad construction
-requires authored topology, with no automatic quad retopology. Derived assets and
+uses bounded templates or authored topology, with no general automatic quad retopology. Derived assets and
 character diagnostics include CPU-only work.
 See the [documentation index](docs/README.md) for operation guides and exact limits.
 “AI-first” describes the explicit command and recovery interface; agent-success

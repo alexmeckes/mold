@@ -45,6 +45,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Shrink/fatten](shrink-fatten.md): signed vertex offsets with explicit source-normal weighting and retained topology.
 - [Spherize](spherize.md): explicit sphere/ellipsoid projection with blend strength and retained topology.
 - [Local quad contours](local-quad-contour-modeling.md): pinned open-chain fitting, solved pole layouts and authored partial-row transitions.
+- [Local quad detail](local-quad-detail.md): short support-row insertion, generated strip termination and one-step pole-pair relocation.
 - [Loop shaping](loop-shaping.md): circle/ellipse projection and pinned arc-length spacing of existing loops and chains.
 - [Spin/screw extrusion](spin-extrude.md): attached segmented boundary rotation with optional axial travel and named frontier edges.
 - [Quad editing, bevels and shading](quad-and-hard-surface-modeling.md)

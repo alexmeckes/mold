@@ -14,7 +14,9 @@ Discover `character_shape`, `quad_rotate_edge`, `retopo_draw_quad`,
 `volume_arap`, `quad_patch_replace`, `quad_inset_band`, `quad_strip_remove`,
 `extrude_curved_region`, `quad_region_inset`, `fit_loop_curve`,
 `extrude_normal_region`, `inset_curved_region`, `fit_patch_boundary`,
-`fit_edge_chain`, `solved_quad_junction` and `partial_quad_strip_remove` with
+`fit_edge_chain`, `solved_quad_junction`, `partial_quad_strip_remove`,
+`partial_quad_strip_insert`, `solved_partial_quad_strip_insert`,
+`solved_partial_quad_strip_remove` and `quad_pole_relocate` with
 `describe_operation` and `schema`.
 All use normal preview/commit, replay, undo/redo and native persistence.
 
@@ -62,8 +64,11 @@ move their source vertices. The feature guides describe each native capability.
 solved preset pole layouts and partial support-row removal. Chain fitting takes an
 edge target and an optional separately resolved vertex deformation region. The
 other two take face targets. Solved junctions fix their boundary; partial removal
-requires authored endpoint transitions and certifies the complete replacement's
-represented surface-distance bound. Their guides specify independent native guards.
+accepts authored endpoint transitions or one generated five-by-four template and
+certifies the complete replacement's represented surface-distance bound.
+[Local quad detail](local-quad-detail.md) adds a solved two-quad insertion template
+and an explicit one-step pole-pair relocation. Insertion consumes faces; relocation
+consumes exactly one edge. Their guides specify independent native guards.
 
 ## Read-only derived surfaces
 
