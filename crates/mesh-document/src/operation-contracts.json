@@ -10284,5 +10284,302 @@
         }
       }
     }
+  },
+  "subdivision_surface_handles": {
+    "native_capability": "subdivision_surface_control_v1",
+    "selection": "4..64 distinct explicit-diagonal quads forming one oriented manifold disk with <=81 vertices and at least one free interior vertex",
+    "constraints": [
+      "Finite one-level Catmull\u2013Clark child quad samples, explicit ZeroTwo child triangles and authored barycentric coordinates; not an analytic limit surface. Each source face sample is separately resolved from an exactly-one-face selection or count-checked program Target on regeneration.",
+      "Fixed boundary and optional selected vertex pins; at most 81 patch vertices, 4..64 explicit-diagonal quads, complete interior fans and zero interior crease weights. Bounded deterministic regularized least-squares displacement solve with represented-surface safety, max displacement and target error checks; failure rejects atomically.",
+      "Scalar regularization, tolerance, max_displacement and max_error; iterations 1..256. Read-only character_surface inspection requires expected_revision and reports CPU-derived planning evidence.",
+      "1..256 authored samples; corner 0..3, triangle 0..1 selects the child quad ZeroTwo triangle. Barycentric components finite and nonnegative; sum must be within 1e-6 of one and is normalized in f64. Duplicate sample addresses reject. Samples must belong to selected source faces.",
+      "regularization and tolerance finite in (0,1]; iterations 1..256. max_displacement finite in (0,1e6] and at most ten minimum source patch edge lengths; max_error finite positive. Final represented projected residual and maximum target error must meet requested tolerances; no general convergence guarantee. Whole source is bounded to 4096 faces, 16384 vertices and 16384 represented triangles.",
+      "The core report measures normalized initial/final regularized objectives, one finite subdivision level, normalization edge length, maximum cage displacement, iteration count, represented projected residual, convergence and target maximum/RMS error. Reports certify prospective CPU planning only.",
+      "Each handle authors one absolute world-space target point. Boundary and optional pin vertices remain fixed; incompatible fixed sample targets reject. No implicit target inference or change to cage topology.",
+      "For this approximate inverse solve, Euclidean distance from the continuous candidate to the rounded and ULP-repaired represented cage is bounded by 0.5*tolerance*minimum_source_patch_edge_length. max_quantization_error reports the maximum world-space conversion distance; normalized_quantization_error divides it by that edge length. The final represented projected residual remains <= tolerance, and represented target-error, objective-improvement, maximum-motion and geometry checks remain mandatory. Source and final coordinate/local-feature conditioning remain bounded to 1e8; ordinary subdivision retains its existing 1e-5 precision audit. This tolerance-based conversion budget does not change precision policy for existing operations."
+    ],
+    "attribute_policy": "All topology and face/edge/corner/game attributes remain exact; only unpinned interior vertex positions may change. No resampling or attribute transfer.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "pinned",
+      "moved"
+    ],
+    "example_context": "Direct sample IDs are revision scoped. Selection and program forms require independently resolved source-face names/targets.",
+    "example": {
+      "kind": "subdivision_surface_handles",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "pins": [],
+        "handles": [
+          {
+            "sample": {
+              "face": 1,
+              "corner": 0,
+              "triangle": 0,
+              "barycentric": [
+                0.2,
+                0.3,
+                0.5
+              ]
+            },
+            "target": [
+              0.2,
+              0.3,
+              0.1
+            ]
+          }
+        ],
+        "params": {
+          "regularization": 0.001,
+          "iterations": 256,
+          "tolerance": 1e-05,
+          "max_displacement": 0.5,
+          "max_error": 0.01
+        }
+      }
+    }
+  },
+  "subdivision_contour_fit": {
+    "native_capability": "subdivision_surface_control_v1",
+    "selection": "4..64 distinct explicit-diagonal quads forming one oriented manifold disk with <=81 vertices and at least one free interior vertex",
+    "constraints": [
+      "Finite one-level Catmull\u2013Clark child quad samples, explicit ZeroTwo child triangles and authored barycentric coordinates; not an analytic limit surface. Each source face sample is separately resolved from an exactly-one-face selection or count-checked program Target on regeneration.",
+      "Fixed boundary and optional selected vertex pins; at most 81 patch vertices, 4..64 explicit-diagonal quads, complete interior fans and zero interior crease weights. Bounded deterministic regularized least-squares displacement solve with represented-surface safety, max displacement and target error checks; failure rejects atomically.",
+      "Scalar regularization, tolerance, max_displacement and max_error; iterations 1..256. Read-only character_surface inspection requires expected_revision and reports CPU-derived planning evidence.",
+      "1..256 authored samples; corner 0..3, triangle 0..1 selects the child quad ZeroTwo triangle. Barycentric components finite and nonnegative; sum must be within 1e-6 of one and is normalized in f64. Duplicate sample addresses reject. Samples must belong to selected source faces.",
+      "regularization and tolerance finite in (0,1]; iterations 1..256. max_displacement finite in (0,1e6] and at most ten minimum source patch edge lengths; max_error finite positive. Final represented projected residual and maximum target error must meet requested tolerances; no general convergence guarantee. Whole source is bounded to 4096 faces, 16384 vertices and 16384 represented triangles.",
+      "The core report measures normalized initial/final regularized objectives, one finite subdivision level, normalization edge length, maximum cage displacement, iteration count, represented projected residual, convergence and target maximum/RMS error. Reports certify prospective CPU planning only.",
+      "Contour points are authored world-space polyline vertices, bounded to 1..1024 entries with at least two for open and three for closed curves. Correspondence at values must be strictly increasing; open values lie in [0,1], closed values in [0,1). Values measure normalized arclength on the authored polyline, not cage order or a closest-point search. Zero-length segments and duplicate closing endpoint reject.",
+      "Targets are frozen from original f64 arclength interpolation before solving. authored_target_max_error/RMS_error measure final represented samples against these original f64 targets; the maximum must meet max_error. Nested solver target errors measure the rounded f32 targets actually passed to the core solve.",
+      "For this approximate inverse solve, Euclidean distance from the continuous candidate to the rounded and ULP-repaired represented cage is bounded by 0.5*tolerance*minimum_source_patch_edge_length. max_quantization_error reports the maximum world-space conversion distance; normalized_quantization_error divides it by that edge length. The final represented projected residual remains <= tolerance, and represented target-error, objective-improvement, maximum-motion and geometry checks remain mandatory. Source and final coordinate/local-feature conditioning remain bounded to 1e8; ordinary subdivision retains its existing 1e-5 precision audit. This tolerance-based conversion budget does not change precision policy for existing operations."
+    ],
+    "attribute_policy": "All topology and face/edge/corner/game attributes remain exact; only unpinned interior vertex positions may change. No resampling or attribute transfer.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "pinned",
+      "moved"
+    ],
+    "example_context": "Direct sample IDs are revision scoped. Selection and program forms require independently resolved source-face names/targets.",
+    "example": {
+      "kind": "subdivision_contour_fit",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "pins": [],
+        "params": {
+          "points": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0
+            ]
+          ],
+          "closed": false,
+          "samples": [
+            {
+              "sample": {
+                "face": 1,
+                "corner": 0,
+                "triangle": 0,
+                "barycentric": [
+                  0.2,
+                  0.3,
+                  0.5
+                ]
+              },
+              "at": 0.5
+            }
+          ],
+          "solver": {
+            "regularization": 0.001,
+            "iterations": 256,
+            "tolerance": 1e-05,
+            "max_displacement": 0.5,
+            "max_error": 0.01
+          }
+        }
+      }
+    }
+  },
+  "subdivision_patch_fit": {
+    "native_capability": "subdivision_surface_control_v1",
+    "selection": "4..64 distinct explicit-diagonal quads forming one oriented manifold disk with <=81 vertices and at least one free interior vertex",
+    "constraints": [
+      "Finite one-level Catmull\u2013Clark child quad samples, explicit ZeroTwo child triangles and authored barycentric coordinates; not an analytic limit surface. Each source face sample is separately resolved from an exactly-one-face selection or count-checked program Target on regeneration.",
+      "Fixed boundary and optional selected vertex pins; at most 81 patch vertices, 4..64 explicit-diagonal quads, complete interior fans and zero interior crease weights. Bounded deterministic regularized least-squares displacement solve with represented-surface safety, max displacement and target error checks; failure rejects atomically.",
+      "Scalar regularization, tolerance, max_displacement and max_error; iterations 1..256. Read-only character_surface inspection requires expected_revision and reports CPU-derived planning evidence.",
+      "1..256 authored samples; corner 0..3, triangle 0..1 selects the child quad ZeroTwo triangle. Barycentric components finite and nonnegative; sum must be within 1e-6 of one and is normalized in f64. Duplicate sample addresses reject. Samples must belong to selected source faces.",
+      "regularization and tolerance finite in (0,1]; iterations 1..256. max_displacement finite in (0,1e6] and at most ten minimum source patch edge lengths; max_error finite positive. Final represented projected residual and maximum target error must meet requested tolerances; no general convergence guarantee. Whole source is bounded to 4096 faces, 16384 vertices and 16384 represented triangles.",
+      "The core report measures normalized initial/final regularized objectives, one finite subdivision level, normalization edge length, maximum cage displacement, iteration count, represented projected residual, convergence and target maximum/RMS error. Reports certify prospective CPU planning only.",
+      "Reference is a frozen explicit mesh snapshot with selected faces; at most 1024 selected reference faces and 2048 represented reference triangles. max_distance is finite positive and at most 1e6. Canonical nearest triangle projection is restricted to those selected faces and must hit within max_distance; no unselected-surface fallback.",
+      "Correspondences are frozen from each original source sample nearest reference point before solving; the solve does not iteratively slide or reproject handles. frozen_target_max_error/RMS_error compare final represented samples to those original f64 nearest points, with maximum bounded by max_error. initial/final reference maximum/RMS error independently remeasure nearest distance to the selected reference. Nested solver errors use rounded f32 frozen targets.",
+      "For this approximate inverse solve, Euclidean distance from the continuous candidate to the rounded and ULP-repaired represented cage is bounded by 0.5*tolerance*minimum_source_patch_edge_length. max_quantization_error reports the maximum world-space conversion distance; normalized_quantization_error divides it by that edge length. The final represented projected residual remains <= tolerance, and represented target-error, objective-improvement, maximum-motion and geometry checks remain mandatory. Source and final coordinate/local-feature conditioning remain bounded to 1e8; ordinary subdivision retains its existing 1e-5 precision audit. This tolerance-based conversion budget does not change precision policy for existing operations."
+    ],
+    "attribute_policy": "All topology and face/edge/corner/game attributes remain exact; only unpinned interior vertex positions may change. No resampling or attribute transfer.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "pinned",
+      "moved"
+    ],
+    "example_context": "Direct sample IDs are revision scoped. Selection and program forms require independently resolved source-face names/targets.",
+    "example": {
+      "kind": "subdivision_patch_fit",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "pins": [],
+        "params": {
+          "reference": {
+            "mesh": {
+              "edges": {
+                "6": {
+                  "crease": 0.0,
+                  "seam": false,
+                  "vertices": [
+                    1,
+                    2
+                  ]
+                },
+                "7": {
+                  "crease": 0.0,
+                  "seam": false,
+                  "vertices": [
+                    1,
+                    4
+                  ]
+                },
+                "8": {
+                  "crease": 0.0,
+                  "seam": false,
+                  "vertices": [
+                    2,
+                    3
+                  ]
+                },
+                "9": {
+                  "crease": 0.0,
+                  "seam": false,
+                  "vertices": [
+                    3,
+                    4
+                  ]
+                }
+              },
+              "faces": {
+                "5": {
+                  "corner_uvs": [
+                    [
+                      0.0,
+                      0.0
+                    ],
+                    [
+                      1.0,
+                      0.0
+                    ],
+                    [
+                      1.0,
+                      1.0
+                    ],
+                    [
+                      0.0,
+                      1.0
+                    ]
+                  ],
+                  "material": 0,
+                  "vertices": [
+                    1,
+                    2,
+                    3,
+                    4
+                  ]
+                }
+              },
+              "next_id": 10,
+              "vertices": {
+                "1": [
+                  -2.0,
+                  -2.0,
+                  0.1
+                ],
+                "2": [
+                  2.0,
+                  -2.0,
+                  0.1
+                ],
+                "3": [
+                  2.0,
+                  2.0,
+                  0.1
+                ],
+                "4": [
+                  -2.0,
+                  2.0,
+                  0.1
+                ]
+              }
+            },
+            "faces": [
+              5
+            ],
+            "max_distance": 1
+          },
+          "samples": [
+            {
+              "face": 1,
+              "corner": 0,
+              "triangle": 0,
+              "barycentric": [
+                0.2,
+                0.3,
+                0.5
+              ]
+            }
+          ],
+          "solver": {
+            "regularization": 0.001,
+            "iterations": 256,
+            "tolerance": 1e-05,
+            "max_displacement": 0.5,
+            "max_error": 0.01
+          }
+        }
+      }
+    }
   }
 }

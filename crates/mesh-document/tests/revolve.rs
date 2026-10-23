@@ -130,69 +130,12 @@ fn checkpoint(state: State) -> String {
 
 fn downgrade(d: &Document) -> String {
     let mut s = state(d);
-    s.capabilities.retain(|c| {
-        c != "revolve_v1"
-            && c != "rotational_primitives_v1"
-            && c != "sweep_v1"
-            && c != "quad_modeling_v1"
-            && c != "solid_tools_v1"
-            && c != "composable_solids_v1"
-            && c != "modeling_primitives_v1"
-            && c != "mechanical_modeling_v1"
-            && c != "angled_modeling_v1"
-            && c != "game_assets_v1"
-            && c != "modular_game_assets_v1"
-            && c != "articulated_game_assets_v1"
-            && c != "curved_hard_surface_v1"
-            && c != "surface_detailing_v1"
-            && c != "shell_finishing_v1"
-            && c != "opening_rims_v1"
-            && c != "shaped_opening_rims_v1"
-            && c != "concave_profile_offsets_v1"
-            && c != "panel_seats_v1"
-            && c != "profile_append_v1"
-            && c != "edited_opening_rims_v1"
-            && c != "connected_bevel_v1"
-            && c != "rounded_bevel_v1"
-            && c != "integrated_pockets_v1"
-            && c != "feature_finishing_v1"
-            && c != "closed_features_v1"
-            && c != "mesh_edit_primitives_v1"
-            && c != "local_mesh_modeling_v1"
-            && c != "topology_editing_v1"
-            && c != "mesh_shaping_v1"
-            && c != "edge_frame_primitives_v1"
-            && c != "loop_connections_v1"
-            && c != "boundary_shape_primitives_v1"
-            && c != "elbow_modeling_primitives_v1"
-            && c != "shoulder_modeling_primitives_v1"
-            && c != "wrist_topology_primitives_v1"
-            && c != "character_modeling_v1"
-            && c != "organic_character_tools_v1"
-            && c != "anatomy_modeling_tools_v1"
-            && c != "facial_modeling_tools_v1"
-            && c != "subdivision_topology_tools_v1"
-            && c != "quad_region_inset_v1"
-            && c != "curved_region_extrusion_v1"
-            && c != "fit_loop_curve_v1"
-            && c != "extrude_normal_region_v1"
-            && c != "inset_curved_region_v1"
-            && c != "fit_patch_boundary_v1"
-            && c != "solved_quad_junction_v1"
-            && c != "fit_edge_chain_v1"
-            && c != "partial_quad_strip_remove_v1"
-            && c != "solved_partial_quad_strip_remove_v1"
-            && c != "quad_pole_relocate_v1"
-            && c != "partial_quad_strip_insert_v1"
-            && c != "quad_pole_route_v1"
-            && c != "quad_support_rows_v1"
-            && c != "subdivision_patch_fair_v1"
-            && c != "curved_quad_editing_v1"
-            && c != "surface_attachments_v1"
-            && c != "finishing_attributes_v1"
-            && c != "fitted_panels_v1"
-            && c != "prismatic_bevel_v1"
-    });
+    let cutoff = s
+        .capabilities
+        .iter()
+        .position(|capability| capability == "revolve_v1")
+        .expect("historical capability boundary exists");
+    s.capabilities.truncate(cutoff);
     checkpoint(s)
 }
 #[test]

@@ -85,6 +85,7 @@ fn native_capability_order_is_stable() {
             "quad_pole_route_v1",
             "quad_support_rows_v1",
             "subdivision_patch_fair_v1",
+            "subdivision_surface_control_v1",
         ]
     );
 }
@@ -4550,5 +4551,79 @@ fn subdivision_patch_fair_guard_checks_current_history_and_abandoned_receipts() 
                 .to_string()
                 .contains("subdivision_patch_fair_v1")
         );
+    }
+}
+
+#[test]
+fn subdivision_surface_control_guard_checks_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("subdivision_surface_control_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"subdivision_surface_control_v1".into())
+    );
+    for kind in [
+        "subdivision_surface_handles",
+        "subdivision_contour_fit",
+        "subdivision_patch_fit",
+    ] {
+        let program = crate::program_surface_control::tests::variant_program(kind);
+        let mut d = Document::new(mesh_model::PolyMesh::default()).unwrap();
+        d.apply_commands(
+            "fair",
+            vec![Command::DefineProgram { program }],
+            &mut Reference,
+        )
+        .unwrap();
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply_commands(
+                    "branch",
+                    vec![Command::SetSelection {
+                        name: "branch".into(),
+                        selection: Selection::faces([]),
+                    }],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            match stage {
+                0 => {
+                    assert!(uses_subdivision_surface_control(&state.content));
+                    state.history.clear();
+                    state.requests.clear();
+                }
+                1 => {
+                    assert!(!uses_subdivision_surface_control(&state.content));
+                    assert!(state.history.iter().any(uses_subdivision_surface_control));
+                    state.requests.clear();
+                }
+                _ => {
+                    assert!(!uses_subdivision_surface_control(&state.content));
+                    assert!(!state.history.iter().any(uses_subdivision_surface_control));
+                    assert!(
+                        state
+                            .requests
+                            .values()
+                            .any(uses_subdivision_surface_control)
+                    );
+                }
+            }
+            state.capabilities = capabilities_before("subdivision_surface_control_v1");
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains("subdivision_surface_control_v1")
+            );
+        }
     }
 }

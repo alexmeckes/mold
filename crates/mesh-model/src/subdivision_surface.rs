@@ -1,0 +1,800 @@
+//! Position-only bounded inverse control of explicit one-pass Catmull–Clark samples.
+//! The solve minimizes mean squared sample error plus regularization times mean
+//! squared free-cage motion, normalized by the shortest selected cage edge.
+//! Boundary vertices, explicit pins, topology and all non-position fields stay fixed.
+use super::*;
+type Point = [f64; 3];
+type Mask = BTreeMap<usize, f64>;
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Sample {
+    pub face: FaceId,
+    pub corner: u32,
+    pub triangle: u32,
+    /// Nonnegative weights summing to one within 1e-6; normalized in f64 before interpolation.
+    pub barycentric: [f32; 3],
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Handle {
+    pub sample: Sample,
+    pub target: [f32; 3],
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Params {
+    pub regularization: f32,
+    pub iterations: u32,
+    pub tolerance: f32,
+    pub max_displacement: f32,
+    pub max_error: f32,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct Report {
+    pub subdivision_levels: u32,
+    pub handles: usize,
+    pub normalization_edge_length: f64,
+    pub initial_objective: f64,
+    pub objective: f64,
+    pub max_displacement: f64,
+    /// Maximum Euclidean f32 conversion/constraint-repair error from the continuous iterate.
+    pub max_quantization_error: f64,
+    /// max_quantization_error divided by normalization_edge_length; at most tolerance / 2.
+    pub normalized_quantization_error: f64,
+    pub iterations: u32,
+    pub projected_residual: f64,
+    pub converged: bool,
+    pub target_rms_error: f64,
+    pub target_max_error: f64,
+}
+// Conditioning is independent of exact authored placement. The inverse solve is
+// approximate: its f32 conversion error consumes the explicit convergence budget.
+fn conditioned(p: Point, feature: f64) -> Result<(), ModelError> {
+    if p.iter()
+        .any(|v| !v.is_finite() || v.abs() > feature * 1e8 || !(*v as f32).is_finite())
+    {
+        return Err(unsupported(
+            "subdivision surface exceeds local feature coordinate conditioning",
+        ));
+    }
+    Ok(())
+}
+fn norm(p: Point) -> f64 {
+    p.iter().map(|x| x * x).sum::<f64>().sqrt()
+}
+fn difference(a: Point, b: Point) -> Point {
+    std::array::from_fn(|k| a[k] - b[k])
+}
+fn normal(p: [Point; 3]) -> Point {
+    let a = difference(p[1], p[0]);
+    let b = difference(p[2], p[0]);
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+fn triangle_feature(p: [Point; 3]) -> f64 {
+    let a = difference(p[1], p[0]);
+    let b = difference(p[2], p[0]);
+    let area = norm([
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]);
+    (0..3)
+        .map(|i| {
+            let length = norm(difference(p[i], p[(i + 1) % 3]));
+            length.min(area / length)
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+fn mask_value(mask: &Mask, points: &[Point]) -> Point {
+    std::array::from_fn(|k| mask.iter().map(|(&i, &w)| w * points[i][k]).sum())
+}
+fn project(target: Point, rest: Point, radius: f64) -> Point {
+    let delta = difference(target, rest);
+    let length = norm(delta);
+    if length > radius {
+        std::array::from_fn(|k| rest[k] + delta[k] * radius / length)
+    } else {
+        target
+    }
+}
+pub fn build_handles(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    handles: &[Handle],
+    params: &Params,
+) -> Result<OperationPlan, ModelError> {
+    build_handles_with_report(source, faces, pins, handles, params).map(|(plan, _)| plan)
+}
+/// The report describes the final represented f32 candidate, not a limit surface.
+pub fn build_handles_with_report(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    handles: &[Handle],
+    params: &Params,
+) -> Result<(OperationPlan, Report), ModelError> {
+    if !(4..=64).contains(&faces.len())
+        || faces.iter().collect::<BTreeSet<_>>().len() != faces.len()
+        || !(1..=256).contains(&params.iterations)
+        || !params.regularization.is_finite()
+        || params.regularization <= 0.
+        || params.regularization > 1.
+        || !params.tolerance.is_finite()
+        || params.tolerance <= 0.
+        || params.tolerance > 1.
+        || !params.max_displacement.is_finite()
+        || params.max_displacement <= 0.
+        || params.max_displacement > 1e6
+    {
+        return Err(invalid(
+            "subdivision surface requires 4..64 distinct quads, regularization/tolerance in (0,1], iterations 1..256 and max_displacement in (0,1e6]",
+        ));
+    }
+    if handles.is_empty()
+        || handles.len() > 256
+        || !params.max_error.is_finite()
+        || params.max_error <= 0.
+        || handles
+            .iter()
+            .any(|h| h.target.iter().any(|v| !v.is_finite()) || !faces.contains(&h.sample.face))
+    {
+        return Err(invalid(
+            "subdivision surface requires 1..256 finite handles on selected faces and positive max_error",
+        ));
+    }
+    // This bounded-source check includes full structural and geometric validation.
+    boundary_extrude::source_budget(source)?;
+    for (i, h) in handles.iter().enumerate() {
+        if handles[..i].iter().any(|x| x.sample == h.sample) {
+            return Err(invalid("duplicate subdivision sample address"));
+        }
+    }
+    let selected = faces.iter().copied().collect::<BTreeSet<_>>();
+    let polygons = faces
+        .iter()
+        .map(|id| {
+            let f = source
+                .faces
+                .get(id)
+                .ok_or_else(|| invalid("missing subdivision surface face"))?;
+            if f.vertices.len() != 4 || !f.hole_starts.is_empty() || f.quad_diagonal.is_none() {
+                return Err(unsupported(
+                    "subdivision surface requires explicit-diagonal quads without holes",
+                ));
+            }
+            Ok(f.vertices.clone())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let (boundary, _internal_edges) = quad_junction::disk(&polygons, None)?;
+    let boundary = boundary.into_iter().collect::<BTreeSet<_>>();
+    let ids = polygons
+        .iter()
+        .flatten()
+        .copied()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    if ids.len() > 81 {
+        return Err(unsupported(
+            "subdivision surface supports at most 81 patch vertices",
+        ));
+    }
+    let interior = ids
+        .iter()
+        .copied()
+        .filter(|v| !boundary.contains(v))
+        .collect::<BTreeSet<_>>();
+    if source
+        .faces
+        .iter()
+        .any(|(id, f)| !selected.contains(id) && f.vertices.iter().any(|v| interior.contains(v)))
+    {
+        return Err(unsupported(
+            "subdivision surface requires complete interior vertex fans",
+        ));
+    }
+    let pinned = pins.iter().copied().collect::<BTreeSet<_>>();
+    if pinned.len() != pins.len() || pinned.iter().any(|v| !ids.contains(v)) {
+        return Err(invalid(
+            "subdivision surface pins must be distinct patch vertices",
+        ));
+    }
+    let lookup = ids
+        .iter()
+        .enumerate()
+        .map(|(i, &v)| (v, i))
+        .collect::<BTreeMap<_, _>>();
+    let free = interior
+        .difference(&pinned)
+        .map(|v| lookup[v])
+        .collect::<Vec<_>>();
+    if free.is_empty() {
+        return Err(invalid(
+            "subdivision surface needs an unpinned interior vertex",
+        ));
+    }
+    let patch_edges = source
+        .edges
+        .values()
+        .filter(|e| {
+            e.vertices.iter().all(|v| lookup.contains_key(v))
+                && polygons
+                    .iter()
+                    .any(|q| (0..4).any(|i| key([q[i], q[(i + 1) % 4]]) == key(e.vertices)))
+        })
+        .collect::<Vec<_>>();
+    if patch_edges
+        .iter()
+        .any(|e| e.crease != 0. && e.vertices.iter().any(|v| interior.contains(v)))
+    {
+        return Err(unsupported(
+            "subdivision surface sampled fans require zero crease weights",
+        ));
+    }
+    let scale = patch_edges
+        .iter()
+        .map(|e| {
+            norm(difference(
+                source.vertices[&e.vertices[0]].map(f64::from),
+                source.vertices[&e.vertices[1]].map(f64::from),
+            ))
+        })
+        .fold(f64::INFINITY, f64::min);
+    if !scale.is_finite() || scale <= 0. || f64::from(params.max_displacement) > 10. * scale {
+        return Err(invalid(
+            "subdivision surface max_displacement exceeds ten minimum patch edges",
+        ));
+    }
+    let origin = source.vertices[&ids[0]].map(f64::from);
+    let rest = ids
+        .iter()
+        .map(|v| source.vertices[v].map(f64::from))
+        .map(|p| std::array::from_fn(|k| (p[k] - origin[k]) / scale))
+        .collect::<Vec<Point>>();
+    for &v in &ids {
+        boundary_extrude::represented(source.vertices[&v].map(f64::from), scale)?;
+    }
+    let sample_rows = handles
+        .iter()
+        .map(|h| sample_masks(source, &h.sample))
+        .collect::<Result<Vec<_>, _>>()?;
+    let rows = sample_rows
+        .iter()
+        .map(|masks| {
+            let mut row = Mask::new();
+            for (mask, weight) in masks {
+                for (&v, &w) in mask {
+                    if let Some(&i) = lookup.get(&v) {
+                        *row.entry(i).or_default() += w * weight;
+                    }
+                }
+            }
+            row
+        })
+        .collect::<Vec<_>>();
+    if !rows.iter().any(|r| {
+        free.iter()
+            .any(|i| r.get(i).is_some_and(|w| w.abs() > 1e-15))
+    }) {
+        return Err(unsupported("handles have no free cage influence"));
+    }
+    let baseline = evaluate_samples(
+        source,
+        &handles.iter().map(|h| h.sample.clone()).collect::<Vec<_>>(),
+    )?;
+    let targets = handles
+        .iter()
+        .zip(&baseline)
+        .zip(&rows)
+        .map(|((h, b), r)| {
+            let current = mask_value(r, &rest);
+            std::array::from_fn(|k| current[k] + (f64::from(h.target[k]) - b[k]) / scale)
+        })
+        .collect::<Vec<Point>>();
+    let data_error = |p: &[Point]| {
+        rows.iter()
+            .zip(&targets)
+            .map(|(r, t)| norm(difference(mask_value(r, p), *t)).powi(2))
+            .sum::<f64>()
+            / rows.len() as f64
+    };
+    let fidelity = |p: &[Point]| {
+        free.iter()
+            .map(|&i| norm(difference(p[i], rest[i])).powi(2))
+            .sum::<f64>()
+            / free.len() as f64
+    };
+
+    let regularization = f64::from(params.regularization);
+    let mut matrix = vec![vec![0.; ids.len()]; ids.len()];
+    for row in &rows {
+        for (&i, &a) in row {
+            for (&j, &b) in row {
+                matrix[i][j] += a * b / rows.len() as f64;
+            }
+        }
+    }
+    for &i in &free {
+        matrix[i][i] += regularization / free.len() as f64;
+    }
+    let radius = f64::from(params.max_displacement) / scale;
+    let target = |i: usize, p: &[Point]| -> Result<Point, ModelError> {
+        let diagonal = matrix[i][i];
+        if diagonal <= 1e-15 || !diagonal.is_finite() {
+            return Err(unsupported(
+                "subdivision surface has an unconstrained sample direction",
+            ));
+        }
+        let q = std::array::from_fn(|k| {
+            (regularization * rest[i][k] / free.len() as f64
+                + rows
+                    .iter()
+                    .zip(&targets)
+                    .map(|(r, t)| r.get(&i).copied().unwrap_or(0.) * t[k] / rows.len() as f64)
+                    .sum::<f64>()
+                - (0..ids.len())
+                    .filter(|&j| j != i)
+                    .map(|j| matrix[i][j] * p[j][k])
+                    .sum::<f64>())
+                / diagonal
+        });
+        Ok(project(q, rest[i], radius))
+    };
+    let initial_objective = baseline
+        .iter()
+        .zip(handles)
+        .map(|(p, h)| norm(difference(*p, h.target.map(f64::from))).powi(2))
+        .sum::<f64>()
+        / handles.len() as f64
+        / scale.powi(2);
+    let mut points = rest.clone();
+    let mut iterations = 0;
+    for iteration in 1..=params.iterations {
+        for &i in &free {
+            points[i] = target(i, &points)?;
+        }
+        iterations = iteration;
+        let residual = free
+            .iter()
+            .map(|&i| target(i, &points).map(|p| norm(difference(p, points[i]))))
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .fold(0., f64::max);
+        if residual <= f64::from(params.tolerance) * 0.5 {
+            break;
+        }
+    }
+    let mut mesh = source.clone();
+    let mut moved = vec![];
+    let desired = points
+        .iter()
+        .map(|p| std::array::from_fn(|k| origin[k] + scale * p[k]))
+        .collect::<Vec<Point>>();
+    let mut feature = vec![scale; ids.len()];
+    for &id in faces {
+        let face = &source.faces[&id];
+        for t in face_triangles(source, face)? {
+            let indices = t.map(|k| lookup[&face.vertices[k]]);
+            let before = indices.map(|i| source.vertices[&ids[i]].map(f64::from));
+            let after = indices.map(|i| desired[i]);
+            let old_normal = normal(before);
+            let a = difference(after[1], after[0]);
+            let b = difference(after[2], after[0]);
+            let normal = [
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            ];
+            if dot(old_normal, normal) <= 0. {
+                return Err(unsupported(
+                    "subdivision surface reverses a source triangle",
+                ));
+            }
+            let local = triangle_feature(before).min(triangle_feature(after));
+            if !local.is_finite() || local <= scale * 1e-10 {
+                return Err(unsupported(
+                    "subdivision surface collapses a surface feature",
+                ));
+            }
+            for i in indices {
+                feature[i] = feature[i].min(local);
+            }
+        }
+    }
+    for (i, &v) in ids.iter().enumerate() {
+        conditioned(source.vertices[&v].map(f64::from), feature[i])?;
+        conditioned(desired[i], feature[i])?;
+    }
+    let mut max_quantization_error = 0f64;
+    for &i in &free {
+        let mut p = desired[i].map(|v| v as f32);
+        let old = source.vertices[&ids[i]];
+        // Nearest rounding at an active ball constraint can point outward.
+        // Move at most twelve individual f32 ULPs toward the exact rest point;
+        // the complete conversion/repair error and final residual/objective are audited.
+        for _ in 0..12 {
+            if norm(difference(p.map(f64::from), old.map(f64::from)))
+                <= f64::from(params.max_displacement)
+            {
+                break;
+            }
+            let k = (0..3)
+                .filter(|&k| p[k] != old[k])
+                .max_by(|&a, &b| {
+                    let reduction = |k: usize| {
+                        let next = if p[k] > old[k] {
+                            p[k].next_down()
+                        } else {
+                            p[k].next_up()
+                        };
+                        let d = f64::from(p[k]) - f64::from(old[k]);
+                        let e = f64::from(next) - f64::from(old[k]);
+                        d * d - e * e
+                    };
+                    reduction(a).total_cmp(&reduction(b))
+                })
+                .ok_or_else(|| {
+                    unsupported("subdivision surface cannot represent displacement bound")
+                })?;
+            p[k] = if p[k] > old[k] {
+                p[k].next_down()
+            } else {
+                p[k].next_up()
+            };
+        }
+        if norm(difference(p.map(f64::from), old.map(f64::from)))
+            > f64::from(params.max_displacement)
+        {
+            return Err(unsupported(
+                "subdivision surface represented displacement exceeds bound",
+            ));
+        }
+        let quantization_error = norm(difference(p.map(f64::from), desired[i]));
+        if !quantization_error.is_finite()
+            || quantization_error > 0.5 * f64::from(params.tolerance) * scale
+        {
+            return Err(unsupported(
+                "subdivision surface quantization exceeds requested convergence budget",
+            ));
+        }
+        max_quantization_error = max_quantization_error.max(quantization_error);
+        if p != source.vertices[&ids[i]] {
+            mesh.vertices.insert(ids[i], p);
+            moved.push(ids[i]);
+        }
+    }
+    for (i, v) in ids.iter().enumerate() {
+        points[i] = std::array::from_fn(|k| (f64::from(mesh.vertices[v][k]) - origin[k]) / scale);
+    }
+    let projected_residual = free
+        .iter()
+        .map(|&i| target(i, &points).map(|p| norm(difference(p, points[i]))))
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .fold(0., f64::max);
+    let final_data_error = data_error(&points);
+    let final_fidelity = fidelity(&points);
+    let objective = final_data_error + regularization * final_fidelity;
+    if !objective.is_finite()
+        || !projected_residual.is_finite()
+        || projected_residual > f64::from(params.tolerance)
+    {
+        return Err(unsupported(
+            "subdivision surface represented projected residual did not converge",
+        ));
+    }
+    // Recheck represented feature conditioning as well as ordinary polygon/contact audits.
+    for &id in faces {
+        let face = &mesh.faces[&id];
+        for t in face_triangles(&mesh, face)? {
+            let indices = t.map(|k| lookup[&face.vertices[k]]);
+            let represented = indices.map(|i| mesh.vertices[&ids[i]].map(f64::from));
+            let before = indices.map(|i| source.vertices[&ids[i]].map(f64::from));
+            if dot(normal(before), normal(represented)) <= 0. {
+                return Err(unsupported(
+                    "subdivision surface represented triangle reverses",
+                ));
+            }
+            let local = triangle_feature(represented);
+            if !local.is_finite() || local <= scale * 1e-10 {
+                return Err(unsupported(
+                    "subdivision surface represented feature collapses",
+                ));
+            }
+            for i in indices {
+                let bound = feature[i].min(local);
+                conditioned(source.vertices[&ids[i]].map(f64::from), bound)?;
+                conditioned(mesh.vertices[&ids[i]].map(f64::from), bound)?;
+            }
+        }
+    }
+    let maximum = free
+        .iter()
+        .map(|&i| {
+            norm(difference(
+                mesh.vertices[&ids[i]].map(f64::from),
+                source.vertices[&ids[i]].map(f64::from),
+            ))
+        })
+        .fold(0., f64::max);
+    let actual = evaluate_samples(
+        &mesh,
+        &handles.iter().map(|h| h.sample.clone()).collect::<Vec<_>>(),
+    )?;
+    let mut plan = detail_plan::finish(
+        source,
+        mesh,
+        BTreeMap::from([
+            ("faces".into(), faces.to_vec()),
+            ("patch".into(), faces.to_vec()),
+        ]),
+        faces.iter().map(|&id| (id, vec![id])).collect(),
+    )?;
+    plan.vertex_roles = BTreeMap::from([
+        ("boundary".into(), boundary.into_iter().collect()),
+        ("pinned".into(), pinned.into_iter().collect()),
+        ("interior".into(), interior.into_iter().collect()),
+        ("moved".into(), moved.clone()),
+    ]);
+    let errors = actual
+        .iter()
+        .zip(handles)
+        .map(|(p, h)| norm(difference(*p, h.target.map(f64::from))))
+        .collect::<Vec<_>>();
+    let target_max_error = errors.iter().copied().fold(0., f64::max);
+    let initial_squared_error = baseline
+        .iter()
+        .zip(handles)
+        .map(|(p, h)| norm(difference(*p, h.target.map(f64::from))).powi(2))
+        .sum::<f64>();
+    let final_squared_error = errors.iter().map(|e| e * e).sum::<f64>();
+    // A represented no-op is accepted only when every original target already meets its bound.
+    if final_squared_error.partial_cmp(&initial_squared_error) != Some(std::cmp::Ordering::Less)
+        && !(moved.is_empty() && errors.iter().all(|e| *e <= f64::from(params.max_error)))
+    {
+        return Err(unsupported(
+            "represented subdivision target error did not improve",
+        ));
+    }
+    let target_rms_error = (errors.iter().map(|e| e * e).sum::<f64>() / errors.len() as f64).sqrt();
+    if target_rms_error.powi(2) / (scale * scale) + regularization * final_fidelity
+        > initial_objective
+    {
+        return Err(unsupported("represented sampled objective did not improve"));
+    }
+    if target_max_error > f64::from(params.max_error) {
+        return Err(unsupported(
+            "subdivision surface target error exceeds max_error",
+        ));
+    }
+    Ok((
+        plan,
+        Report {
+            subdivision_levels: 1,
+            handles: handles.len(),
+            normalization_edge_length: scale,
+            initial_objective,
+            objective: target_rms_error.powi(2) / (scale * scale) + regularization * final_fidelity,
+            max_displacement: maximum,
+            max_quantization_error,
+            normalized_quantization_error: max_quantization_error / scale,
+            iterations,
+            projected_residual,
+            converged: true,
+            target_rms_error,
+            target_max_error,
+        },
+    ))
+}
+type Weights = BTreeMap<VertexId, f64>;
+fn add_weights(out: &mut Weights, input: &Weights, w: f64) {
+    for (&v, &a) in input {
+        *out.entry(v).or_default() += a * w;
+    }
+}
+fn face_weights(source: &PolyMesh, f: FaceId) -> Result<Weights, ModelError> {
+    let q = &source.faces[&f];
+    if !q.hole_starts.is_empty() {
+        return Err(unsupported("sample neighborhood cannot contain holes"));
+    }
+    Ok(q.vertices
+        .iter()
+        .map(|&v| (v, 1. / q.vertices.len() as f64))
+        .collect())
+}
+fn edge_weights(source: &PolyMesh, pair: [VertexId; 2]) -> Result<Weights, ModelError> {
+    let pair = key(pair);
+    let edge = source
+        .edges
+        .values()
+        .find(|e| key(e.vertices) == pair)
+        .ok_or_else(|| invalid("missing sample edge"))?;
+    if edge.crease != 0. {
+        return Err(unsupported("sample fans require zero crease weights"));
+    }
+    let adjacent = source
+        .faces
+        .iter()
+        .filter(|(_, f)| {
+            f.boundary_corner_pairs().is_ok_and(|p| {
+                p.iter()
+                    .any(|&(a, b)| key([f.vertices[a], f.vertices[b]]) == pair)
+            })
+        })
+        .map(|(&id, _)| id)
+        .collect::<Vec<_>>();
+    if adjacent.len() == 1 {
+        return Ok(pair.into_iter().map(|v| (v, 0.5)).collect());
+    }
+    if adjacent.len() != 2 {
+        return Err(unsupported("sample edges must be manifold"));
+    }
+    let mut w = pair.into_iter().map(|v| (v, 0.25)).collect();
+    for f in adjacent {
+        add_weights(&mut w, &face_weights(source, f)?, 0.25);
+    }
+    Ok(w)
+}
+fn vertex_weights(source: &PolyMesh, v: VertexId) -> Result<Weights, ModelError> {
+    let edges = source
+        .edges
+        .values()
+        .filter(|e| e.vertices.contains(&v))
+        .collect::<Vec<_>>();
+    let incident = source
+        .faces
+        .iter()
+        .filter(|(_, f)| f.vertices.contains(&v))
+        .map(|(&id, _)| id)
+        .collect::<Vec<_>>();
+    let mut boundary = vec![];
+    for e in &edges {
+        edge_weights(source, e.vertices)?;
+        let n = incident
+            .iter()
+            .filter(|&&id| {
+                source.faces[&id].boundary_corner_pairs().is_ok_and(|p| {
+                    p.iter().any(|&(a, b)| {
+                        key([source.faces[&id].vertices[a], source.faces[&id].vertices[b]])
+                            == key(e.vertices)
+                    })
+                })
+            })
+            .count();
+        if n == 1 {
+            boundary.push(if e.vertices[0] == v {
+                e.vertices[1]
+            } else {
+                e.vertices[0]
+            });
+        }
+    }
+    if boundary.len() == 2 {
+        return Ok(Weights::from([
+            (v, 0.75),
+            (boundary[0], 0.125),
+            (boundary[1], 0.125),
+        ]));
+    }
+    if !boundary.is_empty() || edges.len() != incident.len() || !(3..=16).contains(&edges.len()) {
+        return Err(unsupported(
+            "sample requires complete manifold valence 3..16 fan",
+        ));
+    }
+    let n = edges.len() as f64;
+    let mut w = Weights::from([(v, (n - 3.) / n)]);
+    for f in incident {
+        add_weights(&mut w, &face_weights(source, f)?, 1. / (n * n));
+    }
+    for e in edges {
+        for &u in &e.vertices {
+            *w.entry(u).or_default() += 1. / (n * n);
+        }
+    }
+    Ok(w)
+}
+fn sample_masks(source: &PolyMesh, s: &Sample) -> Result<Vec<(Weights, f64)>, ModelError> {
+    let f = source
+        .faces
+        .get(&s.face)
+        .ok_or_else(|| invalid("missing sample face"))?;
+    if f.vertices.len() != 4
+        || !f.hole_starts.is_empty()
+        || f.quad_diagonal.is_none()
+        || s.corner >= 4
+        || s.triangle >= 2
+        || s.barycentric
+            .iter()
+            .any(|&x| !x.is_finite() || !(0. ..=1.).contains(&x))
+        || (s.barycentric.iter().map(|&x| f64::from(x)).sum::<f64>() - 1.).abs() > 1e-6
+    {
+        return Err(invalid(
+            "invalid subdivision sample quad address or barycentric weights",
+        ));
+    }
+    let c = s.corner as usize;
+    let v = f.vertices[c];
+    let masks = [
+        vertex_weights(source, v)?,
+        edge_weights(source, [v, f.vertices[(c + 1) % 4]])?,
+        face_weights(source, s.face)?,
+        edge_weights(source, [f.vertices[(c + 3) % 4], v])?,
+    ];
+    let tri = if s.triangle == 0 {
+        [0, 1, 2]
+    } else {
+        [0, 2, 3]
+    };
+    Ok(tri
+        .into_iter()
+        .zip(s.barycentric)
+        .map(|(i, w)| {
+            (
+                masks[i].clone(),
+                f64::from(w) / s.barycentric.iter().map(|&x| f64::from(x)).sum::<f64>(),
+            )
+        })
+        .collect())
+}
+/// Evaluate explicit one-pass child triangles, rounding each refined point once to f32.
+pub fn evaluate_samples(
+    source: &PolyMesh,
+    samples: &[Sample],
+) -> Result<Vec<[f64; 3]>, ModelError> {
+    // This bounded-source check includes full structural and geometric validation.
+    boundary_extrude::source_budget(source)?;
+    if samples.is_empty() || samples.len() > 256 {
+        return Err(invalid("requires 1..256 subdivision samples"));
+    }
+    let tolerance = source
+        .edges
+        .values()
+        .map(|e| {
+            norm(difference(
+                source.vertices[&e.vertices[0]].map(f64::from),
+                source.vertices[&e.vertices[1]].map(f64::from),
+            ))
+        })
+        .fold(f64::INFINITY, f64::min)
+        * 1e-5;
+    samples
+        .iter()
+        .map(|s| {
+            let masks = sample_masks(source, s)?;
+            let mut p = [0.; 3];
+            for (m, w) in masks {
+                if m.len() > 64 {
+                    return Err(unsupported("sample stencil exceeds 64 vertices"));
+                }
+                let base = source.vertices[m.keys().next().unwrap()];
+                for k in 0..3 {
+                    let v = f64::from(base[k])
+                        + m.iter()
+                            .map(|(id, a)| {
+                                a * (f64::from(source.vertices[id][k]) - f64::from(base[k]))
+                            })
+                            .sum::<f64>();
+                    if !v.is_finite()
+                        || (v - f64::from(v as f32)).abs() > tolerance
+                        || m.keys()
+                            .any(|id| f64::from(source.vertices[id][k]).abs() > tolerance * 1e13)
+                    {
+                        return Err(unsupported(
+                            "subdivision sample exceeds ordinary subdivision precision audit",
+                        ));
+                    }
+                    p[k] += w * f64::from(v as f32);
+                }
+            }
+            if p.iter().any(|v| !v.is_finite()) {
+                return Err(unsupported("nonfinite sample"));
+            }
+            Ok(p)
+        })
+        .collect()
+}

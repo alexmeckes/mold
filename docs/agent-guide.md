@@ -478,3 +478,22 @@ Use revision-guarded `character_surface` kind `inspect_subdivision_patch_fair` f
 CPU-derived prospective measurements. Native replay requires
 `subdivision_patch_fair_v1`. The [combined overview](quad-shape-control.md) separates
 these contracts and the planned connected acceptance workflow.
+
+### Subdivision surface controls
+
+Use [finite subdivision surface controls](subdivision-surface-control.md) to move
+evaluated samples through their cage, fit authored contour correspondences or fit
+selected reference triangles. A sample addresses a source quad, child corner,
+child triangle and barycentric weights; it never requires a generated subdivision
+face ID. Selection wrappers resolve each sample's named exactly-one-face selection;
+programs re-resolve each count-checked face target on regeneration. Pins are a
+separate vertex target. An embedded reference surface remains immutable and its
+face IDs belong to that reference mesh.
+
+The three `inspect_subdivision_*` requests described in the guide require
+`expected_revision` and return CPU-derived prospective reports. Publication uses
+the configured recipe executor. The common solver preserves topology, fields,
+patch boundaries and pins; target and motion limits apply to represented samples
+and cage positions respectively. These finite sampled constraints are not analytic
+limit-surface or continuous contour guarantees. Native recovery requires
+`subdivision_surface_control_v1`.

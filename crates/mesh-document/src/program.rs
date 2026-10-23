@@ -258,6 +258,21 @@ pub enum Edit {
         handles: Vec<crate::program_anatomy::ProgramHandle>,
         params: crate::program_anatomy::Arap,
     },
+    SubdivisionSurfaceHandles {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<crate::program_surface_control::Handles<Target, Scalar>>,
+    },
+    SubdivisionContourFit {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<crate::program_surface_control::Contour<Target, Scalar>>,
+    },
+    SubdivisionPatchFit {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<crate::program_surface_control::Patch<Target, Scalar>>,
+    },
     SubdivisionPatchFair {
         #[serde(default)]
         pins: Option<Target>,
@@ -1290,6 +1305,9 @@ impl Edit {
             Self::SpaceLoop { pins, .. }
             | Self::RemeshTriangles { pins, .. }
             | Self::FitPatchBoundary { pins, .. }
+            | Self::SubdivisionSurfaceHandles { pins, .. }
+            | Self::SubdivisionContourFit { pins, .. }
+            | Self::SubdivisionPatchFit { pins, .. }
             | Self::SubdivisionPatchFair { pins, .. } => pins.as_ref(),
             Self::ResampleBoundary { pins, .. } | Self::QuadResampleBoundary { pins, .. } => {
                 Some(pins)
@@ -1421,6 +1439,22 @@ impl Edit {
                     .map(|h| h.compile(p))
                     .collect::<Result<_>>()?,
                 params: params.compile(p)?,
+            },
+            Self::SubdivisionSurfaceHandles { params, .. } => {
+                SelectionOperation::SubdivisionSurfaceHandles {
+                    pins: None,
+                    params: Box::new(params.compile(p)?),
+                }
+            }
+            Self::SubdivisionContourFit { params, .. } => {
+                SelectionOperation::SubdivisionContourFit {
+                    pins: None,
+                    params: Box::new(params.compile(p)?),
+                }
+            }
+            Self::SubdivisionPatchFit { params, .. } => SelectionOperation::SubdivisionPatchFit {
+                pins: None,
+                params: Box::new(params.compile(p)?),
             },
             Self::SubdivisionPatchFair { params, .. } => SelectionOperation::SubdivisionPatchFair {
                 pins: None,
@@ -2448,6 +2482,9 @@ impl Program {
                             .into_iter()
                             .chain(crate::program_facial::dependencies(operation, target)?)
                             .chain(crate::program_subdivision::dependencies(operation, target)?)
+                            .chain(crate::program_surface_control::dependencies(
+                                operation, target,
+                            )?)
                         {
                             secondary
                                 .validate(&names.difference(&body_names).cloned().collect())?;
@@ -3221,6 +3258,7 @@ impl Step {
                 c.selections.insert(name.clone(), selection);
                 let mut compiled = operation.compile(p)?;
                 crate::program_anatomy::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_surface_control::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_facial::bind(operation, &mut compiled, c, &self.name)?;
                 if let (
                     Edit::CharacterShape {
@@ -3375,6 +3413,9 @@ impl Step {
                     c.selections.insert(pin_name.clone(), selected);
                     match &mut compiled {
                         SelectionOperation::SpaceLoop { pins, .. }
+                        | SelectionOperation::SubdivisionSurfaceHandles { pins, .. }
+                        | SelectionOperation::SubdivisionContourFit { pins, .. }
+                        | SelectionOperation::SubdivisionPatchFit { pins, .. }
                         | SelectionOperation::SubdivisionPatchFair { pins, .. }
                         | SelectionOperation::FitPatchBoundary { pins, .. }
                         | SelectionOperation::RemeshTriangles { pins, .. } => {

@@ -30,6 +30,7 @@ pub mod program_pockets;
 pub mod program_shoulders;
 pub mod program_subdivision;
 pub mod program_support_rows;
+pub mod program_surface_control;
 pub mod program_variable_shell;
 pub mod schema;
 use native::capabilities;
@@ -245,6 +246,21 @@ pub enum SelectionOperation {
         pins: Option<String>,
         handles: Vec<program_anatomy::SelectionHandle>,
         params: mesh_model::arap_deform::Params,
+    },
+    SubdivisionSurfaceHandles {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<program_surface_control::Handles<String, f32>>,
+    },
+    SubdivisionContourFit {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<program_surface_control::Contour<String, f32>>,
+    },
+    SubdivisionPatchFit {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<program_surface_control::Patch<String, f32>>,
     },
     SubdivisionPatchFair {
         #[serde(default)]
@@ -1897,6 +1913,22 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             handles: program_anatomy::resolve_handles(c, handles)?,
             params: *params,
         },
+        SelectionOperation::SubdivisionSurfaceHandles { pins, params } => params
+            .resolve_operation(
+                c,
+                faces()?,
+                program_character::resolve_vertices(c, pins.as_deref())?,
+            )?,
+        SelectionOperation::SubdivisionContourFit { pins, params } => params.resolve_operation(
+            c,
+            faces()?,
+            program_character::resolve_vertices(c, pins.as_deref())?,
+        )?,
+        SelectionOperation::SubdivisionPatchFit { pins, params } => params.resolve_operation(
+            c,
+            faces()?,
+            program_character::resolve_vertices(c, pins.as_deref())?,
+        )?,
         SelectionOperation::SubdivisionPatchFair { pins, params } => {
             Operation::SubdivisionPatchFair {
                 faces: faces()?,

@@ -134,7 +134,9 @@ pub mod repetition;
 pub mod shell_finish;
 mod solid_orientation;
 pub mod subdivision;
+pub mod subdivision_fit;
 pub mod subdivision_patch_fair;
+pub mod subdivision_surface;
 pub mod surface_attach;
 pub mod surface_path;
 pub mod surface_region;
@@ -454,6 +456,25 @@ pub enum Operation {
         pins: Vec<VertexId>,
         handles: Vec<arap_deform::Handle>,
         params: arap_deform::Params,
+    },
+    SubdivisionSurfaceHandles {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        handles: Vec<subdivision_surface::Handle>,
+        params: subdivision_surface::Params,
+    },
+    SubdivisionContourFit {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: Box<subdivision_fit::ContourParams>,
+    },
+    SubdivisionPatchFit {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: Box<subdivision_fit::PatchParams>,
     },
     SubdivisionPatchFair {
         faces: Vec<FaceId>,
@@ -1773,6 +1794,22 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             handles,
             params,
         } => return arap_deform::build(source, vertices, pins, handles, params),
+        Operation::SubdivisionSurfaceHandles {
+            faces,
+            pins,
+            handles,
+            params,
+        } => return subdivision_surface::build_handles(source, faces, pins, handles, params),
+        Operation::SubdivisionContourFit {
+            faces,
+            pins,
+            params,
+        } => return subdivision_fit::build_contour(source, faces, pins, params),
+        Operation::SubdivisionPatchFit {
+            faces,
+            pins,
+            params,
+        } => return subdivision_fit::build_patch(source, faces, pins, params),
         Operation::SubdivisionPatchFair {
             faces,
             pins,
@@ -2346,6 +2383,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::SurfaceTrace { .. }
         | Operation::CurveSculpt { .. }
         | Operation::ArapDeform { .. }
+        | Operation::SubdivisionSurfaceHandles { .. }
+        | Operation::SubdivisionContourFit { .. }
+        | Operation::SubdivisionPatchFit { .. }
         | Operation::SubdivisionPatchFair { .. }
         | Operation::SolvedQuadJunction { .. }
         | Operation::QuadJunction { .. }

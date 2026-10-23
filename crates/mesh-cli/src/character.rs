@@ -183,6 +183,27 @@ pub(crate) enum SurfaceRequest {
         selection: String,
         params: mesh_document::program_anatomy::SelectionTrace,
     },
+    SampleSubdivisionSurface {
+        samples: Vec<mesh_document::program_surface_control::Sample<String, f32>>,
+    },
+    InspectSubdivisionSurfaceHandles {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_document::program_surface_control::Handles<String, f32>>,
+    },
+    InspectSubdivisionContourFit {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_document::program_surface_control::Contour<String, f32>>,
+    },
+    InspectSubdivisionPatchFit {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_document::program_surface_control::Patch<String, f32>>,
+    },
     InspectSubdivisionPatchFair {
         selection: String,
         #[serde(default)]
@@ -329,6 +350,115 @@ pub(crate) fn surface(
                 ))
             })?;
             json!({"report":mesh_model::surface_trace::inspect(mesh,&faces,&params)?})
+        }
+        SurfaceRequest::SampleSubdivisionSurface { samples } => {
+            if !(1..=256).contains(&samples.len()) {
+                return Err("subdivision sample inspection requires 1..256 samples".into());
+            }
+            let samples = samples
+                .iter()
+                .map(|sample| {
+                    sample.resolve_with(|name| {
+                        let selected = document.resolve_selection(name)?;
+                        if selected.len() == 1
+                            && let mesh_document::EntityRef::Face(face) = selected[0].entity
+                        {
+                            return Ok(face);
+                        }
+                        Err(mesh_document::DocumentError::Invalid(
+                            "subdivision sample requires exactly one face".into(),
+                        ))
+                    })
+                })
+                .collect::<mesh_document::Result<Vec<_>>>()?;
+            json!({"points":mesh_model::subdivision_surface::evaluate_samples(mesh,&samples)?,"subdivision_levels":1})
+        }
+        SurfaceRequest::InspectSubdivisionSurfaceHandles {
+            selection,
+            pins,
+            params,
+        } => {
+            let faces = selected_faces(
+                document,
+                &selection,
+                "subdivision inspection requires faces",
+            )?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let operation = params.resolve_operation(document.content(), faces, pins)?;
+            let mesh_model::Operation::SubdivisionSurfaceHandles {
+                faces,
+                pins,
+                handles,
+                params,
+            } = operation
+            else {
+                unreachable!()
+            };
+            let (_, report) = mesh_model::subdivision_surface::build_handles_with_report(
+                mesh, &faces, &pins, &handles, &params,
+            )?;
+            json!({"report":report})
+        }
+        SurfaceRequest::InspectSubdivisionContourFit {
+            selection,
+            pins,
+            params,
+        } => {
+            let faces = selected_faces(
+                document,
+                &selection,
+                "subdivision inspection requires faces",
+            )?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let operation = params.resolve_operation(document.content(), faces, pins)?;
+            let mesh_model::Operation::SubdivisionContourFit {
+                faces,
+                pins,
+                params,
+            } = operation
+            else {
+                unreachable!()
+            };
+            let (_, report) = mesh_model::subdivision_fit::build_contour_with_report(
+                mesh, &faces, &pins, &params,
+            )?;
+            json!({"report":report})
+        }
+        SurfaceRequest::InspectSubdivisionPatchFit {
+            selection,
+            pins,
+            params,
+        } => {
+            let faces = selected_faces(
+                document,
+                &selection,
+                "subdivision inspection requires faces",
+            )?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let operation = params.resolve_operation(document.content(), faces, pins)?;
+            let mesh_model::Operation::SubdivisionPatchFit {
+                faces,
+                pins,
+                params,
+            } = operation
+            else {
+                unreachable!()
+            };
+            let (_, report) =
+                mesh_model::subdivision_fit::build_patch_with_report(mesh, &faces, &pins, &params)?;
+            json!({"report":report})
         }
         SurfaceRequest::InspectSubdivisionPatchFair {
             selection,
