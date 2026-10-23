@@ -12,7 +12,9 @@ Discover `character_shape`, `quad_rotate_edge`, `retopo_draw_quad`,
 `remesh_triangles`, `surface_trace`, `curve_sculpt`, `arap_deform` and
 `quad_junction`, `surface_offset_band`, `irregular_quad_fill`, `remesh_density` and
 `volume_arap`, `quad_patch_replace`, `quad_inset_band`, `quad_strip_remove`,
-`extrude_curved_region`, `quad_region_inset` and `fit_loop_curve` with
+`extrude_curved_region`, `quad_region_inset`, `fit_loop_curve`,
+`extrude_normal_region`, `inset_curved_region`, `fit_patch_boundary`,
+`fit_edge_chain`, `solved_quad_junction` and `partial_quad_strip_remove` with
 `describe_operation` and `schema`.
 All use normal preview/commit, replay, undo/redo and native persistence.
 
@@ -55,6 +57,13 @@ authored multi-face support rings and contour fitting. Their source targets are
 faces for extrusion/inset and edges for fitting. Curve landmarks address exact
 represented positions in the current cage; update them when upstream parameters
 move their source vertices. The feature guides describe each native capability.
+
+[Local quad tools](local-quad-contour-modeling.md) add open-chain contour fitting,
+solved preset pole layouts and partial support-row removal. Chain fitting takes an
+edge target and an optional separately resolved vertex deformation region. The
+other two take face targets. Solved junctions fix their boundary; partial removal
+requires authored endpoint transitions and certifies the complete replacement's
+represented surface-distance bound. Their guides specify independent native guards.
 
 ## Read-only derived surfaces
 

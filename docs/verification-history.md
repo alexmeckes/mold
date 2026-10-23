@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [local quad contour milestone](../artifacts/local-quad-contours/verification.md)
+adds pinned open-chain fitting with optional neighborhood deformation, solved
+pole-quartet placement and partial support-row removal with authored quad ends.
+The connected face cage reaches **974 → 3,896 quads**, passes exact native cage
+reload, jaw opening, independent topology/field/placement/subdivision checks, and
+visual review. All **17 CPU/Metal mesh pairs** match exactly; **three GLB pairs**
+are byte-identical and all six exports have zero validator errors/warnings.
+The complete workspace run passes **1,318 Rust tests, zero failures and one
+existing ignored manual diagnostic**, formatting, strict Clippy, 24 runner tests
+and actual Metal/reference smoke. All three JSONL examples pass. The new solves
+and exact certificates retain CPU planning/validation; optimization remains paused.
+
 The [surface-following modeling milestone](../artifacts/surface-following-modeling/verification.md)
 adds source-normal region extrusion, width/depth curved insets and boundary-driven
 ARAP patch fitting. The head reaches **504 → 2,016 → 8,064 quads**, and curved armor

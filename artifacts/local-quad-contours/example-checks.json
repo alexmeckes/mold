@@ -1,0 +1,20 @@
+{
+  "solved-quad-junction.responses.jsonl": {
+    "responses": 5,
+    "all_ok": true,
+    "sha256": "d0373e6a33a6fec2496f3bb27bf0b41791d631e764e892f71e26e7ea72fdf89b",
+    "executor": "explicit-reference"
+  },
+  "fit-edge-chain.responses.jsonl": {
+    "responses": 4,
+    "all_ok": true,
+    "sha256": "ffa9956769a37c08c82da3c0b0f9e885057c7d59bb78bcd379daf14bbea8016d",
+    "executor": "explicit-reference"
+  },
+  "partial-quad-strip-removal.responses.jsonl": {
+    "responses": 9,
+    "all_ok": true,
+    "sha256": "3b3edae876b9cee5dfbddf3b5c3a8bce2c5cdc9241aebdc787861bccc9026442",
+    "executor": "explicit-reference"
+  }
+}

@@ -21,7 +21,7 @@ unsatisfied solver/certificate bound rejects without partial publication.
 ## Combined acceptance
 
 The face-cage workflow redirects mouth-corner flow, removes a cheek support row,
-fits an upper lip arc with pinned corners and a deforming neighborhood, and builds
+fits an upper lip arc with pinned endpoints and a deforming neighborhood, and builds
 recessed eye sockets and a capped mouth cavity. It then reopens the native cage,
 opens the jaw and applies Catmull–Clark subdivision.
 
@@ -43,3 +43,6 @@ The driver refuses existing output directories. The editable native cage is
 replayed as one transaction and compared exactly; that produces a new history,
 not lossless history compaction. Derived subdivided geometry is exported as
 snapshots, HTML and GLB under the existing native checkpoint size bound.
+
+See the [recorded verification](../artifacts/local-quad-contours/verification.md)
+for the actual CPU/Metal comparisons, test results and reviewed exports.
