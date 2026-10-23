@@ -166,18 +166,7 @@ fn constrained_stationarity(
 ) -> f64 {
     let mut residual: Vec<Point> = free
         .iter()
-        .map(|&i| {
-            graph[i].iter().fold([0.; 3], |acc, &j| {
-                let edge = sub(rest[i], rest[j]);
-                add(
-                    acc,
-                    sub(
-                        sub(q[i], q[j]),
-                        mul(add(transform(r[i], edge), transform(r[j], edge)), 0.5),
-                    ),
-                )
-            })
-        })
+        .map(|&i| equation_residual(rest, q, graph, r, i))
         .collect();
     for c in constraints {
         let g = c.gradient(q, free);
@@ -273,6 +262,15 @@ fn dot(a: Point, b: Point) -> f64 {
 }
 fn norm(a: Point) -> f64 {
     dot(a, a).sqrt()
+}
+fn triangle_feature(points: [Point; 3]) -> f64 {
+    let area = norm(cross(sub(points[1], points[0]), sub(points[2], points[0])));
+    let mut local = f64::INFINITY;
+    for k in 0..3 {
+        let edge = norm(sub(points[k], points[(k + 1) % 3]));
+        local = local.min(edge).min(area / edge);
+    }
+    local
 }
 fn cross(a: Point, b: Point) -> Point {
     [
@@ -456,6 +454,27 @@ fn energy(rest: &[Point], q: &[Point], graph: &[Vec<usize>], rotations: &[Matrix
         })
         .sum()
 }
+fn equation_residual(
+    rest: &[Point],
+    q: &[Point],
+    graph: &[Vec<usize>],
+    rotations: &[Matrix],
+    i: usize,
+) -> Point {
+    graph[i].iter().fold([0.; 3], |acc, &j| {
+        let edge = sub(rest[i], rest[j]);
+        add(
+            acc,
+            sub(
+                sub(q[i], q[j]),
+                mul(
+                    add(transform(rotations[i], edge), transform(rotations[j], edge)),
+                    0.5,
+                ),
+            ),
+        )
+    })
+}
 fn stationarity(
     rest: &[Point],
     q: &[Point],
@@ -465,19 +484,7 @@ fn stationarity(
 ) -> f64 {
     free.iter()
         .map(|&i| {
-            let residual = graph[i].iter().fold([0.; 3], |acc, &j| {
-                let edge = sub(rest[i], rest[j]);
-                add(
-                    acc,
-                    sub(
-                        sub(q[i], q[j]),
-                        mul(
-                            add(transform(rotations[i], edge), transform(rotations[j], edge)),
-                            0.5,
-                        ),
-                    ),
-                )
-            });
+            let residual = equation_residual(rest, q, graph, rotations, i);
             norm(residual) / graph[i].len() as f64
         })
         .fold(0., f64::max)
@@ -869,16 +876,7 @@ fn build_internal(
                 })
             })
             .collect();
-        let mut solution = rhs.clone();
-        for i in 0..n {
-            let correction = (0..i).fold([0.; 3], |acc, j| add(acc, mul(solution[j], lower[i][j])));
-            solution[i] = mul(sub(solution[i], correction), 1. / lower[i][i]);
-        }
-        for i in (0..n).rev() {
-            let correction =
-                (i + 1..n).fold([0.; 3], |acc, j| add(acc, mul(solution[j], lower[j][i])));
-            solution[i] = mul(sub(solution[i], correction), 1. / lower[i][i]);
-        }
+        let mut solution = factored_solve(&lower, &rhs);
         if !volume_constraints.is_empty() {
             let mut unconstrained = q.clone();
             for (k, &i) in free.iter().enumerate() {
@@ -978,12 +976,7 @@ fn build_internal(
                 vs.map(|v| source.vertices[&v].map(f64::from)),
                 vs.map(|v| desired[&v]),
             ] {
-                let area = norm(cross(sub(points[1], points[0]), sub(points[2], points[0])));
-                let mut local = f64::INFINITY;
-                for k in 0..3 {
-                    let edge = norm(sub(points[k], points[(k + 1) % 3]));
-                    local = local.min(edge).min(area / edge);
-                }
+                let local = triangle_feature(points);
                 if !local.is_finite() || local <= extent * 1e-10 {
                     return Err(unsupported(
                         "ARAP collapses or ill-conditions a surface feature",
@@ -1039,12 +1032,7 @@ fn build_internal(
         for t in face_triangles(source, face)? {
             let vs = t.map(|k| face.vertices[k]);
             let points = vs.map(|v| mesh.vertices[&v].map(f64::from));
-            let area = norm(cross(sub(points[1], points[0]), sub(points[2], points[0])));
-            let mut local = f64::INFINITY;
-            for k in 0..3 {
-                let edge = norm(sub(points[k], points[(k + 1) % 3]));
-                local = local.min(edge).min(area / edge);
-            }
+            let local = triangle_feature(points);
             if !local.is_finite() || local <= extent * 1e-10 {
                 return Err(unsupported(
                     "ARAP represented surface feature collapses or is ill-conditioned",

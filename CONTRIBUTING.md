@@ -92,8 +92,8 @@ and some CLI tests compile program fixtures from them. Do not blanket-ignore eit
 directory or remove fixtures to reduce the checkout. No individual retained file
 currently requires Git LFS. Build output under `target/` is ignored.
 
-Use `artifacts/local-demo/` for the README demo or `artifacts/local/` for disposable
-experiments; both are ignored. Existing recorded Python drivers refuse to overwrite
+Use a fresh directory under ignored `artifacts/local/` for demos and disposable
+experiments. Existing recorded Python drivers refuse to overwrite
 their logs/reports. For a new recorded attempt, preserve old evidence in a clearly
 named attempt directory and document the new invocation. Prefer integration tests
 for ordinary reruns. Do not rerun a recorded driver over checked-in evidence.
@@ -106,7 +106,7 @@ files, build products and personal editor state out of commits.
 ## Documentation
 
 When a contract changes, update the relevant feature guide and protocol capability
-metadata; update the root capability table when its summary changes. Keep the README
+metadata; update the README task summary when its scope changes. Keep the README
 compact: place new recorded results in [verification history](docs/verification-history.md)
 and link their reports, rather than appending milestone chronology to the front door.
 Keep current support distinct from the proposed architecture. Historical benchmark conclusions and counts should remain labeled by

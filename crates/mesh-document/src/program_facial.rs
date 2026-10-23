@@ -212,8 +212,8 @@ impl ProgramVolume {
         })
     }
 }
-fn check(t: &Target, kind: EntityKind, max: usize) -> Result<()> {
-    if t.entity_kind != kind || t.min_count < 1 || t.max_count > max {
+fn check_target(target: &Target, kind: EntityKind, max: usize) -> Result<()> {
+    if target.entity_kind != kind || target.min_count < 1 || target.max_count > max {
         return Err(failure(
             None,
             format!("facial target requires count-checked {kind:?} within 1..{max}"),
@@ -221,22 +221,26 @@ fn check(t: &Target, kind: EntityKind, max: usize) -> Result<()> {
     }
     Ok(())
 }
+/// Return secondary targets in their authored order for the forward-dependency audit.
 pub(crate) fn dependencies<'a>(edit: &'a Edit, primary: &Target) -> Result<Vec<&'a Target>> {
-    let mut out = vec![];
+    let mut dependencies = vec![];
     match edit {
         Edit::SurfaceOffsetBand { params } => {
-            check(primary, EntityKind::Face, 64)?;
-            for t in params.curve.spans.iter().flat_map(|s| &s.route) {
-                check(t, EntityKind::Face, 1)?;
-                out.push(t);
+            check_target(primary, EntityKind::Face, 64)?;
+            for target in params.curve.spans.iter().flat_map(|span| &span.route) {
+                check_target(target, EntityKind::Face, 1)?;
+                dependencies.push(target);
             }
         }
-        Edit::IrregularQuadFill { .. } => check(primary, EntityKind::Edge, 64)?,
+        Edit::IrregularQuadFill { .. } => check_target(primary, EntityKind::Edge, 64)?,
         Edit::RemeshDensity { pins, params, .. } => {
-            check(primary, EntityKind::Face, 512)?;
-            for t in pins.iter().chain(params.groups.iter().map(|g| &g.target)) {
-                check(t, EntityKind::Vertex, 1536)?;
-                out.push(t);
+            check_target(primary, EntityKind::Face, 512)?;
+            for target in pins
+                .iter()
+                .chain(params.groups.iter().map(|group| &group.target))
+            {
+                check_target(target, EntityKind::Vertex, 1536)?;
+                dependencies.push(target);
             }
         }
         Edit::VolumeArap {
@@ -244,29 +248,30 @@ pub(crate) fn dependencies<'a>(edit: &'a Edit, primary: &Target) -> Result<Vec<&
             handles,
             params,
         } => {
-            check(primary, EntityKind::Vertex, 4096)?;
+            check_target(primary, EntityKind::Vertex, 4096)?;
             if handles.is_empty() || handles.len() > 256 {
                 return Err(failure(None, "volume ARAP requires 1..256 handles"));
             }
-            for t in pins
+            for target in pins
                 .iter()
                 .chain(handles.iter().map(|h| &h.target))
                 .chain(&params.components)
             {
-                check(t, EntityKind::Vertex, 4096)?;
-                out.push(t);
+                check_target(target, EntityKind::Vertex, 4096)?;
+                dependencies.push(target);
             }
         }
         _ => {}
     }
-    Ok(out)
+    Ok(dependencies)
 }
-fn target(c: &mut Content, step: &str, label: &str, t: &Target) -> Result<String> {
-    let selection = t.resolve(c, step)?;
+fn bind_target(c: &mut Content, step: &str, label: &str, target: &Target) -> Result<String> {
+    let selection = target.resolve(c, step)?;
     let key = format!("facial:{step}:{label}");
     c.selections.insert(key.clone(), selection);
     Ok(key)
 }
+/// Replace compiled placeholders with selections resolved against this regeneration.
 pub(crate) fn bind(
     edit: &Edit,
     compiled: &mut SelectionOperation,
@@ -287,10 +292,10 @@ pub(crate) fn bind(
             },
         ) => {
             if let Some(t) = pins {
-                *rp = Some(target(c, step, "pins", t)?);
+                *rp = Some(bind_target(c, step, "pins", t)?);
             }
             for (i, (g, r)) in params.groups.iter().zip(&mut out.groups).enumerate() {
-                r.target = target(c, step, &format!("density:{i}"), &g.target)?;
+                r.target = bind_target(c, step, &format!("density:{i}"), &g.target)?;
             }
         }
         (
@@ -306,10 +311,10 @@ pub(crate) fn bind(
             },
         ) => {
             if let Some(t) = pins {
-                *rp = Some(target(c, step, "pins", t)?);
+                *rp = Some(bind_target(c, step, "pins", t)?);
             }
             for (i, (h, r)) in handles.iter().zip(rh).enumerate() {
-                r.selection = target(c, step, &format!("handle:{i}"), &h.target)?;
+                r.selection = bind_target(c, step, &format!("handle:{i}"), &h.target)?;
             }
             for (i, (t, r)) in params
                 .components
@@ -317,7 +322,7 @@ pub(crate) fn bind(
                 .zip(&mut out.components)
                 .enumerate()
             {
-                *r = target(c, step, &format!("component:{i}"), t)?;
+                *r = bind_target(c, step, &format!("component:{i}"), t)?;
             }
         }
         _ => {}

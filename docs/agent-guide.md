@@ -4,6 +4,13 @@ Use this guide to find the correct interface and make a bounded edit. Start with
 [capabilities and limits](../README.md#what-works), then read the relevant
 [feature guide](README.md). Optimization is paused.
 
+Follow the session path: [discover](#discover-before-constructing-requests),
+[run](#run-a-small-reference-session), [select](#select-semantically-and-check-cardinality),
+then [recover](#revisions-previews-and-recovery). For implementation work, use the
+[layer map](#choose-the-layer), [extension checklist](#extend-an-operation-across-layers)
+and [verification rules](#verify-and-leave-reproducible-outputs). Operation-specific
+pitfalls are grouped under [modeling task notes](#modeling-task-notes).
+
 ## Choose the layer
 
 | Task | Entry point |
@@ -20,144 +27,11 @@ Use this guide to find the correct interface and make a bounded edit. Start with
 CLI orchestration stays in [`main.rs`](../crates/mesh-cli/src/main.rs); runtime
 capability assembly lives in [`capabilities.rs`](../crates/mesh-cli/src/capabilities.rs).
 
-For low-level mesh edits, use [edge subdivision and vertex welds](edge-split-merge.md),
-[vertex bevel](vertex-bevel.md), and [segmented extrusions](extrusion-primitives.md).
-`vertex_bounds` queries select corners by inclusive represented coordinates. Target
-welds accept a separately count-checked vertex target in programs; resolve that target
-again during regeneration. Vertex bevel `segments` refines a planar cut cap, not a
-rounded fillet. Split fractions follow each edge's stored endpoint order.
-
-Use [face conversion](face-conversion.md) to publish existing polygon triangles or
-join explicitly selected triangle pairs into quads retaining their original diagonal.
-[Vertex slide](vertex-slide.md) moves selected vertices along adjacent unselected
-rails; semantic direction resolution must identify one unique rail per vertex.
-[Edge and vertex rip](rip.md) require a second explicit side-face selection: direct
-operations take face IDs, selection operations name a face selection, and programs
-use a separate count-checked face `Target`. Resolve both targets again on parameter
-regeneration; a rip opens boundaries without adding closing walls or caps.
-
-Use [internal support offsets](internal-edge-offset.md) to split a planar quad
-collar without moving its existing surface: `side_faces` is a separate face target.
-[Boundary resampling](loop-connections.md) takes an explicit one-vertex `seed`
-and nonempty `pins` target; consume its new `edges.loop` output after reconstruction.
-[Curved bridges](loop-connections.md) use a second edge target and geometric anchors
-for correspondence. [Surface wireframes](surface-wireframe.md) support developable
-faceted cages with bounded junction angles, not arbitrary doubly curved meshes.
-All secondary targets resolve again during parameter regeneration.
-
-Use [tapered bevels](tapered-profile-bevel.md) for shared zero-width endpoints on
-open convex rim chains; the original variable-width operation remains positive-only.
-[Quad transitions](quad-transition-bridge.md) join explicit 2:1 boundary counts without
-resampling their endpoints. [Quad resampling](quad-resample-boundary.md) instead rebuilds
-one regular collar, retaining pins and the opposite ring; `seed` and `pins` are separate
-vertex targets. [Faceted support offsets](surface-support-loop.md) use separate side-face
-targets and preserve source triangles by partitioning them, so their output contains
-triangles as well as quads. Use a complete-component variable shell after these cuts.
-All four expose direct, selection, scalar-program and JSONL APIs, guarded by
-`wrist_topology_primitives_v1`. See the [wrist workflow](wrist-housing.md).
-
-Use [variable-width bevels](variable-profile-bevel.md) with a separate exactly-one-face
-reference target and disjoint vertex width groups covering all selected edge endpoints.
-[Surface blends](surface-blends.md) derive slopes from adjacent source triangles;
-`max_boundary_angle_radians` bounds the actual sampled join, not an analytic smooth surface.
-[Quad shells](quad-shell.md) reuse the variable-shell thickness-group interface but
-require one complete connected open quad sheet. [Branch surfaces](branch-surface.md)
-use separately count-checked second and third edge targets and three explicit shared-endpoint
-junction paths. Resolve every secondary target again on regeneration.
-
-Use [attached multi-section lofts](attached-loft.md) to connect existing endpoint
-loops through authored world-space guide rings. Resolve the separate `second` edge
-target on each regeneration. [Nonplanar quad patches](nonplanar-quad-fill.md) retain
-spatial boundaries and require an explicit positive projection normal.
-[Variable shells](variable-shell.md) consume complete open components, triangulate
-skins and support polygon holes. Thickness groups use count-checked vertex targets
-in programs and named vertex selections in selection edits; overlaps reject.
-[Angled profile bevels](angled-profile-bevel.md) use a separate exactly-one-face
-reference target and measure width as signed plane offset, with bounded convex
-trivalent neighborhoods. All four expose typed operations, selection edits, scalar
-programs and JSONL discovery.
-
-Use [attached curve extrusion](attached-curve-extrude.md) to extend an existing
-closed planar boundary through sampled cubic spans with scale/twist controls.
-Use [open-chain offsets](open-edge-offset.md) for physical parallel strips with
-explicit butt or tangent-extension ends. Both publish `edges.frontier` for continuation.
-[Custom profile bevel](custom-profile-bevel.md) takes authored monotone samples
-on a convex reference-face rim: direct operations use one `reference_face` FaceId,
-selection edits name a separate face selection, and programs use a separate
-exactly-one-face `reference_face` target. Resolve both edge and face targets on
-regeneration. [Guided quad fill](guided-quad-fill.md) takes a closed edge boundary
-and four geometric corner anchors; opposite side counts must match. Its additive
-side-tangent and center-bulge controls preserve all boundary samples and do not
-implicitly match adjacent surface derivatives.
-
-Use [boundary edge offsets](edge-offset.md) for connected parallel mitered strips;
-consume `edges.frontier` for continuation. [Wireframe](wireframe.md) replaces one
-complete connected planar surface component with a closed grille, keeping one
-aperture per source face. It does not convert arbitrary curved cages.
-[Rounded vertex bevels](rounded-vertex-bevel.md) replace isolated convex trihedral
-corners with quadratic sampled patches; width is edge setback, not sphere radius.
-[Spherize](spherize.md) projects vertices radially onto an explicit world-axis
-ellipsoid. Position-only edits retain polygon planarity requirements.
-
-For position-only shaping, use [shrink/fatten](shrink-fatten.md) with an explicit
-normal weighting rule, or [loop shaping](loop-shaping.md) for circles, ellipses and
-arc-length spacing. Closed-loop spacing requires at least one pin; selection edits
-name a vertex selection and programs use a separate count-checked vertex `Target`.
-[Spin/screw extrusion](spin-extrude.md) extends an existing boundary and publishes
-frontier edges for subsequent edits. These operations retain ordinary polygon
-planarity and reject invalid results atomically.
-
-For local topology work, use [selective face subdivision](face-subdivision.md) for
-conforming triangle/quad grids and [individual faces](individual-faces.md) for
-independent inset panels and signed normal extrusion with area-centroid scaling.
-[Dissolve](dissolve.md) removes redundant collinear vertices or merges compatible
-coplanar edge/face regions while preserving the documented corner fields.
-[Knife paths](knife-path.md) cut simple surface-space polylines with shared boundary
-samples; a noncoplanar transition requires an explicit path point on the shared
-edge. These are bounded atomic polygon operations, separate from triangle/candidate
-experiments. Consume count-checked named outputs; individual source-indexed roles
-are ordered by the current source FaceIds and are revision scoped.
-
-For integrated enclosure features, consult [closed path features](closed-path-features.md),
-[edge flanges](edge-flanges.md), and [feature patterns](feature-patterns.md). These
-edit the existing surface with shared topology and explicit bounds. They do not
-implicitly Boolean-union separate parts. [Live component selections](live-component-selections.md)
-provide current whole-component faces for subsequent operations.
-
 The direct model operation, document selection operation and program edit are
 separate types. An operation supported by one layer need not have a wrapper in the
 others. A direct `Operation` accepts typed entity IDs; `apply_to_selection` resolves
 named document selections; program edits resolve named outputs, semantic queries or
 live components again on each regeneration. Do not transplant an example between these shapes.
-
-For characters, start with the [character API/state guide](character-api.md).
-`character_shape` has separately resolved seed/pin targets and disjoint mask groups;
-program scalar controls and symmetry constraints replay without stored generated IDs.
-`quad_rotate_edge` and `retopo_extrude_quad` take exactly one edge, while `retopo_relax`
-takes vertices and `retopo_draw_quad` is a constructor. Reference snapshots explicitly
-scope their own face IDs. Read-only `character_surface` and `character` requests
-require `expected_revision` and identify CPU-derived execution. Save the native cage,
-character definition and optional multires hierarchy as explicit related artifacts;
-source changes require validated rebind/rebuild/transfer. Discovery lists their typed
-schemas and contracts. No topology-unsafe automatic correspondence repair is implied.
-
-## Extend an operation across layers
-
-Use the smallest supported surface, and document any layer that remains unavailable.
-For a new operation, inspect these registration points together:
-
-- `mesh-model/src/lib.rs`: typed `Operation`, planning dispatch and output roles;
-  keep geometry in its operation-specific module.
-- `mesh-document/src/lib.rs`: `SelectionOperation` and selection resolution;
-  `program.rs` and its resolver modules: parameterized `Edit` and replay.
-- `operation-contracts.json`: selection requirements, limits, attribute policy,
-  named roles and runnable direct example. Game suboperations also have game contracts.
-- `native.rs`: append-only capability guard for current content, history and retained
-  receipts. A guard must detect an operation even after undo and a new branch.
-
-Schemas come from the typed inputs. Advertised direct-operation membership and focused
-lookup come from those schemas; do not add a separate operation-name list in the CLI.
-Test the applicable layers, failures and continuation, then update the feature guide.
 
 ## Discover before constructing requests
 
@@ -275,6 +149,30 @@ pending previews. While a program is active, edit its definition/parameters or b
 it before ordinary direct document edits. [Native checkpoints](modeling-foundation.md#transactions-history-and-persistence)
 retain editable intent; OBJ and the HTML snapshot viewer do not run transactions.
 
+Workspace JSON parsing enables `serde_json/float_roundtrip` so authored `f64`
+controls retain their bits through native save/load and checksum validation.
+Keep that feature when embedding the Rust document layer; do not round controls
+or disable integrity checks to repair a checkpoint. IDs still require independent
+lossless `u64` handling in clients.
+
+## Extend an operation across layers
+
+Use the smallest supported surface, and document any layer that remains unavailable.
+For a new operation, inspect these registration points together:
+
+- `mesh-model/src/lib.rs`: typed `Operation`, planning dispatch and output roles;
+  keep geometry in its operation-specific module.
+- `mesh-document/src/lib.rs`: `SelectionOperation` and selection resolution;
+  `program.rs` and its resolver modules: parameterized `Edit` and replay.
+- `operation-contracts.json`: selection requirements, limits, attribute policy,
+  named roles and runnable direct example. Game suboperations also have game contracts.
+- `native.rs`: append-only capability guard for current content, history and retained
+  receipts. A guard must detect an operation even after undo and a new branch.
+
+Schemas come from the typed inputs. Advertised direct-operation membership and focused
+lookup come from those schemas; do not add a separate operation-name list in the CLI.
+Test the applicable layers, failures and continuation, then update the feature guide.
+
 ## Verify and leave reproducible outputs
 
 Use the [contributing checks](../CONTRIBUTING.md#scope-and-checks) for the changed layer.
@@ -293,7 +191,137 @@ exports. Existing recorded drivers refuse to overwrite their evidence; use focus
 integration tests for ordinary reruns. Retained reports are indexed in the
 [verification history](verification-history.md) and describe their original revisions.
 
-## Organic character continuation
+## Modeling task notes
+
+Resolve every primary and secondary target against the current revision. Program
+regeneration must independently resolve each count-checked target: side faces,
+reference faces, second/third loops, seeds, pins, handle groups and closed components.
+The examples and contracts below describe their distinct request shapes.
+
+### Local topology and shaping
+
+For low-level mesh edits, use [edge subdivision and vertex welds](edge-split-merge.md),
+[vertex bevel](vertex-bevel.md), and [segmented extrusions](extrusion-primitives.md).
+`vertex_bounds` queries select corners by inclusive represented coordinates. Target
+welds accept a separately count-checked vertex target in programs. Vertex bevel
+`segments` refines a planar cut cap, not a rounded fillet. Split fractions follow each edge's stored endpoint order.
+
+Use [face conversion](face-conversion.md) to publish existing polygon triangles or
+join explicitly selected triangle pairs into quads retaining their original diagonal.
+[Vertex slide](vertex-slide.md) moves selected vertices along adjacent unselected
+rails; semantic direction resolution must identify one unique rail per vertex.
+[Edge and vertex rip](rip.md) require a second explicit side-face selection: direct
+operations take face IDs, selection operations name a face selection, and programs
+use a separate count-checked face `Target`. A rip opens boundaries without adding
+closing walls or caps.
+
+For position-only shaping, use [shrink/fatten](shrink-fatten.md) with an explicit
+normal weighting rule, or [loop shaping](loop-shaping.md) for circles, ellipses and
+arc-length spacing. Closed-loop spacing requires at least one pin; selection edits
+name a vertex selection and programs use a separate count-checked vertex `Target`.
+[Spin/screw extrusion](spin-extrude.md) extends an existing boundary and publishes
+frontier edges for subsequent edits. These operations retain ordinary polygon
+planarity and reject invalid results atomically.
+
+For local topology work, use [selective face subdivision](face-subdivision.md) for
+conforming triangle/quad grids and [individual faces](individual-faces.md) for
+independent inset panels and signed normal extrusion with area-centroid scaling.
+[Dissolve](dissolve.md) removes redundant collinear vertices or merges compatible
+coplanar edge/face regions while preserving the documented corner fields.
+[Knife paths](knife-path.md) cut simple surface-space polylines with shared boundary
+samples; a noncoplanar transition requires an explicit path point on the shared
+edge. These are bounded atomic polygon operations, separate from triangle/candidate
+experiments. Consume count-checked named outputs; individual source-indexed roles
+are ordered by the current source FaceIds and are revision scoped.
+
+### Boundary connections and support cuts
+
+Use [internal support offsets](internal-edge-offset.md) to split a planar quad
+collar without moving its existing surface: `side_faces` is a separate face target.
+[Boundary resampling](loop-connections.md) takes an explicit one-vertex `seed`
+and nonempty `pins` target; consume its new `edges.loop` output after reconstruction.
+[Curved bridges](loop-connections.md) use a second edge target and geometric anchors
+for correspondence. [Surface wireframes](surface-wireframe.md) support developable
+faceted cages with bounded junction angles, not arbitrary doubly curved meshes.
+
+### Bevels, patches and shells
+
+Use [tapered bevels](tapered-profile-bevel.md) for shared zero-width endpoints on
+open convex rim chains; the original variable-width operation remains positive-only.
+[Quad transitions](quad-transition-bridge.md) join explicit 2:1 boundary counts without
+resampling their endpoints. [Quad resampling](quad-resample-boundary.md) instead rebuilds
+one regular collar, retaining pins and the opposite ring; `seed` and `pins` are separate
+vertex targets. [Faceted support offsets](surface-support-loop.md) use separate side-face
+targets and preserve source triangles by partitioning them, so their output contains
+triangles as well as quads. Use a complete-component variable shell after these cuts.
+All four expose direct, selection, scalar-program and JSONL APIs, guarded by
+`wrist_topology_primitives_v1`. See the [wrist workflow](wrist-housing.md).
+
+Use [variable-width bevels](variable-profile-bevel.md) with a separate exactly-one-face
+reference target and disjoint vertex width groups covering all selected edge endpoints.
+[Surface blends](surface-blends.md) derive slopes from adjacent source triangles;
+`max_boundary_angle_radians` bounds the actual sampled join, not an analytic smooth surface.
+[Quad shells](quad-shell.md) reuse the variable-shell thickness-group interface but
+require one complete connected open quad sheet. [Branch surfaces](branch-surface.md)
+use separately count-checked second and third edge targets and three explicit shared-endpoint
+junction paths.
+
+Use [attached multi-section lofts](attached-loft.md) to connect existing endpoint
+loops through authored world-space guide rings and a separate `second` edge target.
+[Nonplanar quad patches](nonplanar-quad-fill.md) retain
+spatial boundaries and require an explicit positive projection normal.
+[Variable shells](variable-shell.md) consume complete open components, triangulate
+skins and support polygon holes. Thickness groups use count-checked vertex targets
+in programs and named vertex selections in selection edits; overlaps reject.
+[Angled profile bevels](angled-profile-bevel.md) use a separate exactly-one-face
+reference target and measure width as signed plane offset, with bounded convex
+trivalent neighborhoods. All four expose typed operations, selection edits, scalar
+programs and JSONL discovery.
+
+### Boundary extrusion and integrated details
+
+Use [attached curve extrusion](attached-curve-extrude.md) to extend an existing
+closed planar boundary through sampled cubic spans with scale/twist controls.
+Use [open-chain offsets](open-edge-offset.md) for physical parallel strips with
+explicit butt or tangent-extension ends. Both publish `edges.frontier` for continuation.
+[Custom profile bevel](custom-profile-bevel.md) takes authored monotone samples
+on a convex reference-face rim: direct operations use one `reference_face` FaceId,
+selection edits name a separate face selection, and programs use a separate
+exactly-one-face `reference_face` target. [Guided quad fill](guided-quad-fill.md) takes
+a closed edge boundary
+and four geometric corner anchors; opposite side counts must match. Its additive
+side-tangent and center-bulge controls preserve all boundary samples and do not
+implicitly match adjacent surface derivatives.
+
+Use [boundary edge offsets](edge-offset.md) for connected parallel mitered strips;
+consume `edges.frontier` for continuation. [Wireframe](wireframe.md) replaces one
+complete connected planar surface component with a closed grille, keeping one
+aperture per source face. It does not convert arbitrary curved cages.
+[Rounded vertex bevels](rounded-vertex-bevel.md) replace isolated convex trihedral
+corners with quadratic sampled patches; width is edge setback, not sphere radius.
+[Spherize](spherize.md) projects vertices radially onto an explicit world-axis
+ellipsoid. Position-only edits retain polygon planarity requirements.
+
+For integrated enclosure features, consult [closed path features](closed-path-features.md),
+[edge flanges](edge-flanges.md), and [feature patterns](feature-patterns.md). These
+edit the existing surface with shared topology and explicit bounds. They do not
+implicitly Boolean-union separate parts. [Live component selections](live-component-selections.md)
+provide current whole-component faces for subsequent operations.
+
+### Character state and derived data
+
+For characters, start with the [character API/state guide](character-api.md).
+`character_shape` has separately resolved seed/pin targets and disjoint mask groups;
+program scalar controls and symmetry constraints replay without stored generated IDs.
+`quad_rotate_edge` and `retopo_extrude_quad` take exactly one edge, while `retopo_relax`
+takes vertices and `retopo_draw_quad` is a constructor. Reference snapshots explicitly
+scope their own face IDs. Read-only `character_surface` and `character` requests
+require `expected_revision` and identify CPU-derived execution. Save the native cage,
+character definition and optional multires hierarchy as explicit related artifacts;
+source changes require validated rebind/rebuild/transfer. Discovery lists their typed
+schemas and contracts. No topology-unsafe automatic correspondence repair is implied.
+
+### Organic character continuation
 
 Use [connected retopology](character-retopology.md) for boundary-attached projected
 strips, equal-count loop bridges and four-sided fills. Use [local triangle remeshing](character-remesh.md)
@@ -308,7 +336,7 @@ derived-level face IDs from the matching bound snapshot; use named/count-checked
 targets for document edits. A successful corrective solve certifies requested sample
 reconstruction only; inspect `pose_report` and author activation explicitly.
 
-## Anatomy modeling
+### Anatomy modeling
 
 [Surface traces](surface-trace.md) take ordered triangle corridors: each route entry
 is an exactly-one-face target, independently resolved on program regeneration.
@@ -326,13 +354,7 @@ exercises handle deformation and parameter regeneration.
 Reports do not certify GPU execution. Paths require authored corridors; pole
 templates require authored guides. These APIs do not infer anatomy or rigging.
 
-Workspace JSON parsing enables `serde_json/float_roundtrip` so authored `f64`
-controls retain their bits through native save/load and checksum validation.
-Keep that feature when embedding the Rust document layer; do not round controls
-or disable integrity checks to repair a checkpoint. IDs still require independent
-lossless `u64` handling in clients.
-
-## Facial modeling controls
+### Facial modeling controls
 
 Use [physical surface bands](surface-offset-band.md) on explicitly developable
 triangle patches. Their `curve` uses the same independently resolved face corridor

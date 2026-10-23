@@ -1,7 +1,7 @@
 //! Explicit derived character state. These requests never mutate the document cage.
 use crate::Result;
 use mesh_model::{
-    PolyMesh, VertexId, character_detail as detail, character_skin as skin,
+    FaceId, PolyMesh, VertexId, character_detail as detail, character_skin as skin,
     character_topology as topology, character_weights as weights,
 };
 use serde::Deserialize;
@@ -263,16 +263,7 @@ pub(crate) fn surface(
     request: SurfaceRequest,
 ) -> Result<Value> {
     let mesh = document.mesh();
-    let selected = |name: &str| -> Result<Vec<VertexId>> {
-        document
-            .resolve_selection(name)?
-            .into_iter()
-            .map(|r| match r.entity {
-                mesh_document::EntityRef::Vertex(v) => Ok(v),
-                _ => Err("character inspection requires vertex selections".into()),
-            })
-            .collect()
-    };
+    let selected = |name: &str| selected_vertices(document, name);
     let result = match request {
         SurfaceRequest::InspectDensityRemesh {
             selection,
@@ -280,14 +271,11 @@ pub(crate) fn surface(
             reference,
             params,
         } => {
-            let faces = document
-                .resolve_selection(&selection)?
-                .into_iter()
-                .map(|r| match r.entity {
-                    mesh_document::EntityRef::Face(f) => Ok(f),
-                    _ => Err("density remesh inspection requires face selection".into()),
-                })
-                .collect::<Result<Vec<_>>>()?;
+            let faces = selected_faces(
+                document,
+                &selection,
+                "density remesh inspection requires face selection",
+            )?;
             let pins = pins
                 .as_deref()
                 .map(selected)
@@ -310,34 +298,19 @@ pub(crate) fn surface(
                 .map(selected)
                 .transpose()?
                 .unwrap_or_default();
-            if handles.is_empty() || handles.len() > 256 {
-                return Err("volume ARAP requires 1..256 handles".into());
-            }
-            let handles = handles
-                .into_iter()
-                .map(|h| {
-                    Ok(mesh_model::arap_deform::Handle {
-                        vertices: selected(&h.selection)?,
-                        center: h.center,
-                        matrix: h.matrix,
-                        offset: h.offset,
-                    })
-                })
-                .collect::<Result<Vec<_>>>()?;
+            let handles =
+                selected_handles(document, handles, "volume ARAP requires 1..256 handles")?;
             let params = params.resolve_with(|name| {
                 selected(name).map_err(|e| mesh_document::DocumentError::Invalid(e.to_string()))
             })?;
             json!({"report":mesh_model::arap_deform::inspect_volume_arap(mesh,&vertices,&pins,&handles,&params)?})
         }
         SurfaceRequest::InspectSurfaceTrace { selection, params } => {
-            let faces = document
-                .resolve_selection(&selection)?
-                .into_iter()
-                .map(|r| match r.entity {
-                    mesh_document::EntityRef::Face(f) => Ok(f),
-                    _ => Err("surface trace inspection requires faces".into()),
-                })
-                .collect::<Result<Vec<_>>>()?;
+            let faces = selected_faces(
+                document,
+                &selection,
+                "surface trace inspection requires faces",
+            )?;
             let params = params.resolve_with(|name| {
                 let selected = document.resolve_selection(name)?;
                 if selected.len() == 1
@@ -363,20 +336,7 @@ pub(crate) fn surface(
                 .map(selected)
                 .transpose()?
                 .unwrap_or_default();
-            if handles.is_empty() || handles.len() > 256 {
-                return Err("ARAP requires 1..256 handles".into());
-            }
-            let handles = handles
-                .into_iter()
-                .map(|h| {
-                    Ok(mesh_model::arap_deform::Handle {
-                        vertices: selected(&h.selection)?,
-                        center: h.center,
-                        matrix: h.matrix,
-                        offset: h.offset,
-                    })
-                })
-                .collect::<Result<Vec<_>>>()?;
+            let handles = selected_handles(document, handles, "ARAP requires 1..256 handles")?;
             let (_, report) = mesh_model::arap_deform::build_with_report(
                 mesh, &vertices, &pins, &handles, &params,
             )?;
@@ -400,14 +360,11 @@ pub(crate) fn surface(
             reference,
             params,
         } => {
-            let faces = document
-                .resolve_selection(&selection)?
-                .into_iter()
-                .map(|r| match r.entity {
-                    mesh_document::EntityRef::Face(f) => Ok(f),
-                    _ => Err("remesh inspection requires face selection".into()),
-                })
-                .collect::<Result<Vec<_>>>()?;
+            let faces = selected_faces(
+                document,
+                &selection,
+                "remesh inspection requires face selection",
+            )?;
             let pins = pins
                 .as_deref()
                 .map(selected)
@@ -485,6 +442,55 @@ pub(crate) fn surface(
         json!({"document_id":document.id(),"revision":document.revision(),"executor":"cpu-derived-surface","result":result}),
     )
 }
+// Keep derived inspections on the same revision-scoped selection path. These
+// helpers only bind input entities; the model layer audits geometry and topology.
+fn selected_vertices(document: &mesh_document::Document, name: &str) -> Result<Vec<VertexId>> {
+    document
+        .resolve_selection(name)?
+        .into_iter()
+        .map(|reference| match reference.entity {
+            mesh_document::EntityRef::Vertex(vertex) => Ok(vertex),
+            _ => Err("character inspection requires vertex selections".into()),
+        })
+        .collect()
+}
+
+fn selected_faces(
+    document: &mesh_document::Document,
+    name: &str,
+    wrong_kind: &str,
+) -> Result<Vec<FaceId>> {
+    document
+        .resolve_selection(name)?
+        .into_iter()
+        .map(|reference| match reference.entity {
+            mesh_document::EntityRef::Face(face) => Ok(face),
+            _ => Err(wrong_kind.into()),
+        })
+        .collect()
+}
+
+fn selected_handles(
+    document: &mesh_document::Document,
+    handles: Vec<mesh_document::program_anatomy::SelectionHandle>,
+    invalid_count: &str,
+) -> Result<Vec<mesh_model::arap_deform::Handle>> {
+    if handles.is_empty() || handles.len() > 256 {
+        return Err(invalid_count.into());
+    }
+    handles
+        .into_iter()
+        .map(|handle| {
+            Ok(mesh_model::arap_deform::Handle {
+                vertices: selected_vertices(document, &handle.selection)?,
+                center: handle.center,
+                matrix: handle.matrix,
+                offset: handle.offset,
+            })
+        })
+        .collect()
+}
+
 fn current_cage(mesh: &PolyMesh, hierarchy: &topology::MultiresHierarchy) -> Result<()> {
     if &hierarchy.cage != mesh {
         return Err("multires cage differs from current document; explicitly rebuild after compatible edits".into());

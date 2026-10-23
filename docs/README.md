@@ -16,113 +16,136 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
-- [Facial modeling](facial-modeling-plan.md): [physical surface bands](surface-offset-band.md), [irregular quad fills](irregular-quad-fill.md), [density fields](variable-density-remesh.md), and [volume-preserving handles](volume-arap.md).
+Choose a task below, then discover its exact typed contract with `describe_operation`
+or `schema`. These guides document supported inputs and rejection bounds.
 
-- [Character API and state](character-api.md): editable mesh operations, derived surfaces, skinning and explicit saved definitions.
-- [Organic shaping and sculpt strokes](character-shaping.md): connected falloff, masks/pins, volume relaxation and replayable symmetry.
-- [Character topology and detail](character-topology.md): quad flow, explicit-surface retopology, coarse cages and multiresolution.
-- [Connected character retopology](character-retopology.md): projected strips, bridges and four-sided fills.
-- [Local triangle remeshing](character-remesh.md): protected patches and truthful convergence reports.
-- [Anatomy modeling](anatomy-modeling-plan.md): [surface paths](surface-trace.md), [curve brushes](curve-sculpt.md), [ARAP handles](arap-deform.md), and [quad junctions](quad-junction.md).
-- [Organic character milestone](organic-character-plan.md): implementation and acceptance scope.
-- [Deforming characters](character-skinning.md): skeletons, weights, morphs, pose inspection and real skin/morph export.
-- [Stylized character workflow](character-workflow.md): editable head/shoulder shaping, eye/mouth retopology and posed export.
-- [Character milestone scope](character-foundations-plan.md): implementation and acceptance criteria.
+### Construction and solid operations
 
-- [Tapered bevel tips](tapered-profile-bevel.md): open convex rim bevels ending at shared zero-width tips.
-- [Unequal quad bridges](quad-transition-bridge.md): explicit 2:1 transition patterns retaining endpoint loops.
-- [Quad collar resampling](quad-resample-boundary.md): pinned mouth sampling with a fixed opposite ring.
-- [Faceted physical support loops](surface-support-loop.md): intrinsic cuts preserving source triangle surfaces.
-- [Robot wrist housing](wrist-housing.md): editable combined topology-transition workflow.
+- [Profiles, holes and extrusion](profiles-and-holes.md)
+- [Revolve](revolve.md)
+- [Primitive constructors and sweep](sweep-and-constructors.md)
+- [Rounded profiles, hollow bodies, closed sweeps, chamfers and deformations](modeling-primitives.md)
+- [Append profiles](append-profiles.md): independent profile construction in an existing document.
+- [Concave profile offsets](concave-profile-offsets.md): topology-preserving miters with named holes.
+- [Loft, repetition, Booleans and subdivision](solid-modeling.md)
+- [Composable solids and named bodies](composable-solids.md)
 
-- [Variable-width profile bevels](variable-profile-bevel.md): explicit endpoint widths on connected convex reference rims.
-- [Surface-matched bridges and fills](surface-blends.md): adjacent-face slope controls with a sampled join-angle acceptance bound.
-- [Quad shells](quad-shell.md): weighted thickness retaining logical quad skins and boundary walls.
-- [Three-port branch surfaces](branch-surface.md): shared topology through three authored junction paths.
-- [Robot shoulder housing](shoulder-housing.md): combined editable workflow and verification.
+### Topology and shaping
 
-- [Editable robot elbow housing](elbow-housing.md): all four spatial modeling tools, weighted shell, regeneration and native continuation.
-- [Attached multi-section lofts](attached-loft.md): reuse two endpoint loops through authored intermediate cross-sections.
-- [Nonplanar quad patches](nonplanar-quad-fill.md): spatial boundary grids with explicit projection, side controls and center bulge.
-- [Variable shells](variable-shell.md): vertex thickness weights, three placement modes and logical polygon holes.
-- [Angled profile bevels](angled-profile-bevel.md): stepped profiles measured from unequal adjoining face planes.
-
-- [Attached curve extrusion](attached-curve-extrude.md): existing planar boundaries transported through explicit cubic spans with scale/twist controls.
-- [Open-chain boundary offsets](open-edge-offset.md): attached physical-distance mitered strips with explicit butt or tangent-extension endpoints.
-- [Custom profile bevels](custom-profile-bevel.md): authored monotone stepped bands on convex planar reference-face rims.
-- [Guided quad patch fill](guided-quad-fill.md): four anchored sides, additive side tangents and independent center bulge with the full boundary retained.
-- [Boundary edge offsets](edge-offset.md): physical-distance mitered strips attached to existing planar loops.
-- [Wireframes](wireframe.md): connected planar bars and apertures with independently controlled width and thickness.
-- [Rounded vertex bevels](rounded-vertex-bevel.md): sampled quadratic patches at isolated convex trihedral corners.
-- [Spherize](spherize.md): explicit sphere/ellipsoid projection with blend strength and retained topology.
-
-- [Shrink/fatten](shrink-fatten.md): signed vertex offsets with explicit source-normal weighting and retained topology.
-- [Loop shaping](loop-shaping.md): circle/ellipse projection and pinned arc-length spacing of existing loops and chains.
-- [Spin/screw extrusion](spin-extrude.md): attached segmented boundary rotation with optional axial travel and named frontier edges.
-- [Editable grip, guard and socket](mesh-shaping-workflow.md): combined shaping, thickness, independent geometric checks and native continuation.
+- [Edge subdivision and vertex welds](edge-split-merge.md): shared polygon boundary cuts and explicit target/position merges.
 - [Face conversion](face-conversion.md): deterministic polygon triangulation and explicit triangle-pair quads preserving the source diagonal.
-- [Vertex slide](vertex-slide.md): simultaneous vertex motion on explicit or uniquely resolved adjacent edge rails.
-- [Local edge and vertex rip](rip.md): displaced fan separation with a separate count-checked side-face target.
-- [Editable armor panel](armor-panel.md): all five topology edits combined with raised panels, analytic area checks and native continuation.
 - [Selective face subdivision](face-subdivision.md): triangle lattices and quad grids with conforming neighbors and per-face field sampling.
 - [Individual face inset and extrusion](individual-faces.md): independent planar panels using their own normals and area-centroid scaling.
 - [Dissolve](dissolve.md): field-preserving redundant vertex removal and coplanar edge/face region merging.
 - [Surface-space knife paths](knife-path.md): bounded planar-face polyline cuts, noncoplanar transitions and closed islands.
-- [Edge subdivision and vertex welds](edge-split-merge.md): shared polygon boundary cuts and explicit target/position merges.
+- [Vertex slide](vertex-slide.md): simultaneous vertex motion on explicit or uniquely resolved adjacent edge rails.
+- [Local edge and vertex rip](rip.md): displaced fan separation with a separate count-checked side-face target.
 - [Vertex bevel](vertex-bevel.md): convex corner truncation with editable planar cap rings.
 - [Extrusion primitives](extrusion-primitives.md): connected boundary strips and segmented region scale/twist/translation.
+- [Shrink/fatten](shrink-fatten.md): signed vertex offsets with explicit source-normal weighting and retained topology.
+- [Spherize](spherize.md): explicit sphere/ellipsoid projection with blend strength and retained topology.
+- [Loop shaping](loop-shaping.md): circle/ellipse projection and pinned arc-length spacing of existing loops and chains.
+- [Spin/screw extrusion](spin-extrude.md): attached segmented boundary rotation with optional axial travel and named frontier edges.
+- [Quad editing, bevels and shading](quad-and-hard-surface-modeling.md)
 
+### Boundaries, patches and shells
+
+- [Attached curve extrusion](attached-curve-extrude.md): existing planar boundaries transported through explicit cubic spans with scale/twist controls.
+- [Open-chain boundary offsets](open-edge-offset.md): attached physical-distance mitered strips with explicit butt or tangent-extension endpoints.
+- [Boundary edge offsets](edge-offset.md): physical-distance mitered strips attached to existing planar loops.
+- [Internal support offsets](internal-edge-offset.md): planar quad collars with a separate side-face target.
+- [Boundary resampling and curved bridges](loop-connections.md): pinned mouth sampling and anchored loop correspondence.
+- [Unequal quad bridges](quad-transition-bridge.md): explicit 2:1 transition patterns retaining endpoint loops.
+- [Quad collar resampling](quad-resample-boundary.md): pinned mouth sampling with a fixed opposite ring.
+- [Attached multi-section lofts](attached-loft.md): reuse two endpoint loops through authored intermediate cross-sections.
+- [Guided quad patch fill](guided-quad-fill.md): four anchored sides, additive side tangents and independent center bulge with the full boundary retained.
+- [Nonplanar quad patches](nonplanar-quad-fill.md): spatial boundary grids with explicit projection, side controls and center bulge.
+- [Surface-matched bridges and fills](surface-blends.md): adjacent-face slope controls with a sampled join-angle acceptance bound.
+- [Three-port branch surfaces](branch-surface.md): shared topology through three authored junction paths.
+- [Variable shells](variable-shell.md): vertex thickness weights, three placement modes and logical polygon holes.
+- [Quad shells](quad-shell.md): weighted thickness retaining logical quad skins and boundary walls.
+- [Wireframes](wireframe.md): connected planar bars and apertures with independently controlled width and thickness.
+- [Surface wireframes](surface-wireframe.md): developable faceted cages with bounded junction angles.
+- [Shell finishing: attributed thickness, profiled rims, hollow sweeps and curve repetition](shell-finishing.md)
+
+### Bevels and support loops
+
+- [Tapered bevel tips](tapered-profile-bevel.md): open convex rim bevels ending at shared zero-width tips.
+- [Variable-width profile bevels](variable-profile-bevel.md): explicit endpoint widths on connected convex reference rims.
+- [Custom profile bevels](custom-profile-bevel.md): authored monotone stepped bands on convex planar reference-face rims.
+- [Angled profile bevels](angled-profile-bevel.md): stepped profiles measured from unequal adjoining face planes.
+- [Rounded vertex bevels](rounded-vertex-bevel.md): sampled quadratic patches at isolated convex trihedral corners.
+- [Faceted physical support loops](surface-support-loop.md): intrinsic cuts preserving source triangle surfaces.
+- [Connected bevel](connected-bevel.md): straight chamfer networks on convex/reentrant planar neighborhoods.
+- [Connected edge finishing](connected-edge-finishing.md): connected chamfer junctions, terminations and edited bore rims.
+- [Rounded connected bevels](rounded-connected-bevels.md): sampled circular convex/reentrant networks and equipment housing acceptance.
+
+### Openings, panels and integrated details
+
+- [Attributed planar regions](attributed-planar-regions.md): explicit transfer for inset and extrusion on finished meshes.
+- [Profile pockets](profile-pockets.md): face-local blind recesses and paired-face through-openings.
 - [Pocket and lip finishing](pocket-finishing.md): complete mitered mouth, floor and support-lip edge profiles.
 - [Integrated raised profiles](raised-profiles.md): strictly contained planar pads, ribs and tabs.
 - [Planar path features](path-features.md): open-polyline grooves and ribs with explicit miter joins and butt caps.
 - [Closed path features](closed-path-features.md): constant-width cyclic grooves/ribs and retained editable islands.
 - [Attached edge flanges](edge-flanges.md): bounded mounting ears beyond the body outline with shared topology.
 - [Integrated feature patterns](feature-patterns.md): atomic linear, radial or explicit repetitions of face-local edits.
-
-- [Attributed planar regions](attributed-planar-regions.md): explicit transfer for inset and extrusion on finished meshes.
-- [Profile pockets](profile-pockets.md): face-local blind recesses and paired-face through-openings.
 - [Integrated panel seats](integrated-panel-seats.md): cut-in support lips, matching covers and optional gaskets.
-
-- [Rounded connected bevels](rounded-connected-bevels.md): sampled circular convex/reentrant networks and equipment housing acceptance.
-- [Connected edge finishing](connected-edge-finishing.md): connected chamfer junctions, terminations and edited bore rims.
-- [Connected bevel](connected-bevel.md): straight chamfer networks on convex/reentrant planar neighborhoods.
-
-- [Shaped openings and matching panel seats](shaped-openings-panel-seats.md): equipment enclosure workflow.
-- [Append profiles](append-profiles.md): independent profile construction in an existing document.
-- [Concave profile offsets](concave-profile-offsets.md): topology-preserving miters with named holes.
-- [Edited opening rims](edited-opening-rims.md): segmented bore walls and asymmetric finishing of both mouths.
-- [Shaped opening rims](shaped-opening-rims.md): polygonal ports and independent rims on multi-hole caps.
-- [Matching panel seats](panel-seats.md): shared-outline support, cover and gasket construction.
-- [Openings and fitted panels](openings-fitted-panels.md): receiver acceptance workflow and bounded contracts.
 - [Complete rectangular opening rims](opening-rims.md): connected mitered mouth finishing.
+- [Shaped opening rims](shaped-opening-rims.md): polygonal ports and independent rims on multi-hole caps.
+- [Edited opening rims](edited-opening-rims.md): segmented bore walls and asymmetric finishing of both mouths.
+- [Matching panel seats](panel-seats.md): shared-outline support, cover and gasket construction.
 - [Fitted curved panels](fitted-panels.md): sampled offsets, full triangle clearance and inspection.
-- [Finishing attributes](finishing-attributes.md): retained charts and explicit new bevel charts.
-
-- [Finished-asset editing: nonconvex bevels, curved quad support edits and surface attachments](finished-asset-editing.md)
 - [Surface attachment API and contact diagnostics](surface-attachments.md)
-- [Shell finishing: attributed thickness, profiled rims, hollow sweeps and curve repetition](shell-finishing.md)
 
-- [Curved surface detailing: regions, conform policies, projected cuts and multi-span sweeps](curved-surface-detailing.md)
+### Characters
 
-- [Curved hard surfaces: fractional creases, lattice FFD, conforming, convex bevels and pinned UVs](curved-hard-surface.md)
+- [Character API and state](character-api.md): editable mesh operations, derived surfaces, skinning and explicit saved definitions.
+- [Organic shaping and sculpt strokes](character-shaping.md): connected falloff, masks/pins, volume relaxation and replayable symmetry.
+- [Character topology and detail](character-topology.md): quad flow, explicit-surface retopology, coarse cages and multiresolution.
+- [Connected character retopology](character-retopology.md): projected strips, bridges and four-sided fills.
+- [Local triangle remeshing](character-remesh.md): protected patches and truthful convergence reports.
+- [Deforming characters](character-skinning.md): skeletons, weights, morphs, pose inspection and real skin/morph export.
+- [Surface paths](surface-trace.md): authored ordered triangle corridors.
+- [Curve brushes](curve-sculpt.md): path-guided pinch, flatten and clay with explicit pins/masks.
+- [ARAP handles](arap-deform.md): disjoint hard handles and pins with solver inspection.
+- [Quad junctions](quad-junction.md): bounded authored quad connectivity and interior guides.
+- [Physical surface bands](surface-offset-band.md): signed offsets on developable triangle patches.
+- [Irregular quad fills](irregular-quad-fill.md): even boundaries with authored quads and guides.
+- [Density fields](variable-density-remesh.md): disjoint vertex groups with explicit target lengths.
+- [Volume-preserving handles](volume-arap.md): complete closed components and constrained volume reports.
 
-- [Articulated game assets: regions, prismatic fillets, curved UVs, rigid joints and clips](articulated-game-assets.md)
-
-- [Modular game assets: quads, cables, finishing, transfer, parts/sockets and compound collision](modular-game-assets.md)
+### Game assets and finishing
 
 - [Game surfaces, joining, UVs, colors, GLB, LODs and collision proxies](game-assets.md)
-
+- [Modular game assets: quads, cables, finishing, transfer, parts/sockets and compound collision](modular-game-assets.md)
+- [Articulated game assets: regions, prismatic fillets, curved UVs, rigid joints and clips](articulated-game-assets.md)
+- [Finishing attributes](finishing-attributes.md): retained charts and explicit new bevel charts.
+- [Finished-asset editing: nonconvex bevels, curved quad support edits and surface attachments](finished-asset-editing.md)
+- [Curved hard surfaces: fractional creases, lattice FFD, conforming, convex bevels and pinned UVs](curved-hard-surface.md)
+- [Curved surface detailing: regions, conform policies, projected cuts and multi-span sweeps](curved-surface-detailing.md)
 - [Angled cuts, concave operands, face-local features and partial fillets](angled-modeling.md)
-
 - [Mechanical features, region edits, connected fillets and API schemas](mechanical-modeling.md)
 
-- [Profiles, holes and extrusion](profiles-and-holes.md)
-- [Revolve](revolve.md)
-- [Primitive constructors and sweep](sweep-and-constructors.md)
-- [Quad editing, bevels and shading](quad-and-hard-surface-modeling.md)
-- [Loft, repetition, Booleans and subdivision](solid-modeling.md)
-- [Composable solids and named bodies](composable-solids.md)
-- [Rounded profiles, hollow bodies, closed sweeps, chamfers and deformations](modeling-primitives.md)
+### Combined workflows
+
+- [Editable vent housing](../artifacts/edge-frame-primitives/README.md): edge offsets, rounded corners, a connected grille and ellipsoid shaping.
+- [Editable intake and cylindrical grille](../artifacts/loop-connections/README.md): pinned mouths, a curved duct and eight grille apertures.
+- [Robot wrist housing](wrist-housing.md): editable combined topology-transition workflow.
+- [Robot shoulder housing](shoulder-housing.md): combined editable workflow and verification.
+- [Editable robot elbow housing](elbow-housing.md): all four spatial modeling tools, weighted shell, regeneration and native continuation.
+- [Editable grip, guard and socket](mesh-shaping-workflow.md): combined shaping, thickness, independent geometric checks and native continuation.
+- [Editable armor panel](armor-panel.md): all five topology edits combined with raised panels, analytic area checks and native continuation.
+- [Shaped openings and matching panel seats](shaped-openings-panel-seats.md): equipment enclosure workflow.
+- [Openings and fitted panels](openings-fitted-panels.md): receiver acceptance workflow and bounded contracts.
+- [Stylized character workflow](character-workflow.md): editable head/shoulder shaping, eye/mouth retopology and posed export.
+
+### Character milestone scope
+
+- [Character milestone scope](character-foundations-plan.md): implementation and acceptance criteria.
+- [Organic character milestone](organic-character-plan.md): implementation and acceptance scope.
+- [Anatomy modeling](anatomy-modeling-plan.md): [surface paths](surface-trace.md), [curve brushes](curve-sculpt.md), [ARAP handles](arap-deform.md), and [quad junctions](quad-junction.md).
+- [Facial modeling](facial-modeling-plan.md): [physical surface bands](surface-offset-band.md), [irregular quad fills](irregular-quad-fill.md), [density fields](variable-density-remesh.md), and [volume-preserving handles](volume-arap.md).
 
 The [model crate](../crates/mesh-model/README.md) explains identity, recipes and
 validation; the [document crate](../crates/mesh-document/README.md) explains atomicity
@@ -164,12 +187,3 @@ Raw trials live in [`benchmarks/`](../benchmarks/). Workflow fixtures, native fi
 exports, logs and verification reports live in [`artifacts/`](../artifacts/).
 Absolute paths in historical recordings identify the original machine; live tests
 and drivers resolve their checkout or temporary output directories at runtime.
-
-The [editable vent housing](../artifacts/edge-frame-primitives/README.md) combines
-edge offsets, rounded corners, a connected wireframe grille and ellipsoid shaping.
-
-Loop and connection tools: [internal support offsets](internal-edge-offset.md),
-[pinned boundary resampling](loop-connections.md), [curved quad bridges](loop-connections.md),
-and [developable surface wireframes](surface-wireframe.md).
-The [editable intake and cylindrical grille](../artifacts/loop-connections/README.md)
-combines all four with pinned mouths, a curved duct and eight grille apertures.
