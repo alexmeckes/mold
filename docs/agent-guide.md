@@ -448,3 +448,7 @@ This does not infer topology or anatomy.
 replacement and endpoint transitions, or a generated five-by-four grid template
 with six solved transition vertices and four fixed core rail vertices. Use its core and transition outputs after
 retired IDs change. See the [combined workflow](local-quad-contour-modeling.md).
+
+Use [local pole relocation](quad-pole-relocate.md) to move a supported 3/5 pair
+one explicitly selected diagonal step, with fixed vertices and a conservative
+represented-surface distance bound.

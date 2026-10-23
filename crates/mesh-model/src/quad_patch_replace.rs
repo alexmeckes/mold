@@ -43,14 +43,32 @@ pub fn build(
         },
         true,
     )?;
+    audit_distance(
+        source,
+        faces,
+        &plan.topology,
+        &plan.output_roles["patch"],
+        params.max_distance,
+    )?;
+    Ok(plan)
+}
+
+/// Conservative represented triangle-surface bound, shared by local topology edits.
+pub(crate) fn audit_distance(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    candidate: &PolyMesh,
+    output: &[FaceId],
+    max_distance: f32,
+) -> Result<(), ModelError> {
     let before = triangles(source, faces)?;
-    let after = triangles(&plan.topology, &plan.output_roles["patch"])?;
-    let limit = R::from_float(f64::from(params.max_distance)).unwrap();
+    let after = triangles(candidate, output)?;
+    let limit = R::from_float(f64::from(max_distance)).unwrap();
     let limit_squared = &limit * &limit;
     let mut work = 0;
     bound_direction(&before, &after, &limit_squared, &mut work)?;
     bound_direction(&after, &before, &limit_squared, &mut work)?;
-    Ok(plan)
+    Ok(())
 }
 
 type Point = [R; 3];

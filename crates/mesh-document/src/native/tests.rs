@@ -80,6 +80,7 @@ fn native_capability_order_is_stable() {
             "fit_edge_chain_v1",
             "partial_quad_strip_remove_v1",
             "solved_partial_quad_strip_remove_v1",
+            "quad_pole_relocate_v1",
         ]
     );
 }
@@ -4139,4 +4140,92 @@ fn solved_partial_quad_strip_capability_guards_current_history_and_abandoned_rec
     assert!(!uses_solved_partial_quad_strip_remove(
         &serde_json::json!({"kind":"spherize"})
     ));
+}
+
+#[test]
+fn quad_pole_relocation_capability_and_wire_forms() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("quad_pole_relocate_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"quad_pole_relocate_v1".into())
+    );
+    let operation: mesh_model::Operation =
+        serde_json::from_value(crate::schema::contracts()["quad_pole_relocate"]["example"].clone())
+            .unwrap();
+    assert!(uses_quad_pole_relocate(&operation));
+    let selection: SelectionOperation = serde_json::from_value(
+        serde_json::json!({"kind":"quad_pole_relocate","rotation":1,"max_distance":0.01}),
+    )
+    .unwrap();
+    assert!(uses_quad_pole_relocate(&selection));
+    let edit: crate::program::Edit = serde_json::from_value(serde_json::json!({"kind":"quad_pole_relocate","rotation":1,"max_distance":{"parameter":"bound"}})).unwrap();
+    assert!(uses_quad_pole_relocate(&edit));
+    assert!(!uses_quad_pole_relocate(
+        &serde_json::json!({"kind":"quad_rotate_edge"})
+    ));
+}
+
+#[test]
+fn quad_pole_relocation_native_guards_program_history_and_receipts() {
+    let mesh = mesh_model::obj::import_obj(
+        include_str!("../../../../docs/examples/pole-relocate-source.obj"),
+        &mesh_model::obj::ImportOptions::default(),
+        1,
+    )
+    .unwrap()
+    .mesh;
+    let program = serde_json::json!({"version":1,"parameters":{},"steps":[{"name":"moved","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-0.151,0.999,-0.001],"max":[1.142,1.351,0.001],"mode":"contained"}},"entity_kind":"edge","min_count":1,"max_count":1},"operation":{"kind":"quad_pole_relocate","rotation":1,"max_distance":0.01}}}]});
+    let mut d = Document::new(mesh).unwrap();
+    d.apply_commands(
+        "move",
+        vec![Command::DefineProgram {
+            program: serde_json::from_value(program).unwrap(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces(d.mesh().faces.keys().copied()),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        match stage {
+            0 => {
+                assert!(uses_quad_pole_relocate(&state.content));
+                state.history.clear();
+                state.requests.clear();
+            }
+            1 => {
+                assert!(state.history.iter().any(uses_quad_pole_relocate));
+                state.requests.clear();
+            }
+            _ => {
+                assert!(!state.history.iter().any(uses_quad_pole_relocate));
+                assert!(state.requests.values().any(uses_quad_pole_relocate));
+            }
+        }
+        state.capabilities = capabilities_before("quad_pole_relocate_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("quad_pole_relocate_v1")
+        );
+    }
 }

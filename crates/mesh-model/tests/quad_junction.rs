@@ -557,3 +557,179 @@ fn solved_curved_boundary_and_reference_are_bounded() {
     params.reference.as_mut().unwrap().max_distance = 1e-9;
     assert!(solved_quad_junction::build(&source, &faces, &params).is_err());
 }
+
+#[test]
+fn pole_relocation_moves_pair_with_fixed_surface_and_boundary() {
+    let mut obj = String::new();
+    for y in -1..=5 {
+        for x in -1..=5 {
+            obj.push_str(&format!("v {x} {y} 0\n"));
+        }
+    }
+    for y in 0..6 {
+        for x in 0..6 {
+            let a = y * 7 + x + 1;
+            obj.push_str(&format!("f {a} {} {} {}\n", a + 1, a + 8, a + 7));
+        }
+    }
+    let mut source = obj::import_obj(&obj, &obj::ImportOptions::default(), 1)
+        .unwrap()
+        .mesh;
+    for (&id, face) in &mut source.faces {
+        face.material = 7;
+        face.shading = FaceShading::Smooth;
+        face.corner_uvs = face
+            .vertices
+            .iter()
+            .map(|v| [source.vertices[v][0] / 6., source.vertices[v][1] / 6.])
+            .collect();
+        source
+            .game_attributes
+            .uv1
+            .insert(id, face.corner_uvs.clone());
+        source.game_attributes.colors.insert(
+            id,
+            face.corner_uvs
+                .iter()
+                .map(|p| [p[0], p[1], 0.25, 1.])
+                .collect(),
+        );
+    }
+    let selected: Vec<_> = source
+        .faces
+        .iter()
+        .filter(|(_, f)| {
+            f.vertices.iter().all(|v| {
+                let p = source.vertices[v];
+                p[0] >= 0. && p[0] <= 4. && p[1] >= 0. && p[1] <= 4.
+            })
+        })
+        .map(|(&id, _)| id)
+        .collect();
+    let mut mesh = quad_junction::build(
+        &source,
+        &selected,
+        &patch(QuadJunctionTopology::HorizontalPoleQuartet {}),
+    )
+    .unwrap()
+    .topology;
+    for point in mesh.vertices.values_mut() {
+        if *point == [0., 1., 0.] {
+            point[0] = -0.15;
+        }
+    }
+    let degree = |m: &PolyMesh, v| m.edges.values().filter(|e| e.vertices.contains(&v)).count();
+    let mut accepted = 0;
+    for &edge in mesh.edges.keys() {
+        for rotation in 1..=2 {
+            let Ok(plan) = character_topology::relocate_quad_poles(&mesh, edge, rotation, 0.01)
+            else {
+                continue;
+            };
+            accepted += 1;
+            eprintln!(
+                "relocation fixture edge {:?} endpoints {:?} rotation {}",
+                edge, mesh.edges[&edge].vertices, rotation
+            );
+            assert_eq!(plan.topology.vertices, mesh.vertices);
+            assert_eq!(plan.topology.faces.len(), mesh.faces.len());
+            assert_eq!(plan.topology.edges.len(), mesh.edges.len());
+            for &v in &plan.vertex_roles["previous_poles"] {
+                assert_eq!(degree(&plan.topology, v), 4);
+            }
+            assert_eq!(degree(&plan.topology, plan.vertex_roles["pole_3"][0]), 3);
+            assert_eq!(degree(&plan.topology, plan.vertex_roles["pole_5"][0]), 5);
+            for (&id, old_edge) in &mesh.edges {
+                if id != edge {
+                    assert_eq!(plan.topology.edges[&id], *old_edge);
+                }
+            }
+            let changed: BTreeSet<_> = mesh
+                .vertices
+                .keys()
+                .copied()
+                .filter(|&v| degree(&mesh, v) != degree(&plan.topology, v))
+                .collect();
+            let expected: BTreeSet<_> = plan.vertex_roles["previous_poles"]
+                .iter()
+                .chain(&plan.vertex_roles["pole_3"])
+                .chain(&plan.vertex_roles["pole_5"])
+                .copied()
+                .collect();
+            assert_eq!(changed, expected);
+            for &id in &plan.output_roles["patch"] {
+                let f = &plan.topology.faces[&id];
+                assert_eq!(f.material, 7);
+                assert_eq!(f.shading, FaceShading::Smooth);
+                for (i, v) in f.vertices.iter().enumerate() {
+                    let (&owner, old) = mesh
+                        .faces
+                        .iter()
+                        .find(|(_, f)| f.vertices.contains(v))
+                        .unwrap();
+                    let j = old.vertices.iter().position(|x| x == v).unwrap();
+                    assert_eq!(f.corner_uvs[i], old.corner_uvs[j]);
+                    assert_eq!(
+                        plan.topology.game_attributes.uv1[&id][i],
+                        mesh.game_attributes.uv1[&owner][j]
+                    );
+                    assert_eq!(
+                        plan.topology.game_attributes.colors[&id][i],
+                        mesh.game_attributes.colors[&owner][j]
+                    );
+                }
+            }
+            for (&id, f) in &mesh.faces {
+                if !plan.output_roles["patch"].contains(&id) {
+                    assert_eq!(plan.topology.faces[&id], *f);
+                }
+            }
+            let mut protected = mesh.clone();
+            protected.edges.get_mut(&edge).unwrap().seam = true;
+            assert!(
+                character_topology::relocate_quad_poles(&protected, edge, rotation, 0.01).is_err()
+            );
+            assert!(
+                character_topology::relocate_quad_poles(&mesh, edge, rotation, f32::NAN).is_err()
+            );
+        }
+    }
+    assert!(
+        accepted > 0,
+        "supported quartet must contain a relocatable pair"
+    );
+    assert!(
+        mesh.edges
+            .keys()
+            .all(|&e| character_topology::relocate_quad_poles(&source, e, 1, 0.01).is_err())
+    );
+}
+
+#[test]
+fn pole_relocation_enforces_represented_surface_bound() {
+    let mut mesh = obj::import_obj(
+        include_str!("../../../docs/examples/pole-relocate-source.obj"),
+        &obj::ImportOptions::default(),
+        1,
+    )
+    .unwrap()
+    .mesh;
+    let (edge, rotation) = mesh
+        .edges
+        .keys()
+        .find_map(|&edge| {
+            (1..=2).find_map(|rotation| {
+                character_topology::relocate_quad_poles(&mesh, edge, rotation, 0.01)
+                    .is_ok()
+                    .then_some((edge, rotation))
+            })
+        })
+        .unwrap();
+    let v = mesh.edges[&edge].vertices[0];
+    mesh.vertices.get_mut(&v).unwrap()[2] = 0.05;
+    for face in mesh.faces.values_mut() {
+        face.quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+    }
+    assert!(character_topology::relocate_quad_poles(&mesh, edge, rotation, 1.).is_ok());
+    assert!(character_topology::relocate_quad_poles(&mesh, edge, rotation, 0.000001).is_err());
+}
