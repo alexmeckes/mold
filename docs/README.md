@@ -46,6 +46,10 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Spherize](spherize.md): explicit sphere/ellipsoid projection with blend strength and retained topology.
 - [Local quad contours](local-quad-contour-modeling.md): pinned open-chain fitting, solved pole layouts and authored partial-row transitions.
 - [Local quad detail](local-quad-detail.md): short support-row insertion, generated strip termination and one-step pole-pair relocation.
+- [Local quad shape control](quad-shape-control.md): combine bounded pole routes, longer generated support rows, physical spacing profiles and finite subdivision fairing.
+- [Atomic pole routes](quad-pole-route.md): authored multi-step 3/5-pair corridors with one final publication.
+- [Generated support strips and physical row profiles](quad-support-rows.md): longer local rows, pinned landmarks and physical arclength taper.
+- [Finite subdivision patch fairing](subdivision-patch-fairing.md): measured one-pass Catmull–Clark bending and fidelity objectives with fixed boundary and pins.
 - [Loop shaping](loop-shaping.md): circle/ellipse projection and pinned arc-length spacing of existing loops and chains.
 - [Spin/screw extrusion](spin-extrude.md): attached segmented boundary rotation with optional axial travel and named frontier edges.
 - [Quad editing, bevels and shading](quad-and-hard-surface-modeling.md)

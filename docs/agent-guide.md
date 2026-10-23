@@ -455,3 +455,26 @@ represented-surface distance bound.
 
 [Partial support-row insertion](partial-quad-strip-insertion.md) includes an array-free
 two-quad harmonic template, preserving the boundary and adding one short open row.
+
+### Quad shape control
+
+Use [atomic pole routes](quad-pole-route.md) for an explicit two-to-sixteen-hop
+corridor moving the same supported 3/5 pair. Later invalid hops reject the whole
+route; consume the final pair/path roles after publication. This does not search
+for a route automatically.
+
+[Longer generated support rows](quad-support-rows.md) consume a count-checked
+three-to-sixteen-face strip with geometric endpoint anchors. Their `edges.row`
+output can feed `profile_quad_row`, whose physical distance profile and source
+arclength taper preserve automatic endpoint pins and authored interior landmarks.
+Rail and landmark anchors resolve again on regeneration; upstream changes may
+require new anchors. Both operations require `quad_support_rows_v1` for native
+replay; routes require `quad_pole_route_v1`.
+
+[Finite subdivision patch fairing](subdivision-patch-fairing.md) preserves cage
+topology, boundary fields and an optional separately resolved vertex `pins` target.
+Its objective measures one-pass Catmull–Clark samples, not a limit surface.
+Use revision-guarded `character_surface` kind `inspect_subdivision_patch_fair` for
+CPU-derived prospective measurements. Native replay requires
+`subdivision_patch_fair_v1`. The [combined overview](quad-shape-control.md) separates
+these contracts and the planned connected acceptance workflow.
