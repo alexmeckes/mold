@@ -419,6 +419,13 @@ pub enum SelectionOperation {
         landmarks: Vec<mesh_model::loop_shaping::CurveLandmark>,
         strength: f32,
     },
+    FitEdgeChain {
+        points: Vec<[f32; 3]>,
+        landmarks: Vec<mesh_model::loop_shaping::CurveLandmark>,
+        strength: f32,
+        #[serde(default)]
+        deformation: Option<ChainDeformationSelection>,
+    },
     SpaceLoop {
         pins: Option<String>,
         strength: f32,
@@ -2175,6 +2182,26 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             landmarks: landmarks.clone(),
             strength: *strength,
         },
+        SelectionOperation::FitEdgeChain {
+            points,
+            landmarks,
+            strength,
+            deformation,
+        } => Operation::FitEdgeChain {
+            edges: edges()?,
+            points: points.clone(),
+            landmarks: landmarks.clone(),
+            strength: *strength,
+            deformation: deformation
+                .as_ref()
+                .map(|d| {
+                    Ok::<_, DocumentError>(mesh_model::loop_shaping::ChainDeformation {
+                        vertices: mesh_edit::pin_vertices(c, &d.vertices)?,
+                        params: d.params,
+                    })
+                })
+                .transpose()?,
+        },
         SelectionOperation::SpaceLoop { pins, strength } => Operation::SpaceLoop {
             edges: edges()?,
             pins: pins
@@ -3274,4 +3301,11 @@ impl Document {
             })
             .collect()
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChainDeformationSelection {
+    pub vertices: String,
+    pub params: mesh_model::arap_deform::Params,
 }

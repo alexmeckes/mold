@@ -43,7 +43,9 @@ The source must contain 3..256 selected edges in one simple loop, within the
 must remain planar; arbitrary spatial contours therefore need a compatible
 triangle or explicit warped-quad neighborhood. Existing triangle orientation,
 fold, precision, contact and complete candidate validation apply atomically.
-No automatic topology repair, open-chain fitting or off-loop falloff is provided.
+No automatic topology repair or off-loop falloff is provided by this operation.
+See [open-chain fitting](fit-edge-chain.md) for pinned endpoints and an explicit
+neighboring deformation region.
 
 Outputs are `faces`, `vertices.moved`, `vertices.pins` and `edges.loop`.
 The [runnable scalar example](examples/fit-loop-curve.jsonl) changes an authored
