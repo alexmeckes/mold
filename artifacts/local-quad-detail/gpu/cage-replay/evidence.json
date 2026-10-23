@@ -1,0 +1,16 @@
+{
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "protocol_sha256": "bd21ac6093d47aa2160901142ab6ff8cc9cebd683b41fc73fd772435469b279f",
+  "checks": {
+    "exact_cage_replay": true,
+    "mesh_snapshots": 0,
+    "artifact_sha256": {}
+  }
+}

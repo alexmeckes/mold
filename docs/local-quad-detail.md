@@ -53,3 +53,6 @@ Output directories must be new. Editable cage persistence uses an independently
 checked single-transaction replay of the same commands; that has distinct history,
 not lossless history compaction. Derived poses and subdivision are exported as
 snapshots, HTML and GLB under the unchanged native resource bounds.
+
+See the [recorded verification](../artifacts/local-quad-detail/verification.md)
+for executor details, test results, pose checks and reviewed exports.

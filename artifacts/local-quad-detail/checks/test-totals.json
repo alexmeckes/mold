@@ -1,0 +1,9 @@
+{
+  "passed": 1341,
+  "failed": 0,
+  "ignored": 1,
+  "ignored_test": "profiling::tests::copy_before_compute_timestamp_diagnostic",
+  "completed_test_groups": 319,
+  "executor": "parent on Apple M5 Pro; full workspace with actual Metal GPU tests",
+  "python_runner_tests": 24
+}

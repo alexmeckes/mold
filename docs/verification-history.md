@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [local quad detail milestone](../artifacts/local-quad-detail/verification.md)
+adds short solved/authored row insertion, generated five-by-four strip termination
+and one-step 3/5 pole-pair relocation. Its connected face workflow verifies native
+reopening, partial blink, smile and subdivision: **976 → 3,904 quads**. All **22
+CPU/Metal mesh pairs** match exactly; six GLB pairs are byte-identical and all twelve
+exports have zero validator errors/warnings. Both inserted eyelid vertices and both
+relocated mouth-corner poles move under the corresponding authored poses. The full
+workspace passes **1,341 Rust tests, zero failures and one existing ignored manual
+diagnostic**, formatting, strict Clippy, 24 Python checks and actual Metal/reference
+smoke. All 27 JSONL example responses pass. The coarse cage still shows pinching;
+these remain bounded modeling primitives. Optimization stays paused.
+
 The [local quad contour milestone](../artifacts/local-quad-contours/verification.md)
 adds pinned open-chain fitting with optional neighborhood deformation, solved
 pole-quartet placement and partial support-row removal with authored quad ends.
