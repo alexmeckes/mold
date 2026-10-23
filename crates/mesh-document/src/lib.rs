@@ -23,6 +23,7 @@ pub mod program_character;
 pub mod program_detail;
 pub mod program_facial;
 pub mod program_features;
+pub mod program_form_control;
 pub mod program_game;
 pub mod program_mesh_edit;
 pub mod program_organic;
@@ -246,6 +247,21 @@ pub enum SelectionOperation {
         pins: Option<String>,
         handles: Vec<program_anatomy::SelectionHandle>,
         params: mesh_model::arap_deform::Params,
+    },
+    SubdivisionDirectionalHandles {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<program_form_control::Directional<String, f32>>,
+    },
+    SubdivisionFrameFit {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<program_form_control::FrameFit<String, f64, f32>>,
+    },
+    SubdivisionViewContourFit {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<program_form_control::ViewContourFit<String, f64, f32>>,
     },
     SubdivisionSurfaceHandles {
         #[serde(default)]
@@ -1913,6 +1929,23 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             handles: program_anatomy::resolve_handles(c, handles)?,
             params: *params,
         },
+        SelectionOperation::SubdivisionDirectionalHandles { pins, params } => params
+            .resolve_operation(
+                c,
+                faces()?,
+                program_character::resolve_vertices(c, pins.as_deref())?,
+            )?,
+        SelectionOperation::SubdivisionFrameFit { pins, params } => params.resolve_operation(
+            c,
+            faces()?,
+            program_character::resolve_vertices(c, pins.as_deref())?,
+        )?,
+        SelectionOperation::SubdivisionViewContourFit { pins, params } => params
+            .resolve_operation(
+                c,
+                faces()?,
+                program_character::resolve_vertices(c, pins.as_deref())?,
+            )?,
         SelectionOperation::SubdivisionSurfaceHandles { pins, params } => params
             .resolve_operation(
                 c,

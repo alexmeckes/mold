@@ -669,6 +669,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "subdivision_form_controls_v1",
+        diagnostic: "subdivision form controls require subdivision_form_controls_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_subdivision_form_controls,
+                uses_subdivision_form_controls,
+                uses_subdivision_form_controls,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -2062,6 +2074,26 @@ fn uses_subdivision_surface_control<T: Serialize>(data: &T) -> bool {
                         "subdivision_surface_handles"
                             | "subdivision_contour_fit"
                             | "subdivision_patch_fit"
+                    )
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed surface control data serializes"))
+}
+
+fn uses_subdivision_form_controls<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "subdivision_directional_handles"
+                            | "subdivision_frame_fit"
+                            | "subdivision_view_contour_fit"
                     )
                 ) || o.values().any(visit)
             }

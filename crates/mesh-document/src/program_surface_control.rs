@@ -69,7 +69,7 @@ impl Solver<f32> {
     }
 }
 impl Solver<Scalar> {
-    fn compile(&self, p: &Program) -> Result<Solver<f32>> {
+    pub(crate) fn compile(&self, p: &Program) -> Result<Solver<f32>> {
         Ok(Solver {
             regularization: self.regularization.evaluate(p)?,
             iterations: self.iterations,
@@ -91,7 +91,7 @@ impl Sample<String, f32> {
             barycentric: self.barycentric,
         })
     }
-    fn resolve(&self, c: &Content) -> Result<surface::Sample> {
+    pub(crate) fn resolve(&self, c: &Content) -> Result<surface::Sample> {
         self.resolve_with(|name| {
             let s = crate::resolve(c, name)?;
             if let [EntityRef::Face(id)] = s.entities.as_slice() {
@@ -105,7 +105,7 @@ impl Sample<String, f32> {
     }
 }
 impl Sample<Target, Scalar> {
-    fn compile(&self, p: &Program) -> Result<Sample<String, f32>> {
+    pub(crate) fn compile(&self, p: &Program) -> Result<Sample<String, f32>> {
         Ok(Sample {
             face: String::new(),
             corner: self.corner,
@@ -113,7 +113,7 @@ impl Sample<Target, Scalar> {
             barycentric: values(&self.barycentric, p)?,
         })
     }
-    fn bind(
+    pub(crate) fn bind(
         &self,
         out: &mut Sample<String, f32>,
         c: &mut Content,

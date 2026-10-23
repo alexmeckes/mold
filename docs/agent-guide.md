@@ -497,3 +497,29 @@ patch boundaries and pins; target and motion limits apply to represented samples
 and cage positions respectively. These finite sampled constraints are not analytic
 limit-surface or continuous contour guarantees. Native recovery requires
 `subdivision_surface_control_v1`.
+
+
+### Directional, frame and view controls
+
+Use [finite subdivision form controls](subdivision-form-controls.md) for source-normal,
+authored-axis or tangential-plane motion, geometric triangle-frame fitting and
+orthographic contour correspondences. `sample_subdivision_frames` reads the current
+represented sample point, child triangle, geometric normal and oriented tangent;
+supply named exactly-one-face samples and `expected_revision`. These CPU-derived
+frames are revision scoped and are not shading normals or analytic derivatives.
+
+Frame and view authored values remain f64 through selection and scalar-program
+wrappers; solver settings and sample barycentric values remain f32. Directional
+handles use f32 authored motion controls. Do not pre-round f64 view axes, origins,
+polyline coordinates, frame directions or error bounds in a client. View points are
+in model units, not pixels. Explicit correspondences do not automatically select
+silhouette edges. `max_depth_displacement` audits every cage vertex and addressed
+sample, independently of projected contour error.
+
+Each operation has a prospective `inspect_subdivision_*` request. Inspect angular,
+forbidden-motion and depth errors as applicable, then use revision-guarded private
+previews and publication. Typed programs re-resolve every sample face and pin target;
+all three operations require `subdivision_form_controls_v1` for native replay.
+See runnable examples for [directional handles](examples/subdivision-directional-handles.jsonl),
+[frame fitting](examples/subdivision-frame-fit.jsonl) and
+[view fitting](examples/subdivision-view-contour-fit.jsonl).

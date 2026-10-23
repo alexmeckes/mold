@@ -183,6 +183,27 @@ pub(crate) enum SurfaceRequest {
         selection: String,
         params: mesh_document::program_anatomy::SelectionTrace,
     },
+    InspectSubdivisionDirectionalHandles {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_document::program_form_control::Directional<String, f32>>,
+    },
+    InspectSubdivisionFrameFit {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_document::program_form_control::FrameFit<String, f64, f32>>,
+    },
+    InspectSubdivisionViewContourFit {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_document::program_form_control::ViewContourFit<String, f64, f32>>,
+    },
+    SampleSubdivisionFrames {
+        samples: Vec<mesh_document::program_surface_control::Sample<String, f32>>,
+    },
     SampleSubdivisionSurface {
         samples: Vec<mesh_document::program_surface_control::Sample<String, f32>>,
     },
@@ -351,6 +372,28 @@ pub(crate) fn surface(
             })?;
             json!({"report":mesh_model::surface_trace::inspect(mesh,&faces,&params)?})
         }
+        SurfaceRequest::SampleSubdivisionFrames { samples } => {
+            if !(1..=256).contains(&samples.len()) {
+                return Err("subdivision sample inspection requires 1..256 samples".into());
+            }
+            let samples = samples
+                .iter()
+                .map(|sample| {
+                    sample.resolve_with(|name| {
+                        let selected = document.resolve_selection(name)?;
+                        if selected.len() == 1
+                            && let mesh_document::EntityRef::Face(face) = selected[0].entity
+                        {
+                            return Ok(face);
+                        }
+                        Err(mesh_document::DocumentError::Invalid(
+                            "subdivision sample requires exactly one face".into(),
+                        ))
+                    })
+                })
+                .collect::<mesh_document::Result<Vec<_>>>()?;
+            json!({"frames":mesh_model::subdivision_surface::evaluate_sample_frames(mesh,&samples)?,"subdivision_levels":1})
+        }
         SurfaceRequest::SampleSubdivisionSurface { samples } => {
             if !(1..=256).contains(&samples.len()) {
                 return Err("subdivision sample inspection requires 1..256 samples".into());
@@ -372,6 +415,93 @@ pub(crate) fn surface(
                 })
                 .collect::<mesh_document::Result<Vec<_>>>()?;
             json!({"points":mesh_model::subdivision_surface::evaluate_samples(mesh,&samples)?,"subdivision_levels":1})
+        }
+        SurfaceRequest::InspectSubdivisionDirectionalHandles {
+            selection,
+            pins,
+            params,
+        } => {
+            let faces = selected_faces(
+                document,
+                &selection,
+                "subdivision inspection requires faces",
+            )?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let operation = params.resolve_operation(document.content(), faces, pins)?;
+            let mesh_model::Operation::SubdivisionDirectionalHandles {
+                faces,
+                pins,
+                params,
+            } = operation
+            else {
+                unreachable!()
+            };
+            let (_, report) = mesh_model::subdivision_directional::build_with_report(
+                mesh, &faces, &pins, &params,
+            )?;
+            json!({"report":report})
+        }
+        SurfaceRequest::InspectSubdivisionFrameFit {
+            selection,
+            pins,
+            params,
+        } => {
+            let faces = selected_faces(
+                document,
+                &selection,
+                "subdivision inspection requires faces",
+            )?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let operation = params.resolve_operation(document.content(), faces, pins)?;
+            let mesh_model::Operation::SubdivisionFrameFit {
+                faces,
+                pins,
+                params,
+            } = operation
+            else {
+                unreachable!()
+            };
+            let (_, report) = mesh_model::subdivision_form::build_frame_fit_with_report(
+                mesh, &faces, &pins, &params,
+            )?;
+            json!({"report":report})
+        }
+        SurfaceRequest::InspectSubdivisionViewContourFit {
+            selection,
+            pins,
+            params,
+        } => {
+            let faces = selected_faces(
+                document,
+                &selection,
+                "subdivision inspection requires faces",
+            )?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let operation = params.resolve_operation(document.content(), faces, pins)?;
+            let mesh_model::Operation::SubdivisionViewContourFit {
+                faces,
+                pins,
+                params,
+            } = operation
+            else {
+                unreachable!()
+            };
+            let (_, report) = mesh_model::subdivision_form::build_view_contour_fit_with_report(
+                mesh, &faces, &pins, &params,
+            )?;
+            json!({"report":report})
         }
         SurfaceRequest::InspectSubdivisionSurfaceHandles {
             selection,

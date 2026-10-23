@@ -134,7 +134,9 @@ pub mod repetition;
 pub mod shell_finish;
 mod solid_orientation;
 pub mod subdivision;
+pub mod subdivision_directional;
 pub mod subdivision_fit;
+pub mod subdivision_form;
 pub mod subdivision_patch_fair;
 pub mod subdivision_surface;
 pub mod surface_attach;
@@ -456,6 +458,24 @@ pub enum Operation {
         pins: Vec<VertexId>,
         handles: Vec<arap_deform::Handle>,
         params: arap_deform::Params,
+    },
+    SubdivisionDirectionalHandles {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: Box<subdivision_directional::Params>,
+    },
+    SubdivisionFrameFit {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: Box<subdivision_form::FrameFitParams>,
+    },
+    SubdivisionViewContourFit {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: Box<subdivision_form::ViewContourFitParams>,
     },
     SubdivisionSurfaceHandles {
         faces: Vec<FaceId>,
@@ -1794,6 +1814,21 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             handles,
             params,
         } => return arap_deform::build(source, vertices, pins, handles, params),
+        Operation::SubdivisionDirectionalHandles {
+            faces,
+            pins,
+            params,
+        } => return subdivision_directional::build(source, faces, pins, params),
+        Operation::SubdivisionFrameFit {
+            faces,
+            pins,
+            params,
+        } => return subdivision_form::build_frame_fit(source, faces, pins, params),
+        Operation::SubdivisionViewContourFit {
+            faces,
+            pins,
+            params,
+        } => return subdivision_form::build_view_contour_fit(source, faces, pins, params),
         Operation::SubdivisionSurfaceHandles {
             faces,
             pins,
@@ -2383,6 +2418,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::SurfaceTrace { .. }
         | Operation::CurveSculpt { .. }
         | Operation::ArapDeform { .. }
+        | Operation::SubdivisionDirectionalHandles { .. }
+        | Operation::SubdivisionFrameFit { .. }
+        | Operation::SubdivisionViewContourFit { .. }
         | Operation::SubdivisionSurfaceHandles { .. }
         | Operation::SubdivisionContourFit { .. }
         | Operation::SubdivisionPatchFit { .. }

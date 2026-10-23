@@ -258,6 +258,21 @@ pub enum Edit {
         handles: Vec<crate::program_anatomy::ProgramHandle>,
         params: crate::program_anatomy::Arap,
     },
+    SubdivisionDirectionalHandles {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<crate::program_form_control::Directional<Target, Scalar>>,
+    },
+    SubdivisionFrameFit {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<crate::program_form_control::FrameFit<Target, Scalar>>,
+    },
+    SubdivisionViewContourFit {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<crate::program_form_control::ViewContourFit<Target, Scalar>>,
+    },
     SubdivisionSurfaceHandles {
         #[serde(default)]
         pins: Option<Target>,
@@ -1305,6 +1320,9 @@ impl Edit {
             Self::SpaceLoop { pins, .. }
             | Self::RemeshTriangles { pins, .. }
             | Self::FitPatchBoundary { pins, .. }
+            | Self::SubdivisionDirectionalHandles { pins, .. }
+            | Self::SubdivisionFrameFit { pins, .. }
+            | Self::SubdivisionViewContourFit { pins, .. }
             | Self::SubdivisionSurfaceHandles { pins, .. }
             | Self::SubdivisionContourFit { pins, .. }
             | Self::SubdivisionPatchFit { pins, .. }
@@ -1440,6 +1458,22 @@ impl Edit {
                     .collect::<Result<_>>()?,
                 params: params.compile(p)?,
             },
+            Self::SubdivisionDirectionalHandles { params, .. } => {
+                SelectionOperation::SubdivisionDirectionalHandles {
+                    pins: None,
+                    params: Box::new(params.compile(p)?),
+                }
+            }
+            Self::SubdivisionFrameFit { params, .. } => SelectionOperation::SubdivisionFrameFit {
+                pins: None,
+                params: Box::new(params.compile(p)?),
+            },
+            Self::SubdivisionViewContourFit { params, .. } => {
+                SelectionOperation::SubdivisionViewContourFit {
+                    pins: None,
+                    params: Box::new(params.compile(p)?),
+                }
+            }
             Self::SubdivisionSurfaceHandles { params, .. } => {
                 SelectionOperation::SubdivisionSurfaceHandles {
                     pins: None,
@@ -2485,6 +2519,9 @@ impl Program {
                             .chain(crate::program_surface_control::dependencies(
                                 operation, target,
                             )?)
+                            .chain(crate::program_form_control::dependencies(
+                                operation, target,
+                            )?)
                         {
                             secondary
                                 .validate(&names.difference(&body_names).cloned().collect())?;
@@ -3259,6 +3296,7 @@ impl Step {
                 let mut compiled = operation.compile(p)?;
                 crate::program_anatomy::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_surface_control::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_form_control::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_facial::bind(operation, &mut compiled, c, &self.name)?;
                 if let (
                     Edit::CharacterShape {
@@ -3413,6 +3451,9 @@ impl Step {
                     c.selections.insert(pin_name.clone(), selected);
                     match &mut compiled {
                         SelectionOperation::SpaceLoop { pins, .. }
+                        | SelectionOperation::SubdivisionDirectionalHandles { pins, .. }
+                        | SelectionOperation::SubdivisionFrameFit { pins, .. }
+                        | SelectionOperation::SubdivisionViewContourFit { pins, .. }
                         | SelectionOperation::SubdivisionSurfaceHandles { pins, .. }
                         | SelectionOperation::SubdivisionContourFit { pins, .. }
                         | SelectionOperation::SubdivisionPatchFit { pins, .. }

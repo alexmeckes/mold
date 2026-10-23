@@ -47,6 +47,20 @@ pub struct Report {
     pub target_rms_error: f64,
     pub target_max_error: f64,
 }
+/// A sample measured only along the supplied orthonormal world-space axes.
+#[derive(Clone, Debug)]
+pub struct ProjectedHandle {
+    pub sample: Sample,
+    pub target: [f32; 3],
+    pub axes: Vec<[f64; 3]>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct SampleFrame {
+    pub point: [f64; 3],
+    pub normal: [f64; 3],
+    pub triangle: [[f64; 3]; 3],
+    pub tangent: [f64; 3],
+}
 // Conditioning is independent of exact authored placement. The inverse solve is
 // approximate: its f32 conversion error consumes the explicit convergence budget.
 fn conditioned(p: Point, feature: f64) -> Result<(), ModelError> {
@@ -118,6 +132,75 @@ pub fn build_handles_with_report(
     handles: &[Handle],
     params: &Params,
 ) -> Result<(OperationPlan, Report), ModelError> {
+    solve_handles(source, faces, pins, handles, params, None)
+}
+/// Plan a projected solve, retaining the same publication recipe boundary.
+pub fn build_projected_handles(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    handles: &[ProjectedHandle],
+    params: &Params,
+) -> Result<OperationPlan, ModelError> {
+    build_projected_handles_with_report(source, faces, pins, handles, params).map(|(plan, _)| plan)
+}
+/// Solve projected sample error plus the original full cage-motion regularization.
+/// Report target errors are Euclidean lengths in the measured subspace.
+pub fn build_projected_handles_with_report(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    handles: &[ProjectedHandle],
+    params: &Params,
+) -> Result<(OperationPlan, Report), ModelError> {
+    for h in handles {
+        if !(1..=3).contains(&h.axes.len())
+            || h.axes.iter().any(|a| a.iter().any(|x| !x.is_finite()))
+        {
+            return Err(invalid(
+                "projected handles require 1..3 finite orthonormal axes",
+            ));
+        }
+        for (i, a) in h.axes.iter().enumerate() {
+            for (j, b) in h.axes.iter().enumerate() {
+                if (dot(*a, *b) - if i == j { 1. } else { 0. }).abs() > 1e-10 {
+                    return Err(invalid(
+                        "projected handle axes must be orthonormal within 1e-10",
+                    ));
+                }
+            }
+        }
+    }
+    let ordinary = handles
+        .iter()
+        .map(|h| Handle {
+            sample: h.sample.clone(),
+            target: h.target,
+        })
+        .collect::<Vec<_>>();
+    let axes = handles.iter().map(|h| h.axes.clone()).collect::<Vec<_>>();
+    solve_handles(source, faces, pins, &ordinary, params, Some(&axes))
+}
+fn solve_handles(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    handles: &[Handle],
+    params: &Params,
+    measurement: Option<&[Vec<Point>]>,
+) -> Result<(OperationPlan, Report), ModelError> {
+    let error_squared = |delta: Point, index: usize| -> f64 {
+        match measurement {
+            None => norm(delta).powi(2),
+            Some(axes) => axes[index].iter().map(|a| dot(*a, delta).powi(2)).sum(),
+        }
+    };
+    let error_length = |delta: Point, index: usize| -> f64 {
+        match measurement {
+            None => norm(delta),
+            Some(_) => error_squared(delta, index).sqrt(),
+        }
+    };
     if !(4..=64).contains(&faces.len())
         || faces.iter().collect::<BTreeSet<_>>().len() != faces.len()
         || !(1..=256).contains(&params.iterations)
@@ -299,7 +382,8 @@ pub fn build_handles_with_report(
     let data_error = |p: &[Point]| {
         rows.iter()
             .zip(&targets)
-            .map(|(r, t)| norm(difference(mask_value(r, p), *t)).powi(2))
+            .enumerate()
+            .map(|(i, (r, t))| error_squared(difference(mask_value(r, p), *t), i))
             .sum::<f64>()
             / rows.len() as f64
     };
@@ -324,6 +408,33 @@ pub fn build_handles_with_report(
     }
     let radius = f64::from(params.max_displacement) / scale;
     let target = |i: usize, p: &[Point]| -> Result<Point, ModelError> {
+        if let Some(axes) = measurement {
+            let reg = regularization / free.len() as f64;
+            let mut a = [[0.; 3]; 3];
+            let mut b = rest[i].map(|x| reg * x);
+            for (k, row) in a.iter_mut().enumerate() {
+                row[k] = reg;
+            }
+            for (h, row) in rows.iter().enumerate() {
+                let w = row.get(&i).copied().unwrap_or(0.);
+                let other = std::array::from_fn(|k| {
+                    row.iter()
+                        .filter(|(j, _)| **j != i)
+                        .map(|(&j, &v)| v * p[j][k])
+                        .sum::<f64>()
+                });
+                for axis in &axes[h] {
+                    let rhs = dot(*axis, difference(targets[h], other));
+                    for k in 0..3 {
+                        b[k] += w * axis[k] * rhs / rows.len() as f64;
+                        for l in 0..3 {
+                            a[k][l] += w * w * axis[k] * axis[l] / rows.len() as f64;
+                        }
+                    }
+                }
+            }
+            return bounded_quadratic(a, b, rest[i], radius);
+        }
         let diagonal = matrix[i][i];
         if diagonal <= 1e-15 || !diagonal.is_finite() {
             return Err(unsupported(
@@ -348,7 +459,8 @@ pub fn build_handles_with_report(
     let initial_objective = baseline
         .iter()
         .zip(handles)
-        .map(|(p, h)| norm(difference(*p, h.target.map(f64::from))).powi(2))
+        .enumerate()
+        .map(|(i, (p, h))| error_squared(difference(*p, h.target.map(f64::from)), i))
         .sum::<f64>()
         / handles.len() as f64
         / scale.powi(2);
@@ -544,13 +656,15 @@ pub fn build_handles_with_report(
     let errors = actual
         .iter()
         .zip(handles)
-        .map(|(p, h)| norm(difference(*p, h.target.map(f64::from))))
+        .enumerate()
+        .map(|(i, (p, h))| error_length(difference(*p, h.target.map(f64::from)), i))
         .collect::<Vec<_>>();
     let target_max_error = errors.iter().copied().fold(0., f64::max);
     let initial_squared_error = baseline
         .iter()
         .zip(handles)
-        .map(|(p, h)| norm(difference(*p, h.target.map(f64::from))).powi(2))
+        .enumerate()
+        .map(|(i, (p, h))| error_squared(difference(*p, h.target.map(f64::from)), i))
         .sum::<f64>();
     let final_squared_error = errors.iter().map(|e| e * e).sum::<f64>();
     // A represented no-op is accepted only when every original target already meets its bound.
@@ -795,6 +909,112 @@ pub fn evaluate_samples(
                 return Err(unsupported("nonfinite sample"));
             }
             Ok(p)
+        })
+        .collect()
+}
+
+// Exact strictly convex three-dimensional block minimizer on a displacement ball.
+fn bounded_quadratic(
+    a: [[f64; 3]; 3],
+    b: Point,
+    rest: Point,
+    radius: f64,
+) -> Result<Point, ModelError> {
+    let rhs: Point = std::array::from_fn(|k| b[k] - (0..3).map(|j| a[k][j] * rest[j]).sum::<f64>());
+    let solve = |lambda: f64| -> Result<Point, ModelError> {
+        let mut m = [[0.; 4]; 3];
+        for k in 0..3 {
+            for j in 0..3 {
+                m[k][j] = a[k][j] + if k == j { lambda } else { 0. };
+            }
+            m[k][3] = rhs[k];
+        }
+        let diagonal_scale = (0..3).map(|k| m[k][k]).fold(0., f64::max);
+        for k in 0..3 {
+            let d = m[k][k];
+            // Below this relative pivot floor the regularized free-depth
+            // direction cannot be resolved reliably by f64 elimination.
+            if !d.is_finite() || d <= diagonal_scale * 1e-14 {
+                return Err(unsupported("ill-conditioned projected handle solve"));
+            }
+            for value in m[k].iter_mut().skip(k) {
+                *value /= d;
+            }
+            let pivot = m[k];
+            for (i, row) in m.iter_mut().enumerate() {
+                if i != k {
+                    let w = row[k];
+                    for (j, value) in row.iter_mut().enumerate().skip(k) {
+                        *value -= w * pivot[j];
+                    }
+                }
+            }
+        }
+        Ok(std::array::from_fn(|k| m[k][3]))
+    };
+    let mut delta = solve(0.)?;
+    if norm(delta) > radius {
+        let mut lo = 0.;
+        let mut hi = 1.;
+        while norm(solve(hi)?) > radius {
+            hi *= 2.;
+            if !hi.is_finite() {
+                return Err(unsupported("projected displacement solve overflow"));
+            }
+        }
+        for _ in 0..80 {
+            let mid = (lo + hi) * 0.5;
+            if norm(solve(mid)?) > radius {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        delta = solve(hi)?;
+    }
+    Ok(std::array::from_fn(|k| rest[k] + delta[k]))
+}
+/// Frozen geometric frame of the addressed represented refined triangle.
+pub fn evaluate_sample_frames(
+    source: &PolyMesh,
+    samples: &[Sample],
+) -> Result<Vec<SampleFrame>, ModelError> {
+    let points = evaluate_samples(source, samples)?;
+    samples
+        .iter()
+        .zip(points)
+        .map(|(sample, point)| {
+            let mut corners = Vec::new();
+            for k in 0..3 {
+                let mut s = sample.clone();
+                s.barycentric = [0.; 3];
+                s.barycentric[k] = 1.;
+                corners.push(s);
+            }
+            let tri = evaluate_samples(source, &corners)?;
+            let feature = triangle_feature([tri[0], tri[1], tri[2]]);
+            let longest = (0..3)
+                .map(|i| norm(difference(tri[i], tri[(i + 1) % 3])))
+                .fold(0., f64::max);
+            if !feature.is_finite() || feature <= 0. || longest > feature * 1e8 {
+                return Err(unsupported("degenerate refined sample triangle feature"));
+            }
+            for &p in &tri {
+                conditioned(p, feature)?;
+            }
+            let n = normal([tri[0], tri[1], tri[2]]);
+            let length = norm(n);
+            if !length.is_finite() || length <= 0. {
+                return Err(unsupported("degenerate refined sample triangle"));
+            }
+            let edge = difference(tri[1], tri[0]);
+            let edge_length = norm(edge);
+            Ok(SampleFrame {
+                point,
+                triangle: [tri[0], tri[1], tri[2]],
+                normal: n.map(|v| v / length),
+                tangent: edge.map(|v| v / edge_length),
+            })
         })
         .collect()
 }
