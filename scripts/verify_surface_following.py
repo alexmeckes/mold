@@ -5,7 +5,6 @@ Fresh outputs only. Independent geometry/topology checks supplement exact
 reference/GPU comparisons; actual GPU failure never selects the reference path.
 """
 import argparse
-from collections import defaultdict
 import hashlib
 import importlib.util
 import json
@@ -79,7 +78,17 @@ def grid_base(s, armor=False):
                radii=[1.4, 1.2, .6] if armor else [1., .85, 1.3],
                strength=1.), "all_vertices")
     head.apply(s, "shading", dict(kind="set_face_shading", shading="smooth"), "grid_faces")
-    s.evidence["base"] = head.closed(s.snapshot("base"), face_count)
+    # Continuous shared-corner channels satisfy inset's field-continuity contract.
+    head.apply(s, "author_uv1", dict(kind="game", edit=dict(kind="project_uv",
+               projection=dict(kind="planar", origin=[0, 0, 0],
+                               u=[.25, 0, 0], v=[0, 0, .25]), channel=1)), "grid_faces")
+    head.apply(s, "author_colors", dict(kind="game", edit=dict(kind="set_colors",
+               rgba=[.2, .4, .6, 1.])), "grid_faces")
+    base = s.snapshot("base")
+    assert all(set(base["game_attributes"][channel]) == set(base["faces"])
+               for channel in ("uv1", "colors"))
+    s.evidence["base"] = dict(authored_uv1_faces=face_count, authored_color_faces=face_count,
+                             **head.closed(base, face_count))
 
 
 def normal_extrude(s, target, label, distance, taper=1., segments=2):
@@ -93,11 +102,17 @@ def normal_extrude(s, target, label, distance, taper=1., segments=2):
     after = s.snapshot(label)
     report = head.closed(after, len(before["faces"])+segments*len(previous.boundary(before, selected)))
     cap = ids(s, label+".cap", 4)
+    assert set(cap) == set(selected), "normal extrusion must retain cap face IDs"
     errors = []
     for old, new in zip(sorted(selected), sorted(cap)):
         source, result = before["faces"][str(old)], after["faces"][str(new)]
-        for field in ("corner_uvs", "corner_uv1", "corner_colors", "material", "shading"):
-            assert source.get(field) == result.get(field)
+        for field in ("corner_uvs", "material", "shading"):
+            assert source[field] == result[field]
+        for channel in ("uv1", "colors"):
+            source_fields = before["game_attributes"][channel]
+            result_fields = after["game_attributes"][channel]
+            assert str(old) in source_fields and str(new) in result_fields
+            assert source_fields[str(old)] == result_fields[str(new)]
         for a, b in zip(source["vertices"], result["vertices"]):
             p = before["vertices"][str(a)]
             expected = [center[k]+taper*(p[k]-center[k])+distance*normals[a][k] for k in range(3)]
@@ -106,8 +121,68 @@ def normal_extrude(s, target, label, distance, taper=1., segments=2):
     for v in before["vertices"].keys() & after["vertices"].keys():
         if int(v) not in vertices:
             assert before["vertices"][v] == after["vertices"][v]
-    s.evidence[label] = dict(maximum_normal_target_error=max(errors), signed_distance=distance, taper=taper, **report)
+    s.evidence[label] = dict(maximum_normal_target_error=max(errors), signed_distance=distance,
+                            taper=taper, preserved_cap_uv1_faces=len(cap),
+                            preserved_cap_color_faces=len(cap), **report)
     return label+".cap"
+
+
+def lift_chart_oracle(mesh, selected, q, depth, axis):
+    coords = [k for k in range(3) if k != axis]
+    heights = []
+    for fid in selected:
+        for tri in triangles(mesh["faces"][str(fid)]):
+            a, b, c = [mesh["vertices"][str(v)] for v in tri]
+            a2, b2, c2 = [[p[k] for k in coords] for p in (a, b, c)]
+            ab, ac, aq = sub(b2, a2), sub(c2, a2), sub(q, a2)
+            determinant = ab[0]*ac[1]-ab[1]*ac[0]
+            u = (aq[0]*ac[1]-aq[1]*ac[0])/determinant
+            v = (ab[0]*aq[1]-ab[1]*aq[0])/determinant
+            if min(u, v, 1-u-v) >= -1e-6:
+                heights.append((1-u-v)*a[axis]+u*b[axis]+v*c[axis])
+    assert heights and max(heights)-min(heights) < 1e-6
+    position = [0., 0., 0.]
+    for k, value in zip(coords, q):
+        position[k] = value
+    position[axis] = heights[0]+depth
+    return position
+
+
+def inset_interior_oracle(mesh, selected, final_boundary, depth, axis):
+    """Closed-form MVC displacement for this workflow's single interior vertex.
+
+    There is no matrix solver and no kernel inspection: all neighbors are boundary
+    vertices, so the positive weighted boundary displacement determines the center.
+    """
+    boundary = previous.boundary(mesh, selected)
+    selected_vertices = {v for fid in selected for v in mesh["faces"][str(fid)]["vertices"]}
+    interior = selected_vertices-set(boundary)
+    assert len(interior) == 1
+    center = next(iter(interior))
+    coords = [k for k in range(3) if k != axis]
+    center_point = mesh["vertices"][str(center)]
+    neighbors = set()
+    for fid in selected:
+        corners = mesh["faces"][str(fid)]["vertices"]
+        if center in corners:
+            i = corners.index(center)
+            neighbors.update((corners[i-1], corners[(i+1) % len(corners)]))
+    vectors = {v: [mesh["vertices"][str(v)][k]-center_point[k] for k in coords]
+               for v in neighbors}
+    ordered = sorted(neighbors, key=lambda v: math.atan2(vectors[v][1], vectors[v][0]))
+    angles = []
+    for a, b in zip(ordered, ordered[1:]+ordered[:1]):
+        a, b = vectors[a], vectors[b]
+        angle = math.atan2(a[0]*b[1]-a[1]*b[0], dot(a, b))
+        assert 0 < angle < math.pi
+        angles.append(angle)
+    weights = {v: (math.tan(angles[i-1]/2)+math.tan(angles[i]/2)) /
+                  math.sqrt(dot(vectors[v], vectors[v])) for i, v in enumerate(ordered)}
+    targets = dict(zip(boundary, final_boundary))
+    weight_sum = sum(weights.values())
+    q = [center_point[k]+sum(weights[v]*(targets[v][k]-mesh["vertices"][str(v)][k])
+                            for v in neighbors)/weight_sum for k in coords]
+    return lift_chart_oracle(mesh, selected, q, depth, axis)
 
 
 def inset_oracle(mesh, selected, width, depth, axis):
@@ -125,22 +200,7 @@ def inset_oracle(mesh, selected, width, depth, axis):
         denom = 1+dot(n0, n1)
         assert denom > .1
         q = [point[k]+width*(n0[k]+n1[k])/denom for k in range(2)]
-        heights = []
-        for fid in selected:
-            for tri in triangles(mesh["faces"][str(fid)]):
-                a, b, c = [mesh["vertices"][str(v)] for v in tri]
-                a2, b2, c2 = [[p[k] for k in coords] for p in (a, b, c)]
-                ab, ac, aq = sub(b2, a2), sub(c2, a2), sub(q, a2)
-                determinant = ab[0]*ac[1]-ab[1]*ac[0]
-                u = (aq[0]*ac[1]-aq[1]*ac[0])/determinant
-                v = (ab[0]*aq[1]-ab[1]*aq[0])/determinant
-                if min(u, v, 1-u-v) >= -1e-6:
-                    heights.append((1-u-v)*a[axis]+u*b[axis]+v*c[axis])
-        assert heights and max(heights)-min(heights) < 1e-6
-        position = [0., 0., 0.]
-        for k, value in zip(coords, q):
-            position[k] = value
-        position[axis] = heights[0]+depth
+        position = lift_chart_oracle(mesh, selected, q, depth, axis)
         expected.append(position)
     return expected
 
@@ -162,14 +222,54 @@ def width_inset(s, target, label, axis, rings):
         assert len(set(matches)) == len(matches)
         max_error = max(max_error, max(math.dist(p, actual[i]) for p, i in zip(expected, matches)))
     assert max_error < 5e-7, max_error
+    expected_interior = inset_interior_oracle(before, selected, expected, rings[-1][1], axis)
+    cap = ids(s, label+".cap", 4)
+    cap_vertices = {v for fid in cap for v in after["faces"][str(fid)]["vertices"]}
+    new_interior = cap_vertices-set(vertices)
+    assert len(new_interior) == 1
+    actual_interior = after["vertices"][str(next(iter(new_interior)))]
+    interior_error = math.dist(actual_interior, expected_interior)
+    assert interior_error < 5e-7, interior_error
     for v in original_loop:
         assert after["vertices"][str(v)] == before["vertices"][str(v)]
     for fid, face in before["faces"].items():
         if int(fid) not in selected:
             assert after["faces"][fid] == face
     report = head.closed(after, len(before["faces"])+len(rings)*len(original_loop))
-    s.evidence[label] = dict(maximum_chart_lift_target_error=max_error, **report)
+    s.evidence[label] = dict(maximum_chart_lift_target_error=max_error,
+                            maximum_interior_mvc_lift_error=interior_error,
+                            independently_checked_interior_vertices=1, **report)
     return label+".cap"
+
+
+def prepare_contour(s, target, label, axis):
+    """Author a convex elliptical chart contour before width-based detailing."""
+    before = s.mesh()
+    selected = ids(s, target, 4)
+    loop = previous.boundary(before, selected)
+    coords = [k for k in range(3) if k != axis]
+    anchors = [before["vertices"][str(v)] for v in loop]
+    centers = [(max(p[k] for p in anchors)+min(p[k] for p in anchors))/2 for k in coords]
+    radii = [(max(p[k] for p in anchors)-min(p[k] for p in anchors))/2 for k in coords]
+    points = []
+    for p in anchors:
+        q = list(p)
+        direction = unit([(p[k]-c)/r for k, c, r in zip(coords, centers, radii)])
+        for k, c, r, d in zip(coords, centers, radii, direction):
+            q[k] = c+.98*r*d
+        points.append(q)
+    head.apply(s, label, dict(kind="fit_patch_boundary", points=points,
+               landmarks=[dict(source=p, point_index=i, pinned=False) for i, p in enumerate(anchors)],
+               pins=None, strength=1., params=dict(iterations=256, tolerance=.0001)), target)
+    after = s.snapshot(label)
+    assert before["faces"] == after["faces"] and before["edges"] == after["edges"]
+    assert before.get("game_attributes") == after.get("game_attributes")
+    error = max(math.dist(after["vertices"][str(v)], p) for v, p in zip(loop, points))
+    assert error < 3e-7
+    selected_vertices = {v for fid in selected for v in before["faces"][str(fid)]["vertices"]}
+    for v in set(map(int, before["vertices"]))-selected_vertices:
+        assert before["vertices"][str(v)] == after["vertices"][str(v)]
+    s.evidence[label] = dict(maximum_boundary_target_error=error, **head.closed(after, len(before["faces"])))
 
 
 def reshape(s, target, label, axis, factor=.9, shift=.008):
@@ -191,6 +291,7 @@ def reshape(s, target, label, axis, factor=.9, shift=.008):
                pins=None, strength=strength, params=dict(iterations=256, tolerance=.0001)), target)
     after = s.snapshot(label)
     assert before["faces"] == after["faces"] and before["edges"] == after["edges"]
+    assert before.get("game_attributes") == after.get("game_attributes")
     errors = []
     for i, v in enumerate(loop):
         expected = [a+strength*(b-a) for a, b in zip(anchors[i], points[i])]
@@ -205,6 +306,7 @@ def reshape(s, target, label, axis, factor=.9, shift=.008):
         assert before["vertices"][str(v)] == after["vertices"][str(v)]
     s.evidence[label] = dict(boundary_pins=len(pinned), interior_vertices=len(interior),
         maximum_boundary_target_error=max(errors), maximum_interior_displacement=displacement,
+        interior_check="movement and constraints; rigid ARAP target oracle covered by focused model tests",
         **head.closed(after, len(before["faces"])))
     return target
 
@@ -226,6 +328,7 @@ def open_mouth(s):
                     offset=[0, .008, -.055], radius=.42, falloff="smooth")), "head_vertices")
     after = s.snapshot("open-mouth-cage")
     assert before["faces"] == after["faces"] and before["edges"] == after["edges"]
+    assert before.get("game_attributes") == after.get("game_attributes")
     def opening(mesh):
         return sum(mesh["vertices"][str(v)][2] for v in upper)/len(upper)-sum(mesh["vertices"][str(v)][2] for v in lower)/len(lower)
     assert opening(after) > opening(before)+.01
@@ -246,9 +349,11 @@ def run(binary, output, reference, armor):
         else:
             normal_extrude(s, "nose", "nose", .13, .75)
             for name in ("left_eye", "right_eye"):
+                prepare_contour(s, name, name+"_outline", 1)
                 cap = width_inset(s, name, name+"_bands", 1, [(.018, .012), (.055, -.025)])
                 cap = normal_extrude(s, cap, name+"_socket", -.035, .98)
                 reshape(s, cap, name+"_contour", 2, .9, .008)
+            prepare_contour(s, "lips", "lip_outline", 1)
             cap = width_inset(s, "lips", "lip_bands", 1, [(.015, .018), (.045, -.01)])
             reshape(s, cap, "lip_contour", 2, .75, .012)
             normal_extrude(s, cap, "mouth_cavity", -.17, .85, 3)
