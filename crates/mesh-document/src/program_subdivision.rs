@@ -51,6 +51,18 @@ pub struct PartialStrip {
     pub end_transitions: [Vec<u32>; 2],
 }
 impl PartialStrip {
+    pub(crate) fn compile_insert(
+        &self,
+        program: &Program,
+    ) -> Result<mesh_model::partial_quad_strip_insert::Params> {
+        let p = self.compile(program)?;
+        Ok(mesh_model::partial_quad_strip_insert::Params {
+            row: p.row,
+            patch: p.patch,
+            end_transitions: p.end_transitions,
+        })
+    }
+
     pub(crate) fn compile(
         &self,
         program: &Program,
@@ -107,9 +119,10 @@ impl Band {
 
 pub(crate) fn dependencies<'a>(edit: &'a Edit, primary: &Target) -> Result<Vec<&'a Target>> {
     let (kind, min, max) = match edit {
-        Edit::PartialQuadStripRemove { .. } | Edit::QuadPatchReplace { .. } => {
-            (EntityKind::Face, 1, 64)
-        }
+        Edit::SolvedPartialQuadStripInsert { .. } => (EntityKind::Face, 2, 2),
+        Edit::PartialQuadStripInsert { .. }
+        | Edit::PartialQuadStripRemove { .. }
+        | Edit::QuadPatchReplace { .. } => (EntityKind::Face, 1, 64),
         Edit::InsetCurvedRegion { .. } | Edit::QuadRegionInset { .. } => (EntityKind::Face, 2, 32),
         Edit::QuadInsetBand { .. } => (EntityKind::Face, 1, 1),
         Edit::QuadStripRemove { .. } => (EntityKind::Edge, 4, 64),
@@ -227,5 +240,41 @@ mod partial_strip_tests {
         let mut edge = face.clone();
         edge.entity_kind = EntityKind::Edge;
         assert!(dependencies(&edit, &edge).is_err());
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SolvedInsert {
+    pub boundary_anchor: [Scalar; 3],
+    pub anchor_tolerance: Scalar,
+    pub max_distance: Scalar,
+}
+impl SolvedInsert {
+    pub(crate) fn compile(
+        &self,
+        p: &Program,
+    ) -> Result<mesh_model::solved_partial_quad_strip_insert::Params> {
+        Ok(mesh_model::solved_partial_quad_strip_insert::Params {
+            boundary_anchor: values(&self.boundary_anchor, p)?,
+            anchor_tolerance: self.anchor_tolerance.evaluate(p)?,
+            max_distance: self.max_distance.evaluate(p)?,
+        })
+    }
+}
+
+#[cfg(test)]
+mod row_insert_tests {
+    use super::*;
+    #[test]
+    fn insertion_scalar_controls_resolve_and_target_kinds_reject() {
+        let p:Program=serde_json::from_value(serde_json::json!({"version":1,"parameters":{"bound":{"value":0.1,"min":0.01,"max":1.}},"steps":[]})).unwrap();
+        let controls:SolvedInsert=serde_json::from_value(serde_json::json!({"boundary_anchor":[0,0,0],"anchor_tolerance":0.0001,"max_distance":{"parameter":"bound"}})).unwrap();
+        assert_eq!(controls.compile(&p).unwrap().max_distance, 0.1);
+        let edit = Edit::SolvedPartialQuadStripInsert { params: controls };
+        let mut target:Target=serde_json::from_value(serde_json::json!({"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.9}},"entity_kind":"face","min_count":2,"max_count":2})).unwrap();
+        assert!(dependencies(&edit, &target).is_ok());
+        target.entity_kind = EntityKind::Edge;
+        assert!(dependencies(&edit, &target).is_err());
     }
 }

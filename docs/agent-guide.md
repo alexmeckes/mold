@@ -447,3 +447,6 @@ This does not infer topology or anatomy.
 [Partial strip removal](partial-quad-strip-removal.md) requires an explicit local
 replacement and endpoint transitions. Use its core and transition outputs after
 retired IDs change. See the [combined workflow](local-quad-contour-modeling.md).
+
+[Partial support-row insertion](partial-quad-strip-insertion.md) includes an array-free
+two-quad harmonic template, preserving the boundary and adding one short open row.

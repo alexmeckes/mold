@@ -13,6 +13,7 @@ pub mod curve_sculpt;
 mod fit_patch_boundary;
 pub mod inset_curved_region;
 pub mod irregular_quad_fill;
+pub mod partial_quad_strip_insert;
 pub mod partial_quad_strip_remove;
 pub mod quad_inset_band;
 pub mod quad_junction;
@@ -22,6 +23,7 @@ pub mod quad_resample_boundary;
 pub mod quad_shell;
 pub mod quad_strip_remove;
 pub mod quad_transition_bridge;
+pub mod solved_partial_quad_strip_insert;
 pub mod solved_quad_junction;
 pub mod surface_matched_bridge;
 pub mod surface_matched_fill;
@@ -381,6 +383,14 @@ pub enum Operation {
     QuadInsetBand {
         faces: Vec<FaceId>,
         params: quad_inset_band::QuadInsetBandParams,
+    },
+    SolvedPartialQuadStripInsert {
+        faces: Vec<FaceId>,
+        params: solved_partial_quad_strip_insert::Params,
+    },
+    PartialQuadStripInsert {
+        faces: Vec<FaceId>,
+        params: Box<partial_quad_strip_insert::Params>,
     },
     PartialQuadStripRemove {
         faces: Vec<FaceId>,
@@ -1676,6 +1686,12 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::QuadInsetBand { faces, params } => {
             return quad_inset_band::build(source, faces, params);
         }
+        Operation::SolvedPartialQuadStripInsert { faces, params } => {
+            return solved_partial_quad_strip_insert::build(source, faces, params);
+        }
+        Operation::PartialQuadStripInsert { faces, params } => {
+            return partial_quad_strip_insert::build(source, faces, params);
+        }
         Operation::PartialQuadStripRemove { faces, params } => {
             return partial_quad_strip_remove::build(source, faces, params);
         }
@@ -2252,6 +2268,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::InsetCurvedRegion { .. }
         | Operation::QuadRegionInset { .. }
         | Operation::QuadInsetBand { .. }
+        | Operation::SolvedPartialQuadStripInsert { .. }
+        | Operation::PartialQuadStripInsert { .. }
         | Operation::PartialQuadStripRemove { .. }
         | Operation::QuadStripRemove { .. }
         | Operation::SurfaceOffsetBand { .. }

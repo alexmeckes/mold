@@ -46,3 +46,6 @@ snapshots, HTML and GLB under the existing native checkpoint size bound.
 
 See the [recorded verification](../artifacts/local-quad-contours/verification.md)
 for the actual CPU/Metal comparisons, test results and reviewed exports.
+
+[Local support-row insertion](partial-quad-strip-insertion.md) adds a bounded open
+row to two adjacent quads with solved endpoint transitions and a full surface-distance bound.

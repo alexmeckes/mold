@@ -9706,5 +9706,177 @@
         }
       }
     }
+  },
+  "partial_quad_strip_insert": {
+    "native_capability": "partial_quad_strip_insert_v1",
+    "selection": "1..64 distinct all-quad faces forming one oriented manifold disk containing both endpoint neighborhoods",
+    "constraints": [
+      "4..32 ordered finite row anchors resolve uniquely on the replacement disk. Intermediate row vertices must be new interior guide positions; endpoints may retain boundary vertices. Every consecutive pair shares an internal edge.",
+      "Each central row edge has two distinct oriented output quads with continuous disjoint outer rails. Two nonempty face-index transition groups partition all remaining output quads; each is a disk adjoining both split edges of its own core end and neither at the opposite end.",
+      "Output face count strictly increases. Local interior connectivity and positions may change; this is not an exact inverse of removal. Explicit authored connectivity only; reference projection is unavailable.",
+      "Inherits quad_patch_replace: fixed boundary vertices/edges and outside mesh, coherent corner fields, uniform material/shading, protected retired seam/crease rejection; interior valences3..5; max64 output quads and64 interior guides.",
+      "Positive finite max_distance <=1e6 bounds complete represented triangle surfaces bidirectionally via exact rational conservative audit; uncertifiable bounds reject atomically. Source budget32768 edges."
+    ],
+    "attribute_policy": "Boundary/outside fields exact; coherent interior UV0/UV1/colors sample source triangles; uniform material/shading retained. Replacement faces record selected source ancestry. No retirement of protected seams or creases.",
+    "face_roles": [
+      "faces",
+      "patch",
+      "core",
+      "transition_start",
+      "transition_end"
+    ],
+    "edge_roles": [
+      "boundary",
+      "interior",
+      "row"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5",
+      "row"
+    ],
+    "example_context": "Revision-scoped illustrative IDs. For the array-free bounded2face template use solved_partial_quad_strip_insert.",
+    "example": {
+      "kind": "partial_quad_strip_insert",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "row": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0.5,
+              0.25,
+              0
+            ],
+            [
+              0.5,
+              -0.25,
+              0
+            ],
+            [
+              1,
+              0,
+              0
+            ]
+          ],
+          "patch": {
+            "boundary_anchor": [
+              0,
+              0,
+              0
+            ],
+            "anchor_tolerance": 0.0001,
+            "interior_points": [
+              [
+                0.5,
+                0.25,
+                0
+              ],
+              [
+                0.5,
+                -0.25,
+                0
+              ]
+            ],
+            "topology": {
+              "kind": "authored",
+              "quads": [
+                [
+                  0,
+                  6,
+                  4,
+                  5
+                ],
+                [
+                  6,
+                  7,
+                  3,
+                  4
+                ],
+                [
+                  3,
+                  7,
+                  1,
+                  2
+                ],
+                [
+                  7,
+                  6,
+                  0,
+                  1
+                ]
+              ]
+            },
+            "max_distance": 0.1
+          },
+          "end_transitions": [
+            [
+              0
+            ],
+            [
+              2
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "solved_partial_quad_strip_insert": {
+    "native_capability": "partial_quad_strip_insert_v1",
+    "selection": "Exactly two distinct oriented quads sharing one internal edge; union is a manifold6-boundary-vertex disk",
+    "constraints": [
+      "boundary_anchor uniquely chooses one endpoint a of the shared edge(a,b). Orient source quads as[a,b,c,d] and[b,a,e,f]. Fixed template yields[a,u,c,d],[u,v,b,c],[b,v,e,f],[v,u,a,e]. No authored topology or guides are required.",
+      "u=(3a+3c+b+e)/8 and v=(a+c+3b+3e)/8 are the exact graph harmonic placement stencils, evaluated in f64 and represented in f32. Shared boundary vertices remain exact. Convexity/fold/global validation and distance bounds may reject curved or strongly skewed neighborhoods.",
+      "Adds two faces and two interior valence3 vertices. Row[a,u,v,b] is one short open support row with retained boundary endpoints and two one-quad endpoint transitions. This bounded template does not propagate a full mesh loop or infer eyelid anatomy.",
+      "Inherits all partial_quad_strip_insert attribute, resource, protected-edge and represented-surface distance rules. max_distance is positive finite <=1e6."
+    ],
+    "attribute_policy": "Boundary/outside fields exact; coherent interior UV0/UV1/colors sample source triangles; uniform material/shading retained. Replacement faces record selected source ancestry. No retirement of protected seams or creases.",
+    "face_roles": [
+      "faces",
+      "patch",
+      "core",
+      "transition_start",
+      "transition_end"
+    ],
+    "edge_roles": [
+      "boundary",
+      "interior",
+      "row"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5",
+      "row"
+    ],
+    "example_context": "Revision-scoped illustrative IDs. For the array-free bounded2face template use solved_partial_quad_strip_insert.",
+    "example": {
+      "kind": "solved_partial_quad_strip_insert",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "boundary_anchor": [
+            0,
+            0,
+            0
+          ],
+          "anchor_tolerance": 0.0001,
+          "max_distance": 0.1
+        }
+      }
+    }
   }
 }

@@ -1,0 +1,12 @@
+{"command":"describe_operation","operation":"solved_partial_quad_strip_insert"}
+{"command":"import_obj","path":"docs/examples/partial-row-insert-source.obj","expected_revision":0}
+{"command":"select_normal","request_id":"patch","expected_revision":0,"name":"patch","normal":[0,0,1],"min_dot":0.999}
+{"command":"apply","request_id":"insert-row","expected_revision":1,"commands":[{"command":"apply_to_selection","name":"$patch","operation":{"kind":"solved_partial_quad_strip_insert","params":{"boundary_anchor":[0,0,0],"anchor_tolerance":0.0001,"max_distance":0.1}},"output_prefix":"support"}]}
+{"command":"resolve","name":"support.core"}
+{"command":"resolve","name":"support.vertices.row"}
+{"command":"resolve","name":"support.edges.row"}
+{"command":"import_obj","path":"docs/examples/partial-row-insert-source.obj","expected_revision":2}
+{"command":"apply","request_id":"program","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"bound":{"value":0.1,"min":0.01,"max":0.5}},"steps":[{"name":"support","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":2,"max_count":2},"operation":{"kind":"solved_partial_quad_strip_insert","params":{"boundary_anchor":[0,0,0],"anchor_tolerance":0.0001,"max_distance":{"parameter":"bound"}}}}}]}}]}
+{"command":"apply","request_id":"regenerate","expected_revision":1,"commands":[{"command":"set_parameters","values":{"bound":0.2}}]}
+{"command":"resolve","name":"support.edges.row"}
+{"command":"inspect"}
