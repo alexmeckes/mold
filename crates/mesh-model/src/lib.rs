@@ -11,9 +11,12 @@ pub mod character_topology;
 pub mod character_weights;
 pub mod curve_sculpt;
 pub mod irregular_quad_fill;
+pub mod quad_inset_band;
 pub mod quad_junction;
+pub mod quad_patch_replace;
 pub mod quad_resample_boundary;
 pub mod quad_shell;
+pub mod quad_strip_remove;
 pub mod quad_transition_bridge;
 pub mod surface_matched_bridge;
 pub mod surface_matched_fill;
@@ -356,6 +359,19 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    QuadPatchReplace {
+        faces: Vec<FaceId>,
+        params: Box<quad_patch_replace::QuadPatchReplaceParams>,
+    },
+    QuadInsetBand {
+        faces: Vec<FaceId>,
+        params: quad_inset_band::QuadInsetBandParams,
+    },
+    QuadStripRemove {
+        edges: Vec<EdgeId>,
+        params: quad_strip_remove::Params,
+    },
+
     SurfaceOffsetBand {
         faces: Vec<FaceId>,
         params: surface_offset_band::Params,
@@ -1595,6 +1611,15 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::QuadPatchReplace { faces, params } => {
+            return quad_patch_replace::build(source, faces, params);
+        }
+        Operation::QuadInsetBand { faces, params } => {
+            return quad_inset_band::build(source, faces, params);
+        }
+        Operation::QuadStripRemove { edges, params } => {
+            return quad_strip_remove::build(source, edges, params);
+        }
         Operation::SurfaceOffsetBand { faces, params } => {
             return surface_offset_band::build(source, faces, params);
         }
@@ -2118,6 +2143,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::QuadPatchReplace { .. }
+        | Operation::QuadInsetBand { .. }
+        | Operation::QuadStripRemove { .. }
         | Operation::SurfaceOffsetBand { .. }
         | Operation::IrregularQuadFill { .. }
         | Operation::RemeshDensity { .. }

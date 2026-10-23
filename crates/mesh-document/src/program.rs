@@ -169,6 +169,15 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    QuadPatchReplace {
+        params: Box<crate::program_subdivision::Patch>,
+    },
+    QuadInsetBand {
+        params: crate::program_subdivision::Band,
+    },
+    QuadStripRemove {
+        max_surface_error: Scalar,
+    },
     SurfaceOffsetBand {
         params: crate::program_facial::ProgramBand,
     },
@@ -1115,8 +1124,8 @@ fn name_valid(name: &str) -> bool {
         && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 impl Scalar {
-    pub(crate) fn evaluate(&self, p: &Program) -> Result<f32> {
-        let v = match self {
+    fn resolve_value(&self, p: &Program) -> Result<f64> {
+        Ok(match self {
             Scalar::Literal(v) => *v,
             Scalar::Parameter(r) => {
                 let value = p
@@ -1126,7 +1135,17 @@ impl Scalar {
                     .value;
                 value * r.scale + r.offset
             }
-        };
+        })
+    }
+    pub(crate) fn evaluate_f64(&self, p: &Program) -> Result<f64> {
+        let v = self.resolve_value(p)?;
+        if !v.is_finite() {
+            return Err(failure(None, "parameter expression is nonfinite"));
+        }
+        Ok(v)
+    }
+    pub(crate) fn evaluate(&self, p: &Program) -> Result<f32> {
+        let v = self.resolve_value(p)?;
         let f = v as f32;
         if !v.is_finite() || !f.is_finite() || (v != 0.0 && f == 0.0) {
             return Err(failure(
@@ -1215,6 +1234,17 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::QuadPatchReplace { params } => SelectionOperation::QuadPatchReplace {
+                params: Box::new(params.compile(p)?),
+            },
+            Self::QuadInsetBand { params } => SelectionOperation::QuadInsetBand {
+                params: params.compile(p)?,
+            },
+            Self::QuadStripRemove { max_surface_error } => SelectionOperation::QuadStripRemove {
+                params: mesh_model::quad_strip_remove::Params {
+                    max_surface_error: max_surface_error.evaluate_f64(p)?,
+                },
+            },
             Self::SurfaceOffsetBand { params } => SelectionOperation::SurfaceOffsetBand {
                 params: params.compile(p)?,
             },
@@ -2140,6 +2170,7 @@ impl Program {
                         for secondary in crate::program_anatomy::dependencies(operation, target)?
                             .into_iter()
                             .chain(crate::program_facial::dependencies(operation, target)?)
+                            .chain(crate::program_subdivision::dependencies(operation, target)?)
                         {
                             secondary
                                 .validate(&names.difference(&body_names).cloned().collect())?;
@@ -3121,5 +3152,109 @@ impl Step {
             operation,
             output_prefix: Some(self.name.clone()),
         })
+    }
+}
+
+#[cfg(test)]
+mod subdivision_scalar_tests {
+    use super::*;
+
+    fn program() -> Program {
+        Program {
+            version: VERSION,
+            parameters: BTreeMap::new(),
+            steps: vec![],
+        }
+    }
+
+    #[test]
+    fn strip_program_threshold_keeps_f64_precision_for_literals_and_parameters() {
+        let mut text = String::new();
+        for (radius, height) in [(1., 0.), (2., 0.25), (3., 0.)] {
+            for [x, y] in [[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]] {
+                text.push_str(&format!("v {} {} {height}\n", x * radius, y * radius));
+            }
+        }
+        for row in 0..2 {
+            for i in 0..4 {
+                let j = (i + 1) % 4;
+                text.push_str(&format!(
+                    "f {} {} {} {}\n",
+                    row * 4 + i + 1,
+                    (row + 1) * 4 + i + 1,
+                    (row + 1) * 4 + j + 1,
+                    row * 4 + j + 1
+                ));
+            }
+        }
+        let mesh =
+            mesh_model::obj::import_obj(&text, &mesh_model::obj::ImportOptions::default(), 1)
+                .unwrap()
+                .mesh;
+        let edges = mesh
+            .edges
+            .iter()
+            .filter_map(|(&id, e)| {
+                e.vertices
+                    .iter()
+                    .all(|v| mesh.vertices[v][2] == 0.25)
+                    .then_some(id)
+            })
+            .collect::<Vec<_>>();
+        // This strict threshold rounds UP to .25 in f32. A .25-high row must
+        // still fail when the authored f64 literal or parameter is smaller.
+        let threshold = 0.24999999999;
+        assert_eq!(threshold as f32, 0.25);
+        let mut program = program();
+        program.parameters.insert(
+            "error".into(),
+            Parameter {
+                value: threshold,
+                min: 0.,
+                max: 1.,
+            },
+        );
+        for scalar in [
+            Scalar::Literal(threshold),
+            Scalar::Parameter(ParameterRef {
+                parameter: "error".into(),
+                scale: 1.,
+                offset: 0.,
+            }),
+        ] {
+            let edit = Edit::QuadStripRemove {
+                max_surface_error: scalar,
+            };
+            let SelectionOperation::QuadStripRemove { params } = edit.compile(&program).unwrap()
+            else {
+                unreachable!()
+            };
+            assert_eq!(params.max_surface_error, threshold);
+            assert!(mesh_model::quad_strip_remove::build(&mesh, &edges, &params).is_err());
+        }
+        let edit = Edit::QuadStripRemove {
+            max_surface_error: Scalar::Literal(0.25),
+        };
+        let SelectionOperation::QuadStripRemove { params } = edit.compile(&program).unwrap() else {
+            unreachable!()
+        };
+        assert!(mesh_model::quad_strip_remove::build(&mesh, &edges, &params).is_ok());
+    }
+
+    #[test]
+    fn finite_f64_scalars_preserve_existing_f32_range_checks() {
+        let program = program();
+        for scalar in [
+            Scalar::Literal(f64::MAX),
+            Scalar::Literal(f64::MIN_POSITIVE),
+        ] {
+            assert!(scalar.evaluate_f64(&program).is_ok());
+            assert!(scalar.evaluate(&program).is_err());
+        }
+        assert!(
+            Scalar::Literal(f64::INFINITY)
+                .evaluate_f64(&program)
+                .is_err()
+        );
     }
 }

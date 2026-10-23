@@ -99,8 +99,9 @@ roles such as `raised.cap`; `apply_to_selection` can consume `"$raised.cap"`.
 `resolve` returns revision-qualified references. Roles may be empty and are specific
 to the operation; face roles do not automatically imply vertex or edge groups.
 Document outputs prefix vertex roles with `vertices.` and edge roles with `edges.`.
-A stored face output is a set of tracked descendants, not a promise to include every
-face added later. For a whole body that keeps changing, define a live component
+Stored outputs track entities. Some operations remap face/edge descendants; other
+replacements prune retired IDs. Outputs do not automatically include every face
+added later. For a whole body that keeps changing, define a live component
 selection from a count-checked semantic face query or face output. Resolution expands
 the seed to the currently connected face component, checks the final count, and
 rejects seeds spanning disconnected components. Component seeds cannot recursively
@@ -379,3 +380,16 @@ targets. Resolve all secondary targets again after regeneration. Its read-only
 signed volume. Both inspections use `character_surface` with `expected_revision`.
 Discover full contracts through `describe_operation`; native replay requires
 `facial_modeling_tools_v1`. See the [facial plan](facial-modeling-plan.md).
+
+### Subdivision-ready topology
+
+Use [mixed-face patch replacement](quad-patch-replace.md) to replace one disk with
+explicit authored quads while retaining its boundary. [Quad inset bands](quad-inset-band.md)
+consume exactly one quad; `fraction` measures a bilinear chart coordinate, not world
+width. Each `normal_offset` is absolute from that original chart. Named `cap` and
+`edges.loop_N` outputs support continuation. [Strip removal](quad-strip-remove.md)
+consumes one count-checked closed interior edge loop, preserves both outer boundaries
+and rejects incompatible fields or protected retired edges. Its error bound applies
+to represented triangle surfaces. Consume new outputs after topology changes.
+The [scalar example](examples/subdivision-topology.jsonl) exercises all three and
+regeneration. Native recovery requires `subdivision_topology_tools_v1`.

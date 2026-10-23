@@ -8517,5 +8517,149 @@
         }
       }
     }
+  },
+  "quad_patch_replace": {
+    "native_capability": "subdivision_topology_tools_v1",
+    "selection": "1..64 mixed triangle/quad/simple-polygon faces forming one connected oriented disk",
+    "constraints": [
+      "Authored boundary/interior indexed quad connectivity; 0..64 interior guides and 1..64 output quads, interior valences 3..5. Unique boundary anchor and optional explicit reference projection; no automatic retopology.",
+      "Fixed boundary IDs, positions, corner fields and edge policies. Retired seams/creases, incoherent fields, holes, disconnected fans and invalid projected quad corners reject.",
+      "Positive finite max_distance <=1e6 bounds represented source/replacement surfaces bidirectionally via exact rational convex triangle distance bounds and bounded adaptive subdivision (depth 8, shared 2,000,000 triangle-pair budget). Audit rejects when its depth/work budget cannot certify the bound.",
+      "Source/output budgets, local feature-relative f32 precision and complete mesh validation apply."
+    ],
+    "example_context": "Illustrative revision-scoped IDs; use named outputs or count-checked program targets.",
+    "attribute_policy": "Unselected geometry and boundary fields remain exact; compatible interior UV0/UV1/colors sample source triangles. Material/shading retained; replaced faces provide ancestry.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [
+      "boundary",
+      "interior"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5"
+    ],
+    "example": {
+      "kind": "quad_patch_replace",
+      "parameters": {
+        "faces": [
+          5,
+          6
+        ],
+        "params": {
+          "boundary_anchor": [
+            -1,
+            -1,
+            0
+          ],
+          "anchor_tolerance": 0.0001,
+          "interior_points": [],
+          "topology": {
+            "kind": "authored",
+            "quads": [
+              [
+                0,
+                1,
+                2,
+                3
+              ]
+            ]
+          },
+          "max_distance": 0.02
+        }
+      }
+    }
+  },
+  "quad_inset_band": {
+    "native_capability": "subdivision_topology_tools_v1",
+    "selection": "Exactly one ordinary or explicit-diagonal quad without holes",
+    "constraints": [
+      "1..16 nested rings with strictly increasing fraction in (0,0.5). Fractions are bilinear chart coordinates, not physical distances.",
+      "Signed normal_offset is absolute from the original chart along its evaluated bilinear normal and bounded by the shortest source edge. Each ring emits four quads, plus one innermost cap.",
+      "Preserve original boundary and outside geometry. Reject singular charts, nonconvex projected cells, invalid stored diagonals, local precision loss and full-mesh intersections."
+    ],
+    "example_context": "Illustrative revision-scoped IDs; use named outputs or count-checked program targets.",
+    "attribute_policy": "Bilinear source corner UV0/UV1/colors; source material/shading and boundary edge IDs/seams/creases retained. New edges unmarked.",
+    "face_roles": [
+      "faces",
+      "band",
+      "band_N",
+      "cap"
+    ],
+    "edge_roles": [
+      "outer",
+      "inner",
+      "loops",
+      "loop_N"
+    ],
+    "vertex_roles": [
+      "outer",
+      "inner",
+      "loop_N"
+    ],
+    "example": {
+      "kind": "quad_inset_band",
+      "parameters": {
+        "faces": [
+          5
+        ],
+        "params": {
+          "rings": [
+            {
+              "fraction": 0.12,
+              "normal_offset": 0
+            },
+            {
+              "fraction": 0.25,
+              "normal_offset": -0.1
+            }
+          ]
+        }
+      }
+    }
+  },
+  "quad_strip_remove": {
+    "native_capability": "subdivision_topology_tools_v1",
+    "selection": "One closed internal loop of 4..64 edges between two regular quad rows",
+    "constraints": [
+      "Merge paired quads into one quad per segment, preserving both outer loops; retire middle vertices and incident edges. Other attachments, irregular row topology and retired seam/crease policies reject.",
+      "Finite nonnegative max_surface_error bounds bidirectional represented piecewise-triangle surface deviation using an exact rational common parameter-domain overlay; no sampled-only error claim.",
+      "Strictly convex common projection and strict rail fractions required. Preserve source topology/precision/resource audits and validate complete candidate."
+    ],
+    "example_context": "Illustrative revision-scoped IDs; use named outputs or count-checked program targets.",
+    "attribute_policy": "Output corners copy outer boundary UV0/UV1/colors exactly. Paired faces require matching material/shading/channels and compatible shared fields; retired interior field samples are removed.",
+    "face_roles": [
+      "faces",
+      "strip"
+    ],
+    "edge_roles": [
+      "boundary",
+      "boundary_a",
+      "boundary_b",
+      "rails"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "boundary_a",
+      "boundary_b"
+    ],
+    "example": {
+      "kind": "quad_strip_remove",
+      "parameters": {
+        "edges": [
+          21,
+          22,
+          23,
+          24
+        ],
+        "params": {
+          "max_surface_error": 0.01
+        }
+      }
+    }
   }
 }

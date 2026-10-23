@@ -20,7 +20,7 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | Build mechanical features | [Openings, panels and integrated details](docs/README.md#openings-panels-and-integrated-details), [curved hard surfaces](docs/curved-hard-surface.md), [surface detailing](docs/curved-surface-detailing.md) |
 | Model and deform characters | [Shaping, retopology and detail](docs/README.md#characters), [skinning, morphs and pose inspection](docs/character-skinning.md) |
 | Finish game assets | [UVs, colors, GLB, LODs and collision](docs/game-assets.md), [reusable assemblies](docs/modular-game-assets.md), [rigid joints and clips](docs/articulated-game-assets.md) |
-| Refine subdivision cages | [Catmull–Clark and crease masks](docs/solid-modeling.md), [multiresolution and detail transfer](docs/character-topology.md) |
+| Refine subdivision cages | [Catmull–Clark and crease masks](docs/solid-modeling.md), [multiresolution and detail transfer](docs/character-topology.md), [patch replacement, inset bands and strip removal](docs/subdivision-topology-plan.md) |
 | Keep construction editable | [Programs and named outputs](docs/parameterized-modeling.md), [live component selections](docs/live-component-selections.md), [transactions, history and native checkpoints](docs/modeling-foundation.md) |
 | Inspect and exchange | [JSONL, queries, OBJ and snapshot viewer](docs/modeling-foundation.md), [complete mesh/shading reads and GLB](docs/game-assets.md) |
 

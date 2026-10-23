@@ -100,6 +100,8 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 ### Characters
 
+- [Subdivision-ready topology](subdivision-topology-plan.md): mixed-face quad replacement, curved inset bands and bounded strip removal.
+
 - [Character API and state](character-api.md): editable mesh operations, derived surfaces, skinning and explicit saved definitions.
 - [Organic shaping and sculpt strokes](character-shaping.md): connected falloff, masks/pins, volume relaxation and replayable symmetry.
 - [Character topology and detail](character-topology.md): quad flow, explicit-surface retopology, coarse cages and multiresolution.

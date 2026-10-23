@@ -92,19 +92,22 @@ impl QuadJunctionTopology {
 type Pair = [VertexId; 2];
 
 /// Check one consistently oriented manifold disk, including vertex links.
-pub(crate) fn disk(
-    quads: &[[VertexId; 4]],
+pub(crate) fn disk<F: AsRef<[VertexId]>>(
+    quads: &[F],
     expected: Option<&[VertexId]>,
 ) -> Result<(Vec<VertexId>, BTreeSet<Pair>), ModelError> {
     let mut edges: BTreeMap<Pair, Vec<(usize, VertexId, VertexId)>> = BTreeMap::new();
     let mut vertices = BTreeSet::new();
     for (i, q) in quads.iter().enumerate() {
-        if q.iter().copied().collect::<BTreeSet<_>>().len() != 4 {
-            return Err(invalid("quad junction quads require four distinct indices"));
+        let q = q.as_ref();
+        if q.len() < 3 || q.iter().copied().collect::<BTreeSet<_>>().len() != q.len() {
+            return Err(invalid(
+                "patch disk faces require at least three indices and no repeated indices",
+            ));
         }
         vertices.extend(q.iter().copied());
-        for j in 0..4 {
-            let (a, b) = (q[j], q[(j + 1) % 4]);
+        for j in 0..q.len() {
+            let (a, b) = (q[j], q[(j + 1) % q.len()]);
             edges.entry(key([a, b])).or_default().push((i, a, b));
         }
     }
@@ -173,7 +176,7 @@ pub(crate) fn disk(
         let incident = quads
             .iter()
             .enumerate()
-            .filter_map(|(i, q)| q.contains(&v).then_some(i))
+            .filter_map(|(i, q)| q.as_ref().contains(&v).then_some(i))
             .collect::<BTreeSet<_>>();
         let mut seen = BTreeSet::new();
         let mut queue = vec![*incident.first().unwrap()];
@@ -202,9 +205,20 @@ pub fn build(
     faces: &[FaceId],
     patch: &QuadJunctionPatch,
 ) -> Result<OperationPlan, ModelError> {
+    build_disk(source, faces, patch, false)
+}
+
+/// Shared replacement engine. The original operation keeps its quad-only source
+/// and nonempty-guide contract; mixed patches use the same topology/field audits.
+pub(crate) fn build_disk(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    patch: &QuadJunctionPatch,
+    mixed: bool,
+) -> Result<OperationPlan, ModelError> {
     if faces.is_empty()
         || faces.len() > 64
-        || patch.interior_points.is_empty()
+        || (!mixed && patch.interior_points.is_empty())
         || patch.interior_points.len() > 64
         || !patch.anchor_tolerance.is_finite()
         || patch.anchor_tolerance <= 0.
@@ -214,9 +228,11 @@ pub fn build(
             .chain(patch.interior_points.iter().flatten())
             .any(|x| !x.is_finite())
     {
-        return Err(invalid(
-            "quad junction requires 1..64 source/output quads and interior guides, finite anchor/guides and positive tolerance",
-        ));
+        return Err(invalid(if mixed {
+            "quad patch replacement requires 1..64 source/output faces, at most 64 interior guides, finite anchor/guides and positive tolerance"
+        } else {
+            "quad junction requires 1..64 source/output quads and interior guides, finite anchor/guides and positive tolerance"
+        }));
     }
     let authored = patch.topology.quads(16)?;
     if authored.is_empty() || authored.len() > 64 {
@@ -238,12 +254,14 @@ pub fn build(
     let mut original = vec![];
     for id in &selected {
         let f = &source.faces[id];
-        if f.vertices.len() != 4 || !f.hole_starts.is_empty() {
-            return Err(unsupported(
-                "quad junction source must contain only quads without holes",
-            ));
+        if (!mixed && f.vertices.len() != 4) || !f.hole_starts.is_empty() {
+            return Err(unsupported(if mixed {
+                "quad patch replacement source faces must not contain holes"
+            } else {
+                "quad junction source must contain only quads without holes"
+            }));
         }
-        original.push(f.vertices.clone().try_into().unwrap());
+        original.push(f.vertices.clone());
     }
     let (mut boundary, old_internal) = disk(&original, None)?;
     if !(4..=64).contains(&boundary.len()) {
@@ -330,7 +348,18 @@ pub fn build(
         }
     }
     let guides = if let Some(reference) = &patch.reference {
-        character_topology::project(reference, &patch.interior_points)?
+        if patch.interior_points.is_empty() {
+            let _ = character_topology::filtered_reference(reference)?;
+            if !reference.max_distance.is_finite()
+                || reference.max_distance <= 0.
+                || reference.max_distance > 1e6
+            {
+                return Err(invalid("patch reference max_distance must be in (0,1e6]"));
+            }
+            vec![]
+        } else {
+            character_topology::project(reference, &patch.interior_points)?
+        }
     } else {
         patch.interior_points.clone()
     };
@@ -392,14 +421,18 @@ pub fn build(
         faces: faces.to_vec(),
         max_distance: 1e6,
     })?;
-    let samples = conform::inspect_projection(
-        &target,
-        &guides,
-        &conform::Projection::Nearest,
-        1e6,
-        conform::NormalPolicy::HitTriangle,
-        conform::AmbiguityPolicy::Canonical,
-    )?;
+    let samples = if guides.is_empty() {
+        conform::ProjectionReport { samples: vec![] }
+    } else {
+        conform::inspect_projection(
+            &target,
+            &guides,
+            &conform::Projection::Nearest,
+            1e6,
+            conform::NormalPolicy::HitTriangle,
+            conform::AmbiguityPolicy::Canonical,
+        )?
+    };
     let triangles = triangulate(&target)?;
     for (i, sample) in samples.samples.iter().enumerate() {
         let sample = sample.as_ref().ok_or_else(|| {
@@ -473,10 +506,10 @@ pub fn build(
     }
     // One positive area frame for both disks bounds curvature and forbids
     // projected folds, triangle reversals and straight/concave quad corners.
-    for (m, ids) in [(source, faces), (&mesh, added.as_slice())] {
+    for (m, ids, convex) in [(source, faces, !mixed), (&mesh, added.as_slice(), true)] {
         for id in ids {
             let f = &m.faces[id];
-            for i in 0..4 {
+            for i in 0..if convex { 4 } else { 0 } {
                 let a = sub(
                     m.vertices[&f.vertices[i]],
                     m.vertices[&f.vertices[(i + 3) % 4]],

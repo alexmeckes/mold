@@ -225,6 +225,7 @@ fn without_composable(d: &Document) -> String {
             && c != "organic_character_tools_v1"
             && c != "anatomy_modeling_tools_v1"
             && c != "facial_modeling_tools_v1"
+            && c != "subdivision_topology_tools_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
             && c != "finishing_attributes_v1"

@@ -28,6 +28,7 @@ pub mod program_mesh_edit;
 pub mod program_organic;
 pub mod program_pockets;
 pub mod program_shoulders;
+pub mod program_subdivision;
 pub mod program_variable_shell;
 pub mod schema;
 use native::capabilities;
@@ -177,6 +178,15 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    QuadPatchReplace {
+        params: Box<mesh_model::quad_patch_replace::QuadPatchReplaceParams>,
+    },
+    QuadInsetBand {
+        params: mesh_model::quad_inset_band::QuadInsetBandParams,
+    },
+    QuadStripRemove {
+        params: mesh_model::quad_strip_remove::Params,
+    },
     SurfaceOffsetBand {
         params: program_facial::SelectionBand,
     },
@@ -1718,6 +1728,18 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::QuadPatchReplace { params } => Operation::QuadPatchReplace {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::QuadInsetBand { params } => Operation::QuadInsetBand {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::QuadStripRemove { params } => Operation::QuadStripRemove {
+            edges: edges()?,
+            params: params.clone(),
+        },
         SelectionOperation::SurfaceOffsetBand { params } => Operation::SurfaceOffsetBand {
             faces: faces()?,
             params: params.resolve(c)?,

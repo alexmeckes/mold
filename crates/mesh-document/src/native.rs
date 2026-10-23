@@ -465,6 +465,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "subdivision_topology_tools_v1",
+        diagnostic: "quad patch replacement, inset bands and strip removal require subdivision_topology_tools_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_subdivision_topology_tools,
+                uses_subdivision_topology_tools,
+                uses_subdivision_topology_tools,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1615,4 +1627,20 @@ fn uses_facial_modeling_tools<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed facial data serializes"))
+}
+
+fn uses_subdivision_topology_tools<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some("quad_patch_replace" | "quad_inset_band" | "quad_strip_remove")
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed subdivision topology data serializes"))
 }

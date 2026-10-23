@@ -1,5 +1,18 @@
 # Recorded verification
 
+The [subdivision-ready topology milestone](../artifacts/subdivision-topology-tools/verification.md)
+adds mixed-face quad patch replacement, curved chart inset bands and bounded closed
+quad-strip removal. The authored head passes eye-first validation, eye/mouth cavity
+construction, support-row removal, jaw/cheek deformation and two smooth subdivision
+levels: 86 → 344 → 1,376 quads, with zero creases. Independent retained-vertex
+Catmull–Clark error is below `5.9e-8`; deformation volume error is `1.15e-8`.
+All 11 CPU/Metal mesh snapshots and eight GLB pairs match exactly. All 16 GLBs
+validate with zero errors and warnings. This authors a new subdivision-ready cage;
+the historical cut-head rejection below remains valid. Optimization is paused.
+The full workspace run passes **1,248 tests, zero failures and one existing ignored
+manual diagnostic**, formatting, strict Clippy, 24 Python checks and reference/
+actual-Metal smoke. All 33 schemas, 139 contracts and 326 example requests validate.
+
 The [facial modeling milestone](../artifacts/facial-modeling-tools/verification.md)
 adds developable surface bands, authored irregular quad fills, variable-density
 remeshing and volume-constrained ARAP. The connected head has eyelid/lip bands,

@@ -50,3 +50,7 @@ coarser jaw/cheek controls and free vertices remain active. Density targets reta
 protected-edge and edit-budget violations rather than reporting false convergence.
 See the [recorded verification](../artifacts/facial-modeling-tools/verification.md)
 for source, controls, actual backend and evidence.
+
+The later [subdivision-ready topology milestone](subdivision-topology-plan.md)
+passes two smooth levels on a newly authored all-quad facial cage. It preserves
+this historical cut-head rejection and does not relax its validation guards.

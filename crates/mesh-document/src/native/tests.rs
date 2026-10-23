@@ -69,6 +69,7 @@ fn native_capability_order_is_stable() {
             "organic_character_tools_v1",
             "anatomy_modeling_tools_v1",
             "facial_modeling_tools_v1",
+            "subdivision_topology_tools_v1",
         ]
     );
 }
@@ -3286,6 +3287,83 @@ fn facial_modeling_capability_guards_current_history_and_abandoned_receipts() {
         );
     }
     assert!(!uses_facial_modeling_tools(
+        &serde_json::json!({"kind":"spherize"})
+    ));
+}
+
+#[test]
+fn subdivision_topology_capability_guards_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("subdivision_topology_tools_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"subdivision_topology_tools_v1".into())
+    );
+    for name in ["quad_patch_replace", "quad_inset_band", "quad_strip_remove"] {
+        let example = crate::schema::contracts()[name]["example"].clone();
+        let operation: mesh_model::Operation = serde_json::from_value(example).unwrap();
+        assert!(uses_subdivision_topology_tools(&operation));
+    }
+    let program = include_str!("../../../../docs/examples/subdivision-topology.jsonl")
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .find_map(|r| r["commands"][0].get("program").cloned())
+        .unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "character",
+        vec![Command::DefineProgram {
+            program: serde_json::from_value(program).unwrap(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces(d.mesh().faces.keys().copied()),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        match stage {
+            0 => {
+                assert!(uses_subdivision_topology_tools(&state.content));
+                state.history.clear();
+                state.requests.clear();
+            }
+            1 => {
+                assert!(!uses_subdivision_topology_tools(&state.content));
+                assert!(state.history.iter().any(uses_subdivision_topology_tools));
+                state.requests.clear();
+            }
+            _ => {
+                assert!(!uses_subdivision_topology_tools(&state.content));
+                assert!(!state.history.iter().any(uses_subdivision_topology_tools));
+                assert!(state.requests.values().any(uses_subdivision_topology_tools));
+            }
+        }
+        state.capabilities = capabilities_before("subdivision_topology_tools_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("subdivision_topology_tools_v1")
+        );
+    }
+    assert!(!uses_subdivision_topology_tools(
         &serde_json::json!({"kind":"spherize"})
     ));
 }

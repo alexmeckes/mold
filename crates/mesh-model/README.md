@@ -198,3 +198,9 @@ bands, explicit irregular quad fills, authored target-density remeshing and
 volume-constrained ARAP. Each has bounded topology, attributes and precision
 contracts, named outputs and scalar-program wrappers. Density/volume diagnostics
 are read-only; native histories require `facial_modeling_tools_v1`.
+
+[Subdivision-ready topology](../../docs/subdivision-topology-plan.md) adds mixed-face
+quad patch replacement, curved chart inset bands and closed quad-strip removal.
+Explicit surface-error bounds, retained boundaries and attribute policies govern
+the geometry. Direct operations, named selections and scalar programs share these
+contracts; `subdivision_topology_tools_v1` guards all native ledgers.

@@ -1,6 +1,12 @@
 # Implementation plan for the Rust mesh kernel
 
-Current implementation: [facial modeling tools](facial-modeling-plan.md): physical
+Current work: [subdivision-ready character topology](subdivision-topology-plan.md):
+mixed-face patch replacement, curved quad inset bands and bounded strip removal.
+The connected facial cage passes two smooth subdivision levels on CPU and Metal;
+see the [acceptance report](../artifacts/subdivision-topology-tools/verification.md).
+Optimization remains paused.
+
+Previous implementation: [facial modeling tools](facial-modeling-plan.md): physical
 surface bands, authored irregular quad fills, variable-density triangle remeshing
 and volume-constrained ARAP. All four retain explicit topology/precision bounds and
 configured recipe execution. Optimization remains paused.
