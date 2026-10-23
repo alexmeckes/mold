@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [subdivision surface control milestone](../artifacts/subdivision-surface-control/verification.md)
+adds sampled surface handles, authored contour fitting and selected reference patch
+fitting through the Rust, named-selection, typed-program and JSONL APIs. The head
+retains its **980-quad cage**, with **3,920 quads** after one subdivision pass.
+All **17 CPU/Metal mesh pairs** match exactly, 12 GLB pairs are byte-identical and
+all 24 exports validate without errors or warnings. Cheek, eyelid and lip fits
+preserve fixed vertices and fields; native reopening, partial blink and smile pass.
+The coarse fixture retains visible pinching. CPU planning and numerical audits
+remain explicit; Metal constructs the candidates. The full gate passes **1,388
+Rust tests, zero failures and one existing ignored diagnostic**, strict Clippy,
+formatting, 24 Python tests and reference/Metal smoke. Optimization remains paused.
+
 The [local quad shape control milestone](../artifacts/quad-shape-control/verification.md)
 adds longer generated support rows, physical spacing profiles with pins/tapers,
 atomic multi-hop pole corridors and finite-subdivision patch fairing. Its connected

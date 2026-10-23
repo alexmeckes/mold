@@ -1,0 +1,19 @@
+{
+  "status": "pass",
+  "executor": "explicit-reference",
+  "binary_sha256": "56cd8a7dafacd5340ae1b568e3f6f814ac1e608b871504fb2cab328b3c51cd54",
+  "examples": [
+    {
+      "file": "docs/examples/subdivision-surface-control.jsonl",
+      "sha256": "7cbc049158e72273fc39c84a6b21a1a4d808b3dbced8869cae3463173b11e221",
+      "responses": 5,
+      "ok": true
+    },
+    {
+      "file": "docs/examples/subdivision-surface-fitting.jsonl",
+      "sha256": "8c0db74bec58fd83a39d19e9be1ded524f0648611c0aed7497306720a4551bf7",
+      "responses": 12,
+      "ok": true
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+{
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "protocol_sha256": "b5e4602f8e3d85186f613c682655e317fd8ee931dbfd8eadc276433177099a14",
+  "checks": {
+    "cheek_handles": {
+      "samples": 2,
+      "independent_rms_error": 3.9345061542203906e-05,
+      "independent_max_error": 5.5501641801114535e-05,
+      "max_motion": 0.006548930218530009,
+      "fixed_vertices": 967,
+      "boundary_vertices": 20,
+      "pins": 1,
+      "report": {
+        "converged": true,
+        "handles": 2,
+        "initial_objective": 0.004709018202707539,
+        "iterations": 66,
+        "max_displacement": 0.006548930218530009,
+        "max_quantization_error": 2.7119046959765738e-08,
+        "normalization_edge_length": 0.06677983518798124,
+        "normalized_quantization_error": 4.060963445541194e-07,
+        "objective": 2.6193526335970672e-05,
+        "projected_residual": 4.8817788505873825e-05,
+        "subdivision_levels": 1,
+        "target_max_error": 5.5501641801114535e-05,
+        "target_rms_error": 3.9345061542203906e-05
+      },
+      "vertices": 982,
+      "edges": 1960,
+      "faces": 980,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.5141331214152713,
+      "atomic_rejection": true
+    },
+    "eyelid_contour": {
+      "samples": 8,
+      "independent_rms_error": 1.7965047828535208e-05,
+      "independent_max_error": 2.388837865275353e-05,
+      "max_motion": 0.0034546728521747463,
+      "fixed_vertices": 949,
+      "boundary_vertices": 8,
+      "pins": 0,
+      "report": {
+        "converged": true,
+        "handles": 8,
+        "initial_objective": 0.04442924954047594,
+        "iterations": 40,
+        "max_displacement": 0.0034546728521747463,
+        "max_quantization_error": 2.9675120250502796e-08,
+        "normalization_edge_length": 0.009326252040334574,
+        "normalized_quantization_error": 3.181891302332659e-06,
+        "objective": 0.00040437437262503157,
+        "projected_residual": 4.924983976354284e-05,
+        "subdivision_levels": 1,
+        "target_max_error": 2.3888378652753526e-05,
+        "target_rms_error": 1.7965047828535208e-05
+      },
+      "vertices": 982,
+      "edges": 1960,
+      "faces": 980,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.514125333118231,
+      "closed_authored_curve": true
+    },
+    "lip_patch_fit": {
+      "samples": 8,
+      "independent_rms_error": 7.2504536441287705e-06,
+      "independent_max_error": 1.1475483305134037e-05,
+      "max_motion": 0.0015236569121456422,
+      "fixed_vertices": 949,
+      "boundary_vertices": 8,
+      "pins": 0,
+      "report": {
+        "converged": true,
+        "handles": 8,
+        "initial_objective": 0.005128515704239423,
+        "iterations": 36,
+        "max_displacement": 0.0015236569121456424,
+        "max_quantization_error": 2.9157512606641872e-08,
+        "normalization_edge_length": 0.010190577104741392,
+        "normalized_quantization_error": 2.8612229029772703e-06,
+        "objective": 4.933398401452576e-05,
+        "projected_residual": 4.562615231892156e-05,
+        "subdivision_levels": 1,
+        "target_max_error": 1.1475483305134037e-05,
+        "target_rms_error": 7.2504536441287705e-06
+      },
+      "vertices": 982,
+      "edges": 1960,
+      "faces": 980,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.5141374730421857,
+      "selected_reference_faces": 32,
+      "independent_reference_max_error": 1.1473300286044247e-05,
+      "reference_report": {
+        "frozen_target_max_error": 1.1493194408266334e-05,
+        "frozen_target_rms_error": 7.254834201674227e-06,
+        "initial_reference_max_error": 0.001084834199191051,
+        "initial_reference_rms_error": 0.0007297884327667428,
+        "reference_max_error": 1.1473300286044245e-05,
+        "reference_rms_error": 7.113752583479649e-06,
+        "solver": {
+          "converged": true,
+          "handles": 8,
+          "initial_objective": 0.005128515704239423,
+          "iterations": 36,
+          "max_displacement": 0.0015236569121456424,
+          "max_quantization_error": 2.9157512606641872e-08,
+          "normalization_edge_length": 0.010190577104741392,
+          "normalized_quantization_error": 2.8612229029772703e-06,
+          "objective": 4.933398401452576e-05,
+          "projected_residual": 4.562615231892156e-05,
+          "subdivision_levels": 1,
+          "target_max_error": 1.1475483305134037e-05,
+          "target_rms_error": 7.2504536441287705e-06
+        }
+      }
+    },
+    "before-neutral-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.497797345774361
+    },
+    "before_blink": {
+      "maximum_target_error": 0.0,
+      "fixed_zero_weight_vertices": 954,
+      "inserted_vertex_motion": [
+        0.001953125,
+        0.0078125,
+        0.0078125,
+        0.0078125
+      ],
+      "opening_before": 0.13529657820860547,
+      "opening_after": 0.12422886987527215
+    },
+    "before-blink-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.497691920815584
+    },
+    "before_smile": {
+      "maximum_target_error": 0.0,
+      "fixed_zero_weight_vertices": 905,
+      "relocated_pole_motion": [
+        0.005859375,
+        0.005859375
+      ],
+      "mean_corner_lift": 0.015625
+    },
+    "before-smile-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.4973288171965926
+    },
+    "after-neutral-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.4979344516704898
+    },
+    "after_blink": {
+      "maximum_target_error": 0.0,
+      "fixed_zero_weight_vertices": 954,
+      "inserted_vertex_motion": [
+        0.001953125,
+        0.0078125,
+        0.0078125,
+        0.0078125
+      ],
+      "opening_before": 0.1404674450556437,
+      "opening_after": 0.1293997367223104
+    },
+    "after-blink-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.497828568181517
+    },
+    "after_smile": {
+      "maximum_target_error": 0.0,
+      "fixed_zero_weight_vertices": 905,
+      "relocated_pole_motion": [
+        0.005859375,
+        0.005859375
+      ],
+      "mean_corner_lift": 0.015625
+    },
+    "after-smile-smooth": {
+      "maximum_retained_stencil_error": 2.9802322387695312e-08,
+      "vertices": 3922,
+      "edges": 7840,
+      "faces": 3920,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "signed_volume": 2.4974644963571375
+    },
+    "native_pose_continuation": "both checkpoints reload exactly; same frozen blink and smile controls",
+    "mesh_snapshots": 17,
+    "artifact_sha256": {
+      "before-controls-cage.native.json": "58df9516621904864fc22c0bfa061d315692c8186ae4ba53ac71f65d7e81474a",
+      "after-controls-cage.native.json": "beba92a1c308b2f6494c4e2aa0ebfcb3e9e7e2481b62cade3ed83177499bec25",
+      "after-blink-smooth.glb": "88786cea023d834ecc68bc71bde5057c00e1e898483dce57f360f75943f465e2",
+      "before-neutral-cage.glb": "fb1371b14b412caaf3bf64761517ca576575daec26c8098aa5f4752142f11978",
+      "after-smile-smooth.glb": "d8ffe5f78b01820c0adb682878540f8bb9103b8d024b651bea52373e3dc120ad",
+      "after-neutral-smooth.glb": "69bc8bca1dd426ce2a37066870eddd9c5ed164d7fa5ba14f2215452c074b2b59",
+      "after-blink-cage.glb": "76c8260b7fed7cd7172628e33fe231f304f11c00292f6042d45fe7112c4f30bc",
+      "before-blink-cage.glb": "c3209ecb172349391b9f9e817cf7494f05d205a7bba025fb4d1a3e292fd5e2ca",
+      "before-smile-smooth.glb": "f52bafd026a2d59ef150aaf2b0821971fe89b396f8d884088c9aab6f35ae54f2",
+      "before-neutral-smooth.glb": "6f89b12346df731604096204f1818125431939a0608d08cf7265e76f91a6aa73",
+      "before-smile-cage.glb": "a00d257191cd4c64c31335c9154978ea9e86c41694a2167698d474ec2621139d",
+      "after-neutral-cage.glb": "7a01ac652d4e77209afedee4dbd901eba3ef2dc006c20cd4e622ba32a09ee198",
+      "after-smile-cage.glb": "f6070a9bd28d00439c9adc6d1c90a9aa42c4ea832bcbac8ef431228b733efe39",
+      "before-blink-smooth.glb": "c657794ecb9bd0defba1508a05876c5ff172372a7897f63f5e7142ce2b3fe0a4"
+    }
+  }
+}
