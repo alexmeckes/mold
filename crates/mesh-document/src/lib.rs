@@ -457,6 +457,9 @@ pub enum SelectionOperation {
         offset: [f32; 3],
         segments: u32,
     },
+    ExtrudeCurvedRegion {
+        params: mesh_model::curved_region_extrude::Params,
+    },
     ExtrudeRegionTransform {
         params: mesh_model::region_extrude_transform::Params,
     },
@@ -2203,6 +2206,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             edges: edges()?,
             offset: *offset,
             segments: *segments,
+        },
+        SelectionOperation::ExtrudeCurvedRegion { params } => Operation::ExtrudeCurvedRegion {
+            faces: faces()?,
+            params: params.clone(),
         },
         SelectionOperation::ExtrudeRegionTransform { params } => {
             Operation::ExtrudeRegionTransform {
