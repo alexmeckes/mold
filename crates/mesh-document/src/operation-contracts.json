@@ -8661,5 +8661,92 @@
         }
       }
     }
+  },
+  "quad_region_inset": {
+    "native_capability": "quad_region_inset_v1",
+    "selection": "2..32 distinct quads forming one oriented connected manifold disk without holes",
+    "constraints": [
+      "1..4 authored world-space rings; each has one point per boundary vertex in source winding from boundary_anchor, uniquely matched within positive anchor_tolerance. These are authored positions, not physical offsets or automatic parameterization.",
+      "Cap repeats original source quad connectivity; its interior vertex positions remain unchanged. New source-boundary copies use the last ring. Intermediate rings form boundary-count quad bands.",
+      "At most 64 guides (all rings plus original interior vertices) and 64 generated quads; source limits 16384 vertices/32768 edges, output <=4096 faces. Interior valences 3..5. Source/output convex corners and triangle winding must share one positive area frame; bounded curvature, no projected folds.",
+      "Retiring interior seams/creases, corner-field discontinuities, nonuniform material/shading, invalid diagonals, precision loss and full-mesh intersections reject atomically."
+    ],
+    "attribute_policy": "Uses audited quad-junction field policy: coherent UV0/UV1/colors sampled on nearest source triangles at authored guides; uniform material/shading; original boundary vertices, edges, policies and outside faces retained exactly. Original interior coordinates and cap connectivity retained, entity IDs regenerated. New interior edges unmarked.",
+    "face_roles": [
+      "faces",
+      "patch",
+      "band",
+      "band_N",
+      "cap"
+    ],
+    "edge_roles": [
+      "outer",
+      "inner",
+      "loops",
+      "loop_N",
+      "boundary",
+      "interior"
+    ],
+    "vertex_roles": [
+      "outer",
+      "inner",
+      "loop_N",
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5"
+    ],
+    "example_context": "Illustrative revision-scoped source IDs; use count-checked named outputs in programs.",
+    "example": {
+      "kind": "quad_region_inset",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "boundary_anchor": [
+            0,
+            0,
+            0
+          ],
+          "anchor_tolerance": 0.001,
+          "rings": [
+            [
+              [
+                0.1,
+                0.1,
+                0
+              ],
+              [
+                1,
+                0.1,
+                0
+              ],
+              [
+                1.9,
+                0.1,
+                0
+              ],
+              [
+                1.9,
+                0.9,
+                0
+              ],
+              [
+                1,
+                0.9,
+                0
+              ],
+              [
+                0.1,
+                0.9,
+                0
+              ]
+            ]
+          ]
+        }
+      }
+    }
   }
 }

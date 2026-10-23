@@ -181,6 +181,9 @@ pub enum SelectionOperation {
     QuadPatchReplace {
         params: Box<mesh_model::quad_patch_replace::QuadPatchReplaceParams>,
     },
+    QuadRegionInset {
+        params: mesh_model::quad_region_inset::Params,
+    },
     QuadInsetBand {
         params: mesh_model::quad_inset_band::QuadInsetBandParams,
     },
@@ -1729,6 +1732,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
     };
     Ok(match op {
         SelectionOperation::QuadPatchReplace { params } => Operation::QuadPatchReplace {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::QuadRegionInset { params } => Operation::QuadRegionInset {
             faces: faces()?,
             params: params.clone(),
         },

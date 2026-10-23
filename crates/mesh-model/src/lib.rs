@@ -14,6 +14,7 @@ pub mod irregular_quad_fill;
 pub mod quad_inset_band;
 pub mod quad_junction;
 pub mod quad_patch_replace;
+pub mod quad_region_inset;
 pub mod quad_resample_boundary;
 pub mod quad_shell;
 pub mod quad_strip_remove;
@@ -362,6 +363,10 @@ pub enum Operation {
     QuadPatchReplace {
         faces: Vec<FaceId>,
         params: Box<quad_patch_replace::QuadPatchReplaceParams>,
+    },
+    QuadRegionInset {
+        faces: Vec<FaceId>,
+        params: quad_region_inset::Params,
     },
     QuadInsetBand {
         faces: Vec<FaceId>,
@@ -1614,6 +1619,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::QuadPatchReplace { faces, params } => {
             return quad_patch_replace::build(source, faces, params);
         }
+        Operation::QuadRegionInset { faces, params } => {
+            return quad_region_inset::build(source, faces, params);
+        }
         Operation::QuadInsetBand { faces, params } => {
             return quad_inset_band::build(source, faces, params);
         }
@@ -2144,6 +2152,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     match operation {
         Operation::Game(_)
         | Operation::QuadPatchReplace { .. }
+        | Operation::QuadRegionInset { .. }
         | Operation::QuadInsetBand { .. }
         | Operation::QuadStripRemove { .. }
         | Operation::SurfaceOffsetBand { .. }

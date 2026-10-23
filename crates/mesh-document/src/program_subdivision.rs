@@ -81,6 +81,7 @@ impl Band {
 pub(crate) fn dependencies<'a>(edit: &'a Edit, primary: &Target) -> Result<Vec<&'a Target>> {
     let (kind, min, max) = match edit {
         Edit::QuadPatchReplace { .. } => (EntityKind::Face, 1, 64),
+        Edit::QuadRegionInset { .. } => (EntityKind::Face, 2, 32),
         Edit::QuadInsetBand { .. } => (EntityKind::Face, 1, 1),
         Edit::QuadStripRemove { .. } => (EntityKind::Edge, 4, 64),
         _ => return Ok(vec![]),
@@ -115,5 +116,32 @@ mod tests {
             serde_json::from_value(serde_json::json!({"rings":[{"fraction":0.12}]})).unwrap();
         assert_eq!(compiled, direct);
         assert_eq!(compiled.rings[0].normal_offset, 0.);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RegionInset {
+    pub boundary_anchor: [Scalar; 3],
+    pub anchor_tolerance: Scalar,
+    pub rings: Vec<Vec<[Scalar; 3]>>,
+}
+impl RegionInset {
+    pub(crate) fn compile(
+        &self,
+        program: &Program,
+    ) -> Result<mesh_model::quad_region_inset::Params> {
+        if self.rings.len() > 4 || self.rings.iter().map(Vec::len).sum::<usize>() > 64 {
+            return Err(failure(None, "quad region inset guide budget exceeded"));
+        }
+        Ok(mesh_model::quad_region_inset::Params {
+            boundary_anchor: values(&self.boundary_anchor, program)?,
+            anchor_tolerance: self.anchor_tolerance.evaluate(program)?,
+            rings: self
+                .rings
+                .iter()
+                .map(|r| r.iter().map(|p| values(p, program)).collect())
+                .collect::<Result<_>>()?,
+        })
     }
 }

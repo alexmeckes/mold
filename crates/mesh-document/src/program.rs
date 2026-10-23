@@ -172,6 +172,9 @@ pub enum Edit {
     QuadPatchReplace {
         params: Box<crate::program_subdivision::Patch>,
     },
+    QuadRegionInset {
+        params: crate::program_subdivision::RegionInset,
+    },
     QuadInsetBand {
         params: crate::program_subdivision::Band,
     },
@@ -1236,6 +1239,9 @@ impl Edit {
         Ok(match self {
             Self::QuadPatchReplace { params } => SelectionOperation::QuadPatchReplace {
                 params: Box::new(params.compile(p)?),
+            },
+            Self::QuadRegionInset { params } => SelectionOperation::QuadRegionInset {
+                params: params.compile(p)?,
             },
             Self::QuadInsetBand { params } => SelectionOperation::QuadInsetBand {
                 params: params.compile(p)?,
