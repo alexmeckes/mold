@@ -102,10 +102,10 @@ def insert_eyelid(s):
 
 def relocate_corner(s, front):
     before = s.mesh()
-    anchor = before['vertices'][str(front[(-5,-5)])]
-    moved = front[(-4,-5)]
+    anchor = before['vertices'][str(front[(-1,-1)])]
+    moved = front[(-2,-1)]
     p = before['vertices'][str(moved)]
-    neighbor = before['vertices'][str(front[(-4,-4)])]
+    neighbor = before['vertices'][str(front[(-2,-2)])]
     offset = [-(q-r)*.15 for q,r in zip(neighbor,p)]
     head.apply(s, 'corner_flow',dict(kind='solved_quad_junction',params=dict(
         boundary_anchor=anchor,anchor_tolerance=1e-5,topology=dict(kind='horizontal_pole_quartet'),
@@ -218,6 +218,10 @@ def blink(s):
         weights[int(key)] = round(8*lateral*depth*vertical)/8
     report = masked_move(s, 'blink', weights, [0,0,-height*.25])
     after = s.snapshot('blink-cage')
+    inserted = surface.ids(s, 'eyelid_row.vertices.interior', 2, 'vertex')
+    inserted_motion = max(math.dist(before['vertices'][str(v)],after['vertices'][str(v)]) for v in inserted)
+    assert inserted_motion > 1e-5
+    report['inserted_support_motion'] = inserted_motion
     assert gap(after, upper, lower) < gap(before, upper, lower)-height*.05
     report.update(opening_before=gap(before, upper, lower), opening_after=gap(after, upper, lower),
                   **head.closed(after, len(before['faces'])))
@@ -233,12 +237,16 @@ def smile(s):
     assert len(corners) >= 2
     weights = {}
     for key, p in before['vertices'].items():
-        lateral = max(0., 1.-abs(abs(p[0]-center[0])-width)/(width*1.5))
+        lateral = max(0., 1.-abs(abs(p[0]-center[0])-width)/(width*3.))
         vertical = max(0., 1.-abs(p[2]-center[2])/(height*2.5))
         depth = max(0., 1.-abs(p[1]-center[1])/.2)
         weights[int(key)] = round(8*lateral*vertical*depth)/8
     report = masked_move(s, 'smile', weights, [0,0,.012])
     after = s.snapshot('smile-cage')
+    relocated = [surface.ids(s,f'corner_relocated.vertices.pole_{valence}',1,'vertex')[0] for valence in (3,5)]
+    pole_motion = [math.dist(before['vertices'][str(v)],after['vertices'][str(v)]) for v in relocated]
+    assert min(pole_motion) > 1e-5, pole_motion
+    report['relocated_pole_motion'] = pole_motion
     lift = sum(after['vertices'][str(v)][2]-before['vertices'][str(v)][2] for v in corners)/len(corners)
     assert lift > .004
     report.update(mean_corner_lift=lift, **head.closed(after,len(before['faces'])))
