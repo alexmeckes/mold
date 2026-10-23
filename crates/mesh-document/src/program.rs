@@ -403,6 +403,14 @@ pub enum Edit {
         radii: [Scalar; 2],
         strength: Scalar,
     },
+    FitPatchBoundary {
+        points: Vec<[Scalar; 3]>,
+        landmarks: Vec<CurveLandmark>,
+        pins: Option<Target>,
+        strength: Scalar,
+        iterations: u32,
+        tolerance: Scalar,
+    },
     FitLoopCurve {
         points: Vec<[Scalar; 3]>,
         landmarks: Vec<CurveLandmark>,
@@ -1225,7 +1233,9 @@ impl Edit {
     }
     fn pin_target(&self) -> Option<&Target> {
         match self {
-            Self::SpaceLoop { pins, .. } | Self::RemeshTriangles { pins, .. } => pins.as_ref(),
+            Self::SpaceLoop { pins, .. }
+            | Self::RemeshTriangles { pins, .. }
+            | Self::FitPatchBoundary { pins, .. } => pins.as_ref(),
             Self::ResampleBoundary { pins, .. } | Self::QuadResampleBoundary { pins, .. } => {
                 Some(pins)
             }
@@ -1650,6 +1660,35 @@ impl Edit {
                 axis: values(axis, p)?,
                 radii: values(radii, p)?,
                 strength: strength.evaluate(p)?,
+            },
+            Self::FitPatchBoundary {
+                points,
+                landmarks,
+                strength,
+                iterations,
+                tolerance,
+                ..
+            } => SelectionOperation::FitPatchBoundary {
+                points: points
+                    .iter()
+                    .map(|v| values(v, p))
+                    .collect::<Result<Vec<_>>>()?,
+                landmarks: landmarks
+                    .iter()
+                    .map(|v| {
+                        Ok(mesh_model::loop_shaping::CurveLandmark {
+                            source: values(&v.source, p)?,
+                            point_index: v.point_index,
+                            pinned: v.pinned,
+                        })
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+                pins: None,
+                strength: strength.evaluate(p)?,
+                params: mesh_model::arap_deform::Params {
+                    iterations: *iterations,
+                    tolerance: tolerance.evaluate(p)?,
+                },
             },
             Self::FitLoopCurve {
                 points,
@@ -3127,6 +3166,7 @@ impl Step {
                     c.selections.insert(pin_name.clone(), selected);
                     match &mut compiled {
                         SelectionOperation::SpaceLoop { pins, .. }
+                        | SelectionOperation::FitPatchBoundary { pins, .. }
                         | SelectionOperation::RemeshTriangles { pins, .. } => {
                             *pins = Some(pin_name)
                         }

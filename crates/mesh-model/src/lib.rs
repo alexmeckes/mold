@@ -10,6 +10,7 @@ pub mod character_skin;
 pub mod character_topology;
 pub mod character_weights;
 pub mod curve_sculpt;
+mod fit_patch_boundary;
 pub mod inset_curved_region;
 pub mod irregular_quad_fill;
 pub mod quad_inset_band;
@@ -627,6 +628,14 @@ pub enum Operation {
         axis: [f32; 3],
         radii: [f32; 2],
         strength: f32,
+    },
+    FitPatchBoundary {
+        faces: Vec<FaceId>,
+        points: Vec<[f32; 3]>,
+        landmarks: Vec<loop_shaping::CurveLandmark>,
+        pins: Vec<VertexId>,
+        strength: f32,
+        params: arap_deform::Params,
     },
     FitLoopCurve {
         edges: Vec<EdgeId>,
@@ -1932,6 +1941,18 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 source, edges, *center, *normal, *axis, *radii, *strength,
             );
         }
+        Operation::FitPatchBoundary {
+            faces,
+            points,
+            landmarks,
+            pins,
+            strength,
+            params,
+        } => {
+            return fit_patch_boundary::build(
+                source, faces, points, landmarks, pins, *strength, params,
+            );
+        }
         Operation::FitLoopCurve {
             edges,
             points,
@@ -2236,6 +2257,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::Spherize { .. }
         | Operation::ShrinkFatten { .. }
         | Operation::CircularizeLoop { .. }
+        | Operation::FitPatchBoundary { .. }
         | Operation::FitLoopCurve { .. }
         | Operation::SpaceLoop { .. }
         | Operation::SpinExtrude { .. }

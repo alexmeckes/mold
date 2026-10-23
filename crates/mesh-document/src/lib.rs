@@ -404,6 +404,13 @@ pub enum SelectionOperation {
         radii: [f32; 2],
         strength: f32,
     },
+    FitPatchBoundary {
+        points: Vec<[f32; 3]>,
+        landmarks: Vec<mesh_model::loop_shaping::CurveLandmark>,
+        pins: Option<String>,
+        strength: f32,
+        params: mesh_model::arap_deform::Params,
+    },
     FitLoopCurve {
         points: Vec<[f32; 3]>,
         landmarks: Vec<mesh_model::loop_shaping::CurveLandmark>,
@@ -2132,6 +2139,24 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             axis: *axis,
             radii: *radii,
             strength: *strength,
+        },
+        SelectionOperation::FitPatchBoundary {
+            points,
+            landmarks,
+            pins,
+            strength,
+            params,
+        } => Operation::FitPatchBoundary {
+            faces: faces()?,
+            points: points.clone(),
+            landmarks: landmarks.clone(),
+            pins: pins
+                .as_deref()
+                .map(|name| mesh_edit::pin_vertices(c, name))
+                .transpose()?
+                .unwrap_or_default(),
+            strength: *strength,
+            params: *params,
         },
         SelectionOperation::FitLoopCurve {
             points,

@@ -111,6 +111,7 @@ pub fn build_volume_with_report(
             tolerance: params.tolerance,
         },
         Some(params),
+        None,
     )?;
     Ok((plan, VolumeReport { arap, components }))
 }
@@ -509,8 +510,20 @@ pub fn build_with_report(
     handles: &[Handle],
     params: &Params,
 ) -> Result<(OperationPlan, Report), ModelError> {
-    build_internal(source, vertices, pins, handles, params, None).map(|(p, r, _)| (p, r))
+    build_internal(source, vertices, pins, handles, params, None, None).map(|(p, r, _)| (p, r))
 }
+/// Internal adapter for already audited authored position constraints. It shares
+/// every numerical, represented-feature and final-candidate audit with ARAP.
+pub(crate) fn build_targets(
+    source: &PolyMesh,
+    vertices: &[VertexId],
+    pins: &[VertexId],
+    targets: &BTreeMap<VertexId, Point>,
+    params: &Params,
+) -> Result<OperationPlan, ModelError> {
+    build_internal(source, vertices, pins, &[], params, None, Some(targets)).map(|(p, _, _)| p)
+}
+#[allow(clippy::too_many_arguments)]
 fn build_internal(
     source: &PolyMesh,
     vertices: &[VertexId],
@@ -518,6 +531,7 @@ fn build_internal(
     handles: &[Handle],
     params: &Params,
     volume_params: Option<&VolumeParams>,
+    position_targets: Option<&BTreeMap<VertexId, Point>>,
 ) -> Result<(OperationPlan, Report, Vec<ComponentVolumeReport>), ModelError> {
     if source.vertices.len() > 4096 || source.edges.len() > 8192 || source.faces.len() > 4096 {
         return Err(unsupported(
@@ -628,7 +642,7 @@ fn build_internal(
         }
         targets.insert(index[&v], source.vertices[&v].map(f64::from));
     }
-    if handles.is_empty() || handles.len() > 256 {
+    if (handles.is_empty() && position_targets.is_none()) || handles.len() > 256 {
         return Err(invalid(
             "ARAP requires 1..256 nonempty disjoint handle groups",
         ));
@@ -669,6 +683,25 @@ fn build_internal(
                 ),
                 handle.offset.map(f64::from),
             );
+            targets.insert(index[&v], point);
+        }
+    }
+    if let Some(positions) = position_targets {
+        if (positions.is_empty() && pinned.is_empty()) || positions.len() > 256 {
+            return Err(invalid(
+                "ARAP authored constraints require pins or at most 256 targets",
+            ));
+        }
+        for (&v, &point) in positions {
+            if !selected.contains(&v)
+                || pinned.contains(&v)
+                || !handled.insert(v)
+                || point.iter().any(|x| !x.is_finite())
+            {
+                return Err(invalid(
+                    "ARAP authored targets must be finite, selected and disjoint from pins",
+                ));
+            }
             targets.insert(index[&v], point);
         }
     }
