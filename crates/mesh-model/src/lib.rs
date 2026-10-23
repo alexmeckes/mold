@@ -46,6 +46,7 @@ pub mod custom_profile_bevel;
 pub mod dissolve;
 pub mod edge_offset;
 pub mod edge_split;
+pub mod extrude_normal_region;
 pub mod face_conversion;
 pub mod face_subdivide;
 pub mod guided_quad_fill;
@@ -705,6 +706,10 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         offset: [f32; 3],
         segments: u32,
+    },
+    ExtrudeNormalRegion {
+        faces: Vec<FaceId>,
+        params: extrude_normal_region::Params,
     },
     ExtrudeCurvedRegion {
         faces: Vec<FaceId>,
@@ -2000,6 +2005,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             offset,
             segments,
         } => return boundary_extrude::build(source, edges, *offset, *segments),
+        Operation::ExtrudeNormalRegion { faces, params } => {
+            return extrude_normal_region::build(source, faces, params);
+        }
         Operation::ExtrudeCurvedRegion { faces, params } => {
             return curved_region_extrude::build(source, faces, params);
         }
@@ -2238,6 +2246,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::MergeVertices { .. }
         | Operation::BevelVertices { .. }
         | Operation::ExtrudeEdges { .. }
+        | Operation::ExtrudeNormalRegion { .. }
         | Operation::ExtrudeCurvedRegion { .. }
         | Operation::ExtrudeRegionTransform { .. } => unreachable!("handled above"),
         Operation::AppendProfile { profile } => return append_profile::build(source, profile),

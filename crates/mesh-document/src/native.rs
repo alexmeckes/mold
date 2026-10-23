@@ -513,6 +513,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "extrude_normal_region_v1",
+        diagnostic: "surface normal region extrusion requires extrude_normal_region_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_extrude_normal_region,
+                uses_extrude_normal_region,
+                uses_extrude_normal_region,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1721,4 +1733,18 @@ fn uses_fit_loop_curve<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed fit loop curve data serializes"))
+}
+
+fn uses_extrude_normal_region<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("extrude_normal_region")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed normal extrusion serializes"))
 }

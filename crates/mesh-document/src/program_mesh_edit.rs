@@ -62,3 +62,20 @@ impl ExtrudeCurvedRegion {
         })
     }
 }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExtrudeNormalRegion {
+    pub distance: Scalar,
+    pub taper: Scalar,
+    pub segments: u32,
+}
+impl ExtrudeNormalRegion {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::extrude_normal_region::Params> {
+        Ok(mesh_model::extrude_normal_region::Params {
+            distance: self.distance.evaluate(p)?,
+            taper: self.taper.evaluate(p)?,
+            segments: self.segments,
+        })
+    }
+}
