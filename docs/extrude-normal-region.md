@@ -60,8 +60,8 @@ self-intersections and collisions reject the whole edit atomically. Negative
 distance supports a valid cavity without trimming or collision repair.
 
 Face roles are `cap`, `top`, `sides`, `side_faces` and `outer_walls`; edge roles are
-`root` and `top`; vertex roles are `top` and `ring_1` through `ring_N` (boundary
-vertices only). Document edge and vertex outputs use `edges.` and `vertices.`
+`root` and `top`; vertex role `top` contains every generated cap vertex, including
+interior vertices. `ring_1` through `ring_N` contain boundary vertices only. Document edge and vertex outputs use `edges.` and `vertices.`
 prefixes. Cap face IDs, connectivity, individual materials, shading, UV0, optional
 UV1 and corner colors remain; source cap seams and creases map to cap edges.
 Walls inherit the boundary owner's material, shading and endpoint colors, and

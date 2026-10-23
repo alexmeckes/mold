@@ -44,7 +44,8 @@ strict convex output quad corners, full-mesh collisions, precision and attribute
 There are 2..32 source quads, 4..64 boundary samples, at most 64 ring-plus-interior
 guides and 64 generated quads, 32768 source edges, and conservative
 pre-retirement bounds of source vertices plus guides <=16384 and source faces
-plus generated faces <=4096. Source interior valences must be 3..5 and chart fans well conditioned.
+plus generated faces <=4096. The source also has at most 16384 represented
+triangles. Source interior valences must be 3..5 and chart fans well conditioned.
 UV0/optional UV1/colors must be coherent; material and shading uniform. New fields
 sample the nearest source triangle at each displaced guide. Outside faces, original
 boundary positions and persistent edge policies remain exact; retiring protected

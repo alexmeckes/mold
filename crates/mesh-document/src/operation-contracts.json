@@ -8985,6 +8985,21 @@
       "Ring chart points are lifted by source represented-triangle barycentric interpolation, then displaced by depth along normalized projection_normal. Cap interior chart displacement solves a positive mean-value graph Laplacian with final ring boundary displacement, then uses the same source lift and final depth. Cap graph retained; interior coordinates redistribute.",
       "2..32 source quads; 4..64 boundary samples; <=64 new guides and <=64 output quads; conservative pre-retirement source vertices plus guides <=16384, source faces plus generated faces <=4096, and <=32768 source edges; shared quad-junction field, winding and collision audits apply. Before f32 rounding, coordinates <=1e8 and roundoff <=8e-6 times min(source edges, width gaps, nonzero depths and successive depth differences); interior normalized solve pivots >1e-10 and residual <=1e-8 times that feature minimum."
     ],
+    "limits": {
+      "selected_faces": {"min": 2, "max": 32},
+      "rings": {"min": 1, "max": 4},
+      "boundary_vertices": {"min": 4, "max": 64},
+      "new_guides": 64,
+      "generated_quads": 64,
+      "source_edges": 32768,
+      "source_represented_triangles": 16384,
+      "source_vertices_plus_guides": 16384,
+      "source_faces_plus_generated_faces": 4096,
+      "miter_width_multiple": 8,
+      "coordinate_feature_ratio": 100000000,
+      "relative_f32_roundoff": 0.000008,
+      "relative_solve_residual": 0.00000001
+    },
     "attribute_policy": "Uniform material/shading, coherent source UV0/optional UV1/colors sampled by shared quad-junction nearest-source-triangle field policy at new positions; source boundary and outside exact; protected retiring edges and incompatible fields reject. New edges unmarked.",
     "face_roles": [
       "faces",

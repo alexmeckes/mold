@@ -20,6 +20,48 @@ SPEC.loader.exec_module(previous)
 head, driver = previous.head, previous.driver
 
 
+class Session(driver.Session):
+    def __init__(self, binary, output, reference):
+        self.binary, self.reference = binary, reference
+        self.commands = []
+        super().__init__(binary, output, reference)
+
+    def apply(self, label, commands, ok=True):
+        result = super().apply(label, commands, ok)
+        if ok:
+            self.commands.extend(commands)
+        return result
+
+    def export(self, label):
+        # These fixtures carry UV1 and colors, which OBJ cannot preserve.
+        # Native history stores full snapshots and has a 64 MiB bound. Reproduce
+        # the authored cage in one transaction, checking exact mesh equality;
+        # this is a new document with different history, not history compaction.
+        if label in ("head-cage", "armor-cage"):
+            replay = driver.Session(self.binary, self.out / "cage-replay", self.reference)
+            try:
+                replay.apply("batched-cage", self.commands)
+                assert replay.mesh() == self.mesh()
+                replay.call(dict(command="save", path=str(self.out / f"{label}.native.json")))
+                replay.evidence["exact_cage_replay"] = True
+                self.evidence["native_cage_history"] = "same commands in one transaction; exact mesh, distinct history"
+            finally:
+                replay.finish()
+        elif label == "open-mouth-cage":
+            self.call(dict(command="save", path=str(self.out / f"{label}.native.json")))
+        elif label == "head-smooth-level-2":
+            path = self.out / f"{label}.native.json"
+            rejected = self.call(dict(command="save", path=str(path)), ok=False)
+            assert "checkpoint exceeds 64 MiB bound" in rejected["error"], rejected
+            assert rejected["revision"] == self.rev and not path.exists()
+            self.evidence["derived_head_native_save"] = "expected 64 MiB bound rejection; editable cage checkpoint retained"
+        # Subdivision is exported as view/GLB; the editable cage is the checkpoint.
+        for command, suffix in (("view", "html"), ("export_glb", "glb")):
+            path = self.out / f"{label}.{suffix}"
+            self.call(dict(command=command, path=str(path)))
+            assert path.is_file() and path.stat().st_size > 0, path
+
+
 def sub(a, b):
     return [x-y for x, y in zip(a, b)]
 
@@ -56,8 +98,26 @@ def face_normal(mesh, fid):
     return [sum(n[k] for n in normals) for k in range(3)]
 
 
+def audit_fields(before, after, selected):
+    outside = set(before["faces"])-set(map(str, selected))
+    for channel in ("uv1", "colors"):
+        old, new = before["game_attributes"][channel], after["game_attributes"][channel]
+        assert set(new) == set(after["faces"]), channel
+        for fid, values in new.items():
+            assert len(values) == len(after["faces"][fid]["vertices"])
+            assert all(math.isfinite(value) for corner in values for value in corner)
+        for fid in outside:
+            assert new[fid] == old[fid], (channel, fid)
+    color_error = max(abs(value-expected)
+        for corners in after["game_attributes"]["colors"].values()
+        for corner in corners for value, expected in zip(corner, [.2, .4, .6, 1.]))
+    assert color_error < 2e-7, color_error
+    return dict(complete_uv1_color_faces=len(after["faces"]),
+                unchanged_outside_field_faces=len(outside), maximum_constant_color_error=color_error)
+
+
 def grid_base(s, armor=False):
-    segments = 4 if armor else 6
+    segments = 4 if armor else 8
     face_count = 6*segments*segments
     head.apply(s, "box", head.op("primitive", kind="box", size=[2., 2., .6 if armor else 2.]))
     head.all_faces(s, "cube", 6)
@@ -68,14 +128,14 @@ def grid_base(s, armor=False):
         previous.select_faces(s, "panel", [-.500001, -.500001, .299999], [.500001, .500001, .300001], 4)
     else:
         for name, x0, x1, z0, z1 in [
-            ("left_eye", -2/3, 0, 1/3, 1), ("right_eye", 0, 2/3, 1/3, 1),
-            ("nose", -1/3, 1/3, -1/3, 1/3), ("lips", -1/3, 1/3, -1, -1/3),
+            ("left_eye", -.75, -.25, .25, .75), ("right_eye", .25, .75, .25, .75),
+            ("nose", -.25, .25, -.25, .25), ("lips", -.25, .25, -.75, -.25),
         ]:
             previous.select_faces(s, name, [x0-1e-6, .999999, z0-1e-6],
                                   [x1+1e-6, 1.000001, z1+1e-6], 4)
     s.select("all_vertices", dict(kind="vertex_bounds", min=[-2]*3, max=[2]*3), face_count+2)
     head.apply(s, "round", dict(kind="spherize", center=[0, 0, 0],
-               radii=[1.4, 1.2, .6] if armor else [1., .85, 1.3],
+               radii=[1.4, 1.2, .6] if armor else [.85, .75, .95],
                strength=1.), "all_vertices")
     head.apply(s, "shading", dict(kind="set_face_shading", shading="smooth"), "grid_faces")
     # Continuous shared-corner channels satisfy inset's field-continuity contract.
@@ -118,12 +178,25 @@ def normal_extrude(s, target, label, distance, taper=1., segments=2):
             expected = [center[k]+taper*(p[k]-center[k])+distance*normals[a][k] for k in range(3)]
             errors.append(math.dist(after["vertices"][str(b)], expected))
     assert max(errors) < 3e-7, errors
+    boundary = previous.boundary(before, selected)
+    ring_errors = []
+    for segment in range(1, segments+1):
+        t = segment/segments
+        expected = [[center[k]+(1+t*(taper-1))*(before["vertices"][str(v)][k]-center[k])
+                     + t*distance*normals[v][k] for k in range(3)] for v in boundary]
+        ring = ids(s, label+f".vertices.ring_{segment}", len(boundary), "vertex")
+        actual = [after["vertices"][str(v)] for v in ring]
+        matches = [min(range(len(actual)), key=lambda i: math.dist(p, actual[i])) for p in expected]
+        assert len(set(matches)) == len(matches)
+        ring_errors.extend(math.dist(p, actual[i]) for p, i in zip(expected, matches))
+    assert max(ring_errors) < 3e-7, ring_errors
     for v in before["vertices"].keys() & after["vertices"].keys():
         if int(v) not in vertices:
             assert before["vertices"][v] == after["vertices"][v]
-    s.evidence[label] = dict(maximum_normal_target_error=max(errors), signed_distance=distance,
+    s.evidence[label] = dict(maximum_cap_target_error=max(errors),
+                            maximum_segment_ring_target_error=max(ring_errors), signed_distance=distance,
                             taper=taper, preserved_cap_uv1_faces=len(cap),
-                            preserved_cap_color_faces=len(cap), **report)
+                            preserved_cap_color_faces=len(cap), **audit_fields(before, after, selected), **report)
     return label+".cap"
 
 
@@ -238,7 +311,8 @@ def width_inset(s, target, label, axis, rings):
     report = head.closed(after, len(before["faces"])+len(rings)*len(original_loop))
     s.evidence[label] = dict(maximum_chart_lift_target_error=max_error,
                             maximum_interior_mvc_lift_error=interior_error,
-                            independently_checked_interior_vertices=1, **report)
+                            independently_checked_interior_vertices=1,
+                            **audit_fields(before, after, selected), **report)
     return label+".cap"
 
 
@@ -339,7 +413,7 @@ def open_mouth(s):
 
 
 def run(binary, output, reference, armor):
-    s = driver.Session(binary, output, reference)
+    s = Session(binary, output, reference)
     try:
         for operation in ("extrude_normal_region", "inset_curved_region", "fit_patch_boundary"):
             s.call(dict(command="describe_operation", operation=operation))
@@ -349,16 +423,17 @@ def run(binary, output, reference, armor):
             cap = normal_extrude(s, cap, "panel_ridge", .065, .98)
             reshape(s, cap, "panel_contour", 1, .92, .012)
         else:
+            # Establish all source contours before creating narrow attached walls.
+            for name in ("left_eye", "right_eye", "lips"):
+                prepare_contour(s, name, name+"_outline", 1)
             normal_extrude(s, "nose", "nose", .13, .75)
             for name in ("left_eye", "right_eye"):
-                prepare_contour(s, name, name+"_outline", 1)
                 cap = width_inset(s, name, name+"_bands", 1, [(.018, .012), (.055, -.025)])
                 cap = normal_extrude(s, cap, name+"_socket", -.035, .98)
                 reshape(s, cap, name+"_contour", 2, .9, .008)
-            prepare_contour(s, "lips", "lip_outline", 1)
             cap = width_inset(s, "lips", "lip_bands", 1, [(.015, .018), (.045, -.01)])
             reshape(s, cap, "lip_contour", 2, .75, .012)
-            normal_extrude(s, cap, "mouth_cavity", -.17, .85, 3)
+            normal_extrude(s, cap, "mouth_cavity", -.1, 1., 3)
         label = "armor" if armor else "head"
         cage = s.snapshot(label+"-cage")
         s.export(label+"-cage")
@@ -400,6 +475,8 @@ def main():
             for name, path in paths.items():
                 assert path.read_bytes() == (output/"gpu"/name).read_bytes(), name
             counts[pattern] = len(paths)
+        assert counts["*.glb"] == 7
+        assert counts["*-mesh.json"] > 0
         comparison = dict(exact_mesh_pairs=counts["*-mesh.json"], byte_identical_glb_pairs=counts["*.glb"])
     assert hashlib.sha256(binary.read_bytes()).hexdigest() == digest
     helpers = [Path(previous.__file__), Path(head.__file__), Path(driver.__file__), ROOT/"scripts/check.py"]
