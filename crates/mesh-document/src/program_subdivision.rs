@@ -107,6 +107,7 @@ impl Band {
 
 pub(crate) fn dependencies<'a>(edit: &'a Edit, primary: &Target) -> Result<Vec<&'a Target>> {
     let (kind, min, max) = match edit {
+        Edit::SolvedPartialQuadStripRemove { .. } => (EntityKind::Face, 20, 20),
         Edit::PartialQuadStripRemove { .. } | Edit::QuadPatchReplace { .. } => {
             (EntityKind::Face, 1, 64)
         }
@@ -227,5 +228,35 @@ mod partial_strip_tests {
         let mut edge = face.clone();
         edge.entity_kind = EntityKind::Edge;
         assert!(dependencies(&edit, &edge).is_err());
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SolvedPartialStrip {
+    pub boundary_anchor: [Scalar; 3],
+    pub anchor_tolerance: Scalar,
+    pub row: Vec<[Scalar; 3]>,
+    pub iterations: u32,
+    pub tolerance: Scalar,
+    pub max_distance: Scalar,
+}
+impl SolvedPartialStrip {
+    pub(crate) fn compile(
+        &self,
+        program: &Program,
+    ) -> Result<mesh_model::solved_partial_quad_strip_remove::Params> {
+        Ok(mesh_model::solved_partial_quad_strip_remove::Params {
+            boundary_anchor: values(&self.boundary_anchor, program)?,
+            anchor_tolerance: self.anchor_tolerance.evaluate(program)?,
+            row: self
+                .row
+                .iter()
+                .map(|p| values(p, program))
+                .collect::<Result<_>>()?,
+            iterations: self.iterations,
+            tolerance: self.tolerance.evaluate(program)?,
+            max_distance: self.max_distance.evaluate(program)?,
+        })
     }
 }

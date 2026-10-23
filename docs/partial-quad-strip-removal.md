@@ -88,3 +88,33 @@ same geometry, topology, precision and surface-distance checks. An incompatible
 map rejects rather than modifying the requested connectivity. This template is a
 bounded construction aid, not a promise that every curved cheek or arbitrary row
 has the same valid endpoint layout.
+
+## Generated and solved five-by-four template
+
+`solved_partial_quad_strip_remove` generates the eighteen-quad replacement for
+one oriented five-by-four source grid (twenty quads). It needs no authored quad
+indices or interior guides. Use the [source cage](examples/partial-strip-source.obj)
+and [solved parameters](examples/partial-strip-solved-params.json).
+`boundary_anchor` identifies the lower-left corner in the source winding: the
+boundary then runs five bottom edges, four right, five top and four left edges.
+`row` identifies the four interior vertices of the middle row, left to right.
+The complete source adjacency must match this grid; rotated anchors only work
+when they preserve its five-by-four dimensions and row orientation.
+
+The generated layout retains the four core rail corners at their exact source
+positions and solves six transition interior positions using uniform graph
+harmonic placement with the boundary fixed. `iterations` is 1..4096;
+`tolerance` is the maximum represented graph residual divided by the shortest
+boundary edge, in (0,1]. An insufficient iteration budget rejects. The inherited
+`max_distance` certificate covers both complete represented triangle surfaces.
+Nonplanar, folded, intersecting, incompatible-field or protected-edge candidates
+can reject even after the harmonic solve converges. This is one bounded template,
+not a general strip-layout inference or automatic quad retopology system.
+
+Direct operations use `faces` plus `params`; selection edits use `params` with a
+named twenty-face selection. Program edits use a count-checked twenty-face target
+and scalar `boundary_anchor`, `anchor_tolerance`, `row`, `tolerance` and
+`max_distance`; `iterations` remains an integer. Outputs match the authored
+operation, including `core`, `transition_start`, `transition_end`, `patch`, and
+boundary/interior/pole roles. Native replay requires
+`solved_partial_quad_strip_remove_v1`.

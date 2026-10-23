@@ -79,6 +79,7 @@ fn native_capability_order_is_stable() {
             "solved_quad_junction_v1",
             "fit_edge_chain_v1",
             "partial_quad_strip_remove_v1",
+            "solved_partial_quad_strip_remove_v1",
         ]
     );
 }
@@ -4036,6 +4037,106 @@ fn partial_quad_strip_capability_guards_current_history_and_abandoned_receipts()
         );
     }
     assert!(!uses_partial_quad_strip_remove(
+        &serde_json::json!({"kind":"spherize"})
+    ));
+}
+
+#[test]
+fn solved_partial_quad_strip_capability_guards_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("solved_partial_quad_strip_remove_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"solved_partial_quad_strip_remove_v1".into())
+    );
+    {
+        let name = "solved_partial_quad_strip_remove";
+        let example = crate::schema::contracts()[name]["example"].clone();
+        let operation: mesh_model::Operation = serde_json::from_value(example).unwrap();
+        assert!(uses_solved_partial_quad_strip_remove(&operation));
+    }
+    let params: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../docs/examples/partial-strip-solved-params.json"
+    ))
+    .unwrap();
+    let program = serde_json::json!({"version":1,"parameters":{},"steps":[{"name":"row","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.99}},"entity_kind":"face","min_count":20,"max_count":20},"operation":{"kind":"solved_partial_quad_strip_remove","params":params}}}]});
+    let mesh = mesh_model::obj::import_obj(
+        include_str!("../../../../docs/examples/partial-strip-source.obj"),
+        &mesh_model::obj::ImportOptions::default(),
+        1,
+    )
+    .unwrap()
+    .mesh;
+    let mut d = Document::new(mesh).unwrap();
+    d.apply_commands(
+        "character",
+        vec![Command::DefineProgram {
+            program: serde_json::from_value(program).unwrap(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces(d.mesh().faces.keys().copied()),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        match stage {
+            0 => {
+                assert!(uses_solved_partial_quad_strip_remove(&state.content));
+                state.history.clear();
+                state.requests.clear();
+            }
+            1 => {
+                assert!(!uses_solved_partial_quad_strip_remove(&state.content));
+                assert!(
+                    state
+                        .history
+                        .iter()
+                        .any(uses_solved_partial_quad_strip_remove)
+                );
+                state.requests.clear();
+            }
+            _ => {
+                assert!(!uses_solved_partial_quad_strip_remove(&state.content));
+                assert!(
+                    !state
+                        .history
+                        .iter()
+                        .any(uses_solved_partial_quad_strip_remove)
+                );
+                assert!(
+                    state
+                        .requests
+                        .values()
+                        .any(uses_solved_partial_quad_strip_remove)
+                );
+            }
+        }
+        state.capabilities = capabilities_before("solved_partial_quad_strip_remove_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("solved_partial_quad_strip_remove_v1")
+        );
+    }
+    assert!(!uses_solved_partial_quad_strip_remove(
         &serde_json::json!({"kind":"spherize"})
     ));
 }

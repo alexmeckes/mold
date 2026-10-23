@@ -190,6 +190,9 @@ pub enum SelectionOperation {
     QuadInsetBand {
         params: mesh_model::quad_inset_band::QuadInsetBandParams,
     },
+    SolvedPartialQuadStripRemove {
+        params: Box<mesh_model::solved_partial_quad_strip_remove::Params>,
+    },
     PartialQuadStripRemove {
         params: Box<mesh_model::partial_quad_strip_remove::Params>,
     },
@@ -1781,6 +1784,12 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             faces: faces()?,
             params: params.clone(),
         },
+        SelectionOperation::SolvedPartialQuadStripRemove { params } => {
+            Operation::SolvedPartialQuadStripRemove {
+                faces: faces()?,
+                params: params.clone(),
+            }
+        }
         SelectionOperation::PartialQuadStripRemove { params } => {
             Operation::PartialQuadStripRemove {
                 faces: faces()?,

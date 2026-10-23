@@ -22,6 +22,7 @@ pub mod quad_resample_boundary;
 pub mod quad_shell;
 pub mod quad_strip_remove;
 pub mod quad_transition_bridge;
+pub mod solved_partial_quad_strip_remove;
 pub mod solved_quad_junction;
 pub mod surface_matched_bridge;
 pub mod surface_matched_fill;
@@ -381,6 +382,10 @@ pub enum Operation {
     QuadInsetBand {
         faces: Vec<FaceId>,
         params: quad_inset_band::QuadInsetBandParams,
+    },
+    SolvedPartialQuadStripRemove {
+        faces: Vec<FaceId>,
+        params: Box<solved_partial_quad_strip_remove::Params>,
     },
     PartialQuadStripRemove {
         faces: Vec<FaceId>,
@@ -1676,6 +1681,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::QuadInsetBand { faces, params } => {
             return quad_inset_band::build(source, faces, params);
         }
+        Operation::SolvedPartialQuadStripRemove { faces, params } => {
+            return solved_partial_quad_strip_remove::build(source, faces, params);
+        }
         Operation::PartialQuadStripRemove { faces, params } => {
             return partial_quad_strip_remove::build(source, faces, params);
         }
@@ -2252,6 +2260,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::InsetCurvedRegion { .. }
         | Operation::QuadRegionInset { .. }
         | Operation::QuadInsetBand { .. }
+        | Operation::SolvedPartialQuadStripRemove { .. }
         | Operation::PartialQuadStripRemove { .. }
         | Operation::QuadStripRemove { .. }
         | Operation::SurfaceOffsetBand { .. }

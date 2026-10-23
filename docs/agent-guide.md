@@ -444,6 +444,7 @@ pole-quartet layout and computes its nine interior positions with a fixed bounda
 The final represented fixed-point residual must satisfy the requested tolerance.
 This does not infer topology or anatomy.
 
-[Partial strip removal](partial-quad-strip-removal.md) requires an explicit local
-replacement and endpoint transitions. Use its core and transition outputs after
+[Partial strip removal](partial-quad-strip-removal.md) accepts an explicit local
+replacement and endpoint transitions, or a generated five-by-four grid template
+with six solved transition vertices and four fixed core rail vertices. Use its core and transition outputs after
 retired IDs change. See the [combined workflow](local-quad-contour-modeling.md).
