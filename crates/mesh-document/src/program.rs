@@ -189,6 +189,9 @@ pub enum Edit {
     QuadInsetBand {
         params: crate::program_subdivision::Band,
     },
+    PartialQuadStripRemove {
+        params: Box<crate::program_subdivision::PartialStrip>,
+    },
     QuadStripRemove {
         max_surface_error: Scalar,
     },
@@ -1290,6 +1293,9 @@ impl Edit {
             },
             Self::QuadInsetBand { params } => SelectionOperation::QuadInsetBand {
                 params: params.compile(p)?,
+            },
+            Self::PartialQuadStripRemove { params } => SelectionOperation::PartialQuadStripRemove {
+                params: Box::new(params.compile(p)?),
             },
             Self::QuadStripRemove { max_surface_error } => SelectionOperation::QuadStripRemove {
                 params: mesh_model::quad_strip_remove::Params {

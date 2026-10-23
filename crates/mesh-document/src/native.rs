@@ -573,6 +573,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "partial_quad_strip_remove_v1",
+        diagnostic: "partial quad strip removal requires partial_quad_strip_remove_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_partial_quad_strip_remove,
+                uses_partial_quad_strip_remove,
+                uses_partial_quad_strip_remove,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1852,3 +1864,18 @@ fn uses_fit_edge_chain<T: Serialize>(data: &T) -> bool {
     }
     visit(&serde_json::to_value(data).expect("typed fit edge chain data serializes"))
 }
+
+fn uses_partial_quad_strip_remove<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("partial_quad_strip_remove")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed partial strip data serializes"))
+}
+

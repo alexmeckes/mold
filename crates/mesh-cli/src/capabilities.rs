@@ -147,7 +147,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
     });
     json!({
         "character_modeling": {
-            "mutation_operations": ["extrude_normal_region", "extrude_curved_region", "quad_region_inset", "inset_curved_region", "fit_loop_curve", "fit_edge_chain", "fit_patch_boundary", "quad_patch_replace", "quad_inset_band", "quad_strip_remove", "surface_offset_band", "irregular_quad_fill", "remesh_density", "volume_arap", "character_shape", "quad_rotate_edge", "retopo_draw_quad", "retopo_extrude_quad", "retopo_relax", "surface_trace", "curve_sculpt", "arap_deform", "quad_junction", "retopo_strip", "retopo_bridge", "retopo_patch", "remesh_triangles"],
+            "mutation_operations": ["extrude_normal_region", "extrude_curved_region", "quad_region_inset", "inset_curved_region", "fit_loop_curve", "fit_edge_chain", "fit_patch_boundary", "quad_patch_replace", "quad_inset_band", "quad_strip_remove", "partial_quad_strip_remove", "surface_offset_band", "irregular_quad_fill", "remesh_density", "volume_arap", "character_shape", "quad_rotate_edge", "retopo_draw_quad", "retopo_extrude_quad", "retopo_relax", "surface_trace", "curve_sculpt", "arap_deform", "quad_junction", "solved_quad_junction", "retopo_strip", "retopo_bridge", "retopo_patch", "remesh_triangles"],
             "derived_commands": ["character", "character_surface"],
             "state": "native cage/program plus explicit revision-scoped character definition and multires hierarchy JSON",
             "execution": "configured recipe executor for mesh edits; explicitly CPU derived subdivision, detail, skinning and export"
