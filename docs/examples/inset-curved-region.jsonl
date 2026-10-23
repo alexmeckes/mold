@@ -1,0 +1,5 @@
+{"command":"describe_operation","operation":"inset_curved_region"}
+{"command":"apply","request_id":"region-build","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"depth":{"value":-0.05,"min":-0.15,"max":0}},"steps":[{"name":"base","action":{"kind":"plane","size":[2,2]}},{"name":"grid","action":{"kind":"edit","target":{"source":{"kind":"output","step":"base","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"subdivide_faces","segments":2}}},{"name":"region","action":{"kind":"edit","target":{"source":{"kind":"output","step":"grid","role":"faces"},"entity_kind":"face","min_count":4,"max_count":4},"operation":{"kind":"inset_curved_region","params":{"projection_normal":[0,0,1],"rings":[{"chart_width":0.1,"depth":{"parameter":"depth"}},{"chart_width":0.25,"depth":{"parameter":"depth"}}]}}}}]}}]}
+{"command":"resolve","name":"region.cap"}
+{"command":"apply","request_id":"region-deeper","expected_revision":1,"commands":[{"command":"set_parameters","values":{"depth":-0.1}}]}
+{"command":"inspect"}

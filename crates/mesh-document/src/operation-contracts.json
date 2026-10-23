@@ -8975,6 +8975,64 @@
       }
     },
     "example_context": "Create a size-[2,2] plane. Fixture IDs only; prefer named/count-checked edge outputs. See docs/fit-loop-curve.md."
+  },
+  "inset_curved_region": {
+    "native_capability": "inset_curved_region_v1",
+    "selection": "2..32 distinct quads forming one oriented connected disk with a convex projection-chart boundary; collinear boundary samples accepted",
+    "constraints": [
+      "1..4 rings with finite positive strictly increasing absolute chart_width and finite signed depth. projection_normal must be finite nonzero and face all source triangles with well-conditioned positive projected area. Width is supporting-line distance in this orthographic chart, never geodesic or surface-tangent distance.",
+      "Offset convex corners use miters bounded to eight widths; collinear samples translate inward. Collapsed offset corners, source chart folds, ambiguous surface lifts and output collisions reject atomically.",
+      "Ring chart points are lifted by source represented-triangle barycentric interpolation, then displaced by depth along normalized projection_normal. Cap interior chart displacement solves a positive mean-value graph Laplacian with final ring boundary displacement, then uses the same source lift and final depth. Cap graph retained; interior coordinates redistribute.",
+      "2..32 source quads; 4..64 boundary samples; <=64 new guides and <=64 output quads; <=16384 total vertices, 32768 source edges and 4096 output faces; shared quad-junction field, winding and collision audits apply. Before f32 rounding, coordinates <=1e8 and roundoff <=8e-6 times min(source edges, width gaps, nonzero depths and successive depth differences); interior normalized solve pivots >1e-10 and residual <=1e-8 times that feature minimum."
+    ],
+    "attribute_policy": "Uniform material/shading, coherent source UV0/optional UV1/colors sampled by shared quad-junction nearest-source-triangle field policy at new positions; source boundary and outside exact; protected retiring edges and incompatible fields reject. New edges unmarked.",
+    "face_roles": [
+      "faces",
+      "patch",
+      "band",
+      "band_N",
+      "cap"
+    ],
+    "edge_roles": [
+      "outer",
+      "inner",
+      "loops",
+      "loop_N",
+      "boundary",
+      "interior"
+    ],
+    "vertex_roles": [
+      "outer",
+      "inner",
+      "loop_N",
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5"
+    ],
+    "example_context": "Illustrative revision-scoped source IDs; use count-checked named outputs in programs.",
+    "example": {
+      "kind": "inset_curved_region",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "projection_normal": [
+            0,
+            0,
+            1
+          ],
+          "rings": [
+            {
+              "chart_width": 0.1,
+              "depth": -0.05
+            }
+          ]
+        }
+      }
+    }
   }
 ,
   "extrude_normal_region": {
