@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "measurement_kind": "scripted_contract_baseline",
+  "interpretation": "Deterministic protocol regression scenarios. These do not measure model task success, aesthetic quality, or a comparison between agents.",
+  "tasks": [
+    {"id":"mounting_plate","title":"Mounting plate","fixture":{"kind":"program","path":"artifacts/mounting-plate/plate-program.json"},"requirements":{"min_faces":20,"closed":true,"span_axis":0,"span":8,"tolerance":0.00001},"design_checks_not_graded":["mounting-hole placement","bevel quality"]},
+    {"id":"bent_hollow_tube","title":"Bent hollow tube","fixture":{"kind":"program","path":"artifacts/bent-hollow-tube/tube-program.json","parameters":{"bend":2,"twist":15}},"requirements":{"min_faces":40,"closed":true},"reference_gpu_parity":{"max_coordinate_difference_exclusive":0.000002,"rationale":"Existing actual_gpu_sweep_holed_straight_bent_twisted_and_resident_chain parity check in crates/mesh-gpu/tests/sweep.rs uses exact faces/edges and strict per-coordinate difference <2e-6; this bound applies only to this sweep fixture."},"design_checks_not_graded":["continuous bore clearance","wall thickness along bend"]},
+    {"id":"scifi_doorway","title":"Sci-fi doorway","fixture":{"kind":"program","path":"artifacts/modular-game-assets/doorway-program.json"},"requirements":{"min_faces":20},"design_checks_not_graded":["door clearance","assembly fit","aesthetic quality"]},
+    {"id":"forearm_housing","title":"Forearm housing","fixture":{"kind":"program","path":"artifacts/forearm-primitives/verified-final/program.json"},"requirements":{"min_faces":20},"design_checks_not_graded":["anatomical fit","housing thickness","feature clearances"]},
+    {"id":"head","title":"Head cage continuation","fixture":{"kind":"native","path":"artifacts/subdivision-topology-tools/head-final/reference/cleaned-head-cage.native.json"},"requirements":{"min_faces":80,"faces":86},"design_checks_not_graded":["likeness","subdivision aesthetics","deformation quality"]},
+    {"id":"recovery_precision","title":"Recovery and precision","fixture":{"kind":"box","size":[2,2,2]},"requirements":{"min_faces":6,"closed":true,"span_axis":0,"span":2,"tolerance":0},"design_checks_not_graded":[],"precision_check":"A query bound 1.0000000000000002 must exclude x=1 vertices; its authored f64 value must not round to f32."}
+  ]
+}

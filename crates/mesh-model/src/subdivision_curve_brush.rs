@@ -127,8 +127,12 @@ pub(crate) fn solve_targets(
         .map(|(a, b)| norm(sub(*a, *b)))
         .fold(0f64, f64::max);
     if error > f64::from(params.max_error) {
-        return Err(unsupported(
+        return Err(diagnostics::failure(
+            diagnostics::DiagnosticCode::BoundExceeded,
+            "solver.max_error",
             "authored f64 brush/spacing targets exceed max_error",
+            Some(error),
+            Some(f64::from(params.max_error)),
         ));
     }
     Ok((plan, report, error))

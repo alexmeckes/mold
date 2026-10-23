@@ -170,6 +170,15 @@ fn explicit_spacing_audits_and_invalid_gaps_are_atomic() {
     };
     let (plan, r) = spacing::build_with_report(&mesh, &faces, &[], &p).unwrap();
     assert_eq!(r.final_separations.len(), 2);
+    let operation = Operation::SubdivisionContourSpacing {
+        faces: faces.clone(),
+        pins: vec![],
+        params: Box::new(p.clone()),
+    };
+    assert_eq!(
+        diagnostics::preflight(&mesh, &operation).status,
+        diagnostics::PreflightStatus::Ready
+    );
     assert!(r.midpoint_max_error < 0.02);
     assert_eq!(mesh.faces, plan.topology.faces);
     assert_eq!(mesh.edges, plan.topology.edges);
@@ -234,4 +243,17 @@ fn brush_audits_authored_f64_before_f32_target_rounding() {
     };
     let error = brush::build(&mesh, &faces, &[], &p).unwrap_err();
     assert!(error.to_string().contains("authored f64"), "{error}");
+    let d = error.diagnostic();
+    assert_eq!(d.code, diagnostics::DiagnosticCode::BoundExceeded);
+    assert!(d.observed.unwrap() > f64::from(p.solver.max_error));
+    let operation = Operation::SubdivisionCurveBrush {
+        faces,
+        pins: vec![],
+        params: Box::new(p),
+    };
+    let before = mesh.clone();
+    let report = diagnostics::preflight(&mesh, &operation);
+    assert_eq!(report.status, diagnostics::PreflightStatus::Rejected);
+    assert_eq!(report.diagnostics, vec![d]);
+    assert_eq!(mesh, before);
 }

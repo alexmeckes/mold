@@ -88,6 +88,8 @@ fn native_capability_order_is_stable() {
             "subdivision_surface_control_v1",
             "subdivision_form_controls_v1",
             "subdivision_constrained_form_v1",
+            "semantic_targets_v1",
+            "guarded_transactions_v1",
         ]
     );
 }
@@ -4771,5 +4773,162 @@ fn subdivision_constrained_form_guard_checks_current_history_and_abandoned_recei
                     .contains("subdivision_constrained_form_v1")
             );
         }
+    }
+}
+
+#[test]
+fn semantic_target_guard_checks_history_and_abandoned_receipts() {
+    let mut d = Document::new(mesh_model::PolyMesh::default()).unwrap();
+    d.apply(
+        "box",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    let target = serde_json::from_value(serde_json::json!({"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1})).unwrap();
+    d.apply_commands(
+        "semantic",
+        vec![Command::SelectTarget {
+            name: "top".into(),
+            target,
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces([]),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        if stage < 2 {
+            state.requests.clear();
+        } else {
+            assert!(!state.history.iter().any(uses_semantic_targets));
+            assert!(state.requests.values().any(uses_semantic_targets));
+        }
+        state.capabilities = capabilities_before("semantic_targets_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("semantic_targets_v1")
+        );
+    }
+}
+
+#[test]
+fn semantic_target_guard_checks_current_program_and_nested_sources() {
+    let mut d = Document::new(mesh_model::PolyMesh::default()).unwrap();
+    d.apply(
+        "box",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    let top = serde_json::json!({"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1});
+    let program=serde_json::from_value(serde_json::json!({"version":1,"parameters":{},"steps":[{"name":"shade","action":{"kind":"edit","target":{"source":{"kind":"union","targets":[top,top]},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"set_face_shading","shading":"smooth"}}}]})).unwrap();
+    d.apply_commands(
+        "program",
+        vec![Command::DefineProgram { program }],
+        &mut Reference,
+    )
+    .unwrap();
+    let mut state: Checkpoint =
+        serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+    assert!(uses_semantic_targets(&state.content));
+    state.history.clear();
+    state.requests.clear();
+    state.capabilities = capabilities_before("semantic_targets_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("semantic_targets_v1")
+    );
+}
+
+#[test]
+fn transaction_goal_guard_checks_reports_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("guarded_transactions_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"guarded_transactions_v1".into())
+    );
+    let mut d = Document::new(mesh_model::PolyMesh::default()).unwrap();
+    let receipt = d
+        .apply_commands(
+            "goal",
+            vec![
+                Command::Operation {
+                    operation: Operation::Primitive(mesh_model::Primitive::Box { size: [2.; 3] }),
+                    output_prefix: None,
+                },
+                Command::CheckGoals {
+                    goals: vec![crate::guards::Goal::Topology {
+                        vertices: 8,
+                        edges: 12,
+                        faces: 6,
+                        components: 1,
+                        closed_components: 1,
+                    }],
+                },
+            ],
+            &mut Reference,
+        )
+        .unwrap();
+    assert!(uses_goals(&receipt));
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces([]),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        if stage < 2 {
+            assert!(state.history.iter().any(uses_goals));
+            state.requests.clear();
+        } else {
+            assert!(!state.history.iter().any(uses_goals));
+            assert!(state.requests.values().any(uses_goals));
+        }
+        state.capabilities = capabilities_before("guarded_transactions_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("guarded_transactions_v1")
+        );
     }
 }

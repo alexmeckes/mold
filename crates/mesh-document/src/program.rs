@@ -1214,6 +1214,32 @@ pub struct Target {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Source {
+    Named {
+        name: String,
+    },
+    BoundaryEdges {
+        target: Box<Target>,
+    },
+    AdjacentFaces {
+        target: Box<Target>,
+        hops: u8,
+    },
+    Edges {
+        target: Box<Target>,
+    },
+    Vertices {
+        target: Box<Target>,
+    },
+    Union {
+        targets: Vec<Target>,
+    },
+    Intersection {
+        targets: Vec<Target>,
+    },
+    Difference {
+        target: Box<Target>,
+        exclude: Box<Target>,
+    },
     Component {
         name: String,
     },
@@ -2901,7 +2927,27 @@ impl Target {
                 "target count must satisfy 1 <= min <= max <= 100000",
             ));
         }
+        crate::targets::validate_structure(self)?;
         match &self.source {
+            Source::Named { .. } => {
+                return Err(failure(
+                    None,
+                    "named stored selections are not regeneration dependencies",
+                ));
+            }
+            Source::BoundaryEdges { target }
+            | Source::AdjacentFaces { target, .. }
+            | Source::Edges { target }
+            | Source::Vertices { target } => target.validate(previous)?,
+            Source::Union { targets } | Source::Intersection { targets } => {
+                for target in targets {
+                    target.validate(previous)?;
+                }
+            }
+            Source::Difference { target, exclude } => {
+                target.validate(previous)?;
+                exclude.validate(previous)?;
+            }
             Source::Component { name } => {
                 if !previous.contains(name) || self.entity_kind != EntityKind::Face {
                     return Err(failure(
@@ -2934,8 +2980,29 @@ impl Target {
         }
         Ok(())
     }
-    pub(super) fn resolve(&self, c: &Content, step: &str) -> Result<Selection> {
+    pub(crate) fn resolve(&self, c: &Content, step: &str) -> Result<Selection> {
+        crate::targets::validate_structure(self)?;
+        self.resolve_inner(c, step)
+    }
+    pub(crate) fn resolve_inner(&self, c: &Content, step: &str) -> Result<Selection> {
         let mut entities = match &self.source {
+            Source::Named { name } => {
+                let normalized = name.strip_prefix('$').unwrap_or(name);
+                let matches = usize::from(c.selections.contains_key(normalized))
+                    + usize::from(c.outputs.contains_key(normalized))
+                    + usize::from(c.components.contains_key(normalized));
+                if matches > 1 {
+                    return Err(failure(Some(step), "ambiguous named target"));
+                }
+                crate::resolve(c, name)?.entities
+            }
+            Source::BoundaryEdges { .. }
+            | Source::AdjacentFaces { .. }
+            | Source::Edges { .. }
+            | Source::Vertices { .. }
+            | Source::Union { .. }
+            | Source::Intersection { .. }
+            | Source::Difference { .. } => crate::targets::resolve_source(c, &self.source, step)?,
             Source::Component { name } => {
                 c.components
                     .get(name)

@@ -305,7 +305,11 @@ fn insufficient_iterations_and_relevant_crease_reject() {
     let mut p = params();
     p.iterations = 1;
     p.tolerance = 1e-9;
-    assert!(build_handles(&mesh, &faces, &[], std::slice::from_ref(&h), &p).is_err());
+    let error = build_handles(&mesh, &faces, &[], std::slice::from_ref(&h), &p).unwrap_err();
+    let diagnostic = error.diagnostic();
+    assert_eq!(diagnostic.code, diagnostics::DiagnosticCode::NonConvergence);
+    assert_eq!(diagnostic.field.as_deref(), Some("solver.tolerance"));
+    assert!(diagnostic.observed.unwrap() > diagnostic.required.unwrap().maximum.unwrap());
     let mut creased = mesh.clone();
     let v = mesh.faces[&s.face].vertices[s.corner as usize];
     creased

@@ -335,6 +335,19 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
         ],
         "max_input_bytes": MAX_LINE,
         "max_pending_previews": MAX_PENDING,
+        "agent_workflow": {
+            "version": 1,
+            "commands": ["describe_command", "resolve_target", "preflight", "inspect_region", "inspect_preview", "view_preview"],
+            "document_commands": ["select_target", "apply_to_target", "check_goals"],
+            "preflight": "actual CPU planner and reference candidate validation for direct operations; no configured-executor proof or publication",
+            "detailed_patch_support": ["subdivision_joint_fit", "subdivision_constrained_fair", "subdivision_curve_brush", "subdivision_contour_spacing"],
+            "goal_timing": "original transaction base compared to final private candidate; all goals pass before publication",
+            "target_limits": {"depth":16,"nodes":256,"set_operands":32,"adjacency_hops":16},
+            "detail_limit":256,
+            "preview_overlays": "up to 16 named groups and 4096 entities; candidate-scoped, no automatic inferred offending region",
+            "automatic_retry": false,
+            "automatic_tolerance_relaxation": false
+        },
         "execution": "CPU logical planning and triangulation; GPU construction; readback and CPU validation. Reference execution only when explicitly requested.",
         "limits": limits
     })

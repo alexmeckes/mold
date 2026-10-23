@@ -217,20 +217,32 @@ pub fn write_obj(m: &PolyMesh, path: &Path) -> Result<()> {
     Ok(())
 }
 pub fn write_view(d: &Document, backend: &str, path: &Path) -> Result<()> {
-    let t = mesh_model::triangulate(d.mesh())?;
+    write_mesh_view(d.mesh(), d.id(), d.revision(), backend, path, None)
+}
+pub fn write_mesh_view(
+    m: &PolyMesh,
+    document: &str,
+    revision: u64,
+    backend: &str,
+    path: &Path,
+    overlay: Option<Value>,
+) -> Result<()> {
+    let t = mesh_model::triangulate(m)?;
     let slots = t
         .vertex_ids
         .iter()
         .enumerate()
         .map(|(i, &id)| (id, i))
         .collect::<BTreeMap<_, _>>();
-    let edges = d
-        .mesh()
+    let edges = m
         .edges
         .values()
         .map(|edge| edge.vertices.map(|id| slots[&id]))
         .collect::<Vec<_>>();
-    let snapshot = json!({"document":d.id(),"revision":d.revision().to_string(),"backend":backend,"positions":t.mesh.positions,"corner_normals":mesh_model::shading::corner_normals(d.mesh())?,"triangles":t.mesh.triangles,"edges":edges,"triangle_faces":t.triangle_faces.iter().map(|f|f.0.to_string()).collect::<Vec<_>>(),"faces":d.mesh().faces.iter().map(|(id,f)|json!({"id":id.0.to_string(),"vertex_count":f.vertices.len(),"hole_count":f.hole_starts.len(),"material":f.material,"quad_diagonal":f.quad_diagonal,"shading":f.shading})).collect::<Vec<_>>(),"edge_count":d.mesh().edges.len()});
+    let mut snapshot = json!({"document":document,"revision":revision.to_string(),"backend":backend,"positions":t.mesh.positions,"corner_normals":mesh_model::shading::corner_normals(m)?,"triangles":t.mesh.triangles,"edges":edges,"triangle_faces":t.triangle_faces.iter().map(|f|f.0.to_string()).collect::<Vec<_>>(),"faces":m.faces.iter().map(|(id,f)|json!({"id":id.0.to_string(),"vertex_count":f.vertices.len(),"hole_count":f.hole_starts.len(),"material":f.material,"quad_diagonal":f.quad_diagonal,"shading":f.shading})).collect::<Vec<_>>(),"edge_count":m.edges.len()});
+    if let Some(overlay) = overlay {
+        snapshot["overlay"] = overlay;
+    }
     let data = serde_json::to_string(&snapshot)?.replace('<', "\\u003c");
     std::fs::write(
         path,

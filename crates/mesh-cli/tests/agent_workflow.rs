@@ -1,0 +1,142 @@
+use serde_json::{Value, json};
+use std::{
+    io::{BufRead, BufReader, Write},
+    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
+};
+struct Client {
+    child: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+}
+impl Client {
+    fn new(reference: bool) -> Self {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_mesh-cli"));
+        c.arg("run");
+        if reference {
+            c.arg("--reference");
+        }
+        let mut child = c
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .unwrap();
+        Self {
+            input: child.stdin.take().unwrap(),
+            output: BufReader::new(child.stdout.take().unwrap()),
+            child,
+        }
+    }
+    fn call(&mut self, request: Value) -> Value {
+        writeln!(self.input, "{request}").unwrap();
+        self.input.flush().unwrap();
+        let mut line = String::new();
+        self.output.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap()
+    }
+    fn ok(&mut self, request: Value) -> Value {
+        let r = self.call(request);
+        assert_eq!(r["ok"], true, "{r}");
+        r["result"].clone()
+    }
+}
+impl Drop for Client {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+fn top() -> Value {
+    json!({"source":{"kind":"query","query":{"kind":"normal","direction":[0,0,1],"min_dot":0.999}},"entity_kind":"face","min_count":1,"max_count":1})
+}
+fn exercise(reference: bool) -> Value {
+    let mut c = Client::new(reference);
+    let caps = c.ok(json!({"command":"capabilities"}));
+    assert_eq!(caps["agent_workflow"]["version"], 1);
+    if reference {
+        assert_eq!(caps["backend"], "explicit-reference");
+    } else {
+        assert!(!caps["adapter"].is_null());
+    }
+    let desc = c.ok(json!({"command":"describe_operation","operation":"subdivision_joint_fit"}));
+    for name in [
+        "program_edit",
+        "inspection_request",
+        "inspection_report",
+        "commit_receipt",
+    ] {
+        assert!(!desc["schemas"][name].is_null(), "{name}");
+    }
+    let command = c.ok(json!({"command":"describe_command","command_name":"resolve_target"}));
+    assert!(!command["result_payload_schema"].is_null());
+    c.ok(json!({"command":"apply","request_id":"box","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[2,2,2]}},"output_prefix":"box"}]}));
+    let vertices = json!({"source":{"kind":"vertices","target":top()},"entity_kind":"vertex","min_count":4,"max_count":4});
+    assert_eq!(
+        c.ok(json!({"command":"resolve_target","expected_revision":1,"target":vertices}))["candidate_count"],
+        4
+    );
+    let before = c.ok(json!({"command":"get_mesh"}));
+    let region = c.ok(
+        json!({"command":"inspect_region","expected_revision":1,"target":top(),"detail_limit":0}),
+    );
+    assert_eq!(region["entities"], json!([]));
+    assert_eq!(region["details_truncated"], true);
+    let op = json!({"kind":"set_material","material":2});
+    let pre=c.ok(json!({"command":"preflight","expected_revision":1,"request":{"kind":"target","target":top(),"operation":op}}));
+    assert_eq!(pre["report"]["status"], "ready");
+    assert_eq!(pre["report"]["executor_verified"], false);
+    assert_eq!(before, c.ok(json!({"command":"get_mesh"})));
+    let edit = json!({"command":"apply_to_target","target":top(),"operation":op});
+    let rejected=c.call(json!({"command":"apply","request_id":"rejected","expected_revision":1,"commands":[{"command":"check_goals","goals":[{"kind":"preserve_attributes","target":top()}]},edit]}));
+    assert_eq!(rejected["diagnostic"]["code"], "goal_failed");
+    assert_eq!(before, c.ok(json!({"command":"get_mesh"})));
+    let commands = json!([edit,{"command":"check_goals","goals":[{"kind":"pinned_vertices","target":vertices,"max_displacement":0},{"kind":"topology","vertices":8,"edges":12,"faces":6,"components":1,"closed_components":1}]}]);
+    let prepared=c.ok(json!({"command":"prepare","request_id":"candidate","expected_revision":1,"commands":commands}));
+    assert_eq!(prepared["goals"]["passed"], true);
+    assert!(
+        prepared["difference"]["changed_attribute_entities"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
+    let token = &prepared["token"];
+    let report =
+        c.ok(json!({"command":"inspect_preview","token":token,"target":top(),"detail_limit":8}));
+    assert_eq!(report["entity_scope"], "unpublished_candidate");
+    let path = std::env::temp_dir().join(format!(
+        "agent-preview-{}-{reference}.html",
+        std::process::id()
+    ));
+    c.ok(json!({"command":"view_preview","token":token,"path":path,"overlays":[{"label":"<pins>","target":vertices,"role":"pins"},{"label":"changed","target":top(),"role":"target"}]}));
+    let html = std::fs::read_to_string(&path).unwrap();
+    assert!(html.contains("unpublished_candidate"));
+    assert!(!html.contains("\"label\":\"<pins>\""));
+    std::fs::remove_file(path).unwrap();
+    let committed = c.ok(json!({"command":"commit","token":token}));
+    assert_eq!(committed["receipt"]["goals"]["passed"], true);
+    let replay=c.ok(json!({"command":"apply","request_id":"candidate","expected_revision":1,"commands":commands}));
+    assert_eq!(replay["receipt"]["replayed"], true);
+    assert_eq!(replay["current_revision"], 2);
+    let stale = c.ok(
+        json!({"command":"prepare","request_id":"stale","expected_revision":2,"commands":commands}),
+    );
+    c.ok(json!({"command":"apply","request_id":"other","expected_revision":2,"commands":[edit]}));
+    assert_eq!(
+        c.call(json!({"command":"inspect_preview","token":stale["token"]}))["diagnostic"]["code"],
+        "stale_revision"
+    );
+    assert_eq!(
+        c.call(json!({"command":"commit","token":stale["token"]}))["diagnostic"]["code"],
+        "stale_revision"
+    );
+    assert_eq!(
+        c.call(json!({"command":"resolve_target","expected_revision":1,"target":top()}))["diagnostic"]
+            ["code"],
+        "stale_revision"
+    );
+    c.ok(json!({"command":"get_mesh"}))["mesh"].clone()
+}
+#[test]
+fn agent_workflow_reference_and_actual_gpu_match() {
+    assert_eq!(exercise(true), exercise(false));
+}

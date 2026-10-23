@@ -147,8 +147,12 @@ pub fn build_constrained_fair_with_report(
         || bending >= initial_bending
         || initial_bending - bending < params.min_bending_reduction
     {
-        return Err(unsupported(
+        return Err(diagnostics::failure(
+            diagnostics::DiagnosticCode::ObjectiveNotImproved,
+            "min_bending_reduction",
             "constrained fairing did not achieve requested finite bending reduction",
+            Some(initial_bending - bending),
+            None,
         ));
     }
     Ok((
@@ -296,8 +300,25 @@ fn solve(
         if max_depth_displacement > v.max_depth_displacement
             || projected_target_max_error > f64::from(params.solver.max_error)
         {
-            return Err(unsupported(
+            let depth_failed = max_depth_displacement > v.max_depth_displacement;
+            return Err(diagnostics::failure(
+                diagnostics::DiagnosticCode::BoundExceeded,
+                if depth_failed {
+                    "views.max_depth_displacement"
+                } else {
+                    "solver.max_error"
+                },
                 "joint fit authored view/depth tolerance exceeded",
+                Some(if depth_failed {
+                    max_depth_displacement
+                } else {
+                    projected_target_max_error
+                }),
+                Some(if depth_failed {
+                    v.max_depth_displacement
+                } else {
+                    f64::from(params.solver.max_error)
+                }),
             ));
         }
         report.views.push(form::ViewContourFitReport {
@@ -322,8 +343,28 @@ fn solve(
         || report.normal_max_angle_radians > params.max_angle_radians
         || report.tangent_max_angle_radians > params.max_angle_radians
     {
-        return Err(unsupported(
+        let angular = report
+            .normal_max_angle_radians
+            .max(report.tangent_max_angle_radians);
+        let position = report
+            .position_max_error
+            .max(report.center_max_error)
+            .max(report.corner_target_max_error);
+        let angular_failed = angular > params.max_angle_radians;
+        return Err(diagnostics::failure(
+            diagnostics::DiagnosticCode::BoundExceeded,
+            if angular_failed {
+                "max_angle_radians"
+            } else {
+                "solver.max_error"
+            },
             "joint fit authored landmark/frame tolerance exceeded",
+            Some(if angular_failed { angular } else { position }),
+            Some(if angular_failed {
+                params.max_angle_radians
+            } else {
+                f64::from(params.solver.max_error)
+            }),
         ));
     }
     Ok((plan, report))

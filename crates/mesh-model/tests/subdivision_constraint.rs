@@ -34,6 +34,19 @@ fn solver() -> surface::Params {
         max_error: 0.03,
     }
 }
+#[test]
+fn public_bending_measure_rejects_dangling_vertices() {
+    let mut mesh = source();
+    let faces: Vec<_> = mesh.faces.keys().copied().collect();
+    assert!(
+        surface::measure_finite_bending(&mesh, &faces, 1.0)
+            .unwrap()
+            .is_finite()
+    );
+    let vertex = mesh.faces[&faces[0]].vertices[0];
+    mesh.vertices.remove(&vertex);
+    assert!(surface::measure_finite_bending(&mesh, &faces, 1.0).is_err());
+}
 fn sample(mesh: &PolyMesh) -> Sample {
     let (&face, f) = mesh
         .faces
@@ -154,6 +167,19 @@ fn fair_reduces_finite_subdivision_bending_with_landmark() {
     c.solver.regularization = 0.0001;
     c.solver.tolerance = 0.001;
     let faces = mesh.faces.keys().copied().collect::<Vec<_>>();
+    let preflight_operation = Operation::SubdivisionConstrainedFair {
+        faces: faces.clone(),
+        pins: vec![],
+        params: Box::new(FairParams {
+            constraints: c.clone(),
+            bending_weight: 1.,
+            min_bending_reduction: 0.,
+        }),
+    };
+    assert_eq!(
+        diagnostics::preflight(&mesh, &preflight_operation).status,
+        diagnostics::PreflightStatus::Ready
+    );
     let (_, r) = build_constrained_fair_with_report(
         &mesh,
         &faces,
@@ -178,6 +204,9 @@ fn fair_reduces_finite_subdivision_bending_with_landmark() {
     )
     .unwrap();
     assert!((r.initial_bending - baseline.initial_bending).abs() < 1e-12);
+    let measured =
+        surface::measure_finite_bending(&mesh, &faces, baseline.normalization_edge_length).unwrap();
+    assert!((measured - baseline.initial_bending).abs() < 1e-12);
     assert!(r.bending < r.initial_bending);
     assert!(r.fit.position_max_error <= 0.08);
 }
@@ -249,7 +278,20 @@ fn f64_target_rounding_never_consumes_authored_error_budget() {
     }];
     p.solver.max_error = 1e-12;
     let faces = mesh.faces.keys().copied().collect::<Vec<_>>();
-    assert!(build_joint_fit(&mesh, &faces, &[], &p).is_err());
+    let d = build_joint_fit(&mesh, &faces, &[], &p)
+        .unwrap_err()
+        .diagnostic();
+    assert_eq!(d.code, diagnostics::DiagnosticCode::BoundExceeded);
+    assert!(d.observed.unwrap() > f64::from(p.solver.max_error));
+    let operation = Operation::SubdivisionJointFit {
+        faces,
+        pins: vec![],
+        params: Box::new(p),
+    };
+    assert_eq!(
+        diagnostics::preflight(&mesh, &operation).diagnostics,
+        vec![d]
+    );
 }
 #[test]
 fn orthographic_depth_limit_is_a_final_acceptance_constraint() {
@@ -271,4 +313,77 @@ fn orthographic_depth_limit_is_a_final_acceptance_constraint() {
     let faces = mesh.faces.keys().copied().collect::<Vec<_>>();
     let error = build_joint_fit(&mesh, &faces, &[], &p).unwrap_err();
     assert!(error.to_string().contains("view/depth"), "{error}");
+    let d = error.diagnostic();
+    assert_eq!(d.code, diagnostics::DiagnosticCode::BoundExceeded);
+    assert_eq!(d.field.as_deref(), Some("views.max_depth_displacement"));
+    assert_eq!(d.required.as_ref().unwrap().maximum, Some(0.));
+    let operation = Operation::SubdivisionJointFit {
+        faces,
+        pins: vec![],
+        params: Box::new(p),
+    };
+    assert_eq!(
+        diagnostics::preflight(&mesh, &operation).diagnostics,
+        vec![d]
+    );
+}
+
+#[test]
+fn preflight_is_read_only_and_uses_the_actual_planner() {
+    let mesh = source();
+    let original = mesh.clone();
+    let faces = mesh.faces.keys().copied().collect::<Vec<_>>();
+    let operation = Operation::SubdivisionJointFit {
+        faces: faces.clone(),
+        pins: vec![],
+        params: Box::new(params(&mesh)),
+    };
+    let report = diagnostics::preflight(&mesh, &operation);
+    assert_eq!(report.status, diagnostics::PreflightStatus::Ready);
+    assert!(!report.executor_verified);
+    assert!(plan(&mesh, &operation).is_ok());
+    let support = report.support.unwrap();
+    assert_eq!(
+        (
+            support.patch_vertices,
+            support.boundary_vertices,
+            support.free_vertices
+        ),
+        (25, 16, 9)
+    );
+    let pinned = Operation::SubdivisionJointFit {
+        faces,
+        pins: mesh.vertices.keys().copied().collect(),
+        params: Box::new(params(&mesh)),
+    };
+    let rejected = diagnostics::preflight(&mesh, &pinned);
+    assert_eq!(rejected.status, diagnostics::PreflightStatus::Rejected);
+    assert_eq!(rejected.support.unwrap().free_vertices, 0);
+    assert_eq!(
+        rejected.diagnostics,
+        vec![plan(&mesh, &pinned).unwrap_err().diagnostic()]
+    );
+    assert_eq!(
+        rejected.diagnostics[0].code,
+        diagnostics::DiagnosticCode::NoFreeVertices
+    );
+    let primitive = Operation::Primitive(Primitive::Box { size: [1.; 3] });
+    let ready = diagnostics::preflight(&PolyMesh::default(), &primitive);
+    assert_eq!(ready.status, diagnostics::PreflightStatus::Ready);
+    assert!(ready.support.is_none());
+    assert_eq!(ready.assessed_stages.len(), 3);
+    assert_eq!(
+        diagnostics::preflight(&mesh, &primitive).status,
+        diagnostics::PreflightStatus::Unsupported
+    );
+    let invalid_transform = Operation::Transform {
+        vertices: vec![],
+        matrix: [[0.; 3]; 3],
+        offset: [0.; 3],
+    };
+    assert_eq!(
+        diagnostics::preflight(&mesh, &invalid_transform).status,
+        diagnostics::PreflightStatus::Rejected
+    );
+    assert_eq!(original, mesh);
 }

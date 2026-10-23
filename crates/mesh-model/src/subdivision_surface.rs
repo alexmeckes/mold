@@ -278,8 +278,12 @@ fn solve_handles(
                 .get(id)
                 .ok_or_else(|| invalid("missing subdivision surface face"))?;
             if f.vertices.len() != 4 || !f.hole_starts.is_empty() || f.quad_diagonal.is_none() {
-                return Err(unsupported(
+                return Err(diagnostics::failure(
+                    diagnostics::DiagnosticCode::UnsupportedTopology,
+                    "faces",
                     "subdivision surface requires explicit-diagonal quads without holes",
+                    None,
+                    None,
                 ));
             }
             Ok(f.vertices.clone())
@@ -295,8 +299,12 @@ fn solve_handles(
         .into_iter()
         .collect::<Vec<_>>();
     if ids.len() > 81 {
-        return Err(unsupported(
+        return Err(diagnostics::failure(
+            diagnostics::DiagnosticCode::BoundExceeded,
+            "faces",
             "subdivision surface supports at most 81 patch vertices",
+            Some(ids.len() as f64),
+            Some(81.),
         ));
     }
     let interior = ids
@@ -328,9 +336,15 @@ fn solve_handles(
         .difference(&pinned)
         .map(|v| lookup[v])
         .collect::<Vec<_>>();
-    if free.is_empty() {
-        return Err(invalid(
+    let support = diagnostics::patch_support(source, faces, pins)?;
+    debug_assert_eq!(free.len(), support.free_vertices);
+    if support.free_vertices == 0 {
+        return Err(diagnostics::failure(
+            diagnostics::DiagnosticCode::NoFreeVertices,
+            "pins",
             "subdivision surface needs an unpinned interior vertex",
+            Some(0.),
+            None,
         ));
     }
     let patch_edges = source
@@ -361,8 +375,12 @@ fn solve_handles(
         })
         .fold(f64::INFINITY, f64::min);
     if !scale.is_finite() || scale <= 0. || f64::from(params.max_displacement) > 10. * scale {
-        return Err(invalid(
+        return Err(diagnostics::failure(
+            diagnostics::DiagnosticCode::BoundExceeded,
+            "solver.max_displacement",
             "subdivision surface max_displacement exceeds ten minimum patch edges",
+            Some(f64::from(params.max_displacement)),
+            Some(10. * scale),
         ));
     }
     let origin = source.vertices[&ids[0]].map(f64::from);
@@ -396,7 +414,13 @@ fn solve_handles(
         free.iter()
             .any(|i| r.get(i).is_some_and(|w| w.abs() > 1e-15))
     }) {
-        return Err(unsupported("handles have no free cage influence"));
+        return Err(diagnostics::failure(
+            diagnostics::DiagnosticCode::NoFreeInfluence,
+            "samples",
+            "handles have no free cage influence",
+            None,
+            None,
+        ));
     }
     let baseline = evaluate_samples(
         source,
@@ -629,8 +653,12 @@ fn solve_handles(
         if !quantization_error.is_finite()
             || quantization_error > 0.5 * f64::from(params.tolerance) * scale
         {
-            return Err(unsupported(
+            return Err(diagnostics::failure(
+                diagnostics::DiagnosticCode::NonConvergence,
+                "solver.tolerance",
                 "subdivision surface quantization exceeds requested convergence budget",
+                Some(2. * quantization_error / scale),
+                Some(f64::from(params.tolerance)),
             ));
         }
         max_quantization_error = max_quantization_error.max(quantization_error);
@@ -656,8 +684,12 @@ fn solve_handles(
         || !projected_residual.is_finite()
         || projected_residual > f64::from(params.tolerance)
     {
-        return Err(unsupported(
+        return Err(diagnostics::failure(
+            diagnostics::DiagnosticCode::NonConvergence,
+            "solver.tolerance",
             "subdivision surface represented projected residual did not converge",
+            Some(projected_residual),
+            Some(f64::from(params.tolerance)),
         ));
     }
     // Recheck represented feature conditioning as well as ordinary polygon/contact audits.
@@ -751,8 +783,12 @@ fn solve_handles(
         return Err(unsupported("represented sampled objective did not improve"));
     }
     if target_max_error > f64::from(params.max_error) {
-        return Err(unsupported(
+        return Err(diagnostics::failure(
+            diagnostics::DiagnosticCode::BoundExceeded,
+            "solver.max_error",
             "subdivision surface target error exceeds max_error",
+            Some(target_max_error),
+            Some(f64::from(params.max_error)),
         ));
     }
     Ok((
@@ -1209,4 +1245,103 @@ pub(crate) fn finite_bending_rows(
         rows.push(row);
     }
     Ok(rows)
+}
+
+/// Read-only finite Catmull–Clark umbrella bending, using the constrained-fair
+/// objective's exact rows. Supply the same original minimum edge length for both
+/// sides of a comparison. This is not curvature of an analytic limit surface.
+pub fn measure_finite_bending(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    normalization_edge_length: f64,
+) -> Result<f64, ModelError> {
+    if !normalization_edge_length.is_finite() || normalization_edge_length <= 0. {
+        return Err(invalid(
+            "bending normalization edge length must be positive finite",
+        ));
+    }
+    boundary_extrude::source_budget(source)?;
+    validate(source)?;
+    if !(4..=64).contains(&faces.len())
+        || faces.iter().collect::<BTreeSet<_>>().len() != faces.len()
+    {
+        return Err(invalid("finite bending requires 4..64 distinct quads"));
+    }
+    let polygons = faces
+        .iter()
+        .map(|id| {
+            let f = source
+                .faces
+                .get(id)
+                .ok_or_else(|| invalid("missing finite bending face"))?;
+            if f.vertices.len() != 4 || !f.hole_starts.is_empty() || f.quad_diagonal.is_none() {
+                return Err(unsupported(
+                    "finite bending requires explicit-diagonal quads without holes",
+                ));
+            }
+            Ok(f.vertices.clone())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let (boundary, _) = quad_junction::disk(&polygons, None)?;
+    let ids = polygons
+        .iter()
+        .flatten()
+        .copied()
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    if ids.len() > 81 {
+        return Err(unsupported(
+            "finite bending supports at most 81 patch vertices",
+        ));
+    }
+    let lookup = ids
+        .iter()
+        .enumerate()
+        .map(|(i, &v)| (v, i))
+        .collect::<BTreeMap<_, _>>();
+    let interior = ids
+        .iter()
+        .copied()
+        .filter(|v| !boundary.contains(v))
+        .collect::<BTreeSet<_>>();
+    if source
+        .faces
+        .iter()
+        .any(|(id, f)| !faces.contains(id) && f.vertices.iter().any(|v| interior.contains(v)))
+    {
+        return Err(unsupported(
+            "finite bending requires complete interior vertex fans",
+        ));
+    }
+    if source
+        .edges
+        .values()
+        .any(|e| e.crease != 0. && e.vertices.iter().any(|v| interior.contains(v)))
+    {
+        return Err(unsupported(
+            "finite bending sampled fans require zero crease weights",
+        ));
+    }
+    let rows = finite_bending_rows(&polygons, &lookup, &interior)?;
+    if rows.is_empty() {
+        return Err(unsupported("finite bending needs interior samples"));
+    }
+    let value = rows
+        .iter()
+        .map(|r| {
+            let p: Point = std::array::from_fn(|k| {
+                r.iter()
+                    .map(|(&i, &w)| w * f64::from(source.vertices[&ids[i]][k]))
+                    .sum()
+            });
+            dot(p, p)
+        })
+        .sum::<f64>()
+        / rows.len() as f64
+        / normalization_edge_length.powi(2);
+    if !value.is_finite() {
+        return Err(unsupported("nonfinite normalized finite bending"));
+    }
+    Ok(value)
 }

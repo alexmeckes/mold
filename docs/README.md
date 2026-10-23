@@ -8,6 +8,7 @@ retain the conclusions and test counts from their recorded revisions.
 ## Build and use the engine
 
 - [Agent and client guide](agent-guide.md): choose an API layer, discover one operation, make semantic selections and recover transactions.
+- [Agent workflow](agent-workflow.md): shared count-checked targets, preflight diagnostics, goal-checked previews, candidate overlays and Python client.
 - [Contributing and verification](../CONTRIBUTING.md): setup, checks, evidence, and safe reruns.
 - [Modeling foundation and JSONL protocol](modeling-foundation.md): execution, transactions, selections, persistence and demo.
 - [Parameterized programs](parameterized-modeling.md): bounded scalars, named dependencies, regeneration and bake.

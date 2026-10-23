@@ -4,6 +4,11 @@ Use this guide to find the correct interface and make a bounded edit. Start with
 [capabilities and limits](../README.md#what-works), then read the relevant
 [feature guide](README.md). Optimization is paused.
 
+For new controllers, use the [agent workflow](agent-workflow.md): shared targets,
+actual-planner preflight, final-candidate goal checks, focused differences and the
+standard-library Python client. The six-task suite is a scripted interface baseline;
+it does not establish model task-success or performance gains.
+
 Follow the session path: [discover](#discover-before-constructing-requests),
 [run](#run-a-small-reference-session), [select](#select-semantically-and-check-cardinality),
 then [recover](#revisions-previews-and-recovery). For implementation work, use the

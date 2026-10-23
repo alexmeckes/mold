@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![recursion_limit = "256"]
 //! Validated polygon documents with private preparation and revision-guarded publication.
 //! Execution is supplied by the caller; this crate never selects a fallback backend.
 use mesh_model::{
@@ -12,6 +13,7 @@ use std::{
 };
 pub mod assembly;
 pub mod components;
+pub mod guards;
 pub mod mesh_edit;
 mod native;
 pub mod program;
@@ -35,6 +37,7 @@ pub mod program_support_rows;
 pub mod program_surface_control;
 pub mod program_variable_shell;
 pub mod schema;
+pub mod targets;
 use native::capabilities;
 const SCHEMA: u32 = 1;
 const OPERATION_VERSION: u32 = 1;
@@ -42,6 +45,8 @@ const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 static NEXT_DOCUMENT: AtomicU64 = AtomicU64::new(1);
 #[derive(Debug, thiserror::Error)]
 pub enum DocumentError {
+    #[error("candidate does not satisfy transaction goals")]
+    Goals(Box<guards::GuardReport>),
     #[error("construction program {step:?}: {condition}")]
     Program {
         step: Option<String>,
@@ -126,6 +131,20 @@ impl Selection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    /// Compare the original transaction base to its final private candidate.
+    CheckGoals {
+        goals: Vec<guards::Goal>,
+    },
+    SelectTarget {
+        name: String,
+        target: program::Target,
+    },
+    ApplyToTarget {
+        target: program::Target,
+        operation: SelectionOperation,
+        #[serde(default)]
+        output_prefix: Option<String>,
+    },
     DefineComponent {
         name: String,
         selection: components::ComponentSelection,
@@ -879,6 +898,8 @@ pub struct Provenance {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CommitReceipt {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goals: Option<guards::GuardReport>,
     pub request_id: String,
     pub revision: u64,
     pub backend: String,
@@ -935,6 +956,7 @@ pub struct Document {
 /// Unforgeable private candidate, tied to one live document identity and revision.
 /// Moving or cloning a mesh out of preview does not authorize publication.
 pub struct PreparedTransaction {
+    goals: Option<guards::GuardReport>,
     owner: u64,
     base_revision: u64,
     request_id: String,
@@ -945,6 +967,12 @@ pub struct PreparedTransaction {
     replay: Option<CommitReceipt>,
 }
 impl PreparedTransaction {
+    pub fn replayed(&self) -> bool {
+        self.replay.is_some()
+    }
+    pub fn goals(&self) -> Option<&guards::GuardReport> {
+        self.goals.as_ref()
+    }
     pub fn preview(&self) -> &Content {
         &self.candidate
     }
@@ -1099,6 +1127,7 @@ impl Document {
         }
         if let Some(receipt) = self.lookup_receipt(&request_id, &commands)? {
             return Ok(PreparedTransaction {
+                goals: receipt.goals.clone(),
                 owner: self.identity,
                 base_revision: self.state.revision,
                 request_id,
@@ -1111,7 +1140,25 @@ impl Document {
         }
         let mut candidate = self.state.content.clone();
         let mut provenance = vec![];
+        let goals = commands
+            .iter()
+            .filter_map(|c| match c {
+                Command::CheckGoals { goals } => Some(goals.as_slice()),
+                _ => None,
+            })
+            .flatten()
+            .cloned()
+            .collect::<Vec<_>>();
+        if goals.len() > 128 {
+            return Err(DocumentError::Invalid(
+                "at most 128 transaction goals".into(),
+            ));
+        }
+        guards::validate(&goals)?;
         for (operation_index, command) in commands.iter().enumerate() {
+            if matches!(command, Command::CheckGoals { .. }) {
+                continue;
+            }
             self.execute_command(
                 &mut candidate,
                 command,
@@ -1122,7 +1169,17 @@ impl Document {
             )?;
         }
         check_content(&candidate)?;
+        let goals = if goals.is_empty() {
+            None
+        } else {
+            let report = guards::evaluate(&self.state.content, &candidate, &goals)?;
+            if !report.passed {
+                return Err(DocumentError::Goals(Box::new(report)));
+            }
+            Some(report)
+        };
         Ok(PreparedTransaction {
+            goals,
             owner: self.identity,
             base_revision: self.state.revision,
             request_id,
@@ -1211,6 +1268,28 @@ impl Document {
             }
             _ => {}
         }
+        let target_command;
+        let command = match command {
+            Command::SelectTarget { name, target } => {
+                target_command = Command::SetSelection {
+                    name: name.clone(),
+                    selection: target.resolve(candidate, "select_target")?,
+                };
+                &target_command
+            }
+            Command::ApplyToTarget {
+                target,
+                operation,
+                output_prefix,
+            } => {
+                target_command = Command::Operation {
+                    operation: resolve_target_operation(candidate, target, operation)?,
+                    output_prefix: output_prefix.clone(),
+                };
+                &target_command
+            }
+            _ => command,
+        };
         let resolved;
         let command = if let Command::ApplyToSelection {
             name,
@@ -1425,8 +1504,11 @@ impl Document {
             Command::DefineProgram { .. }
             | Command::SetParameters { .. }
             | Command::ReplaceProgram { .. }
-            | Command::BakeProgram {} => unreachable!("handled before ordinary commands"),
-            Command::ApplyToSelection { .. } => {
+            | Command::BakeProgram {}
+            | Command::CheckGoals { .. } => unreachable!("handled before ordinary commands"),
+            Command::ApplyToTarget { .. }
+            | Command::SelectTarget { .. }
+            | Command::ApplyToSelection { .. } => {
                 return Err(DocumentError::Invalid("unresolved named operation".into()));
             }
             Command::SelectNormal {
@@ -1589,6 +1671,7 @@ impl Document {
             .checked_add(1)
             .ok_or_else(|| DocumentError::Invalid("revision exhausted".into()))?;
         let receipt = CommitReceipt {
+            goals: prepared.goals,
             request_id: prepared.request_id.clone(),
             revision,
             backend: prepared.backend,
@@ -1809,6 +1892,23 @@ fn resolve(c: &Content, name: &str) -> Result<Selection> {
         ));
     }
     Ok(selection)
+}
+fn resolve_target_operation(
+    c: &Content,
+    target: &program::Target,
+    operation: &SelectionOperation,
+) -> Result<Operation> {
+    let selection = target.resolve(c, "apply_to_target")?;
+    let mut scoped = c.clone();
+    let mut name = "__resolved_target".to_owned();
+    while scoped.selections.contains_key(&name)
+        || scoped.outputs.contains_key(&name)
+        || scoped.components.contains_key(&name)
+    {
+        name.push('_');
+    }
+    scoped.selections.insert(name.clone(), selection);
+    resolve_operation(&scoped, &name, operation)
 }
 fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result<Operation> {
     let s = resolve(c, name)?;
@@ -3455,6 +3555,35 @@ impl Document {
             }],
             &mut MetadataExecutor,
         )
+    }
+    pub fn resolve_target_operation(
+        &self,
+        target: &program::Target,
+        operation: &SelectionOperation,
+    ) -> Result<Operation> {
+        resolve_target_operation(&self.state.content, target, operation)
+    }
+    pub fn resolve_target(&self, target: &program::Target) -> Result<targets::TargetResolution> {
+        let selection = target.resolve(&self.state.content, "resolve_target")?;
+        let candidates: Vec<_> = selection
+            .entities
+            .into_iter()
+            .map(|entity| RevisionRef {
+                document_id: self.id().to_owned(),
+                revision: self.revision(),
+                entity,
+            })
+            .collect();
+        Ok(targets::TargetResolution {
+            source: target.source.clone(),
+            candidate_count: candidates.len(),
+            candidates,
+            entity_kind: target.entity_kind,
+            min_count: target.min_count,
+            max_count: target.max_count,
+            document_id: self.id().to_owned(),
+            revision: self.revision(),
+        })
     }
     pub fn resolve_selection(&self, name: &str) -> Result<Vec<RevisionRef>> {
         Ok(resolve(&self.state.content, name)?

@@ -12,6 +12,36 @@ use std::{
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Request {
+    ResolveTarget {
+        expected_revision: u64,
+        target: mesh_document::program::Target,
+    },
+    Preflight {
+        expected_revision: u64,
+        request: Box<crate::agent_api::PreflightRequest>,
+    },
+    InspectRegion {
+        expected_revision: u64,
+        target: mesh_document::program::Target,
+        #[serde(default = "crate::agent_api::detail_limit")]
+        detail_limit: usize,
+    },
+    InspectPreview {
+        token: String,
+        #[serde(default)]
+        target: Option<mesh_document::program::Target>,
+        #[serde(default = "crate::agent_api::detail_limit")]
+        detail_limit: usize,
+    },
+    ViewPreview {
+        token: String,
+        path: PathBuf,
+        #[serde(default)]
+        overlays: Vec<crate::agent_api::Overlay>,
+    },
+    DescribeCommand {
+        command_name: String,
+    },
     Character {
         expected_revision: u64,
         request: Box<crate::character::CharacterRequest>,
@@ -213,6 +243,9 @@ pub(crate) fn diagnostic(error: &(dyn std::error::Error + 'static)) -> Value {
     }
     if let Some(error) = error.downcast_ref::<ModelError>() {
         return match error {
+            ModelError::Diagnostic(detail) => {
+                serde_json::to_value(detail).expect("diagnostic serializes")
+            }
             ModelError::Intersection { diagnostics, .. } => {
                 json!({"code":"geometric_intersection","condition":"surface contact outside shared topology","entity_scope":"unpublished_candidate","intersections":diagnostics,"remedy":"reduce the displacement or choose a region that does not cross another surface"})
             }
@@ -224,6 +257,9 @@ pub(crate) fn diagnostic(error: &(dyn std::error::Error + 'static)) -> Value {
     }
     if let Some(error) = error.downcast_ref::<DocumentError>() {
         return match error {
+            DocumentError::Goals(report) => {
+                json!({"code":"goal_failed","entity_scope":"unpublished_candidate","report":report,"remedy":"inspect the failed goals and revise the intended edit; published state is unchanged"})
+            }
             DocumentError::Program {
                 step,
                 condition,

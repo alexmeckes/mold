@@ -163,8 +163,17 @@ pub fn build_with_report(
         || report.transverse_max_error > bound
         || report.midpoint_max_error > bound
     {
-        return Err(unsupported(
+        return Err(diagnostics::failure(
+            diagnostics::DiagnosticCode::BoundExceeded,
+            "solver.max_error",
             "represented spacing gap, transverse or midpoint error exceeds max_error",
+            Some(
+                report
+                    .gap_max_error
+                    .max(report.transverse_max_error)
+                    .max(report.midpoint_max_error),
+            ),
+            Some(bound),
         ));
     }
     Ok((plan, report))

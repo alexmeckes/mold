@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![recursion_limit = "256"]
 //! Explicit GPU-by-default, bounded JSON-lines modeling session and artifact demo.
 use mesh_document::{
     Command as DocumentCommand, Document, Executor, PreparedTransaction, SelectionOperation,
@@ -11,6 +12,7 @@ use std::{
     io::{self, Write},
     path::{Path, PathBuf},
 };
+mod agent_api;
 mod capabilities;
 mod character;
 mod inspect;
@@ -104,6 +106,91 @@ impl Session {
     }
     fn execute(&mut self, request: Request) -> Result<Value> {
         Ok(match request {
+            Request::ResolveTarget {
+                expected_revision,
+                target,
+            } => {
+                self.guard(expected_revision)?;
+                serde_json::to_value(self.document.resolve_target(&target)?)?
+            }
+            Request::Preflight {
+                expected_revision,
+                request,
+            } => {
+                self.guard(expected_revision)?;
+                agent_api::preflight(&self.document, *request)?
+            }
+            Request::InspectRegion {
+                expected_revision,
+                target,
+                detail_limit,
+            } => {
+                self.guard(expected_revision)?;
+                agent_api::region(
+                    self.document.content(),
+                    &target,
+                    detail_limit,
+                    self.document.id(),
+                    self.document.revision(),
+                    "published",
+                )?
+            }
+            Request::InspectPreview {
+                token,
+                target,
+                detail_limit,
+            } => {
+                let p = self.pending.get(&token).ok_or("unknown preview token")?;
+                self.guard(p.base_revision())?;
+                let difference = match target.as_ref() {
+                    Some(target) => mesh_document::guards::region_difference(
+                        self.document.content(),
+                        p.preview(),
+                        target,
+                        detail_limit,
+                    )?,
+                    None => mesh_document::guards::difference(
+                        self.document.content(),
+                        p.preview(),
+                        detail_limit,
+                    ),
+                };
+                let region = target
+                    .as_ref()
+                    .map(|t| {
+                        agent_api::region(
+                            p.preview(),
+                            t,
+                            detail_limit,
+                            self.document.id(),
+                            self.document.revision(),
+                            "unpublished_candidate",
+                        )
+                    })
+                    .transpose()?;
+                json!({"base_revision":p.base_revision(),"entity_scope":"unpublished_candidate","replayed":p.replayed(),"difference":difference,"region":region,"goals":p.goals()})
+            }
+            Request::ViewPreview {
+                token,
+                path,
+                overlays,
+            } => {
+                let p = self.pending.get(&token).ok_or("unknown preview token")?;
+                self.guard(p.base_revision())?;
+                let overlay = agent_api::overlays(p.preview(), &overlays)?;
+                inspect::write_mesh_view(
+                    &p.preview().mesh,
+                    self.document.id(),
+                    p.base_revision(),
+                    self.backend.backend_name(),
+                    &path,
+                    Some(overlay),
+                )?;
+                json!({"path":path,"base_revision":p.base_revision(),"entity_scope":"unpublished_candidate"})
+            }
+            Request::DescribeCommand { command_name } => {
+                agent_api::describe_command(&command_name)?
+            }
             Request::Character {
                 expected_revision,
                 request,
@@ -161,9 +248,7 @@ impl Session {
                 bundle
             }
             Request::Capabilities {} => capabilities::describe(&self.document, &self.backend),
-            Request::DescribeOperation { operation } => {
-                mesh_document::schema::describe_operation(&operation)?
-            }
+            Request::DescribeOperation { operation } => agent_api::describe_operation(&operation)?,
             Request::Inspect {} => inspect::document(&self.document)?,
             Request::History {} => {
                 json!({"revision":self.document.revision(),"cursor":self.document.history_cursor(),"entries":self.document.history(),"can_undo":self.document.can_undo(),"can_redo":self.document.can_redo()})
@@ -203,7 +288,7 @@ impl Session {
                     .next_token
                     .checked_add(1)
                     .ok_or("preview token counter exhausted")?;
-                let result = json!({"token":token,"base_revision":p.base_revision(),"preview":inspect::mesh(&p.preview().mesh)?,"outputs":p.preview().outputs,"program":p.preview().program.as_ref().map(|p| &p.definition),"provenance":p.provenance()});
+                let result = json!({"token":token,"base_revision":p.base_revision(),"replayed":p.replayed(),"preview":inspect::mesh(&p.preview().mesh)?,"outputs":p.preview().outputs,"program":p.preview().program.as_ref().map(|p| &p.definition),"provenance":p.provenance(),"goals":p.goals(),"difference":mesh_document::guards::difference(self.document.content(),p.preview(),64)});
                 self.pending.insert(token, p);
                 result
             }

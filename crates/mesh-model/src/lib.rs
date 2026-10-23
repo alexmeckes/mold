@@ -130,6 +130,7 @@ mod rounded_bevel;
 pub use profile_tools::offset_profile_loops;
 pub mod region;
 pub use region::RegionAttributePolicy;
+pub mod diagnostics;
 pub mod repetition;
 pub mod shell_finish;
 mod solid_orientation;
@@ -309,6 +310,8 @@ impl Default for PolyMesh {
 }
 #[derive(Debug, thiserror::Error)]
 pub enum ModelError {
+    #[error("{0}")]
+    Diagnostic(Box<diagnostics::Diagnostic>),
     #[error("geometric intersections: {diagnostics:?}")]
     Intersection {
         diagnostics: Vec<spatial::IntersectionDiagnostic>,

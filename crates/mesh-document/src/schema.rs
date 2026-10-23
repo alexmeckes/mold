@@ -31,14 +31,22 @@ pub fn describe_operation(operation: &str) -> Result<Value, UnknownOperation> {
     let selection = serde_json::to_value(schemars::schema_for!(crate::SelectionOperation))
         .expect("selection operation schema serializes");
     let contracts = contracts();
+    let edit =
+        serde_json::to_value(schemars::schema_for!(crate::program::Edit)).expect("edit schema");
+    let action =
+        serde_json::to_value(schemars::schema_for!(crate::program::Action)).expect("action schema");
     Ok(json!({
         "schema_version": 1,
         "operation": operation,
         "contract": contracts[operation],
         "schemas": {
             "operation": direct,
-            "selection_operation": focused_variant(&selection, operation)
-        }
+            "selection_operation": focused_variant(&selection, operation),
+            "program_edit": focused_variant(&edit, operation),
+            "program_action": focused_variant(&action, operation)
+        },
+        "examples": {"direct_operation": contracts[operation]["example"]},
+        "program_usage": "A program_edit belongs inside an edit action with a count-checked target; program_action is a complete action. Null means no same-named form."
     }))
 }
 
@@ -56,8 +64,15 @@ fn variant_name(variant: &Value) -> &str {
 }
 
 fn focused_variant(schema: &Value, operation: &str) -> Option<Value> {
-    let mut focused = variants(schema)
-        .find(|variant| variant_name(variant) == operation)?
+    focused_schema(schema, "kind", operation)
+}
+
+/// Focus a tagged request/operation while preserving reachable local definitions.
+pub fn focused_schema(schema: &Value, tag: &str, name: &str) -> Option<Value> {
+    let mut focused = schema["oneOf"]
+        .as_array()?
+        .iter()
+        .find(|variant| variant["properties"][tag]["const"].as_str() == Some(name))?
         .clone();
     let mut pending = BTreeSet::new();
     collect_definition_refs(&focused, &mut pending);
@@ -121,6 +136,14 @@ pub fn bundle() -> Value {
         "schema_version": 1,
         "dialect": "https://json-schema.org/draft/2020-12/schema",
         "schemas": {
+            "target": schemars::schema_for!(crate::program::Target),
+            "target_resolution": schemars::schema_for!(crate::targets::TargetResolution),
+            "goal": schemars::schema_for!(crate::guards::Goal),
+            "goal_report": schemars::schema_for!(crate::guards::GuardReport),
+            "difference_report": schemars::schema_for!(crate::guards::DifferenceReport),
+            "commit_receipt": schemars::schema_for!(crate::CommitReceipt),
+            "preflight_report": schemars::schema_for!(mesh_model::diagnostics::PreflightReport),
+            "model_diagnostic": schemars::schema_for!(mesh_model::diagnostics::Diagnostic),
             "surface_trace_report": schemars::schema_for!(mesh_model::surface_trace::Report),
             "density_remesh_report": schemars::schema_for!(mesh_model::character_remesh::DensityRemeshReport),
             "volume_arap_report": schemars::schema_for!(mesh_model::arap_deform::VolumeReport),

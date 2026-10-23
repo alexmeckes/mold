@@ -693,7 +693,39 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "semantic_targets_v1",
+        diagnostic: "composable semantic targets require semantic_targets_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_semantic_targets,
+                uses_semantic_targets,
+                uses_semantic_targets,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "guarded_transactions_v1",
+        diagnostic: "transaction goals require guarded_transactions_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_goals, uses_goals, uses_goals),
+    },
 ];
+
+fn uses_goals<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("command").and_then(|v| v.as_str()) == Some("check_goals")
+                    || o.get("goals").is_some_and(|v| !v.is_null())
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed goal data serializes"))
+}
 
 pub(super) fn capabilities() -> Vec<String> {
     BASE_CAPABILITIES
@@ -2135,4 +2167,37 @@ fn uses_subdivision_constrained_form<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed surface control data serializes"))
+}
+
+fn uses_semantic_targets<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("command").and_then(|v| v.as_str()),
+                    Some("select_target" | "apply_to_target")
+                ) || (object.contains_key("source")
+                    && object.contains_key("entity_kind")
+                    && object.get("source").is_some_and(|source| {
+                        matches!(
+                            source.get("kind").and_then(|v| v.as_str()),
+                            Some(
+                                "named"
+                                    | "boundary_edges"
+                                    | "adjacent_faces"
+                                    | "edges"
+                                    | "vertices"
+                                    | "union"
+                                    | "intersection"
+                                    | "difference"
+                            )
+                        )
+                    }))
+                    || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    serde_json::to_value(data).is_ok_and(|value| visit(&value))
 }
