@@ -86,16 +86,20 @@ impl FaceSpace {
 fn trace(
     source: &PolyMesh,
     faces: &BTreeMap<FaceId, FaceSpace>,
-    points: &[[f32; 3]],
+    points: &[[f64; 3]],
+    owners: Option<&[FaceId]>,
 ) -> Result<Vec<Piece>, ModelError> {
     let mut result = vec![];
     for (segment, ends) in points.windows(2).enumerate() {
         let mut coverage = vec![];
         for (&id, space) in faces {
+            if owners.is_some_and(|values| values[segment] != id) {
+                continue;
+            }
             let f = &source.faces[&id];
             if ends.iter().any(|p| {
                 dot(
-                    sub(*p, space.frame.origin.map(|x| x as f32)),
+                    std::array::from_fn(|k| p[k] - space.frame.origin[k]),
                     space.frame.normal,
                 )
                 .abs()
@@ -103,8 +107,12 @@ fn trace(
             }) {
                 continue;
             }
-            let a = space.frame.project(ends[0]);
-            let b = space.frame.project(ends[1]);
+            let project = |p: [f64; 3]| {
+                let d = std::array::from_fn(|k| p[k] - space.frame.origin[k]);
+                [dot(d, space.frame.x), dot(d, space.frame.y)]
+            };
+            let a = project(ends[0]);
+            let b = project(ends[1]);
             let d = minus(b, a);
             let mut events = vec![Event { t: 0., edge: None }, Event { t: 1., edge: None }];
             for (i, j) in f.boundary_corner_pairs()? {
@@ -395,6 +403,34 @@ pub(crate) fn build(
     faces: &[FaceId],
     points: &[[f32; 3]],
 ) -> Result<OperationPlan, ModelError> {
+    build_internal(source, faces, points, None)
+}
+
+/// Only surface_trace supplies these exact face-owned points. Plane clipping
+/// stays in f64; the ordinary knife public path still starts from f32 points.
+pub(crate) fn build_traced(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    points: &[[f64; 3]],
+    owners: &[FaceId],
+) -> Result<OperationPlan, ModelError> {
+    if owners.len() + 1 != points.len() || owners.iter().any(|id| !faces.contains(id)) {
+        return Err(invalid("surface trace ownership mismatch"));
+    }
+    let rounded = points
+        .iter()
+        .map(|p| p.map(|x| x as f32))
+        .collect::<Vec<_>>();
+    build_internal(source, faces, &rounded, Some((points, owners)))
+}
+
+type ExactTrace<'a> = (&'a [[f64; 3]], &'a [FaceId]);
+fn build_internal(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    points: &[[f32; 3]],
+    exact: Option<ExactTrace<'_>>,
+) -> Result<OperationPlan, ModelError> {
     if faces.is_empty()
         || faces.len() > 128
         || points.len() < 2
@@ -420,7 +456,22 @@ pub(crate) fn build(
         return Err(invalid("closed knife_path needs at least three segments"));
     }
     simple(points, closed, scale)?;
-    let pieces = trace(source, &spaces, points)?;
+    let lifted = points.iter().map(|p| p.map(f64::from)).collect::<Vec<_>>();
+    let (trace_points, owners) = exact.map_or((lifted.as_slice(), None), |(p, o)| (p, Some(o)));
+    let pieces = trace(source, &spaces, trace_points, owners)?;
+    if let Some((exact_points, _)) = exact {
+        for (p, q) in exact_points.iter().zip(points) {
+            boundary_extrude::represented(*p, scale)?;
+            if p.iter()
+                .zip(q)
+                .any(|(a, b)| (*a - f64::from(*b)).abs() > scale * 2e-6)
+            {
+                return Err(unsupported(
+                    "surface_trace f32 endpoint error exceeds local bound",
+                ));
+            }
+        }
+    }
     let mut mesh = source.clone();
     let mut nodes = Nodes {
         cuts: BTreeMap::new(),

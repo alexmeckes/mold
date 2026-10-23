@@ -1,0 +1,28 @@
+    Blocking waiting for file lock on build directory
+    Checking mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Checking mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Checking mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+error: this `if` statement can be collapsed
+   --> crates/mesh-cli/src/character.rs:274:17
+    |
+274 | /                 if selected.len() == 1 {
+275 | |                     if let mesh_document::EntityRef::Face(face) = selected[0].entity {
+276 | |                         return Ok(face);
+277 | |                     }
+278 | |                 }
+    | |_________________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+    = note: `-D clippy::collapsible-if` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::collapsible_if)]`
+help: collapse nested if block
+    |
+274 ~                 if selected.len() == 1
+275 ~                     && let mesh_document::EntityRef::Face(face) = selected[0].entity {
+276 |                         return Ok(face);
+277 ~                     }
+    |
+
+error: could not compile `mesh-cli` (bin "mesh-cli" test) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `mesh-cli` (bin "mesh-cli") due to 1 previous error

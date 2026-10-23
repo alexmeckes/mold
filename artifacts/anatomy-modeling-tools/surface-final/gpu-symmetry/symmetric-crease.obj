@@ -1,0 +1,17 @@
+# Derived geometry/UV0 only; UV1/colors retained in native/GLB/mesh JSON.
+v -1.0 0.0 0.10000000149011612
+v 0.0 0.0 0.10000000149011612
+v 0.0 1.0 0.10000000149011612
+v 1.0 0.0 0.10000000149011612
+vt -1.0 0.0
+vt 0.0 0.0
+vt 0.0 1.0
+vt 10.0 -10.0
+vt 11.0 -10.0
+vt 10.0 -9.0
+usemtl material_1
+s off
+f 1/1 2/2 3/3
+usemtl material_2
+s off
+f 2/4 4/5 3/6

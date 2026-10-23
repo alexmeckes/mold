@@ -169,6 +169,25 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    SurfaceTrace {
+        params: crate::program_anatomy::ProgramTrace,
+    },
+    CurveSculpt {
+        #[serde(default)]
+        pins: Option<Target>,
+        #[serde(default)]
+        masks: Vec<crate::program_character::ProgramMask>,
+        params: Box<crate::program_anatomy::ProgramCurve>,
+    },
+    ArapDeform {
+        #[serde(default)]
+        pins: Option<Target>,
+        handles: Vec<crate::program_anatomy::ProgramHandle>,
+        params: crate::program_anatomy::Arap,
+    },
+    QuadJunction {
+        params: Box<crate::program_anatomy::Junction>,
+    },
     RetopoStrip {
         params: crate::program_organic::Strip,
         reference: Box<mesh_model::character_topology::ReferenceSurface>,
@@ -1178,6 +1197,41 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::SurfaceTrace { params } => SelectionOperation::SurfaceTrace {
+                params: params.compile(p)?,
+            },
+            Self::CurveSculpt {
+                pins,
+                masks,
+                params,
+            } => SelectionOperation::CurveSculpt {
+                pins: pins.as_ref().map(|_| String::new()),
+                masks: masks
+                    .iter()
+                    .map(|m| {
+                        Ok(crate::program_character::SelectionMask {
+                            selection: String::new(),
+                            weight: m.weight.evaluate(p)?,
+                        })
+                    })
+                    .collect::<Result<_>>()?,
+                params: Box::new(params.compile(p)?),
+            },
+            Self::ArapDeform {
+                pins,
+                handles,
+                params,
+            } => SelectionOperation::ArapDeform {
+                pins: pins.as_ref().map(|_| String::new()),
+                handles: handles
+                    .iter()
+                    .map(|h| h.compile(p))
+                    .collect::<Result<_>>()?,
+                params: params.compile(p)?,
+            },
+            Self::QuadJunction { params } => SelectionOperation::QuadJunction {
+                params: Box::new(params.compile(p)?),
+            },
             Self::RetopoStrip { params, reference } => SelectionOperation::RetopoStrip {
                 params: params.compile(p)?,
                 reference: reference.clone(),
@@ -2038,6 +2092,11 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        for secondary in crate::program_anatomy::dependencies(operation, target)? {
+                            secondary
+                                .validate(&names.difference(&body_names).cloned().collect())?;
+                            dependencies.push(secondary);
+                        }
                         if matches!(
                             operation,
                             Edit::RetopoStrip { .. }
@@ -2795,6 +2854,7 @@ impl Step {
                 let name = format!("target:{}", self.name);
                 c.selections.insert(name.clone(), selection);
                 let mut compiled = operation.compile(p)?;
+                crate::program_anatomy::bind(operation, &mut compiled, c, &self.name)?;
                 if let (
                     Edit::CharacterShape {
                         seeds, pins, masks, ..

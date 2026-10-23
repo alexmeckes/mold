@@ -1,0 +1,17 @@
+Diff in /Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model/tests/quad_junction.rs:334:
+ }
+ #[test]
+ fn unknown_template_fields_reject() {
+-    assert!(serde_json::from_value::<QuadJunctionTopology>(
+-        serde_json::json!({"kind":"horizontal_pole_quartet","quads":[]})
+-    )
+-    .is_err());
++    assert!(
++        serde_json::from_value::<QuadJunctionTopology>(
++            serde_json::json!({"kind":"horizontal_pole_quartet","quads":[]})
++        )
++        .is_err()
++    );
+ }
+ 
+ #[test]

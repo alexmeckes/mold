@@ -1,0 +1,154 @@
+{
+  "status": "pass",
+  "timestamp_utc": "2026-10-23T04:28:10.477169+00:00",
+  "optimization": "paused",
+  "binary_sha256": "84064c9ebc4a7ecc063915827629cb41e32d5d30fc07a786987b4365b7af5734",
+  "driver_sha256": "c8fb53faef295c79508c2689377c7f0454639ff02e55719fb12cea598e6b76c1",
+  "source_sha256": "65a14dc280bc816df745176d027a1647d8a5a9ec1f1a858573323dbce9d1b331",
+  "fixture": {
+    "palm_bounds": [
+      [
+        0,
+        0,
+        0.36
+      ],
+      [
+        7,
+        3,
+        0.36
+      ]
+    ],
+    "hand_top_z": 0.3,
+    "authored_clearance": 0.06,
+    "fingerless_end_y": 4,
+    "cuff_end_y": -1,
+    "source_faces": 66,
+    "source_vertices": 91,
+    "central_patch_faces": 16
+  },
+  "limits": "Authored open fingerless back sheet; no closed garment fit, automatic layout, or deformation collision claim.",
+  "reference": {
+    "backend": "explicit-reference",
+    "adapter": null,
+    "horizontal": {
+      "topology": {
+        "vertices": 91,
+        "edges": 156,
+        "faces": 66,
+        "boundary_edges": 48,
+        "euler": 1,
+        "connected_components": 1,
+        "signed_xy_area": 33.0
+      },
+      "attached_boundary_edges": 16,
+      "exact_boundary_vertices": 16,
+      "poles_3": 2,
+      "poles_5": 2,
+      "unchanged_outside_faces": 50,
+      "coherent_uv0_uv1_colors": true,
+      "replaced_faces_retired": true
+    },
+    "vertical": {
+      "topology": {
+        "vertices": 91,
+        "edges": 156,
+        "faces": 66,
+        "boundary_edges": 48,
+        "euler": 1,
+        "connected_components": 1,
+        "signed_xy_area": 33.0
+      },
+      "attached_boundary_edges": 16,
+      "exact_boundary_vertices": 16,
+      "poles_3": 2,
+      "poles_5": 2,
+      "unchanged_outside_faces": 50,
+      "coherent_uv0_uv1_colors": true,
+      "replaced_faces_retired": true
+    },
+    "atomic_invalid_guide": "unsupported_operation",
+    "glb_fields": [
+      "COLOR_0",
+      "NORMAL",
+      "POSITION",
+      "TEXCOORD_0",
+      "TEXCOORD_1"
+    ],
+    "private_preview": true,
+    "replay": true,
+    "undo_redo": true,
+    "native_reopen": true,
+    "intersection_free": true,
+    "pole_relocation": true,
+    "continuation_selection": "vertical.patch",
+    "clearance_is_authored_not_collision_fitted": true,
+    "obj_scope": "Derived geometry/UV0; native and GLB retain UV1/colors."
+  },
+  "gpu": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "horizontal": {
+      "topology": {
+        "vertices": 91,
+        "edges": 156,
+        "faces": 66,
+        "boundary_edges": 48,
+        "euler": 1,
+        "connected_components": 1,
+        "signed_xy_area": 33.0
+      },
+      "attached_boundary_edges": 16,
+      "exact_boundary_vertices": 16,
+      "poles_3": 2,
+      "poles_5": 2,
+      "unchanged_outside_faces": 50,
+      "coherent_uv0_uv1_colors": true,
+      "replaced_faces_retired": true
+    },
+    "vertical": {
+      "topology": {
+        "vertices": 91,
+        "edges": 156,
+        "faces": 66,
+        "boundary_edges": 48,
+        "euler": 1,
+        "connected_components": 1,
+        "signed_xy_area": 33.0
+      },
+      "attached_boundary_edges": 16,
+      "exact_boundary_vertices": 16,
+      "poles_3": 2,
+      "poles_5": 2,
+      "unchanged_outside_faces": 50,
+      "coherent_uv0_uv1_colors": true,
+      "replaced_faces_retired": true
+    },
+    "atomic_invalid_guide": "unsupported_operation",
+    "glb_fields": [
+      "COLOR_0",
+      "NORMAL",
+      "POSITION",
+      "TEXCOORD_0",
+      "TEXCOORD_1"
+    ],
+    "private_preview": true,
+    "replay": true,
+    "undo_redo": true,
+    "native_reopen": true,
+    "intersection_free": true,
+    "pole_relocation": true,
+    "continuation_selection": "vertical.patch",
+    "clearance_is_authored_not_collision_fitted": true,
+    "obj_scope": "Derived geometry/UV0; native and GLB retain UV1/colors."
+  },
+  "actual_gpu_checked": true,
+  "complete_mesh_snapshots_equal": true,
+  "glb_bytes_equal": true,
+  "snapshots_per_backend": 3
+}

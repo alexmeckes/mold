@@ -7772,5 +7772,312 @@
       "moved",
       "pinned"
     ]
+  },
+  "surface_trace": {
+    "native_capability": "anatomy_modeling_tools_v1",
+    "selection": "1..128 ordinary triangle faces; ordered corridors reference explicit selected faces",
+    "constraints": [
+      "1..32 authored spans and at most128 route entries. Consecutive faces share one edge; endpoints use normalized nonnegative barycentric weights in stored triangle corner order.",
+      "Unfolds each corridor and traces its straight segment through every ordered gate. No global projection direction, route search or shortest-geodesic claim; grazing, vertex crossings and mismatched routes reject.",
+      "Cuts allow open/closed and nonconvex paths with at most64 crossed intervals. Open endpoints must reach target boundaries; closed paths must join. Ordinary knife behavior is unchanged.",
+      "Source <=2048 faces/8192 vertices, local-feature f32 audits and full topology/spatial validation. inspect_surface_trace is CPU read-only."
+    ],
+    "example_context": "Illustrative revision-scoped IDs. Resolve named selections or count-checked program targets; surface route ordering is explicit.",
+    "attribute_policy": "Face-local UV0/UV1/colors are interpolated without chart mixing; source material/shading preserved, original split-edge policies retained and optional cut seams explicit.",
+    "face_roles": [
+      "faces",
+      "cut_faces"
+    ],
+    "edge_roles": [
+      "cut"
+    ],
+    "vertex_roles": [
+      "inserted"
+    ],
+    "example": {
+      "kind": "surface_trace",
+      "parameters": {
+        "faces": [
+          5,
+          6
+        ],
+        "params": {
+          "spans": [
+            {
+              "route": [
+                5,
+                6
+              ],
+              "start": [
+                0.5,
+                0.5,
+                0.0
+              ],
+              "end": [
+                0.0,
+                0.5,
+                0.5
+              ]
+            }
+          ],
+          "closed": false,
+          "mark_seam": true
+        }
+      }
+    }
+  },
+  "curve_sculpt": {
+    "native_capability": "anatomy_modeling_tools_v1",
+    "selection": "1..128 selected ordinary triangle faces; pins/masks are separate vertex selections",
+    "constraints": [
+      "Surface path uses explicit unfolded corridors. One width/depth control per span endpoint, closed endpoint controls agree. Width in(0,1e6], |depth|<=width/2.",
+      "Pinch, flatten or clay with authored falloff. Distances seed actual owning triangles and propagate through selected mesh edges; no disconnected-layer leakage or exact continuous geodesic claim.",
+      "Explicit symmetry requires unique correspondence and equal effective pins/masks. Source-space single-pass brush evaluation preserves topology and requires local precision and whole-mesh validation.",
+      "Bounded source/trace budgets, <=4096 mask entries; selection/program wrappers permit <=256 mask groups."
+    ],
+    "example_context": "Illustrative revision-scoped IDs. Resolve named selections or count-checked program targets; surface route ordering is explicit.",
+    "attribute_policy": "Position-only: stable IDs, topology, UV0/UV1/colors, materials, shading, seam/crease policies and allocation cursor retained; ordinary polygon planarity remains required.",
+    "face_roles": [
+      "faces"
+    ],
+    "edge_roles": [],
+    "vertex_roles": [
+      "selected",
+      "moved",
+      "pinned",
+      "influenced"
+    ],
+    "example": {
+      "kind": "curve_sculpt",
+      "parameters": {
+        "faces": [
+          5,
+          6
+        ],
+        "pins": [],
+        "masks": [],
+        "params": {
+          "path": {
+            "spans": [
+              {
+                "route": [
+                  5,
+                  6
+                ],
+                "start": [
+                  0.5,
+                  0.5,
+                  0.0
+                ],
+                "end": [
+                  0.0,
+                  0.5,
+                  0.5
+                ]
+              }
+            ],
+            "closed": false,
+            "mark_seam": false
+          },
+          "samples": [
+            {
+              "width": 2,
+              "depth": 0.05
+            },
+            {
+              "width": 2,
+              "depth": 0.1
+            }
+          ],
+          "brush": "clay",
+          "falloff": "smooth",
+          "symmetry": null
+        }
+      }
+    }
+  },
+  "arap_deform": {
+    "native_capability": "anatomy_modeling_tools_v1",
+    "selection": "1..4096 selected vertices with 1..256 disjoint hard handle groups and optional pins",
+    "constraints": [
+      "Uniform positive triangle-edge vertex-spokes local/global ARAP with deterministic proper rotations and bounded dense global solve. Affected faces require triangles or explicit-diagonal quads.",
+      "Unselected vertices in active components stay fixed. Every active component needs three noncollinear source hard constraints. Handles and pins must be selected and disjoint.",
+      "At most512 free vertices, 1..256 iterations, relative tolerance1e-7..1e-2; source<=4096 vertices/8192 edges/4096 faces. Reject ill conditioning, nonconvergence, unresolved precision and invalid represented geometry.",
+      "inspect_arap reports iteration/energy/linear and stationary residuals without publication; mathematical and represented solve diagnostics are distinct."
+    ],
+    "example_context": "Illustrative revision-scoped IDs. Resolve named selections or count-checked program targets; surface route ordering is explicit.",
+    "attribute_policy": "Position-only with stable topology/IDs/corner fields/materials/shading/edge policies; hard pins and represented handle positions exact; full local precision and intersection audits.",
+    "face_roles": [
+      "faces"
+    ],
+    "edge_roles": [],
+    "vertex_roles": [
+      "selected",
+      "moved",
+      "pinned",
+      "handles",
+      "fixed_surrounding"
+    ],
+    "example": {
+      "kind": "arap_deform",
+      "parameters": {
+        "vertices": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "pins": [
+          1,
+          2
+        ],
+        "handles": [
+          {
+            "vertices": [
+              3
+            ],
+            "center": [
+              0,
+              0,
+              0
+            ],
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              0,
+              0,
+              0.1
+            ]
+          }
+        ],
+        "params": {
+          "iterations": 256,
+          "tolerance": 0.0001
+        }
+      }
+    }
+  },
+  "quad_junction": {
+    "native_capability": "anatomy_modeling_tools_v1",
+    "selection": "1..64 quads forming a connected disk with a fixed oriented boundary",
+    "constraints": [
+      "Named horizontal_pole_quartet and vertical_pole_quartet templates require16 boundary vertices and9 authored interior guides, produce16 quads with two3-valence and two5-valence interior poles.",
+      "Authored topology accepts explicit boundary/interior indices and interior valences3..5. No automatic layout or global quad remeshing; interior guide geometry remains explicit.",
+      "Unique boundary anchor and positive finite tolerance; <=64 interior guides/output quads, source/output<=4096 faces/16384 vertices. Optional reference surface projects interior guides only.",
+      "Marked interior edges or incoherent material/shading/corner fields reject. Disk topology, genuine convex quad corners, local precision and whole-mesh geometry are checked."
+    ],
+    "example_context": "Illustrative revision-scoped IDs. Resolve named selections or count-checked program targets; surface route ordering is explicit.",
+    "attribute_policy": "Exact retained boundary IDs/positions/fields/edge policies; interior UV0/UV1/colors sample compatible old triangles; source interior topology retires with patch ancestry.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [
+      "boundary",
+      "interior"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5"
+    ],
+    "example": {
+      "kind": "quad_junction",
+      "parameters": {
+        "faces": [
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41
+        ],
+        "params": {
+          "boundary_anchor": [
+            0,
+            0,
+            0
+          ],
+          "anchor_tolerance": 0.001,
+          "interior_points": [
+            [
+              1.1408955,
+              1.3498507,
+              0
+            ],
+            [
+              2.146085,
+              1.0530884,
+              0
+            ],
+            [
+              3.0641103,
+              0.9975201,
+              0
+            ],
+            [
+              0.67683125,
+              2.0912974,
+              0
+            ],
+            [
+              2.3793342,
+              1.8649827,
+              0
+            ],
+            [
+              3.1103559,
+              1.936992,
+              0
+            ],
+            [
+              0.8895982,
+              2.9240413,
+              0
+            ],
+            [
+              1.8815614,
+              2.604868,
+              0
+            ],
+            [
+              2.9979794,
+              2.885465,
+              0
+            ]
+          ],
+          "topology": {
+            "kind": "horizontal_pole_quartet"
+          },
+          "reference": null
+        }
+      }
+    }
   }
 }

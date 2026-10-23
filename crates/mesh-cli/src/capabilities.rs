@@ -147,7 +147,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
     });
     json!({
         "character_modeling": {
-            "mutation_operations": ["character_shape", "quad_rotate_edge", "retopo_draw_quad", "retopo_extrude_quad", "retopo_relax", "retopo_strip", "retopo_bridge", "retopo_patch", "remesh_triangles"],
+            "mutation_operations": ["character_shape", "quad_rotate_edge", "retopo_draw_quad", "retopo_extrude_quad", "retopo_relax", "surface_trace", "curve_sculpt", "arap_deform", "quad_junction", "retopo_strip", "retopo_bridge", "retopo_patch", "remesh_triangles"],
             "derived_commands": ["character", "character_surface"],
             "state": "native cage/program plus explicit revision-scoped character definition and multires hierarchy JSON",
             "execution": "configured recipe executor for mesh edits; explicitly CPU derived subdivision, detail, skinning and export"

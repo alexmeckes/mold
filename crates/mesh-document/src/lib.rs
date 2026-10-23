@@ -15,6 +15,7 @@ pub mod components;
 pub mod mesh_edit;
 mod native;
 pub mod program;
+pub mod program_anatomy;
 pub mod program_attached_curve;
 pub mod program_attached_loft;
 pub mod program_boundary;
@@ -175,6 +176,25 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    SurfaceTrace {
+        params: program_anatomy::SelectionTrace,
+    },
+    CurveSculpt {
+        #[serde(default)]
+        pins: Option<String>,
+        #[serde(default)]
+        masks: Vec<program_character::SelectionMask>,
+        params: Box<program_anatomy::SelectionCurve>,
+    },
+    ArapDeform {
+        #[serde(default)]
+        pins: Option<String>,
+        handles: Vec<program_anatomy::SelectionHandle>,
+        params: mesh_model::arap_deform::Params,
+    },
+    QuadJunction {
+        params: Box<mesh_model::quad_junction::QuadJunctionPatch>,
+    },
     RetopoStrip {
         params: mesh_model::character_retopology::StripParameters,
         reference: Box<mesh_model::character_topology::ReferenceSurface>,
@@ -1679,6 +1699,34 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::SurfaceTrace { params } => Operation::SurfaceTrace {
+            faces: faces()?,
+            params: params.resolve(c)?,
+        },
+        SelectionOperation::CurveSculpt {
+            pins,
+            masks,
+            params,
+        } => Operation::CurveSculpt {
+            faces: faces()?,
+            pins: program_character::resolve_vertices(c, pins.as_deref())?,
+            masks: program_character::resolve_masks(c, masks)?,
+            params: Box::new(params.resolve(c)?),
+        },
+        SelectionOperation::ArapDeform {
+            pins,
+            handles,
+            params,
+        } => Operation::ArapDeform {
+            vertices: vertices()?,
+            pins: program_character::resolve_vertices(c, pins.as_deref())?,
+            handles: program_anatomy::resolve_handles(c, handles)?,
+            params: *params,
+        },
+        SelectionOperation::QuadJunction { params } => Operation::QuadJunction {
+            faces: faces()?,
+            params: params.clone(),
+        },
         SelectionOperation::RetopoStrip { params, reference } => Operation::RetopoStrip {
             edges: edges()?,
             params: params.clone(),

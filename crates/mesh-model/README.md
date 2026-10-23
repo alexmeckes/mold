@@ -186,3 +186,9 @@ for protected triangle patches and planning reports, `character_detail` for expl
 frame transport/reprojection, and `character_weights` for locked weight brushes and
 conditioned corrective inversion. Mutations publish regular plans; skin/detail
 utilities return guarded explicit derived values. Optimization remains paused.
+
+[Anatomy modeling](../../docs/anatomy-modeling-plan.md) adds bounded intrinsic
+surface traces, curve-guided brushes, hard-handle ARAP and authored quad-junction
+templates. Geometry lives in the four operation modules; `program_anatomy` resolves
+scalar controls and count-checked secondary targets. All native ledgers are guarded
+by `anatomy_modeling_tools_v1`. Optimization remains paused.

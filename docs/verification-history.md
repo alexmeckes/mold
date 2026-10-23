@@ -1,5 +1,18 @@
 # Recorded verification
 
+The [anatomy modeling milestone](../artifacts/anatomy-modeling-tools/verification.md)
+adds authored intrinsic surface cuts, curve-guided pinch/flatten/clay, bounded
+hard-handle ARAP and attached quad pole templates. The hand, open fingerless glove
+and surface-detailing workflows pass on CPU reference and Apple M5 Pro/Metal.
+Six GLB pairs are byte-identical; all 12 exports validate without errors or warnings.
+Review added topological span continuity and exact f64 JSON round trips for native
+checkpoint controls. Optimization remains paused; the glove is an authored back
+sheet matched to the rest hand, not a closed collision-fitted garment.
+The full workspace run passes **1,193 tests, zero failures and one existing ignored
+manual diagnostic**, plus formatting, strict Clippy, 24 Python checks and
+reference/actual-Metal protocol smoke. All 31 schemas, 132 operation contracts
+and 316 example requests validate.
+
 The [organic character tools milestone](../artifacts/organic-character-tools/verification.md)
 adds connected projected quad strips/bridges/fills, protected triangle remeshing,
 explicit detail transport/reprojection and locked weight/corrective authoring.

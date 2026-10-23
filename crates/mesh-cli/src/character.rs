@@ -165,6 +165,17 @@ pub(crate) fn execute(mesh: &PolyMesh, revision: u64, request: CharacterRequest)
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum SurfaceRequest {
+    InspectSurfaceTrace {
+        selection: String,
+        params: mesh_document::program_anatomy::SelectionTrace,
+    },
+    InspectArap {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        handles: Vec<mesh_document::program_anatomy::SelectionHandle>,
+        params: mesh_model::arap_deform::Params,
+    },
     TransportDetail {
         hierarchy: Box<topology::MultiresHierarchy>,
     },
@@ -249,6 +260,59 @@ pub(crate) fn surface(
             .collect()
     };
     let result = match request {
+        SurfaceRequest::InspectSurfaceTrace { selection, params } => {
+            let faces = document
+                .resolve_selection(&selection)?
+                .into_iter()
+                .map(|r| match r.entity {
+                    mesh_document::EntityRef::Face(f) => Ok(f),
+                    _ => Err("surface trace inspection requires faces".into()),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let params = params.resolve_with(|name| {
+                let selected = document.resolve_selection(name)?;
+                if selected.len() == 1
+                    && let mesh_document::EntityRef::Face(face) = selected[0].entity
+                {
+                    return Ok(face);
+                }
+                Err(mesh_document::DocumentError::Invalid(
+                    "surface corridor entry requires exactly one face".into(),
+                ))
+            })?;
+            json!({"report":mesh_model::surface_trace::inspect(mesh,&faces,&params)?})
+        }
+        SurfaceRequest::InspectArap {
+            selection,
+            pins,
+            handles,
+            params,
+        } => {
+            let vertices = selected(&selection)?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            if handles.is_empty() || handles.len() > 256 {
+                return Err("ARAP requires 1..256 handles".into());
+            }
+            let handles = handles
+                .into_iter()
+                .map(|h| {
+                    Ok(mesh_model::arap_deform::Handle {
+                        vertices: selected(&h.selection)?,
+                        center: h.center,
+                        matrix: h.matrix,
+                        offset: h.offset,
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let (_, report) = mesh_model::arap_deform::build_with_report(
+                mesh, &vertices, &pins, &handles, &params,
+            )?;
+            json!({"report":report})
+        }
         SurfaceRequest::TransportDetail { hierarchy } => {
             json!({"hierarchy":detail::transport_detail(&hierarchy,mesh.clone())?})
         }

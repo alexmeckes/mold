@@ -102,7 +102,7 @@ pub struct Symmetry {
     pub tolerance: Scalar,
 }
 impl Symmetry {
-    fn compile(&self, p: &Program) -> Result<shape::SymmetryConstraint> {
+    pub(crate) fn compile(&self, p: &Program) -> Result<shape::SymmetryConstraint> {
         Ok(shape::SymmetryConstraint {
             plane: self.plane.compile(p)?,
             tolerance: self.tolerance.evaluate(p)?,

@@ -115,7 +115,8 @@ fitting/decomposition and physics simulation are outside this milestone.
 Topology, curve/frame sampling and attribute planning remain on the CPU; modeling
 publication uses GPU recipes and full readback validation. Assembly, collision and
 export remain CPU utilities. Curve checks certify the represented sampled mesh,
-not unsampled curve behavior. Optimization remains paused. The
+not unsampled curve behavior. Optimization remains paused. The [anatomy modeling plan](anatomy-modeling-plan.md)
+adds authored surface paths, curve brushes, ARAP handles and quad pole templates. The
 [modular verification record](../artifacts/modular-game-assets/verification.md)
 contains final execution evidence; no performance gate is claimed here.
 

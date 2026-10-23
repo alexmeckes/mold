@@ -21,6 +21,7 @@ retain the conclusions and test counts from their recorded revisions.
 - [Character topology and detail](character-topology.md): quad flow, explicit-surface retopology, coarse cages and multiresolution.
 - [Connected character retopology](character-retopology.md): projected strips, bridges and four-sided fills.
 - [Local triangle remeshing](character-remesh.md): protected patches and truthful convergence reports.
+- [Anatomy modeling](anatomy-modeling-plan.md): [surface paths](surface-trace.md), [curve brushes](curve-sculpt.md), [ARAP handles](arap-deform.md), and [quad junctions](quad-junction.md).
 - [Organic character milestone](organic-character-plan.md): implementation and acceptance scope.
 - [Deforming characters](character-skinning.md): skeletons, weights, morphs, pose inspection and real skin/morph export.
 - [Stylized character workflow](character-workflow.md): editable head/shoulder shaping, eye/mouth retopology and posed export.

@@ -307,3 +307,27 @@ remain separate revision-scoped derived JSON. Obtain ordered vertex indices or
 derived-level face IDs from the matching bound snapshot; use named/count-checked
 targets for document edits. A successful corrective solve certifies requested sample
 reconstruction only; inspect `pose_report` and author activation explicitly.
+
+## Anatomy modeling
+
+[Surface traces](surface-trace.md) take ordered triangle corridors: each route entry
+is an exactly-one-face target, independently resolved on program regeneration.
+[Curve sculpting](curve-sculpt.md) uses those paths with width/depth controls and
+separate vertex pins/masks. [ARAP](arap-deform.md) uses disjoint hard handle groups
+and pins; inspect its solver report before committing an expensive edit.
+[Quad junctions](quad-junction.md) replace a bounded quad disk using named templates
+or authored connectivity and explicit interior guides. The boundary is retained.
+All four have direct, selection and scalar-program wrappers and native guard
+`anatomy_modeling_tools_v1`. The [runnable example](examples/anatomy-modeling.jsonl)
+exercises handle deformation and parameter regeneration.
+
+`character_surface` kinds `inspect_surface_trace` and `inspect_arap` require
+`expected_revision`, return CPU-derived reports and leave the document unchanged.
+Reports do not certify GPU execution. Paths require authored corridors; pole
+templates require authored guides. These APIs do not infer anatomy or rigging.
+
+Workspace JSON parsing enables `serde_json/float_roundtrip` so authored `f64`
+controls retain their bits through native save/load and checksum validation.
+Keep that feature when embedding the Rust document layer; do not round controls
+or disable integrity checks to repair a checkpoint. IDs still require independent
+lossless `u64` handling in clients.

@@ -1,0 +1,768 @@
+//! Bounded uniform-weight, vertex-spokes local/global ARAP deformation.
+use super::*;
+
+type Point = [f64; 3];
+type Matrix = [[f64; 3]; 3];
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Handle {
+    pub vertices: Vec<VertexId>,
+    pub center: [f32; 3],
+    pub matrix: [[f32; 3]; 3],
+    pub offset: [f32; 3],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Params {
+    pub iterations: u32,
+    /// Maximum local/global displacement divided by the active cage extent.
+    pub tolerance: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Report {
+    pub iterations: u32,
+    pub converged: bool,
+    /// Directed vertex-spokes energy in squared world units (uniform weight 1).
+    pub initial_energy: f64,
+    pub energy: f64,
+    /// Last maximum free-vertex displacement divided by the active extent.
+    pub max_step: f64,
+    /// Maximum global linear equation residual divided by extent and degree.
+    pub linear_residual: f64,
+    /// Final ARAP gradient divided by four times the vertex degree and extent.
+    pub stationarity_residual: f64,
+    /// Energy recomputed from the final f32 positions and their best rotations.
+    pub represented_energy: f64,
+    pub represented_stationarity_residual: f64,
+}
+
+fn add(a: Point, b: Point) -> Point {
+    std::array::from_fn(|i| a[i] + b[i])
+}
+fn sub(a: Point, b: Point) -> Point {
+    std::array::from_fn(|i| a[i] - b[i])
+}
+fn mul(a: Point, s: f64) -> Point {
+    a.map(|v| v * s)
+}
+fn dot(a: Point, b: Point) -> f64 {
+    a.into_iter().zip(b).map(|(x, y)| x * y).sum()
+}
+fn norm(a: Point) -> f64 {
+    dot(a, a).sqrt()
+}
+fn cross(a: Point, b: Point) -> Point {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+fn transform(m: Matrix, p: Point) -> Point {
+    m.map(|row| dot(row, p))
+}
+fn determinant(m: Matrix) -> f64 {
+    dot(m[0], cross(m[1], m[2]))
+}
+
+// Horn's quaternion form of the proper-rotation Procrustes problem. A bounded
+// cyclic Jacobi eigensolver avoids power iteration's failure at 180 degrees.
+fn rotation(pairs: impl IntoIterator<Item = (Point, Point)>) -> Result<Matrix, ModelError> {
+    let mut s = [[0.; 3]; 3];
+    for (p, q) in pairs {
+        for i in 0..3 {
+            for (j, &qj) in q.iter().enumerate() {
+                s[i][j] += p[i] * qj;
+            }
+        }
+    }
+    let magnitude = s.iter().flatten().map(|x| x.abs()).fold(0., f64::max);
+    if !magnitude.is_finite() || magnitude <= 1e-24 {
+        return Err(unsupported("ARAP local rotation has singular covariance"));
+    }
+    for row in &mut s {
+        for x in row {
+            *x /= magnitude;
+        }
+    }
+    let trace = s[0][0] + s[1][1] + s[2][2];
+    let mut a = [
+        [
+            trace,
+            s[1][2] - s[2][1],
+            s[2][0] - s[0][2],
+            s[0][1] - s[1][0],
+        ],
+        [
+            s[1][2] - s[2][1],
+            s[0][0] - s[1][1] - s[2][2],
+            s[0][1] + s[1][0],
+            s[0][2] + s[2][0],
+        ],
+        [
+            s[2][0] - s[0][2],
+            s[0][1] + s[1][0],
+            -s[0][0] + s[1][1] - s[2][2],
+            s[1][2] + s[2][1],
+        ],
+        [
+            s[0][1] - s[1][0],
+            s[0][2] + s[2][0],
+            s[1][2] + s[2][1],
+            -s[0][0] - s[1][1] + s[2][2],
+        ],
+    ];
+    let mut v = [[0.; 4]; 4];
+    for (i, row) in v.iter_mut().enumerate() {
+        row[i] = 1.;
+    }
+    for _ in 0..32 {
+        let mut off = 0f64;
+        for i in 0..4 {
+            for j in i + 1..4 {
+                off = off.max(a[i][j].abs());
+                if a[i][j].abs() < 1e-15 {
+                    continue;
+                }
+                let tau = (a[j][j] - a[i][i]) / (2. * a[i][j]);
+                let t = if tau >= 0. { 1. } else { -1. } / (tau.abs() + (1. + tau * tau).sqrt());
+                let c = 1. / (1. + t * t).sqrt();
+                let sn = t * c;
+                let old = a[i][j];
+                a[i][i] -= t * old;
+                a[j][j] += t * old;
+                a[i][j] = 0.;
+                a[j][i] = 0.;
+                for k in 0..4 {
+                    if k != i && k != j {
+                        let ai = a[k][i];
+                        let aj = a[k][j];
+                        a[k][i] = c * ai - sn * aj;
+                        a[i][k] = a[k][i];
+                        a[k][j] = sn * ai + c * aj;
+                        a[j][k] = a[k][j];
+                    }
+                    let vi = v[k][i];
+                    let vj = v[k][j];
+                    v[k][i] = c * vi - sn * vj;
+                    v[k][j] = sn * vi + c * vj;
+                }
+            }
+        }
+        if off < 1e-14 {
+            break;
+        }
+    }
+    if (0..4).any(|i| (i + 1..4).any(|j| a[i][j].abs() > 1e-12)) {
+        return Err(unsupported(
+            "ARAP local eigensolve exhausted its bounded sweeps",
+        ));
+    }
+    let mut order = [0, 1, 2, 3];
+    order.sort_by(|&i, &j| a[j][j].total_cmp(&a[i][i]).then(i.cmp(&j)));
+    if a[order[0]][order[0]] - a[order[1]][order[1]] <= 1e-12 {
+        return Err(unsupported("ARAP local rotation is rotationally ambiguous"));
+    }
+    let [w, x, y, z] = std::array::from_fn(|i| v[i][order[0]]);
+    let r = [
+        [
+            1. - 2. * (y * y + z * z),
+            2. * (x * y - z * w),
+            2. * (x * z + y * w),
+        ],
+        [
+            2. * (x * y + z * w),
+            1. - 2. * (x * x + z * z),
+            2. * (y * z - x * w),
+        ],
+        [
+            2. * (x * z - y * w),
+            2. * (y * z + x * w),
+            1. - 2. * (x * x + y * y),
+        ],
+    ];
+    if (determinant(r) - 1.).abs() > 1e-10 {
+        return Err(unsupported("ARAP proper-rotation solve failed"));
+    }
+    Ok(r)
+}
+
+fn noncollinear(points: &[Point]) -> bool {
+    let a = points[0];
+    let b = points
+        .iter()
+        .copied()
+        .max_by(|p, q| norm(sub(*p, a)).total_cmp(&norm(sub(*q, a))))
+        .unwrap();
+    let edge = sub(b, a);
+    let d = norm(edge);
+    d > 1e-12
+        && points
+            .iter()
+            .any(|&c| norm(cross(edge, sub(c, a))) > d * d * 1e-8)
+}
+
+fn rotations(rest: &[Point], q: &[Point], graph: &[Vec<usize>]) -> Result<Vec<Matrix>, ModelError> {
+    graph
+        .iter()
+        .enumerate()
+        .map(|(i, neighbors)| {
+            rotation(
+                neighbors
+                    .iter()
+                    .map(|&j| (sub(rest[i], rest[j]), sub(q[i], q[j]))),
+            )
+        })
+        .collect()
+}
+fn energy(rest: &[Point], q: &[Point], graph: &[Vec<usize>], rotations: &[Matrix]) -> f64 {
+    graph
+        .iter()
+        .enumerate()
+        .map(|(i, neighbors)| {
+            neighbors
+                .iter()
+                .map(|&j| {
+                    let error = sub(
+                        sub(q[i], q[j]),
+                        transform(rotations[i], sub(rest[i], rest[j])),
+                    );
+                    dot(error, error)
+                })
+                .sum::<f64>()
+        })
+        .sum()
+}
+fn stationarity(
+    rest: &[Point],
+    q: &[Point],
+    graph: &[Vec<usize>],
+    rotations: &[Matrix],
+    free: &[usize],
+) -> f64 {
+    free.iter()
+        .map(|&i| {
+            let residual = graph[i].iter().fold([0.; 3], |acc, &j| {
+                let edge = sub(rest[i], rest[j]);
+                add(
+                    acc,
+                    sub(
+                        sub(q[i], q[j]),
+                        mul(
+                            add(transform(rotations[i], edge), transform(rotations[j], edge)),
+                            0.5,
+                        ),
+                    ),
+                )
+            });
+            norm(residual) / graph[i].len() as f64
+        })
+        .fold(0., f64::max)
+}
+
+/// Position-only planning; all entity inputs are revision-scoped. Unselected
+/// vertices in touched connected components remain hard fixed.
+pub fn build(
+    source: &PolyMesh,
+    vertices: &[VertexId],
+    pins: &[VertexId],
+    handles: &[Handle],
+    params: &Params,
+) -> Result<OperationPlan, ModelError> {
+    build_with_report(source, vertices, pins, handles, params).map(|(p, _)| p)
+}
+
+pub fn build_with_report(
+    source: &PolyMesh,
+    vertices: &[VertexId],
+    pins: &[VertexId],
+    handles: &[Handle],
+    params: &Params,
+) -> Result<(OperationPlan, Report), ModelError> {
+    if source.vertices.len() > 4096 || source.edges.len() > 8192 || source.faces.len() > 4096 {
+        return Err(unsupported(
+            "ARAP source exceeds 4096 vertices, 8192 edges or 4096 faces",
+        ));
+    }
+    if !(1..=256).contains(&params.iterations)
+        || !params.tolerance.is_finite()
+        || !(1e-7..=1e-2).contains(&params.tolerance)
+    {
+        return Err(invalid(
+            "ARAP requires 1..256 iterations and finite relative tolerance in 1e-7..1e-2",
+        ));
+    }
+    let selected: BTreeSet<_> = vertices.iter().copied().collect();
+    if selected.is_empty()
+        || vertices.len() > 4096
+        || selected.len() != vertices.len()
+        || selected.iter().any(|v| !source.vertices.contains_key(v))
+    {
+        return Err(invalid(
+            "ARAP requires 1..4096 distinct live selected vertices",
+        ));
+    }
+    boundary_extrude::source_budget(source)?;
+    let ids: Vec<_> = source.vertices.keys().copied().collect();
+    let index: BTreeMap<_, _> = ids.iter().enumerate().map(|(i, &id)| (id, i)).collect();
+    let mut edges = BTreeSet::new();
+    for face in source.faces.values() {
+        if face.vertices.iter().any(|v| selected.contains(v))
+            && (!face.hole_starts.is_empty()
+                || (face.vertices.len() != 3
+                    && (face.vertices.len() != 4 || face.quad_diagonal.is_none())))
+        {
+            return Err(unsupported(
+                "ARAP affected faces require triangles or explicit-diagonal quads without holes",
+            ));
+        }
+        for tri in face_triangles(source, face)? {
+            let t = tri.map(|k| index[&face.vertices[k]]);
+            for k in 0..3 {
+                let a = t[k];
+                let b = t[(k + 1) % 3];
+                edges.insert((a.min(b), a.max(b)));
+            }
+        }
+    }
+    if edges.len() > 16384 {
+        return Err(unsupported("ARAP triangulated graph exceeds 16384 edges"));
+    }
+    let mut graph = vec![vec![]; ids.len()];
+    for &(a, b) in &edges {
+        graph[a].push(b);
+        graph[b].push(a);
+    }
+    if selected.iter().any(|v| graph[index[v]].is_empty()) {
+        return Err(unsupported("ARAP cannot select unused vertices"));
+    }
+    let mut active = BTreeSet::new();
+    let mut components = vec![];
+    for &v in &selected {
+        let seed = index[&v];
+        if active.contains(&seed) {
+            continue;
+        }
+        let mut component = vec![];
+        let mut todo = vec![seed];
+        active.insert(seed);
+        while let Some(i) = todo.pop() {
+            component.push(i);
+            for &j in &graph[i] {
+                if active.insert(j) {
+                    todo.push(j);
+                }
+            }
+        }
+        component.sort_unstable();
+        components.push(component);
+    }
+    // Remove untouched components from the numerical problem without changing
+    // their positions or imposing topology restrictions on their faces.
+    let support: Vec<_> = active.iter().copied().collect();
+    let remap: BTreeMap<_, _> = support.iter().enumerate().map(|(i, &j)| (j, i)).collect();
+    let ids: Vec<_> = support.iter().map(|&i| ids[i]).collect();
+    let graph: Vec<Vec<usize>> = support
+        .iter()
+        .map(|&i| graph[i].iter().map(|j| remap[j]).collect())
+        .collect();
+    let components: Vec<Vec<usize>> = components
+        .into_iter()
+        .map(|c| c.into_iter().map(|i| remap[&i]).collect())
+        .collect();
+    let index: BTreeMap<_, _> = ids.iter().enumerate().map(|(i, &v)| (v, i)).collect();
+    let mut targets: BTreeMap<usize, Point> = ids
+        .iter()
+        .enumerate()
+        .filter_map(|(i, v)| {
+            (!selected.contains(v)).then_some((i, source.vertices[v].map(f64::from)))
+        })
+        .collect();
+    let mut pinned = BTreeSet::new();
+    if pins.len() > selected.len() {
+        return Err(invalid("ARAP pin budget exceeded"));
+    }
+    for &v in pins {
+        if !selected.contains(&v) || !pinned.insert(v) {
+            return Err(invalid("ARAP pins must be distinct selected vertices"));
+        }
+        targets.insert(index[&v], source.vertices[&v].map(f64::from));
+    }
+    if handles.is_empty() || handles.len() > 256 {
+        return Err(invalid(
+            "ARAP requires 1..256 nonempty disjoint handle groups",
+        ));
+    }
+    let mut handled = BTreeSet::new();
+    for handle in handles {
+        if handle.vertices.is_empty()
+            || handle.vertices.len() > selected.len()
+            || handle
+                .center
+                .iter()
+                .chain(handle.offset.iter())
+                .chain(handle.matrix.iter().flatten())
+                .any(|v| !v.is_finite())
+        {
+            return Err(invalid(
+                "ARAP handles require nonempty selected vertices and finite affine controls",
+            ));
+        }
+        let matrix = handle.matrix.map(|r| r.map(f64::from));
+        let bound = matrix.iter().flatten().map(|v| v.abs()).fold(0., f64::max);
+        if bound > 1e4 || bound == 0. || determinant(matrix) <= bound.powi(3) * 1e-10 {
+            return Err(unsupported(
+                "ARAP handle matrices require bounded, nonsingular orientation-preserving transforms",
+            ));
+        }
+        for &v in &handle.vertices {
+            if !selected.contains(&v) || pinned.contains(&v) || !handled.insert(v) {
+                return Err(invalid(
+                    "ARAP handles overlap pins or other handles, or contain unselected vertices",
+                ));
+            }
+            let center = handle.center.map(f64::from);
+            let point = add(
+                add(
+                    center,
+                    transform(matrix, sub(source.vertices[&v].map(f64::from), center)),
+                ),
+                handle.offset.map(f64::from),
+            );
+            targets.insert(index[&v], point);
+        }
+    }
+    let free: Vec<_> = (0..ids.len())
+        .filter(|i| !targets.contains_key(i))
+        .collect();
+    if free.len() > 512 {
+        return Err(unsupported("ARAP exceeds 512 free vertices"));
+    }
+    let origin = source.vertices[&ids[0]].map(f64::from);
+    let mut rest: Vec<_> = ids
+        .iter()
+        .map(|v| sub(source.vertices[v].map(f64::from), origin))
+        .collect();
+    let extent = rest.iter().map(|p| norm(*p)).fold(0., f64::max);
+    if !extent.is_finite() || extent <= 0. {
+        return Err(unsupported("ARAP requires nonzero finite cage extent"));
+    }
+    for p in &mut rest {
+        *p = mul(*p, 1. / extent);
+    }
+    let hard_world = targets.clone();
+    for target in targets.values_mut() {
+        *target = mul(sub(*target, origin), 1. / extent);
+        if norm(*target) > 1e8 {
+            return Err(unsupported(
+                "ARAP target exceeds extent-relative conditioning bound",
+            ));
+        }
+    }
+    let mut q = rest.clone();
+    for component in &components {
+        let fixed: Vec<_> = component
+            .iter()
+            .copied()
+            .filter(|i| targets.contains_key(i))
+            .collect();
+        let old: Vec<_> = fixed.iter().map(|&i| rest[i]).collect();
+        let new: Vec<_> = fixed.iter().map(|i| targets[i]).collect();
+        if fixed.len() < 3 || !noncollinear(&old) || !noncollinear(&new) {
+            return Err(unsupported(
+                "ARAP requires three noncollinear hard constraints per touched component",
+            ));
+        }
+        let a = mul(
+            old.iter().copied().fold([0.; 3], add),
+            1. / fixed.len() as f64,
+        );
+        let b = mul(
+            new.iter().copied().fold([0.; 3], add),
+            1. / fixed.len() as f64,
+        );
+        let r = rotation(old.iter().zip(&new).map(|(&p, &q)| (sub(p, a), sub(q, b))))?;
+        for &i in component {
+            q[i] = add(transform(r, sub(rest[i], a)), b);
+        }
+    }
+    for (&i, &target) in &targets {
+        q[i] = target;
+    }
+    let n = free.len();
+    let lookup: BTreeMap<_, _> = free.iter().enumerate().map(|(k, &i)| (i, k)).collect();
+    let mut lower = vec![vec![0.; n]; n];
+    for (k, &i) in free.iter().enumerate() {
+        lower[k][k] = graph[i].len() as f64;
+        for j in &graph[i] {
+            if let Some(&l) = lookup.get(j) {
+                lower[k][l] = -1.;
+            }
+        }
+    }
+    let mut smallest = f64::INFINITY;
+    let mut largest = 0f64;
+    for i in 0..n {
+        for j in 0..=i {
+            let sum = lower[i][j] - (0..j).map(|k| lower[i][k] * lower[j][k]).sum::<f64>();
+            if i == j {
+                if !sum.is_finite() || sum <= 1e-10 {
+                    return Err(unsupported(
+                        "ARAP global system is singular or ill-conditioned",
+                    ));
+                }
+                lower[i][j] = sum.sqrt();
+                smallest = smallest.min(sum);
+                largest = largest.max(sum);
+            } else {
+                lower[i][j] = sum / lower[j][j];
+            }
+        }
+    }
+    if n > 0 && largest / smallest > 1e8 {
+        return Err(unsupported("ARAP global factor exceeds conditioning bound"));
+    }
+    let mut r = rotations(&rest, &q, &graph)?;
+    let mut report = Report {
+        iterations: 0,
+        converged: n == 0,
+        initial_energy: energy(&rest, &q, &graph, &r) * extent * extent,
+        energy: 0.,
+        max_step: 0.,
+        linear_residual: 0.,
+        stationarity_residual: 0.,
+        represented_energy: 0.,
+        represented_stationarity_residual: 0.,
+    };
+    for iteration in 0..params.iterations {
+        if n == 0 {
+            break;
+        }
+        let rhs: Vec<Point> = free
+            .iter()
+            .map(|&i| {
+                graph[i].iter().fold([0.; 3], |acc, &j| {
+                    let edge = sub(rest[i], rest[j]);
+                    let rotated = mul(add(transform(r[i], edge), transform(r[j], edge)), 0.5);
+                    add(
+                        acc,
+                        add(rotated, targets.get(&j).copied().unwrap_or([0.; 3])),
+                    )
+                })
+            })
+            .collect();
+        let mut solution = rhs.clone();
+        for i in 0..n {
+            let correction = (0..i).fold([0.; 3], |acc, j| add(acc, mul(solution[j], lower[i][j])));
+            solution[i] = mul(sub(solution[i], correction), 1. / lower[i][i]);
+        }
+        for i in (0..n).rev() {
+            let correction =
+                (i + 1..n).fold([0.; 3], |acc, j| add(acc, mul(solution[j], lower[j][i])));
+            solution[i] = mul(sub(solution[i], correction), 1. / lower[i][i]);
+        }
+        let mut step = 0f64;
+        for (k, &i) in free.iter().enumerate() {
+            step = step.max(norm(sub(solution[k], q[i])));
+            q[i] = solution[k];
+        }
+        let residual = free
+            .iter()
+            .enumerate()
+            .map(|(k, &i)| {
+                let actual = graph[i]
+                    .iter()
+                    .filter(|j| lookup.contains_key(j))
+                    .fold(mul(q[i], graph[i].len() as f64), |v, &j| sub(v, q[j]));
+                norm(sub(actual, rhs[k])) / graph[i].len() as f64
+            })
+            .fold(0., f64::max);
+        if !step.is_finite() || !residual.is_finite() || residual > 1e-9 {
+            return Err(unsupported(
+                "ARAP bounded global solve failed residual audit",
+            ));
+        }
+        r = rotations(&rest, &q, &graph)?;
+        report.iterations = iteration + 1;
+        report.max_step = step;
+        report.linear_residual = residual;
+        report.stationarity_residual = stationarity(&rest, &q, &graph, &r, &free);
+        if step <= f64::from(params.tolerance)
+            && report.stationarity_residual <= f64::from(params.tolerance)
+        {
+            report.converged = true;
+            break;
+        }
+    }
+    if !report.converged {
+        return Err(unsupported(
+            "ARAP local/global iteration budget exhausted before convergence",
+        ));
+    }
+    report.energy = energy(&rest, &q, &graph, &r) * extent * extent;
+    if !report.energy.is_finite() || report.energy > report.initial_energy + extent * extent * 1e-9
+    {
+        return Err(unsupported("ARAP energy audit failed"));
+    }
+    let mut mesh = source.clone();
+    // Feature-relative f32 audits include triangle altitudes, not merely the
+    // component extent. No dot-to-original-normal test: rigid rotations are valid.
+    let desired: BTreeMap<_, _> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, &v)| {
+            (
+                v,
+                hard_world
+                    .get(&i)
+                    .copied()
+                    .unwrap_or_else(|| add(origin, mul(q[i], extent))),
+            )
+        })
+        .collect();
+    let mut feature: BTreeMap<_, _> = selected.iter().map(|&v| (v, f64::INFINITY)).collect();
+    for face in source
+        .faces
+        .values()
+        .filter(|f| f.vertices.iter().any(|v| selected.contains(v)))
+    {
+        for t in face_triangles(source, face)? {
+            let vs = t.map(|k| face.vertices[k]);
+            for points in [
+                vs.map(|v| source.vertices[&v].map(f64::from)),
+                vs.map(|v| desired[&v]),
+            ] {
+                let area = norm(cross(sub(points[1], points[0]), sub(points[2], points[0])));
+                let mut local = f64::INFINITY;
+                for k in 0..3 {
+                    let edge = norm(sub(points[k], points[(k + 1) % 3]));
+                    local = local.min(edge).min(area / edge);
+                }
+                if !local.is_finite() || local <= extent * 1e-10 {
+                    return Err(unsupported(
+                        "ARAP collapses or ill-conditions a surface feature",
+                    ));
+                }
+                for v in vs {
+                    if let Some(f) = feature.get_mut(&v) {
+                        *f = f.min(local);
+                    }
+                }
+            }
+        }
+    }
+    for handle in handles {
+        let local = handle
+            .vertices
+            .iter()
+            .map(|v| feature[v])
+            .fold(f64::INFINITY, f64::min);
+        if handle
+            .center
+            .iter()
+            .chain(&handle.offset)
+            .any(|&x| f64::from(x).abs() > local * 1e8)
+        {
+            return Err(unsupported(
+                "ARAP affine controls exceed local-feature conditioning bound",
+            ));
+        }
+    }
+    let mut moved = vec![];
+    for &v in &selected {
+        if pinned.contains(&v) {
+            continue;
+        }
+        let position = boundary_extrude::represented(desired[&v], feature[&v])?;
+        if position != source.vertices[&v] {
+            mesh.vertices.insert(v, position);
+            moved.push(v);
+        } else if norm(sub(desired[&v], source.vertices[&v].map(f64::from))) > feature[&v] * 1e-10
+            && handled.contains(&v)
+        {
+            return Err(unsupported(
+                "ARAP hard handle motion disappears under f32 quantization",
+            ));
+        }
+    }
+    for face in source
+        .faces
+        .values()
+        .filter(|f| f.vertices.iter().any(|v| selected.contains(v)))
+    {
+        for t in face_triangles(source, face)? {
+            let vs = t.map(|k| face.vertices[k]);
+            let points = vs.map(|v| mesh.vertices[&v].map(f64::from));
+            let area = norm(cross(sub(points[1], points[0]), sub(points[2], points[0])));
+            let mut local = f64::INFINITY;
+            for k in 0..3 {
+                let edge = norm(sub(points[k], points[(k + 1) % 3]));
+                local = local.min(edge).min(area / edge);
+            }
+            if !local.is_finite() || local <= extent * 1e-10 {
+                return Err(unsupported(
+                    "ARAP represented surface feature collapses or is ill-conditioned",
+                ));
+            }
+            for v in vs {
+                if selected.contains(&v)
+                    && boundary_extrude::represented(desired[&v], feature[&v].min(local))?
+                        != mesh.vertices[&v]
+                {
+                    return Err(unsupported(
+                        "ARAP exceeds final represented-feature precision bound",
+                    ));
+                }
+            }
+        }
+    }
+    let represented: Vec<_> = ids
+        .iter()
+        .map(|v| mul(sub(mesh.vertices[v].map(f64::from), origin), 1. / extent))
+        .collect();
+    let represented_rotations = rotations(&rest, &represented, &graph)?;
+    report.represented_energy =
+        energy(&rest, &represented, &graph, &represented_rotations) * extent * extent;
+    report.represented_stationarity_residual =
+        stationarity(&rest, &represented, &graph, &represented_rotations, &free);
+    if !report.represented_energy.is_finite()
+        || !report.represented_stationarity_residual.is_finite()
+        || report.represented_stationarity_residual > f64::from(params.tolerance) + 2e-6
+    {
+        return Err(unsupported(
+            "ARAP represented result exceeds stationary residual precision allowance",
+        ));
+    }
+    let affected: Vec<_> = source
+        .faces
+        .iter()
+        .filter_map(|(&id, f)| {
+            f.vertices
+                .iter()
+                .any(|v| selected.contains(v))
+                .then_some(id)
+        })
+        .collect();
+    let mut plan = detail_plan::finish(
+        source,
+        mesh,
+        BTreeMap::from([("faces".into(), affected.clone())]),
+        affected.iter().map(|&id| (id, vec![id])).collect(),
+    )?;
+    plan.vertex_roles
+        .insert("selected".into(), selected.into_iter().collect());
+    plan.vertex_roles.insert("moved".into(), moved);
+    plan.vertex_roles
+        .insert("pinned".into(), pinned.into_iter().collect());
+    plan.vertex_roles
+        .insert("handles".into(), handled.into_iter().collect());
+    plan.vertex_roles.insert(
+        "fixed_surrounding".into(),
+        ids.into_iter().filter(|v| !vertices.contains(v)).collect(),
+    );
+    Ok((plan, report))
+}

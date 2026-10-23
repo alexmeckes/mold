@@ -1,0 +1,90 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "protocol_sha256": "66deaec5527bcc7e5a920e849a188722a4eeaea20b581ea6bbd9d53c45561f02",
+  "checks": {
+    "topology": {
+      "vertices": 220,
+      "faces": 218,
+      "cells": 70,
+      "expected_volume": 21.0,
+      "boundary_segments": 78,
+      "palm": [
+        0,
+        7,
+        0,
+        3
+      ],
+      "thickness": 0.6,
+      "fingers": [
+        {
+          "x": 0,
+          "width": 1,
+          "tip_y": 6
+        },
+        {
+          "x": 2,
+          "width": 1,
+          "tip_y": 6.5
+        },
+        {
+          "x": 4,
+          "width": 1,
+          "tip_y": 6
+        },
+        {
+          "x": 6,
+          "width": 1,
+          "tip_y": 5.5
+        }
+      ],
+      "thumb": {
+        "x": [
+          -2,
+          0
+        ],
+        "y": [
+          1,
+          2
+        ]
+      }
+    },
+    "independent_constraints": {
+      "exact_pinned_vertices": 112,
+      "hard_handle_vertices": 22,
+      "handle_position_errors": {
+        "finger_0_tip": 1.466355316194814e-07,
+        "finger_1_tip": 1.792963852225819e-07,
+        "finger_2_tip": 6.532649588964275e-08,
+        "finger_3_tip": 1.5993424572844635e-07,
+        "thumb_tip": 9.228143668509855e-08
+      }
+    },
+    "solver": {
+      "converged": true,
+      "energy": 1.8374560427375228,
+      "initial_energy": 16.019502696029917,
+      "iterations": 20,
+      "linear_residual": 3.843490295810594e-16,
+      "max_step": 9.016038222401446e-05,
+      "represented_energy": 1.8374557460075753,
+      "represented_stationarity_residual": 3.9300161038362576e-05,
+      "stationarity_residual": 3.9297785784047375e-05
+    },
+    "fields_exact": true,
+    "replay": true,
+    "undo_redo": true,
+    "native_reload": true,
+    "singular_atomic_rejection": true,
+    "stale_reference_rejected": true,
+    "obj_export": "derived triangles/UV0 only; UV1/colors in GLB/native/mesh JSON",
+    "lossy_obj_rejected": true,
+    "mesh_snapshots": 2,
+    "artifact_sha256": {
+      "bent-hand.native.json": "4d4f3a2dffe680ca21ae27487051a58e4dc4667bed0d120ee0fd9bc26be0f463",
+      "source-hand.native.json": "c39240ee0c5a2b850986665f13c9a182d705bb713c313223309ef8984c3158c6",
+      "bent-hand.glb": "2e545d66ff18781f323ce1751e2fc6066d643cb58668b0e296ecce27331fca9e",
+      "source-hand.glb": "eacc9d4d1e13383d6b125295ce823066012cbbe1fbc8fee50b34fc7958ff48b9"
+    }
+  }
+}

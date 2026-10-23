@@ -1,0 +1,46 @@
+{
+  "vertices": 220,
+  "faces": 218,
+  "cells": 70,
+  "expected_volume": 21.0,
+  "boundary_segments": 78,
+  "palm": [
+    0,
+    7,
+    0,
+    3
+  ],
+  "thickness": 0.6,
+  "fingers": [
+    {
+      "x": 0,
+      "width": 1,
+      "tip_y": 6
+    },
+    {
+      "x": 2,
+      "width": 1,
+      "tip_y": 6.5
+    },
+    {
+      "x": 4,
+      "width": 1,
+      "tip_y": 6
+    },
+    {
+      "x": 6,
+      "width": 1,
+      "tip_y": 5.5
+    }
+  ],
+  "thumb": {
+    "x": [
+      -2,
+      0
+    ],
+    "y": [
+      1,
+      2
+    ]
+  }
+}

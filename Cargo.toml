@@ -14,7 +14,8 @@ mesh-gpu = { path = "crates/mesh-gpu" }
 mesh-model = { path = "crates/mesh-model" }
 mesh-document = { path = "crates/mesh-document" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# Preserve authored f64 controls across JSON and native checksum round trips.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
 wgpu = "=30.0.1"
 pollster = "0.4"

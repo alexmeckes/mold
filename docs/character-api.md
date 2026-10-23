@@ -9,7 +9,8 @@ skinning, diagnostics and export are explicitly CPU utilities.
 
 Discover `character_shape`, `quad_rotate_edge`, `retopo_draw_quad`,
 `retopo_extrude_quad`, `retopo_relax`, `retopo_strip`, `retopo_bridge`, `retopo_patch`
-and `remesh_triangles` with `describe_operation` and `schema`.
+`remesh_triangles`, `surface_trace`, `curve_sculpt`, `arap_deform` and
+`quad_junction` with `describe_operation` and `schema`.
 All use normal preview/commit, replay, undo/redo and native persistence.
 
 `character_shape` takes a main vertex selection, optional separate seed and pin
@@ -40,6 +41,12 @@ mutations require native capability `organic_character_tools_v1`.
 The [runnable strip program](examples/organic-character.jsonl) demonstrates semantic
 selection and parameter regeneration.
 
+[Anatomy tools](anatomy-modeling-plan.md) add ordered triangle corridors, curve
+brushes, bounded hard-handle ARAP and authored 3/5-pole quad patches. Route entries
+are separate exactly-one-face targets; handles, pins and masks are separate vertex
+targets. All resolve again on replay. Native capability is
+`anatomy_modeling_tools_v1`; see the [runnable program](examples/anatomy-modeling.jsonl).
+
 ## Read-only derived surfaces
 
 The JSONL request is `character_surface` with an `expected_revision` and nested
@@ -48,6 +55,8 @@ The JSONL request is `character_surface` with an `expected_revision` and nested
 
 | Nested kind | Inputs and result |
 | --- | --- |
+| `inspect_surface_trace` | Face `selection` and named-face corridor `params`; returns unfolded face-owned intervals and path length |
+| `inspect_arap` | Vertex `selection`, optional `pins`, named `handles` and solver `params`; returns convergence, energy and represented-output diagnostics |
 | `soft_selection` | Named vertex `selection`, named `seeds`, radius and falloff; returns raw graph-distance weights |
 | `symmetry_mapping` | Named vertex `selection`, plane and tolerance; returns current vertex pairs |
 | `subdivision` | `levels`; returns both unchanged `cage` and derived `mesh` |

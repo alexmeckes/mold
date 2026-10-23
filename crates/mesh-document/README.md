@@ -146,3 +146,9 @@ remeshing across all native ledgers. `program_organic` compiles scalar controls;
 bridge second-loop and remesh pin targets resolve again on regeneration.
 [Derived skin/detail requests](../../docs/character-api.md) remain read-only with
 explicit revision guards and separate serialized state.
+
+[Anatomy modeling](../../docs/anatomy-modeling-plan.md) adds bounded intrinsic
+surface traces, curve-guided brushes, hard-handle ARAP and authored quad-junction
+templates. Geometry lives in the four operation modules; `program_anatomy` resolves
+scalar controls and count-checked secondary targets. All native ledgers are guarded
+by `anatomy_modeling_tools_v1`. Optimization remains paused.

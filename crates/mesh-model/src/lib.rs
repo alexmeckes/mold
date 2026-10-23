@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 //! Logical polygon modeling and bounded GPU construction recipes.
+pub mod arap_deform;
 pub mod branch_surface;
 pub mod character_detail;
 pub mod character_remesh;
@@ -8,12 +9,15 @@ pub mod character_shape;
 pub mod character_skin;
 pub mod character_topology;
 pub mod character_weights;
+pub mod curve_sculpt;
+pub mod quad_junction;
 pub mod quad_resample_boundary;
 pub mod quad_shell;
 pub mod quad_transition_bridge;
 pub mod surface_matched_bridge;
 pub mod surface_matched_fill;
 pub mod surface_support_loop;
+pub mod surface_trace;
 pub mod variable_profile_bevel;
 pub use surface_matched_bridge::SurfaceMatchedBridgeParameters;
 pub use surface_matched_fill::SurfaceMatchedFillParameters;
@@ -350,6 +354,26 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    SurfaceTrace {
+        faces: Vec<FaceId>,
+        params: surface_trace::Params,
+    },
+    CurveSculpt {
+        faces: Vec<FaceId>,
+        pins: Vec<VertexId>,
+        masks: Vec<character_shape::VertexMaskGroup>,
+        params: Box<curve_sculpt::Params>,
+    },
+    ArapDeform {
+        vertices: Vec<VertexId>,
+        pins: Vec<VertexId>,
+        handles: Vec<arap_deform::Handle>,
+        params: arap_deform::Params,
+    },
+    QuadJunction {
+        faces: Vec<FaceId>,
+        params: Box<quad_junction::QuadJunctionPatch>,
+    },
     RetopoStrip {
         edges: Vec<EdgeId>,
         params: character_retopology::StripParameters,
@@ -1549,6 +1573,24 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::SurfaceTrace { faces, params } => {
+            return surface_trace::build(source, faces, params);
+        }
+        Operation::CurveSculpt {
+            faces,
+            pins,
+            masks,
+            params,
+        } => return curve_sculpt::build(source, faces, pins, masks, params),
+        Operation::ArapDeform {
+            vertices,
+            pins,
+            handles,
+            params,
+        } => return arap_deform::build(source, vertices, pins, handles, params),
+        Operation::QuadJunction { faces, params } => {
+            return quad_junction::build(source, faces, params);
+        }
         Operation::RetopoStrip {
             edges,
             params,
@@ -2036,6 +2078,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::SurfaceTrace { .. }
+        | Operation::CurveSculpt { .. }
+        | Operation::ArapDeform { .. }
+        | Operation::QuadJunction { .. }
         | Operation::RetopoStrip { .. }
         | Operation::RetopoBridge { .. }
         | Operation::RetopoPatch { .. }
