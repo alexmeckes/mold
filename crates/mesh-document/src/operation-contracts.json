@@ -8983,7 +8983,7 @@
       "1..4 rings with finite positive strictly increasing absolute chart_width and finite signed depth. projection_normal must be finite nonzero and face all source triangles with well-conditioned positive projected area. Width is supporting-line distance in this orthographic chart, never geodesic or surface-tangent distance.",
       "Offset convex corners use miters bounded to eight widths; collinear samples translate inward. Collapsed offset corners, source chart folds, ambiguous surface lifts and output collisions reject atomically.",
       "Ring chart points are lifted by source represented-triangle barycentric interpolation, then displaced by depth along normalized projection_normal. Cap interior chart displacement solves a positive mean-value graph Laplacian with final ring boundary displacement, then uses the same source lift and final depth. Cap graph retained; interior coordinates redistribute.",
-      "2..32 source quads; 4..64 boundary samples; <=64 new guides and <=64 output quads; <=16384 total vertices, 32768 source edges and 4096 output faces; shared quad-junction field, winding and collision audits apply. Before f32 rounding, coordinates <=1e8 and roundoff <=8e-6 times min(source edges, width gaps, nonzero depths and successive depth differences); interior normalized solve pivots >1e-10 and residual <=1e-8 times that feature minimum."
+      "2..32 source quads; 4..64 boundary samples; <=64 new guides and <=64 output quads; conservative pre-retirement source vertices plus guides <=16384, source faces plus generated faces <=4096, and <=32768 source edges; shared quad-junction field, winding and collision audits apply. Before f32 rounding, coordinates <=1e8 and roundoff <=8e-6 times min(source edges, width gaps, nonzero depths and successive depth differences); interior normalized solve pivots >1e-10 and residual <=1e-8 times that feature minimum."
     ],
     "attribute_policy": "Uniform material/shading, coherent source UV0/optional UV1/colors sampled by shared quad-junction nearest-source-triangle field policy at new positions; source boundary and outside exact; protected retiring edges and incompatible fields reject. New edges unmarked.",
     "face_roles": [
@@ -9139,6 +9139,7 @@
       "source_faces": 4096,
       "patch_faces": 256,
       "boundary_edges": 256,
+      "boundary_incident_faces": 1024,
       "free_vertices": 512,
       "triangulated_graph_edges": 16384,
       "authored_points": 1024,
@@ -9223,6 +9224,6 @@
         }
       }
     },
-    "example_context": "Direct shape on a size [2,2] plane with its quad explicitly marked ZeroTwo; resolve current face IDs. See runnable scalar patch example for a four-face cap and secondary pin Target."
+    "example_context": "Direct shape on a size [2,2] plane with its quad explicitly marked ZeroTwo; resolve current face IDs. See runnable scalar patch example for a four-face cap and parameter regeneration."
   }
 }

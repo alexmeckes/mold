@@ -285,7 +285,9 @@ def reshape(s, target, label, axis, factor=.9, shift=.008):
     pinned = {0, len(loop)//2}
     points = [[p[k] if k != axis or i in pinned else center+factor*(p[k]-center)+shift
                for k in range(3)] for i, p in enumerate(anchors)]
-    strength = .8
+    # Use authored represented targets directly; partial-strength interpolation
+    # can reject sub-ULP travel under the existing contour precision contract.
+    strength = 1.
     head.apply(s, label, dict(kind="fit_patch_boundary", points=points,
                landmarks=[dict(source=p, point_index=i, pinned=i in pinned) for i, p in enumerate(anchors)],
                pins=None, strength=strength, params=dict(iterations=256, tolerance=.0001)), target)

@@ -314,14 +314,15 @@ pub fn build(
         if pivot <= 1e-10 {
             return Err(unsupported("curved inset interior solve is singular"));
         }
-        for k in i..m + 2 {
-            matrix[i][k] /= pivot;
+        for value in &mut matrix[i][i..] {
+            *value /= pivot;
         }
-        for j in 0..m {
+        let pivot_row = matrix[i].clone();
+        for (j, row) in matrix.iter_mut().enumerate() {
             if j != i {
-                let factor = matrix[j][i];
-                for k in i..m + 2 {
-                    matrix[j][k] -= factor * matrix[i][k];
+                let factor = row[i];
+                for (value, pivot_value) in row[i..].iter_mut().zip(&pivot_row[i..]) {
+                    *value -= factor * pivot_value;
                 }
             }
         }

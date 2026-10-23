@@ -100,6 +100,11 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 ### Characters
 
+- [Surface-following regions](surface-following-modeling-plan.md): signed local-normal extrusion, width-driven projected insets and boundary-driven patch deformation.
+- [Normal region extrusion](extrude-normal-region.md): frozen source normal fields, taper and segmented walls.
+- [Width-driven curved inset](inset-curved-region.md): chart widths, source-triangle lifting and interior redistribution.
+- [Boundary-driven patch fitting](fit-patch-boundary.md): polyline targets and pinned ARAP interior deformation.
+
 - [Curved character regions](curved-character-modeling-plan.md): attached curved extrusion, authored multi-face inset rings and landmark-based contour fitting.
 - [Curved region extrusion](curved-region-extrude.md): quad-disk cap transforms in an authored frame, with segmented quad walls.
 - [Multi-face quad insets](quad-region-inset.md): explicit spatial rings retaining source cap connectivity.

@@ -2264,6 +2264,16 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        if matches!(operation, Edit::FitPatchBoundary { .. })
+                            && (target.entity_kind != EntityKind::Face
+                                || target.min_count < 1
+                                || target.max_count > 256)
+                        {
+                            return Err(failure(
+                                None,
+                                "patch fitting requires 1..256 count-checked faces",
+                            ));
+                        }
                         for secondary in crate::program_anatomy::dependencies(operation, target)?
                             .into_iter()
                             .chain(crate::program_facial::dependencies(operation, target)?)
@@ -2444,13 +2454,20 @@ impl Program {
                             dependencies.push(second);
                         }
                         if let Some(pins) = operation.pin_target() {
+                            let max_pins = if matches!(operation, Edit::FitPatchBoundary { .. }) {
+                                4096
+                            } else {
+                                256
+                            };
                             if pins.entity_kind != EntityKind::Vertex
                                 || pins.min_count < 1
-                                || pins.max_count > 256
+                                || pins.max_count > max_pins
                             {
                                 return Err(failure(
                                     None,
-                                    "pins requires a count-checked vertex target with 1..256 vertices",
+                                    format!(
+                                        "pins requires a count-checked vertex target with 1..{max_pins} vertices"
+                                    ),
                                 ));
                             }
                             pins.validate(&names.difference(&body_names).cloned().collect())?;

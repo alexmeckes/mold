@@ -28,6 +28,9 @@ vertices lie on the source triangles; the new quad faces may span source triangl
 boundaries and do not promise identical surface coverage or analytic curvature.
 The source must be a single-valued surface in this chart; inconsistent multiple
 lift heights reject. The source's explicit quad diagonal determines the lift.
+Triangle containment allows a `1e-7` barycentric tolerance. Near shared edges,
+candidate lift heights must agree within `4e-7` times chart extent. Surface
+placement is subject to these tolerances and the f32 bounds below.
 
 Cap interior chart displacements solve a positive mean-value graph Laplacian with
 the last ring's boundary displacement as Dirichlet data. Linear precision preserves
@@ -39,8 +42,9 @@ claiming preservation of angles, volume or a subdivision limit surface.
 The shared [quad region inset](quad-region-inset.md) constructor audits winding,
 strict convex output quad corners, full-mesh collisions, precision and attributes.
 There are 2..32 source quads, 4..64 boundary samples, at most 64 ring-plus-interior
-guides and 64 generated quads, 16384 total vertices, 32768 source edges and 4096
-output faces. Source interior valences must be 3..5 and chart fans well conditioned.
+guides and 64 generated quads, 32768 source edges, and conservative
+pre-retirement bounds of source vertices plus guides <=16384 and source faces
+plus generated faces <=4096. Source interior valences must be 3..5 and chart fans well conditioned.
 UV0/optional UV1/colors must be coherent; material and shading uniform. New fields
 sample the nearest source triangle at each displaced guide. Outside faces, original
 boundary positions and persistent edge policies remain exact; retiring protected

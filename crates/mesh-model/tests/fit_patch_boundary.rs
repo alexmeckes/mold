@@ -185,6 +185,12 @@ fn no_op_and_all_pinned_constraints_preserve_mesh_exactly() {
 #[test]
 fn neighboring_boundary_owners_deform_but_other_positions_stay_exact() {
     let mut m = grid(false);
+    // Inset retires the interior edges; this fixture tests neighboring owners,
+    // while the rigid-contour test separately exercises protected attributes.
+    for edge in m.edges.values_mut() {
+        edge.seam = false;
+        edge.crease = 0.;
+    }
     // Add a collar through the public inset primitive: its cap is a four-quad disk.
     let inset = Operation::QuadRegionInset {
         faces: m.faces.keys().copied().collect(),

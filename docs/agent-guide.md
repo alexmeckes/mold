@@ -409,3 +409,25 @@ Pinned landmarks must equal their authored target points. Uniform spacing applie
 to source vertices between landmarks along the authored polyline, not final chord
 lengths. All three expose selection and scalar-program wrappers; discover each
 schema rather than assuming a shared `params` envelope.
+
+
+### Surface-following regions
+
+Use [normal region extrusion](extrude-normal-region.md) for signed movement along
+frozen selected-face-area vertex normals. Its scalar taper scales the source
+patch about its unique-vertex centroid, including curved depth; distance is a
+pure normal offset only when taper is one. Use `cap` for continuation.
+
+[Width-driven curved inset](inset-curved-region.md) consumes a quad disk and an
+explicit `projection_normal`. Each ring has an absolute increasing `chart_width`
+and signed `depth`. Width is a supporting-line distance in the projection chart;
+depth follows the chart normal after lifting onto source triangles. The tool
+redistributes interior cap vertices and publishes the authored inset's named roles.
+It does not measure geodesic widths or preserve the complete interior surface.
+
+[Boundary-driven patch fitting](fit-patch-boundary.md) consumes a face disk, closed
+polyline points and exact source landmarks. Boundary constraints drive the
+existing ARAP interior solver; separate optional vertex pins stay fixed. Selection
+edits take solver settings in `params`, while programs take `iterations` and
+`tolerance` directly. Resolve secondary pins again on regeneration. Existing
+loop-only fitting remains available when no interior solve is wanted.

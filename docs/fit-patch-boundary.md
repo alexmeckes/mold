@@ -31,7 +31,8 @@ or required to pass validation.
 Select 1..256 explicit-diagonal quads without holes, forming one consistently
 oriented manifold disk with one 3..256-edge boundary. Interior vertices cannot
 attach to outside faces. The source is bounded to 4096 vertices, 8192 edges and
-4096 faces; at most 512 free vertices and 16384 triangulated graph edges enter
+4096 faces, with at most 1024 faces incident to boundary vertices; at most
+512 free vertices and 16384 triangulated graph edges enter
 the solve. Affected faces, including neighboring owners, must be triangles or
 explicit-diagonal quads without holes. Existing ARAP constraints retain three
 noncollinear hard constraints per touched component, nonsingular factorization,

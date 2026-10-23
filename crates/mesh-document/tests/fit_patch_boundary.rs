@@ -94,6 +94,7 @@ fn semantic_pin_target_count_kind_and_scalar_conversion_are_atomic() {
     let mut p = program_value();
     let target = json!({"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[0,0,0],"max":[0,0,0]}},"entity_kind":"vertex","min_count":1,"max_count":1});
     p["steps"][3]["action"]["operation"]["pins"] = target;
+    p["steps"][3]["action"]["operation"]["pins"]["max_count"] = json!(4096);
     let mut d = Document::new(PolyMesh::default()).unwrap();
     d.apply_commands(
         "pin",
@@ -106,14 +107,15 @@ fn semantic_pin_target_count_kind_and_scalar_conversion_are_atomic() {
     let pinned = d.resolve_selection("$fit.vertices.pins").unwrap();
     assert_eq!(pinned.len(), 1);
     assert!(d.mesh().vertices.values().any(|p| *p == [0.; 3]));
-    for case in 0..4 {
+    for case in 0..5 {
         let mut bad = p.clone();
         let operation = &mut bad["steps"][3]["action"]["operation"];
         match case {
             0 => operation["pins"]["min_count"] = json!(2),
             1 => operation["pins"]["entity_kind"] = json!("face"),
             2 => operation["strength"] = json!(1e-100),
-            _ => operation["tolerance"] = json!(1e100),
+            3 => operation["tolerance"] = json!(1e100),
+            _ => operation["pins"]["max_count"] = json!(4097),
         }
         let mut empty = Document::new(PolyMesh::default()).unwrap();
         let before = empty.content().clone();
