@@ -523,3 +523,21 @@ all three operations require `subdivision_form_controls_v1` for native replay.
 See runnable examples for [directional handles](examples/subdivision-directional-handles.jsonl),
 [frame fitting](examples/subdivision-frame-fit.jsonl) and
 [view fitting](examples/subdivision-view-contour-fit.jsonl).
+
+### Joint constraints, brushes and rim gaps
+
+Use [constrained subdivision modeling](constrained-subdivision-modeling.md) to solve
+position/frame/multiple-view targets together, or to fair a patch while retaining
+those targets within their explicit tolerances. Fairing must reduce the documented
+finite subdivision bending measure; its weight cannot override the error bounds.
+
+Quad-cage curve brushes take an authored local sample curve and a separate list of
+influence samples. Scalar curve masks control the brush profile; they are not exact
+cage pins. Paired contour spacing takes two explicitly matched connected sample
+chains with positive gaps, and audits frozen midpoint/direction errors. Sampled gaps
+are not continuous surface clearance. Both use separately resolved cage pins.
+
+All four have revision-guarded prospective inspections and direct, named-selection,
+Scalar-program and JSONL interfaces. Preserve authored f64 values and resolve every
+sample face independently on regeneration. Native recovery requires
+`subdivision_constrained_form_v1`; the feature guide contains runnable examples.

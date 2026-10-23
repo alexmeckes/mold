@@ -132,7 +132,18 @@ pub fn build_handles_with_report(
     handles: &[Handle],
     params: &Params,
 ) -> Result<(OperationPlan, Report), ModelError> {
-    solve_handles(source, faces, pins, handles, params, None)
+    solve_handles(
+        source,
+        faces,
+        pins,
+        handles,
+        params,
+        SolveOptions {
+            measurement: None,
+            bending_weight: 0.,
+            allow_duplicates: false,
+        },
+    )
 }
 /// Plan a projected solve, retaining the same publication recipe boundary.
 pub fn build_projected_handles(
@@ -179,7 +190,23 @@ pub fn build_projected_handles_with_report(
         })
         .collect::<Vec<_>>();
     let axes = handles.iter().map(|h| h.axes.clone()).collect::<Vec<_>>();
-    solve_handles(source, faces, pins, &ordinary, params, Some(&axes))
+    solve_handles(
+        source,
+        faces,
+        pins,
+        &ordinary,
+        params,
+        SolveOptions {
+            measurement: Some(&axes),
+            bending_weight: 0.,
+            allow_duplicates: false,
+        },
+    )
+}
+struct SolveOptions<'a> {
+    measurement: Option<&'a [Vec<Point>]>,
+    bending_weight: f64,
+    allow_duplicates: bool,
 }
 fn solve_handles(
     source: &PolyMesh,
@@ -187,8 +214,13 @@ fn solve_handles(
     pins: &[VertexId],
     handles: &[Handle],
     params: &Params,
-    measurement: Option<&[Vec<Point>]>,
+    options: SolveOptions<'_>,
 ) -> Result<(OperationPlan, Report), ModelError> {
+    let SolveOptions {
+        measurement,
+        bending_weight,
+        allow_duplicates,
+    } = options;
     let error_squared = |delta: Point, index: usize| -> f64 {
         match measurement {
             None => norm(delta).powi(2),
@@ -233,7 +265,7 @@ fn solve_handles(
     // This bounded-source check includes full structural and geometric validation.
     boundary_extrude::source_budget(source)?;
     for (i, h) in handles.iter().enumerate() {
-        if handles[..i].iter().any(|x| x.sample == h.sample) {
+        if !allow_duplicates && handles[..i].iter().any(|x| x.sample == h.sample) {
             return Err(invalid("duplicate subdivision sample address"));
         }
     }
@@ -394,6 +426,18 @@ fn solve_handles(
             / free.len() as f64
     };
 
+    let bending_rows = if bending_weight > 0. {
+        finite_bending_rows(&polygons, &lookup, &interior)?
+    } else {
+        Vec::new()
+    };
+    let bending = |p: &[Point]| {
+        bending_rows
+            .iter()
+            .map(|r| norm(mask_value(r, p)).powi(2))
+            .sum::<f64>()
+            / bending_rows.len().max(1) as f64
+    };
     let regularization = f64::from(params.regularization);
     let mut matrix = vec![vec![0.; ids.len()]; ids.len()];
     for row in &rows {
@@ -433,6 +477,20 @@ fn solve_handles(
                     }
                 }
             }
+            for row in &bending_rows {
+                let w = row.get(&i).copied().unwrap_or(0.);
+                let weight = bending_weight / bending_rows.len().max(1) as f64;
+                for k in 0..3 {
+                    a[k][k] += weight * w * w;
+                    b[k] -= weight
+                        * w
+                        * row
+                            .iter()
+                            .filter(|(j, _)| **j != i)
+                            .map(|(&j, &v)| v * p[j][k])
+                            .sum::<f64>();
+                }
+            }
             return bounded_quadratic(a, b, rest[i], radius);
         }
         let diagonal = matrix[i][i];
@@ -456,14 +514,15 @@ fn solve_handles(
         });
         Ok(project(q, rest[i], radius))
     };
-    let initial_objective = baseline
-        .iter()
-        .zip(handles)
-        .enumerate()
-        .map(|(i, (p, h))| error_squared(difference(*p, h.target.map(f64::from)), i))
-        .sum::<f64>()
-        / handles.len() as f64
-        / scale.powi(2);
+    let initial_objective = bending_weight * bending(&rest)
+        + baseline
+            .iter()
+            .zip(handles)
+            .enumerate()
+            .map(|(i, (p, h))| error_squared(difference(*p, h.target.map(f64::from)), i))
+            .sum::<f64>()
+            / handles.len() as f64
+            / scale.powi(2);
     let mut points = rest.clone();
     let mut iterations = 0;
     for iteration in 1..=params.iterations {
@@ -591,7 +650,8 @@ fn solve_handles(
         .fold(0., f64::max);
     let final_data_error = data_error(&points);
     let final_fidelity = fidelity(&points);
-    let objective = final_data_error + regularization * final_fidelity;
+    let objective =
+        final_data_error + regularization * final_fidelity + bending_weight * bending(&points);
     if !objective.is_finite()
         || !projected_residual.is_finite()
         || projected_residual > f64::from(params.tolerance)
@@ -668,7 +728,8 @@ fn solve_handles(
         .sum::<f64>();
     let final_squared_error = errors.iter().map(|e| e * e).sum::<f64>();
     // A represented no-op is accepted only when every original target already meets its bound.
-    if final_squared_error.partial_cmp(&initial_squared_error) != Some(std::cmp::Ordering::Less)
+    if bending_weight == 0.
+        && final_squared_error.partial_cmp(&initial_squared_error) != Some(std::cmp::Ordering::Less)
         && !(moved.is_empty() && errors.iter().all(|e| *e <= f64::from(params.max_error)))
     {
         return Err(unsupported(
@@ -676,8 +737,16 @@ fn solve_handles(
         ));
     }
     let target_rms_error = (errors.iter().map(|e| e * e).sum::<f64>() / errors.len() as f64).sqrt();
-    if target_rms_error.powi(2) / (scale * scale) + regularization * final_fidelity
-        > initial_objective
+    let represented_objective =
+        target_rms_error.powi(2) / (scale * scale) + regularization * final_fidelity;
+    let represented_objective = if bending_weight > 0. {
+        represented_objective + bending_weight * bending(&points)
+    } else {
+        represented_objective
+    };
+    if !represented_objective.is_finite()
+        || objective > initial_objective
+        || represented_objective > initial_objective
     {
         return Err(unsupported("represented sampled objective did not improve"));
     }
@@ -693,7 +762,7 @@ fn solve_handles(
             handles: handles.len(),
             normalization_edge_length: scale,
             initial_objective,
-            objective: target_rms_error.powi(2) / (scale * scale) + regularization * final_fidelity,
+            objective: represented_objective,
             max_displacement: maximum,
             max_quantization_error,
             normalized_quantization_error: max_quantization_error / scale,
@@ -1017,4 +1086,127 @@ pub fn evaluate_sample_frames(
             })
         })
         .collect()
+}
+
+/// Internal coupled projected solve; bending is the mean squared finite
+/// Catmull–Clark vertex/edge umbrella residual, normalized by shortest edge squared.
+pub(crate) fn solve_coupled(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    handles: &[ProjectedHandle],
+    params: &Params,
+    bending_weight: f64,
+) -> Result<(OperationPlan, Report), ModelError> {
+    let ordinary = handles
+        .iter()
+        .map(|h| Handle {
+            sample: h.sample.clone(),
+            target: h.target,
+        })
+        .collect::<Vec<_>>();
+    let axes = handles.iter().map(|h| h.axes.clone()).collect::<Vec<_>>();
+    solve_handles(
+        source,
+        faces,
+        pins,
+        &ordinary,
+        params,
+        SolveOptions {
+            measurement: Some(&axes),
+            bending_weight,
+            allow_duplicates: true,
+        },
+    )
+}
+
+fn accumulate(out: &mut Mask, mask: &Mask, weight: f64) {
+    for (&i, &v) in mask {
+        *out.entry(i).or_default() += weight * v;
+    }
+}
+pub(crate) fn finite_bending_rows(
+    polygons: &[Vec<VertexId>],
+    lookup: &BTreeMap<VertexId, usize>,
+    interior: &BTreeSet<VertexId>,
+) -> Result<Vec<Mask>, ModelError> {
+    let (_, internal_edges) = quad_junction::disk(polygons, None)?;
+    let face_masks = polygons
+        .iter()
+        .map(|q| q.iter().map(|v| (lookup[v], 0.25)).collect::<Mask>())
+        .collect::<Vec<_>>();
+    let mut edge_masks = BTreeMap::new();
+    for pair in &internal_edges {
+        let adjacent = polygons
+            .iter()
+            .enumerate()
+            .filter(|(_, q)| (0..4).any(|i| key([q[i], q[(i + 1) % 4]]) == *pair))
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>();
+        let mut mask = Mask::from([(lookup[&pair[0]], 0.25), (lookup[&pair[1]], 0.25)]);
+        for f in adjacent {
+            accumulate(&mut mask, &face_masks[f], 0.25);
+        }
+        edge_masks.insert(*pair, mask);
+    }
+    let mut vertex_masks = BTreeMap::new();
+    for &v in interior {
+        let edges = internal_edges
+            .iter()
+            .filter(|e| e.contains(&v))
+            .collect::<Vec<_>>();
+        let n = edges.len();
+        let incident = polygons
+            .iter()
+            .enumerate()
+            .filter(|(_, q)| q.contains(&v))
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>();
+        if !(3..=16).contains(&n) || incident.len() != n {
+            return Err(unsupported(
+                "subdivision fairing supports complete interior valence 3..16",
+            ));
+        }
+        let mut mask = Mask::from([(lookup[&v], (n as f64 - 3.) / n as f64)]);
+        for f in incident {
+            accumulate(&mut mask, &face_masks[f], 1. / (n * n) as f64);
+        }
+        for e in edges {
+            for vertex in e {
+                *mask.entry(lookup[vertex]).or_default() += 1. / (n * n) as f64;
+            }
+        }
+        vertex_masks.insert(v, mask);
+    }
+    let mut rows = vec![];
+    for &v in interior {
+        let edges = internal_edges
+            .iter()
+            .filter(|e| e.contains(&v))
+            .collect::<Vec<_>>();
+        let mut row = vertex_masks[&v].clone();
+        for e in &edges {
+            accumulate(&mut row, &edge_masks[*e], -1. / edges.len() as f64);
+        }
+        rows.push(row);
+    }
+
+    for pair in internal_edges
+        .iter()
+        .filter(|e| e.iter().all(|v| interior.contains(v)))
+    {
+        let mut row = edge_masks[pair].clone();
+        for v in pair {
+            accumulate(&mut row, &vertex_masks[v], -0.25);
+        }
+        for (f, _) in polygons
+            .iter()
+            .enumerate()
+            .filter(|(_, q)| (0..4).any(|i| key([q[i], q[(i + 1) % 4]]) == *pair))
+        {
+            accumulate(&mut row, &face_masks[f], -0.25);
+        }
+        rows.push(row);
+    }
+    Ok(rows)
 }

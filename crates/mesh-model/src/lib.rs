@@ -134,6 +134,9 @@ pub mod repetition;
 pub mod shell_finish;
 mod solid_orientation;
 pub mod subdivision;
+pub mod subdivision_constraint;
+pub mod subdivision_contour_spacing;
+pub mod subdivision_curve_brush;
 pub mod subdivision_directional;
 pub mod subdivision_fit;
 pub mod subdivision_form;
@@ -464,6 +467,30 @@ pub enum Operation {
         #[serde(default)]
         pins: Vec<VertexId>,
         params: Box<subdivision_directional::Params>,
+    },
+    SubdivisionJointFit {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: Box<subdivision_constraint::JointFitParams>,
+    },
+    SubdivisionConstrainedFair {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: Box<subdivision_constraint::FairParams>,
+    },
+    SubdivisionCurveBrush {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: Box<subdivision_curve_brush::Params>,
+    },
+    SubdivisionContourSpacing {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: Box<subdivision_contour_spacing::Params>,
     },
     SubdivisionFrameFit {
         faces: Vec<FaceId>,
@@ -1819,6 +1846,26 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             pins,
             params,
         } => return subdivision_directional::build(source, faces, pins, params),
+        Operation::SubdivisionJointFit {
+            faces,
+            pins,
+            params,
+        } => return subdivision_constraint::build_joint_fit(source, faces, pins, params),
+        Operation::SubdivisionConstrainedFair {
+            faces,
+            pins,
+            params,
+        } => return subdivision_constraint::build_constrained_fair(source, faces, pins, params),
+        Operation::SubdivisionCurveBrush {
+            faces,
+            pins,
+            params,
+        } => return subdivision_curve_brush::build(source, faces, pins, params),
+        Operation::SubdivisionContourSpacing {
+            faces,
+            pins,
+            params,
+        } => return subdivision_contour_spacing::build(source, faces, pins, params),
         Operation::SubdivisionFrameFit {
             faces,
             pins,
@@ -2419,6 +2466,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::CurveSculpt { .. }
         | Operation::ArapDeform { .. }
         | Operation::SubdivisionDirectionalHandles { .. }
+        | Operation::SubdivisionJointFit { .. }
+        | Operation::SubdivisionConstrainedFair { .. }
+        | Operation::SubdivisionCurveBrush { .. }
+        | Operation::SubdivisionContourSpacing { .. }
         | Operation::SubdivisionFrameFit { .. }
         | Operation::SubdivisionViewContourFit { .. }
         | Operation::SubdivisionSurfaceHandles { .. }

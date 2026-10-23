@@ -20,6 +20,7 @@ pub mod program_attached_curve;
 pub mod program_attached_loft;
 pub mod program_boundary;
 pub mod program_character;
+pub mod program_constrained_form;
 pub mod program_detail;
 pub mod program_facial;
 pub mod program_features;
@@ -252,6 +253,26 @@ pub enum SelectionOperation {
         #[serde(default)]
         pins: Option<String>,
         params: Box<program_form_control::Directional<String, f32>>,
+    },
+    SubdivisionJointFit {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<program_constrained_form::JointFit<String, f64, f32>>,
+    },
+    SubdivisionConstrainedFair {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<program_constrained_form::ConstrainedFair<String, f64, f32>>,
+    },
+    SubdivisionCurveBrush {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<program_constrained_form::CurveBrush<String, f64, f32>>,
+    },
+    SubdivisionContourSpacing {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<program_constrained_form::ContourSpacing<String, f64, f32>>,
     },
     SubdivisionFrameFit {
         #[serde(default)]
@@ -1930,6 +1951,28 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             params: *params,
         },
         SelectionOperation::SubdivisionDirectionalHandles { pins, params } => params
+            .resolve_operation(
+                c,
+                faces()?,
+                program_character::resolve_vertices(c, pins.as_deref())?,
+            )?,
+        SelectionOperation::SubdivisionJointFit { pins, params } => params.resolve_operation(
+            c,
+            faces()?,
+            program_character::resolve_vertices(c, pins.as_deref())?,
+        )?,
+        SelectionOperation::SubdivisionConstrainedFair { pins, params } => params
+            .resolve_operation(
+                c,
+                faces()?,
+                program_character::resolve_vertices(c, pins.as_deref())?,
+            )?,
+        SelectionOperation::SubdivisionCurveBrush { pins, params } => params.resolve_operation(
+            c,
+            faces()?,
+            program_character::resolve_vertices(c, pins.as_deref())?,
+        )?,
+        SelectionOperation::SubdivisionContourSpacing { pins, params } => params
             .resolve_operation(
                 c,
                 faces()?,

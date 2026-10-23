@@ -263,6 +263,26 @@ pub enum Edit {
         pins: Option<Target>,
         params: Box<crate::program_form_control::Directional<Target, Scalar>>,
     },
+    SubdivisionJointFit {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<crate::program_constrained_form::JointFit<Target, Scalar>>,
+    },
+    SubdivisionConstrainedFair {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<crate::program_constrained_form::ConstrainedFair<Target, Scalar>>,
+    },
+    SubdivisionCurveBrush {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<crate::program_constrained_form::CurveBrush<Target, Scalar>>,
+    },
+    SubdivisionContourSpacing {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<crate::program_constrained_form::ContourSpacing<Target, Scalar>>,
+    },
     SubdivisionFrameFit {
         #[serde(default)]
         pins: Option<Target>,
@@ -1321,6 +1341,10 @@ impl Edit {
             | Self::RemeshTriangles { pins, .. }
             | Self::FitPatchBoundary { pins, .. }
             | Self::SubdivisionDirectionalHandles { pins, .. }
+            | Self::SubdivisionJointFit { pins, .. }
+            | Self::SubdivisionConstrainedFair { pins, .. }
+            | Self::SubdivisionCurveBrush { pins, .. }
+            | Self::SubdivisionContourSpacing { pins, .. }
             | Self::SubdivisionFrameFit { pins, .. }
             | Self::SubdivisionViewContourFit { pins, .. }
             | Self::SubdivisionSurfaceHandles { pins, .. }
@@ -1460,6 +1484,28 @@ impl Edit {
             },
             Self::SubdivisionDirectionalHandles { params, .. } => {
                 SelectionOperation::SubdivisionDirectionalHandles {
+                    pins: None,
+                    params: Box::new(params.compile(p)?),
+                }
+            }
+            Self::SubdivisionJointFit { params, .. } => SelectionOperation::SubdivisionJointFit {
+                pins: None,
+                params: Box::new(params.compile(p)?),
+            },
+            Self::SubdivisionConstrainedFair { params, .. } => {
+                SelectionOperation::SubdivisionConstrainedFair {
+                    pins: None,
+                    params: Box::new(params.compile(p)?),
+                }
+            }
+            Self::SubdivisionCurveBrush { params, .. } => {
+                SelectionOperation::SubdivisionCurveBrush {
+                    pins: None,
+                    params: Box::new(params.compile(p)?),
+                }
+            }
+            Self::SubdivisionContourSpacing { params, .. } => {
+                SelectionOperation::SubdivisionContourSpacing {
                     pins: None,
                     params: Box::new(params.compile(p)?),
                 }
@@ -2519,6 +2565,9 @@ impl Program {
                             .chain(crate::program_surface_control::dependencies(
                                 operation, target,
                             )?)
+                            .chain(crate::program_constrained_form::dependencies(
+                                operation, target,
+                            )?)
                             .chain(crate::program_form_control::dependencies(
                                 operation, target,
                             )?)
@@ -3297,6 +3346,7 @@ impl Step {
                 crate::program_anatomy::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_surface_control::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_form_control::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_constrained_form::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_facial::bind(operation, &mut compiled, c, &self.name)?;
                 if let (
                     Edit::CharacterShape {
@@ -3452,6 +3502,10 @@ impl Step {
                     match &mut compiled {
                         SelectionOperation::SpaceLoop { pins, .. }
                         | SelectionOperation::SubdivisionDirectionalHandles { pins, .. }
+                        | SelectionOperation::SubdivisionJointFit { pins, .. }
+                        | SelectionOperation::SubdivisionConstrainedFair { pins, .. }
+                        | SelectionOperation::SubdivisionCurveBrush { pins, .. }
+                        | SelectionOperation::SubdivisionContourSpacing { pins, .. }
                         | SelectionOperation::SubdivisionFrameFit { pins, .. }
                         | SelectionOperation::SubdivisionViewContourFit { pins, .. }
                         | SelectionOperation::SubdivisionSurfaceHandles { pins, .. }

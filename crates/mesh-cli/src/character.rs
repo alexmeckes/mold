@@ -183,6 +183,30 @@ pub(crate) enum SurfaceRequest {
         selection: String,
         params: mesh_document::program_anatomy::SelectionTrace,
     },
+    InspectSubdivisionJointFit {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_document::program_constrained_form::JointFit<String, f64, f32>>,
+    },
+    InspectSubdivisionConstrainedFair {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_document::program_constrained_form::ConstrainedFair<String, f64, f32>>,
+    },
+    InspectSubdivisionCurveBrush {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_document::program_constrained_form::CurveBrush<String, f64, f32>>,
+    },
+    InspectSubdivisionContourSpacing {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_document::program_constrained_form::ContourSpacing<String, f64, f32>>,
+    },
     InspectSubdivisionDirectionalHandles {
         selection: String,
         #[serde(default)]
@@ -415,6 +439,123 @@ pub(crate) fn surface(
                 })
                 .collect::<mesh_document::Result<Vec<_>>>()?;
             json!({"points":mesh_model::subdivision_surface::evaluate_samples(mesh,&samples)?,"subdivision_levels":1})
+        }
+        SurfaceRequest::InspectSubdivisionJointFit {
+            selection,
+            pins,
+            params,
+        } => {
+            let faces = selected_faces(
+                document,
+                &selection,
+                "subdivision inspection requires faces",
+            )?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let operation = params.resolve_operation(document.content(), faces, pins)?;
+            let mesh_model::Operation::SubdivisionJointFit {
+                faces,
+                pins,
+                params,
+            } = operation
+            else {
+                unreachable!()
+            };
+            let (_, report) = mesh_model::subdivision_constraint::build_joint_fit_with_report(
+                mesh, &faces, &pins, &params,
+            )?;
+            json!({"report":report})
+        }
+        SurfaceRequest::InspectSubdivisionConstrainedFair {
+            selection,
+            pins,
+            params,
+        } => {
+            let faces = selected_faces(
+                document,
+                &selection,
+                "subdivision inspection requires faces",
+            )?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let operation = params.resolve_operation(document.content(), faces, pins)?;
+            let mesh_model::Operation::SubdivisionConstrainedFair {
+                faces,
+                pins,
+                params,
+            } = operation
+            else {
+                unreachable!()
+            };
+            let (_, report) =
+                mesh_model::subdivision_constraint::build_constrained_fair_with_report(
+                    mesh, &faces, &pins, &params,
+                )?;
+            json!({"report":report})
+        }
+        SurfaceRequest::InspectSubdivisionCurveBrush {
+            selection,
+            pins,
+            params,
+        } => {
+            let faces = selected_faces(
+                document,
+                &selection,
+                "subdivision inspection requires faces",
+            )?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let operation = params.resolve_operation(document.content(), faces, pins)?;
+            let mesh_model::Operation::SubdivisionCurveBrush {
+                faces,
+                pins,
+                params,
+            } = operation
+            else {
+                unreachable!()
+            };
+            let (_, report) = mesh_model::subdivision_curve_brush::build_with_report(
+                mesh, &faces, &pins, &params,
+            )?;
+            json!({"report":report})
+        }
+        SurfaceRequest::InspectSubdivisionContourSpacing {
+            selection,
+            pins,
+            params,
+        } => {
+            let faces = selected_faces(
+                document,
+                &selection,
+                "subdivision inspection requires faces",
+            )?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let operation = params.resolve_operation(document.content(), faces, pins)?;
+            let mesh_model::Operation::SubdivisionContourSpacing {
+                faces,
+                pins,
+                params,
+            } = operation
+            else {
+                unreachable!()
+            };
+            let (_, report) = mesh_model::subdivision_contour_spacing::build_with_report(
+                mesh, &faces, &pins, &params,
+            )?;
+            json!({"report":report})
         }
         SurfaceRequest::InspectSubdivisionDirectionalHandles {
             selection,

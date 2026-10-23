@@ -59,7 +59,7 @@ pub struct ViewContourFitReport {
     /// RMS over the addressed represented samples.
     pub rms_depth_displacement: f64,
 }
-fn sub(a: Point, b: Point) -> Point {
+pub(crate) fn sub(a: Point, b: Point) -> Point {
     std::array::from_fn(|k| a[k] - b[k])
 }
 fn add(a: Point, b: Point) -> Point {
@@ -75,7 +75,7 @@ fn cross(a: Point, b: Point) -> Point {
         a[0] * b[1] - a[1] * b[0],
     ]
 }
-fn length(a: Point) -> f64 {
+pub(crate) fn length(a: Point) -> f64 {
     dot(a, a).sqrt()
 }
 fn unit(a: Point) -> Result<Point, ModelError> {
@@ -88,7 +88,7 @@ fn unit(a: Point) -> Result<Point, ModelError> {
     let scaled = a.map(|v| v / scale);
     Ok(mul(scaled, 1. / length(scaled)))
 }
-fn angle(a: Point, b: Point) -> f64 {
+pub(crate) fn angle(a: Point, b: Point) -> f64 {
     length(cross(a, b)).atan2(dot(a, b))
 }
 fn corners(sample: &Sample) -> [Sample; 3] {
@@ -99,13 +99,13 @@ fn corners(sample: &Sample) -> [Sample; 3] {
         s
     })
 }
-fn triangle(source: &PolyMesh, sample: &Sample) -> Result<[Point; 3], ModelError> {
+pub(crate) fn triangle(source: &PolyMesh, sample: &Sample) -> Result<[Point; 3], ModelError> {
     // Validate the original center address as well as its corner addresses.
     surface::evaluate_samples(source, std::slice::from_ref(sample))?;
     let p = surface::evaluate_samples(source, &corners(sample))?;
     Ok([p[0], p[1], p[2]])
 }
-fn tri_frame(p: [Point; 3]) -> Result<(Point, Point), ModelError> {
+pub(crate) fn tri_frame(p: [Point; 3]) -> Result<(Point, Point), ModelError> {
     let a = sub(p[1], p[0]);
     let b = sub(p[2], p[0]);
     let n = cross(a, b);
@@ -155,6 +155,141 @@ pub fn build_frame_fit_with_report(
     pins: &[VertexId],
     params: &FrameFitParams,
 ) -> Result<(OperationPlan, FrameFitReport), ModelError> {
+    let (handles, targets) = prepare_frames(source, faces, params)?;
+    let (plan, solver) =
+        surface::build_handles_with_report(source, faces, pins, &handles, &params.solver)?;
+    let candidate = evaluate_reference(&plan)?;
+    let mut normal_max_angle_radians = 0f64;
+    let mut tangent_max_angle_radians = 0f64;
+    let mut center_max_error = 0f64;
+    let mut corner_target_max_error = 0f64;
+    for (frame, (n, t, c, corner_targets)) in params.frames.iter().zip(targets) {
+        let actual_triangle = triangle(&candidate, &frame.sample)?;
+        let (actual_n, actual_t) = tri_frame(actual_triangle)?;
+        for (actual, target) in actual_triangle.into_iter().zip(corner_targets) {
+            corner_target_max_error = corner_target_max_error.max(length(sub(actual, target)));
+        }
+        normal_max_angle_radians = normal_max_angle_radians.max(angle(actual_n, n));
+        if frame.tangent.is_some() {
+            tangent_max_angle_radians = tangent_max_angle_radians.max(angle(actual_t, t));
+        }
+        let actual = surface::evaluate_samples(&candidate, std::slice::from_ref(&frame.sample))?[0];
+        center_max_error = center_max_error.max(length(sub(actual, c)));
+    }
+    if normal_max_angle_radians > params.max_angle_radians
+        || tangent_max_angle_radians > params.max_angle_radians
+    {
+        return Err(unsupported(
+            "represented subdivision frame angular error exceeds max_angle_radians",
+        ));
+    }
+    if center_max_error > f64::from(params.solver.max_error)
+        || corner_target_max_error > f64::from(params.solver.max_error)
+    {
+        return Err(unsupported(
+            "represented subdivision frame position error exceeds max_error",
+        ));
+    }
+    Ok((
+        plan,
+        FrameFitReport {
+            solver,
+            normal_max_angle_radians,
+            tangent_max_angle_radians,
+            center_max_error,
+            corner_target_max_error,
+        },
+    ))
+}
+pub fn build_view_contour_fit(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    params: &ViewContourFitParams,
+) -> Result<OperationPlan, ModelError> {
+    build_view_contour_fit_with_report(source, faces, pins, params).map(|(p, _)| p)
+}
+pub fn build_view_contour_fit_with_report(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    params: &ViewContourFitParams,
+) -> Result<(OperationPlan, ViewContourFitReport), ModelError> {
+    let PreparedView {
+        handles,
+        targets,
+        initial,
+        depth,
+        samples,
+    } = prepare_view(source, params)?;
+    let view = &params.view;
+    let (plan, solver) = surface::build_projected_handles_with_report(
+        source,
+        faces,
+        pins,
+        &handles,
+        &params.solver,
+    )?;
+    let candidate = evaluate_reference(&plan)?;
+    let actual = surface::evaluate_samples(&candidate, &samples)?;
+    let errors = actual
+        .iter()
+        .zip(&targets)
+        .map(|(p, t)| {
+            let d = sub(*p, view.origin);
+            (dot(d, view.right) - t[0]).hypot(dot(d, view.up) - t[1])
+        })
+        .collect::<Vec<_>>();
+    let projected_target_max_error = errors.iter().copied().fold(0., f64::max);
+    let projected_target_rms_error =
+        (errors.iter().map(|e| e * e).sum::<f64>() / errors.len() as f64).sqrt();
+    let depths = actual
+        .iter()
+        .zip(&initial)
+        .map(|(a, b)| dot(sub(*a, *b), depth).abs())
+        .collect::<Vec<_>>();
+    let cage_max = source
+        .vertices
+        .iter()
+        .map(|(id, p)| {
+            dot(
+                sub(candidate.vertices[id].map(f64::from), p.map(f64::from)),
+                depth,
+            )
+            .abs()
+        })
+        .fold(0., f64::max);
+    let max_depth_displacement = depths.iter().copied().fold(cage_max, f64::max);
+    let rms_depth_displacement =
+        (depths.iter().map(|d| d * d).sum::<f64>() / depths.len() as f64).sqrt();
+    if projected_target_max_error > f64::from(params.solver.max_error) {
+        return Err(unsupported(
+            "represented authored view correspondence exceeds max_error",
+        ));
+    }
+    if max_depth_displacement > params.max_depth_displacement {
+        return Err(unsupported(
+            "represented view depth displacement exceeds max_depth_displacement",
+        ));
+    }
+    Ok((
+        plan,
+        ViewContourFitReport {
+            solver,
+            projected_target_max_error,
+            projected_target_rms_error,
+            max_depth_displacement,
+            rms_depth_displacement,
+        },
+    ))
+}
+
+pub(crate) type FrameTargets = Vec<(Point, Point, Point, [Point; 3])>;
+pub(crate) fn prepare_frames(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    params: &FrameFitParams,
+) -> Result<(Vec<surface::Handle>, FrameTargets), ModelError> {
     if params.frames.is_empty()
         || params.frames.len() > 64
         || !params.max_angle_radians.is_finite()
@@ -242,65 +377,20 @@ pub fn build_frame_fit_with_report(
             target: target.map(|v| v as f32),
         })
         .collect::<Vec<_>>();
-    let (plan, solver) =
-        surface::build_handles_with_report(source, faces, pins, &handles, &params.solver)?;
-    let candidate = evaluate_reference(&plan)?;
-    let mut normal_max_angle_radians = 0f64;
-    let mut tangent_max_angle_radians = 0f64;
-    let mut center_max_error = 0f64;
-    let mut corner_target_max_error = 0f64;
-    for (frame, (n, t, c, corner_targets)) in params.frames.iter().zip(targets) {
-        let actual_triangle = triangle(&candidate, &frame.sample)?;
-        let (actual_n, actual_t) = tri_frame(actual_triangle)?;
-        for (actual, target) in actual_triangle.into_iter().zip(corner_targets) {
-            corner_target_max_error = corner_target_max_error.max(length(sub(actual, target)));
-        }
-        normal_max_angle_radians = normal_max_angle_radians.max(angle(actual_n, n));
-        if frame.tangent.is_some() {
-            tangent_max_angle_radians = tangent_max_angle_radians.max(angle(actual_t, t));
-        }
-        let actual = surface::evaluate_samples(&candidate, std::slice::from_ref(&frame.sample))?[0];
-        center_max_error = center_max_error.max(length(sub(actual, c)));
-    }
-    if normal_max_angle_radians > params.max_angle_radians
-        || tangent_max_angle_radians > params.max_angle_radians
-    {
-        return Err(unsupported(
-            "represented subdivision frame angular error exceeds max_angle_radians",
-        ));
-    }
-    if center_max_error > f64::from(params.solver.max_error)
-        || corner_target_max_error > f64::from(params.solver.max_error)
-    {
-        return Err(unsupported(
-            "represented subdivision frame position error exceeds max_error",
-        ));
-    }
-    Ok((
-        plan,
-        FrameFitReport {
-            solver,
-            normal_max_angle_radians,
-            tangent_max_angle_radians,
-            center_max_error,
-            corner_target_max_error,
-        },
-    ))
+    Ok((handles, targets))
 }
-pub fn build_view_contour_fit(
-    source: &PolyMesh,
-    faces: &[FaceId],
-    pins: &[VertexId],
-    params: &ViewContourFitParams,
-) -> Result<OperationPlan, ModelError> {
-    build_view_contour_fit_with_report(source, faces, pins, params).map(|(p, _)| p)
+
+pub(crate) struct PreparedView {
+    pub handles: Vec<surface::ProjectedHandle>,
+    pub targets: Vec<[f64; 2]>,
+    pub initial: Vec<Point>,
+    pub depth: Point,
+    pub samples: Vec<Sample>,
 }
-pub fn build_view_contour_fit_with_report(
+pub(crate) fn prepare_view(
     source: &PolyMesh,
-    faces: &[FaceId],
-    pins: &[VertexId],
     params: &ViewContourFitParams,
-) -> Result<(OperationPlan, ViewContourFitReport), ModelError> {
+) -> Result<PreparedView, ModelError> {
     let view = &params.view;
     if view
         .origin
@@ -415,63 +505,11 @@ pub fn build_view_contour_fit_with_report(
             axes: vec![view.right, view.up],
         });
     }
-    let (plan, solver) = surface::build_projected_handles_with_report(
-        source,
-        faces,
-        pins,
-        &handles,
-        &params.solver,
-    )?;
-    let candidate = evaluate_reference(&plan)?;
-    let actual = surface::evaluate_samples(&candidate, &samples)?;
-    let errors = actual
-        .iter()
-        .zip(&targets)
-        .map(|(p, t)| {
-            let d = sub(*p, view.origin);
-            (dot(d, view.right) - t[0]).hypot(dot(d, view.up) - t[1])
-        })
-        .collect::<Vec<_>>();
-    let projected_target_max_error = errors.iter().copied().fold(0., f64::max);
-    let projected_target_rms_error =
-        (errors.iter().map(|e| e * e).sum::<f64>() / errors.len() as f64).sqrt();
-    let depths = actual
-        .iter()
-        .zip(&initial)
-        .map(|(a, b)| dot(sub(*a, *b), depth).abs())
-        .collect::<Vec<_>>();
-    let cage_max = source
-        .vertices
-        .iter()
-        .map(|(id, p)| {
-            dot(
-                sub(candidate.vertices[id].map(f64::from), p.map(f64::from)),
-                depth,
-            )
-            .abs()
-        })
-        .fold(0., f64::max);
-    let max_depth_displacement = depths.iter().copied().fold(cage_max, f64::max);
-    let rms_depth_displacement =
-        (depths.iter().map(|d| d * d).sum::<f64>() / depths.len() as f64).sqrt();
-    if projected_target_max_error > f64::from(params.solver.max_error) {
-        return Err(unsupported(
-            "represented authored view correspondence exceeds max_error",
-        ));
-    }
-    if max_depth_displacement > params.max_depth_displacement {
-        return Err(unsupported(
-            "represented view depth displacement exceeds max_depth_displacement",
-        ));
-    }
-    Ok((
-        plan,
-        ViewContourFitReport {
-            solver,
-            projected_target_max_error,
-            projected_target_rms_error,
-            max_depth_displacement,
-            rms_depth_displacement,
-        },
-    ))
+    Ok(PreparedView {
+        handles,
+        targets,
+        initial,
+        depth,
+        samples,
+    })
 }

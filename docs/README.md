@@ -49,6 +49,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Local quad shape control](quad-shape-control.md): combine bounded pole routes, longer generated support rows, physical spacing profiles and finite subdivision fairing.
 - [Subdivision surface controls](subdivision-surface-control.md): move evaluated surface handles and fit sampled contours or reference patches through a pinned cage solve.
 - [Finite subdivision form controls](subdivision-form-controls.md): directional motion, sampled normal/tangent frames and explicit orthographic contour correspondences.
+- [Constrained subdivision modeling](constrained-subdivision-modeling.md): joint multi-view fitting, landmark-constrained fairing, curve brushes and paired contour spacing.
 - [Atomic pole routes](quad-pole-route.md): authored multi-step 3/5-pair corridors with one final publication.
 - [Generated support strips and physical row profiles](quad-support-rows.md): longer local rows, pinned landmarks and physical arclength taper.
 - [Finite subdivision patch fairing](subdivision-patch-fairing.md): measured one-pass Catmull–Clark bending and fidelity objectives with fixed boundary and pins.
