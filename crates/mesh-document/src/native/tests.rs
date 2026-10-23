@@ -3777,7 +3777,9 @@ fn fit_patch_boundary_capability_guard_covers_current_history_redo_and_retained_
             d.apply_commands(
                 "replace-redo",
                 vec![Command::Operation {
-                    operation: Operation::Primitive(Primitive::Plane { size: [2., 2.] }),
+                    operation: Operation::Primitive(mesh_model::Primitive::Plane {
+                        size: [2., 2.],
+                    }),
                     output_prefix: None,
                 }],
                 &mut Reference,
