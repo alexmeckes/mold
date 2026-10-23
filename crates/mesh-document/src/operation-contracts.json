@@ -8661,5 +8661,104 @@
         }
       }
     }
+  },
+  "extrude_curved_region": {
+    "selection": "1..1024 edge-connected quad faces forming one consistently oriented topological disk; one 3..64-vertex boundary; ordinary planar or explicit warped quads",
+    "constraints": [
+      "finite world-space offset with nonzero authored-direction component, positive final two-axis scale, explicit finite pivot and nonzero in-plane tangent",
+      "1..64 segments; abs(twist_degrees)<=360 and <=45 degrees per segment; right-handed rotation around normalized authored direction",
+      "tangent normal residual <=1e-7 relative length; accepted residual projected out before normalization; second axis is direction cross tangent",
+      "at t=segment/segments: local scale linearly interpolates from one, then rotation t*twist, then translation t*offset; normal coordinate around pivot preserved; cap internal quad connectivity retained",
+      "source <=4096 faces, <=16384 vertices and <=16384 triangles; <=16384 generated side faces and <=65536 generated vertices",
+      "dimension is shortest selected cap edge, normal displacement per segment and scaled cap dimension; coordinate magnitude <=dimension*1e8, rounding <=dimension*2e-6, represented normal displacement <=dimension*4e-6",
+      "closed source/result receive exact shell orientation/nesting certification; either extrusion direction supported when candidate valid; neighboring faces are not trimmed",
+      "explicit cap-quad diagonals and explicit stored side-quad diagonals; full candidate contacts/intersections reject",
+      "full source and candidate topology/attribute/triangulation/intersection validation; no mutation on failure",
+      "curved_region_extrusion_v1 native capability",
+      "direction must be finite and nonzero; every source triangle normal must have positive dot with normalized direction greater than 1e-7 times its magnitude; tangent perpendicular within 1e-7 relative length",
+      "selected faces may have distinct materials, shading and corner channels; no projection or flattening of source depth; one boundary and Euler characteristic one required",
+      "authored pivot and offset absolute coordinates <=dimension*1e8 before local arithmetic; unit frame directions normalized in f64"
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 1024
+      },
+      "segments": {
+        "min": 1,
+        "max": 64
+      },
+      "holes": {
+        "min": 0,
+        "max": 0
+      },
+      "corners_per_boundary": {
+        "min": 3,
+        "max": 64
+      },
+      "absolute_twist_degrees": 360,
+      "twist_degrees_per_segment": 45,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "generated_faces": 16384,
+      "generated_vertices": 65536,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06,
+      "dimension_relative_normal_displacement_error": 4e-06
+    },
+    "face_roles": [
+      "cap",
+      "top",
+      "sides",
+      "side_faces",
+      "outer_walls"
+    ],
+    "edge_roles": [
+      "root",
+      "top"
+    ],
+    "vertex_roles": [
+      "top",
+      "ring_<segment>"
+    ],
+    "attribute_policy": "Retains cap face IDs, individual corner UV0/optional UV1/RGBA/material/shading and hole metadata, including internal chart seams and partitions. Mapped cap edges inherit source seam/crease. Each side inherits boundary owner material/shading/endpoint RGBA, independent unit UV0 and matching UV1 when owner has it. All wall perimeters are seams; ring edges inherit source crease; remote attrs retained.",
+    "example": {
+      "kind": "extrude_curved_region",
+      "parameters": {
+        "faces": [
+          10
+        ],
+        "params": {
+          "offset": [
+            0,
+            0,
+            1
+          ],
+          "scale": [
+            0.75,
+            1.25
+          ],
+          "twist_degrees": 30,
+          "segments": 3,
+          "pivot": [
+            0,
+            0,
+            1
+          ],
+          "tangent": [
+            1,
+            0,
+            0
+          ],
+          "direction": [
+            0,
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "example_context": "Direct example on a fresh size [2,2,2] box, upward face 10; resolve current IDs for other meshes. Curved multi-face examples use count-checked semantic queries."
   }
 }

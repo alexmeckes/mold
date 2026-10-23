@@ -1,0 +1,5 @@
+{"command":"describe_operation","operation":"extrude_curved_region"}
+{"command":"apply","request_id":"curved-nose","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"height":{"value":0.35,"min":0.2,"max":0.6}},"steps":[{"name":"head","action":{"kind":"sphere","radius":1,"segments":16,"rings":8}},{"name":"nose","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"normal","direction":[0,1,0],"min_dot":0.9}},"entity_kind":"face","min_count":4,"max_count":4},"operation":{"kind":"extrude_curved_region","params":{"direction":[0,1,0],"tangent":[1,0,0],"pivot":[0,0,0],"offset":[0,{"parameter":"height"},0],"scale":[0.6,0.6],"twist_degrees":0,"segments":3}}}}]}}]}
+{"command":"resolve","name":"nose.cap"}
+{"command":"apply","request_id":"regenerate-nose","expected_revision":1,"commands":[{"command":"set_parameters","values":{"height":0.45}}]}
+{"command":"inspect"}

@@ -3367,3 +3367,85 @@ fn subdivision_topology_capability_guards_current_history_and_abandoned_receipts
         &serde_json::json!({"kind":"spherize"})
     ));
 }
+
+#[test]
+fn curved_region_extrusion_capability_guards_current_history_and_abandoned_receipts() {
+    let mut old = checkpoint();
+    old.capabilities = capabilities_before("curved_region_extrusion_tools_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(old))
+            .unwrap()
+            .capabilities()
+            .contains(&"curved_region_extrusion_tools_v1".into())
+    );
+    for name in ["extrude_curved_region"] {
+        let example = crate::schema::contracts()[name]["example"].clone();
+        let operation: mesh_model::Operation = serde_json::from_value(example).unwrap();
+        assert!(uses_curved_region_extrusion_tools(&operation));
+    }
+    let program = include_str!("../../../../docs/examples/curved-region-extrude.jsonl")
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .find_map(|r| r["commands"][0].get("program").cloned())
+        .unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "character",
+        vec![Command::DefineProgram {
+            program: serde_json::from_value(program).unwrap(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    for stage in 0..3 {
+        if stage == 1 {
+            d.undo().unwrap();
+        }
+        if stage == 2 {
+            d.apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces(d.mesh().faces.keys().copied()),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+        match stage {
+            0 => {
+                assert!(uses_curved_region_extrusion_tools(&state.content));
+                state.history.clear();
+                state.requests.clear();
+            }
+            1 => {
+                assert!(!uses_curved_region_extrusion_tools(&state.content));
+                assert!(state.history.iter().any(uses_curved_region_extrusion_tools));
+                state.requests.clear();
+            }
+            _ => {
+                assert!(!uses_curved_region_extrusion_tools(&state.content));
+                assert!(!state.history.iter().any(uses_curved_region_extrusion_tools));
+                assert!(
+                    state
+                        .requests
+                        .values()
+                        .any(uses_curved_region_extrusion_tools)
+                );
+            }
+        }
+        state.capabilities = capabilities_before("curved_region_extrusion_tools_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("curved_region_extrusion_tools_v1")
+        );
+    }
+    assert!(!uses_curved_region_extrusion_tools(
+        &serde_json::json!({"kind":"spherize"})
+    ));
+}

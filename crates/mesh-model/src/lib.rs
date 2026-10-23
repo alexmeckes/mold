@@ -40,6 +40,7 @@ mod attribute_transfer;
 pub mod boundary_extrude;
 pub mod boundary_resample;
 pub mod curved_bridge;
+pub mod curved_region_extrude;
 pub mod custom_profile_bevel;
 pub mod dissolve;
 pub mod edge_offset;
@@ -693,6 +694,10 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         offset: [f32; 3],
         segments: u32,
+    },
+    ExtrudeCurvedRegion {
+        faces: Vec<FaceId>,
+        params: curved_region_extrude::Params,
     },
     ExtrudeRegionTransform {
         faces: Vec<FaceId>,
@@ -1975,6 +1980,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             offset,
             segments,
         } => return boundary_extrude::build(source, edges, *offset, *segments),
+        Operation::ExtrudeCurvedRegion { faces, params } => {
+            return curved_region_extrude::build(source, faces, params);
+        }
         Operation::ExtrudeRegionTransform { faces, params } => {
             return region_extrude_transform::build(source, faces, params);
         }
@@ -2208,6 +2216,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::MergeVertices { .. }
         | Operation::BevelVertices { .. }
         | Operation::ExtrudeEdges { .. }
+        | Operation::ExtrudeCurvedRegion { .. }
         | Operation::ExtrudeRegionTransform { .. } => unreachable!("handled above"),
         Operation::AppendProfile { profile } => return append_profile::build(source, profile),
         Operation::PlaneCut {

@@ -37,3 +37,28 @@ impl ExtrudeRegionTransform {
         })
     }
 }
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExtrudeCurvedRegion {
+    pub direction: [Scalar; 3],
+    pub offset: [Scalar; 3],
+    pub scale: [Scalar; 2],
+    pub twist_degrees: Scalar,
+    pub segments: u32,
+    pub pivot: [Scalar; 3],
+    pub tangent: [Scalar; 3],
+}
+impl ExtrudeCurvedRegion {
+    pub(crate) fn compile(&self, p: &Program) -> Result<mesh_model::curved_region_extrude::Params> {
+        Ok(mesh_model::curved_region_extrude::Params {
+            direction: values(&self.direction, p)?,
+            offset: values(&self.offset, p)?,
+            scale: values(&self.scale, p)?,
+            twist_degrees: self.twist_degrees.evaluate(p)?,
+            segments: self.segments,
+            pivot: values(&self.pivot, p)?,
+            tangent: values(&self.tangent, p)?,
+        })
+    }
+}

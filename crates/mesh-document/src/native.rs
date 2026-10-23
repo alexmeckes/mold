@@ -477,6 +477,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "curved_region_extrusion_v1",
+        diagnostic: "curved region extrusion requires curved_region_extrusion_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_curved_region_extrusion,
+                uses_curved_region_extrusion,
+                uses_curved_region_extrusion,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1643,4 +1655,18 @@ fn uses_subdivision_topology_tools<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed subdivision topology data serializes"))
+}
+
+fn uses_curved_region_extrusion<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("extrude_curved_region")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed curved extrusion serializes"))
 }
