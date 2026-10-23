@@ -314,3 +314,111 @@ fn reference_membership_and_local_scale_limit_reject_false_correspondence() {
     p.iterations = 17;
     assert!(build(&mesh, &faces, &[], &reference(), &p).is_err());
 }
+
+fn density(mesh: &PolyMesh, value: impl Fn([f32; 3]) -> f32) -> DensityRemeshParams {
+    DensityRemeshParams {
+        target_lengths: mesh
+            .vertices
+            .iter()
+            .map(|(&vertex, &p)| VertexTargetLength {
+                vertex,
+                target_length: value(p),
+            })
+            .collect(),
+        iterations: 1,
+        max_edits: 256,
+        relaxation: 0.,
+    }
+}
+#[test]
+fn uniform_density_is_exactly_the_existing_uniform_algorithm() {
+    let mesh = grid(&[0., 1., 2.], 2);
+    let faces: Vec<_> = mesh.faces.keys().copied().collect();
+    let mut p = density(&mesh, |_| 0.9);
+    p.max_edits = 1;
+    let result = build_density_with_report(&mesh, &faces, &[], &reference(), &p).unwrap();
+    let old = build_with_report(&mesh, &faces, &[], &reference(), &params(0.9)).unwrap();
+    assert_eq!(
+        evaluate_reference(&result.plan).unwrap(),
+        evaluate_reference(&old.plan).unwrap()
+    );
+    assert_eq!(result.report.remesh, old.report);
+    assert!(
+        result
+            .report
+            .target_lengths
+            .iter()
+            .all(|v| v.target_length == 0.9)
+    );
+    assert_eq!(
+        result.report.violations.len(),
+        old.report.remaining_long_edges + old.report.remaining_short_edges
+    );
+}
+#[test]
+fn authored_density_refines_fine_region_and_reports_fixed_coarse_boundaries() {
+    let mesh = grid(&[0., 1., 2., 3., 4., 5., 6.], 4);
+    let faces: Vec<_> = mesh.faces.keys().copied().collect();
+    let p = density(&mesh, |p| if p[0] <= 2. { 0.7 } else { 1.25 });
+    let result = build_density_with_report(&mesh, &faces, &[], &reference(), &p).unwrap();
+    let out = evaluate_reference(&result.plan).unwrap();
+    let inserted = &result.plan.vertex_roles["inserted"];
+    assert!(!inserted.is_empty());
+    assert!(inserted.iter().all(|v| out.vertices[v][0] < 3.));
+    assert!((area(&out) - 24.).abs() < 1e-6);
+    assert!(result.report.violations.iter().any(|v| v.protected));
+    for &v in &result.plan.vertex_roles["pinned"] {
+        assert_eq!(out.vertices[&v], mesh.vertices[&v]);
+    }
+    assert_eq!(result.report.target_lengths.len(), out.vertices.len());
+    validate(&out).unwrap();
+}
+#[test]
+fn split_and_collapse_interpolate_authored_scalar_field() {
+    for (mesh, max_edits) in [
+        (grid(&[0., 1., 2.], 2), 1),
+        (grid(&[0., 1., 1.9, 2.1, 3., 4.], 4), 1),
+    ] {
+        let faces: Vec<_> = mesh.faces.keys().copied().collect();
+        let mut p = density(&mesh, |p| {
+            if mesh.vertices.len() < 20 {
+                0.7 + 0.1 * p[0]
+            } else {
+                1.05 + 0.01 * p[0]
+            }
+        });
+        p.max_edits = max_edits;
+        let result = build_density_with_report(&mesh, &faces, &[], &reference(), &p).unwrap();
+        assert_eq!(
+            result.report.remesh.splits + result.report.remesh.collapses,
+            1
+        );
+        let out = evaluate_reference(&result.plan).unwrap();
+        for value in result.report.target_lengths {
+            let x = out.vertices[&value.vertex][0];
+            let expected = if mesh.vertices.len() < 20 {
+                0.7 + 0.1 * x
+            } else {
+                1.05 + 0.01 * x
+            };
+            assert!((value.target_length - expected).abs() < 2e-7);
+        }
+    }
+}
+#[test]
+fn density_field_requires_exact_distinct_positive_patch_coverage() {
+    let mesh = fan();
+    let before = mesh.clone();
+    let faces: Vec<_> = mesh.faces.keys().copied().collect();
+    let original = density(&mesh, |_| 1.);
+    let mut p = original.clone();
+    p.target_lengths.pop();
+    assert!(build_density(&mesh, &faces, &[], &reference(), &p).is_err());
+    let mut p = original.clone();
+    p.target_lengths.push(p.target_lengths[0].clone());
+    assert!(build_density(&mesh, &faces, &[], &reference(), &p).is_err());
+    let mut p = original.clone();
+    p.target_lengths[0].target_length = f32::NAN;
+    assert!(build_density(&mesh, &faces, &[], &reference(), &p).is_err());
+    assert_eq!(mesh, before);
+}

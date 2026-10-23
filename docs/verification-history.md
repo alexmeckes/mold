@@ -1,5 +1,18 @@
 # Recorded verification
 
+The [facial modeling milestone](../artifacts/facial-modeling-tools/verification.md)
+adds developable surface bands, authored irregular quad fills, variable-density
+remeshing and volume-constrained ARAP. The connected head has eyelid/lip bands,
+recessed sockets, a capped mouth cavity and jaw/cheek deformation. Ten CPU/Metal
+mesh pairs and eight GLB pairs match exactly; all 16 exports validate without
+errors or warnings. Represented head volume error is `1.26e-8`. Density remeshing
+reports nonconvergence at its edit cap. Smooth subdivision of the detailed cut
+head remains unsupported; its preview is explicitly faceted refinement, while a
+separate rounded fixture passes smooth subdivision. Optimization remains paused.
+The full workspace run passes **1,224 tests, zero failures and one existing ignored
+manual diagnostic**, formatting, strict Clippy, 24 Python checks and reference/
+actual-Metal smoke. All 33 schemas, 136 contracts and 321 example requests validate.
+
 The [anatomy modeling milestone](../artifacts/anatomy-modeling-tools/verification.md)
 adds authored intrinsic surface cuts, curve-guided pinch/flatten/clay, bounded
 hard-handle ARAP and attached quad pole templates. The hand, open fingerless glove

@@ -16,6 +16,8 @@ retain the conclusions and test counts from their recorded revisions.
 
 ## Modeling contracts
 
+- [Facial modeling](facial-modeling-plan.md): [physical surface bands](surface-offset-band.md), [irregular quad fills](irregular-quad-fill.md), [density fields](variable-density-remesh.md), and [volume-preserving handles](volume-arap.md).
+
 - [Character API and state](character-api.md): editable mesh operations, derived surfaces, skinning and explicit saved definitions.
 - [Organic shaping and sculpt strokes](character-shaping.md): connected falloff, masks/pins, volume relaxation and replayable symmetry.
 - [Character topology and detail](character-topology.md): quad flow, explicit-surface retopology, coarse cages and multiresolution.
@@ -137,6 +139,7 @@ full bundle. Add `--reference` for discovery without a GPU.
 
 ## Recorded verification
 
+- [Facial modeling workflow](../artifacts/facial-modeling-tools/verification.md): connected head, volume deformation, density remeshing and explicit subdivision limits.
 - [Blender comparison suite](blender-comparison.md): bounded native BMesh geometry/field comparisons, explicit policy differences and coverage limits.
 
 The [modeling verification history](verification-history.md) indexes retained workflow

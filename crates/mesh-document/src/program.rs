@@ -169,6 +169,24 @@ pub enum Action {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Edit {
+    SurfaceOffsetBand {
+        params: crate::program_facial::ProgramBand,
+    },
+    IrregularQuadFill {
+        params: Box<crate::program_facial::Fill>,
+    },
+    RemeshDensity {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: crate::program_facial::ProgramDensity,
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
+    VolumeArap {
+        #[serde(default)]
+        pins: Option<Target>,
+        handles: Vec<crate::program_anatomy::ProgramHandle>,
+        params: crate::program_facial::ProgramVolume,
+    },
     SurfaceTrace {
         params: crate::program_anatomy::ProgramTrace,
     },
@@ -1197,6 +1215,33 @@ impl Edit {
     }
     fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
+            Self::SurfaceOffsetBand { params } => SelectionOperation::SurfaceOffsetBand {
+                params: params.compile(p)?,
+            },
+            Self::IrregularQuadFill { params } => SelectionOperation::IrregularQuadFill {
+                params: Box::new(params.compile(p)?),
+            },
+            Self::RemeshDensity {
+                pins,
+                params,
+                reference,
+            } => SelectionOperation::RemeshDensity {
+                pins: pins.as_ref().map(|_| String::new()),
+                params: params.compile(p)?,
+                reference: reference.clone(),
+            },
+            Self::VolumeArap {
+                pins,
+                handles,
+                params,
+            } => SelectionOperation::VolumeArap {
+                pins: pins.as_ref().map(|_| String::new()),
+                handles: handles
+                    .iter()
+                    .map(|h| h.compile(p))
+                    .collect::<Result<_>>()?,
+                params: params.compile(p)?,
+            },
             Self::SurfaceTrace { params } => SelectionOperation::SurfaceTrace {
                 params: params.compile(p)?,
             },
@@ -2092,7 +2137,10 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
-                        for secondary in crate::program_anatomy::dependencies(operation, target)? {
+                        for secondary in crate::program_anatomy::dependencies(operation, target)?
+                            .into_iter()
+                            .chain(crate::program_facial::dependencies(operation, target)?)
+                        {
                             secondary
                                 .validate(&names.difference(&body_names).cloned().collect())?;
                             dependencies.push(secondary);
@@ -2855,6 +2903,7 @@ impl Step {
                 c.selections.insert(name.clone(), selection);
                 let mut compiled = operation.compile(p)?;
                 crate::program_anatomy::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_facial::bind(operation, &mut compiled, c, &self.name)?;
                 if let (
                     Edit::CharacterShape {
                         seeds, pins, masks, ..

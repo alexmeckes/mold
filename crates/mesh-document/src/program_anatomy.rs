@@ -98,7 +98,7 @@ impl ProgramTrace {
             mark_seam: self.mark_seam,
         })
     }
-    fn bind(&self, out: &mut SelectionTrace, c: &mut Content, step: &str) -> Result<()> {
+    pub(crate) fn bind(&self, out: &mut SelectionTrace, c: &mut Content, step: &str) -> Result<()> {
         for (i, (span, result)) in self.spans.iter().zip(&mut out.spans).enumerate() {
             for (j, (target, name)) in span.route.iter().zip(&mut result.route).enumerate() {
                 *name = bind_target(c, step, &format!("route:{i}:{j}"), target)?;

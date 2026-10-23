@@ -10,12 +10,14 @@ pub mod character_skin;
 pub mod character_topology;
 pub mod character_weights;
 pub mod curve_sculpt;
+pub mod irregular_quad_fill;
 pub mod quad_junction;
 pub mod quad_resample_boundary;
 pub mod quad_shell;
 pub mod quad_transition_bridge;
 pub mod surface_matched_bridge;
 pub mod surface_matched_fill;
+pub mod surface_offset_band;
 pub mod surface_support_loop;
 pub mod surface_trace;
 pub mod variable_profile_bevel;
@@ -354,6 +356,26 @@ pub enum Primitive {
     deny_unknown_fields
 )]
 pub enum Operation {
+    SurfaceOffsetBand {
+        faces: Vec<FaceId>,
+        params: surface_offset_band::Params,
+    },
+    IrregularQuadFill {
+        edges: Vec<EdgeId>,
+        params: Box<irregular_quad_fill::IrregularQuadFillPatch>,
+    },
+    RemeshDensity {
+        faces: Vec<FaceId>,
+        pins: Vec<VertexId>,
+        params: character_remesh::DensityRemeshParams,
+        reference: Box<character_topology::ReferenceSurface>,
+    },
+    VolumeArap {
+        vertices: Vec<VertexId>,
+        pins: Vec<VertexId>,
+        handles: Vec<arap_deform::Handle>,
+        params: arap_deform::VolumeParams,
+    },
     SurfaceTrace {
         faces: Vec<FaceId>,
         params: surface_trace::Params,
@@ -1573,6 +1595,24 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::SurfaceOffsetBand { faces, params } => {
+            return surface_offset_band::build(source, faces, params);
+        }
+        Operation::IrregularQuadFill { edges, params } => {
+            return irregular_quad_fill::build(source, edges, params);
+        }
+        Operation::RemeshDensity {
+            faces,
+            pins,
+            params,
+            reference,
+        } => return character_remesh::build_density(source, faces, pins, reference, params),
+        Operation::VolumeArap {
+            vertices,
+            pins,
+            handles,
+            params,
+        } => return arap_deform::build_volume(source, vertices, pins, handles, params),
         Operation::SurfaceTrace { faces, params } => {
             return surface_trace::build(source, faces, params);
         }
@@ -2078,6 +2118,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::SurfaceOffsetBand { .. }
+        | Operation::IrregularQuadFill { .. }
+        | Operation::RemeshDensity { .. }
+        | Operation::VolumeArap { .. }
         | Operation::SurfaceTrace { .. }
         | Operation::CurveSculpt { .. }
         | Operation::ArapDeform { .. }

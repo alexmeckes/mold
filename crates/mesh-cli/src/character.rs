@@ -165,6 +165,20 @@ pub(crate) fn execute(mesh: &PolyMesh, revision: u64, request: CharacterRequest)
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum SurfaceRequest {
+    InspectDensityRemesh {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        reference: Box<topology::ReferenceSurface>,
+        params: mesh_document::program_facial::SelectionDensity,
+    },
+    InspectVolumeArap {
+        selection: String,
+        #[serde(default)]
+        pins: Option<String>,
+        handles: Vec<mesh_document::program_anatomy::SelectionHandle>,
+        params: mesh_document::program_facial::SelectionVolume,
+    },
     InspectSurfaceTrace {
         selection: String,
         params: mesh_document::program_anatomy::SelectionTrace,
@@ -260,6 +274,61 @@ pub(crate) fn surface(
             .collect()
     };
     let result = match request {
+        SurfaceRequest::InspectDensityRemesh {
+            selection,
+            pins,
+            reference,
+            params,
+        } => {
+            let faces = document
+                .resolve_selection(&selection)?
+                .into_iter()
+                .map(|r| match r.entity {
+                    mesh_document::EntityRef::Face(f) => Ok(f),
+                    _ => Err("density remesh inspection requires face selection".into()),
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            let params = params.resolve_with(|name| {
+                selected(name).map_err(|e| mesh_document::DocumentError::Invalid(e.to_string()))
+            })?;
+            json!({"report":mesh_model::character_remesh::inspect_density_remesh(mesh,&faces,&pins,&reference,&params)?})
+        }
+        SurfaceRequest::InspectVolumeArap {
+            selection,
+            pins,
+            handles,
+            params,
+        } => {
+            let vertices = selected(&selection)?;
+            let pins = pins
+                .as_deref()
+                .map(selected)
+                .transpose()?
+                .unwrap_or_default();
+            if handles.is_empty() || handles.len() > 256 {
+                return Err("volume ARAP requires 1..256 handles".into());
+            }
+            let handles = handles
+                .into_iter()
+                .map(|h| {
+                    Ok(mesh_model::arap_deform::Handle {
+                        vertices: selected(&h.selection)?,
+                        center: h.center,
+                        matrix: h.matrix,
+                        offset: h.offset,
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let params = params.resolve_with(|name| {
+                selected(name).map_err(|e| mesh_document::DocumentError::Invalid(e.to_string()))
+            })?;
+            json!({"report":mesh_model::arap_deform::inspect_volume_arap(mesh,&vertices,&pins,&handles,&params)?})
+        }
         SurfaceRequest::InspectSurfaceTrace { selection, params } => {
             let faces = document
                 .resolve_selection(&selection)?

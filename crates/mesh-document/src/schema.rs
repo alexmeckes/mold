@@ -122,6 +122,8 @@ pub fn bundle() -> Value {
         "dialect": "https://json-schema.org/draft/2020-12/schema",
         "schemas": {
             "surface_trace_report": schemars::schema_for!(mesh_model::surface_trace::Report),
+            "density_remesh_report": schemars::schema_for!(mesh_model::character_remesh::DensityRemeshReport),
+            "volume_arap_report": schemars::schema_for!(mesh_model::arap_deform::VolumeReport),
             "arap_report": schemars::schema_for!(mesh_model::arap_deform::Report),
             "remesh_report": schemars::schema_for!(mesh_model::character_remesh::RemeshReport),
             "detail_reprojection": schemars::schema_for!(mesh_model::character_detail::DetailReprojection),

@@ -92,7 +92,7 @@ impl QuadJunctionTopology {
 type Pair = [VertexId; 2];
 
 /// Check one consistently oriented manifold disk, including vertex links.
-fn disk(
+pub(crate) fn disk(
     quads: &[[VertexId; 4]],
     expected: Option<&[VertexId]>,
 ) -> Result<(Vec<VertexId>, BTreeSet<Pair>), ModelError> {

@@ -453,6 +453,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "facial_modeling_tools_v1",
+        diagnostic: "surface bands, irregular quad fills, density remeshing and volume ARAP require facial_modeling_tools_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_facial_modeling_tools,
+                uses_facial_modeling_tools,
+                uses_facial_modeling_tools,
+            )
+        },
+    },
 ];
 
 pub(super) fn capabilities() -> Vec<String> {
@@ -1582,4 +1594,25 @@ fn uses_anatomy_modeling_tools<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed anatomy data serializes"))
+}
+
+fn uses_facial_modeling_tools<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "surface_offset_band"
+                            | "irregular_quad_fill"
+                            | "remesh_density"
+                            | "volume_arap"
+                    )
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed facial data serializes"))
 }

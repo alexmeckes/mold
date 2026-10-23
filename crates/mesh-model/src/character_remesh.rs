@@ -30,6 +30,152 @@ pub struct RemeshResult {
     pub report: RemeshReport,
 }
 
+/// Authored material scalar; splits and collapses interpolate endpoint values.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct VertexTargetLength {
+    pub vertex: VertexId,
+    pub target_length: f32,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DensityRemeshParams {
+    pub target_lengths: Vec<VertexTargetLength>,
+    pub iterations: u32,
+    pub max_edits: u32,
+    pub relaxation: f32,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DensityViolation {
+    pub vertices: [VertexId; 2],
+    pub length: f64,
+    pub target_length: f64,
+    pub protected: bool,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DensityRemeshReport {
+    pub remesh: RemeshReport,
+    pub target_lengths: Vec<VertexTargetLength>,
+    pub violations: Vec<DensityViolation>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct DensityRemeshResult {
+    pub plan: OperationPlan,
+    pub report: DensityRemeshReport,
+}
+fn local_target(field: &BTreeMap<VertexId, f64>, pair: [VertexId; 2], uniform: f64) -> f64 {
+    if field.is_empty() {
+        uniform
+    } else {
+        (field[&pair[0]] + field[&pair[1]]) * 0.5
+    }
+}
+pub fn build_density(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    reference: &ReferenceSurface,
+    params: &DensityRemeshParams,
+) -> Result<OperationPlan, ModelError> {
+    Ok(build_density_with_report(source, faces, pins, reference, params)?.plan)
+}
+pub fn inspect_density_remesh(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    reference: &ReferenceSurface,
+    params: &DensityRemeshParams,
+) -> Result<DensityRemeshReport, ModelError> {
+    Ok(build_density_with_report(source, faces, pins, reference, params)?.report)
+}
+pub fn build_density_with_report(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    reference: &ReferenceSurface,
+    params: &DensityRemeshParams,
+) -> Result<DensityRemeshResult, ModelError> {
+    if faces.is_empty() || faces.len() > 512 || params.target_lengths.len() > 1536 {
+        return Err(invalid(
+            "density remesh requires 1..512 patch faces and at most 1536 field samples",
+        ));
+    }
+    let mut vertices = BTreeSet::new();
+    for id in faces {
+        let f = source
+            .faces
+            .get(id)
+            .ok_or_else(|| invalid("missing density remesh face"))?;
+        vertices.extend(f.vertices.iter().copied());
+    }
+    let mut field = BTreeMap::new();
+    for sample in &params.target_lengths {
+        if !sample.target_length.is_finite()
+            || sample.target_length <= 0.
+            || sample.target_length > 1e6
+            || !vertices.contains(&sample.vertex)
+            || field
+                .insert(sample.vertex, f64::from(sample.target_length))
+                .is_some()
+        {
+            return Err(invalid(
+                "density remesh field requires distinct patch vertices and finite lengths in (0,1e6]",
+            ));
+        }
+    }
+    if field.len() != vertices.len() {
+        return Err(invalid(
+            "density remesh field must cover every patch vertex exactly once",
+        ));
+    }
+    let uniform = RemeshParams {
+        target_length: 1.,
+        iterations: params.iterations,
+        max_edits: params.max_edits,
+        relaxation: params.relaxation,
+    };
+    let result = build_internal(source, faces, pins, reference, &uniform, &mut field)?;
+    let patch: BTreeSet<_> = result.plan.output_roles["faces"].iter().copied().collect();
+    let mesh = &result.plan.topology;
+    let (_, protected) = protection(mesh, &patch, pins)?;
+    let pairs: BTreeSet<_> = incidence(mesh)?
+        .into_iter()
+        .filter(|(_, fs)| fs.iter().any(|f| patch.contains(f)))
+        .map(|(p, _)| p)
+        .collect();
+    let violations = pairs
+        .into_iter()
+        .filter_map(|pair| {
+            let target = local_target(&field, pair, 1.);
+            let actual = length(mesh, pair);
+            (actual < target * 0.8 || actual > target * (4. / 3.)).then_some(DensityViolation {
+                vertices: pair,
+                length: actual,
+                target_length: target,
+                protected: protected.contains(&pair),
+            })
+        })
+        .collect();
+    let target_lengths = field
+        .into_iter()
+        .filter(|(v, _)| mesh.vertices.contains_key(v))
+        .map(|(vertex, target_length)| VertexTargetLength {
+            vertex,
+            target_length: target_length as f32,
+        })
+        .collect();
+    Ok(DensityRemeshResult {
+        plan: result.plan,
+        report: DensityRemeshReport {
+            remesh: result.report,
+            target_lengths,
+            violations,
+        },
+    })
+}
+
 type Incidence = BTreeMap<[VertexId; 2], Vec<FaceId>>;
 fn incidence(mesh: &PolyMesh) -> Result<Incidence, ModelError> {
     let mut out = BTreeMap::<_, Vec<_>>::new();
@@ -371,6 +517,16 @@ pub fn build_with_report(
     reference: &ReferenceSurface,
     params: &RemeshParams,
 ) -> Result<RemeshResult, ModelError> {
+    build_internal(source, faces, pins, reference, params, &mut BTreeMap::new())
+}
+fn build_internal(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    reference: &ReferenceSurface,
+    params: &RemeshParams,
+    field: &mut BTreeMap<VertexId, f64>,
+) -> Result<RemeshResult, ModelError> {
     boundary_extrude::source_budget(source)?;
     if !params.target_length.is_finite()
         || params.target_length <= 0.
@@ -435,7 +591,14 @@ pub fn build_with_report(
         for ((p, hit), vertex) in points.into_iter().zip(report.samples).zip(chunk) {
             let delta: [f64; 3] =
                 std::array::from_fn(|k| f64::from(p[k]) - hit.as_ref().unwrap().point[k]);
-            if dot(delta, delta).sqrt() > target.min(feature_scale(source, *vertex)) * 2e-6 {
+            if dot(delta, delta).sqrt()
+                > field
+                    .get(vertex)
+                    .copied()
+                    .unwrap_or(target)
+                    .min(feature_scale(source, *vertex))
+                    * 2e-6
+            {
                 return Err(unsupported(
                     "remesh source vertices must already lie on the selected reference within min(target_length, local edge/altitude scale) * 2e-6",
                 ));
@@ -461,7 +624,7 @@ pub fn build_with_report(
                 fs.len() == 2
                     && fs.iter().all(|f| patch.contains(f))
                     && !protected.contains(pair)
-                    && length(&mesh, *pair) > target * (4. / 3.)
+                    && length(&mesh, *pair) > local_target(field, *pair, target) * (4. / 3.)
             })
             .map(|(pair, _)| pair)
             .collect();
@@ -490,6 +653,9 @@ pub fn build_with_report(
                     let ancestors = provenance[&old].clone();
                     provenance.insert(new, ancestors);
                 }
+                if !field.is_empty() {
+                    field.insert(v, local_target(field, pair, target));
+                }
                 mesh = out;
                 inserted.insert(v);
                 placements.insert(v, p);
@@ -502,7 +668,7 @@ pub fn build_with_report(
                 fs.len() == 2
                     && fs.iter().all(|f| patch.contains(f))
                     && pair.iter().all(|v| !fixed.contains(v))
-                    && length(&mesh, *pair) < target * 0.8
+                    && length(&mesh, *pair) < local_target(field, *pair, target) * 0.8
             })
             .map(|(pair, _)| pair)
             .collect();
@@ -511,7 +677,7 @@ pub fn build_with_report(
                 break;
             }
             if pair.iter().any(|v| !mesh.vertices.contains_key(v))
-                || length(&mesh, pair) >= target * 0.8
+                || length(&mesh, pair) >= local_target(field, pair, target) * 0.8
             {
                 continue;
             }
@@ -527,7 +693,14 @@ pub fn build_with_report(
                 if p.audit(&out, pair[0]).is_err()
                     || out.edges.values().any(|e| {
                         e.vertices.contains(&pair[0])
-                            && length(&out, e.vertices) > target * (4. / 3.)
+                            && length(&out, e.vertices)
+                                > if field.is_empty() {
+                                    target * (4. / 3.)
+                                } else {
+                                    let merged = local_target(field, pair, target);
+                                    let other = e.vertices.iter().find(|&&v| v != pair[0]).unwrap();
+                                    (merged + field[other]) * 0.5 * (4. / 3.)
+                                }
                     })
                 {
                     continue;
@@ -550,6 +723,10 @@ pub fn build_with_report(
                 moved.insert(pair[0]);
                 placements.remove(&pair[1]);
                 placements.insert(pair[0], p);
+                if !field.is_empty() {
+                    field.insert(pair[0], local_target(field, pair, target));
+                    field.remove(&pair[1]);
+                }
                 mesh = out;
                 collapses += 1;
             }
@@ -621,11 +798,11 @@ pub fn build_with_report(
         .collect();
     let long = patch_pairs
         .iter()
-        .filter(|&&pair| length(&mesh, pair) > target * (4. / 3.))
+        .filter(|&&pair| length(&mesh, pair) > local_target(field, pair, target) * (4. / 3.))
         .count();
     let short = patch_pairs
         .iter()
-        .filter(|&&pair| length(&mesh, pair) < target * 0.8)
+        .filter(|&&pair| length(&mesh, pair) < local_target(field, pair, target) * 0.8)
         .count();
     let changed = &mesh != source;
     let mut plan = detail_plan::finish(

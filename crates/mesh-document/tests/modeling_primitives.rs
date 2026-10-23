@@ -199,6 +199,7 @@ fn without_new(d: &Document) -> String {
             && c != "character_modeling_v1"
             && c != "organic_character_tools_v1"
             && c != "anatomy_modeling_tools_v1"
+            && c != "facial_modeling_tools_v1"
             && c != "curved_quad_editing_v1"
             && c != "surface_attachments_v1"
             && c != "finishing_attributes_v1"

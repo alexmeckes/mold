@@ -10,7 +10,8 @@ skinning, diagnostics and export are explicitly CPU utilities.
 Discover `character_shape`, `quad_rotate_edge`, `retopo_draw_quad`,
 `retopo_extrude_quad`, `retopo_relax`, `retopo_strip`, `retopo_bridge`, `retopo_patch`
 `remesh_triangles`, `surface_trace`, `curve_sculpt`, `arap_deform` and
-`quad_junction` with `describe_operation` and `schema`.
+`quad_junction`, `surface_offset_band`, `irregular_quad_fill`, `remesh_density` and
+`volume_arap` with `describe_operation` and `schema`.
 All use normal preview/commit, replay, undo/redo and native persistence.
 
 `character_shape` takes a main vertex selection, optional separate seed and pin
@@ -125,3 +126,10 @@ the Rust API when a valid derived value is too large to submit as one JSONL requ
 Pose diagnostics inspect sampled represented triangles at an explicit pose. They
 do not certify continuous motion, self-contact avoidance between keys, anatomical
 quality or a particular deformation model's suitability for every joint.
+
+The [facial tools](facial-modeling-plan.md) add explicit surface-distance bands,
+authored quad disks, vertex density fields and closed-component volume handles.
+Density and volume have read-only `character_surface` diagnostics named
+`inspect_density_remesh` and `inspect_volume_arap`, with `density_remesh_report`
+and `volume_arap_report` schemas. Reports are CPU-derived and require the current
+revision. The native guard covers current programs, history and abandoned requests.

@@ -567,3 +567,215 @@ fn connected_hand_cage_supports_five_independent_distal_handles() {
     }
     assert!(report.energy < report.initial_energy);
 }
+
+fn octahedron() -> PolyMesh {
+    import(
+        "v 1 0 0\nv 0 1 0\nv -1 0 0\nv 0 -1 0\nv 0 0 1\nv 0 0 -1\nf 1 2 5\nf 2 3 5\nf 3 4 5\nf 4 1 5\nf 2 1 6\nf 3 2 6\nf 4 3 6\nf 1 4 6\n",
+    )
+}
+fn volume_params(mesh: &PolyMesh) -> mesh_model::arap_deform::VolumeParams {
+    mesh_model::arap_deform::VolumeParams {
+        iterations: 256,
+        tolerance: 1e-5,
+        volume_tolerance: 1e-6,
+        components: vec![all(mesh)],
+    }
+}
+fn signed_volume(mesh: &PolyMesh) -> f64 {
+    let tri = triangulate(mesh).unwrap().mesh;
+    tri.triangles
+        .iter()
+        .map(|t| {
+            let [a, b, c] = t.map(|i| tri.positions[i as usize].map(f64::from));
+            (a[0] * (b[1] * c[2] - b[2] * c[1])
+                + a[1] * (b[2] * c[0] - b[0] * c[2])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]))
+                / 6.
+        })
+        .sum()
+}
+#[test]
+fn volume_constraint_has_independent_octahedron_height_oracle_and_exact_hard_targets() {
+    use mesh_model::arap_deform::build_volume_with_report;
+    let mesh = octahedron();
+    let pins: Vec<_> = mesh
+        .vertices
+        .iter()
+        .filter_map(|(&v, p)| (p[2] == 0.).then_some(v))
+        .collect();
+    let upper = at(&mesh, [0., 0., 1.]);
+    let lower = at(&mesh, [0., 0., -1.]);
+    let h = handle(vec![upper], IDENTITY, [0., 0., 0.25]);
+    let (plan, report) =
+        build_volume_with_report(&mesh, &all(&mesh), &pins, &[h], &volume_params(&mesh)).unwrap();
+    let out = evaluate_reference(&plan).unwrap();
+    assert_close(out.vertices[&lower], [0., 0., -0.75], 2e-6);
+    assert_eq!(out.vertices[&upper], [0., 0., 1.25]);
+    for v in pins {
+        assert_eq!(out.vertices[&v], mesh.vertices[&v]);
+    }
+    assert!((signed_volume(&mesh) - 4. / 3.).abs() < 1e-12);
+    assert!((signed_volume(&out) - 4. / 3.).abs() < 1e-6);
+    assert!(report.arap.converged && report.arap.stationarity_residual < 1e-5);
+    assert!(report.arap.represented_stationarity_residual < 1.2e-5);
+    assert!(report.components[0].represented_relative_error < 1e-6);
+    assert_eq!(out.faces, mesh.faces);
+    assert_eq!(out.edges, mesh.edges);
+    validate(&out).unwrap();
+}
+#[test]
+fn volume_constraints_reject_open_partial_overlapping_and_infeasible_hard_targets_atomically() {
+    use mesh_model::arap_deform::build_volume;
+    let mesh = octahedron();
+    let before = mesh.clone();
+    let mut vp = volume_params(&mesh);
+    let h = handle(
+        all(&mesh),
+        [[1.2, 0., 0.], [0., 1.2, 0.], [0., 0., 1.2]],
+        [0.; 3],
+    );
+    assert!(build_volume(&mesh, &all(&mesh), &[], std::slice::from_ref(&h), &vp).is_err());
+    vp.components.push(all(&mesh));
+    assert!(build_volume(&mesh, &all(&mesh), &[], std::slice::from_ref(&h), &vp).is_err());
+    vp.components.pop();
+    vp.components[0].pop();
+    assert!(build_volume(&mesh, &all(&mesh), &[], std::slice::from_ref(&h), &vp).is_err());
+    let open = import("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    assert!(
+        build_volume(
+            &open,
+            &all(&open),
+            &[],
+            &[handle(all(&open), IDENTITY, [0.; 3])],
+            &volume_params(&open)
+        )
+        .is_err()
+    );
+    assert_eq!(mesh, before);
+}
+#[test]
+fn volume_rigid_motion_preserves_signed_volume_and_near_zero_energy_with_free_vertices() {
+    use mesh_model::arap_deform::build_volume_with_report;
+    let mesh = octahedron();
+    let equator: Vec<_> = mesh
+        .vertices
+        .iter()
+        .filter_map(|(&v, p)| (p[2] == 0.).then_some(v))
+        .collect();
+    let h = handle(
+        equator,
+        [[-1., 0., 0.], [0., 1., 0.], [0., 0., -1.]],
+        [2., 3., 1.],
+    );
+    let (plan, report) = build_volume_with_report(
+        &mesh,
+        &all(&mesh),
+        &[],
+        std::slice::from_ref(&h),
+        &volume_params(&mesh),
+    )
+    .unwrap();
+    let out = evaluate_reference(&plan).unwrap();
+    for (&v, &p) in &mesh.vertices {
+        assert_close(out.vertices[&v], affine(&h, p), 1e-6);
+    }
+    assert!(report.arap.energy < 1e-20);
+    assert!((signed_volume(&out) - 4. / 3.).abs() < 1e-12);
+}
+
+#[test]
+fn volume_bent_tube_has_many_coupled_free_vertices_and_audited_kkt_residual() {
+    use mesh_model::arap_deform::build_volume_with_report;
+    let mesh = tube();
+    let (pins, mut handles) = finger_handles(&mesh);
+    let a = 10f32.to_radians();
+    handles[0].matrix = [
+        [a.cos(), -a.sin(), 0.],
+        [a.sin(), a.cos(), 0.],
+        [0., 0., 1.],
+    ];
+    let (plan, report) =
+        build_volume_with_report(&mesh, &all(&mesh), &pins, &handles, &volume_params(&mesh))
+            .unwrap();
+    let out = evaluate_reference(&plan).unwrap();
+    assert!((signed_volume(&out) - signed_volume(&mesh)).abs() < signed_volume(&mesh).abs() * 1e-6);
+    assert!(report.arap.linear_residual < 1e-8);
+    assert!(report.arap.stationarity_residual < 1e-5);
+    for &v in &pins {
+        assert_eq!(out.vertices[&v], mesh.vertices[&v]);
+    }
+    for &v in &handles[0].vertices {
+        assert_close(
+            out.vertices[&v],
+            affine(&handles[0], mesh.vertices[&v]),
+            1e-6,
+        );
+    }
+    assert_eq!(out.faces, mesh.faces);
+    assert_eq!(out.edges, mesh.edges);
+}
+#[test]
+fn two_closed_components_preserve_their_own_volumes_without_exchanging_volume() {
+    use mesh_model::arap_deform::build_volume_with_report;
+    let one = octahedron();
+    let mut text = String::new();
+    let indices: std::collections::BTreeMap<_, _> = one
+        .vertices
+        .keys()
+        .enumerate()
+        .map(|(i, &v)| (v, i + 1))
+        .collect();
+    for offset in [0., 5.] {
+        for p in one.vertices.values() {
+            text.push_str(&format!("v {} {} {}\n", p[0] + offset, p[1], p[2]));
+        }
+    }
+    for layer in 0..2 {
+        for f in one.faces.values() {
+            text.push_str(&format!(
+                "f {} {} {}\n",
+                indices[&f.vertices[0]] + layer * 6,
+                indices[&f.vertices[1]] + layer * 6,
+                indices[&f.vertices[2]] + layer * 6
+            ));
+        }
+    }
+    let mesh = import(&text);
+    let mut vp = volume_params(&mesh);
+    vp.components = [false, true]
+        .map(|right| {
+            mesh.vertices
+                .iter()
+                .filter_map(|(&v, p)| ((p[0] > 2.) == right).then_some(v))
+                .collect()
+        })
+        .to_vec();
+    let pins: Vec<_> = mesh
+        .vertices
+        .iter()
+        .filter_map(|(&v, p)| (p[2] == 0.).then_some(v))
+        .collect();
+    let handles = vec![
+        handle(vec![at(&mesh, [0., 0., 1.])], IDENTITY, [0., 0., 0.25]),
+        handle(vec![at(&mesh, [5., 0., 1.])], IDENTITY, [0., 0., -0.125]),
+    ];
+    let (plan, report) =
+        build_volume_with_report(&mesh, &all(&mesh), &pins, &handles, &vp).unwrap();
+    let out = evaluate_reference(&plan).unwrap();
+    assert_close(
+        out.vertices[&at(&mesh, [0., 0., -1.])],
+        [0., 0., -0.75],
+        2e-6,
+    );
+    assert_close(
+        out.vertices[&at(&mesh, [5., 0., -1.])],
+        [5., 0., -1.125],
+        2e-6,
+    );
+    assert_eq!(report.components.len(), 2);
+    for c in report.components {
+        assert!((c.initial_volume - 4. / 3.).abs() < 1e-12);
+        assert!(c.represented_relative_error < 1e-6);
+    }
+    validate(&out).unwrap();
+}

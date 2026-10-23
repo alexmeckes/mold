@@ -31,13 +31,232 @@ pub struct Report {
     pub energy: f64,
     /// Last maximum free-vertex displacement divided by the active extent.
     pub max_step: f64,
-    /// Maximum global linear equation residual divided by extent and degree.
+    /// Global equation residual divided by extent and degree; volume operations
+    /// use the frozen-rotation constrained KKT residual.
     pub linear_residual: f64,
     /// Final ARAP gradient divided by four times the vertex degree and extent.
     pub stationarity_residual: f64,
     /// Energy recomputed from the final f32 positions and their best rotations.
     pub represented_energy: f64,
     pub represented_stationarity_residual: f64,
+}
+
+/// Explicit complete closed connected components whose initial signed volumes are preserved.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct VolumeParams {
+    pub iterations: u32,
+    pub tolerance: f32,
+    pub volume_tolerance: f32,
+    pub components: Vec<Vec<VertexId>>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComponentVolumeReport {
+    pub vertices: Vec<VertexId>,
+    pub initial_volume: f64,
+    pub volume: f64,
+    pub represented_volume: f64,
+    pub relative_error: f64,
+    pub represented_relative_error: f64,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct VolumeReport {
+    /// Stationarity fields measure the constrained KKT residual for this operation.
+    pub arap: Report,
+    pub components: Vec<ComponentVolumeReport>,
+}
+pub fn build_volume(
+    source: &PolyMesh,
+    vertices: &[VertexId],
+    pins: &[VertexId],
+    handles: &[Handle],
+    params: &VolumeParams,
+) -> Result<OperationPlan, ModelError> {
+    Ok(build_volume_with_report(source, vertices, pins, handles, params)?.0)
+}
+pub fn inspect_volume_arap(
+    source: &PolyMesh,
+    vertices: &[VertexId],
+    pins: &[VertexId],
+    handles: &[Handle],
+    params: &VolumeParams,
+) -> Result<VolumeReport, ModelError> {
+    Ok(build_volume_with_report(source, vertices, pins, handles, params)?.1)
+}
+pub fn build_volume_with_report(
+    source: &PolyMesh,
+    vertices: &[VertexId],
+    pins: &[VertexId],
+    handles: &[Handle],
+    params: &VolumeParams,
+) -> Result<(OperationPlan, VolumeReport), ModelError> {
+    if !params.volume_tolerance.is_finite()
+        || !(1e-7..=1e-3).contains(&params.volume_tolerance)
+        || params.components.is_empty()
+        || params.components.len() > 32
+    {
+        return Err(invalid(
+            "volume ARAP requires 1..32 explicit components and relative volume tolerance in 1e-7..1e-3",
+        ));
+    }
+    let (plan, arap, components) = build_internal(
+        source,
+        vertices,
+        pins,
+        handles,
+        &Params {
+            iterations: params.iterations,
+            tolerance: params.tolerance,
+        },
+        Some(params),
+    )?;
+    Ok((plan, VolumeReport { arap, components }))
+}
+struct VolumeConstraint {
+    vertices: Vec<usize>,
+    triangles: Vec<[usize; 3]>,
+    origin: Point,
+    target: f64,
+}
+impl VolumeConstraint {
+    fn value(&self, q: &[Point]) -> f64 {
+        self.triangles
+            .iter()
+            .map(|&[a, b, c]| {
+                dot(
+                    sub(q[a], self.origin),
+                    cross(sub(q[b], self.origin), sub(q[c], self.origin)),
+                ) / 6.
+            })
+            .sum()
+    }
+    fn gradient(&self, q: &[Point], free: &[usize]) -> Vec<Point> {
+        let mut all = vec![[0.; 3]; q.len()];
+        for &[a, b, c] in &self.triangles {
+            let [p, r, s] = [a, b, c].map(|i| sub(q[i], self.origin));
+            for (i, g) in [(a, cross(r, s)), (b, cross(s, p)), (c, cross(p, r))] {
+                all[i] = add(all[i], mul(g, 1. / 6.));
+            }
+        }
+        free.iter().map(|&i| all[i]).collect()
+    }
+}
+fn factored_solve(lower: &[Vec<f64>], rhs: &[Point]) -> Vec<Point> {
+    let n = rhs.len();
+    let mut solution = rhs.to_vec();
+    for i in 0..n {
+        let correction = (0..i).fold([0.; 3], |acc, j| add(acc, mul(solution[j], lower[i][j])));
+        solution[i] = mul(sub(solution[i], correction), 1. / lower[i][i]);
+    }
+    for i in (0..n).rev() {
+        let correction = (i + 1..n).fold([0.; 3], |acc, j| add(acc, mul(solution[j], lower[j][i])));
+        solution[i] = mul(sub(solution[i], correction), 1. / lower[i][i]);
+    }
+    solution
+}
+fn constrained_stationarity(
+    rest: &[Point],
+    q: &[Point],
+    graph: &[Vec<usize>],
+    r: &[Matrix],
+    free: &[usize],
+    constraints: &[VolumeConstraint],
+) -> f64 {
+    let mut residual: Vec<Point> = free
+        .iter()
+        .map(|&i| {
+            graph[i].iter().fold([0.; 3], |acc, &j| {
+                let edge = sub(rest[i], rest[j]);
+                add(
+                    acc,
+                    sub(
+                        sub(q[i], q[j]),
+                        mul(add(transform(r[i], edge), transform(r[j], edge)), 0.5),
+                    ),
+                )
+            })
+        })
+        .collect();
+    for c in constraints {
+        let g = c.gradient(q, free);
+        let denominator: f64 = g.iter().map(|v| dot(*v, *v)).sum();
+        if denominator > 1e-28 {
+            let lambda = residual
+                .iter()
+                .zip(&g)
+                .map(|(&a, &b)| dot(a, b))
+                .sum::<f64>()
+                / denominator;
+            for (v, &gradient) in residual.iter_mut().zip(&g) {
+                *v = sub(*v, mul(gradient, lambda));
+            }
+        }
+    }
+    residual
+        .iter()
+        .zip(free)
+        .map(|(&v, &i)| norm(v) / graph[i].len() as f64)
+        .fold(0., f64::max)
+}
+// Sequential linearized equality solves use the same Laplacian metric as the
+// ARAP global step. Every correction acts only on free vertices; it is not scaling.
+fn constrained_global(
+    q: &[Point],
+    unconstrained: &[Point],
+    free: &[usize],
+    lower: &[Vec<f64>],
+    constraints: &[VolumeConstraint],
+) -> Result<Vec<Point>, ModelError> {
+    let mut x = q.to_vec();
+    for _ in 0..64 {
+        let mut candidate = unconstrained.to_vec();
+        for c in constraints {
+            let error = c.value(&x) - c.target;
+            let g = c.gradient(&x, free);
+            let z = factored_solve(lower, &g);
+            let denominator: f64 = g.iter().zip(&z).map(|(&a, &b)| dot(a, b)).sum();
+            if !denominator.is_finite() || denominator <= 1e-28 {
+                if error.abs() <= c.target.abs() * 1e-10 {
+                    continue;
+                }
+                return Err(unsupported(
+                    "volume ARAP hard constraints are infeasible or volume gradient is singular",
+                ));
+            }
+            let linear_error = error
+                + free
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &i)| dot(g[k], sub(unconstrained[i], x[i])))
+                    .sum::<f64>();
+            let lambda = linear_error / denominator;
+            for (k, &i) in free.iter().enumerate() {
+                candidate[i] = sub(candidate[i], mul(z[k], lambda));
+            }
+        }
+        let step = free
+            .iter()
+            .map(|&i| norm(sub(candidate[i], x[i])))
+            .fold(0., f64::max);
+        if !step.is_finite() || step > 1e6 {
+            return Err(unsupported(
+                "volume ARAP nonlinear global solve exceeded conditioning bound",
+            ));
+        }
+        x = candidate;
+        if step <= 1e-10
+            && constraints
+                .iter()
+                .all(|c| (c.value(&x) - c.target).abs() <= c.target.abs() * 1e-10)
+        {
+            return Ok(x);
+        }
+    }
+    Err(unsupported(
+        "volume ARAP nonlinear global solve exhausted 64 iterations; constraints may be infeasible",
+    ))
 }
 
 fn add(a: Point, b: Point) -> Point {
@@ -283,6 +502,16 @@ pub fn build_with_report(
     handles: &[Handle],
     params: &Params,
 ) -> Result<(OperationPlan, Report), ModelError> {
+    build_internal(source, vertices, pins, handles, params, None).map(|(p, r, _)| (p, r))
+}
+fn build_internal(
+    source: &PolyMesh,
+    vertices: &[VertexId],
+    pins: &[VertexId],
+    handles: &[Handle],
+    params: &Params,
+    volume_params: Option<&VolumeParams>,
+) -> Result<(OperationPlan, Report, Vec<ComponentVolumeReport>), ModelError> {
     if source.vertices.len() > 4096 || source.edges.len() > 8192 || source.faces.len() > 4096 {
         return Err(unsupported(
             "ARAP source exceeds 4096 vertices, 8192 edges or 4096 faces",
@@ -454,6 +683,81 @@ pub fn build_with_report(
     for p in &mut rest {
         *p = mul(*p, 1. / extent);
     }
+    let mut volume_constraints = vec![];
+    if let Some(vp) = volume_params {
+        let mut covered = BTreeSet::new();
+        for group in &vp.components {
+            let set: BTreeSet<_> = group.iter().copied().collect();
+            if group.is_empty()
+                || group.len() > 4096
+                || set.len() != group.len()
+                || group.iter().any(|v| !index.contains_key(v))
+            {
+                return Err(invalid(
+                    "volume ARAP component requires distinct live vertices in touched components",
+                ));
+            }
+            let local: BTreeSet<_> = group.iter().map(|v| index[v]).collect();
+            if !components
+                .iter()
+                .any(|c| c.iter().copied().collect::<BTreeSet<_>>() == local)
+                || local.iter().any(|i| !covered.insert(*i))
+            {
+                return Err(unsupported(
+                    "volume ARAP groups must be disjoint complete touched connected components",
+                ));
+            }
+            let mut triangles = vec![];
+            let mut incidence = BTreeMap::<(usize, usize), (usize, i32)>::new();
+            for f in source
+                .faces
+                .values()
+                .filter(|f| f.vertices.iter().any(|v| set.contains(v)))
+            {
+                for t in face_triangles(source, f)? {
+                    let t = t.map(|k| index[&f.vertices[k]]);
+                    for k in 0..3 {
+                        let a = t[k];
+                        let b = t[(k + 1) % 3];
+                        let entry = incidence.entry((a.min(b), a.max(b))).or_default();
+                        entry.0 += 1;
+                        entry.1 += if a < b { 1 } else { -1 };
+                    }
+                    triangles.push(t);
+                }
+            }
+            if incidence
+                .values()
+                .any(|&(count, orientation)| count != 2 || orientation != 0)
+            {
+                return Err(unsupported(
+                    "volume ARAP requires closed consistently oriented components",
+                ));
+            }
+            let origin = mul(
+                local.iter().fold([0.; 3], |p, &i| add(p, rest[i])),
+                1. / local.len() as f64,
+            );
+            let mut c = VolumeConstraint {
+                vertices: local.into_iter().collect(),
+                triangles,
+                origin,
+                target: 0.,
+            };
+            c.target = c.value(&rest);
+            let size = c
+                .vertices
+                .iter()
+                .map(|&i| norm(sub(rest[i], origin)))
+                .fold(0., f64::max);
+            if !c.target.is_finite() || c.target.abs() <= size.powi(3) * 1e-10 {
+                return Err(unsupported(
+                    "volume ARAP requires nonzero well-conditioned signed volume",
+                ));
+            }
+            volume_constraints.push(c);
+        }
+    }
     let hard_world = targets.clone();
     for target in targets.values_mut() {
         *target = mul(sub(*target, origin), 1. / extent);
@@ -526,6 +830,16 @@ pub fn build_with_report(
     if n > 0 && largest / smallest > 1e8 {
         return Err(unsupported("ARAP global factor exceeds conditioning bound"));
     }
+    for c in &volume_constraints {
+        if !c.vertices.iter().any(|i| lookup.contains_key(i))
+            && (c.value(&q) - c.target).abs()
+                > c.target.abs() * f64::from(volume_params.unwrap().volume_tolerance)
+        {
+            return Err(unsupported(
+                "volume ARAP all-hard component targets are incompatible with its initial signed volume",
+            ));
+        }
+    }
     let mut r = rotations(&rest, &q, &graph)?;
     let mut report = Report {
         iterations: 0,
@@ -565,6 +879,15 @@ pub fn build_with_report(
                 (i + 1..n).fold([0.; 3], |acc, j| add(acc, mul(solution[j], lower[j][i])));
             solution[i] = mul(sub(solution[i], correction), 1. / lower[i][i]);
         }
+        if !volume_constraints.is_empty() {
+            let mut unconstrained = q.clone();
+            for (k, &i) in free.iter().enumerate() {
+                unconstrained[i] = solution[k];
+            }
+            let constrained =
+                constrained_global(&q, &unconstrained, &free, &lower, &volume_constraints)?;
+            solution = free.iter().map(|&i| constrained[i]).collect();
+        }
         let mut step = 0f64;
         for (k, &i) in free.iter().enumerate() {
             step = step.max(norm(sub(solution[k], q[i])));
@@ -581,16 +904,33 @@ pub fn build_with_report(
                 norm(sub(actual, rhs[k])) / graph[i].len() as f64
             })
             .fold(0., f64::max);
-        if !step.is_finite() || !residual.is_finite() || residual > 1e-9 {
+        if !step.is_finite()
+            || !residual.is_finite()
+            || (volume_constraints.is_empty() && residual > 1e-9)
+        {
             return Err(unsupported(
                 "ARAP bounded global solve failed residual audit",
             ));
         }
+        report.linear_residual = if volume_constraints.is_empty() {
+            residual
+        } else {
+            let kkt = constrained_stationarity(&rest, &q, &graph, &r, &free, &volume_constraints);
+            if !kkt.is_finite() || kkt > 1e-8 {
+                return Err(unsupported(
+                    "volume ARAP nonlinear global solve failed frozen-rotation KKT residual audit",
+                ));
+            }
+            kkt
+        };
         r = rotations(&rest, &q, &graph)?;
         report.iterations = iteration + 1;
         report.max_step = step;
-        report.linear_residual = residual;
-        report.stationarity_residual = stationarity(&rest, &q, &graph, &r, &free);
+        report.stationarity_residual = if volume_constraints.is_empty() {
+            stationarity(&rest, &q, &graph, &r, &free)
+        } else {
+            constrained_stationarity(&rest, &q, &graph, &r, &free, &volume_constraints)
+        };
         if step <= f64::from(params.tolerance)
             && report.stationarity_residual <= f64::from(params.tolerance)
         {
@@ -604,7 +944,9 @@ pub fn build_with_report(
         ));
     }
     report.energy = energy(&rest, &q, &graph, &r) * extent * extent;
-    if !report.energy.is_finite() || report.energy > report.initial_energy + extent * extent * 1e-9
+    if !report.energy.is_finite()
+        || (volume_constraints.is_empty()
+            && report.energy > report.initial_energy + extent * extent * 1e-9)
     {
         return Err(unsupported("ARAP energy audit failed"));
     }
@@ -727,8 +1069,43 @@ pub fn build_with_report(
     let represented_rotations = rotations(&rest, &represented, &graph)?;
     report.represented_energy =
         energy(&rest, &represented, &graph, &represented_rotations) * extent * extent;
-    report.represented_stationarity_residual =
-        stationarity(&rest, &represented, &graph, &represented_rotations, &free);
+    report.represented_stationarity_residual = if volume_constraints.is_empty() {
+        stationarity(&rest, &represented, &graph, &represented_rotations, &free)
+    } else {
+        constrained_stationarity(
+            &rest,
+            &represented,
+            &graph,
+            &represented_rotations,
+            &free,
+            &volume_constraints,
+        )
+    };
+    let mut volume_reports = vec![];
+    for c in &volume_constraints {
+        let actual = c.value(&q);
+        let final_value = c.value(&represented);
+        let relative_error = (actual - c.target).abs() / c.target.abs();
+        let represented_relative_error = (final_value - c.target).abs() / c.target.abs();
+        let tolerance = f64::from(volume_params.unwrap().volume_tolerance);
+        if !relative_error.is_finite()
+            || !represented_relative_error.is_finite()
+            || relative_error > tolerance
+            || represented_relative_error > tolerance
+        {
+            return Err(unsupported(
+                "volume ARAP represented signed volume exceeds requested relative tolerance",
+            ));
+        }
+        volume_reports.push(ComponentVolumeReport {
+            vertices: c.vertices.iter().map(|&i| ids[i]).collect(),
+            initial_volume: c.target * extent.powi(3),
+            volume: actual * extent.powi(3),
+            represented_volume: final_value * extent.powi(3),
+            relative_error,
+            represented_relative_error,
+        });
+    }
     if !report.represented_energy.is_finite()
         || !report.represented_stationarity_residual.is_finite()
         || report.represented_stationarity_residual > f64::from(params.tolerance) + 2e-6
@@ -764,5 +1141,5 @@ pub fn build_with_report(
         "fixed_surrounding".into(),
         ids.into_iter().filter(|v| !vertices.contains(v)).collect(),
     );
-    Ok((plan, report))
+    Ok((plan, report, volume_reports))
 }

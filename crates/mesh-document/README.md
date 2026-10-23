@@ -152,3 +152,9 @@ surface traces, curve-guided brushes, hard-handle ARAP and authored quad-junctio
 templates. Geometry lives in the four operation modules; `program_anatomy` resolves
 scalar controls and count-checked secondary targets. All native ledgers are guarded
 by `anatomy_modeling_tools_v1`. Optimization remains paused.
+
+[Facial modeling tools](../../docs/facial-modeling-plan.md) add physical surface
+bands, explicit irregular quad fills, authored target-density remeshing and
+volume-constrained ARAP. Each has bounded topology, attributes and precision
+contracts, named outputs and scalar-program wrappers. Density/volume diagnostics
+are read-only; native histories require `facial_modeling_tools_v1`.

@@ -8079,5 +8079,443 @@
         }
       }
     }
+  },
+  "surface_offset_band": {
+    "native_capability": "facial_modeling_tools_v1",
+    "selection": "1..64 connected ordinary triangles admitting a consistent nonoverlapping isometric unfolding",
+    "constraints": [
+      "Closed3..24-span authored surface curve with explicit corridors; 2..8 strictly increasing finite signed physical distances. Positive distance is left of the directed curve; miter_limit in[1,64]. Parallel supporting segments and bounded miter joins, not general shortest-geodesic offsets.",
+      "Only developable patches; reject holonomy, overlap, self-intersections, source-vertex grazing and missing clearance. At most64 intervals per parallel and128 intermediate selected cells. Source surface_trace bounds and final feature-relative f32 audits apply.",
+      "Output bands retain the original surface and may contain triangles/polygons/holes; not all-quad geometry. mark_seam controls parallel edges; curve.mark_seam is not used. Whole candidate topology/geometry validated."
+    ],
+    "example_context": "Illustrative revision-scoped IDs. Resolve named selections or count-checked program targets; surface route ordering is explicit.",
+    "attribute_policy": "Face-local UV0/UV1/colors interpolated independently per original triangle; material/shading and original edge policies retained. New parallels optionally marked seams.",
+    "face_roles": [
+      "band",
+      "modified",
+      "band_N"
+    ],
+    "edge_roles": [
+      "loops",
+      "loop_N"
+    ],
+    "vertex_roles": [
+      "loops"
+    ],
+    "example": {
+      "kind": "surface_offset_band",
+      "parameters": {
+        "faces": [
+          5,
+          6
+        ],
+        "params": {
+          "curve": {
+            "spans": [
+              {
+                "route": [
+                  5
+                ],
+                "start": [
+                  0.6,
+                  0.2,
+                  0.2
+                ],
+                "end": [
+                  0.2,
+                  0.6,
+                  0.2
+                ]
+              },
+              {
+                "route": [
+                  5
+                ],
+                "start": [
+                  0.2,
+                  0.6,
+                  0.2
+                ],
+                "end": [
+                  0.2,
+                  0.2,
+                  0.6
+                ]
+              },
+              {
+                "route": [
+                  5
+                ],
+                "start": [
+                  0.2,
+                  0.2,
+                  0.6
+                ],
+                "end": [
+                  0.6,
+                  0.2,
+                  0.2
+                ]
+              }
+            ],
+            "closed": true,
+            "mark_seam": false
+          },
+          "distances": [
+            0,
+            0.02
+          ],
+          "miter_limit": 4,
+          "mark_seam": true
+        }
+      }
+    }
+  },
+  "irregular_quad_fill": {
+    "native_capability": "facial_modeling_tools_v1",
+    "selection": "One oriented even boundary loop of 4..64 edges",
+    "constraints": [
+      "Explicit boundary/interior indexed quad topology with interior valences3..5, 1..64 guides and1..64 output quads; no automatic retopology.",
+      "Unique geometric boundary anchor, explicit positive projection normal, genuine convex projected quads and disk topology required. Optional reference projection affects interior guides only.",
+      "Preserves boundary positions, edge identity/policies and adjacent source face fields; whole-mesh validation rejects intersections."
+    ],
+    "example_context": "Illustrative revision-scoped IDs. Resolve named selections or count-checked program targets; surface route ordering is explicit.",
+    "attribute_policy": "New patch uses generated planar UV0, optional UV1 and white corner colors; adjacent/source fields are retained exactly. Explicit material.",
+    "face_roles": [
+      "fill",
+      "patch"
+    ],
+    "edge_roles": [
+      "boundary",
+      "interior"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5"
+    ],
+    "example": {
+      "kind": "irregular_quad_fill",
+      "parameters": {
+        "params": {
+          "boundary_anchor": [
+            0,
+            0,
+            0
+          ],
+          "anchor_tolerance": 0.001,
+          "interior_points": [
+            [
+              1.1408955,
+              1.3498507,
+              0
+            ],
+            [
+              2.146085,
+              1.0530884,
+              0
+            ],
+            [
+              3.0641103,
+              0.9975201,
+              0
+            ],
+            [
+              0.67683125,
+              2.0912974,
+              0
+            ],
+            [
+              2.3793342,
+              1.8649827,
+              0
+            ],
+            [
+              3.1103559,
+              1.936992,
+              0
+            ],
+            [
+              0.8895982,
+              2.9240413,
+              0
+            ],
+            [
+              1.8815614,
+              2.604868,
+              0
+            ],
+            [
+              2.9979794,
+              2.885465,
+              0
+            ]
+          ],
+          "topology": {
+            "kind": "horizontal_pole_quartet"
+          },
+          "reference": null,
+          "projection_normal": [
+            0,
+            0,
+            1
+          ],
+          "material": 0
+        },
+        "edges": [
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41
+        ]
+      }
+    }
+  },
+  "remesh_density": {
+    "face_roles": [
+      "faces"
+    ],
+    "example_context": "Illustrative revision-scoped IDs and explicit reference mesh; use count-checked program targets for replay.",
+    "native_capability": "facial_modeling_tools_v1",
+    "selection": "One connected patch of 1..512 triangle faces with optional pinned vertices",
+    "constraints": [
+      "An authored positive target length for every selected-patch vertex; field interpolates during split/collapse. Edge target is the endpoint mean.",
+      "Boundary/pins/seams/creases/material/shading and corner-field discontinuities protected. Per-edge target violations and resulting field remain inspectable, including constrained failures to reach density.",
+      "Bounded triangle-only split/collapse/relax with explicit immutable reference surface, full topology/geometry validation. No automatic quad retopology or convergence guarantee."
+    ],
+    "example": {
+      "kind": "remesh_density",
+      "parameters": {
+        "faces": [
+          5,
+          6
+        ],
+        "pins": [],
+        "params": {
+          "iterations": 2,
+          "max_edits": 32,
+          "relaxation": 0.1,
+          "target_lengths": [
+            {
+              "vertex": 1,
+              "target_length": 0.5
+            },
+            {
+              "vertex": 2,
+              "target_length": 0.5
+            },
+            {
+              "vertex": 3,
+              "target_length": 0.8
+            },
+            {
+              "vertex": 4,
+              "target_length": 0.8
+            }
+          ]
+        },
+        "reference": {
+          "mesh": {
+            "edges": {
+              "6": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  2
+                ]
+              },
+              "7": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  1,
+                  4
+                ]
+              },
+              "8": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  2,
+                  3
+                ]
+              },
+              "9": {
+                "crease": 0.0,
+                "seam": false,
+                "vertices": [
+                  3,
+                  4
+                ]
+              }
+            },
+            "faces": {
+              "5": {
+                "corner_uvs": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    0.0
+                  ],
+                  [
+                    1.0,
+                    1.0
+                  ],
+                  [
+                    0.0,
+                    1.0
+                  ]
+                ],
+                "material": 0,
+                "vertices": [
+                  1,
+                  2,
+                  3,
+                  4
+                ]
+              }
+            },
+            "next_id": 10,
+            "vertices": {
+              "1": [
+                -2.0,
+                -2.0,
+                0.0
+              ],
+              "2": [
+                2.0,
+                -2.0,
+                0.0
+              ],
+              "3": [
+                2.0,
+                2.0,
+                0.0
+              ],
+              "4": [
+                -2.0,
+                2.0,
+                0.0
+              ]
+            }
+          },
+          "faces": [
+            5
+          ],
+          "max_distance": 1
+        }
+      }
+    },
+    "attribute_policy": "Preserves unaffected source fields and protected discontinuities; interpolates new corner fields inside compatible triangle patches. See docs/character-remesh.md for exact collapse and smoothing policies.",
+    "edge_roles": [
+      "patch",
+      "protected"
+    ],
+    "vertex_roles": [
+      "inserted",
+      "moved",
+      "pinned"
+    ]
+  },
+  "volume_arap": {
+    "native_capability": "facial_modeling_tools_v1",
+    "selection": "Selected vertices with hard handles/pins and explicit complete closed connected volume components",
+    "constraints": [
+      "Uniform-weight ARAP with sequential linearized volume constraints in the global solve; hard handles remain exact. Initial signed volume is preserved independently per explicit closed component.",
+      "Report distinguishes KKT stationarity, mathematical volume residual and represented f32 volume residual. Reject infeasible hard constraints, singular systems, nonconvergence and invalid geometry.",
+      "ARAP source/free-vertex/resource limits apply; complete nondegenerate closed component membership is required."
+    ],
+    "example_context": "Illustrative revision-scoped IDs. Resolve named selections or count-checked program targets; surface route ordering is explicit.",
+    "attribute_policy": "Position-only with stable topology/IDs/corner fields/materials/shading/edge policies; hard pins and represented handle positions exact; full local precision and intersection audits.",
+    "face_roles": [
+      "faces"
+    ],
+    "edge_roles": [],
+    "vertex_roles": [
+      "selected",
+      "moved",
+      "pinned",
+      "handles",
+      "fixed_surrounding"
+    ],
+    "example": {
+      "kind": "volume_arap",
+      "parameters": {
+        "vertices": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "pins": [
+          1,
+          2
+        ],
+        "handles": [
+          {
+            "vertices": [
+              3
+            ],
+            "center": [
+              0,
+              0,
+              0
+            ],
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              0,
+              0,
+              0.1
+            ]
+          }
+        ],
+        "params": {
+          "iterations": 256,
+          "tolerance": 0.0001,
+          "volume_tolerance": 1e-05,
+          "components": [
+            [
+              1,
+              2,
+              3,
+              4
+            ]
+          ]
+        }
+      }
+    }
   }
 }

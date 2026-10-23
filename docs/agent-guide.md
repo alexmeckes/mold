@@ -331,3 +331,29 @@ controls retain their bits through native save/load and checksum validation.
 Keep that feature when embedding the Rust document layer; do not round controls
 or disable integrity checks to repair a checkpoint. IDs still require independent
 lossless `u64` handling in clients.
+
+## Facial modeling controls
+
+Use [physical surface bands](surface-offset-band.md) on explicitly developable
+triangle patches. Their `curve` uses the same independently resolved face corridor
+entries as `surface_trace`; distances are signed physical supporting-line offsets.
+Consume `band`, `band_N`, `edges.loop_N` or `edges.loops` outputs for continuation.
+Use [irregular quad fills](irregular-quad-fill.md) for an even boundary with authored
+quad indices and interior guides; use its `fill` or `patch` face roles.
+
+[Density remeshing](variable-density-remesh.md) takes a face target and a field of
+disjoint vertex groups. Selection `params.groups` entries use `target` as a named
+vertex selection and `target_length`; program groups use a count-checked `Target`
+and `Scalar`. Their union must cover every selected patch vertex exactly once.
+The read-only `inspect_density_remesh` report retains unmet protected-edge targets.
+Its new vertex IDs are private candidate IDs, not live references or guaranteed
+IDs for the next commit; resolve actual published outputs before continuing.
+
+[Volume ARAP](volume-arap.md) takes a main vertex target, optional pins, hard handle
+groups, and separate `params.components` vertex targets covering complete closed
+components. Selection components are names; program components are count-checked
+targets. Resolve all secondary targets again after regeneration. Its read-only
+`inspect_volume_arap` reports constrained stationarity and mathematical/represented
+signed volume. Both inspections use `character_surface` with `expected_revision`.
+Discover full contracts through `describe_operation`; native replay requires
+`facial_modeling_tools_v1`. See the [facial plan](facial-modeling-plan.md).

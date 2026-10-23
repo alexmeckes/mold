@@ -1,6 +1,11 @@
 # Implementation plan for the Rust mesh kernel
 
-Current character milestone: [connected projected retopology](character-retopology.md),
+Current implementation: [facial modeling tools](facial-modeling-plan.md): physical
+surface bands, authored irregular quad fills, variable-density triangle remeshing
+and volume-constrained ARAP. All four retain explicit topology/precision bounds and
+configured recipe execution. Optimization remains paused.
+
+Previous character milestone: [connected projected retopology](character-retopology.md),
 [protected local triangle remeshing](character-remesh.md), explicit local-frame detail
 transport and replacement fitting in [multiresolution](character-topology.md), plus
 weight brushes and conditioned corrective conversion in [skinning](character-skinning.md).
@@ -27,7 +32,7 @@ The [Blender comparison suite](blender-comparison.md) checks bounded geometry an
 attribute behavior against native BMesh; it does not measure MCP or agent success.
 Optimization remains paused; historical performance targets below are unchanged.
 
-Status reviewed October 22, 2026. This is a roadmap with partial implementations,
+Status reviewed October 23, 2026. This is a roadmap with partial implementations,
 not a claim that every milestone below has passed. The [README](../README.md) is the
 current runnable entry point; [feature guides](README.md) specify supported contracts.
 

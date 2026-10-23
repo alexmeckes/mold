@@ -21,6 +21,7 @@ pub mod program_attached_loft;
 pub mod program_boundary;
 pub mod program_character;
 pub mod program_detail;
+pub mod program_facial;
 pub mod program_features;
 pub mod program_game;
 pub mod program_mesh_edit;
@@ -176,6 +177,24 @@ pub enum EntityKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum SelectionOperation {
+    SurfaceOffsetBand {
+        params: program_facial::SelectionBand,
+    },
+    IrregularQuadFill {
+        params: Box<mesh_model::irregular_quad_fill::IrregularQuadFillPatch>,
+    },
+    RemeshDensity {
+        #[serde(default)]
+        pins: Option<String>,
+        params: program_facial::SelectionDensity,
+        reference: Box<mesh_model::character_topology::ReferenceSurface>,
+    },
+    VolumeArap {
+        #[serde(default)]
+        pins: Option<String>,
+        handles: Vec<program_anatomy::SelectionHandle>,
+        params: program_facial::SelectionVolume,
+    },
     SurfaceTrace {
         params: program_anatomy::SelectionTrace,
     },
@@ -1699,6 +1718,34 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             .collect::<Result<Vec<_>>>()
     };
     Ok(match op {
+        SelectionOperation::SurfaceOffsetBand { params } => Operation::SurfaceOffsetBand {
+            faces: faces()?,
+            params: params.resolve(c)?,
+        },
+        SelectionOperation::IrregularQuadFill { params } => Operation::IrregularQuadFill {
+            edges: edges()?,
+            params: params.clone(),
+        },
+        SelectionOperation::RemeshDensity {
+            pins,
+            params,
+            reference,
+        } => Operation::RemeshDensity {
+            faces: faces()?,
+            pins: program_character::resolve_vertices(c, pins.as_deref())?,
+            params: params.resolve(c)?,
+            reference: reference.clone(),
+        },
+        SelectionOperation::VolumeArap {
+            pins,
+            handles,
+            params,
+        } => Operation::VolumeArap {
+            vertices: vertices()?,
+            pins: program_character::resolve_vertices(c, pins.as_deref())?,
+            handles: program_anatomy::resolve_handles(c, handles)?,
+            params: params.resolve(c)?,
+        },
         SelectionOperation::SurfaceTrace { params } => Operation::SurfaceTrace {
             faces: faces()?,
             params: params.resolve(c)?,
