@@ -145,6 +145,8 @@ mesh reads, fixture/binary hashes, independent geometry checks and actual execut
 This is a **scripted contract baseline**, not a model-success benchmark, asset-quality
 evaluation or measured advantage over Blender. A future agent comparison must pin
 model, instructions, tool budget and grader; do not infer that result from these tests.
+The [recorded verification](../artifacts/agent-workflow/verification.md) retains the
+fixture baseline, single exploratory agent trial, review findings and executor details.
 
 Run with a fresh output directory:
 

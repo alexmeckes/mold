@@ -1,0 +1,16 @@
+{
+  "status": "pass",
+  "executor": "explicit_cpu_reference",
+  "markdown_files": [
+    "README.md",
+    "docs/README.md",
+    "docs/agent-guide.md",
+    "docs/agent-workflow.md",
+    "sdk/python/README.md"
+  ],
+  "local_links_checked": 331,
+  "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/agent-workflow-frozen-1/mesh-cli",
+  "binary_sha256": "e5609843d9d4d4d92175c95a4b0325aa591498cd0ac39f48a531ebf1d3669131",
+  "snippet": "SDK README first Python code block; binary path substituted with frozen executable",
+  "sdk_stdout_bytes": 6142
+}

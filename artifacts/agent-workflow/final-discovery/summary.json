@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "executor": "explicit-reference",
+  "operation": "boolean",
+  "reachable_references_resolve": true,
+  "recursive_root_preserved": true,
+  "unmodified_revision": 0
+}

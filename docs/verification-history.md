@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [agent workflow milestone](../artifacts/agent-workflow/verification.md) adds
+shared count-checked semantic targets, structured diagnostics and actual-planner
+preflight, final-candidate transaction goals, region differences, candidate overlays,
+focused discovery and a standard-library Python client. Six fixture scenarios pass
+on CPU reference and Metal: five meshes match exactly; the bent tube stays within
+the existing sweep parity bound. A single non-blinded Sol 6.1 modeling trial also
+passes independent geometry checks; it is not an agent-success benchmark. The full
+gate passes **1,446 Rust tests, zero failures and one existing ignored diagnostic**,
+strict Clippy, formatting, **31 Python checks** and reference/Metal smoke. Review
+fixed preview-token recovery and recursive Boolean schema discovery. Optimization
+remains paused.
+
 The [constrained subdivision milestone](../artifacts/constrained-subdivision-modeling/verification.md)
 adds joint position/frame/multi-view fitting, constrained finite-surface fairing,
 curve-guided quad-cage brushes and paired contour spacing through Rust, named

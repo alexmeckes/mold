@@ -1,0 +1,311 @@
+[
+  {
+    "diagnostic": {
+      "candidate_count": 76,
+      "candidates": [
+        {
+          "id": 11,
+          "kind": "face"
+        },
+        {
+          "id": 13,
+          "kind": "face"
+        },
+        {
+          "id": 14,
+          "kind": "face"
+        },
+        {
+          "id": 51,
+          "kind": "face"
+        },
+        {
+          "id": 52,
+          "kind": "face"
+        },
+        {
+          "id": 53,
+          "kind": "face"
+        },
+        {
+          "id": 54,
+          "kind": "face"
+        },
+        {
+          "id": 55,
+          "kind": "face"
+        },
+        {
+          "id": 56,
+          "kind": "face"
+        },
+        {
+          "id": 57,
+          "kind": "face"
+        },
+        {
+          "id": 58,
+          "kind": "face"
+        },
+        {
+          "id": 59,
+          "kind": "face"
+        },
+        {
+          "id": 60,
+          "kind": "face"
+        },
+        {
+          "id": 61,
+          "kind": "face"
+        },
+        {
+          "id": 62,
+          "kind": "face"
+        },
+        {
+          "id": 63,
+          "kind": "face"
+        },
+        {
+          "id": 64,
+          "kind": "face"
+        },
+        {
+          "id": 65,
+          "kind": "face"
+        },
+        {
+          "id": 66,
+          "kind": "face"
+        },
+        {
+          "id": 67,
+          "kind": "face"
+        },
+        {
+          "id": 68,
+          "kind": "face"
+        },
+        {
+          "id": 69,
+          "kind": "face"
+        },
+        {
+          "id": 70,
+          "kind": "face"
+        },
+        {
+          "id": 156,
+          "kind": "face"
+        },
+        {
+          "id": 157,
+          "kind": "face"
+        },
+        {
+          "id": 158,
+          "kind": "face"
+        },
+        {
+          "id": 159,
+          "kind": "face"
+        },
+        {
+          "id": 160,
+          "kind": "face"
+        },
+        {
+          "id": 161,
+          "kind": "face"
+        },
+        {
+          "id": 162,
+          "kind": "face"
+        },
+        {
+          "id": 163,
+          "kind": "face"
+        },
+        {
+          "id": 164,
+          "kind": "face"
+        },
+        {
+          "id": 165,
+          "kind": "face"
+        },
+        {
+          "id": 166,
+          "kind": "face"
+        },
+        {
+          "id": 167,
+          "kind": "face"
+        },
+        {
+          "id": 168,
+          "kind": "face"
+        },
+        {
+          "id": 169,
+          "kind": "face"
+        },
+        {
+          "id": 170,
+          "kind": "face"
+        },
+        {
+          "id": 171,
+          "kind": "face"
+        },
+        {
+          "id": 208,
+          "kind": "face"
+        },
+        {
+          "id": 209,
+          "kind": "face"
+        },
+        {
+          "id": 210,
+          "kind": "face"
+        },
+        {
+          "id": 211,
+          "kind": "face"
+        },
+        {
+          "id": 225,
+          "kind": "face"
+        },
+        {
+          "id": 263,
+          "kind": "face"
+        },
+        {
+          "id": 264,
+          "kind": "face"
+        },
+        {
+          "id": 265,
+          "kind": "face"
+        },
+        {
+          "id": 266,
+          "kind": "face"
+        },
+        {
+          "id": 267,
+          "kind": "face"
+        },
+        {
+          "id": 268,
+          "kind": "face"
+        },
+        {
+          "id": 269,
+          "kind": "face"
+        },
+        {
+          "id": 270,
+          "kind": "face"
+        },
+        {
+          "id": 271,
+          "kind": "face"
+        },
+        {
+          "id": 272,
+          "kind": "face"
+        },
+        {
+          "id": 273,
+          "kind": "face"
+        },
+        {
+          "id": 274,
+          "kind": "face"
+        },
+        {
+          "id": 275,
+          "kind": "face"
+        },
+        {
+          "id": 276,
+          "kind": "face"
+        },
+        {
+          "id": 277,
+          "kind": "face"
+        },
+        {
+          "id": 278,
+          "kind": "face"
+        },
+        {
+          "id": 279,
+          "kind": "face"
+        },
+        {
+          "id": 280,
+          "kind": "face"
+        },
+        {
+          "id": 281,
+          "kind": "face"
+        },
+        {
+          "id": 282,
+          "kind": "face"
+        }
+      ],
+      "cause": null,
+      "code": "program_failed",
+      "condition": "target mismatch: expected Face, 1..=1 entities",
+      "entity_scope": "unpublished_candidate",
+      "remedy": "revise parameters or the named step; the published document is unchanged",
+      "step": "resolve_target"
+    },
+    "error": "construction program Some(\"resolve_target\"): target mismatch: expected Face, 1..=1 entities",
+    "ok": false,
+    "revision": 2
+  },
+  {
+    "diagnostic": {
+      "code": "goal_failed",
+      "entity_scope": "unpublished_candidate",
+      "remedy": "inspect the failed goals and revise the intended edit; published state is unchanged",
+      "report": {
+        "passed": false,
+        "results": [
+          {
+            "index": 0,
+            "measured": [
+              93.0,
+              168.0,
+              76.0,
+              1.0,
+              0.0
+            ],
+            "message": "candidate whole-mesh topology",
+            "passed": false
+          }
+        ]
+      }
+    },
+    "error": "candidate does not satisfy transaction goals",
+    "ok": false,
+    "revision": 2
+  },
+  {
+    "diagnostic": {
+      "code": "stale_revision",
+      "condition": "document ownership or revision changed",
+      "remedy": "inspect the current document and resolve selections again"
+    },
+    "error": "stale transaction or transaction belongs to another document",
+    "ok": false,
+    "revision": 3
+  }
+]

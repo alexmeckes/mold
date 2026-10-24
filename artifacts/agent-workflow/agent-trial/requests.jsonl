@@ -1,0 +1,17 @@
+{"command": "capabilities"}
+{"command": "describe_operation", "operation": "primitive"}
+{"command": "describe_operation", "operation": "extrude"}
+{"command": "describe_command", "command_name": "prepare"}
+{"command": "describe_command", "command_name": "save"}
+{"command": "describe_command", "command_name": "export_glb"}
+{"command": "describe_command", "command_name": "mesh"}
+{"command": "schema"}
+{"command": "apply", "request_id": "trial-box", "expected_revision": 0, "commands": [{"command": "operation", "operation": {"kind": "primitive", "parameters": {"kind": "box", "size": [2, 2, 2]}}, "output_prefix": "box"}, {"command": "check_goals", "goals": [{"kind": "topology", "vertices": 8, "edges": 12, "faces": 6, "components": 1, "closed_components": 1}]}]}
+{"command": "resolve_target", "expected_revision": 1, "target": {"source": {"kind": "query", "query": {"kind": "normal", "direction": [0, 0, 1], "min_dot": 0.999}}, "entity_kind": "face", "min_count": 1, "max_count": 1}}
+{"command": "resolve_target", "expected_revision": 1, "target": {"source": {"kind": "query", "query": {"kind": "vertex_bounds", "min": [-1, -1, -1], "max": [1, 1, -1]}}, "entity_kind": "vertex", "min_count": 4, "max_count": 4}}
+{"command": "preflight", "expected_revision": 1, "request": {"kind": "target", "target": {"source": {"kind": "query", "query": {"kind": "normal", "direction": [0, 0, 1], "min_dot": 0.999}}, "entity_kind": "face", "min_count": 1, "max_count": 1}, "operation": {"kind": "extrude", "offset": [0, 0, 0.5]}}}
+{"command": "prepare", "request_id": "trial-extrude", "expected_revision": 1, "commands": [{"command": "apply_to_target", "target": {"source": {"kind": "query", "query": {"kind": "normal", "direction": [0, 0, 1], "min_dot": 0.999}}, "entity_kind": "face", "min_count": 1, "max_count": 1}, "operation": {"kind": "extrude", "offset": [0, 0, 0.5]}, "output_prefix": "raised"}, {"command": "check_goals", "goals": [{"kind": "pinned_vertices", "target": {"source": {"kind": "query", "query": {"kind": "vertex_bounds", "min": [-1, -1, -1], "max": [1, 1, -1]}}, "entity_kind": "vertex", "min_count": 4, "max_count": 4}, "max_displacement": 0}, {"kind": "topology", "vertices": 12, "edges": 20, "faces": 10, "components": 1, "closed_components": 1}]}]}
+{"command": "commit", "token": "b8a3df8f7622a4ce1ef3cd1f4e43550a:1:0"}
+{"command": "save", "path": "artifacts/local/agent-exploratory-trial-1/final.native.json"}
+{"command": "export_glb", "path": "artifacts/local/agent-exploratory-trial-1/final.glb"}
+{"command": "get_mesh"}

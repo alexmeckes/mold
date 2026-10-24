@@ -1,0 +1,94 @@
+[
+  {
+    "diagnostic": {
+      "candidate_count": 6,
+      "candidates": [
+        {
+          "id": 9,
+          "kind": "face"
+        },
+        {
+          "id": 10,
+          "kind": "face"
+        },
+        {
+          "id": 11,
+          "kind": "face"
+        },
+        {
+          "id": 12,
+          "kind": "face"
+        },
+        {
+          "id": 13,
+          "kind": "face"
+        },
+        {
+          "id": 14,
+          "kind": "face"
+        }
+      ],
+      "cause": null,
+      "code": "program_failed",
+      "condition": "target mismatch: expected Face, 1..=1 entities",
+      "entity_scope": "unpublished_candidate",
+      "remedy": "revise parameters or the named step; the published document is unchanged",
+      "step": "resolve_target"
+    },
+    "error": "construction program Some(\"resolve_target\"): target mismatch: expected Face, 1..=1 entities",
+    "ok": false,
+    "revision": 1
+  },
+  {
+    "diagnostic": {
+      "code": "goal_failed",
+      "entity_scope": "unpublished_candidate",
+      "remedy": "inspect the failed goals and revise the intended edit; published state is unchanged",
+      "report": {
+        "passed": false,
+        "results": [
+          {
+            "index": 0,
+            "measured": [
+              8.0,
+              12.0,
+              6.0,
+              1.0,
+              1.0
+            ],
+            "message": "candidate whole-mesh topology",
+            "passed": false
+          }
+        ]
+      }
+    },
+    "error": "candidate does not satisfy transaction goals",
+    "ok": false,
+    "revision": 1
+  },
+  {
+    "diagnostic": {
+      "code": "stale_revision",
+      "condition": "document ownership or revision changed",
+      "remedy": "inspect the current document and resolve selections again"
+    },
+    "error": "stale transaction or transaction belongs to another document",
+    "ok": false,
+    "revision": 2
+  },
+  {
+    "diagnostic": {
+      "candidate_count": 0,
+      "candidates": [],
+      "cause": null,
+      "code": "program_failed",
+      "condition": "target mismatch: expected Vertex, 1..=100000 entities",
+      "entity_scope": "unpublished_candidate",
+      "remedy": "revise parameters or the named step; the published document is unchanged",
+      "step": "resolve_target"
+    },
+    "error": "construction program Some(\"resolve_target\"): target mismatch: expected Vertex, 1..=100000 entities",
+    "ok": false,
+    "revision": 5
+  }
+]

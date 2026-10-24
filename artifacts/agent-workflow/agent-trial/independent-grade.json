@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "grader": "independent Python analytic extrusion check",
+  "topology": [
+    12,
+    20,
+    10
+  ],
+  "bounds": {
+    "min": [
+      -1.0,
+      -1.0,
+      -1.0
+    ],
+    "max": [
+      1.0,
+      1.0,
+      1.5
+    ]
+  },
+  "signed_volume": 9.999999999999998,
+  "expected_volume": 10,
+  "bottom_corners_exact": true,
+  "closed_oriented": true
+}

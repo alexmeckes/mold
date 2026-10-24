@@ -1,0 +1,27 @@
+    Checking mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Checking mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Checking mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+    Checking mesh-prototype v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-prototype)
+error: using `chunks_exact` with a constant chunk size
+   --> crates/mesh-document/src/guards.rs:248:22
+    |
+248 |                     .chunks_exact(2)
+    |                      ^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<2>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#chunks_exact_to_as_chunks
+    = note: `-D clippy::chunks-exact-to-as-chunks` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::chunks_exact_to_as_chunks)]`
+
+error: could not compile `mesh-document` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: unnecessary use of `clone` to create a slice from a reference
+   --> crates/mesh-document/src/guards.rs:775:45
+    |
+775 |         let report = evaluate(&bump, &flat, &[goal.clone()]).unwrap();
+    |                                             ^^^^^^^^^^^^^^^ help: try: `std::slice::from_ref(&goal)`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_ref_to_slice_refs
+    = note: `-D clippy::cloned-ref-to-slice-refs` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::cloned_ref_to_slice_refs)]`
+
+error: could not compile `mesh-document` (lib test) due to 2 previous errors

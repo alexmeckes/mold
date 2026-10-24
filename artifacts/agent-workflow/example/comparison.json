@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "exact_reference_gpu_logical_mesh": true,
+  "glb_byte_identical": true,
+  "bounds": {
+    "min": [
+      -1.0,
+      -1.0,
+      -1.0
+    ],
+    "max": [
+      1.0,
+      1.0,
+      1.25
+    ]
+  },
+  "independent_signed_volume": 8.999999999999998,
+  "expected_volume": 9
+}

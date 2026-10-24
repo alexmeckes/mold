@@ -1,0 +1,11 @@
+{
+  "keys": [
+    "contracts",
+    "derived_asset_contracts",
+    "dialect",
+    "game_contracts",
+    "schema_version",
+    "schemas",
+    "semantics"
+  ]
+}
