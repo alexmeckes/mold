@@ -12130,5 +12130,116 @@
         }
       }
     }
+  },
+  "bevel_quad_route": {
+    "native_capability": "quad_bevel_routes_v1",
+    "selection": "One connected nonbranching 2..64-edge open path or closed loop of two-sided interior edges; interior stations have complete oriented valence-four quad collars.",
+    "constraints": [
+      "All generated faces are quads. Adjacent-edge turns use explicit corner patches; overlapping collars, branches, selected seams/creases and unsupported source fields reject.",
+      "Odd 3..17 strictly progressing convex profile samples from [1,0] to [0,1], with nonnegative intermediate weights summing strictly below one; finite positive constant or existing-station widths. Open paths require start/end progressive endings; closed loops reject endings.",
+      "corner_support has at most eight strictly increasing finite radial fractions in (0,1); pole_offset rotates the patch quadrangulation. These controls do not guarantee an unpinched subdivision limit surface.",
+      "Semantic width and ending pole anchors resolve independently to exactly one chain vertex. Numeric station distances must match existing stations within relative tolerance. All geometric program controls retain f64.",
+      "CPU planning and validation surround configured recipe execution; no fallback. Source and output resource/precision limits reject unsupported layouts.",
+      "Finite corner_bias is bounded to [-0.5,0.5]. Width stations pin both endpoints of open paths or the deterministic start of a closed loop.",
+      "At most sixteen corners, at least three selected edges between corners and disjoint corner source stars. Open corners need two edges before each endpoint, full profiles and separation from progressive pole pairs.",
+      "pole_offset is zero or one, and must be zero for three-sample patches. Nonzero three-sample corner_bias needs support rings. Routes without corners require empty corner_support and zero pole_offset/corner_bias."
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 2,
+        "max": 64
+      },
+      "profile_samples": {
+        "min": 3,
+        "max": 17
+      },
+      "corner_support": {
+        "max": 8
+      },
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_faces": 4096,
+      "source_represented_triangles": 16384,
+      "corners": {
+        "max": 16
+      }
+    },
+    "attribute_policy": "Corner shoulders in quadrants 0/2 take bilinear samples in their own source UV0/UV1 charts; adjacent quadrants 1/3 retain their original source corner UV0/UV1 while that vertex moves to the outer corner sample. Generated bands and patches receive deterministic unit UV0/UV1 charts when present. Generated shared colors follow the shared corner sample independently of the UV chart. Uniform collar material/shading and optional field presence required. Outside fields and attachments remain fixed.",
+    "face_roles": [
+      "faces",
+      "bevel",
+      "shoulders",
+      "tips",
+      "transitions",
+      "junction",
+      "profile_N",
+      "corner_N",
+      "corner_support"
+    ],
+    "edge_roles": [
+      "profile_N",
+      "rail_left",
+      "rail_right",
+      "corner_support",
+      "boundary",
+      "support_N"
+    ],
+    "vertex_roles": [
+      "profile_N",
+      "start",
+      "end",
+      "poles_five",
+      "poles_three",
+      "rail_left",
+      "rail_right",
+      "corners",
+      "corner_centers",
+      "corner_support",
+      "width_stations",
+      "support_N"
+    ],
+    "example_context": "Revision-scoped direct IDs shown only to illustrate shape; use named outputs and count-checked semantic program targets.",
+    "example": {
+      "kind": "bevel_quad_route",
+      "parameters": {
+        "edges": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "params": {
+          "width": {
+            "kind": "constant",
+            "width": 0.1
+          },
+          "profile": [
+            [
+              1,
+              0
+            ],
+            [
+              0.25,
+              0.25
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "corner_support": [],
+          "pole_offset": 0,
+          "start": {
+            "length": 1,
+            "poles": []
+          },
+          "end": {
+            "length": 1,
+            "poles": []
+          },
+          "corner_bias": 0
+        }
+      }
+    }
   }
 }

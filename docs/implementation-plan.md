@@ -1,7 +1,9 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [connected curved bevels](connected-curved-bevels.md): longer two-arm
-junctions, conforming interior station cuts and progressive quad terminations.
+Current work: [all-quad bevel routes](quad-bevel-routes.md): bounded multiple-turn
+paths and closed loops, local corner support patches and composed progressive endings.
+Previous milestone: [connected curved bevels](connected-curved-bevels.md): longer
+two-arm junctions, conforming interior station cuts and progressive quad terminations.
 Optimization remains paused; supported contracts and verification are recorded in
 the feature guides and [verification history](verification-history.md).
 

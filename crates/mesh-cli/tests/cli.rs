@@ -741,3 +741,19 @@ fn connected_curved_bevel_examples_discover_regenerate_and_publish_semantic_outp
         }
     }
 }
+
+#[test]
+fn quad_bevel_route_example_discovers_regenerates_and_publishes_semantic_outputs() {
+    let mut client = Client::reference();
+    for line in include_str!("../../../docs/examples/bevel-quad-route.jsonl").lines() {
+        let request: Value = serde_json::from_str(line).unwrap();
+        let response = client.send(request.clone());
+        assert_eq!(response["ok"], true, "{request}: {response}");
+        if request["command"] == "describe_operation" {
+            assert_eq!(
+                response["result"]["contract"]["native_capability"],
+                "quad_bevel_routes_v1"
+            );
+        }
+    }
+}

@@ -1,5 +1,18 @@
 # Recorded verification
 
+The [all-quad bevel route milestone](../artifacts/quad-bevel-routes/verification.md)
+adds bounded multi-corner paths and closed loops, all-quad corner patches with
+support/connection controls, and progressive endings on the same turning route.
+Rust, named selections, Scalar programs, JSONL and native recovery are covered.
+The forearm armor has **380 cage quads → 824 shell quads → 3,296 subdivision
+quads**. Five CPU/Metal mesh pairs match exactly; five GLB pairs are byte-identical
+and ten exports validate without errors or warnings. Independent boundary, rim
+cycle, ending-valence and shell-offset checks pass, alongside regeneration,
+rollback and native continuation. The full gate passes **1,565 Rust tests, zero
+failures and one existing ignored diagnostic**, strict Clippy, formatting,
+**31 Python checks** and reference/Metal smoke. Channel-transition pinching remains;
+dense corner patches can fail downstream shell checks. Optimization remains paused.
+
 The [connected curved bevel milestone](../artifacts/connected-curved-bevels/verification.md)
 adds longer two-arm miter/patch joins, progressive all-quad endings and conforming
 interior station insertion through Rust, named selections, Scalar programs and

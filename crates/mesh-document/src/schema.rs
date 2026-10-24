@@ -238,6 +238,7 @@ pub fn bundle() -> Value {
             "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. External URI textures and explicit alpha modes; Audited MikkTSpace tangents for compatible UV0 and geometry; normal mapping rejects undefined or invalid tangent frames. Other materials may use explicitly marked ORTHOGONAL_FALLBACK frames, which are not normal-map compatible. No texture embedding or skinning."
         },
         "semantics": {
+            "quad_bevel_routes": "bevel_quad_route supports bounded nonbranching open/closed all-quad collars with multiple corner patches, support fractions, pole offset, corner bias, semantic width stations and composed progressive endings; f64 Scalar controls and quad_bevel_routes_v1 recovery.",
             "connected_curved_bevels": "insert_quad_chain_stations inserts genuine interior arclength samples and propagates conforming transverse rows through convex planar quads; bevel_quad_chains_connected joins two multi-edge arms at a single explicit miter/patch junction; bevel_quad_chain_terminated forms all-quad endings using existing-station pole pairs addressed by inward distances or exactly-one-vertex semantic anchors. f64 Scalar controls, semantic outputs and connected_curved_bevels_v1 native capability.",
             "controlled_curved_bevels": "bevel_quad_chain_controlled provides f64 constant/station widths, physical source-arclength interpolation and explicit taper/capped/quad-transition endings; vertex stations use semantic exactly-one-vertex selections or count-checked program Targets. bevel_quad_corner handles exactly two adjacent radial edges in a complete four-quad star with authored miter/patch junctions; controlled_curved_bevels_v1 native capability.",
             "curved_modeling": "inset_surface_region traces local tangent-plane miters onto a bounded source quad disk and applies interpolated-normal depth; bevel_quad_chain uses physical transverse-rail setback and authored f64 profile with convex weights on complete valence-four collars, with explicit open tips. Scalar program controls, count-checked semantic targets, original-target/represented precision and intersection audits; curved_modeling_tools_v1 native capability.",
@@ -389,6 +390,23 @@ mod tests {
                     .contains(&json!("bevel"))
             );
         }
+    }
+    #[test]
+    fn quad_route_discovery_exposes_all_layers_and_lossless_controls() {
+        let d = describe_operation("bevel_quad_route").unwrap();
+        assert_eq!(d["contract"]["native_capability"], "quad_bevel_routes_v1");
+        for api in ["operation", "selection_operation", "program_edit"] {
+            assert_eq!(
+                d["schemas"][api]["properties"]["kind"]["const"],
+                "bevel_quad_route"
+            );
+        }
+        assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        let params = crate::program_quad_bevel_route::tests::direct_params("");
+        let _: crate::SelectionOperation =
+            serde_json::from_value(json!({"kind":"bevel_quad_route","params":params})).unwrap();
+        let _: crate::program::Edit =
+            serde_json::from_value(json!({"kind":"bevel_quad_route","params":params})).unwrap();
     }
     #[test]
     fn connected_curved_bevel_discovery_exposes_semantic_controls_and_roles() {

@@ -758,6 +758,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "quad_bevel_routes_v1",
+        diagnostic: "quad bevel routes require quad_bevel_routes_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_quad_bevel_routes,
+                uses_quad_bevel_routes,
+                uses_quad_bevel_routes,
+            )
+        },
+    },
 ];
 
 fn uses_goals<T: Serialize>(data: &T) -> bool {
@@ -2316,4 +2328,18 @@ fn uses_connected_curved_bevels<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed connected curved bevel data serializes"))
+}
+
+fn uses_quad_bevel_routes<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("bevel_quad_route")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed quad bevel route data serializes"))
 }

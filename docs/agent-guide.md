@@ -252,6 +252,13 @@ faceted cages with bounded junction angles, not arbitrary doubly curved meshes.
 
 ### Bevels, patches and shells
 
+Use [all-quad bevel routes](quad-bevel-routes.md) for bounded nonbranching paths
+with multiple turns or closed loops. Open routes require both progressive endings;
+closed routes reject endings. Keep corner stars disjoint and pole transitions clear
+of corners. Use semantic width/pole anchors and generated corner/rail roles. The
+all-quad result can feed `quad_shell` when the complete component is an open quad
+sheet; source planarity, precision and contact bounds still apply.
+
 Use [tapered bevels](tapered-profile-bevel.md) for shared zero-width endpoints on
 open convex rim chains; the original variable-width operation remains positive-only.
 [Quad transitions](quad-transition-bridge.md) join explicit 2:1 boundary counts without

@@ -11,6 +11,11 @@ pub mod character_skin;
 pub mod character_topology;
 pub mod character_weights;
 pub mod connected_quad_bevel;
+pub mod quad_bevel_route;
+pub mod quad_bevel_route_controls;
+pub use quad_bevel_route_controls::{
+    Ending as BevelQuadRouteEnding, Params as BevelQuadRouteParams,
+};
 pub mod controlled_quad_bevel;
 pub mod curve_sculpt;
 mod fit_patch_boundary;
@@ -408,6 +413,10 @@ pub enum Operation {
     BevelQuadChainControlled {
         edges: Vec<EdgeId>,
         params: controlled_quad_bevel::Params,
+    },
+    BevelQuadRoute {
+        edges: Vec<EdgeId>,
+        params: quad_bevel_route::Params,
     },
     BevelQuadChainsConnected {
         edges: Vec<EdgeId>,
@@ -1836,6 +1845,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::BevelQuadChainControlled { edges, params } => {
             return controlled_quad_bevel::build(source, edges, params);
         }
+        Operation::BevelQuadRoute { edges, params } => {
+            return quad_bevel_route::build(source, edges, params);
+        }
         Operation::BevelQuadChainsConnected { edges, params } => {
             return connected_quad_bevel::build(source, edges, params);
         }
@@ -2532,6 +2544,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::InsetSurfaceRegion { .. }
         | Operation::BevelQuadChain { .. }
         | Operation::BevelQuadChainControlled { .. }
+        | Operation::BevelQuadRoute { .. }
         | Operation::BevelQuadChainsConnected { .. }
         | Operation::InsertQuadChainStations { .. }
         | Operation::BevelQuadChainTerminated { .. }

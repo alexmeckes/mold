@@ -1,0 +1,11 @@
+{
+  "status": "pass",
+  "backend": "explicit-reference",
+  "adapter": null,
+  "requests": 22,
+  "discovery": true,
+  "idempotent_replay": true,
+  "stale_revision_rejection": true,
+  "preview_discard": true,
+  "undo_redo_native": true
+}

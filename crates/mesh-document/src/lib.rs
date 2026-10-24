@@ -34,6 +34,7 @@ pub mod program_game;
 pub mod program_mesh_edit;
 pub mod program_organic;
 pub mod program_pockets;
+pub mod program_quad_bevel_route;
 pub mod program_quad_connections;
 pub mod program_shoulders;
 pub mod program_subdivision;
@@ -213,6 +214,9 @@ pub enum SelectionOperation {
     },
     InsertQuadChainStations {
         params: mesh_model::quad_chain_stations::Params,
+    },
+    BevelQuadRoute {
+        params: program_quad_bevel_route::SelectionParams,
     },
     BevelQuadChainsConnected {
         params: mesh_model::connected_quad_bevel::Params,
@@ -1988,6 +1992,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 params: params.clone(),
             }
         }
+        SelectionOperation::BevelQuadRoute { params } => Operation::BevelQuadRoute {
+            edges: edges()?,
+            params: params.resolve(c)?,
+        },
         SelectionOperation::BevelQuadChainsConnected { params } => {
             Operation::BevelQuadChainsConnected {
                 edges: edges()?,
