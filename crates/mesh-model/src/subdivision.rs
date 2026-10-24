@@ -63,6 +63,28 @@ fn recipe(
         offset,
     })
 }
+// Child recipes already contain their audited literal represented positions.
+// Testing the placeholder `out.vertices` here would inspect stale source
+// positions and zero-initialized face/edge points instead of the planned child.
+fn child_diagonal(
+    face: &PolyFace,
+    recipes: &BTreeMap<VertexId, PositionRecipe>,
+) -> Result<QuadDiagonal, ModelError> {
+    let geometry = PolyMesh {
+        vertices: face
+            .vertices
+            .iter()
+            .map(|&v| (v, recipes[&v].offset))
+            .collect(),
+        ..PolyMesh::default()
+    };
+    if quad::triangles(&geometry, face, QuadDiagonal::ZeroTwo).is_ok() {
+        return Ok(QuadDiagonal::ZeroTwo);
+    }
+    quad::triangles(&geometry, face, QuadDiagonal::OneThree)?;
+    Ok(QuadDiagonal::OneThree)
+}
+
 fn smooth_weights(
     v: VertexId,
     source: &PolyMesh,
@@ -308,7 +330,7 @@ fn apply_impl(
             )?;
             let face = out.faces.get_mut(&id).unwrap();
             face.shading = f.shading;
-            face.quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+            face.quad_diagonal = Some(child_diagonal(face, recipes)?);
             let weights = vec![
                 vec![(i, 1.)],
                 vec![(i, 0.5), (next, 0.5)],
@@ -330,4 +352,65 @@ fn apply_impl(
         ]),
         edge_attributes: attributes,
     })
+}
+
+#[cfg(test)]
+mod child_diagonal_tests {
+    use super::*;
+
+    fn fixture(points: [[f32; 3]; 4]) -> (PolyFace, BTreeMap<VertexId, PositionRecipe>) {
+        let vertices = [VertexId(1), VertexId(2), VertexId(3), VertexId(4)];
+        let recipes = vertices
+            .into_iter()
+            .zip(points)
+            .map(|(vertex, offset)| {
+                (
+                    vertex,
+                    PositionRecipe {
+                        vertex,
+                        terms: vec![],
+                        matrix: IDENTITY,
+                        offset,
+                    },
+                )
+            })
+            .collect();
+        (
+            PolyFace {
+                vertices: vertices.to_vec(),
+                corner_uvs: vec![[0.; 2]; 4],
+                material: 0,
+                shading: FaceShading::Flat,
+                quad_diagonal: None,
+                hole_starts: vec![],
+                hole_names: vec![],
+            },
+            recipes,
+        )
+    }
+
+    #[test]
+    fn preferred_diagonal_is_stable_and_both_invalid_diagonals_reject() {
+        let (face, recipes) = fixture([[0., 0., 0.], [1., 0., 0.], [1., 1., 0.], [0., 1., 0.]]);
+        assert_eq!(
+            child_diagonal(&face, &recipes).unwrap(),
+            QuadDiagonal::ZeroTwo
+        );
+        let (face, recipes) = fixture([[0., 0., 0.], [1., 0., 0.], [0.2, 0.2, 0.], [0., 1., 0.]]);
+        // This ordering's 0-2 diagonal is valid; its rotated counterpart below
+        // requires the alternative while leaving coordinates unchanged.
+        assert_eq!(
+            child_diagonal(&face, &recipes).unwrap(),
+            QuadDiagonal::ZeroTwo
+        );
+        let (face, recipes) = fixture([[1., 0., 0.], [0.2, 0.2, 0.], [0., 1., 0.], [0., 0., 0.]]);
+        assert_eq!(
+            child_diagonal(&face, &recipes).unwrap(),
+            QuadDiagonal::OneThree
+        );
+        let (face, recipes) = fixture([[0., 0., 0.], [1., 1., 0.], [0., 1., 0.], [1., 0., 0.]]);
+        assert!(child_diagonal(&face, &recipes).is_err());
+        let (face, recipes) = fixture([[0., 0., 0.], [1., 0., 0.], [2., 0., 0.], [3., 0., 0.]]);
+        assert!(child_diagonal(&face, &recipes).is_err());
+    }
 }

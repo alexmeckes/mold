@@ -81,6 +81,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 ### Bevels and support loops
 
+- [Curved quad-chain bevels](curved-modeling.md#quad-chain-bevel): physical transverse-rail width, authored profiles, valence-four collars and tapered open tips.
 - [Tapered bevel tips](tapered-profile-bevel.md): open convex rim bevels ending at shared zero-width tips.
 - [Variable-width profile bevels](variable-profile-bevel.md): explicit endpoint widths on connected convex reference rims.
 - [Custom profile bevels](custom-profile-bevel.md): authored monotone stepped bands on convex planar reference-face rims.
@@ -114,6 +115,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Surface-following regions](surface-following-modeling-plan.md): signed local-normal extrusion, width-driven projected insets and boundary-driven patch deformation.
 - [Normal region extrusion](extrude-normal-region.md): frozen source normal fields, taper and segmented walls.
 - [Width-driven curved inset](inset-curved-region.md): chart widths, source-triangle lifting and interior redistribution.
+- [Local surface-region insets](curved-modeling.md#surface-region-inset): tangent miters and bounded triangle traces on curved or concave quad disks.
 - [Boundary-driven patch fitting](fit-patch-boundary.md): polyline targets and pinned ARAP interior deformation.
 
 - [Curved character regions](curved-character-modeling-plan.md): attached curved extrusion, authored multi-face inset rings and landmark-based contour fitting.

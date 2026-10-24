@@ -238,6 +238,7 @@ pub fn bundle() -> Value {
             "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. External URI textures and explicit alpha modes; Audited MikkTSpace tangents for compatible UV0 and geometry; normal mapping rejects undefined or invalid tangent frames. Other materials may use explicitly marked ORTHOGONAL_FALLBACK frames, which are not normal-map compatible. No texture embedding or skinning."
         },
         "semantics": {
+            "curved_modeling": "inset_surface_region traces local tangent-plane miters onto a bounded source quad disk and applies interpolated-normal depth; bevel_quad_chain uses physical transverse-rail setback and authored f64 profile with convex weights on complete valence-four collars, with explicit open tips. Scalar program controls, count-checked semantic targets, original-target/represented precision and intersection audits; curved_modeling_tools_v1 native capability.",
             "curved_quad_editing": "curved_loop_cut_reprofile samples represented edges, then changes interiors to explicit zero_two child quads; curved_edge_slide deforms along explicit rails preserving authored corner values. Exact declared fold checks and source triangle orientation guards; no bilinear or exact surface preservation. UV0/UV1/colors and crease/seam descendants preserved; 128 cut faces/edges, 256 slide faces.",
             "panel_seats": "panel_seat derives a closed stepped annular receiver with a real recessed support shelf, matching inset cover and optional gasket from one isolated concave XY outline. Separate authoring parts; assembly removes explicit Z spacing for contact. Named seat/lip/cover/gasket roles; bounded offsets and fit/precision/intersection validation; panel_seats_v1 capability.",
             "rounded_bevel": "Circular-profile strips on 1..64 connected convex/reentrant edges in closed trivalent planar endpoint neighborhoods; 2..16 segments, perpendicular tangent setback. Sampled radial junction patches with spherical compatible convex three-edge corners and cap-plane terminations; general varying-radius junction interiors are constrained by globally supporting source planes, with no rolling-ball or tangent-continuity guarantee. Independent signed affine retained charts and fresh generated charts; full candidate intersection validation; rounded_bevel_v1 native capability.",
@@ -357,6 +358,61 @@ mod tests {
         assert_eq!(error.operation, "not_an_operation");
         assert!(error.to_string().contains("capabilities.operations"));
         assert!(error.to_string().contains("schema"));
+    }
+
+    #[test]
+    fn curved_modeling_discovery_exposes_all_api_shapes_scalars_and_output_roles() {
+        for kind in ["inset_surface_region", "bevel_quad_chain"] {
+            assert!(operation_names().iter().any(|name| name == kind));
+            let description = describe_operation(kind).unwrap();
+            assert_eq!(
+                description["contract"]["native_capability"],
+                "curved_modeling_tools_v1"
+            );
+            for api in ["operation", "selection_operation", "program_edit"] {
+                assert_eq!(
+                    description["schemas"][api]["properties"]["kind"]["const"],
+                    kind
+                );
+            }
+            assert!(description["schemas"]["program_action"].is_null());
+            assert!(description["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+            let mut params = description["contract"]["example"]["parameters"]["params"].clone();
+            let _: crate::SelectionOperation =
+                serde_json::from_value(json!({"kind":kind,"params":params})).unwrap();
+            if kind == "inset_surface_region" {
+                params["rings"][0]["width"] = json!({"parameter":"width"});
+                params["rings"][0]["depth"] = json!({"parameter":"depth"});
+                assert_eq!(
+                    description["contract"]["limits"]["selected_faces"]["max"],
+                    32
+                );
+            } else {
+                params["width"] = json!({"parameter":"width"});
+                params["profile"][1] = json!([{"parameter":"left"},{"parameter":"right"}]);
+                assert_eq!(
+                    description["contract"]["limits"]["selected_edges"]["max"],
+                    64
+                );
+            }
+            let edit: crate::program::Edit =
+                serde_json::from_value(json!({"kind":kind,"params":params})).unwrap();
+            assert_eq!(serde_json::to_value(edit).unwrap()["kind"], kind);
+            assert!(
+                description["contract"]["edge_roles"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("boundary"))
+            );
+            for role in ["created", "border"] {
+                assert!(
+                    description["contract"]["vertex_roles"]
+                        .as_array()
+                        .unwrap()
+                        .contains(&json!(role))
+                );
+            }
+        }
     }
 
     #[test]

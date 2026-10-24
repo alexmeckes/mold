@@ -23,6 +23,7 @@ pub mod program_attached_loft;
 pub mod program_boundary;
 pub mod program_character;
 pub mod program_constrained_form;
+pub mod program_curved_modeling;
 pub mod program_detail;
 pub mod program_facial;
 pub mod program_features;
@@ -204,6 +205,12 @@ pub enum EntityKind {
 pub enum SelectionOperation {
     QuadPatchReplace {
         params: Box<mesh_model::quad_patch_replace::QuadPatchReplaceParams>,
+    },
+    BevelQuadChain {
+        params: mesh_model::quad_chain_bevel::Params,
+    },
+    InsetSurfaceRegion {
+        params: mesh_model::inset_surface_region::Params,
     },
     InsetCurvedRegion {
         params: mesh_model::inset_curved_region::Params,
@@ -1955,6 +1962,14 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
     };
     Ok(match op {
         SelectionOperation::QuadPatchReplace { params } => Operation::QuadPatchReplace {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::BevelQuadChain { params } => Operation::BevelQuadChain {
+            edges: edges()?,
+            params: params.clone(),
+        },
+        SelectionOperation::InsetSurfaceRegion { params } => Operation::InsetSurfaceRegion {
             faces: faces()?,
             params: params.clone(),
         },

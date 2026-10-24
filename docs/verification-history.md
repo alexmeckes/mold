@@ -1,5 +1,16 @@
 # Recorded verification
 
+The [curved modeling milestone](../artifacts/curved-modeling/verification.md)
+adds local surface-region insets and curved quad-chain bevels through Rust,
+named selections, Scalar programs and JSONL. The editable shoulder surface has
+**32 cage faces → 124 subdivision quads**, with exact CPU/Metal mesh agreement,
+three byte-identical GLB pairs and six clean exports. Review added an original-f64
+fold audit and fixed subdivision's preferred-diagonal assumption at tapered tips.
+The example remains an open surface; an added thin-shell attempt rejects at the
+existing precision bound, with rollback verified. The full gate passes **1,498
+Rust tests, zero failures and one existing ignored diagnostic**, strict Clippy,
+formatting, **31 Python checks** and reference/Metal smoke. Optimization remains paused.
+
 The [flexible quad connections milestone](../artifacts/flexible-quad-connections/verification.md)
 adds adaptive same-parity bridges and generated three-to-five-spoke fills through
 Rust, named selections, Scalar programs and JSONL. The editable 8↔12 connection

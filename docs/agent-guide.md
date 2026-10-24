@@ -437,6 +437,23 @@ edits take solver settings in `params`, while programs take `iterations` and
 `tolerance` directly. Resolve secondary pins again on regeneration. Existing
 loop-only fitting remains available when no interior solve is wanted.
 
+Use [local surface-region insets](curved-modeling.md#surface-region-inset) for
+width-driven rings without an authored projection frame, including concave quad
+disks. Width controls boundary tangent miters before bounded triangle tracing;
+it does not guarantee constant geodesic boundary distance. Cap interior vertices
+keep their source tangential positions. Use `cap`, `band_N` and `edges.loop_N`
+outputs; `band_N` starts at one and `loop_0` is the retained boundary.
+
+[Quad-chain bevels](curved-modeling.md#quad-chain-bevel) accept two-sided quad
+collars through valence-four interior vertices. Width measures physical setback
+along existing transverse source edges; profile coefficients retain authored
+f64 values. Open chains taper to unchanged zero-width tips over their first and
+last selected segments. Use `bevel`, `shoulders`, `edges.rail_left` and
+`edges.rail_right` after replacement; left/right follows deterministic topology
+orientation. Branching junctions and marked retired selected edges reject. Both
+operations put controls in `params`, support count-checked scalar program edits,
+and require native capability `curved_modeling_tools_v1`.
+
 ### Local quad contours
 
 Use [open-chain fitting](fit-edge-chain.md) for an authored polyline with exact

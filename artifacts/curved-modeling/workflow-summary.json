@@ -1,0 +1,193 @@
+{
+  "status": "passed",
+  "final_and_stage_meshes_exact_match": true,
+  "binary_sha256": "c2d409efb7d1c62cd55f1ff91fad2c69c9136ef0777e372c89783242234bb4ab",
+  "results": {
+    "reference": {
+      "status": "passed",
+      "backend": "explicit-reference",
+      "adapter": null,
+      "baseline": {
+        "vertices": 139,
+        "edges": 262,
+        "faces": 124,
+        "triangles": 248,
+        "boundary_edges": 28,
+        "components": 1,
+        "euler": 1,
+        "area": 7.355708489570841,
+        "signed_volume": null
+      },
+      "regenerated": {
+        "vertices": 139,
+        "edges": 262,
+        "faces": 124,
+        "triangles": 248,
+        "boundary_edges": 28,
+        "components": 1,
+        "euler": 1,
+        "area": 7.910617465217669,
+        "signed_volume": null
+      },
+      "continued": {
+        "vertices": 139,
+        "edges": 262,
+        "faces": 124,
+        "triangles": 248,
+        "boundary_edges": 28,
+        "components": 1,
+        "euler": 1,
+        "area": 7.355708489570841,
+        "signed_volume": null
+      },
+      "stages": {
+        "source": {
+          "vertices": 14,
+          "edges": 19,
+          "faces": 6,
+          "triangles": 12,
+          "boundary_edges": 14,
+          "components": 1,
+          "euler": 1,
+          "area": 7.927989737048754,
+          "signed_volume": null
+        },
+        "inset": {
+          "vertices": 28,
+          "edges": 47,
+          "faces": 20,
+          "triangles": 40,
+          "boundary_edges": 14,
+          "components": 1,
+          "euler": 1,
+          "area": 7.838553356984771,
+          "signed_volume": null,
+          "independent_inner_surface_samples": 5
+        },
+        "cage": {
+          "vertices": 38,
+          "edges": 69,
+          "faces": 32,
+          "triangles": 60,
+          "boundary_edges": 14,
+          "components": 1,
+          "euler": 1,
+          "area": 7.836232292885043,
+          "signed_volume": null
+        },
+        "subdivision": {
+          "vertices": 139,
+          "edges": 262,
+          "faces": 124,
+          "triangles": 248,
+          "boundary_edges": 28,
+          "components": 1,
+          "euler": 1,
+          "area": 7.355708489570841,
+          "signed_volume": null
+        },
+        "original_boundary_preserved_before_subdivision": true
+      },
+      "private_preview_replay_history_native_continuation": true,
+      "late_failure_published_state_rollback_exact": true,
+      "thin_shell_precision_rejection_verified": true,
+      "asset_scope": "open modeling surface; no solid thickness"
+    },
+    "gpu": {
+      "status": "passed",
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "baseline": {
+        "vertices": 139,
+        "edges": 262,
+        "faces": 124,
+        "triangles": 248,
+        "boundary_edges": 28,
+        "components": 1,
+        "euler": 1,
+        "area": 7.355708489570841,
+        "signed_volume": null
+      },
+      "regenerated": {
+        "vertices": 139,
+        "edges": 262,
+        "faces": 124,
+        "triangles": 248,
+        "boundary_edges": 28,
+        "components": 1,
+        "euler": 1,
+        "area": 7.910617465217669,
+        "signed_volume": null
+      },
+      "continued": {
+        "vertices": 139,
+        "edges": 262,
+        "faces": 124,
+        "triangles": 248,
+        "boundary_edges": 28,
+        "components": 1,
+        "euler": 1,
+        "area": 7.355708489570841,
+        "signed_volume": null
+      },
+      "stages": {
+        "source": {
+          "vertices": 14,
+          "edges": 19,
+          "faces": 6,
+          "triangles": 12,
+          "boundary_edges": 14,
+          "components": 1,
+          "euler": 1,
+          "area": 7.927989737048754,
+          "signed_volume": null
+        },
+        "inset": {
+          "vertices": 28,
+          "edges": 47,
+          "faces": 20,
+          "triangles": 40,
+          "boundary_edges": 14,
+          "components": 1,
+          "euler": 1,
+          "area": 7.838553356984771,
+          "signed_volume": null,
+          "independent_inner_surface_samples": 5
+        },
+        "cage": {
+          "vertices": 38,
+          "edges": 69,
+          "faces": 32,
+          "triangles": 60,
+          "boundary_edges": 14,
+          "components": 1,
+          "euler": 1,
+          "area": 7.836232292885043,
+          "signed_volume": null
+        },
+        "subdivision": {
+          "vertices": 139,
+          "edges": 262,
+          "faces": 124,
+          "triangles": 248,
+          "boundary_edges": 28,
+          "components": 1,
+          "euler": 1,
+          "area": 7.355708489570841,
+          "signed_volume": null
+        },
+        "original_boundary_preserved_before_subdivision": true
+      },
+      "private_preview_replay_history_native_continuation": true,
+      "late_failure_published_state_rollback_exact": true,
+      "thin_shell_precision_rejection_verified": true,
+      "asset_scope": "open modeling surface; no solid thickness"
+    }
+  }
+}

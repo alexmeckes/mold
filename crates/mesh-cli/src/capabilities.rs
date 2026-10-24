@@ -89,6 +89,8 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "slot",
             "regular_polygon"
         ],
+        "inset_surface_region": "local tangent-miter source-triangle traces and interpolated-normal depth on 2..32-quad disks; no global chart; bounded widths and folds",
+        "bevel_quad_chain": "two-sided valence-four quad collars on 2..64-edge chains/loops; f64 authored setback/profile; open tip triangle fans",
         "adaptive_quad_bridge": "same-parity 4..64-edge loops, larger <= twice smaller; authored transition sectors; preserves endpoints",
         "guided_irregular_quad_fill": "generated 3..5-spoke quad disks, fixed boundary, optional hard center and reference-projected harmonic placement",
         "profile_offset": "isolated strictly convex CCW XY polygon; positive outward; no topology changes",
@@ -149,7 +151,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
     });
     json!({
         "character_modeling": {
-            "mutation_operations": ["subdivision_curve_brush", "subdivision_contour_spacing", "subdivision_joint_fit", "subdivision_constrained_fair", "extrude_normal_region", "extrude_curved_region", "quad_region_inset", "inset_curved_region", "fit_loop_curve", "fit_edge_chain", "fit_patch_boundary", "quad_patch_replace", "quad_inset_band", "quad_strip_remove", "partial_quad_strip_remove", "solved_partial_quad_strip_remove", "partial_quad_strip_insert", "solved_partial_quad_strip_insert", "solved_quad_strip_insert", "profile_quad_row", "subdivision_directional_handles", "subdivision_frame_fit", "subdivision_view_contour_fit", "subdivision_surface_handles", "subdivision_contour_fit", "subdivision_patch_fit", "subdivision_patch_fair", "surface_offset_band", "irregular_quad_fill", "guided_irregular_quad_fill", "adaptive_quad_bridge", "remesh_density", "volume_arap", "character_shape", "quad_rotate_edge", "quad_pole_relocate", "quad_pole_route", "retopo_draw_quad", "retopo_extrude_quad", "retopo_relax", "surface_trace", "curve_sculpt", "arap_deform", "quad_junction", "solved_quad_junction", "retopo_strip", "retopo_bridge", "retopo_patch", "remesh_triangles"],
+            "mutation_operations": ["inset_surface_region", "bevel_quad_chain", "subdivision_curve_brush", "subdivision_contour_spacing", "subdivision_joint_fit", "subdivision_constrained_fair", "extrude_normal_region", "extrude_curved_region", "quad_region_inset", "inset_curved_region", "fit_loop_curve", "fit_edge_chain", "fit_patch_boundary", "quad_patch_replace", "quad_inset_band", "quad_strip_remove", "partial_quad_strip_remove", "solved_partial_quad_strip_remove", "partial_quad_strip_insert", "solved_partial_quad_strip_insert", "solved_quad_strip_insert", "profile_quad_row", "subdivision_directional_handles", "subdivision_frame_fit", "subdivision_view_contour_fit", "subdivision_surface_handles", "subdivision_contour_fit", "subdivision_patch_fit", "subdivision_patch_fair", "surface_offset_band", "irregular_quad_fill", "guided_irregular_quad_fill", "adaptive_quad_bridge", "remesh_density", "volume_arap", "character_shape", "quad_rotate_edge", "quad_pole_relocate", "quad_pole_route", "retopo_draw_quad", "retopo_extrude_quad", "retopo_relax", "surface_trace", "curve_sculpt", "arap_deform", "quad_junction", "solved_quad_junction", "retopo_strip", "retopo_bridge", "retopo_patch", "remesh_triangles"],
             "derived_commands": ["character", "character_surface"],
             "subdivision_surface_read_only": ["inspect_subdivision_curve_brush", "inspect_subdivision_contour_spacing", "inspect_subdivision_joint_fit", "inspect_subdivision_constrained_fair", "sample_subdivision_frames", "inspect_subdivision_directional_handles", "inspect_subdivision_frame_fit", "inspect_subdivision_view_contour_fit", "sample_subdivision_surface", "inspect_subdivision_surface_handles", "inspect_subdivision_contour_fit", "inspect_subdivision_patch_fit"],
             "state": "native cage/program plus explicit revision-scoped character definition and multires hierarchy JSON",
@@ -353,4 +355,15 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
         "execution": "CPU logical planning and triangulation; GPU construction; readback and CPU validation. Reference execution only when explicitly requested.",
         "limits": limits
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn curved_operations_are_discoverable_in_the_typed_catalog() {
+        let names = super::operation_names();
+        for kind in ["inset_surface_region", "bevel_quad_chain"] {
+            assert_eq!(names.iter().filter(|name| name.as_str() == kind).count(), 1);
+        }
+    }
 }

@@ -591,3 +591,54 @@ fn reference_flexible_quad_connections_example_is_closed_editable_and_atomic() {
     let continued = client.send(json!({"command":"apply","request_id":"continue-flexible-radius","expected_revision":2,"commands":[{"command":"set_parameters","values":{"distal_radius":0.85}}]}));
     assert_eq!(continued["ok"], true, "{continued}");
 }
+
+#[test]
+fn curved_shoulder_armor_example_regenerates_and_rejects_late_bevel_failure() {
+    let mut c = Client::reference();
+    let requests: Vec<Value> = include_str!("../../../docs/examples/curved-shoulder-armor.jsonl")
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let mut baseline = Value::Null;
+    for (index, request) in requests.iter().enumerate() {
+        let response = c.send(request.clone());
+        assert_eq!(response["ok"], true, "{response}");
+        if index == 2 {
+            baseline = c.send(json!({"command":"get_mesh"}))["result"]["mesh"].clone();
+        }
+    }
+    let changed = c.send(json!({"command":"get_mesh"}))["result"]["mesh"].clone();
+    assert_eq!(changed["faces"].as_object().unwrap().len(), 124);
+    assert_eq!(changed["vertices"].as_object().unwrap().len(), 139);
+    assert_ne!(changed["vertices"], baseline["vertices"]);
+    let inspection = c.send(json!({"command":"inspect"}));
+    assert_eq!(inspection["result"]["revision"], 2);
+    assert_eq!(inspection["result"]["mesh"]["boundary_edges"], 28);
+    assert_eq!(inspection["result"]["mesh"]["euler_characteristic"], 1);
+    let mut invalid = requests[2]["commands"][0]["program"].clone();
+    invalid["steps"][4]["action"]["operation"]["params"]["width"] = json!(1.0);
+    let rejected = c.send(json!({"command":"apply","request_id":"bad-shoulder-width","expected_revision":2,"commands":[{"command":"replace_program","program":invalid}]}));
+    assert_eq!(rejected["ok"], false);
+    assert_eq!(rejected["revision"], 2);
+    assert_eq!(rejected["diagnostic"]["step"], "rim");
+    assert_eq!(
+        c.send(json!({"command":"get_mesh"}))["result"]["mesh"],
+        changed
+    );
+    assert_eq!(
+        c.send(json!({"command":"undo","expected_revision":2}))["ok"],
+        true
+    );
+    assert_eq!(
+        c.send(json!({"command":"get_mesh"}))["result"]["mesh"],
+        baseline
+    );
+    assert_eq!(
+        c.send(json!({"command":"redo","expected_revision":3}))["ok"],
+        true
+    );
+    assert_eq!(
+        c.send(json!({"command":"get_mesh"}))["result"]["mesh"],
+        changed
+    );
+}

@@ -194,6 +194,12 @@ pub enum Edit {
     QuadPatchReplace {
         params: Box<crate::program_subdivision::Patch>,
     },
+    BevelQuadChain {
+        params: crate::program_curved_modeling::Bevel,
+    },
+    InsetSurfaceRegion {
+        params: crate::program_curved_modeling::Inset,
+    },
     InsetCurvedRegion {
         params: crate::program_subdivision::CurvedInset,
     },
@@ -1421,6 +1427,12 @@ impl Edit {
             Self::QuadPatchReplace { params } => SelectionOperation::QuadPatchReplace {
                 params: Box::new(params.compile(p)?),
             },
+            Self::BevelQuadChain { params } => SelectionOperation::BevelQuadChain {
+                params: params.compile(p)?,
+            },
+            Self::InsetSurfaceRegion { params } => SelectionOperation::InsetSurfaceRegion {
+                params: params.compile(p)?,
+            },
             Self::InsetCurvedRegion { params } => SelectionOperation::InsetCurvedRegion {
                 params: params.compile(p)?,
             },
@@ -2566,6 +2578,7 @@ impl Program {
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
                         crate::program_quad_connections::validate_targets(operation, target)?;
+                        crate::program_curved_modeling::validate_targets(operation, target)?;
                         if let Edit::FitEdgeChain { deformation, .. } = operation {
                             if target.entity_kind != EntityKind::Edge
                                 || target.min_count < 2

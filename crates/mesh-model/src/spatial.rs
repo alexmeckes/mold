@@ -637,11 +637,18 @@ fn segments(p: &IPoint, q: &IPoint, a: &IPoint, b: &IPoint, ax: [usize; 2]) -> V
 fn illegal_pair(a: &Triangle, b: &Triangle) -> Option<IntersectionKind> {
     let ta = a.raw.map(|p| p.map(dyadic));
     let tb = b.raw.map(|p| p.map(dyadic));
-    let shared = a
-        .vertices
+    illegal_integer_pair(&ta, &tb, &a.vertices, &b.vertices)
+}
+fn illegal_integer_pair(
+    ta: &[IPoint; 3],
+    tb: &[IPoint; 3],
+    a_vertices: &[VertexId; 3],
+    b_vertices: &[VertexId; 3],
+) -> Option<IntersectionKind> {
+    let shared = a_vertices
         .iter()
         .enumerate()
-        .filter(|(_, id)| b.vertices.contains(id))
+        .filter(|(_, id)| b_vertices.contains(id))
         .map(|(k, _)| ta[k].clone())
         .collect::<Vec<_>>();
     if shared.len() == 3 {
@@ -649,7 +656,7 @@ fn illegal_pair(a: &Triangle, b: &Triangle) -> Option<IntersectionKind> {
     }
     let coplanar = tb.iter().all(|p| zero(&orient3(&ta[0], &ta[1], &ta[2], p)));
     let bad = |p: &RationalPoint| !allowed(p, &shared);
-    for (first, second) in [(&ta, &tb), (&tb, &ta)] {
+    for (first, second) in [(ta, tb), (tb, ta)] {
         for p in first {
             if zero(&orient3(&second[0], &second[1], &second[2], p)) {
                 let p = RationalPoint::integer(p);
@@ -719,5 +726,184 @@ pub fn reject_intersections(mesh: &PolyMesh) -> Result<(), ModelError> {
             diagnostics,
             candidate_next_id: mesh.next_id,
         })
+    }
+}
+
+/// Validate the authored finite-f64 target surface before f32 publication.
+/// The mesh determines topology and triangle diagonals; overrides supply exact
+/// dyadic coordinates, never a second rounded mesh. Existing contact/adjacency
+/// and broadphase resource policies are retained. Internal callers must audit
+/// target triangle orientation and feature precision as well.
+pub(crate) fn reject_intersections_with_positions(
+    mesh: &PolyMesh,
+    positions: &std::collections::BTreeMap<VertexId, [f64; 3]>,
+) -> Result<(), ModelError> {
+    for (id, point) in positions {
+        if !mesh.vertices.contains_key(id)
+            || point
+                .iter()
+                .any(|v| !v.is_finite() || v.abs() > f64::from(f32::MAX))
+        {
+            return Err(invalid(
+                "ideal surface positions require live vertices and finite model-domain coordinates",
+            ));
+        }
+    }
+    let mut index = SpatialIndex::new(mesh)?;
+    for triangle in &mut index.triangles {
+        triangle.p = std::array::from_fn(|i| {
+            positions
+                .get(&triangle.vertices[i])
+                .copied()
+                .unwrap_or(triangle.p[i])
+        });
+        triangle.bounds = Bounds::triangle(triangle.p);
+    }
+    index.nodes.clear();
+    index.root = if index.order.is_empty() {
+        None
+    } else {
+        let count = index.order.len();
+        Some(build(
+            &index.triangles,
+            &mut index.order,
+            &mut index.nodes,
+            0,
+            count,
+        ))
+    };
+    let precise = index
+        .triangles
+        .iter()
+        .map(|t| t.p.map(|p| p.map(dyadic64)))
+        .collect::<Vec<_>>();
+    for triangle in &precise {
+        if icross(
+            &isub(&triangle[1], &triangle[0]),
+            &isub(&triangle[2], &triangle[0]),
+        )
+        .iter()
+        .all(zero)
+        {
+            return Err(invalid("ideal surface contains a degenerate triangle"));
+        }
+    }
+    let mut diagnostics = Vec::new();
+    index.visit_pairs(|a, b| {
+        if let Some(kind) = illegal_integer_pair(
+            &precise[a],
+            &precise[b],
+            &index.triangles[a].vertices,
+            &index.triangles[b].vertices,
+        ) {
+            diagnostics.push(IntersectionDiagnostic {
+                faces: [index.triangles[a].face, index.triangles[b].face],
+                triangles: [a, b],
+                kind,
+            });
+        }
+        diagnostics.len() >= MAX_DIAGNOSTICS
+    })?;
+    diagnostics.sort_by_key(|d| d.triangles);
+    if diagnostics.is_empty() {
+        Ok(())
+    } else {
+        Err(ModelError::Intersection {
+            diagnostics,
+            candidate_next_id: mesh.next_id,
+        })
+    }
+}
+
+// Finite f64 coordinates represented exactly in integer units of 2^-1074.
+fn dyadic64(value: f64) -> BigInt {
+    let bits = value.to_bits();
+    let exponent = (bits >> 52) & 2047;
+    let mantissa = bits & 0x000f_ffff_ffff_ffff;
+    let value = if exponent == 0 {
+        BigInt::from(mantissa)
+    } else {
+        BigInt::from(mantissa | (1u64 << 52)) << ((exponent - 1) as usize)
+    };
+    if bits >> 63 != 0 { -value } else { value }
+}
+
+#[cfg(test)]
+mod ideal_surface_tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn f64_dyadics_keep_subnormal_and_sub_f32_increments() {
+        assert_eq!(dyadic64(f64::from_bits(1)), BigInt::from(1));
+        assert_eq!(dyadic64(-f64::from_bits(1)), BigInt::from(-1));
+        assert_eq!(dyadic64(1.0), BigInt::from(1) << 1074usize);
+        assert_eq!(
+            dyadic64(1.0 + 2f64.powi(-52)) - dyadic64(1.0),
+            BigInt::from(1) << 1022usize
+        );
+        assert_eq!(dyadic64(-0.0), BigInt::from(0));
+    }
+
+    #[test]
+    fn ideal_targets_rebuild_bounds_and_reject_contact_without_changing_mesh() {
+        let mesh = crate::obj::import_obj(
+            "v 0 0 0\nv 2 0 0\nv 0 2 0\nv 3 0 1\nv 4 0 1\nv 3 1 1\nf 1 2 3\nf 4 5 6\n",
+            &crate::obj::ImportOptions::default(),
+            1,
+        )
+        .unwrap()
+        .mesh;
+        let before = mesh.clone();
+        reject_intersections_with_positions(&mesh, &BTreeMap::new()).unwrap();
+        let triangle = mesh.faces.values().nth(1).unwrap();
+        let positions = triangle
+            .vertices
+            .iter()
+            .copied()
+            .zip([[0.25, 0.25, -1.0], [0.75, 0.25, 1.0], [0.25, 0.75, 1.0]])
+            .collect();
+        assert!(matches!(
+            reject_intersections_with_positions(&mesh, &positions),
+            Err(ModelError::Intersection { .. })
+        ));
+        assert_eq!(mesh, before);
+        assert!(
+            reject_intersections_with_positions(
+                &mesh,
+                &BTreeMap::from([(VertexId(u64::MAX), [0.; 3])])
+            )
+            .is_err()
+        );
+        assert!(
+            reject_intersections_with_positions(
+                &mesh,
+                &BTreeMap::from([(triangle.vertices[0], [f64::NAN; 3])])
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn ideal_predicates_preserve_allowed_shared_edges_and_detect_collapsed_targets() {
+        let mesh = crate::obj::import_obj(
+            "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3\nf 1 3 4\n",
+            &crate::obj::ImportOptions::default(),
+            1,
+        )
+        .unwrap()
+        .mesh;
+        let positions = mesh
+            .vertices
+            .iter()
+            .map(|(&id, p)| (id, p.map(|v| f64::from(v) + 2f64.powi(-30))))
+            .collect();
+        reject_intersections_with_positions(&mesh, &positions).unwrap();
+        let first = mesh.faces.values().next().unwrap();
+        let collapsed = BTreeMap::from([(
+            first.vertices[1],
+            mesh.vertices[&first.vertices[0]].map(f64::from),
+        )]);
+        assert!(reject_intersections_with_positions(&mesh, &collapsed).is_err());
     }
 }

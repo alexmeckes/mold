@@ -722,6 +722,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "curved_modeling_tools_v1",
+        diagnostic: "curved modeling tools require curved_modeling_tools_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_curved_modeling_tools,
+                uses_curved_modeling_tools,
+                uses_curved_modeling_tools,
+            )
+        },
+    },
 ];
 
 fn uses_goals<T: Serialize>(data: &T) -> bool {
@@ -2228,4 +2240,20 @@ fn uses_flexible_quad_connections<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed flexible quad data serializes"))
+}
+
+fn uses_curved_modeling_tools<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some("inset_surface_region" | "bevel_quad_chain")
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed curved modeling data serializes"))
 }

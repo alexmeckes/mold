@@ -14,10 +14,12 @@ pub mod curve_sculpt;
 mod fit_patch_boundary;
 pub mod guided_irregular_quad_fill;
 pub mod inset_curved_region;
+pub mod inset_surface_region;
 pub mod irregular_quad_fill;
 pub mod partial_quad_strip_insert;
 pub mod partial_quad_strip_remove;
 pub mod profile_quad_row;
+pub mod quad_chain_bevel;
 pub mod quad_inset_band;
 pub mod quad_junction;
 pub mod quad_patch_replace;
@@ -389,6 +391,14 @@ pub enum Operation {
     QuadPatchReplace {
         faces: Vec<FaceId>,
         params: Box<quad_patch_replace::QuadPatchReplaceParams>,
+    },
+    InsetSurfaceRegion {
+        faces: Vec<FaceId>,
+        params: inset_surface_region::Params,
+    },
+    BevelQuadChain {
+        edges: Vec<EdgeId>,
+        params: quad_chain_bevel::Params,
     },
     InsetCurvedRegion {
         faces: Vec<FaceId>,
@@ -1792,6 +1802,12 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::QuadPatchReplace { faces, params } => {
             return quad_patch_replace::build(source, faces, params);
         }
+        Operation::InsetSurfaceRegion { faces, params } => {
+            return inset_surface_region::build(source, faces, params);
+        }
+        Operation::BevelQuadChain { edges, params } => {
+            return quad_chain_bevel::build(source, edges, params);
+        }
         Operation::InsetCurvedRegion { faces, params } => {
             return inset_curved_region::build(source, faces, params);
         }
@@ -2473,6 +2489,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::Game(_)
         | Operation::QuadPatchReplace { .. }
         | Operation::InsetCurvedRegion { .. }
+        | Operation::InsetSurfaceRegion { .. }
+        | Operation::BevelQuadChain { .. }
         | Operation::QuadRegionInset { .. }
         | Operation::QuadInsetBand { .. }
         | Operation::SolvedPartialQuadStripRemove { .. }

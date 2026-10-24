@@ -91,6 +91,7 @@ fn native_capability_order_is_stable() {
             "semantic_targets_v1",
             "guarded_transactions_v1",
             "flexible_quad_connections_v1",
+            "curved_modeling_tools_v1",
         ]
     );
 }
@@ -5073,6 +5074,146 @@ fn flexible_quad_capability_rejects_genuinely_abandoned_program_receipts() {
                 .unwrap()
                 .to_string()
                 .contains("flexible_quad_connections_v1")
+        );
+    }
+}
+
+#[test]
+fn curved_modeling_capability_guards_operations_selection_edits_and_nested_programs_in_all_ledgers()
+{
+    let capability = "curved_modeling_tools_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&capability.into())
+    );
+    for kind in ["inset_surface_region", "bevel_quad_chain"] {
+        let params = if kind == "inset_surface_region" {
+            serde_json::json!({"rings":[{"width":0.1,"depth":-0.025}]})
+        } else {
+            serde_json::json!({"width":0.1,"profile":[[1,0],[0.25,0.25],[0,1]]})
+        };
+        let mut operation = serde_json::json!({"kind":kind,"parameters":{"params":params}});
+        operation["parameters"][if kind == "inset_surface_region" {
+            "faces"
+        } else {
+            "edges"
+        }] = serde_json::json!([]);
+        let direct = Command::Operation {
+            operation: serde_json::from_value(operation).unwrap(),
+            output_prefix: None,
+        };
+        let selection = serde_json::json!({"kind":kind,"params":params});
+        let selection = Command::ApplyToSelection {
+            name: "first".into(),
+            operation: serde_json::from_value(selection).unwrap(),
+            output_prefix: None,
+        };
+        let program = crate::program_curved_modeling::tests::variant_program(kind);
+        let mut nested = program.clone();
+        nested.steps = vec![program::Step {
+            name: "body".into(),
+            action: program::Action::Body {
+                steps: program.steps.clone(),
+                outputs: Default::default(),
+            },
+        }];
+        for command in [
+            direct,
+            selection,
+            Command::DefineProgram {
+                program: program.clone(),
+            },
+            Command::DefineProgram {
+                program: nested.clone(),
+            },
+        ] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                match location {
+                    0 => state.history[0].commands = vec![command.clone()],
+                    1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    _ => {
+                        state.history.clear();
+                        state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                    }
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} location {location}"
+                );
+            }
+        }
+        for definition in [program, nested] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let program = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = program,
+                    1 => state.history[0].before.program = program,
+                    _ => state.history[0].after.program = program,
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} program location {location}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn curved_modeling_capability_rejects_genuinely_abandoned_program_receipts() {
+    for kind in ["inset_surface_region", "bevel_quad_chain"] {
+        let mut document = Document::new(PolyMesh::default()).unwrap();
+        document
+            .apply_commands(
+                "connection",
+                vec![Command::DefineProgram {
+                    program: crate::program_curved_modeling::tests::variant_program(kind),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        document.undo().unwrap();
+        document
+            .apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces([]),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&document.state).unwrap()).unwrap();
+        assert!(!uses_curved_modeling_tools(&state.content));
+        assert!(!state.history.iter().any(uses_curved_modeling_tools));
+        assert!(state.requests.values().any(uses_curved_modeling_tools));
+        state.capabilities = capabilities_before("curved_modeling_tools_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("curved_modeling_tools_v1")
         );
     }
 }

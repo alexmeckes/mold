@@ -100,8 +100,12 @@ operation can accept any supplied mesh satisfying the input contract.
 
 `Subdivide { faces }` performs one Catmull–Clark pass on complete components. Each input
 face must have one boundary (holes reject). Repeating explicit program steps requests
-additional passes. The result consists of logical quads with stored `zero_two`
-diagonals, original-corner IDs, new edge/face-point IDs, and parent-face ancestry.
+additional passes. The result consists of logical quads with persistent diagonals, original-corner
+IDs, new edge/face-point IDs, and parent-face ancestry. Child quads prefer
+`zero_two`; when it fails the valid-quad audit at the planned represented
+positions, the planner tries `one_three`. If both fail, subdivision rejects.
+Existing accepted preferred diagonals stay unchanged; fold, contact and full-mesh
+validation still apply. The same diagonal policy applies to semi-sharp passes.
 The CPU planner evaluates affine masks of at most 64 source terms using anchored
 f64 arithmetic. Each target rounds to f32 once and must remain within `1e-5` times
 the minimum selected source-edge length; the source coordinate/edge ratio is at

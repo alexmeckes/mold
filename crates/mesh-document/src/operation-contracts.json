@@ -1298,7 +1298,8 @@
       "one Catmull-Clark pass",
       "boundary masks",
       "crease must be exactly 0 or 1",
-      "CPU evaluates at most 64-term f64 position stencils; explicit f32 targets must meet source-edge-relative error 1e-5 and coordinate/edge conditioning 1e8 before configured recipe execution"
+      "CPU evaluates at most 64-term f64 position stencils; explicit f32 targets must meet source-edge-relative error 1e-5 and coordinate/edge conditioning 1e8 before configured recipe execution",
+      "Child quads prefer zero_two; only when that diagonal fails the valid-quad audit on planned represented positions, try one_three. Reject if both fail; full fold/intersection validation remains required; previously accepted preferred diagonals are unchanged"
     ],
     "face_roles": [
       "faces",
@@ -1972,7 +1973,8 @@
       "Finite edge sharpness and decay in0..1; boundary edges always hard",
       "Smooth/crease/corner stencils blended by second/third incident sharpness; child sharpness=max(parent-decay,0)",
       "UV0/UV1/colors interpolated per parent face; material/shading/provenance preserved; bounded affine stencils and mesh capacity",
-      "CPU evaluates at most 64-term f64 position stencils; explicit f32 targets must meet source-edge-relative error 1e-5 and coordinate/edge conditioning 1e8 before configured recipe execution"
+      "CPU evaluates at most 64-term f64 position stencils; explicit f32 targets must meet source-edge-relative error 1e-5 and coordinate/edge conditioning 1e8 before configured recipe execution",
+      "Child quads prefer zero_two; only when that diagonal fails the valid-quad audit on planned represented positions, try one_three. Reject if both fail; full fold/intersection validation remains required; previously accepted preferred diagonals are unchanged"
     ],
     "face_roles": [
       "faces",
@@ -11519,6 +11521,170 @@
       "result_vertices": 16384,
       "source_edges": 32768,
       "source_triangles": 16384
+    }
+  },
+  "inset_surface_region": {
+    "native_capability": "curved_modeling_tools_v1",
+    "selection": "2..32 distinct quads forming one consistently oriented disk, with one 4..64-vertex boundary; planar or explicit bounded warped quads, without a global projection-chart requirement",
+    "constraints": [
+      "1..4 rings with finite f32 positive strictly increasing absolute width and finite f32 signed depth. Each width and absolute depth is at most 20 percent of the shortest selected source edge. All ring controls accept bounded Scalar program expressions.",
+      "At each boundary vertex, incoming and outgoing boundary directions are projected into its frozen selected-face-area normal tangent plane. Supporting-line miters in that local plane are bounded to eight widths. Width is this local tangent-plane control, not a global constant-geodesic or projected-chart width.",
+      "Miter direction is projected into an incident represented source triangle, normalized, and traced by its miter travel distance across source triangle hinges, with at most 128 crossings. Missing inward traces, boundary exits, distinct competing traces and excessive source folds reject. Adjacent selected source triangles must have normal dot product at least 0.25.",
+      "Ring positions are source-triangle trace hits plus signed depth along normalized barycentrically interpolated frozen source vertex normals. Cap boundary uses the final ring. Cap interior vertices retain source position plus final depth along their frozen normals; no interior redistribution solve or complete source-surface preservation.",
+      "Cap face connectivity is retained with new identities. Selected interior vertices must not attach outside the disk. Retiring selected interior seams or nonzero creases reject. Source boundary and outside geometry and fields remain exact.",
+      "Conservative pre-retirement source vertices plus generated guides <=16384 and source faces plus generated quads <=4096; source edges <=32768 and source represented triangles <=16384. Generated guides = boundary_count*rings + cap_interior_count <=64; generated quads = boundary_count*rings + selected_faces <=64.",
+      "Original f64 placement targets and represented f32 publication receive local winding, triangle-altitude/edge, precision and full spatial contact/intersection audits. Coordinates <=1e8 times the applicable local feature and rounding error <=2e-6 times it; feature includes source edges, width gaps, nonzero depth changes and generated triangle altitudes. No epsilon welding, collision trimming or automatic repair.",
+      "Direct face arrays, named face selections and count-checked face program targets; regenerate semantic targets after upstream changes. See docs/curved-modeling.md."
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 2,
+        "max": 32
+      },
+      "rings": {
+        "min": 1,
+        "max": 4
+      },
+      "boundary_vertices": {
+        "min": 4,
+        "max": 64
+      },
+      "generated_guides": 64,
+      "generated_quads": 64,
+      "source_vertices_plus_generated_guides": 16384,
+      "source_faces_plus_generated_quads": 4096,
+      "source_edges": 32768,
+      "source_represented_triangles": 16384,
+      "max_width_shortest_edge_ratio": 0.2,
+      "max_absolute_depth_shortest_edge_ratio": 0.2,
+      "miter_width_multiple": 8,
+      "triangle_crossings_per_trace": 128,
+      "minimum_adjacent_source_triangle_normal_dot": 0.25,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06
+    },
+    "attribute_policy": "Uniform selected material/shading, all-or-none optional UV1/colors, and exact coherent shared-vertex UV0/UV1/color fields required. Ring fields use traced source-triangle barycentric interpolation; cap interior fields retain their source values. Source boundary/outside fields and surviving edge policies remain exact. New interior edges are unmarked. Every generated face records all selected source faces as ancestry.",
+    "face_roles": [
+      "faces",
+      "band",
+      "band_N",
+      "cap"
+    ],
+    "edge_roles": [
+      "outer",
+      "inner",
+      "loops",
+      "loop_N",
+      "boundary"
+    ],
+    "vertex_roles": [
+      "outer",
+      "inner",
+      "loop_N",
+      "created",
+      "border"
+    ],
+    "example_context": "Illustrative revision-scoped source face IDs. Use semantic count-checked targets and named outputs; docs/curved-modeling.md documents the local width and depth conventions. band_N is one-based; loop_N is zero-based and includes the original boundary.",
+    "example": {
+      "kind": "inset_surface_region",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "rings": [
+            {
+              "width": 0.1,
+              "depth": -0.05
+            }
+          ]
+        }
+      }
+    }
+  },
+  "bevel_quad_chain": {
+    "native_capability": "curved_modeling_tools_v1",
+    "selection": "2..64 distinct edges forming one simple connected unbranched open chain, or one closed loop with at least 3 edges; complete two-sided quad collar",
+    "constraints": [
+      "Each selected edge has exactly two oppositely oriented distinct incident quads without holes, one per side. All 2*selected_edges collar faces are distinct; each side supplies one consistent transverse rail per chain vertex, and the two outer rails are simple and disjoint. Nonterminal chain vertices have valence four and exactly four incident faces, all in the collar.",
+      "Finite positive f64 width is physical setback along each active source transverse rail edge and must be strictly less than half every such edge length. It is not perpendicular distance to a fitted edge tangent, geodesic width or a general rolling-ball fillet radius.",
+      "profile contains 2..17 finite f64 [left_weight,right_weight] pairs, starts exactly [1,0], ends exactly [0,1], has nonnegative weights with sum <=1, strictly decreasing left weights and strictly increasing right weights. At each active station target = source_chain + left_weight*width*unit_left_rail + right_weight*width*unit_right_rail. Width and every profile coefficient accept bounded Scalar program expressions without f32 pre-rounding.",
+      "Chain traversal starts at the smaller-ID open endpoint, or the smallest-ID closed-loop vertex then its smaller-ID neighbor; left/right use this chain-forward source winding. Open endpoints retain their original vertex identity and zero setback; all profile rows meet those tips through explicit triangle fans. Closed loops have uniform setback at every station. Output is a sampled authored cross section, with no analytic curvature or tangent-continuity guarantee.",
+      "Opposite source side faces must match material/shading and UV1/color channel presence at each edge. Shared source-chain colors must agree. Collars with incompatible rails, fields, opposing frames, collapsed or reversed targets, unsupported folds or collisions reject atomically.",
+      "Source edges <=32768 and represented triangles <=16384. Conservative source vertices + chain_vertex_count*profile_samples <=16384 and source faces + selected_edge_count*(profile_samples+1) <=4096; source/output topology and full spatial validation apply.",
+      "Original f64 target triangles and represented triangles must agree with source frames and each other; chosen persistent quad diagonals must satisfy bounded fold checks. Generated minimum edge/triangle-altitude feature bounds coordinates to 1e8 times feature and rounding to 2e-6 times feature. Original target geometry and represented publication both receive full contact/intersection checks.",
+      "Outer rails, outside faces and surviving edge fields remain exact. Original selected edge seam or nonzero crease policies reject because they have no unique cross-section descendant. Original transverse seam/crease policies transfer to shortened shoulder descendants; all bevel-band edges are seams.",
+      "Direct edge arrays, named edge selections and count-checked edge program targets; regenerate semantic targets after upstream changes. See docs/curved-modeling.md."
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 2,
+        "max": 64
+      },
+      "closed_loop_min_edges": 3,
+      "profile_samples": {
+        "min": 2,
+        "max": 17
+      },
+      "source_edges": 32768,
+      "source_represented_triangles": 16384,
+      "source_vertices_plus_chain_vertices_times_profile_samples": 16384,
+      "source_faces_plus_selected_edges_times_profile_samples_plus_one": 4096,
+      "exclusive_max_width_transverse_edge_ratio": 0.5,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06
+    },
+    "attribute_policy": "Shoulders interpolate UV0 and optional UV1/colors independently along their own source transverse edges, retaining each side chart. Bevel faces use deterministic unit UV0 and matching UV1 when enabled; colors use convex profile interpolation of the agreeing source-chain color and the two sampled rail colors. Source side material/shading retained; bevel uses the chain-forward left side. Shoulder ancestry is its own source face, bevel/tip ancestry includes both source side faces. Outside fields and surviving edge policies remain exact; transverse seam/crease descendants retained and bevel edges marked seams.",
+    "face_roles": [
+      "faces",
+      "bevel",
+      "shoulders",
+      "tips",
+      "profile_N"
+    ],
+    "edge_roles": [
+      "rail_left",
+      "rail_right",
+      "profile_N",
+      "tips",
+      "boundary"
+    ],
+    "vertex_roles": [
+      "rail_left",
+      "rail_right",
+      "profile_N",
+      "tips",
+      "created",
+      "border"
+    ],
+    "example_context": "Illustrative revision-scoped centerline edge IDs from a complete 2-by-3 quad strip. Use semantic count-checked edge targets. profile_N face roles are zero-based profile intervals, while profile_N edge/vertex roles are zero-based profile samples. Open tip roles may include triangles; closed tip roles are empty.",
+    "example": {
+      "kind": "bevel_quad_chain",
+      "parameters": {
+        "edges": [
+          10,
+          11,
+          12
+        ],
+        "params": {
+          "width": 0.1,
+          "profile": [
+            [
+              1,
+              0
+            ],
+            [
+              0.25,
+              0.25
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        }
+      }
     }
   }
 }
