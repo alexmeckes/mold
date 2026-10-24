@@ -1,0 +1,452 @@
+{
+  "status": "passed",
+  "local_targets_checked": 111,
+  "anchors_checked": false,
+  "changed_examples": [],
+  "links": [
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "../quad-bevel-routes/verification.md"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "review-manifest.json"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "api-comparison.json"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "baseline-discovery.json.gz"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "workflow-summary.json"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "workflow-comparison.json"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "../quad-bevel-routes/verification.md"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "check/summary.json"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "api-comparison.json"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "check/tests.log"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "check/runner.log"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "documentation-check.json"
+    },
+    {
+      "file": "artifacts/readability-cleanup/verification.md",
+      "target": "baseline-diagnostics.json"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "../../docs/live-component-selections.md"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "../../docs/parameterized-modeling.md"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "../../docs/composable-solids.md"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "../../docs/README.md"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "src/native.rs"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "../../docs/agent-guide.md#extend-an-operation-across-layers"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "src/lib.rs"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "src/program.rs"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "src/program_quad_bevel_route.rs"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "src/components.rs"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "src/native.rs"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "src/native/tests.rs"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "src/schema.rs"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "src/operation-contracts.json"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "src/game-contracts.json"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "../mesh-model/README.md"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "../mesh-cli/src/protocol.rs"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "../../docs/agent-guide.md"
+    },
+    {
+      "file": "crates/mesh-document/README.md",
+      "target": "../../CONTRIBUTING.md"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "../../docs/composable-solids.md"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "../../docs/angled-modeling.md"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "src/lib.rs"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "../../docs/README.md"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "src/quad_bevel_route.rs"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "src/quad_bevel_route_controls.rs"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "src/quad_chain_bevel.rs"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "src/quad_corner_bevel.rs"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "src/subdivision.rs"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "../../docs/character-api.md"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "../mesh-document/README.md"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "../mesh-gpu/src/modeling.rs"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "src/quad_bevel_route/topology.rs"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "src/quad_bevel_route/sections.rs"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "src/quad_bevel_route/faces.rs"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "src/quad_bevel_route/outputs.rs"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "../../docs/agent-guide.md#extend-an-operation-across-layers"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "../../docs/README.md"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "../../docs/verification-history.md"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "tests/"
+    },
+    {
+      "file": "crates/mesh-model/README.md",
+      "target": "../../CONTRIBUTING.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/readability-cleanup/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/quad-bevel-routes/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/connected-curved-bevels/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/controlled-curved-bevels/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/curved-modeling/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/flexible-quad-connections/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/agent-workflow/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/constrained-subdivision-modeling/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/subdivision-form-controls/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/subdivision-surface-control/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/quad-shape-control/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/local-quad-detail/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/local-quad-contours/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/surface-following-modeling/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/curved-character-modeling/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/subdivision-topology-tools/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/facial-modeling-tools/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/anatomy-modeling-tools/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/organic-character-tools/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/character-foundations/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/wrist-primitives/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/shoulder-primitives/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../CONTRIBUTING.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/agent-cleanup/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/elbow-primitives/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/forearm-primitives/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/loop-connections/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/edge-frame-primitives/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/mesh-shaping/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/topology-editing/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/local-mesh-modeling/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/mesh-edit-primitives/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/closed-features/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/feature-finishing/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/integrated-pockets-panels/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/rounded-connected-bevels/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/connected-edge-finishing/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/shaped-openings-panel-seats/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/openings-fitted-panels/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/finished-asset-editing/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/shell-finishing/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/curved-hard-surface/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/articulated-game-assets/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/modular-game-assets/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/game-assets/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/game-assets/validation/workspace.log"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/game-assets/validation/targeted-final.log"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/angled-modeling/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/mechanical-modeling/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/modeling-primitives/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/composable-bracket/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/solid-modeling-verification/report.json"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/loft-duct/report.json"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/repetition-subdivision/report.json"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/solid-booleans/report.json"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/mounting-plate/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../artifacts/bent-hollow-tube/verification.md"
+    },
+    {
+      "file": "docs/verification-history.md",
+      "target": "../CONTRIBUTING.md"
+    }
+  ]
+}

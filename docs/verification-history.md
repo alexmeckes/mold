@@ -1,5 +1,14 @@
 # Recorded verification
 
+The [readability cleanup](../artifacts/readability-cleanup/verification.md)
+splits quad-route planning into private phases, clarifies control adapters and
+verification checks, and replaces crate README chronology with contract/source maps.
+The full schema, focused route contract and **22 rejection cases** match the prior
+binary. All **ten mesh snapshots and ten GLB exports** match the retained forearm
+workflow byte-for-byte. The full gate passes **1,565 Rust tests, zero failures and
+one existing ignored diagnostic**, strict Clippy, formatting, **31 Python tests**
+and reference/Metal smoke. Modeling behavior is unchanged; optimization remains paused.
+
 The [all-quad bevel route milestone](../artifacts/quad-bevel-routes/verification.md)
 adds bounded multi-corner paths and closed loops, all-quad corner patches with
 support/connection controls, and progressive endings on the same turning route.
