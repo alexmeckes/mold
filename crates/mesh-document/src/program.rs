@@ -220,6 +220,10 @@ pub enum Edit {
         graph: Target,
         params: crate::program_quad_profile_network_refined::ProgramParams,
     },
+    QuadProfileNetworkBlended {
+        graph: Target,
+        params: Box<crate::program_quad_profile_network_blended::ProgramParams>,
+    },
     QuadProfileNetworkCurved {
         graph: Target,
         params: Box<crate::program_quad_profile_network_curved::ProgramParams>,
@@ -451,6 +455,9 @@ pub enum Edit {
         reference_face: Target,
         widths: Vec<crate::program_shoulders::ProgramBevelWidth>,
         profile: Vec<[Scalar; 2]>,
+    },
+    DirectionalQuadShell {
+        params: crate::program_directional_shell::Params,
     },
     QuadShell {
         thickness: Scalar,
@@ -1487,6 +1494,12 @@ impl Edit {
                 graph: String::new(),
                 params: crate::program_quad_profile_graph::compile(params, p)?,
             },
+            Self::QuadProfileNetworkBlended { params, .. } => {
+                SelectionOperation::QuadProfileNetworkBlended {
+                    graph: String::new(),
+                    params: crate::program_quad_profile_network_blended::compile(params, p)?,
+                }
+            }
             Self::QuadProfileNetworkCurved { params, .. } => {
                 SelectionOperation::QuadProfileNetworkCurved {
                     graph: String::new(),
@@ -1851,6 +1864,9 @@ impl Edit {
                 side_faces: String::new(),
                 distance: distance.evaluate(p)?,
                 miter_limit: miter_limit.evaluate(p)?,
+            },
+            Self::DirectionalQuadShell { params } => SelectionOperation::DirectionalQuadShell {
+                params: params.compile(p)?,
             },
             Self::QuadShell {
                 thickness,
@@ -2687,6 +2703,9 @@ impl Program {
                         crate::program_quad_detail_graph::validate_targets(operation, target)?;
                         crate::program_quad_profile_graph::validate_targets(operation, target)?;
                         crate::program_quad_profile_network::validate_targets(operation, target)?;
+                        crate::program_quad_profile_network_blended::validate_targets(
+                            operation, target,
+                        )?;
                         crate::program_quad_profile_network_curved::validate_targets(
                             operation, target,
                         )?;
@@ -2736,6 +2755,9 @@ impl Program {
                             .chain(crate::program_quad_bevel_route::dependencies(operation)?)
                             .chain(crate::program_quad_detail_graph::dependencies(operation)?)
                             .chain(crate::program_quad_profile_graph::dependencies(operation)?)
+                            .chain(crate::program_quad_profile_network_blended::dependencies(
+                                operation,
+                            )?)
                             .chain(crate::program_quad_profile_network_curved::dependencies(
                                 operation,
                             )?)
@@ -3582,6 +3604,12 @@ impl Step {
                 crate::program_quad_detail_graph::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_quad_profile_graph::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_quad_profile_network::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_quad_profile_network_blended::bind(
+                    operation,
+                    &mut compiled,
+                    c,
+                    &self.name,
+                )?;
                 crate::program_quad_profile_network_curved::bind(
                     operation,
                     &mut compiled,

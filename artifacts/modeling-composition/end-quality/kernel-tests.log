@@ -1,0 +1,10 @@
+    Blocking waiting for file lock on build directory
+    Finished `release` profile [optimized] target(s) in 57.08s
+     Running tests/blended_end_review.rs (target/release/deps/blended_end_review-b442aabddf764dd6)
+
+running 2 tests
+test inset_rows_build_valid_cages_but_finite_subdivision_keeps_precision_bound ... ok
+test refined_end_caps_preserve_fields_and_support_finite_subdivision ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.53s
+

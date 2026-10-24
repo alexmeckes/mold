@@ -1,0 +1,28 @@
+{
+  "status": "passed",
+  "binary_sha256": "d8ed64a3fbc0198320cea7bba3d49d099a52ce7e4c957b29b8f7df23b5394ed9",
+  "program_sha256": "a9e378f54e8ca7a14f12cf936e1195a88e217af0591bcf98461055feac9ae857",
+  "reports": {
+    "reference": {
+      "backend": "explicit-reference",
+      "adapter": null,
+      "full_mesh_exact": true,
+      "glb_bytes_exact": true,
+      "roles_discovered": true
+    },
+    "gpu": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "full_mesh_exact": true,
+      "glb_bytes_exact": true,
+      "roles_discovered": true
+    }
+  },
+  "comparison": "Final metadata-refresh binary against retained full workflow baseline; geometry and attributes unchanged"
+}

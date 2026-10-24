@@ -1,0 +1,202 @@
+{
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "stages": {
+    "source": {
+      "vertices": 169,
+      "edges": 312,
+      "faces": 144,
+      "components": 1,
+      "boundary_edges": 48,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "independently_expected_counts": [
+        169,
+        312,
+        144
+      ]
+    },
+    "detail": {
+      "vertices": 444,
+      "edges": 862,
+      "faces": 419,
+      "components": 1,
+      "boundary_edges": 48,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "independently_expected_counts": [
+        444,
+        862,
+        419
+      ],
+      "profile": {
+        "shared_floor_components": 1,
+        "positive_projected_floor_area": 2.25,
+        "authored_tree_edges": 4,
+        "shared_junctions": 1,
+        "shared_turns": 1,
+        "independent_hermite_max_error": 0.0,
+        "physical_wall_samples": [
+          [
+            -0.5,
+            -0.28125,
+            0.1875
+          ],
+          [
+            0.0,
+            -0.28125,
+            0.1875
+          ],
+          [
+            0.640625,
+            -0.28125,
+            0.1875
+          ],
+          [
+            1.28125,
+            0.359375,
+            0.1875
+          ],
+          [
+            0.71875,
+            0.28125,
+            0.1875
+          ],
+          [
+            0.5,
+            0.28125,
+            0.1875
+          ],
+          [
+            0.28125,
+            0.28125,
+            0.1875
+          ],
+          [
+            -0.28125,
+            0.28125,
+            0.1875
+          ],
+          [
+            -0.640625,
+            0.28125,
+            0.1875
+          ]
+        ],
+        "exact_retained_outside_faces": 44,
+        "regular_interior_end_controls": 12,
+        "wall_profile": [
+          {
+            "offset": 0.03125,
+            "depth": {
+              "parameter": "depth",
+              "scale": 0.75
+            }
+          }
+        ]
+      }
+    },
+    "shell": {
+      "vertices": 888,
+      "edges": 1772,
+      "faces": 886,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 1.5625000000000044,
+      "all_faces_are_quads": true,
+      "independently_expected_counts": [
+        888,
+        1772,
+        886
+      ],
+      "directional_shell": {
+        "paired_vertices": 444,
+        "authored_direction": [
+          0,
+          0,
+          1
+        ],
+        "paired_directional_separation": 0.0625,
+        "exact_represented_skin_translations": true,
+        "expected_volume": 1.5625,
+        "independently_measured_volume": 1.5625000000000044,
+        "thickness_semantics": "paired separation along authored direction; not local normal thickness"
+      },
+      "recovery": {
+        "private_preview_discard": true,
+        "regeneration": true,
+        "replay": true,
+        "rejection_atomic": true,
+        "undo_redo": true,
+        "native_continuation": true,
+        "checkpoint": "baseline editable program"
+      }
+    },
+    "upright": {
+      "vertices": 888,
+      "edges": 1772,
+      "faces": 886,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 1.5625000000000044,
+      "all_faces_are_quads": true,
+      "independently_expected_counts": [
+        888,
+        1772,
+        886
+      ]
+    },
+    "bend": {
+      "vertices": 888,
+      "edges": 1772,
+      "faces": 886,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 1.5646035308671415,
+      "all_faces_are_quads": true,
+      "independently_expected_counts": [
+        888,
+        1772,
+        886
+      ],
+      "independent_bend": {
+        "cylindrical_radius": 15.278874536821954,
+        "max_radius_residual": 2.2091404261459502e-08,
+        "max_angle_residual_radians": 6.748282904700531e-09,
+        "max_preserved_y_residual": 0.0,
+        "max_represented_displacement": 0.20458173577294547
+      }
+    },
+    "subdivision": {
+      "vertices": 3546,
+      "edges": 7088,
+      "faces": 3544,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 1.5250659641420223,
+      "all_faces_are_quads": true,
+      "independently_expected_counts": [
+        3546,
+        7088,
+        3544
+      ],
+      "recovery": {
+        "private_preview_discard": true,
+        "regeneration": true,
+        "replay": true,
+        "rejection_atomic": true,
+        "undo_redo": true,
+        "native_continuation": true,
+        "checkpoint": "baseline editable program"
+      }
+    }
+  },
+  "construction_order": "blended branching/turning surface, directional shell, rigid orientation, bend, finite subdivision",
+  "limitations": "bounded planar tree and sampled sections; directional separation is not local normal thickness; no analytic continuity or performance claim"
+}

@@ -21,6 +21,7 @@ pub use quad_bevel_route_controls::{
 };
 pub mod controlled_quad_bevel;
 pub mod curve_sculpt;
+pub mod directional_quad_shell;
 mod fit_patch_boundary;
 pub mod guided_irregular_quad_fill;
 pub mod inset_curved_region;
@@ -423,6 +424,11 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         params: quad_profile_network::Params,
     },
+    QuadProfileNetworkBlended {
+        faces: Vec<FaceId>,
+        edges: Vec<EdgeId>,
+        params: quad_profile_network::CurvedParams,
+    },
     QuadProfileNetworkCurved {
         faces: Vec<FaceId>,
         edges: Vec<EdgeId>,
@@ -715,6 +721,10 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         reference_face: FaceId,
         params: variable_profile_bevel::VariableProfileBevelParams,
+    },
+    DirectionalQuadShell {
+        faces: Vec<FaceId>,
+        params: directional_quad_shell::DirectionalQuadShellParams,
     },
     QuadShell {
         faces: Vec<FaceId>,
@@ -1879,6 +1889,11 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::BevelQuadChainControlled { edges, params } => {
             return controlled_quad_bevel::build(source, edges, params);
         }
+        Operation::QuadProfileNetworkBlended {
+            faces,
+            edges,
+            params,
+        } => return quad_profile_network::build_blended(source, faces, edges, params),
         Operation::QuadProfileNetworkCurved {
             faces,
             edges,
@@ -2176,6 +2191,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             reference_face,
             params,
         } => return variable_profile_bevel::build(source, edges, *reference_face, params),
+        Operation::DirectionalQuadShell { faces, params } => {
+            return directional_quad_shell::plan(source, faces, params);
+        }
         Operation::QuadShell { faces, params } => return quad_shell::plan(source, faces, params),
         Operation::SurfaceMatchedBridge {
             first,
@@ -2611,6 +2629,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::BevelQuadChainControlled { .. }
         | Operation::QuadProfileGraph { .. }
         | Operation::QuadProfileNetworkRefined { .. }
+        | Operation::QuadProfileNetworkBlended { .. }
         | Operation::QuadProfileNetworkCurved { .. }
         | Operation::QuadProfileNetwork { .. }
         | Operation::QuadDetailGraph { .. }
@@ -2667,6 +2686,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::QuadResampleBoundary { .. }
         | Operation::OffsetSurfaceEdgeLoop { .. }
         | Operation::VariableProfileBevel { .. }
+        | Operation::DirectionalQuadShell { .. }
         | Operation::QuadShell { .. }
         | Operation::SurfaceMatchedBridge { .. }
         | Operation::SurfaceMatchedFill { .. }

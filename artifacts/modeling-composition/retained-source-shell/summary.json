@@ -1,0 +1,28 @@
+{
+  "executor": "explicit CPU reference evaluate_reference",
+  "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --release --locked -p mesh-model --test local_directional_shell_probe -- --nocapture",
+  "source": "artifacts/curved-profile-sections/reference/flat_cage/mesh.json.gz",
+  "legacy_quad_shell": "rejects feature-relative f32 placement at vertex 3119, local feature 0.004451608063322539",
+  "directional_quad_shell": {
+    "thickness": 0.0625,
+    "placement": "centered",
+    "direction": [
+      0,
+      0,
+      1
+    ],
+    "source_faces": 498,
+    "front_faces": 498,
+    "back_faces": 498,
+    "rim_faces": 68,
+    "total_faces": 1064,
+    "validate": "pass",
+    "source_unchanged": true
+  },
+  "focused_regressions": {
+    "command": "CARGO_PROFILE_RELEASE_LTO=off cargo test --release --locked -p mesh-model --test directional_quad_shell --test quad_shell --test variable_shell",
+    "tests_passed": 16,
+    "failures": 0
+  },
+  "gpu_checks": "not run by shell agent"
+}

@@ -12852,5 +12852,205 @@
       "floor_collar",
       "shoulder_collar"
     ]
+  },
+  "quad_profile_network_blended": {
+    "native_capability": "modeling_composition_v1",
+    "selection": "One bounded interior straight/turning/branching tree with a separately resolved convex planar quad disk; uniform authored wall section and explicit leaf tapers.",
+    "constraints": [
+      "Wall knot depths attach to corresponding contour bands across shared miter turns and supported branching junctions (turns, T and X exercised; arbitrary oblique Y layouts are not guaranteed). No nearest-edge depth projection is used. Leaf-local Hermite fade domains must not overlap each other or cross unrelated runs.",
+      "One through 32 interior graph edges form a supported planar tree. Section stations, legacy support fractions, boundary mouths and non-taper caps reject. Existing network correspondence, angle, source, contact, displacement, attribute and precision bounds remain unchanged.",
+      "Wall knots and collars retain the curved-section physical contracts. Wall depth is the authored section depth multiplied by the common leaf taper envelope; junction and run interiors retain full section depth.",
+      "Cap floors use a structured ten-quad core with four regular valence-four grid controls. The end_blend.pole fraction controls their placement; these are not the legacy valence-three cap poles. Annular row_spacing retains the existing zero-through-four-row bounds. Boundary/collar extraordinary vertices remain; no analytic continuity or automatic smoothness guarantee.",
+      "Authored geometric controls retain f64 through Scalar programs and native checkpoints. Programs independently re-resolve count-checked face and graph targets; generated references remain revision scoped."
+    ],
+    "limits": {
+      "graph_edges": {
+        "min": 1,
+        "max": 32
+      },
+      "selected_faces": {
+        "min": 1,
+        "max": 256
+      },
+      "stations": {
+        "max": 0
+      },
+      "support_fractions": {
+        "max": 0
+      },
+      "boundary_vertices": {
+        "max": 256,
+        "parity": "even",
+        "minimum": "source count >= twice the authored contour corner count; extra cap stations can produce a more densely sampled inner shoulder ring"
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "output_faces": 8192,
+      "output_vertices": 32768,
+      "output_triangles": 32768,
+      "boundary_mouths": 0,
+      "minimum_segment_length_width_ratio": 3,
+      "floor_collar": "0 < floor_collar < every floor_width",
+      "shoulder_collar": "0 < shoulder_collar <= every width",
+      "wall_knots": {
+        "min": 1,
+        "max": 8
+      },
+      "end_blend_rows": {
+        "max": 4
+      },
+      "end_blend_pole": {
+        "min": 0.25,
+        "max": 0.75
+      },
+      "end_row_spacing": "increasing fractions with gaps >=0.05 and last <=0.8",
+      "end_slopes": "each [-3,0], magnitude sum <=3"
+    },
+    "attribute_policy": "Selected faces require uniform material/shading and coherent UV0, optional UV1 and corner colors; generated corners sample source triangles. Marked retired interior edges and discontinuities reject. Boundary fields and unselected entities remain preserved.",
+    "face_roles": [
+      "faces",
+      "floor",
+      "walls",
+      "shoulders",
+      "junctions",
+      "turns",
+      "runs",
+      "caps",
+      "tapers",
+      "mouths",
+      "profile_N",
+      "floor_collar",
+      "shoulder_collar",
+      "shoulder_transition",
+      "end_blend_rows",
+      "end_blend_core",
+      "end_row_N"
+    ],
+    "example_context": "Direct syntax only; resolve a bounded local face disk and interior graph edges semantically.",
+    "example": {
+      "kind": "quad_profile_network_blended",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "edges": [
+          1
+        ],
+        "params": {
+          "refined": {
+            "profile": {
+              "width": 0.25,
+              "floor_width": 0.125,
+              "depth": -0.25,
+              "support": [],
+              "max_displacement": 0.3,
+              "stations": [],
+              "cap": {
+                "kind": "taper",
+                "length": 0.5
+              }
+            },
+            "floor_collar": 0.025,
+            "shoulder_collar": 0.05,
+            "cap_pole": null
+          },
+          "wall_profile": [
+            {
+              "offset": 0.0625,
+              "depth": -0.125
+            }
+          ],
+          "end_blend": {
+            "row_spacing": [],
+            "tip_slope": 0.0,
+            "body_slope": 0.0,
+            "pole": 0.5
+          }
+        }
+      }
+    },
+    "vertex_roles": [
+      "boundary",
+      "profile_N",
+      "floor_collar",
+      "shoulder_collar",
+      "end_grid_controls",
+      "junctions",
+      "turns"
+    ],
+    "edge_roles": [
+      "boundary",
+      "profile_N",
+      "floor_collar",
+      "shoulder_collar"
+    ]
+  },
+  "directional_quad_shell": {
+    "selection": "One complete connected open quad sheet and a finite nonzero authored direction with positive dot against every deterministic source triangle normal.",
+    "constraints": [
+      "Thickness is positive finite f64 paired-vertex separation along the normalized authored direction. It is not uniform normal-plane thickness; ideal normal-plane separation is thickness times the dot of the triangle normal and normalized direction.",
+      "Both skins translate the already detailed source; inward, outward and centered placement are explicit. Direction scale has no effect. No per-vertex weights, normal fitting, implicit repairs or thickness clamping.",
+      "Existing quad-shell component, source/output budgets, field transfer, source diagonals, f32 feature-relative precision, fold, hemisphere, contact and closed-topology audits remain unchanged. Source triangles tangent or opposed to the direction reject before publication.",
+      "Thickness and direction retain f64 through Scalar programs. Use front/back/rim/faces and corresponding vertices.front/back outputs; numeric IDs are revision scoped."
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 1024
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "output_faces": 32768,
+      "output_vertices": 32768,
+      "output_face_edge_incidences": 98304,
+      "feature_relative_coordinate_bound": 100000000.0,
+      "feature_relative_rounding_error": 2e-06,
+      "feature_relative_thickness_residual": 8e-06,
+      "final_triangle_relative_altitude_error": 0.0001,
+      "minimum_orientation_cosine": 1e-08,
+      "corners_per_face": 4
+    },
+    "attribute_policy": "Skins copy exact source corner UV0/optional UV1/RGBA, material/shading; reversed back winding. Exact source construction diagonal retained as stored quad diagonal; all output faces are logical quads. Rims use physical source-edge-length/thickness UV0, matching optional UV1, endpoint colors, owner material and flat shading. Both skin seam/crease policies survive; rim edges are seams. Front vertex IDs survive; generated face provenance records owner. Unrelated components preserved.",
+    "face_roles": [
+      "front",
+      "back",
+      "rim",
+      "faces",
+      "source.<index>.front",
+      "source.<index>.back",
+      "source.<index>.rim",
+      "source.<index>.faces"
+    ],
+    "vertex_roles": [
+      "front",
+      "back"
+    ],
+    "edge_roles": [],
+    "example": {
+      "kind": "directional_quad_shell",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "params": {
+          "thickness": 0.0625,
+          "placement": "centered",
+          "direction": [
+            0,
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; docs/examples/modeling-composition.jsonl is a runnable count-checked editable program. Source budgets and conservative internal triangle audit bounds inherited from variable_shell; CPU planning/validation, configured recipe executor, no GPU fallback.",
+    "native_capability": "modeling_composition_v1"
   }
 }

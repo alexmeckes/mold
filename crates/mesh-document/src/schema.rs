@@ -416,6 +416,20 @@ mod tests {
         .unwrap();
     }
     #[test]
+    fn modeling_composition_discovery_exposes_typed_contracts() {
+        for kind in ["quad_profile_network_blended", "directional_quad_shell"] {
+            let d = describe_operation(kind).unwrap();
+            assert_eq!(
+                d["contract"]["native_capability"],
+                "modeling_composition_v1"
+            );
+            for api in ["operation", "selection_operation", "program_edit"] {
+                assert_eq!(d["schemas"][api]["properties"]["kind"]["const"], kind);
+            }
+            assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        }
+    }
+    #[test]
     fn curved_profile_sections_discover_all_api_shapes() {
         let d = describe_operation("quad_profile_network_curved").unwrap();
         assert_eq!(

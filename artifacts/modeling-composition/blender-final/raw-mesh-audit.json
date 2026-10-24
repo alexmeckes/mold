@@ -1,0 +1,302 @@
+{
+  "raw_mesh_pairs": 42,
+  "all_equal": true,
+  "includes_metadata_and_ids": true,
+  "checked_during_execution": true,
+  "pairs": [
+    {
+      "case": "scale-0.5-rotation-0",
+      "stage": "bend",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "a06da19d11b67f62fca4c81676f7b7fb7e4e4b6dace3f7dee22bb1d6f68e9f40"
+    },
+    {
+      "case": "scale-0.5-rotation-0",
+      "stage": "bevel_full",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "e4866dbb6442b0cedf17d5f28a99122cb5fc9d65009c0fe6f22f8d1b4b200715"
+    },
+    {
+      "case": "scale-0.5-rotation-0",
+      "stage": "bevel_trim",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "019d885d5988d85f136bb0a919defccb03c7ecddaab2f6e92ffc1658b2cfabfe"
+    },
+    {
+      "case": "scale-0.5-rotation-0",
+      "stage": "cut",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "435031c6fd7c315c89fd21eb8e67ac4151ab66af3edcec0afc516a7a3635c41a"
+    },
+    {
+      "case": "scale-0.5-rotation-0",
+      "stage": "shell",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "fdd7f2380af57bfb2fb07ca3f18cdb99e41a9ad6533fd9bd3c660866fe83ae38"
+    },
+    {
+      "case": "scale-0.5-rotation-0",
+      "stage": "source",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "ba896ffa0e0601abedbfba731b6dae1838fd79c4e08feb7cfa07ebe51af426ed"
+    },
+    {
+      "case": "scale-0.5-rotation-0",
+      "stage": "subdivision",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "3c0bdb86600507da849ced86976921c04c558b6ee692ec9ba38da75e9d7d927b"
+    },
+    {
+      "case": "scale-0.5-rotation-90",
+      "stage": "bend",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "1e861b1ea8d4d7fa4c3dcabda3a0aace8306d14b17fd94d5cb6056b86c5e2904"
+    },
+    {
+      "case": "scale-0.5-rotation-90",
+      "stage": "bevel_full",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "5b369335f12dd81ed4b813b27b9b6251ea89b40fd06444c45f0c067ca8d5c971"
+    },
+    {
+      "case": "scale-0.5-rotation-90",
+      "stage": "bevel_trim",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "43aca2a7a5e9b7c9a93423e5198a3b632c184f70d32da8cd88f1499ab018d838"
+    },
+    {
+      "case": "scale-0.5-rotation-90",
+      "stage": "cut",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "241eed866623d1c8ab45c59496dde2f23c8c1367c394ee5fcd5eb379e64d2294"
+    },
+    {
+      "case": "scale-0.5-rotation-90",
+      "stage": "shell",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "c12e6361075549a273cb951879b2ec3b6c96ee0a3afafc537ebab1251baecab6"
+    },
+    {
+      "case": "scale-0.5-rotation-90",
+      "stage": "source",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "8dfab62c38a1bb9bf7ef049a50d93eb7644bfd0afff494d4934a7ef4bda17408"
+    },
+    {
+      "case": "scale-0.5-rotation-90",
+      "stage": "subdivision",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "7bc841fd379693387bf64041643f0834d90321aee9ce8f954f97afcc33460003"
+    },
+    {
+      "case": "scale-1-rotation-0",
+      "stage": "bend",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "2ed967b35cfec4d1ab3f95e37702a5869070ee3d548131121e3ead7c6a8bed3b"
+    },
+    {
+      "case": "scale-1-rotation-0",
+      "stage": "bevel_full",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "b751a3f767e4c822729ebb9967a459f8d3265a5270e907bcda2b0da4ea7a4ae5"
+    },
+    {
+      "case": "scale-1-rotation-0",
+      "stage": "bevel_trim",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "f07e42d1619674b6d82e00a55aabda71263609f4d9821a0c2e8253638a1a9f43"
+    },
+    {
+      "case": "scale-1-rotation-0",
+      "stage": "cut",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "3d3d180617536abbf95a65599603fb01275554111a0912f1cefe9d9fcd360161"
+    },
+    {
+      "case": "scale-1-rotation-0",
+      "stage": "shell",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "b732c457efa075abb7f09be7fa285802e80c576cfc62066d2941da6e429aef01"
+    },
+    {
+      "case": "scale-1-rotation-0",
+      "stage": "source",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "eeb00e03fedb61d2ac60242ef65b7063ff53de6e67a659698ae0bc519a3346d5"
+    },
+    {
+      "case": "scale-1-rotation-0",
+      "stage": "subdivision",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "94e35ff34fbdc4bb36eae677f2236307ade5659fbd3bf9ebd1b76efb42d38b28"
+    },
+    {
+      "case": "scale-1-rotation-90",
+      "stage": "bend",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "affbc69b692dbc85d57d8af7d155268567e4584d18fe31a60cd4a0434c2768ed"
+    },
+    {
+      "case": "scale-1-rotation-90",
+      "stage": "bevel_full",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "83aabcb51d9c18e3559fb46d61f085d8fcb2c4234c39a94adec09a47b860a6ce"
+    },
+    {
+      "case": "scale-1-rotation-90",
+      "stage": "bevel_trim",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "c2386ffc47150cdceb6d239d71e4ee28550d379aa629c39a68cba287721e3e58"
+    },
+    {
+      "case": "scale-1-rotation-90",
+      "stage": "cut",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "ecab3a236d922ebdbf6ae119c608926e9701c47101545bf2655151b766dcf93d"
+    },
+    {
+      "case": "scale-1-rotation-90",
+      "stage": "shell",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "c2d32426380719808788b101fcc39b220cc7c7cafe8c3bcab928bbc2ae352a4c"
+    },
+    {
+      "case": "scale-1-rotation-90",
+      "stage": "source",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "d6d2ae2eba484539a5dadd3c1bdcee4513177ae412ed2203104c6ad0043cb81d"
+    },
+    {
+      "case": "scale-1-rotation-90",
+      "stage": "subdivision",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "1056d04a74db8c91ae64de3f4bbe39f6abe78a914b0bd946b26acae87ff7a0dd"
+    },
+    {
+      "case": "scale-2-rotation-0",
+      "stage": "bend",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "2bec455ac98b96c3de77c4a1256509e4d37d2fc1a67b41d05f245fe8eef4be45"
+    },
+    {
+      "case": "scale-2-rotation-0",
+      "stage": "bevel_full",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "00bb84f3c1bb243463a857a14a7e3e195af7767de7e89f1473912f2c3da89dbe"
+    },
+    {
+      "case": "scale-2-rotation-0",
+      "stage": "bevel_trim",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "de923e7711cbc18f5daf9d0e2d14f4fc33446aac1a45e982ffcdd0898d943a4c"
+    },
+    {
+      "case": "scale-2-rotation-0",
+      "stage": "cut",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "2374ac7037ab32e31260e804ffcf546f5e081aa9b66b10eb0f35f2a1aae62484"
+    },
+    {
+      "case": "scale-2-rotation-0",
+      "stage": "shell",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "9c071079621e063040c36e9f857c4d54d2529c91fe1f993239582eff9dc9c583"
+    },
+    {
+      "case": "scale-2-rotation-0",
+      "stage": "source",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "f0d0f52d8bc556e9a90dc791d4906f244a3971e045c1e873f807693851bfc3b1"
+    },
+    {
+      "case": "scale-2-rotation-0",
+      "stage": "subdivision",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "35b0c16d369a610c8a5e9f4cc06bb3a6eadb569013b68e1b918c781ff41569b1"
+    },
+    {
+      "case": "scale-2-rotation-90",
+      "stage": "bend",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "82b8b267882d51dd83680aac1cc5ce4862ed420bf92c5c5a1417f18105d33f56"
+    },
+    {
+      "case": "scale-2-rotation-90",
+      "stage": "bevel_full",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "5f7fd2545dde803b2751ed77c654d950f0013e398198e45390cb872054cff25a"
+    },
+    {
+      "case": "scale-2-rotation-90",
+      "stage": "bevel_trim",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "8ada82fbc1d551844ccc00636e41e224c81a174f3c8382fc0ee6c13389272b1d"
+    },
+    {
+      "case": "scale-2-rotation-90",
+      "stage": "cut",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "242a96b30505a235f20ebb437f225cf4e78699353f9def52a52161ca7784be55"
+    },
+    {
+      "case": "scale-2-rotation-90",
+      "stage": "shell",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "bc3eb72860b9c31eea9f2d47d7a00a4928cbf8f4c78f1b8d2d82d1ba003b9d59"
+    },
+    {
+      "case": "scale-2-rotation-90",
+      "stage": "source",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "950c4a1f1ef618b4e903e1ce8ddf498b92bc8321bcff6c4721357504498e6378"
+    },
+    {
+      "case": "scale-2-rotation-90",
+      "stage": "subdivision",
+      "raw_polymesh_exact": true,
+      "bytes_exact": true,
+      "sha256": "21c4bd9d27f85d4787d682920dfac64bcb84bd5e64a36da1d8c1ff42df12067c"
+    }
+  ]
+}

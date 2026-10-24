@@ -1,0 +1,22 @@
+{
+  "version": "5.1.1",
+  "stages": [
+    "source",
+    "cut",
+    "bevel_full",
+    "bevel_trim",
+    "shell",
+    "bend",
+    "subdivision"
+  ],
+  "operators": [
+    "bmesh.ops.bisect_plane",
+    "bmesh.ops.bevel",
+    "bmesh.ops.delete (matching endband exclusion)",
+    "bmesh.ops.extrude_face_region(use_keep_orig=True)",
+    "bmesh.ops.translate",
+    "SimpleDeform BEND Y",
+    "Subdivision CATMULL_CLARK"
+  ],
+  "semantics": "directional extrusion, not Solidify normal-offset equivalence"
+}

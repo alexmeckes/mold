@@ -16,6 +16,36 @@ pub(crate) fn plan(
     faces: &[FaceId],
     params: &QuadShellParams,
 ) -> Result<OperationPlan, ModelError> {
+    plan_with_construction(source, faces, || {
+        variable_shell::plan(
+            source,
+            faces,
+            &variable_shell::VariableShellParams {
+                thickness: params.thickness,
+                placement: params.placement,
+                weights: params.weights.clone(),
+            },
+        )
+    })
+}
+
+pub(crate) fn plan_directional(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    thickness: f64,
+    placement: variable_shell::ShellPlacement,
+    direction: [f64; 3],
+) -> Result<OperationPlan, ModelError> {
+    plan_with_construction(source, faces, || {
+        variable_shell::plan_directional(source, faces, thickness, placement, direction)
+    })
+}
+
+fn plan_with_construction(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    construct: impl FnOnce() -> Result<OperationPlan, ModelError>,
+) -> Result<OperationPlan, ModelError> {
     if faces.is_empty() || faces.len() > 1024 {
         return Err(invalid("quad shell requires 1..1024 faces"));
     }
@@ -61,15 +91,7 @@ pub(crate) fn plan(
     }
     // Reuse the fully audited thickness construction, including normal conditioning,
     // represented triangle altitudes, closed incidence, attributes and contacts.
-    let audited = variable_shell::plan(
-        source,
-        faces,
-        &variable_shell::VariableShellParams {
-            thickness: params.thickness,
-            placement: params.placement,
-            weights: params.weights.clone(),
-        },
-    )?;
+    let audited = construct()?;
     let mut mesh = audited.topology.clone();
     let mut replacements = BTreeMap::new();
     let mut provenance = BTreeMap::new();

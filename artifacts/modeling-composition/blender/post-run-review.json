@@ -1,0 +1,16 @@
+{
+  "cases_rechecked": [
+    "scale-0.5-rotation-0",
+    "scale-0.5-rotation-90",
+    "scale-1-rotation-0",
+    "scale-1-rotation-90",
+    "scale-2-rotation-0",
+    "scale-2-rotation-90"
+  ],
+  "raw_polymesh_pairs_exact": 42,
+  "coordinate_finiteness": true,
+  "one_component": true,
+  "orphan_vertices_absent": true,
+  "seam_changes_only_native_false_to_kernel_true": true,
+  "review": "Executed driver preserved unchanged in executed_sources; current driver strengthens raw full-PolyMesh equality, finite/connectivity and seam-direction assertions. All retained data passes strengthened checks without rerunning operators."
+}

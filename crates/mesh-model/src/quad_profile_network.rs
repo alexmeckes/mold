@@ -1,7 +1,9 @@
 //! Local explicit profiles on embedded planar trees. Every floor cell belongs to
 //! one source edge or leaf, so stations never interpolate across unrelated arms.
 use super::*;
+mod blended;
 mod contour;
+pub use blended::build_blended;
 mod end_blend;
 pub use end_blend::EndBlend;
 mod prepare;
@@ -76,11 +78,27 @@ pub fn build_curved(
     edges: &[EdgeId],
     p: &CurvedParams,
 ) -> Result<OperationPlan, ModelError> {
+    if edges.len() != 1 {
+        return Err(unsupported("curved profiles require one straight edge"));
+    }
+    validate_curved(p)?;
+    build_internal(
+        source,
+        faces,
+        edges,
+        &p.refined.profile,
+        Some(&p.refined),
+        Some(p),
+        false,
+    )
+}
+
+fn validate_curved(p: &CurvedParams) -> Result<(), ModelError> {
     end_blend::validate(&p.end_blend)?;
     let profile = &p.refined.profile;
-    if edges.len() != 1 || !profile.stations.is_empty() || !profile.support.is_empty() {
+    if !profile.stations.is_empty() || !profile.support.is_empty() {
         return Err(unsupported(
-            "curved profiles require one straight edge, no stations or legacy support fractions",
+            "curved profiles require no stations or legacy support fractions",
         ));
     }
     if !matches!(profile.cap, Cap::Taper { .. }) {
@@ -118,7 +136,7 @@ pub fn build_curved(
             "curved profiles require refined.cap_pole null; use end_blend.pole",
         ));
     }
-    build_internal(source, faces, edges, profile, Some(&p.refined), Some(p))
+    Ok(())
 }
 
 pub fn build_refined(
@@ -128,7 +146,7 @@ pub fn build_refined(
     p: &RefinedParams,
 ) -> Result<OperationPlan, ModelError> {
     validate_refined(p)?;
-    build_internal(source, faces, edges, &p.profile, Some(p), None)
+    build_internal(source, faces, edges, &p.profile, Some(p), None, false)
 }
 fn validate_refined(p: &RefinedParams) -> Result<(), ModelError> {
     for distance in [p.floor_collar, p.shoulder_collar] {
@@ -178,7 +196,7 @@ pub fn build(
     edges: &[EdgeId],
     p: &Params,
 ) -> Result<OperationPlan, ModelError> {
-    build_internal(source, faces, edges, p, None, None)
+    build_internal(source, faces, edges, p, None, None, false)
 }
 
 fn build_internal(
@@ -188,6 +206,7 @@ fn build_internal(
     p: &Params,
     refined: Option<&RefinedParams>,
     curved: Option<&CurvedParams>,
+    blended: bool,
 ) -> Result<OperationPlan, ModelError> {
     let prepare::Prepared {
         boundary,
@@ -211,8 +230,17 @@ fn build_internal(
             "curved profiles do not support boundary mouths",
         ));
     }
+    let blended_policy = if blended {
+        Some(blended::DepthPolicy::new(&nodes, &adj, curved.unwrap())?)
+    } else {
+        None
+    };
+    let section_depth = std::cell::Cell::new(p.depth);
     let endpoints = nodes.values().map(|(q, _)| *q).collect::<Vec<_>>();
     let curved_depth = |a: &Point| -> f64 {
+        if let Some(policy) = &blended_policy {
+            return policy.depth(a.q, section_depth.get());
+        }
         let Some(c) = curved else {
             return a.z;
         };
@@ -289,6 +317,9 @@ fn build_internal(
         }
     }
     let outer = shape(&nodes, &adj, p, 1., mouth)?;
+    if let Some(policy) = &blended_policy {
+        policy.validate_runs(&outer)?;
+    }
     let m = base.boundary.len();
     let n = boundary.len();
     if n < 2 * m {
@@ -301,13 +332,39 @@ fn build_internal(
     // Floor conversion introduces one midpoint per boundary segment. Keep an
     // explicit coarse/fine correspondence; shoulder topology is filled locally
     // rather than stretching a single band through concave branch pockets.
-    let mut samples = (0..m).map(|i| (i, 0.)).collect::<Vec<_>>();
+    let mut samples = (0..m).map(|i| (i, 0f64)).collect::<Vec<_>>();
+    if blended {
+        // One additional longitudinal station on each leaf rail is shared by
+        // every profile band. The unchanged source rim is connected by the
+        // independently sampled shoulder annulus.
+        for (cell, role) in &base.cells {
+            if role != "tapers" {
+                continue;
+            }
+            for pair in [(cell[1], cell[2]), (cell[3], cell[4])] {
+                let side = (0..m)
+                    .find(|s| (base.boundary[*s], base.boundary[(*s + 1) % m]) == pair)
+                    .ok_or_else(|| unsupported("missing blended cap rail"))?;
+                samples.push((side, 0.5));
+            }
+        }
+        samples.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    }
     while samples.len() < n / 2 {
         let mut best = (0., 0);
         for i in 0..samples.len() {
             let (s, t) = samples[i];
             if mouth.is_some() && s < 2 {
                 continue;
+            }
+            // New blended templates retain their exact cap boundary. Extra
+            // source correspondence samples belong to longitudinal run rails.
+            if blended {
+                let a = base.owners[base.boundary[s]];
+                let b = base.owners[base.boundary[(s + 1) % m]];
+                if a == b && adj[&a].len() == 1 {
+                    continue;
+                }
             }
             let next = samples[(i + 1) % samples.len()];
             let end = if next.0 == s { next.1 } else { 1. };
@@ -326,6 +383,7 @@ fn build_internal(
         let end = if next.0 == s { next.1 } else { 1. };
         samples.insert(i + 1, (s, (t + end) * 0.5));
     }
+    let n = 2 * samples.len();
     let mut full = vec![];
     for i in 0..samples.len() {
         let (s, t) = samples[i];
@@ -335,7 +393,18 @@ fn build_internal(
         full.push((s, (t + end) * 0.5));
     }
     let floor_triangles = base.cells.iter().map(|(c, _)| c.len()).sum::<usize>() + n / 2 - m;
-    let blend_budget = curved.map_or(0, |c| 20 * c.end_blend.row_spacing.len());
+    let blend_budget = curved.map_or(0, |c| {
+        let boundary_vertices = if blended {
+            14 * base
+                .cells
+                .iter()
+                .filter(|(_, role)| role == "tapers")
+                .count()
+        } else {
+            20
+        };
+        boundary_vertices * c.end_blend.row_spacing.len()
+    });
     let generated_faces = blend_budget
         + 3 * floor_triangles
         + n * (curved.map_or(p.support.len(), |c| c.wall_profile.len())
@@ -504,12 +573,17 @@ fn build_internal(
         // quality-template stations can become slightly concave in f32 on an
         // oblique source, in which case that cap deterministically uses its fan.
         let quality = if let Some(c) = curved.filter(|_| role == "tapers") {
-            if poly.len() != 5 {
+            if poly.len() != 5 && !(blended && poly.len() == 7) {
                 return Err(unsupported(
                     "curved end blends require unsplit five-corner cap cells",
                 ));
             }
-            let blend = end_blend::quads(
+            let cap_builder = if blended {
+                end_blend::grid_quads
+            } else {
+                end_blend::quads
+            };
+            let blend = cap_builder(
                 &mut mesh,
                 &poly,
                 &local,
@@ -607,7 +681,19 @@ fn build_internal(
         }
         ring_shapes.push(shape(&expanded, &adj, p, 1., mouth)?);
     }
-    for sh in ring_shapes {
+    for (ring_index, sh) in ring_shapes.into_iter().enumerate() {
+        if blended {
+            let profile_index = ring_index + 1 - profile_start;
+            section_depth.set(if profile_index == 0 {
+                p.depth
+            } else {
+                curved
+                    .unwrap()
+                    .wall_profile
+                    .get(profile_index - 1)
+                    .map_or(0., |k| k.depth)
+            });
+        }
         let mut ring = vec![];
         for (s, u) in &full {
             let a = &sh.points[sh.boundary[*s]];
@@ -622,6 +708,7 @@ fn build_internal(
         }
         rings.push(ring);
     }
+    section_depth.set(0.);
     let shoulders = shoulder_quads(
         &mut mesh,
         &boundary,
@@ -652,8 +739,9 @@ fn build_internal(
             .unwrap_or(general);
         floor.extend(quads.into_iter().enumerate().map(|(index, q)| {
             let extra = curved.filter(|_| role == "tapers").map(|c| {
-                if index < 10 * c.end_blend.row_spacing.len() {
-                    format!("end_row_{}", index / 10)
+                let boundary_count = if blended { 14 } else { 10 };
+                if index < boundary_count * c.end_blend.row_spacing.len() {
+                    format!("end_row_{}", index / boundary_count)
                 } else {
                     "end_blend_core".into()
                 }
@@ -785,7 +873,15 @@ fn build_internal(
     let provenance = ids.iter().map(|id| (*id, faces.to_vec())).collect();
     let mut plan = detail_plan::finish(source, mesh, roles, provenance)?;
     if refined.is_some() {
-        plan.vertex_roles.insert("cap_poles".into(), cap_poles);
+        plan.vertex_roles.insert(
+            if blended {
+                "end_grid_controls"
+            } else {
+                "cap_poles"
+            }
+            .into(),
+            cap_poles,
+        );
     }
     for (index, ring) in rings.iter().enumerate() {
         let i = index.saturating_sub(profile_start);

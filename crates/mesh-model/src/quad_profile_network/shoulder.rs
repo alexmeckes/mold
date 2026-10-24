@@ -61,8 +61,11 @@ pub(super) fn shoulder_quads(
     };
     let mut perimeter_mid = BTreeMap::new();
     let mut install = |ring: &[VertexId], skip: usize| {
-        for i in (skip..n).step_by(2) {
-            perimeter_mid.insert(key([ring[i], ring[(i + 2) % n]]), ring[(i + 1) % n]);
+        for i in (skip..ring.len()).step_by(2) {
+            perimeter_mid.insert(
+                key([ring[i], ring[(i + 2) % ring.len()]]),
+                ring[(i + 1) % ring.len()],
+            );
         }
     };
     install(boundary, if mouth { 4 } else { 0 });
@@ -77,7 +80,7 @@ pub(super) fn shoulder_quads(
     } else {
         let mut ids = (0..n).step_by(2).map(|i| boundary[i]).collect::<Vec<_>>();
         let outer = ids.len();
-        ids.extend((0..n).step_by(2).rev().map(|i| inner[i]));
+        ids.extend((0..inner.len()).step_by(2).rev().map(|i| inner[i]));
         let len = ids.len();
         (ids, vec![0..outer, outer..len])
     };

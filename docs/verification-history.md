@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [modeling composition milestone](../artifacts/modeling-composition/verification.md)
+adds connected curved sections through supported turns/branches, denser quad end
+layouts and authored-direction shelling of already detailed surfaces. The combined
+panel has **419 detailed → 886 shell → 3,544 subdivision quads**. Eight CPU/Metal
+mesh pairs match exactly, six GLB pairs are byte-identical and all twelve exports
+validate without errors or warnings. The native Blender suite compares six
+cut/bevel/shell/bend/subdivision cases with explicit end, UV and tessellation policy
+differences. Finite end normal/height errors improve while some local normal
+variation worsens; pinching, oblique graph and downstream precision limits remain.
+The final gate passes **1686 Rust tests and 51 Python tests**, strict
+Clippy and reference/Metal smoke. Optimization is paused.
+
 The [curved profile sections milestone](../artifacts/curved-profile-sections/verification.md)
 adds authored wall knots, Hermite taper depth and annular quad end rows for bounded
 individual straight ribs/channels through Rust, selections, Scalar programs and

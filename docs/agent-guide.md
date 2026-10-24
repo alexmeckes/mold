@@ -490,6 +490,15 @@ channel. Require an exactly-one-edge program graph target. Branches, stations,
 mouths and legacy support fractions reject. New intent requires
 `curved_profile_sections_v1`; geometric controls retain f64 through Scalar edits.
 
+[Connected curved profiles and directional shells](modeling-composition.md) add a
+separate bounded tree policy and authored-direction skin separation. Use
+`quad_profile_network_blended` for supported turns/branches with uniform section
+controls and disjoint leaf tapers; `vertices.end_grid_controls` exposes its cap
+controls. `directional_quad_shell` measures thickness along the normalized direction,
+not surface normals, and requires every source triangle to face that direction.
+Both require `modeling_composition_v1`. Existing field, precision and downstream
+subdivision limits still apply; follow the composed example before adapting dimensions.
+
 [Quad-chain bevels](curved-modeling.md#quad-chain-bevel) accept two-sided quad
 collars through valence-four interior vertices. Width measures physical setback
 along existing transverse source edges; profile coefficients retain authored

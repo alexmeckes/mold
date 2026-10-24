@@ -27,6 +27,7 @@ pub mod program_constrained_form;
 pub mod program_controlled_bevel;
 pub mod program_curved_modeling;
 pub mod program_detail;
+pub mod program_directional_shell;
 pub mod program_facial;
 pub mod program_features;
 pub mod program_form_control;
@@ -39,6 +40,7 @@ pub mod program_quad_connections;
 pub mod program_quad_detail_graph;
 pub mod program_quad_profile_graph;
 pub mod program_quad_profile_network;
+pub mod program_quad_profile_network_blended;
 pub mod program_quad_profile_network_curved;
 pub mod program_quad_profile_network_refined;
 pub mod program_shoulders;
@@ -234,6 +236,10 @@ pub enum SelectionOperation {
     QuadProfileNetworkRefined {
         graph: String,
         params: program_quad_profile_network_refined::SelectionParams,
+    },
+    QuadProfileNetworkBlended {
+        graph: String,
+        params: program_quad_profile_network_blended::SelectionParams,
     },
     QuadProfileNetworkCurved {
         graph: String,
@@ -466,6 +472,9 @@ pub enum SelectionOperation {
         reference_face: String,
         widths: Vec<program_shoulders::SelectionBevelWidth>,
         profile: Vec<[f32; 2]>,
+    },
+    DirectionalQuadShell {
+        params: mesh_model::directional_quad_shell::DirectionalQuadShellParams,
     },
     QuadShell {
         thickness: f32,
@@ -2030,6 +2039,13 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             edges: program_quad_profile_graph::resolve_graph(graph, c)?,
             params: params.clone(),
         },
+        SelectionOperation::QuadProfileNetworkBlended { graph, params } => {
+            Operation::QuadProfileNetworkBlended {
+                faces: faces()?,
+                edges: program_quad_profile_network::resolve_graph(graph, c)?,
+                params: params.resolve(c)?,
+            }
+        }
         SelectionOperation::QuadProfileNetworkCurved { graph, params } => {
             Operation::QuadProfileNetworkCurved {
                 faces: faces()?,
@@ -2401,6 +2417,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             side_faces: mesh_edit::side_faces(c, side_faces)?,
             distance: *distance,
             miter_limit: *miter_limit,
+        },
+        SelectionOperation::DirectionalQuadShell { params } => Operation::DirectionalQuadShell {
+            faces: faces()?,
+            params: params.clone(),
         },
         SelectionOperation::QuadShell {
             thickness,

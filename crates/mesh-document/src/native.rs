@@ -830,6 +830,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "modeling_composition_v1",
+        diagnostic: "blended profile networks and directional shells require modeling_composition_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_modeling_composition,
+                uses_modeling_composition,
+                uses_modeling_composition,
+            )
+        },
+    },
 ];
 
 fn uses_goals<T: Serialize>(data: &T) -> bool {
@@ -2474,4 +2486,20 @@ fn uses_curved_profile_sections<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed curved profile data serializes"))
+}
+
+fn uses_modeling_composition<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some("quad_profile_network_blended" | "directional_quad_shell")
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed composition data serializes"))
 }

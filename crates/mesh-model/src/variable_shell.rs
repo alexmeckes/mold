@@ -76,13 +76,43 @@ pub(crate) fn plan(
     faces: &[FaceId],
     params: &VariableShellParams,
 ) -> Result<OperationPlan, ModelError> {
+    plan_with_direction(
+        source,
+        faces,
+        f64::from(params.thickness),
+        params.placement,
+        &params.weights,
+        None,
+    )
+}
+
+// A separate public operation opts into uniform authored-direction separation.
+// The legacy entry point above always retains its area-normal construction.
+pub(crate) fn plan_directional(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    thickness: f64,
+    placement: ShellPlacement,
+    direction: [f64; 3],
+) -> Result<OperationPlan, ModelError> {
+    plan_with_direction(source, faces, thickness, placement, &[], Some(direction))
+}
+
+fn plan_with_direction(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    thickness_value: f64,
+    placement: ShellPlacement,
+    weights: &[VertexThicknessWeight],
+    direction: Option<[f64; 3]>,
+) -> Result<OperationPlan, ModelError> {
     source_bound(source)?;
-    if faces.is_empty() || faces.len() > 1024 || params.weights.len() > 16384 {
+    if faces.is_empty() || faces.len() > 1024 || weights.len() > 16384 {
         return Err(invalid(
             "variable shell requires 1..1024 faces and at most 16384 weight entries",
         ));
     }
-    if !params.thickness.is_finite() || params.thickness <= 0. {
+    if !thickness_value.is_finite() || thickness_value <= 0. {
         return Err(invalid(
             "variable shell thickness must be positive and finite",
         ));
@@ -106,10 +136,10 @@ pub(crate) fn plan(
     }
     let mut thickness = vertices
         .iter()
-        .map(|&v| (v, f64::from(params.thickness)))
+        .map(|&v| (v, thickness_value))
         .collect::<BTreeMap<_, _>>();
     let mut weighted = BTreeSet::new();
-    for entry in &params.weights {
+    for entry in weights {
         if !entry.weight.is_finite()
             || entry.weight <= 0.
             || !vertices.contains(&entry.vertex)
@@ -119,10 +149,7 @@ pub(crate) fn plan(
                 "variable shell weights must be positive finite, distinct, and belong to selected vertices",
             ));
         }
-        thickness.insert(
-            entry.vertex,
-            f64::from(params.thickness) * f64::from(entry.weight),
-        );
+        thickness.insert(entry.vertex, thickness_value * f64::from(entry.weight));
     }
     let skin_estimate = selected
         .iter()
@@ -297,7 +324,7 @@ pub(crate) fn plan(
                 "variable shell incident normal exceeds conditioning bound",
             ));
         }
-        normals.insert(v, sum.map(|x| x / norm));
+        normals.insert(v, direction.unwrap_or_else(|| sum.map(|x| x / norm)));
     }
     for (&id, tris) in &triangles {
         let f = &source.faces[&id];
@@ -313,7 +340,7 @@ pub(crate) fn plan(
     }
     let mut positions = BTreeMap::new();
     let mut local = source_feature;
-    let factors = match params.placement {
+    let factors = match placement {
         ShellPlacement::Inward => [0., -1.],
         ShellPlacement::Outward => [1., 0.],
         ShellPlacement::Centered => [0.5, -0.5],
@@ -367,7 +394,7 @@ pub(crate) fn plan(
         // use final skin/rim altitudes, rather than only source edge lengths.
         if !cell.is_finite()
             || cell <= 0.
-            || f64::from(params.thickness).max(thickness[&v]) > cell * 1e8
+            || thickness_value.max(thickness[&v]) > cell * 1e8
             || source.vertices[&v]
                 .iter()
                 .any(|x| f64::from(*x).abs() > cell * 1e8)

@@ -1,0 +1,8 @@
+{
+  "rust": {
+    "passed": 1686,
+    "failed": 0,
+    "ignored": 1
+  },
+  "python_passed": 51
+}

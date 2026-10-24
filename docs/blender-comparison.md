@@ -18,6 +18,31 @@ JSONL protocol; the [worker](../scripts/blender_compare_worker.py) imports `bmes
 inside Blender. Blender is a verification dependency only. It is not a dependency
 of the Rust kernel or document runtime.
 
+## Composed modeling workflow
+
+The [composition suite](../artifacts/modeling-composition/blender-final/README.md) adds a
+native **cut → bevel → directional shell → bend → finite subdivision** sequence.
+Its [driver](../scripts/blender_composition_compare.py) tests scales 0.5, 1 and 2
+with source rotations of 0° and 90°, producing six stages per case. All 36 native
+cage-position/oriented-quad comparisons pass the existing absolute `2e-6` position
+tolerance; the largest recorded coordinate error is about `4.77e-7`.
+
+The scope is explicit: the native bevel has different end treatment, so both
+systems remove the outer end bands before comparing the full-width interior.
+The shell uses native face-region extrusion and translation, matching authored
+**directional** separation rather than Blender Solidify's normal offsets.
+Simple Deform uses matched curvature and origin. Native Subdivision disables limit
+projection (`use_limit_surface=False`) to compare one finite Catmull–Clark pass.
+The complete native modifier stack is retained in each `.blend` checkpoint.
+
+UV0 and seam differences are counted and pinned by stage; constant colors,
+material, flat shading and zero creases must match. UV1 is absent in these fixtures.
+Derived triangles differ after beveling, so equal cage positions and oriented
+polygons do not establish equal represented surfaces on warped quads. This suite
+also does not compare the kernel's custom branched profile generator against a
+native Blender equivalent. See the separate
+[composed profile workflow](modeling-composition.md) for its supported domain.
+
 ## Baseline and method
 
 The recorded suites use **Blender 5.1.1, build `b70da489d7f4`**, with
