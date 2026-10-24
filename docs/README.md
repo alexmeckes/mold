@@ -88,6 +88,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Branching quad detail graphs](quad-detail-junctions.md): sampled shared T/Y/X relief and signed channel-to-rib transitions on a uniformly refined planar quad disk.
 - [Connected explicit profile networks](quad-profile-networks.md): multi-segment planar trees, local quad floors, section stations and controlled endings.
 - [Connected curved profiles and directional shells](modeling-composition.md): bounded turning/branching wall sections, denser quad endings and detail-first directional shell construction.
+- [Extended profile networks](extended-profiles.md): station-scaled curved sections, oblique branches, true outlets, shoulder rows and closed circuits on selected annuli.
 - [Curved profile sections](curved-profile-sections.md): sampled wall cross sections, Hermite taper depth and bounded quad end rows for individual ribs and channels.
 - [Profile transition controls](profile-transition-controls.md): structured physical collars, explicit taper poles and crease-aware finite patch fairing.
 - [Local profiled quad junctions](quad-profile-graphs.md): explicit floors, linear walls, shoulders, square caps and boundary mouths on bounded planar T/Y/X patches.

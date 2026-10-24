@@ -13052,5 +13052,180 @@
     },
     "example_context": "Illustrative IDs only; docs/examples/modeling-composition.jsonl is a runnable count-checked editable program. Source budgets and conservative internal triangle audit bounds inherited from variable_shell; CPU planning/validation, configured recipe executor, no GPU fallback.",
     "native_capability": "modeling_composition_v1"
+  },
+  "quad_profile_network_extended": {
+    "native_capability": "flexible_profile_networks_v1",
+    "selection": "A bounded planar tree with an independently resolved convex planar quad disk, or a simple convex cycle inside an independently resolved planar quad annulus, with authored section stations.",
+    "constraints": [
+      "Extended blended profiles retain explicit curved wall and end controls, add ordered shoulder spacing fractions and authored width/floor-width/depth stations. Consult feature guide for bounded graph topology support.",
+      "Shoulder spacing contains at most eight strictly increasing fractions inside (0,1), subdividing the physical shoulder collar from width to width+shoulder_collar. Existing source-field, correspondence, contact, displacement and represented-position checks remain enforced.",
+      "Authored geometric controls retain f64 through Scalar programs and native checkpoints. Programs independently resolve count-checked face, graph and station-vertex targets.",
+      "Stations retain the default depth sign. At most one transverse boundary leaf outlet is supported under the existing mouth clearance checks; unsupported contacts and folds reject.",
+      "Aligned graph arms prefer the proven structured-grid taper core, with a triangulated fallback when represented convexity rejects. Oblique arms use a bounded six-quad core with two interior controls; pole maps to placement 0.25+0.5*pole. All retain authored inset end rows and unchanged precision/contact audits. vertices.end_grid_controls has variable cardinality; extraordinary valences remain and no analytic tangent continuity is claimed.",
+      "A closed circuit requires a selected planar quad annulus with exactly two even source rims (each 4..256 vertices), and 3..32 interior graph edges forming one simple convex degree-two cycle. The unselected island and both source rims remain unchanged. Circuits allow at most 32 stations; taper/end controls validate but have no leaf caps to shape."
+    ],
+    "limits": {
+      "graph_edges": {
+        "min": 1,
+        "max": 32
+      },
+      "selected_faces": {
+        "min": 1,
+        "max": 256
+      },
+      "stations": {
+        "max": 33
+      },
+      "support_fractions": {
+        "max": 0
+      },
+      "boundary_vertices": {
+        "max": 256,
+        "parity": "even",
+        "minimum": "For a true boundary outlet, source count >= twice authored contour corner count; non-outlet extended profiles use conforming annular shoulder samples."
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "output_faces": 8192,
+      "output_vertices": 32768,
+      "output_triangles": 32768,
+      "boundary_mouths": 1,
+      "minimum_segment_length_width_ratio": 3,
+      "floor_collar": "0 < floor_collar < every floor_width",
+      "shoulder_collar": "0 < shoulder_collar <= every width",
+      "wall_knots": {
+        "min": 1,
+        "max": 8
+      },
+      "end_blend_rows": {
+        "max": 4
+      },
+      "end_blend_pole": {
+        "min": 0.25,
+        "max": 0.75
+      },
+      "end_row_spacing": "increasing fractions with gaps >=0.05 and last <=0.8",
+      "end_slopes": "each [-3,0], magnitude sum <=3",
+      "shoulder_spacing": {
+        "max": 8
+      },
+      "closed_circuit": {
+        "graph_edges": {
+          "min": 3,
+          "max": 32
+        },
+        "stations": {
+          "max": 32
+        },
+        "source_rims": {
+          "count": 2,
+          "min_vertices": 4,
+          "max_vertices": 256,
+          "parity": "even"
+        }
+      }
+    },
+    "attribute_policy": "Selected faces require uniform material/shading and coherent UV0, optional UV1 and corner colors; generated corners sample source triangles. Marked retired interior edges and discontinuities reject. Boundary fields and unselected entities remain preserved.",
+    "face_roles": [
+      "faces",
+      "floor",
+      "walls",
+      "shoulders",
+      "junctions",
+      "turns",
+      "runs",
+      "caps",
+      "tapers",
+      "mouths",
+      "profile_N",
+      "floor_collar",
+      "shoulder_collar",
+      "shoulder_transition",
+      "end_blend_rows",
+      "end_blend_core",
+      "end_row_N"
+    ],
+    "example_context": "Direct syntax only; resolve a bounded local face disk and interior graph edges semantically.",
+    "example": {
+      "kind": "quad_profile_network_extended",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "edges": [
+          1
+        ],
+        "params": {
+          "section": {
+            "refined": {
+              "profile": {
+                "width": 0.25,
+                "floor_width": 0.125,
+                "depth": -0.25,
+                "support": [],
+                "max_displacement": 0.3,
+                "stations": [],
+                "cap": {
+                  "kind": "taper",
+                  "length": 0.5
+                }
+              },
+              "floor_collar": 0.025,
+              "shoulder_collar": 0.05,
+              "cap_pole": null
+            },
+            "wall_profile": [
+              {
+                "offset": 0.0625,
+                "depth": -0.125
+              }
+            ],
+            "end_blend": {
+              "row_spacing": [],
+              "tip_slope": 0.0,
+              "body_slope": 0.0,
+              "pole": 0.5
+            }
+          },
+          "shoulder_spacing": [
+            0.5
+          ]
+        }
+      }
+    },
+    "vertex_roles": [
+      "junctions",
+      "turns",
+      "boundary",
+      "end_grid_controls",
+      "floor_collar",
+      "shoulder_collar",
+      "profile_N",
+      "shoulder_row_N",
+      "mouths",
+      "support_N"
+    ],
+    "edge_roles": [
+      "floor_collar",
+      "shoulder_collar",
+      "profile_N",
+      "shoulder_row_N",
+      "inner.profile_N",
+      "outer.profile_N",
+      "inner.floor_collar",
+      "outer.floor_collar",
+      "inner.shoulder_collar",
+      "outer.shoulder_collar",
+      "inner.shoulder_row_N",
+      "outer.shoulder_row_N",
+      "boundary",
+      "mouths",
+      "support_N"
+    ]
   }
 }

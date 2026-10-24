@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [flexible profile milestone](../artifacts/extended-profiles/verification.md)
+adds bounded oblique Y junctions with variable sections, closed convex circuits,
+true boundary outlets and explicit shoulder rows. The editable panel has
+**930 detailed → 1,930 shell → 7,720 subdivision quads**. Independent recovery
+checks distinguish geometry changes from ID allocation and verify full native
+rollback. Finite shoulder mean errors improve while peak normal error and
+variation worsen. The Blender suite now measures complete bevel endpoint
+differences separately from its matched shared interior. The final gate passes
+**1,707 Rust tests and 54 Python tests**, strict Clippy and reference/Metal smoke.
+Native persistence uses the editable authoring cage plus recipe: saving the full
+high-detail history exceeded the existing 64 MiB bound. Optimization remains paused.
+
 The [modeling composition milestone](../artifacts/modeling-composition/verification.md)
 adds connected curved sections through supported turns/branches, denser quad end
 layouts and authored-direction shelling of already detailed surfaces. The combined

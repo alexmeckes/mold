@@ -833,3 +833,20 @@ fn quad_profile_network_discovery_rejection_and_recovery() {
     let recovery = client.send(json!({"command":"apply","request_id":"recover-network","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[1,1,1]}},"output_prefix":"body"}]}));
     assert_eq!(recovery["ok"], true, "{recovery}");
 }
+
+#[test]
+fn reference_extended_profile_discovery_and_rejected_edit_recovery() {
+    let mut c = Client::reference();
+    let description =
+        c.send(json!({"command":"describe_operation","operation":"quad_profile_network_extended"}));
+    assert_eq!(description["ok"], true, "{description}");
+    assert_eq!(
+        description["result"]["contract"]["native_capability"],
+        "flexible_profile_networks_v1"
+    );
+    let operation = description["result"]["contract"]["example"].clone();
+    let failed = c.send(json!({"command":"apply","request_id":"invalid-profile","expected_revision":0,"commands":[{"command":"operation","operation":operation}]}));
+    assert_eq!(failed["ok"], false, "{failed}");
+    let recovered = c.send(json!({"command":"apply","request_id":"recovered-box","expected_revision":0,"commands":box_commands()}));
+    assert_eq!(recovered["ok"], true, "{recovered}");
+}

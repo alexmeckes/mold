@@ -1,0 +1,10 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 1m 22s
+     Running tests/extended_end_review.rs (target/release/deps/extended_end_review-c5f279ec0ef34f11)
+
+running 1 test
+test extended_controls_support_finite_subdivision_and_export_same_target_variants ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.07s
+

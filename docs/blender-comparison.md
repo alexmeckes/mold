@@ -27,8 +27,15 @@ with source rotations of 0° and 90°, producing six stages per case. All 36 nat
 cage-position/oriented-quad comparisons pass the existing absolute `2e-6` position
 tolerance; the largest recorded coordinate error is about `4.77e-7`.
 
-The scope is explicit: the native bevel has different end treatment, so both
-systems remove the outer end bands before comparing the full-width interior.
+The retained historical suite compares the full-width interior after both
+systems remove the outer end bands. The current driver also compares each
+**complete, untrimmed bevel** first: topology and polygon-degree counts plus
+bidirectional vertex, triangle-edge-midpoint and triangle-centroid distances to
+the other represented triangle surface. These finite sample distances are not
+continuous Hausdorff bounds. Native and kernel endpoint constructions differ;
+this report does not require or claim their equivalence. The subsequent trimmed
+sequence is a separate shared-interior composition check, with its exclusions
+retained explicitly.
 The shell uses native face-region extrusion and translation, matching authored
 **directional** separation rather than Blender Solidify's normal offsets.
 Simple Deform uses matched curvature and origin. Native Subdivision disables limit

@@ -1,0 +1,5159 @@
+{
+  "name": "scale-1-rotation-90",
+  "scale": 1.0,
+  "rotation_degrees": 90,
+  "blender": {
+    "version": "5.1.1",
+    "stages": [
+      "source",
+      "cut",
+      "bevel_full",
+      "bevel_trim",
+      "shell",
+      "bend",
+      "subdivision"
+    ],
+    "operators": [
+      "bmesh.ops.bisect_plane",
+      "bmesh.ops.bevel",
+      "bmesh.ops.delete (matching endband exclusion)",
+      "bmesh.ops.extrude_face_region(use_keep_orig=True)",
+      "bmesh.ops.translate",
+      "SimpleDeform BEND Y",
+      "Subdivision CATMULL_CLARK"
+    ],
+    "semantics": "directional extrusion, not Solidify normal-offset equivalence",
+    "complete_endpoint_snapshot": "bevel_full.json includes every native bevel face before optional shared-interior deletion"
+  },
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "native_command": [
+    "/Applications/Blender.app/Contents/MacOS/Blender",
+    "--background",
+    "--factory-startup",
+    "--python",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/blender_composition_worker.py",
+    "--",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/extended-endpoints-final-20261024/scale-1-rotation-90/fixture.json",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/extended-endpoints-final-20261024/scale-1-rotation-90/native"
+  ],
+  "cpu_gpu_all_stage_records_exact": true,
+  "cpu_gpu_raw_polymesh_pairs": 7,
+  "metrics": {
+    "source": {
+      "vertices": 15,
+      "edges": 22,
+      "faces": 8,
+      "boundary_edges": 12,
+      "euler": 1,
+      "signed_volume": 0.0,
+      "bounds": {
+        "min": [
+          -3.0,
+          -1.0,
+          -1.0
+        ],
+        "max": [
+          3.0,
+          1.0,
+          0.0
+        ]
+      }
+    },
+    "cut": {
+      "vertices": 18,
+      "edges": 27,
+      "faces": 10,
+      "boundary_edges": 14,
+      "euler": 1,
+      "signed_volume": 0.0,
+      "bounds": {
+        "min": [
+          -3.0,
+          -1.0,
+          -1.0
+        ],
+        "max": [
+          3.0,
+          1.0,
+          0.0
+        ]
+      }
+    },
+    "bevel_trim": {
+      "vertices": 20,
+      "edges": 31,
+      "faces": 12,
+      "boundary_edges": 14,
+      "euler": 1,
+      "signed_volume": -0.012203884073331318,
+      "bounds": {
+        "min": [
+          -2.0,
+          -1.0,
+          -1.0
+        ],
+        "max": [
+          2.0,
+          1.0,
+          -0.0517766959965229
+        ]
+      }
+    },
+    "shell": {
+      "vertices": 40,
+      "edges": 76,
+      "faces": 38,
+      "boundary_edges": 0,
+      "euler": 2,
+      "signed_volume": 0.4999999986829109,
+      "bounds": {
+        "min": [
+          -2.0,
+          -1.0,
+          -1.03125
+        ],
+        "max": [
+          2.0,
+          1.0,
+          -0.020526695996522903
+        ]
+      }
+    },
+    "bend": {
+      "vertices": 40,
+      "edges": 76,
+      "faces": 38,
+      "boundary_edges": 0,
+      "euler": 2,
+      "signed_volume": 0.4980706880466628,
+      "bounds": {
+        "min": [
+          -2.0160202980041504,
+          -1.0,
+          -1.2156647443771362
+        ],
+        "max": [
+          1.9829739332199097,
+          1.0,
+          0.14608635008335114
+        ]
+      }
+    },
+    "subdivision": {
+      "vertices": 154,
+      "edges": 304,
+      "faces": 152,
+      "boundary_edges": 0,
+      "euler": 2,
+      "signed_volume": 0.38153586622234453,
+      "bounds": {
+        "min": [
+          -2.0119614601135254,
+          -1.0,
+          -1.086512565612793
+        ],
+        "max": [
+          1.9783005714416504,
+          1.0,
+          0.10277143120765686
+        ]
+      }
+    }
+  },
+  "native_metrics": {
+    "source": {
+      "vertices": 15,
+      "edges": 22,
+      "faces": 8,
+      "boundary_edges": 12,
+      "euler": 1,
+      "signed_volume": 0.0,
+      "bounds": {
+        "min": [
+          -3.0,
+          -1.0,
+          -1.0
+        ],
+        "max": [
+          3.0,
+          1.0,
+          0.0
+        ]
+      }
+    },
+    "cut": {
+      "vertices": 18,
+      "edges": 27,
+      "faces": 10,
+      "boundary_edges": 14,
+      "euler": 1,
+      "signed_volume": 0.0,
+      "bounds": {
+        "min": [
+          -3.0,
+          -1.0,
+          -1.0
+        ],
+        "max": [
+          3.0,
+          1.0,
+          0.0
+        ]
+      }
+    },
+    "bevel_trim": {
+      "vertices": 20,
+      "edges": 31,
+      "faces": 12,
+      "boundary_edges": 14,
+      "euler": 1,
+      "signed_volume": -0.012203887736220054,
+      "bounds": {
+        "min": [
+          -2.0,
+          -1.0,
+          -1.0
+        ],
+        "max": [
+          2.0,
+          1.0,
+          -0.0517767071723938
+        ]
+      }
+    },
+    "shell": {
+      "vertices": 40,
+      "edges": 76,
+      "faces": 38,
+      "boundary_edges": 0,
+      "euler": 2,
+      "signed_volume": 0.5,
+      "bounds": {
+        "min": [
+          -2.0,
+          -1.0,
+          -1.03125
+        ],
+        "max": [
+          2.0,
+          1.0,
+          -0.0205267071723938
+        ]
+      }
+    },
+    "bend": {
+      "vertices": 40,
+      "edges": 76,
+      "faces": 38,
+      "boundary_edges": 0,
+      "euler": 2,
+      "signed_volume": 0.4980707668314902,
+      "bounds": {
+        "min": [
+          -2.0160202980041504,
+          -1.0,
+          -1.2156647443771362
+        ],
+        "max": [
+          1.9829741716384888,
+          1.0,
+          0.14608627557754517
+        ]
+      }
+    },
+    "subdivision": {
+      "vertices": 154,
+      "edges": 304,
+      "faces": 152,
+      "boundary_edges": 0,
+      "euler": 2,
+      "signed_volume": 0.3825091671784999,
+      "bounds": {
+        "min": [
+          -2.0119614601135254,
+          -1.0,
+          -1.0865126848220825
+        ],
+        "max": [
+          1.9783005714416504,
+          1.0,
+          0.10277137905359268
+        ]
+      }
+    }
+  },
+  "complete_endpoint_comparison": {
+    "native": {
+      "vertices": 30,
+      "edges": 49,
+      "faces": 20,
+      "triangles": 40,
+      "polygon_degrees": {
+        "4": 20
+      }
+    },
+    "kernel": {
+      "vertices": 26,
+      "edges": 43,
+      "faces": 18,
+      "triangles": 36,
+      "polygon_degrees": {
+        "4": 18
+      }
+    },
+    "native_to_kernel": {
+      "samples": 190,
+      "maximum": 0.036611660749109806,
+      "rms": 0.007704963506789218
+    },
+    "kernel_to_native": {
+      "samples": 170,
+      "maximum": 0.0517767071723938,
+      "rms": 0.008956080611016413
+    },
+    "scope": "complete untrimmed bevel including both endpoints",
+    "distance_semantics": "vertices, triangle edge midpoints and centroids to represented target triangles; not continuous Hausdorff",
+    "equivalent": false,
+    "reason": "distinct supported endpoint constructions; no forced topology or surface equivalence"
+  },
+  "comparisons": {
+    "source": {
+      "geometry_and_oriented_polygon_topology_match": true,
+      "maximum_position_error": 0.0,
+      "derived_triangle_topology_match": true,
+      "corner_field_mismatch_faces": {
+        "uv0": 0,
+        "uv1": 0,
+        "colors": 0,
+        "material": 0,
+        "smooth": 0
+      },
+      "edge_policy_mismatch_count": 0,
+      "mismatch_faces": {
+        "uv0": [],
+        "uv1": [],
+        "colors": [],
+        "material": [],
+        "smooth": []
+      },
+      "mismatch_edges": [],
+      "seam_changes": [],
+      "crease_changes": []
+    },
+    "cut": {
+      "geometry_and_oriented_polygon_topology_match": true,
+      "maximum_position_error": 0.0,
+      "derived_triangle_topology_match": true,
+      "corner_field_mismatch_faces": {
+        "uv0": 0,
+        "uv1": 0,
+        "colors": 0,
+        "material": 0,
+        "smooth": 0
+      },
+      "edge_policy_mismatch_count": 0,
+      "mismatch_faces": {
+        "uv0": [],
+        "uv1": [],
+        "colors": [],
+        "material": [],
+        "smooth": []
+      },
+      "mismatch_edges": [],
+      "seam_changes": [],
+      "crease_changes": []
+    },
+    "bevel_trim": {
+      "geometry_and_oriented_polygon_topology_match": true,
+      "maximum_position_error": 1.1175870895385742e-08,
+      "derived_triangle_topology_match": false,
+      "corner_field_mismatch_faces": {
+        "uv0": 6,
+        "uv1": 0,
+        "colors": 0,
+        "material": 0,
+        "smooth": 0
+      },
+      "edge_policy_mismatch_count": 17,
+      "mismatch_faces": {
+        "uv0": [
+          [
+            7,
+            8,
+            11,
+            10
+          ],
+          [
+            6,
+            7,
+            10,
+            9
+          ],
+          [
+            13,
+            14,
+            18,
+            17
+          ],
+          [
+            12,
+            13,
+            17,
+            16
+          ],
+          [
+            10,
+            11,
+            14,
+            13
+          ],
+          [
+            9,
+            10,
+            13,
+            12
+          ]
+        ],
+        "uv1": [],
+        "colors": [],
+        "material": [],
+        "smooth": []
+      },
+      "mismatch_edges": [
+        [
+          7,
+          8
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          9,
+          10
+        ],
+        [
+          6,
+          9
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          14,
+          18
+        ],
+        [
+          17,
+          18
+        ],
+        [
+          13,
+          17
+        ],
+        [
+          12,
+          13
+        ],
+        [
+          16,
+          17
+        ],
+        [
+          12,
+          16
+        ],
+        [
+          11,
+          14
+        ],
+        [
+          10,
+          13
+        ],
+        [
+          9,
+          12
+        ]
+      ],
+      "seam_changes": [
+        {
+          "vertices": [
+            7,
+            8
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            6,
+            7
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            8,
+            11
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            11
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            7,
+            10
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            9,
+            10
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            6,
+            9
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            13,
+            14
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            14,
+            18
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            17,
+            18
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            13,
+            17
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            12,
+            13
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            16,
+            17
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            12,
+            16
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            11,
+            14
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            13
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            9,
+            12
+          ],
+          "native": false,
+          "kernel": true
+        }
+      ],
+      "crease_changes": []
+    },
+    "shell": {
+      "geometry_and_oriented_polygon_topology_match": true,
+      "maximum_position_error": 1.4901161193847656e-08,
+      "derived_triangle_topology_match": false,
+      "corner_field_mismatch_faces": {
+        "uv0": 26,
+        "uv1": 0,
+        "colors": 0,
+        "material": 0,
+        "smooth": 0
+      },
+      "edge_policy_mismatch_count": 68,
+      "mismatch_faces": {
+        "uv0": [
+          [
+            2,
+            10,
+            26,
+            22
+          ],
+          [
+            0,
+            36,
+            19,
+            6
+          ],
+          [
+            3,
+            5,
+            39,
+            25
+          ],
+          [
+            10,
+            11,
+            27,
+            26
+          ],
+          [
+            5,
+            9,
+            24,
+            39
+          ],
+          [
+            1,
+            7,
+            21,
+            38
+          ],
+          [
+            11,
+            14,
+            15,
+            12
+          ],
+          [
+            10,
+            13,
+            14,
+            11
+          ],
+          [
+            17,
+            20,
+            21,
+            18
+          ],
+          [
+            16,
+            19,
+            20,
+            17
+          ],
+          [
+            29,
+            30,
+            33,
+            32
+          ],
+          [
+            30,
+            31,
+            34,
+            33
+          ],
+          [
+            14,
+            17,
+            18,
+            15
+          ],
+          [
+            13,
+            16,
+            17,
+            14
+          ],
+          [
+            32,
+            33,
+            37,
+            36
+          ],
+          [
+            33,
+            34,
+            38,
+            37
+          ],
+          [
+            26,
+            27,
+            30,
+            29
+          ],
+          [
+            27,
+            28,
+            31,
+            30
+          ],
+          [
+            20,
+            37,
+            38,
+            21
+          ],
+          [
+            4,
+            35,
+            23,
+            8
+          ],
+          [
+            3,
+            25,
+            28,
+            12
+          ],
+          [
+            11,
+            12,
+            28,
+            27
+          ],
+          [
+            2,
+            22,
+            35,
+            4
+          ],
+          [
+            19,
+            36,
+            37,
+            20
+          ],
+          [
+            0,
+            6,
+            8,
+            23
+          ],
+          [
+            1,
+            24,
+            9,
+            7
+          ]
+        ],
+        "uv1": [],
+        "colors": [],
+        "material": [],
+        "smooth": []
+      },
+      "mismatch_edges": [
+        [
+          25,
+          28
+        ],
+        [
+          10,
+          26
+        ],
+        [
+          11,
+          27
+        ],
+        [
+          9,
+          24
+        ],
+        [
+          5,
+          39
+        ],
+        [
+          29,
+          32
+        ],
+        [
+          1,
+          38
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          24
+        ],
+        [
+          0,
+          23
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          0,
+          36
+        ],
+        [
+          4,
+          8
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          24,
+          39
+        ],
+        [
+          30,
+          33
+        ],
+        [
+          22,
+          35
+        ],
+        [
+          31,
+          34
+        ],
+        [
+          22,
+          26
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          23,
+          35
+        ],
+        [
+          5,
+          9
+        ],
+        [
+          25,
+          39
+        ],
+        [
+          32,
+          33
+        ],
+        [
+          32,
+          36
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          36,
+          37
+        ],
+        [
+          33,
+          34
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          33,
+          37
+        ],
+        [
+          12,
+          15
+        ],
+        [
+          14,
+          15
+        ],
+        [
+          11,
+          14
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          10,
+          13
+        ],
+        [
+          17,
+          18
+        ],
+        [
+          18,
+          21
+        ],
+        [
+          20,
+          21
+        ],
+        [
+          17,
+          20
+        ],
+        [
+          16,
+          17
+        ],
+        [
+          19,
+          20
+        ],
+        [
+          16,
+          19
+        ],
+        [
+          37,
+          38
+        ],
+        [
+          34,
+          38
+        ],
+        [
+          26,
+          27
+        ],
+        [
+          26,
+          29
+        ],
+        [
+          29,
+          30
+        ],
+        [
+          15,
+          18
+        ],
+        [
+          14,
+          17
+        ],
+        [
+          13,
+          16
+        ],
+        [
+          27,
+          28
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          27,
+          30
+        ],
+        [
+          3,
+          12
+        ],
+        [
+          6,
+          19
+        ],
+        [
+          7,
+          21
+        ],
+        [
+          30,
+          31
+        ],
+        [
+          28,
+          31
+        ],
+        [
+          3,
+          25
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          19,
+          36
+        ],
+        [
+          2,
+          22
+        ],
+        [
+          21,
+          38
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          20,
+          37
+        ],
+        [
+          4,
+          35
+        ],
+        [
+          8,
+          23
+        ],
+        [
+          12,
+          28
+        ]
+      ],
+      "seam_changes": [
+        {
+          "vertices": [
+            25,
+            28
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            26
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            11,
+            27
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            9,
+            24
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            5,
+            39
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            29,
+            32
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            1,
+            38
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            2,
+            4
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            1,
+            24
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            0,
+            23
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            3,
+            5
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            0,
+            36
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            4,
+            8
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            7,
+            9
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            24,
+            39
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            30,
+            33
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            22,
+            35
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            31,
+            34
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            22,
+            26
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            6,
+            8
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            23,
+            35
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            5,
+            9
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            25,
+            39
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            32,
+            33
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            32,
+            36
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            11,
+            12
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            36,
+            37
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            33,
+            34
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            11
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            33,
+            37
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            12,
+            15
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            14,
+            15
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            11,
+            14
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            13,
+            14
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            13
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            17,
+            18
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            18,
+            21
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            20,
+            21
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            17,
+            20
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            16,
+            17
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            19,
+            20
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            16,
+            19
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            37,
+            38
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            34,
+            38
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            26,
+            27
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            26,
+            29
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            29,
+            30
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            15,
+            18
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            14,
+            17
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            13,
+            16
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            27,
+            28
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            2,
+            10
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            27,
+            30
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            3,
+            12
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            6,
+            19
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            7,
+            21
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            30,
+            31
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            28,
+            31
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            3,
+            25
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            0,
+            6
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            19,
+            36
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            2,
+            22
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            21,
+            38
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            1,
+            7
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            20,
+            37
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            4,
+            35
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            8,
+            23
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            12,
+            28
+          ],
+          "native": false,
+          "kernel": true
+        }
+      ],
+      "crease_changes": []
+    },
+    "bend": {
+      "geometry_and_oriented_polygon_topology_match": true,
+      "maximum_position_error": 2.384185791015625e-07,
+      "derived_triangle_topology_match": false,
+      "corner_field_mismatch_faces": {
+        "uv0": 26,
+        "uv1": 0,
+        "colors": 0,
+        "material": 0,
+        "smooth": 0
+      },
+      "edge_policy_mismatch_count": 68,
+      "mismatch_faces": {
+        "uv0": [
+          [
+            2,
+            10,
+            26,
+            22
+          ],
+          [
+            0,
+            36,
+            19,
+            6
+          ],
+          [
+            3,
+            5,
+            39,
+            25
+          ],
+          [
+            10,
+            11,
+            27,
+            26
+          ],
+          [
+            5,
+            9,
+            24,
+            39
+          ],
+          [
+            1,
+            7,
+            21,
+            38
+          ],
+          [
+            11,
+            14,
+            15,
+            12
+          ],
+          [
+            10,
+            13,
+            14,
+            11
+          ],
+          [
+            17,
+            20,
+            21,
+            18
+          ],
+          [
+            16,
+            19,
+            20,
+            17
+          ],
+          [
+            29,
+            30,
+            33,
+            32
+          ],
+          [
+            30,
+            31,
+            34,
+            33
+          ],
+          [
+            14,
+            17,
+            18,
+            15
+          ],
+          [
+            13,
+            16,
+            17,
+            14
+          ],
+          [
+            32,
+            33,
+            37,
+            36
+          ],
+          [
+            33,
+            34,
+            38,
+            37
+          ],
+          [
+            26,
+            27,
+            30,
+            29
+          ],
+          [
+            27,
+            28,
+            31,
+            30
+          ],
+          [
+            20,
+            37,
+            38,
+            21
+          ],
+          [
+            4,
+            35,
+            23,
+            8
+          ],
+          [
+            3,
+            25,
+            28,
+            12
+          ],
+          [
+            11,
+            12,
+            28,
+            27
+          ],
+          [
+            2,
+            22,
+            35,
+            4
+          ],
+          [
+            19,
+            36,
+            37,
+            20
+          ],
+          [
+            0,
+            6,
+            8,
+            23
+          ],
+          [
+            1,
+            24,
+            9,
+            7
+          ]
+        ],
+        "uv1": [],
+        "colors": [],
+        "material": [],
+        "smooth": []
+      },
+      "mismatch_edges": [
+        [
+          25,
+          28
+        ],
+        [
+          10,
+          26
+        ],
+        [
+          11,
+          27
+        ],
+        [
+          9,
+          24
+        ],
+        [
+          5,
+          39
+        ],
+        [
+          29,
+          32
+        ],
+        [
+          1,
+          38
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          1,
+          24
+        ],
+        [
+          0,
+          23
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          0,
+          36
+        ],
+        [
+          4,
+          8
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          24,
+          39
+        ],
+        [
+          30,
+          33
+        ],
+        [
+          22,
+          35
+        ],
+        [
+          31,
+          34
+        ],
+        [
+          22,
+          26
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          23,
+          35
+        ],
+        [
+          5,
+          9
+        ],
+        [
+          25,
+          39
+        ],
+        [
+          32,
+          33
+        ],
+        [
+          32,
+          36
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          36,
+          37
+        ],
+        [
+          33,
+          34
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          33,
+          37
+        ],
+        [
+          12,
+          15
+        ],
+        [
+          14,
+          15
+        ],
+        [
+          11,
+          14
+        ],
+        [
+          13,
+          14
+        ],
+        [
+          10,
+          13
+        ],
+        [
+          17,
+          18
+        ],
+        [
+          18,
+          21
+        ],
+        [
+          20,
+          21
+        ],
+        [
+          17,
+          20
+        ],
+        [
+          16,
+          17
+        ],
+        [
+          19,
+          20
+        ],
+        [
+          16,
+          19
+        ],
+        [
+          37,
+          38
+        ],
+        [
+          34,
+          38
+        ],
+        [
+          26,
+          27
+        ],
+        [
+          26,
+          29
+        ],
+        [
+          29,
+          30
+        ],
+        [
+          15,
+          18
+        ],
+        [
+          14,
+          17
+        ],
+        [
+          13,
+          16
+        ],
+        [
+          27,
+          28
+        ],
+        [
+          2,
+          10
+        ],
+        [
+          27,
+          30
+        ],
+        [
+          3,
+          12
+        ],
+        [
+          6,
+          19
+        ],
+        [
+          7,
+          21
+        ],
+        [
+          30,
+          31
+        ],
+        [
+          28,
+          31
+        ],
+        [
+          3,
+          25
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          19,
+          36
+        ],
+        [
+          2,
+          22
+        ],
+        [
+          21,
+          38
+        ],
+        [
+          1,
+          7
+        ],
+        [
+          20,
+          37
+        ],
+        [
+          4,
+          35
+        ],
+        [
+          8,
+          23
+        ],
+        [
+          12,
+          28
+        ]
+      ],
+      "seam_changes": [
+        {
+          "vertices": [
+            25,
+            28
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            26
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            11,
+            27
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            9,
+            24
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            5,
+            39
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            29,
+            32
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            1,
+            38
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            2,
+            4
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            1,
+            24
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            0,
+            23
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            3,
+            5
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            0,
+            36
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            4,
+            8
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            7,
+            9
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            24,
+            39
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            30,
+            33
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            22,
+            35
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            31,
+            34
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            22,
+            26
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            6,
+            8
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            23,
+            35
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            5,
+            9
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            25,
+            39
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            32,
+            33
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            32,
+            36
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            11,
+            12
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            36,
+            37
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            33,
+            34
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            11
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            33,
+            37
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            12,
+            15
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            14,
+            15
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            11,
+            14
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            13,
+            14
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            13
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            17,
+            18
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            18,
+            21
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            20,
+            21
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            17,
+            20
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            16,
+            17
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            19,
+            20
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            16,
+            19
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            37,
+            38
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            34,
+            38
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            26,
+            27
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            26,
+            29
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            29,
+            30
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            15,
+            18
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            14,
+            17
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            13,
+            16
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            27,
+            28
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            2,
+            10
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            27,
+            30
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            3,
+            12
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            6,
+            19
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            7,
+            21
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            30,
+            31
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            28,
+            31
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            3,
+            25
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            0,
+            6
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            19,
+            36
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            2,
+            22
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            21,
+            38
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            1,
+            7
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            20,
+            37
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            4,
+            35
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            8,
+            23
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            12,
+            28
+          ],
+          "native": false,
+          "kernel": true
+        }
+      ],
+      "crease_changes": []
+    },
+    "subdivision": {
+      "geometry_and_oriented_polygon_topology_match": true,
+      "maximum_position_error": 2.384185791015625e-07,
+      "derived_triangle_topology_match": false,
+      "corner_field_mismatch_faces": {
+        "uv0": 144,
+        "uv1": 0,
+        "colors": 0,
+        "material": 0,
+        "smooth": 0
+      },
+      "edge_policy_mismatch_count": 136,
+      "mismatch_faces": {
+        "uv0": [
+          [
+            2,
+            107,
+            25,
+            62
+          ],
+          [
+            10,
+            84,
+            25,
+            107
+          ],
+          [
+            25,
+            84,
+            140,
+            61
+          ],
+          [
+            25,
+            61,
+            85,
+            62
+          ],
+          [
+            19,
+            115,
+            49,
+            102
+          ],
+          [
+            6,
+            74,
+            49,
+            115
+          ],
+          [
+            0,
+            73,
+            49,
+            74
+          ],
+          [
+            49,
+            73,
+            150,
+            102
+          ],
+          [
+            3,
+            108,
+            28,
+            65
+          ],
+          [
+            5,
+            71,
+            28,
+            108
+          ],
+          [
+            28,
+            71,
+            153,
+            63
+          ],
+          [
+            28,
+            63,
+            139,
+            65
+          ],
+          [
+            10,
+            120,
+            32,
+            84
+          ],
+          [
+            11,
+            88,
+            32,
+            120
+          ],
+          [
+            32,
+            88,
+            141,
+            82
+          ],
+          [
+            32,
+            82,
+            140,
+            84
+          ],
+          [
+            5,
+            112,
+            41,
+            71
+          ],
+          [
+            9,
+            81,
+            41,
+            112
+          ],
+          [
+            41,
+            81,
+            138,
+            69
+          ],
+          [
+            41,
+            69,
+            153,
+            71
+          ],
+          [
+            50,
+            100,
+            148,
+            80
+          ],
+          [
+            50,
+            80,
+            138,
+            75
+          ],
+          [
+            1,
+            76,
+            50,
+            75
+          ],
+          [
+            50,
+            76,
+            152,
+            100
+          ],
+          [
+            46,
+            72,
+            137,
+            78
+          ],
+          [
+            46,
+            78,
+            146,
+            97
+          ],
+          [
+            46,
+            97,
+            150,
+            73
+          ],
+          [
+            0,
+            72,
+            46,
+            73
+          ],
+          [
+            36,
+            66,
+            149,
+            67
+          ],
+          [
+            36,
+            67,
+            143,
+            92
+          ],
+          [
+            36,
+            92,
+            146,
+            78
+          ],
+          [
+            36,
+            78,
+            137,
+            66
+          ],
+          [
+            39,
+            95,
+            145,
+            70
+          ],
+          [
+            39,
+            70,
+            153,
+            69
+          ],
+          [
+            39,
+            69,
+            138,
+            80
+          ],
+          [
+            39,
+            80,
+            148,
+            95
+          ],
+          [
+            7,
+            117,
+            53,
+            77
+          ],
+          [
+            21,
+            105,
+            53,
+            117
+          ],
+          [
+            53,
+            105,
+            152,
+            76
+          ],
+          [
+            1,
+            77,
+            53,
+            76
+          ],
+          [
+            22,
+            60,
+            85,
+            61
+          ],
+          [
+            22,
+            61,
+            140,
+            83
+          ],
+          [
+            22,
+            83,
+            143,
+            67
+          ],
+          [
+            22,
+            67,
+            149,
+            60
+          ],
+          [
+            26,
+            89,
+            142,
+            64
+          ],
+          [
+            26,
+            64,
+            139,
+            63
+          ],
+          [
+            26,
+            63,
+            153,
+            70
+          ],
+          [
+            26,
+            70,
+            145,
+            89
+          ],
+          [
+            12,
+            122,
+            34,
+            124
+          ],
+          [
+            11,
+            123,
+            34,
+            122
+          ],
+          [
+            14,
+            127,
+            34,
+            123
+          ],
+          [
+            15,
+            124,
+            34,
+            127
+          ],
+          [
+            11,
+            120,
+            31,
+            123
+          ],
+          [
+            10,
+            121,
+            31,
+            120
+          ],
+          [
+            13,
+            125,
+            31,
+            121
+          ],
+          [
+            14,
+            123,
+            31,
+            125
+          ],
+          [
+            18,
+            132,
+            58,
+            134
+          ],
+          [
+            17,
+            133,
+            58,
+            132
+          ],
+          [
+            20,
+            136,
+            58,
+            133
+          ],
+          [
+            21,
+            134,
+            58,
+            136
+          ],
+          [
+            17,
+            130,
+            55,
+            133
+          ],
+          [
+            16,
+            131,
+            55,
+            130
+          ],
+          [
+            19,
+            135,
+            55,
+            131
+          ],
+          [
+            20,
+            133,
+            55,
+            135
+          ],
+          [
+            42,
+            91,
+            144,
+            94
+          ],
+          [
+            42,
+            94,
+            147,
+            96
+          ],
+          [
+            42,
+            96,
+            146,
+            92
+          ],
+          [
+            42,
+            92,
+            143,
+            91
+          ],
+          [
+            44,
+            93,
+            145,
+            95
+          ],
+          [
+            44,
+            95,
+            148,
+            98
+          ],
+          [
+            44,
+            98,
+            147,
+            94
+          ],
+          [
+            44,
+            94,
+            144,
+            93
+          ],
+          [
+            15,
+            127,
+            45,
+            129
+          ],
+          [
+            14,
+            128,
+            45,
+            127
+          ],
+          [
+            17,
+            132,
+            45,
+            128
+          ],
+          [
+            18,
+            129,
+            45,
+            132
+          ],
+          [
+            14,
+            125,
+            43,
+            128
+          ],
+          [
+            13,
+            126,
+            43,
+            125
+          ],
+          [
+            16,
+            130,
+            43,
+            126
+          ],
+          [
+            17,
+            128,
+            43,
+            130
+          ],
+          [
+            54,
+            96,
+            147,
+            99
+          ],
+          [
+            54,
+            99,
+            151,
+            101
+          ],
+          [
+            54,
+            101,
+            150,
+            97
+          ],
+          [
+            54,
+            97,
+            146,
+            96
+          ],
+          [
+            57,
+            98,
+            148,
+            100
+          ],
+          [
+            57,
+            100,
+            152,
+            103
+          ],
+          [
+            57,
+            103,
+            151,
+            99
+          ],
+          [
+            57,
+            99,
+            147,
+            98
+          ],
+          [
+            12,
+            124,
+            27,
+            109
+          ],
+          [
+            15,
+            113,
+            27,
+            124
+          ],
+          [
+            5,
+            108,
+            27,
+            113
+          ],
+          [
+            4,
+            111,
+            23,
+            106
+          ],
+          [
+            13,
+            121,
+            23,
+            111
+          ],
+          [
+            10,
+            107,
+            23,
+            121
+          ],
+          [
+            15,
+            129,
+            40,
+            113
+          ],
+          [
+            18,
+            119,
+            40,
+            129
+          ],
+          [
+            5,
+            113,
+            40,
+            112
+          ],
+          [
+            4,
+            110,
+            37,
+            111
+          ],
+          [
+            16,
+            126,
+            37,
+            118
+          ],
+          [
+            13,
+            111,
+            37,
+            126
+          ],
+          [
+            19,
+            131,
+            47,
+            115
+          ],
+          [
+            16,
+            118,
+            47,
+            131
+          ],
+          [
+            30,
+            82,
+            141,
+            87
+          ],
+          [
+            30,
+            87,
+            144,
+            91
+          ],
+          [
+            30,
+            91,
+            143,
+            83
+          ],
+          [
+            30,
+            83,
+            140,
+            82
+          ],
+          [
+            33,
+            86,
+            142,
+            89
+          ],
+          [
+            33,
+            89,
+            145,
+            93
+          ],
+          [
+            33,
+            93,
+            144,
+            87
+          ],
+          [
+            33,
+            87,
+            141,
+            86
+          ],
+          [
+            18,
+            134,
+            51,
+            119
+          ],
+          [
+            21,
+            117,
+            51,
+            134
+          ],
+          [
+            21,
+            136,
+            59,
+            105
+          ],
+          [
+            20,
+            104,
+            59,
+            136
+          ],
+          [
+            59,
+            104,
+            151,
+            103
+          ],
+          [
+            59,
+            103,
+            152,
+            105
+          ],
+          [
+            8,
+            110,
+            38,
+            79
+          ],
+          [
+            4,
+            68,
+            38,
+            110
+          ],
+          [
+            38,
+            68,
+            149,
+            66
+          ],
+          [
+            38,
+            66,
+            137,
+            79
+          ],
+          [
+            12,
+            109,
+            29,
+            90
+          ],
+          [
+            3,
+            65,
+            29,
+            109
+          ],
+          [
+            29,
+            65,
+            139,
+            64
+          ],
+          [
+            29,
+            64,
+            142,
+            90
+          ],
+          [
+            11,
+            122,
+            35,
+            88
+          ],
+          [
+            12,
+            90,
+            35,
+            122
+          ],
+          [
+            35,
+            90,
+            142,
+            86
+          ],
+          [
+            35,
+            86,
+            141,
+            88
+          ],
+          [
+            4,
+            106,
+            24,
+            68
+          ],
+          [
+            2,
+            62,
+            24,
+            106
+          ],
+          [
+            24,
+            62,
+            85,
+            60
+          ],
+          [
+            24,
+            60,
+            149,
+            68
+          ],
+          [
+            20,
+            135,
+            56,
+            104
+          ],
+          [
+            19,
+            102,
+            56,
+            135
+          ],
+          [
+            56,
+            102,
+            150,
+            101
+          ],
+          [
+            56,
+            101,
+            151,
+            104
+          ],
+          [
+            6,
+            114,
+            48,
+            74
+          ],
+          [
+            8,
+            79,
+            48,
+            114
+          ],
+          [
+            48,
+            79,
+            137,
+            72
+          ],
+          [
+            0,
+            74,
+            48,
+            72
+          ],
+          [
+            9,
+            116,
+            52,
+            81
+          ],
+          [
+            7,
+            77,
+            52,
+            116
+          ],
+          [
+            1,
+            75,
+            52,
+            77
+          ],
+          [
+            52,
+            75,
+            138,
+            81
+          ]
+        ],
+        "uv1": [],
+        "colors": [],
+        "material": [],
+        "smooth": []
+      },
+      "mismatch_edges": [
+        [
+          64,
+          139
+        ],
+        [
+          64,
+          142
+        ],
+        [
+          84,
+          140
+        ],
+        [
+          10,
+          84
+        ],
+        [
+          11,
+          88
+        ],
+        [
+          88,
+          141
+        ],
+        [
+          9,
+          81
+        ],
+        [
+          81,
+          138
+        ],
+        [
+          71,
+          153
+        ],
+        [
+          5,
+          71
+        ],
+        [
+          92,
+          146
+        ],
+        [
+          92,
+          143
+        ],
+        [
+          76,
+          152
+        ],
+        [
+          1,
+          76
+        ],
+        [
+          4,
+          106
+        ],
+        [
+          2,
+          106
+        ],
+        [
+          75,
+          138
+        ],
+        [
+          1,
+          75
+        ],
+        [
+          0,
+          72
+        ],
+        [
+          72,
+          137
+        ],
+        [
+          3,
+          108
+        ],
+        [
+          5,
+          108
+        ],
+        [
+          73,
+          150
+        ],
+        [
+          0,
+          73
+        ],
+        [
+          8,
+          110
+        ],
+        [
+          4,
+          110
+        ],
+        [
+          9,
+          116
+        ],
+        [
+          7,
+          116
+        ],
+        [
+          69,
+          153
+        ],
+        [
+          69,
+          138
+        ],
+        [
+          94,
+          147
+        ],
+        [
+          94,
+          144
+        ],
+        [
+          60,
+          149
+        ],
+        [
+          60,
+          85
+        ],
+        [
+          95,
+          145
+        ],
+        [
+          95,
+          148
+        ],
+        [
+          61,
+          140
+        ],
+        [
+          61,
+          85
+        ],
+        [
+          6,
+          114
+        ],
+        [
+          8,
+          114
+        ],
+        [
+          66,
+          137
+        ],
+        [
+          66,
+          149
+        ],
+        [
+          5,
+          112
+        ],
+        [
+          9,
+          112
+        ],
+        [
+          63,
+          139
+        ],
+        [
+          63,
+          153
+        ],
+        [
+          96,
+          146
+        ],
+        [
+          96,
+          147
+        ],
+        [
+          97,
+          150
+        ],
+        [
+          97,
+          146
+        ],
+        [
+          12,
+          122
+        ],
+        [
+          11,
+          122
+        ],
+        [
+          101,
+          151
+        ],
+        [
+          101,
+          150
+        ],
+        [
+          98,
+          147
+        ],
+        [
+          98,
+          148
+        ],
+        [
+          11,
+          120
+        ],
+        [
+          10,
+          120
+        ],
+        [
+          99,
+          151
+        ],
+        [
+          99,
+          147
+        ],
+        [
+          12,
+          124
+        ],
+        [
+          15,
+          124
+        ],
+        [
+          15,
+          127
+        ],
+        [
+          14,
+          127
+        ],
+        [
+          14,
+          123
+        ],
+        [
+          11,
+          123
+        ],
+        [
+          14,
+          125
+        ],
+        [
+          13,
+          125
+        ],
+        [
+          13,
+          121
+        ],
+        [
+          10,
+          121
+        ],
+        [
+          17,
+          132
+        ],
+        [
+          18,
+          132
+        ],
+        [
+          18,
+          134
+        ],
+        [
+          21,
+          134
+        ],
+        [
+          21,
+          136
+        ],
+        [
+          20,
+          136
+        ],
+        [
+          20,
+          133
+        ],
+        [
+          17,
+          133
+        ],
+        [
+          16,
+          130
+        ],
+        [
+          17,
+          130
+        ],
+        [
+          20,
+          135
+        ],
+        [
+          19,
+          135
+        ],
+        [
+          19,
+          131
+        ],
+        [
+          16,
+          131
+        ],
+        [
+          103,
+          152
+        ],
+        [
+          103,
+          151
+        ],
+        [
+          100,
+          148
+        ],
+        [
+          100,
+          152
+        ],
+        [
+          82,
+          141
+        ],
+        [
+          82,
+          140
+        ],
+        [
+          83,
+          143
+        ],
+        [
+          83,
+          140
+        ],
+        [
+          91,
+          144
+        ],
+        [
+          91,
+          143
+        ],
+        [
+          15,
+          129
+        ],
+        [
+          18,
+          129
+        ],
+        [
+          17,
+          128
+        ],
+        [
+          14,
+          128
+        ],
+        [
+          16,
+          126
+        ],
+        [
+          13,
+          126
+        ],
+        [
+          86,
+          142
+        ],
+        [
+          86,
+          141
+        ],
+        [
+          10,
+          107
+        ],
+        [
+          2,
+          107
+        ],
+        [
+          87,
+          144
+        ],
+        [
+          87,
+          141
+        ],
+        [
+          3,
+          109
+        ],
+        [
+          12,
+          109
+        ],
+        [
+          19,
+          115
+        ],
+        [
+          6,
+          115
+        ],
+        [
+          21,
+          117
+        ],
+        [
+          7,
+          117
+        ],
+        [
+          93,
+          145
+        ],
+        [
+          93,
+          144
+        ],
+        [
+          89,
+          142
+        ],
+        [
+          89,
+          145
+        ],
+        [
+          65,
+          139
+        ],
+        [
+          3,
+          65
+        ],
+        [
+          6,
+          74
+        ],
+        [
+          0,
+          74
+        ],
+        [
+          102,
+          150
+        ],
+        [
+          19,
+          102
+        ],
+        [
+          62,
+          85
+        ],
+        [
+          2,
+          62
+        ],
+        [
+          21,
+          105
+        ],
+        [
+          105,
+          152
+        ],
+        [
+          1,
+          77
+        ],
+        [
+          7,
+          77
+        ],
+        [
+          20,
+          104
+        ],
+        [
+          104,
+          151
+        ],
+        [
+          4,
+          68
+        ],
+        [
+          68,
+          149
+        ],
+        [
+          79,
+          137
+        ],
+        [
+          8,
+          79
+        ],
+        [
+          90,
+          142
+        ],
+        [
+          12,
+          90
+        ]
+      ],
+      "seam_changes": [
+        {
+          "vertices": [
+            64,
+            139
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            64,
+            142
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            84,
+            140
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            84
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            11,
+            88
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            88,
+            141
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            9,
+            81
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            81,
+            138
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            71,
+            153
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            5,
+            71
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            92,
+            146
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            92,
+            143
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            76,
+            152
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            1,
+            76
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            4,
+            106
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            2,
+            106
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            75,
+            138
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            1,
+            75
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            0,
+            72
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            72,
+            137
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            3,
+            108
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            5,
+            108
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            73,
+            150
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            0,
+            73
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            8,
+            110
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            4,
+            110
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            9,
+            116
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            7,
+            116
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            69,
+            153
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            69,
+            138
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            94,
+            147
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            94,
+            144
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            60,
+            149
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            60,
+            85
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            95,
+            145
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            95,
+            148
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            61,
+            140
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            61,
+            85
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            6,
+            114
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            8,
+            114
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            66,
+            137
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            66,
+            149
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            5,
+            112
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            9,
+            112
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            63,
+            139
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            63,
+            153
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            96,
+            146
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            96,
+            147
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            97,
+            150
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            97,
+            146
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            12,
+            122
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            11,
+            122
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            101,
+            151
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            101,
+            150
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            98,
+            147
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            98,
+            148
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            11,
+            120
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            120
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            99,
+            151
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            99,
+            147
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            12,
+            124
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            15,
+            124
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            15,
+            127
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            14,
+            127
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            14,
+            123
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            11,
+            123
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            14,
+            125
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            13,
+            125
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            13,
+            121
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            121
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            17,
+            132
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            18,
+            132
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            18,
+            134
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            21,
+            134
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            21,
+            136
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            20,
+            136
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            20,
+            133
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            17,
+            133
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            16,
+            130
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            17,
+            130
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            20,
+            135
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            19,
+            135
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            19,
+            131
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            16,
+            131
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            103,
+            152
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            103,
+            151
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            100,
+            148
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            100,
+            152
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            82,
+            141
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            82,
+            140
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            83,
+            143
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            83,
+            140
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            91,
+            144
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            91,
+            143
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            15,
+            129
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            18,
+            129
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            17,
+            128
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            14,
+            128
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            16,
+            126
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            13,
+            126
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            86,
+            142
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            86,
+            141
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            10,
+            107
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            2,
+            107
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            87,
+            144
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            87,
+            141
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            3,
+            109
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            12,
+            109
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            19,
+            115
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            6,
+            115
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            21,
+            117
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            7,
+            117
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            93,
+            145
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            93,
+            144
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            89,
+            142
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            89,
+            145
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            65,
+            139
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            3,
+            65
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            6,
+            74
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            0,
+            74
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            102,
+            150
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            19,
+            102
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            62,
+            85
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            2,
+            62
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            21,
+            105
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            105,
+            152
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            1,
+            77
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            7,
+            77
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            20,
+            104
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            104,
+            151
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            4,
+            68
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            68,
+            149
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            79,
+            137
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            8,
+            79
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            90,
+            142
+          ],
+          "native": false,
+          "kernel": true
+        },
+        {
+          "vertices": [
+            12,
+            90
+          ],
+          "native": false,
+          "kernel": true
+        }
+      ],
+      "crease_changes": []
+    }
+  },
+  "field_policy": "UV0 and seam differences pinned by stage; constant RGBA, material0, flat shading and zero creases must match. UV1 absent in both. Derived diagonals counted separately."
+}

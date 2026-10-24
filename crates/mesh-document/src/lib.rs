@@ -42,6 +42,7 @@ pub mod program_quad_profile_graph;
 pub mod program_quad_profile_network;
 pub mod program_quad_profile_network_blended;
 pub mod program_quad_profile_network_curved;
+pub mod program_quad_profile_network_extended;
 pub mod program_quad_profile_network_refined;
 pub mod program_shoulders;
 pub mod program_subdivision;
@@ -240,6 +241,10 @@ pub enum SelectionOperation {
     QuadProfileNetworkBlended {
         graph: String,
         params: program_quad_profile_network_blended::SelectionParams,
+    },
+    QuadProfileNetworkExtended {
+        graph: String,
+        params: program_quad_profile_network_extended::SelectionParams,
     },
     QuadProfileNetworkCurved {
         graph: String,
@@ -2041,6 +2046,13 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
         },
         SelectionOperation::QuadProfileNetworkBlended { graph, params } => {
             Operation::QuadProfileNetworkBlended {
+                faces: faces()?,
+                edges: program_quad_profile_network::resolve_graph(graph, c)?,
+                params: params.resolve(c)?,
+            }
+        }
+        SelectionOperation::QuadProfileNetworkExtended { graph, params } => {
+            Operation::QuadProfileNetworkExtended {
                 faces: faces()?,
                 edges: program_quad_profile_network::resolve_graph(graph, c)?,
                 params: params.resolve(c)?,

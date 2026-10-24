@@ -1,0 +1,207 @@
+{
+  "backend": "explicit-reference",
+  "adapter": null,
+  "stages": {
+    "colors": {
+      "vertices": 225,
+      "edges": 420,
+      "faces": 196,
+      "components": 1,
+      "boundary_edges": 56,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "feature": {}
+    },
+    "border": {
+      "vertices": 625,
+      "edges": 1220,
+      "faces": 596,
+      "components": 1,
+      "boundary_edges": 56,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "feature": {
+        "recess_depth_bounds": [
+          -0.0625,
+          0.0
+        ]
+      },
+      "exact_retained_island_faces": 4
+    },
+    "reinforcement": {
+      "vertices": 846,
+      "edges": 1662,
+      "faces": 817,
+      "components": 1,
+      "boundary_edges": 56,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "feature": {
+        "independent_oblique_junction_position": [
+          0.125,
+          0.125,
+          0.125
+        ],
+        "independent_station_node_depth": 0.09375,
+        "independent_variable_station_section": [
+          {
+            "half_width": 0.34375,
+            "depth": 0.09375,
+            "maximum_coordinate_error": 1.8410943214419717e-08
+          },
+          {
+            "half_width": 0.34375,
+            "depth": 0.09375,
+            "maximum_coordinate_error": 1.0079834611431693e-07
+          },
+          {
+            "half_width": 0.46875,
+            "depth": 0.0703125,
+            "maximum_coordinate_error": 4.678024811965997e-08
+          },
+          {
+            "half_width": 0.46875,
+            "depth": 0.0703125,
+            "maximum_coordinate_error": 7.242904143112128e-08
+          },
+          {
+            "half_width": 0.59375,
+            "depth": 0.0,
+            "maximum_coordinate_error": 4.4059736747925626e-08
+          },
+          {
+            "half_width": 0.59375,
+            "depth": 0.0,
+            "maximum_coordinate_error": 4.4059736747925626e-08
+          },
+          {
+            "half_width": 0.71875,
+            "depth": 0.0,
+            "maximum_coordinate_error": 1.5690432064729976e-08
+          },
+          {
+            "half_width": 0.71875,
+            "depth": 0.0,
+            "maximum_coordinate_error": 1.5690432064729976e-08
+          }
+        ]
+      }
+    },
+    "outlet": {
+      "vertices": 966,
+      "edges": 1895,
+      "faces": 930,
+      "components": 1,
+      "boundary_edges": 70,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "feature": {
+        "true_sheet_boundary_outlet_depths": [
+          -0.125,
+          -0.09375,
+          0.0
+        ]
+      }
+    },
+    "shell": {
+      "vertices": 1932,
+      "edges": 3860,
+      "faces": 1930,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 9.00000000000003,
+      "all_faces_are_quads": true,
+      "feature": {},
+      "independent_volume": {
+        "expected": 9.0,
+        "measured": 9.00000000000003
+      }
+    },
+    "smooth": {
+      "vertices": 7722,
+      "edges": 15440,
+      "faces": 7720,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 8.817409450568002,
+      "all_faces_are_quads": true,
+      "feature": {}
+    },
+    "authoring_cage_recovery": {
+      "private_preview_discard": true,
+      "replay": true,
+      "regeneration": true,
+      "pole_only_id_independent_geometry_change": true,
+      "depth_and_pole_id_independent_geometry_change": true,
+      "independent_regenerated_junction_depth": 0.109375,
+      "regenerated_parameters": {
+        "rib_depth": 0.109375,
+        "end_pole": 0.5
+      },
+      "published_native_payload_rollback_exact_except_allocator_watermark": true,
+      "rejection_atomic": true,
+      "undo_redo": true,
+      "native_continuation": true
+    },
+    "derived_from_reopened_cage": {
+      "baseline": {
+        "vertices": 7722,
+        "edges": 15440,
+        "faces": 7720,
+        "components": 1,
+        "boundary_edges": 0,
+        "signed_volume": 8.817409450568002,
+        "all_faces_are_quads": true,
+        "restored_parameters": {
+          "end_pole": {
+            "max": 0.75,
+            "min": 0.25,
+            "value": 0.375
+          },
+          "rib_depth": {
+            "max": 0.1875,
+            "min": 0.0625,
+            "value": 0.125
+          },
+          "thickness": {
+            "max": 0.0625,
+            "min": 0.03125,
+            "value": 0.0625
+          }
+        },
+        "authoring_checkpoint_bytes": 12685912,
+        "canonical_recorded_baseline_match": true
+      },
+      "changed": {
+        "vertices": 7722,
+        "edges": 15440,
+        "faces": 7720,
+        "components": 1,
+        "boundary_edges": 0,
+        "signed_volume": 8.817409451605885,
+        "all_faces_are_quads": true,
+        "restored_parameters": {
+          "end_pole": {
+            "max": 0.75,
+            "min": 0.25,
+            "value": 0.5
+          },
+          "rib_depth": {
+            "max": 0.1875,
+            "min": 0.0625,
+            "value": 0.109375
+          },
+          "thickness": {
+            "max": 0.0625,
+            "min": 0.03125,
+            "value": 0.0625
+          }
+        },
+        "authoring_checkpoint_bytes": 26534156,
+        "canonical_recorded_baseline_match": null
+      }
+    }
+  },
+  "recorded_rejection": "high-detail save exceeded existing 64 MiB bound; original failed run is unchanged",
+  "persistence": "native authoring cage plus separately retained complete recipe; high-detail native size bound unchanged"
+}

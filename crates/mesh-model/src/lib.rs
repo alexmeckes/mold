@@ -429,6 +429,11 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         params: quad_profile_network::CurvedParams,
     },
+    QuadProfileNetworkExtended {
+        faces: Vec<FaceId>,
+        edges: Vec<EdgeId>,
+        params: quad_profile_network::ExtendedParams,
+    },
     QuadProfileNetworkCurved {
         faces: Vec<FaceId>,
         edges: Vec<EdgeId>,
@@ -1894,6 +1899,11 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             edges,
             params,
         } => return quad_profile_network::build_blended(source, faces, edges, params),
+        Operation::QuadProfileNetworkExtended {
+            faces,
+            edges,
+            params,
+        } => return quad_profile_network::build_extended(source, faces, edges, params),
         Operation::QuadProfileNetworkCurved {
             faces,
             edges,
@@ -2630,6 +2640,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::QuadProfileGraph { .. }
         | Operation::QuadProfileNetworkRefined { .. }
         | Operation::QuadProfileNetworkBlended { .. }
+        | Operation::QuadProfileNetworkExtended { .. }
         | Operation::QuadProfileNetworkCurved { .. }
         | Operation::QuadProfileNetwork { .. }
         | Operation::QuadDetailGraph { .. }

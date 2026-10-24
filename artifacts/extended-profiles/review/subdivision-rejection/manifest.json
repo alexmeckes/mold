@@ -1,0 +1,57 @@
+{
+  "program.jsonl": {
+    "original": "artifacts/local/extended-profile-attempt-2/program.jsonl",
+    "uncompressed_sha256": "742e2014fb0291439ad8f7c1d5170f6818ed5508aa95f4458bb7ab0d51ebf501",
+    "uncompressed_bytes": 16103
+  },
+  "executed-driver.py": {
+    "original": "artifacts/local/extended-profile-attempt-2/executed-driver.py",
+    "uncompressed_sha256": "76d333d4c1e1e37151a0dc0605b49344e34a4964df0d7ab84aee686f044e9cf3",
+    "uncompressed_bytes": 10626
+  },
+  "reference-protocol.json.gz": {
+    "original": "artifacts/local/extended-profile-attempt-2/reference/smooth/protocol.json",
+    "uncompressed_sha256": "231ec5a2f2dd6b7b4500142b9d937bee4cc2b25a00441b11de7c90a51a6fa0a6",
+    "uncompressed_bytes": 859275
+  },
+  "gpu-protocol.json.gz": {
+    "original": "artifacts/local/extended-profile-attempt-2/gpu/smooth/protocol.json",
+    "uncompressed_sha256": "34f930b2b079aaa1e17058c054f56b04e725fc7682db3776c5c85e6fb8eec33b",
+    "uncompressed_bytes": 859480
+  },
+  "shell.mesh.json.gz": {
+    "original": "artifacts/local/extended-profile-attempt-2/reference/shell/mesh.json",
+    "uncompressed_sha256": "6f4f0175f24115bdcea878d12b647e86846bd0992dd6f04d94b2c1d4193f9152",
+    "uncompressed_bytes": 2570978
+  },
+  "stencils.json.gz": {
+    "original": "artifacts/local/extended-subdivision-probe-20261024-1/stencils.json",
+    "uncompressed_sha256": "2de4a0c88a27f8944fbebf03d32f260929c4ba40f116f6d080308ee22e6f99a4",
+    "uncompressed_bytes": 81307
+  },
+  "probe.py": {
+    "original": "artifacts/local/extended-subdivision-probe-20261024-1/probe.py",
+    "uncompressed_sha256": "58b3b80d3b5249ba4cbd78e5fecbc2acab8e70539020d04bd91e448808320a1d",
+    "uncompressed_bytes": 2210
+  },
+  "direct.rs": {
+    "original": "artifacts/local/extended-subdivision-probe-20261024-1/direct.rs",
+    "uncompressed_sha256": "458a0473e283ccbfb54032dc85d3445390719c6ed6a65ebc90b9b8e3cac857c7",
+    "uncompressed_bytes": 566
+  },
+  "attempt-3-direct.log": {
+    "original": "artifacts/local/extended-subdivision-probe-20261024-1/attempt-3-direct.log",
+    "uncompressed_sha256": "4ababb06ac963a8e00a1a9210c970e62cffeb4c1e27e84b798faa438f218a421",
+    "uncompressed_bytes": 78
+  },
+  "revised-shell.mesh.json.gz": {
+    "original": "artifacts/local/extended-profile-shell-attempt-3/mesh.json",
+    "uncompressed_sha256": "f1c6eb2134b46e25680e56abd1a81387be4d63fdfe9244fc3479c8c23bfd859e",
+    "uncompressed_bytes": 2568900
+  },
+  "revised-program.json.gz": {
+    "original": "artifacts/local/extended-profile-shell-attempt-3/program.json",
+    "uncompressed_sha256": "50e6eb551bbe6575ddc2f643741b663cc837b166cae42abff522257ea17d56ce",
+    "uncompressed_bytes": 47065
+  }
+}

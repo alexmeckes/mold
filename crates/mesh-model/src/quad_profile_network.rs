@@ -2,9 +2,11 @@
 //! one source edge or leaf, so stations never interpolate across unrelated arms.
 use super::*;
 mod blended;
+mod circuit;
 mod contour;
 pub use blended::build_blended;
 mod end_blend;
+mod extended;
 pub use end_blend::EndBlend;
 mod prepare;
 mod rounded;
@@ -72,6 +74,113 @@ pub struct CurvedParams<S = f64> {
     pub end_blend: EndBlend<S>,
 }
 
+/// Expanded, explicitly versioned section policy. Physical wall knots are
+/// normalized to the default section, then scaled at each authored station.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExtendedParams<S = f64> {
+    pub section: CurvedParams<S>,
+    /// Fractions across the physical shoulder collar, from the wall outward.
+    pub shoulder_spacing: Vec<S>,
+}
+
+pub fn build_extended(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    edges: &[EdgeId],
+    p: &ExtendedParams,
+) -> Result<OperationPlan, ModelError> {
+    if !(1..=256).contains(&faces.len())
+        || !(1..=32).contains(&edges.len())
+        || faces.iter().collect::<BTreeSet<_>>().len() != faces.len()
+        || edges.iter().collect::<BTreeSet<_>>().len() != edges.len()
+    {
+        return Err(invalid(
+            "extended network requires 1..256 distinct faces and 1..32 distinct graph edges",
+        ));
+    }
+    validate_extended(p)?;
+    boundary_extrude::source_budget(source)?;
+    if source.edges.len() > 32768 {
+        return Err(unsupported("extended network source edge budget exceeded"));
+    }
+    let mut degrees = BTreeMap::<VertexId, usize>::new();
+    for edge in edges {
+        let e = source
+            .edges
+            .get(edge)
+            .ok_or_else(|| invalid("missing network edge"))?;
+        for v in e.vertices {
+            *degrees.entry(v).or_default() += 1;
+        }
+    }
+    if !degrees.is_empty() && degrees.values().all(|n| *n == 2) {
+        return circuit::build(source, faces, edges, p);
+    }
+    let profile = &p.section.refined.profile;
+    build_internal(
+        source,
+        faces,
+        edges,
+        profile,
+        Some(&p.section.refined),
+        Some(&p.section),
+        true,
+        Some(p),
+    )
+}
+
+fn validate_extended(p: &ExtendedParams) -> Result<(), ModelError> {
+    let profile = &p.section.refined.profile;
+    let valid_section = |width: f64, floor: f64, depth: f64| {
+        width.is_finite()
+            && floor.is_finite()
+            && depth.is_finite()
+            && floor > 0.
+            && width > floor
+            && depth != 0.
+            && depth.abs() <= profile.max_displacement
+    };
+    if !profile.max_displacement.is_finite()
+        || profile.max_displacement <= 0.
+        || !valid_section(profile.width, profile.floor_width, profile.depth)
+        || profile.stations.len() > 33
+        || profile
+            .stations
+            .iter()
+            .any(|s| !valid_section(s.width, s.floor_width, s.depth))
+    {
+        return Err(invalid(
+            "extended profiles require finite 0<floor_width<width, nonzero bounded signed depths, positive max_displacement and at most 33 stations",
+        ));
+    }
+    let mut validation = p.section.clone();
+    validation.refined.profile.stations.clear();
+    validate_curved(&validation)?;
+    validate_refined(&p.section.refined)?;
+    if p.shoulder_spacing.len() > 8
+        || p.shoulder_spacing
+            .iter()
+            .any(|f| !f.is_finite() || *f <= 0. || *f >= 1.)
+        || p.shoulder_spacing.windows(2).any(|w| w[0] >= w[1])
+    {
+        return Err(invalid(
+            "shoulder spacing requires at most eight increasing fractions inside (0,1)",
+        ));
+    }
+    let profile = &p.section.refined.profile;
+    if profile
+        .stations
+        .iter()
+        .any(|s| s.depth / profile.depth <= 0.)
+    {
+        return Err(invalid(
+            "extended station depths must retain the default depth sign",
+        ));
+    }
+    Ok(())
+}
+
 pub fn build_curved(
     source: &PolyMesh,
     faces: &[FaceId],
@@ -90,6 +199,7 @@ pub fn build_curved(
         Some(&p.refined),
         Some(p),
         false,
+        None,
     )
 }
 
@@ -146,7 +256,7 @@ pub fn build_refined(
     p: &RefinedParams,
 ) -> Result<OperationPlan, ModelError> {
     validate_refined(p)?;
-    build_internal(source, faces, edges, &p.profile, Some(p), None, false)
+    build_internal(source, faces, edges, &p.profile, Some(p), None, false, None)
 }
 fn validate_refined(p: &RefinedParams) -> Result<(), ModelError> {
     for distance in [p.floor_collar, p.shoulder_collar] {
@@ -196,9 +306,12 @@ pub fn build(
     edges: &[EdgeId],
     p: &Params,
 ) -> Result<OperationPlan, ModelError> {
-    build_internal(source, faces, edges, p, None, None, false)
+    build_internal(source, faces, edges, p, None, None, false, None)
 }
 
+// Keep legacy construction policies explicit so their replay geometry does not
+// change when an extended policy adds controls.
+#[allow(clippy::too_many_arguments)]
 fn build_internal(
     source: &PolyMesh,
     faces: &[FaceId],
@@ -207,6 +320,7 @@ fn build_internal(
     refined: Option<&RefinedParams>,
     curved: Option<&CurvedParams>,
     blended: bool,
+    extended: Option<&ExtendedParams>,
 ) -> Result<OperationPlan, ModelError> {
     let prepare::Prepared {
         boundary,
@@ -221,25 +335,45 @@ fn build_internal(
         adj,
         mouth,
     } = prepare::prepare(source, faces, edges, p)?;
+    // Preserve the smooth structured cap on orthogonal contour charts. Its
+    // collinear boundary corners are unsuitable for general oblique f32 arms;
+    // those use the strictly convex six-quad policy instead.
+    let grid_policy = extended.is_none()
+        || adj.iter().all(|(v, ns)| {
+            ns.iter().all(|b| {
+                let d = sub(nodes[b].0, nodes[v].0);
+                d[0].abs().min(d[1].abs()) <= d[0].hypot(d[1]) * 1e-12
+            })
+        });
     let project = |v: VertexId| {
         let d = std::array::from_fn(|k| f64::from(source.vertices[&v][k]) - origin[k]);
         [dot(d, x), dot(d, y)]
     };
-    if curved.is_some() && mouth.is_some() {
+    if extended.is_none() && curved.is_some() && mouth.is_some() {
         return Err(unsupported(
             "curved profiles do not support boundary mouths",
         ));
     }
     let blended_policy = if blended {
-        Some(blended::DepthPolicy::new(&nodes, &adj, curved.unwrap())?)
+        Some(blended::DepthPolicy::with_mouth(
+            &nodes,
+            &adj,
+            curved.unwrap(),
+            extended.and(mouth),
+        )?)
     } else {
         None
     };
-    let section_depth = std::cell::Cell::new(p.depth);
+    let section_depth = std::cell::Cell::new(if extended.is_some() { 1. } else { p.depth });
+    let section_fraction = std::cell::Cell::new(1.);
     let endpoints = nodes.values().map(|(q, _)| *q).collect::<Vec<_>>();
     let curved_depth = |a: &Point| -> f64 {
         if let Some(policy) = &blended_policy {
-            return policy.depth(a.q, section_depth.get());
+            return if extended.is_some() {
+                policy.scaled_depth(a.q, a.z * section_depth.get(), section_fraction.get())
+            } else {
+                policy.depth(a.q, section_depth.get())
+            };
         }
         let Some(c) = curved else {
             return a.z;
@@ -322,7 +456,7 @@ fn build_internal(
     }
     let m = base.boundary.len();
     let n = boundary.len();
-    if n < 2 * m {
+    if n < 2 * m && (extended.is_none() || mouth.is_some()) {
         return Err(unsupported(format!(
             "network needs at least {} boundary vertices for {} contour corners",
             2 * m,
@@ -333,7 +467,7 @@ fn build_internal(
     // explicit coarse/fine correspondence; shoulder topology is filled locally
     // rather than stretching a single band through concave branch pockets.
     let mut samples = (0..m).map(|i| (i, 0f64)).collect::<Vec<_>>();
-    if blended {
+    if blended && grid_policy {
         // One additional longitudinal station on each leaf rail is shared by
         // every profile band. The unchanged source rim is connected by the
         // independently sampled shoulder annulus.
@@ -350,7 +484,7 @@ fn build_internal(
         }
         samples.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
     }
-    while samples.len() < n / 2 {
+    while samples.len() < n / 2 && (extended.is_none() || mouth.is_some()) {
         let mut best = (0., 0);
         for i in 0..samples.len() {
             let (s, t) = samples[i];
@@ -405,7 +539,9 @@ fn build_internal(
         };
         boundary_vertices * c.end_blend.row_spacing.len()
     });
-    let generated_faces = blend_budget
+    let extra_shoulder = extended.map_or(0, |e| e.shoulder_spacing.len());
+    let generated_faces = n * extra_shoulder
+        + blend_budget
         + 3 * floor_triangles
         + n * (curved.map_or(p.support.len(), |c| c.wall_profile.len())
             + if refined.is_some() { 8 } else { 4 });
@@ -421,7 +557,8 @@ fn build_internal(
         .saturating_add(generated_faces)
         > 8192
         || source.vertices.len().saturating_add(
-            blend_budget
+            n * extra_shoulder
+                + blend_budget
                 + 6 * floor_triangles
                 + n * (curved.map_or(p.support.len(), |c| c.wall_profile.len())
                     + if refined.is_some() { 8 } else { 4 }),
@@ -578,12 +715,14 @@ fn build_internal(
                     "curved end blends require unsplit five-corner cap cells",
                 ));
             }
-            let cap_builder = if blended {
+            let cap_builder = if extended.is_some() && !grid_policy {
+                extended::cap_quads
+            } else if blended {
                 end_blend::grid_quads
             } else {
                 end_blend::quads
             };
-            let blend = cap_builder(
+            let mut blend = cap_builder(
                 &mut mesh,
                 &poly,
                 &local,
@@ -592,6 +731,23 @@ fn build_internal(
                 &c.end_blend,
                 &mut add,
             )?;
+            if extended.is_some()
+                && grid_policy
+                && blend
+                    .quads
+                    .iter()
+                    .any(|q| !extended::represented_convex(*q, &mesh, origin, x, y))
+            {
+                blend = extended::cap_quads(
+                    &mut mesh,
+                    &poly,
+                    &local,
+                    &verts,
+                    &mids,
+                    &c.end_blend,
+                    &mut add,
+                )?;
+            }
             cap_poles.extend(blend.poles);
             Some(blend.quads)
         } else if role == "tapers" && poly.len() == 5 {
@@ -679,12 +835,43 @@ fn build_internal(
         for (_, section) in expanded.values_mut() {
             section[0] += r.shoulder_collar;
         }
+        if let Some(e) = extended {
+            for fraction in &e.shoulder_spacing {
+                let mut intermediate = nodes.clone();
+                for (_, section) in intermediate.values_mut() {
+                    section[0] += r.shoulder_collar * fraction;
+                }
+                ring_shapes.push(shape(&intermediate, &adj, p, 1., mouth)?);
+            }
+        }
         ring_shapes.push(shape(&expanded, &adj, p, 1., mouth)?);
     }
     for (ring_index, sh) in ring_shapes.into_iter().enumerate() {
         if blended {
             let profile_index = ring_index + 1 - profile_start;
-            section_depth.set(if profile_index == 0 {
+            section_fraction.set(if profile_index == 0 {
+                1.
+            } else {
+                curved
+                    .unwrap()
+                    .wall_profile
+                    .get(profile_index - 1)
+                    .map_or(0., |k| k.depth / p.depth)
+            });
+            section_depth.set(if extended.is_some() {
+                if profile_index == 0 {
+                    1.
+                } else {
+                    curved
+                        .unwrap()
+                        .wall_profile
+                        .get(profile_index - 1)
+                        .map_or(0., |k| {
+                            let t = k.offset / (p.width - p.floor_width);
+                            (k.depth / p.depth) / (1. - t)
+                        })
+                }
+            } else if profile_index == 0 {
                 p.depth
             } else {
                 curved
@@ -709,6 +896,7 @@ fn build_internal(
         rings.push(ring);
     }
     section_depth.set(0.);
+    section_fraction.set(0.);
     let shoulders = shoulder_quads(
         &mut mesh,
         &boundary,
@@ -739,7 +927,7 @@ fn build_internal(
             .unwrap_or(general);
         floor.extend(quads.into_iter().enumerate().map(|(index, q)| {
             let extra = curved.filter(|_| role == "tapers").map(|c| {
-                let boundary_count = if blended { 14 } else { 10 };
+                let boundary_count = if blended && grid_policy { 14 } else { 10 };
                 if index < boundary_count * c.end_blend.row_spacing.len() {
                     format!("end_row_{}", index / boundary_count)
                 } else {
@@ -823,7 +1011,7 @@ fn build_internal(
                 ],
                 if refined.is_some() && k == 0 {
                     "floor_collar"
-                } else if refined.is_some() && k + 2 == rings.len() {
+                } else if refined.is_some() && k >= profile_start + fractions.len() - 1 {
                     "shoulder_collar"
                 } else {
                     "walls"
@@ -867,8 +1055,16 @@ fn build_internal(
         return Err(unsupported("network generated topology budget exceeded"));
     }
     let ids = roles["faces"].clone();
-    boundary_resample::audit(&mesh, &precise, &ids)
-        .map_err(|e| unsupported(format!("network final precision audit: {e}")))?;
+    boundary_resample::audit(&mesh, &precise, &ids).map_err(|e| {
+        unsupported(format!(
+            "network final precision audit: {e}{}",
+            if extended.is_some() {
+                extended::precision_context(&mesh, &precise, &ids)
+            } else {
+                String::new()
+            }
+        ))
+    })?;
     rebuild_edges(&mut mesh)?;
     let provenance = ids.iter().map(|id| (*id, faces.to_vec())).collect();
     let mut plan = detail_plan::finish(source, mesh, roles, provenance)?;
@@ -887,11 +1083,26 @@ fn build_internal(
         let i = index.saturating_sub(profile_start);
         let ring_name = if refined.is_some() && index == 0 {
             "floor_collar".to_string()
-        } else if refined.is_some() && index + 1 == rings.len() {
+        } else if refined.is_some() && index >= profile_start + fractions.len() {
             "shoulder_collar".to_string()
         } else {
             format!("profile_{i}")
         };
+        if extended.is_some() && index >= profile_start + fractions.len() {
+            let row = index - profile_start - fractions.len();
+            plan.vertex_roles.insert(
+                format!("shoulder_row_{row}"),
+                ring.iter()
+                    .copied()
+                    .filter(|v| plan.topology.vertices.contains_key(v))
+                    .collect(),
+            );
+            let pairs = (0..n)
+                .filter(|j| mouth.is_none() || *j >= 4)
+                .map(|j| key([ring[j], ring[(j + 1) % n]]))
+                .collect();
+            boundary_extrude::install_edge_role(&mut plan, &format!("shoulder_row_{row}"), &pairs);
+        }
         plan.vertex_roles.insert(
             ring_name.clone(),
             ring.iter()

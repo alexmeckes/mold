@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Bounded cut→bevel→directional shell→bend→subdivide native comparison.
 
-No timing claims. Native and kernel end policies differ: both explicitly discard
-|local y|>2 before the compared full-width interior sequence. Native shell is a
+No timing claims. Complete bevel endpoints are compared quantitatively before
+the separate shared interior sequence discards |local y|>2. Native shell is a
 region extrusion along +Z, not a claim of normal-thickness Solidify parity.
 """
 import argparse
@@ -172,6 +172,47 @@ def kernel(binary,out,case,reference):
         client.close()
 
 
+def endpoint_difference(native, kernel):
+    """Finite represented-surface samples, including all endpoints; no parity gate.
+
+    This is a bidirectional sampled distance, not a continuous Hausdorff bound.
+    Vertices, triangle edge midpoints and centroids probe each triangulated surface.
+    """
+    def sub(a,b): return [x-y for x,y in zip(a,b)]
+    def dot(a,b): return sum(x*y for x,y in zip(a,b))
+    def segment_distance(p,a,b):
+        ab=sub(b,a); length=dot(ab,ab)
+        t=max(0.,min(1.,dot(sub(p,a),ab)/length)) if length else 0.
+        return sum((p[i]-a[i]-t*ab[i])**2 for i in range(3))
+    def triangle_distance(p,a,b,c):
+        ab,ac,ap=sub(b,a),sub(c,a),sub(p,a)
+        aa,bb,cc=dot(ab,ab),dot(ab,ac),dot(ac,ac)
+        det=aa*cc-bb*bb
+        if det>0.:
+            u=(dot(ap,ab)*cc-dot(ap,ac)*bb)/det
+            v=(dot(ap,ac)*aa-dot(ap,ab)*bb)/det
+            if u>=0. and v>=0. and u+v<=1.:
+                return sum((ap[i]-u*ab[i]-v*ac[i])**2 for i in range(3))
+        return min(segment_distance(p,a,b),segment_distance(p,b,c),segment_distance(p,c,a))
+    def directed(source,target):
+        triangles=[[target['vertices'][i] for i in t] for t in target['triangles']]
+        samples=list(source['vertices'])
+        for triangle in source['triangles']:
+            a,b,c=[source['vertices'][i] for i in triangle]
+            samples.extend([[sum(v[i] for v in (a,b,c))/3 for i in range(3)]])
+            samples.extend([[(x+y)/2 for x,y in zip(u,v)] for u,v in ((a,b),(b,c),(c,a))])
+        distances=[math.sqrt(max(0.,min(triangle_distance(p,*t) for t in triangles))) for p in samples]
+        return dict(samples=len(samples),maximum=max(distances),rms=math.sqrt(sum(d*d for d in distances)/len(distances)))
+    def counts(mesh):
+        return dict(vertices=len(mesh['vertices']),edges=len(mesh['edges']),faces=len(mesh['faces']),
+                    triangles=len(mesh['triangles']),polygon_degrees=dict(Counter(str(len(f['vertices'])) for f in mesh['faces'])))
+    return dict(native=counts(native),kernel=counts(kernel),
+                native_to_kernel=directed(native,kernel),kernel_to_native=directed(kernel,native),
+                scope='complete untrimmed bevel including both endpoints',
+                distance_semantics='vertices, triangle edge midpoints and centroids to represented target triangles; not continuous Hausdorff',
+                equivalent=False,reason='distinct supported endpoint constructions; no forced topology or surface equivalence')
+
+
 def field_policy(stage, result):
     """Pin the observed bounded native policies; do not hide arbitrary field loss."""
     expected_uv = dict(source=0, cut=0, bevel_trim=6, shell=26, bend=26, subdivision=144)
@@ -199,8 +240,8 @@ def run(binary,blender,out,scales=(.5,1.,2.),orientations=(False,True)):
     inputs=[binary,ROOT/'scripts/blender_composition_compare.py',ROOT/'scripts/blender_composition_worker.py']
     hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
     summary=dict(intent='cut -> bevel -> directional shell -> bend -> subdivide',
-                 scope='bounded folded strip; matching full-width interior after explicit endband deletion',
-                 excluded='end transition topology, normal-offset Solidify semantics, performance',
+                 scope='complete bevel endpoint differences plus separate shared interior composition',
+                 excluded='normal-offset Solidify semantics, continuous Hausdorff guarantees, performance',
                  end_policy=dict(native_full=dict(faces=20,vertices=30,excluded_faces=8),kernel_full=dict(faces=18,vertices=26,excluded_faces=6),compared_interior=dict(faces=12,vertices=20)),
                  geometric_claim='cage positions and oriented quad incidence; differing derived triangle diagonals are counted and do not imply identical continuous surfaces',cases=[])
     for scale in scales:
@@ -219,6 +260,7 @@ def run(binary,blender,out,scales=(.5,1.,2.),orientations=(False,True)):
             raw_pairs=raw_mesh_equality(folder/'reference',folder/'gpu')
             assert reference['stages']==actual['stages'],'CPU/actual GPU stage mismatch'
             metrics=independent_checks(reference['stages'],case)
+            endpoint=endpoint_difference(json.loads((native_out/'bevel_full.json').read_text()),reference['stages']['bevel_full'])
             comparisons={stage:compare(native[stage],reference['stages'][stage]) for stage in STAGES}
             for stage,result in comparisons.items():
                 assert result['geometry_and_oriented_polygon_topology_match']
@@ -227,7 +269,7 @@ def run(binary,blender,out,scales=(.5,1.,2.),orientations=(False,True)):
                         blender=json.loads((native_out/'summary.json').read_text()),
                         backend=actual['backend'],adapter=actual['adapter'],native_command=command,
                         cpu_gpu_all_stage_records_exact=True,cpu_gpu_raw_polymesh_pairs=raw_pairs,metrics=metrics,native_metrics=native_metrics,
-                        comparisons=comparisons,
+                        complete_endpoint_comparison=endpoint,comparisons=comparisons,
                         field_policy='UV0 and seam differences pinned by stage; constant RGBA, material0, flat shading and zero creases must match. UV1 absent in both. Derived diagonals counted separately.')
             save(folder/'comparison.json',result);summary['cases'].append(result)
             save(out/'summary.json',summary)

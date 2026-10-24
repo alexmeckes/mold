@@ -101,6 +101,7 @@ fn native_capability_order_is_stable() {
             "profile_transition_controls_v1",
             "curved_profile_sections_v1",
             "modeling_composition_v1",
+            "flexible_profile_networks_v1",
         ]
     );
 }
@@ -6498,4 +6499,105 @@ fn modeling_composition_guards_abandoned_shell_receipt() {
             .to_string()
             .contains("modeling_composition_v1")
     );
+}
+
+#[test]
+fn extended_profiles_capability_guards_all_api_shapes_and_ledgers() {
+    let capability = "flexible_profile_networks_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&capability.into())
+    );
+    for kind in ["quad_profile_network_extended"] {
+        let params = if kind == "directional_quad_shell" {
+            serde_json::json!({"thickness":0.0625,"placement":"centered","direction":[0.,0.,1.]})
+        } else {
+            serde_json::json!({"section":crate::program_quad_profile_network_curved::tests::direct_params(),"shoulder_spacing":[]})
+        };
+        let mut direct_parameters = serde_json::json!({"faces":[],"params":params});
+        let mut selected = serde_json::json!({"kind":kind,"params":params});
+        if kind == "quad_profile_network_extended" {
+            direct_parameters["edges"] = serde_json::json!([]);
+            selected["graph"] = serde_json::json!("first");
+        }
+        let direct = Command::Operation {
+            operation: serde_json::from_value(
+                serde_json::json!({"kind":kind,"parameters":direct_parameters}),
+            )
+            .unwrap(),
+            output_prefix: None,
+        };
+        let selection = Command::ApplyToSelection {
+            name: "first".into(),
+            operation: serde_json::from_value(selected).unwrap(),
+            output_prefix: None,
+        };
+        let program = crate::program_quad_profile_network_extended::tests::variant_program();
+        let mut nested = program.clone();
+        nested.steps = vec![program::Step {
+            name: "body".into(),
+            action: program::Action::Body {
+                steps: program.steps.clone(),
+                outputs: Default::default(),
+            },
+        }];
+        for command in [
+            direct,
+            selection,
+            Command::DefineProgram {
+                program: program.clone(),
+            },
+            Command::DefineProgram {
+                program: nested.clone(),
+            },
+        ] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                match location {
+                    0 => state.history[0].commands = vec![command.clone()],
+                    1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    _ => {
+                        state.history.clear();
+                        state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                    }
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} location {location}"
+                );
+            }
+        }
+        for definition in [program, nested] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let program = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = program,
+                    1 => state.history[0].before.program = program,
+                    _ => state.history[0].after.program = program,
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} program location {location}"
+                );
+            }
+        }
+    }
 }

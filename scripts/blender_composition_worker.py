@@ -112,7 +112,8 @@ def run(case, out):
                            'bmesh.ops.delete (matching endband exclusion)',
                            'bmesh.ops.extrude_face_region(use_keep_orig=True)',
                            'bmesh.ops.translate', 'SimpleDeform BEND Y', 'Subdivision CATMULL_CLARK'],
-                semantics='directional extrusion, not Solidify normal-offset equivalence')
+                semantics='directional extrusion, not Solidify normal-offset equivalence',
+                complete_endpoint_snapshot='bevel_full.json includes every native bevel face before optional shared-interior deletion')
 
 
 def main():

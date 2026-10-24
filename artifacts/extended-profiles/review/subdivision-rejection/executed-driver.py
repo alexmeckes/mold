@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Editable chest armor: circuit border, oblique variable Y rib, outlet, shell.
+
+All outputs are fresh; reference and actual GPU execution are explicitly selected.
+Independent finite geometry checks are separate from exact executor comparisons.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+import math
+from pathlib import Path
+from check import ROOT, Client, fresh_output, save
+from verify_modeling_composition import load_program
+from verify_quad_profile_graph import prefix
+from verify_quad_bevel_routes import inspect_mesh, inspect_subdivision
+from verify_connected_bevels import refs, canonical_mesh
+from verify_curved_modeling import connectivity
+
+STAGES = ['colors', 'border', 'reinforcement', 'outlet', 'shell', 'smooth']
+
+
+def signed_volume(mesh):
+    total = 0.
+    for face in mesh['faces'].values():
+        p = [mesh['vertices'][str(v)] for v in face['vertices']]
+        triangles = [(0,1,3),(1,2,3)] if face.get('quad_diagonal') == 'one_three' else [(0,1,2),(0,2,3)]
+        for i,j,k in triangles:
+            a,b,c=p[i],p[j],p[k]
+            cross=[b[1]*c[2]-b[2]*c[1], b[2]*c[0]-b[0]*c[2], b[0]*c[1]-b[1]*c[0]]
+            total += sum(x*y for x,y in zip(a,cross))/6
+    return total
+
+
+def finite_feature_checks(client, stage, mesh):
+    report = {}
+    if stage == 'reinforcement':
+        centers = refs(client, 'reinforcement.vertices.junctions')
+        assert len(centers)==1
+        assert mesh['vertices'][centers[0]] == [.125,.125,.125]
+        # Three authored non-collinear arm directions form an oblique Y.
+        directions=[[-2.125,-.125],[1.875,-.125],[-.125,1.875]]
+        cross=lambda a,b:a[0]*b[1]-a[1]*b[0]
+        assert all(abs(cross(a,b))>.01 for i,a in enumerate(directions) for b in directions[i+1:])
+        report['independent_oblique_junction_position'] = mesh['vertices'][centers[0]]
+        points=list(mesh['vertices'].values())
+        # Original graph node at the widened attachment has a local station depth.
+        assert any(abs(p[0]-2)<1e-7 and abs(p[1])<1e-7 and abs(p[2]-.09375)<1e-7 for p in points)
+        report['independent_station_node_depth']=.09375
+        # Independent station cross-section witnesses: right run direction is
+        # (15,-1)/sqrt(226), and the authored station interpolates wall knot ratios.
+        normal=[1/math.sqrt(226),15/math.sqrt(226)]
+        witnesses=[]
+        for radius,depth in [(.34375,.09375),(.46875,.0703125),(.59375,0.),(.71875,0.)]:
+            for sign in (-1,1):
+                expected=[2+sign*radius*normal[0],sign*radius*normal[1],depth]
+                error=min(max(abs(a-b) for a,b in zip(expected,p)) for p in points)
+                assert error<2e-6,(expected,error)
+                witnesses.append(dict(half_width=radius,depth=depth,maximum_coordinate_error=error))
+        report['independent_variable_station_section']=witnesses
+    if stage == 'border':
+        # Every retained island face and vertex is checked by the caller, rather
+        # than assuming matching CPU/GPU output proves locality.
+        report['recess_depth_bounds']=[min(p[2] for p in mesh['vertices'].values()),max(p[2] for p in mesh['vertices'].values())]
+        assert abs(report['recess_depth_bounds'][0]+.0625)<1e-7
+        assert report['recess_depth_bounds'][1]==0.
+    if stage == 'outlet':
+        boundary={}
+        for f in mesh['faces'].values():
+            vs=list(map(str,f['vertices']))
+            for a,b in zip(vs,vs[1:]+vs[:1]):
+                edge=tuple(sorted((a,b)));boundary[edge]=boundary.get(edge,0)+1
+        mouth={v for e,n in boundary.items() if n==1 for v in e if abs(mesh['vertices'][v][0]-4)<1e-7}
+        depths={round(mesh['vertices'][v][2],7) for v in mouth}
+        assert -.125 in depths and 0. in depths
+        report['true_sheet_boundary_outlet_depths']=sorted(depths)
+    return report
+
+
+def recovery(client, folder, baseline):
+    path=folder/'editable.native.json';client.call(dict(command='save',path=str(path)))
+    request=dict(command='apply',request_id='regenerate-rib',expected_revision=1,
+                 commands=[dict(command='set_parameters',values={'rib_depth':.109375,'end_pole':.5})])
+    prepared=client.call(dict(request,command='prepare'))
+    assert client.call(dict(command='get_mesh'))['mesh']==baseline
+    client.call(dict(command='discard',token=prepared['token']))
+    client.call(request)
+    assert client.call(request)['receipt']['replayed']
+    changed=client.call(dict(command='get_mesh'))['mesh']
+    assert connectivity(changed)==connectivity(baseline)
+    assert changed['vertices']!=baseline['vertices']
+    failed=client.call(dict(command='apply',request_id='reject-out-of-range',expected_revision=2,
+        commands=[dict(command='set_parameters',values={'rib_depth':1.})]),ok=False)
+    assert failed['revision']==2 and client.call(dict(command='get_mesh'))['mesh']==changed
+    client.call(dict(command='undo',expected_revision=2));assert client.call(dict(command='get_mesh'))['mesh']==baseline
+    client.call(dict(command='redo',expected_revision=3));assert client.call(dict(command='get_mesh'))['mesh']==changed
+    client.call(dict(command='load',expected_revision=4,path=str(path)));client.call(request)
+    assert canonical_mesh(client.call(dict(command='get_mesh'))['mesh'])==canonical_mesh(changed)
+    return dict(private_preview_discard=True,replay=True,regeneration=True,regenerated_parameters={'rib_depth':.109375,'end_pole':.5},rejection_atomic=True,undo_redo=True,native_continuation=True),changed
+
+
+def run(binary, output, reference, program):
+    output.mkdir();meshes={};exports={};reports={}
+    for stage in STAGES:
+        folder=output/stage;folder.mkdir()
+        client=Client(binary,folder,reference,response_timeout=600)
+        try:
+            caps=client.call(dict(command='capabilities'))
+            assert (caps['backend']=='explicit-reference')==reference
+            if not reference: assert caps['adapter']
+            client.call(dict(command='describe_operation',operation='quad_profile_network_extended'))
+            request=dict(command='apply',request_id='build',expected_revision=0,
+                         commands=[dict(command='define_program',program=prefix(program,stage))])
+            private=client.call(dict(request,command='prepare'))
+            assert not client.call(dict(command='get_mesh'))['mesh']['faces']
+            client.call(dict(command='commit',token=private['token']))
+            assert client.call(request)['receipt']['replayed']
+            mesh=client.call(dict(command='get_mesh'))['mesh'];meshes[stage]=mesh
+            reports[stage]=inspect_mesh(mesh,stage in ('shell','smooth'))
+            reports[stage]['feature']=finite_feature_checks(client,stage,mesh)
+            if stage=='border':
+                retained=[]
+                for key,face in meshes['colors']['faces'].items():
+                    ps=[meshes['colors']['vertices'][str(v)] for v in face['vertices']]
+                    if all(-7<=p[0]<=-5 and -7<=p[1]<=-5 for p in ps):
+                        assert mesh['faces'][key]==face
+                        assert all(mesh['vertices'][str(v)]==meshes['colors']['vertices'][str(v)] for v in face['vertices'])
+                        retained.append(key)
+                assert len(retained)==4
+                reports[stage]['exact_retained_island_faces']=4
+            if stage=='shell':
+                source=meshes['outlet'];thickness=program['parameters']['thickness']['value']
+                assert len(mesh['vertices'])==2*len(source['vertices'])
+                assert len(mesh['faces'])==2*len(source['faces'])+reports['outlet']['boundary_edges']
+                # Complete source is a single graph over the 12x12 footprint.
+                volume=signed_volume(mesh);assert abs(volume-144*thickness)<1e-4
+                reports[stage]['independent_volume']=dict(expected=144*thickness,measured=volume)
+            if stage=='smooth':inspect_subdivision(meshes['shell'],mesh)
+            save(folder/'mesh.json',mesh)
+            client.call(dict(command='view',path=str(folder/'viewer.html')))
+            client.call(dict(command='export_glb',path=str(folder/'model.glb')))
+            exports[stage]=(folder/'model.glb').read_bytes()
+            if stage in ('shell','smooth'):
+                reports[stage]['recovery'],changed=recovery(client,folder,mesh)
+                meshes[stage+'_regenerated']=changed;save(folder/'regenerated.mesh.json',changed)
+            print(f'{output.name}: {stage} verified',flush=True)
+        finally:client.close()
+    report=dict(backend=caps['backend'],adapter=caps['adapter'],stages=reports,
+                limitations='finite represented quad geometry; directional shell separation; no analytic continuity, automatic retopology or performance claim')
+    save(output/'report.json',report)
+    return meshes,exports,report
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out',required=True,type=Path)
+    parser.add_argument('--binary',type=Path,default=ROOT/'target/release/mesh-cli')
+    parser.add_argument('--mode',choices=['reference','gpu','both'],default='both')
+    args=parser.parse_args();out=fresh_output(args.out);binary=args.binary.resolve()
+    path=ROOT/'docs/examples/extended-profiles.jsonl';original=path.read_bytes();program=load_program(path)
+    inputs=[binary,Path(__file__).resolve(),path]
+    hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
+    (out/'program.jsonl').write_bytes(original)
+    modes=['reference','gpu'] if args.mode=='both' else [args.mode]
+    with ThreadPoolExecutor(max_workers=len(modes)) as pool:
+        pending={mode:pool.submit(run,binary,out/mode,mode=='reference',program) for mode in modes}
+        results={mode:future.result() for mode,future in pending.items()}
+    if args.mode=='both':
+        assert results['reference'][0]==results['gpu'][0]
+        assert results['reference'][1]==results['gpu'][1]
+    assert hashes=={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
+    save(out/'summary.json',dict(status='passed',input_sha256=hashes,exact_stage_mesh_and_glb_equality=args.mode=='both',
+                                mesh_snapshots_per_executor=len(next(iter(results.values()))[0]),
+                                glb_snapshots_per_executor=len(next(iter(results.values()))[1]),
+                                reports={mode:value[2] for mode,value in results.items()}))
+    print(json.dumps(dict(status='passed',output=str(out))))
+
+
+if __name__=='__main__':main()

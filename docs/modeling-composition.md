@@ -11,6 +11,11 @@ receipts require `modeling_composition_v1`. Geometric controls retain f64 throug
 program compilation and native persistence. Planning and publication validation
 remain on the CPU; recipe execution uses the configured executor.
 
+The separate [flexible profile extension](extended-profiles.md) adds bounded oblique
+Y junctions, varying section stations, closed annular circuits and true boundary
+outlets to the curved section vocabulary. Its operation and native capability are
+separate from the composition operations described here.
+
 ## Connected wall sections
 
 `quad_profile_network_blended` takes a face disk, a separate graph edge selection,

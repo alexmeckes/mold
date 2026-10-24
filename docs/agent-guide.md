@@ -499,6 +499,16 @@ not surface normals, and requires every source triangle to face that direction.
 Both require `modeling_composition_v1`. Existing field, precision and downstream
 subdivision limits still apply; follow the composed example before adapting dimensions.
 
+[Extended profile networks](extended-profiles.md) use the separate
+`quad_profile_network_extended` operation and `flexible_profile_networks_v1`
+capability. Its `params.section` wraps the curved controls, and
+`params.shoulder_spacing` authors fractions across the shoulder collar. Wall knots
+are normalized to the default section and scaled at each station. Resolve every
+station through an exactly-one-vertex target. Trees use a selected planar disk;
+closed convex circuits use a selected annulus and preserve the unselected island.
+The source selection and graph selection have separate topology requirements.
+Consult the feature guide for end-control semantics and downstream shell limits.
+
 [Quad-chain bevels](curved-modeling.md#quad-chain-bevel) accept two-sided quad
 collars through valence-four interior vertices. Width measures physical setback
 along existing transverse source edges; profile coefficients retain authored

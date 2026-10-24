@@ -1,0 +1,32 @@
+{
+  "status": "passed",
+  "input_sha256": {
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/extended-profiles-binary-api-final-20261024/mesh-cli": "4ddb36baf7bb4b347d614c62166680eee2882719ad8d41774caea3edbde5b887",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/docs/examples/extended-profiles.jsonl": "1428a828e94b158799b7d02f1a0516ad1843efe980fb5384bfb39539f06a8f86",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/extended-profile-review-20261024/checks/final_api_audit.py": "a02f7c3f3e20d7bc17305b39f6a11e59609ece7b5dda539b93f50d1ffafe14ac",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/extended-profiles-final-20261024/executed-driver.py": "9e340f82492cff96e7f4dbd8d8b650e16ac1c65ccbdf00eb005c701bda7f41d4",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/extended-profiles-final-20261024/program.jsonl": "1428a828e94b158799b7d02f1a0516ad1843efe980fb5384bfb39539f06a8f86"
+  },
+  "reports": {
+    "reference": {
+      "backend": "explicit-reference",
+      "adapter": null,
+      "exact_full_example_mesh_and_glb_match": true,
+      "discovery_mouth_and_support_roles": true,
+      "intersection_query": null
+    },
+    "gpu": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "exact_full_example_mesh_and_glb_match": true,
+      "discovery_mouth_and_support_roles": true,
+      "intersection_query": "CPU spatial query on actual GPU mesh: zero intersections"
+    }
+  }
+}

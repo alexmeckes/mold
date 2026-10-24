@@ -1,0 +1,1755 @@
+{
+  "source_directory": "artifacts/local/extended-endpoints-final-20261024",
+  "compression": "gzip level9 with mtime0 and empty embedded filename; decompression reproduces original bytes",
+  "files": [
+    {
+      "source": "scale-0.5-rotation-0/blender.log",
+      "stored": "scale-0.5-rotation-0/blender.log",
+      "encoding": "identity",
+      "original_bytes": 104,
+      "original_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb",
+      "stored_bytes": 104,
+      "stored_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb"
+    },
+    {
+      "source": "scale-0.5-rotation-0/comparison.json",
+      "stored": "scale-0.5-rotation-0/comparison.json",
+      "encoding": "identity",
+      "original_bytes": 83372,
+      "original_sha256": "5b5d395d9aeb8da8b2364197a77a396534e5f644f07bfdcc0d64827f86472f94",
+      "stored_bytes": 83372,
+      "stored_sha256": "5b5d395d9aeb8da8b2364197a77a396534e5f644f07bfdcc0d64827f86472f94"
+    },
+    {
+      "source": "scale-0.5-rotation-0/fixture.json",
+      "stored": "scale-0.5-rotation-0/fixture.json",
+      "encoding": "identity",
+      "original_bytes": 3121,
+      "original_sha256": "88ecb9a502e67245e5feac2aa564dc2b5f9cd1b8931ca43af1f028758f8be20e",
+      "stored_bytes": 3121,
+      "stored_sha256": "88ecb9a502e67245e5feac2aa564dc2b5f9cd1b8931ca43af1f028758f8be20e"
+    },
+    {
+      "source": "scale-0.5-rotation-0/gpu/bend.mesh.json",
+      "stored": "scale-0.5-rotation-0/gpu/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41182,
+      "original_sha256": "a06da19d11b67f62fca4c81676f7b7fb7e4e4b6dace3f7dee22bb1d6f68e9f40",
+      "stored_bytes": 41182,
+      "stored_sha256": "a06da19d11b67f62fca4c81676f7b7fb7e4e4b6dace3f7dee22bb1d6f68e9f40"
+    },
+    {
+      "source": "scale-0.5-rotation-0/gpu/bevel_full.mesh.json",
+      "stored": "scale-0.5-rotation-0/gpu/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20336,
+      "original_sha256": "e4866dbb6442b0cedf17d5f28a99122cb5fc9d65009c0fe6f22f8d1b4b200715",
+      "stored_bytes": 20336,
+      "stored_sha256": "e4866dbb6442b0cedf17d5f28a99122cb5fc9d65009c0fe6f22f8d1b4b200715"
+    },
+    {
+      "source": "scale-0.5-rotation-0/gpu/bevel_trim.mesh.json",
+      "stored": "scale-0.5-rotation-0/gpu/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14137,
+      "original_sha256": "019d885d5988d85f136bb0a919defccb03c7ecddaab2f6e92ffc1658b2cfabfe",
+      "stored_bytes": 14137,
+      "stored_sha256": "019d885d5988d85f136bb0a919defccb03c7ecddaab2f6e92ffc1658b2cfabfe"
+    },
+    {
+      "source": "scale-0.5-rotation-0/gpu/cut.mesh.json",
+      "stored": "scale-0.5-rotation-0/gpu/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11343,
+      "original_sha256": "435031c6fd7c315c89fd21eb8e67ac4151ab66af3edcec0afc516a7a3635c41a",
+      "stored_bytes": 11343,
+      "stored_sha256": "435031c6fd7c315c89fd21eb8e67ac4151ab66af3edcec0afc516a7a3635c41a"
+    },
+    {
+      "source": "scale-0.5-rotation-0/gpu/protocol.json",
+      "stored": "scale-0.5-rotation-0/gpu/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1602373,
+      "original_sha256": "d7df0cf4063ca2bab24735619879681393a3aa4ec1dc32badc7282afc46194b9",
+      "stored_bytes": 150761,
+      "stored_sha256": "bdd09d36871b461b531085d28fb18d9b2a5fa4fc1c4283f181d461e183bc2b02"
+    },
+    {
+      "source": "scale-0.5-rotation-0/gpu/shell.mesh.json",
+      "stored": "scale-0.5-rotation-0/gpu/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40626,
+      "original_sha256": "fdd7f2380af57bfb2fb07ca3f18cdb99e41a9ad6533fd9bd3c660866fe83ae38",
+      "stored_bytes": 40626,
+      "stored_sha256": "fdd7f2380af57bfb2fb07ca3f18cdb99e41a9ad6533fd9bd3c660866fe83ae38"
+    },
+    {
+      "source": "scale-0.5-rotation-0/gpu/source.mesh.json",
+      "stored": "scale-0.5-rotation-0/gpu/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "ba896ffa0e0601abedbfba731b6dae1838fd79c4e08feb7cfa07ebe51af426ed",
+      "stored_bytes": 9117,
+      "stored_sha256": "ba896ffa0e0601abedbfba731b6dae1838fd79c4e08feb7cfa07ebe51af426ed"
+    },
+    {
+      "source": "scale-0.5-rotation-0/gpu/source.obj",
+      "stored": "scale-0.5-rotation-0/gpu/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1071,
+      "original_sha256": "f0feb0f425365b940dd45d1261a4170617bdf13645cc606e08e522f6a591a0c3",
+      "stored_bytes": 1071,
+      "stored_sha256": "f0feb0f425365b940dd45d1261a4170617bdf13645cc606e08e522f6a591a0c3"
+    },
+    {
+      "source": "scale-0.5-rotation-0/gpu/stderr.log",
+      "stored": "scale-0.5-rotation-0/gpu/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-0.5-rotation-0/gpu/subdivision.mesh.json",
+      "stored": "scale-0.5-rotation-0/gpu/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 166548,
+      "original_sha256": "3c0bdb86600507da849ced86976921c04c558b6ee692ec9ba38da75e9d7d927b",
+      "stored_bytes": 7898,
+      "stored_sha256": "b70f1430c7cf060a974a33750cd2056202a23d127e580c0dc98c8ba6c52895d1"
+    },
+    {
+      "source": "scale-0.5-rotation-0/native/bend.json",
+      "stored": "scale-0.5-rotation-0/native/bend.json",
+      "encoding": "identity",
+      "original_bytes": 45106,
+      "original_sha256": "094cf61b25df260ea711007e78514836e993b417b90f11664c8993a3d42a767c",
+      "stored_bytes": 45106,
+      "stored_sha256": "094cf61b25df260ea711007e78514836e993b417b90f11664c8993a3d42a767c"
+    },
+    {
+      "source": "scale-0.5-rotation-0/native/bevel_full.json",
+      "stored": "scale-0.5-rotation-0/native/bevel_full.json",
+      "encoding": "identity",
+      "original_bytes": 24924,
+      "original_sha256": "8d5407685853e5ed5d1fd31588ba9238066e0847935fd011e46824f5af01eeda",
+      "stored_bytes": 24924,
+      "stored_sha256": "8d5407685853e5ed5d1fd31588ba9238066e0847935fd011e46824f5af01eeda"
+    },
+    {
+      "source": "scale-0.5-rotation-0/native/bevel_trim.json",
+      "stored": "scale-0.5-rotation-0/native/bevel_trim.json",
+      "encoding": "identity",
+      "original_bytes": 15299,
+      "original_sha256": "deac3252901944e9b6fdbeb569152253f1f2424bd6af65a30352d51d80b6a493",
+      "stored_bytes": 15299,
+      "stored_sha256": "deac3252901944e9b6fdbeb569152253f1f2424bd6af65a30352d51d80b6a493"
+    },
+    {
+      "source": "scale-0.5-rotation-0/native/cut.json",
+      "stored": "scale-0.5-rotation-0/native/cut.json",
+      "encoding": "identity",
+      "original_bytes": 12169,
+      "original_sha256": "e70f84718e21b39a29cef7a8a9086eacdce7691d043f19819eeac7c282992506",
+      "stored_bytes": 12169,
+      "stored_sha256": "e70f84718e21b39a29cef7a8a9086eacdce7691d043f19819eeac7c282992506"
+    },
+    {
+      "source": "scale-0.5-rotation-0/native/native.blend",
+      "stored": "scale-0.5-rotation-0/native/native.blend",
+      "encoding": "identity",
+      "original_bytes": 95339,
+      "original_sha256": "060a4e40bc322ea7d6a2236854073268ee563314cb7854c2021c99a20b957433",
+      "stored_bytes": 95339,
+      "stored_sha256": "060a4e40bc322ea7d6a2236854073268ee563314cb7854c2021c99a20b957433"
+    },
+    {
+      "source": "scale-0.5-rotation-0/native/shell.json",
+      "stored": "scale-0.5-rotation-0/native/shell.json",
+      "encoding": "identity",
+      "original_bytes": 44530,
+      "original_sha256": "5b622a5e4fb01c39f14dd1e94ac1293b504bd062d9c5af22fd22e6b4a1a28abe",
+      "stored_bytes": 44530,
+      "stored_sha256": "5b622a5e4fb01c39f14dd1e94ac1293b504bd062d9c5af22fd22e6b4a1a28abe"
+    },
+    {
+      "source": "scale-0.5-rotation-0/native/source.json",
+      "stored": "scale-0.5-rotation-0/native/source.json",
+      "encoding": "identity",
+      "original_bytes": 9757,
+      "original_sha256": "40c9e3580ac4ee45b2d41b53256a92241d8cf9f8fedd98be6bd725b63a4a28e6",
+      "stored_bytes": 9757,
+      "stored_sha256": "40c9e3580ac4ee45b2d41b53256a92241d8cf9f8fedd98be6bd725b63a4a28e6"
+    },
+    {
+      "source": "scale-0.5-rotation-0/native/subdivision.json",
+      "stored": "scale-0.5-rotation-0/native/subdivision.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 184007,
+      "original_sha256": "92f5d5f4a1e16f36082e5403acca572f5dbc31dd5d22f791524c48ebdfda578f",
+      "stored_bytes": 9858,
+      "stored_sha256": "fcee94488fab5a28c4b8fcb51a9c1b2f73e7fc5c8b332eb5c22ba9ab4cb1d949"
+    },
+    {
+      "source": "scale-0.5-rotation-0/native/summary.json",
+      "stored": "scale-0.5-rotation-0/native/summary.json",
+      "encoding": "identity",
+      "original_bytes": 624,
+      "original_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec",
+      "stored_bytes": 624,
+      "stored_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec"
+    },
+    {
+      "source": "scale-0.5-rotation-0/reference/bend.mesh.json",
+      "stored": "scale-0.5-rotation-0/reference/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41182,
+      "original_sha256": "a06da19d11b67f62fca4c81676f7b7fb7e4e4b6dace3f7dee22bb1d6f68e9f40",
+      "stored_bytes": 41182,
+      "stored_sha256": "a06da19d11b67f62fca4c81676f7b7fb7e4e4b6dace3f7dee22bb1d6f68e9f40"
+    },
+    {
+      "source": "scale-0.5-rotation-0/reference/bevel_full.mesh.json",
+      "stored": "scale-0.5-rotation-0/reference/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20336,
+      "original_sha256": "e4866dbb6442b0cedf17d5f28a99122cb5fc9d65009c0fe6f22f8d1b4b200715",
+      "stored_bytes": 20336,
+      "stored_sha256": "e4866dbb6442b0cedf17d5f28a99122cb5fc9d65009c0fe6f22f8d1b4b200715"
+    },
+    {
+      "source": "scale-0.5-rotation-0/reference/bevel_trim.mesh.json",
+      "stored": "scale-0.5-rotation-0/reference/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14137,
+      "original_sha256": "019d885d5988d85f136bb0a919defccb03c7ecddaab2f6e92ffc1658b2cfabfe",
+      "stored_bytes": 14137,
+      "stored_sha256": "019d885d5988d85f136bb0a919defccb03c7ecddaab2f6e92ffc1658b2cfabfe"
+    },
+    {
+      "source": "scale-0.5-rotation-0/reference/cut.mesh.json",
+      "stored": "scale-0.5-rotation-0/reference/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11343,
+      "original_sha256": "435031c6fd7c315c89fd21eb8e67ac4151ab66af3edcec0afc516a7a3635c41a",
+      "stored_bytes": 11343,
+      "stored_sha256": "435031c6fd7c315c89fd21eb8e67ac4151ab66af3edcec0afc516a7a3635c41a"
+    },
+    {
+      "source": "scale-0.5-rotation-0/reference/protocol.json",
+      "stored": "scale-0.5-rotation-0/reference/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1601614,
+      "original_sha256": "bcd543e680789ae33f6eed550cf6097bc378c1618b763612d008727c17bd1a97",
+      "stored_bytes": 150445,
+      "stored_sha256": "c2e1414b1c179ebf9c9918512fbd042fc74ffb5b19cbe6e082e62e1c87664ee6"
+    },
+    {
+      "source": "scale-0.5-rotation-0/reference/shell.mesh.json",
+      "stored": "scale-0.5-rotation-0/reference/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40626,
+      "original_sha256": "fdd7f2380af57bfb2fb07ca3f18cdb99e41a9ad6533fd9bd3c660866fe83ae38",
+      "stored_bytes": 40626,
+      "stored_sha256": "fdd7f2380af57bfb2fb07ca3f18cdb99e41a9ad6533fd9bd3c660866fe83ae38"
+    },
+    {
+      "source": "scale-0.5-rotation-0/reference/source.mesh.json",
+      "stored": "scale-0.5-rotation-0/reference/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "ba896ffa0e0601abedbfba731b6dae1838fd79c4e08feb7cfa07ebe51af426ed",
+      "stored_bytes": 9117,
+      "stored_sha256": "ba896ffa0e0601abedbfba731b6dae1838fd79c4e08feb7cfa07ebe51af426ed"
+    },
+    {
+      "source": "scale-0.5-rotation-0/reference/source.obj",
+      "stored": "scale-0.5-rotation-0/reference/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1071,
+      "original_sha256": "f0feb0f425365b940dd45d1261a4170617bdf13645cc606e08e522f6a591a0c3",
+      "stored_bytes": 1071,
+      "stored_sha256": "f0feb0f425365b940dd45d1261a4170617bdf13645cc606e08e522f6a591a0c3"
+    },
+    {
+      "source": "scale-0.5-rotation-0/reference/stderr.log",
+      "stored": "scale-0.5-rotation-0/reference/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-0.5-rotation-0/reference/subdivision.mesh.json",
+      "stored": "scale-0.5-rotation-0/reference/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 166548,
+      "original_sha256": "3c0bdb86600507da849ced86976921c04c558b6ee692ec9ba38da75e9d7d927b",
+      "stored_bytes": 7898,
+      "stored_sha256": "b70f1430c7cf060a974a33750cd2056202a23d127e580c0dc98c8ba6c52895d1"
+    },
+    {
+      "source": "scale-0.5-rotation-90/blender.log",
+      "stored": "scale-0.5-rotation-90/blender.log",
+      "encoding": "identity",
+      "original_bytes": 104,
+      "original_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb",
+      "stored_bytes": 104,
+      "stored_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb"
+    },
+    {
+      "source": "scale-0.5-rotation-90/comparison.json",
+      "stored": "scale-0.5-rotation-90/comparison.json",
+      "encoding": "identity",
+      "original_bytes": 83368,
+      "original_sha256": "7725d7ca7a1513dc1ca6a9bc0305047d498788b86a357a2c7c254a61e3a32c41",
+      "stored_bytes": 83368,
+      "stored_sha256": "7725d7ca7a1513dc1ca6a9bc0305047d498788b86a357a2c7c254a61e3a32c41"
+    },
+    {
+      "source": "scale-0.5-rotation-90/fixture.json",
+      "stored": "scale-0.5-rotation-90/fixture.json",
+      "encoding": "identity",
+      "original_bytes": 3128,
+      "original_sha256": "9b0120838870c2051d14f690f667ba6251ae9093381e17318b9c49eac3cf1bad",
+      "stored_bytes": 3128,
+      "stored_sha256": "9b0120838870c2051d14f690f667ba6251ae9093381e17318b9c49eac3cf1bad"
+    },
+    {
+      "source": "scale-0.5-rotation-90/gpu/bend.mesh.json",
+      "stored": "scale-0.5-rotation-90/gpu/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41428,
+      "original_sha256": "1e861b1ea8d4d7fa4c3dcabda3a0aace8306d14b17fd94d5cb6056b86c5e2904",
+      "stored_bytes": 41428,
+      "stored_sha256": "1e861b1ea8d4d7fa4c3dcabda3a0aace8306d14b17fd94d5cb6056b86c5e2904"
+    },
+    {
+      "source": "scale-0.5-rotation-90/gpu/bevel_full.mesh.json",
+      "stored": "scale-0.5-rotation-90/gpu/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20341,
+      "original_sha256": "5b369335f12dd81ed4b813b27b9b6251ea89b40fd06444c45f0c067ca8d5c971",
+      "stored_bytes": 20341,
+      "stored_sha256": "5b369335f12dd81ed4b813b27b9b6251ea89b40fd06444c45f0c067ca8d5c971"
+    },
+    {
+      "source": "scale-0.5-rotation-90/gpu/bevel_trim.mesh.json",
+      "stored": "scale-0.5-rotation-90/gpu/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14142,
+      "original_sha256": "43aca2a7a5e9b7c9a93423e5198a3b632c184f70d32da8cd88f1499ab018d838",
+      "stored_bytes": 14142,
+      "stored_sha256": "43aca2a7a5e9b7c9a93423e5198a3b632c184f70d32da8cd88f1499ab018d838"
+    },
+    {
+      "source": "scale-0.5-rotation-90/gpu/cut.mesh.json",
+      "stored": "scale-0.5-rotation-90/gpu/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11346,
+      "original_sha256": "241eed866623d1c8ab45c59496dde2f23c8c1367c394ee5fcd5eb379e64d2294",
+      "stored_bytes": 11346,
+      "stored_sha256": "241eed866623d1c8ab45c59496dde2f23c8c1367c394ee5fcd5eb379e64d2294"
+    },
+    {
+      "source": "scale-0.5-rotation-90/gpu/protocol.json",
+      "stored": "scale-0.5-rotation-90/gpu/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1604299,
+      "original_sha256": "88467a00a203163be4e5b47f045376dcdb7af3d87dcdb9a91d4b303c8ce1d2ba",
+      "stored_bytes": 151645,
+      "stored_sha256": "216ce6e1260445200f910473b1892c3bb974f312ed79c42a0a47bdabb3970d0b"
+    },
+    {
+      "source": "scale-0.5-rotation-90/gpu/shell.mesh.json",
+      "stored": "scale-0.5-rotation-90/gpu/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40636,
+      "original_sha256": "c12e6361075549a273cb951879b2ec3b6c96ee0a3afafc537ebab1251baecab6",
+      "stored_bytes": 40636,
+      "stored_sha256": "c12e6361075549a273cb951879b2ec3b6c96ee0a3afafc537ebab1251baecab6"
+    },
+    {
+      "source": "scale-0.5-rotation-90/gpu/source.mesh.json",
+      "stored": "scale-0.5-rotation-90/gpu/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "8dfab62c38a1bb9bf7ef049a50d93eb7644bfd0afff494d4934a7ef4bda17408",
+      "stored_bytes": 9117,
+      "stored_sha256": "8dfab62c38a1bb9bf7ef049a50d93eb7644bfd0afff494d4934a7ef4bda17408"
+    },
+    {
+      "source": "scale-0.5-rotation-90/gpu/source.obj",
+      "stored": "scale-0.5-rotation-90/gpu/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1074,
+      "original_sha256": "caf75e7592add759c550badc2b7689590c170919628603dcb4e8fd6eb8de1b63",
+      "stored_bytes": 1074,
+      "stored_sha256": "caf75e7592add759c550badc2b7689590c170919628603dcb4e8fd6eb8de1b63"
+    },
+    {
+      "source": "scale-0.5-rotation-90/gpu/stderr.log",
+      "stored": "scale-0.5-rotation-90/gpu/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-0.5-rotation-90/gpu/subdivision.mesh.json",
+      "stored": "scale-0.5-rotation-90/gpu/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 168195,
+      "original_sha256": "7bc841fd379693387bf64041643f0834d90321aee9ce8f954f97afcc33460003",
+      "stored_bytes": 8449,
+      "stored_sha256": "c3ddb717b56740c62b43cce032fdd9becb18d16c6b49e8db4a822b14b1bda34b"
+    },
+    {
+      "source": "scale-0.5-rotation-90/native/bend.json",
+      "stored": "scale-0.5-rotation-90/native/bend.json",
+      "encoding": "identity",
+      "original_bytes": 45339,
+      "original_sha256": "1d1cb12f531e9368f3a0a8f2cdae65817f2f0901bca8a28491947a613335cbf3",
+      "stored_bytes": 45339,
+      "stored_sha256": "1d1cb12f531e9368f3a0a8f2cdae65817f2f0901bca8a28491947a613335cbf3"
+    },
+    {
+      "source": "scale-0.5-rotation-90/native/bevel_full.json",
+      "stored": "scale-0.5-rotation-90/native/bevel_full.json",
+      "encoding": "identity",
+      "original_bytes": 24931,
+      "original_sha256": "cdd36e77c9d20fd5363166c3fef9a4117a53957b5a2b136d4c4a2081441df73f",
+      "stored_bytes": 24931,
+      "stored_sha256": "cdd36e77c9d20fd5363166c3fef9a4117a53957b5a2b136d4c4a2081441df73f"
+    },
+    {
+      "source": "scale-0.5-rotation-90/native/bevel_trim.json",
+      "stored": "scale-0.5-rotation-90/native/bevel_trim.json",
+      "encoding": "identity",
+      "original_bytes": 15306,
+      "original_sha256": "1ba27516dc18b4f7ce790ec4f5cc6bcd3a1c7de2ce2526c06afffe89285b4a23",
+      "stored_bytes": 15306,
+      "stored_sha256": "1ba27516dc18b4f7ce790ec4f5cc6bcd3a1c7de2ce2526c06afffe89285b4a23"
+    },
+    {
+      "source": "scale-0.5-rotation-90/native/cut.json",
+      "stored": "scale-0.5-rotation-90/native/cut.json",
+      "encoding": "identity",
+      "original_bytes": 12175,
+      "original_sha256": "8249a65a237d287a735bd80cf2dce46e39b5a0cb3329f0761da42eeb0922aa8a",
+      "stored_bytes": 12175,
+      "stored_sha256": "8249a65a237d287a735bd80cf2dce46e39b5a0cb3329f0761da42eeb0922aa8a"
+    },
+    {
+      "source": "scale-0.5-rotation-90/native/native.blend",
+      "stored": "scale-0.5-rotation-90/native/native.blend",
+      "encoding": "identity",
+      "original_bytes": 95345,
+      "original_sha256": "1898b70059ba318aa7f4893a8451f9148bd4346840b28a3106dc1ef884ec6c0f",
+      "stored_bytes": 95345,
+      "stored_sha256": "1898b70059ba318aa7f4893a8451f9148bd4346840b28a3106dc1ef884ec6c0f"
+    },
+    {
+      "source": "scale-0.5-rotation-90/native/shell.json",
+      "stored": "scale-0.5-rotation-90/native/shell.json",
+      "encoding": "identity",
+      "original_bytes": 44540,
+      "original_sha256": "cd322f4f82df10c564d0bf9aa521efc0ab77e856179ccbbb57f7bea7afce3532",
+      "stored_bytes": 44540,
+      "stored_sha256": "cd322f4f82df10c564d0bf9aa521efc0ab77e856179ccbbb57f7bea7afce3532"
+    },
+    {
+      "source": "scale-0.5-rotation-90/native/source.json",
+      "stored": "scale-0.5-rotation-90/native/source.json",
+      "encoding": "identity",
+      "original_bytes": 9760,
+      "original_sha256": "ba17369f637c76729e3928c4ff721de1d00b323c100e4b33b81c1f9e3834c31c",
+      "stored_bytes": 9760,
+      "stored_sha256": "ba17369f637c76729e3928c4ff721de1d00b323c100e4b33b81c1f9e3834c31c"
+    },
+    {
+      "source": "scale-0.5-rotation-90/native/subdivision.json",
+      "stored": "scale-0.5-rotation-90/native/subdivision.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 185811,
+      "original_sha256": "1e95c9673190a8b4170747a533a988d17462d5afa65cf1243fee9c32310398c6",
+      "stored_bytes": 10592,
+      "stored_sha256": "995416ceadb04029aabf8c876795be676d48644878bbce8d3704657004c0278f"
+    },
+    {
+      "source": "scale-0.5-rotation-90/native/summary.json",
+      "stored": "scale-0.5-rotation-90/native/summary.json",
+      "encoding": "identity",
+      "original_bytes": 624,
+      "original_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec",
+      "stored_bytes": 624,
+      "stored_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec"
+    },
+    {
+      "source": "scale-0.5-rotation-90/reference/bend.mesh.json",
+      "stored": "scale-0.5-rotation-90/reference/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41428,
+      "original_sha256": "1e861b1ea8d4d7fa4c3dcabda3a0aace8306d14b17fd94d5cb6056b86c5e2904",
+      "stored_bytes": 41428,
+      "stored_sha256": "1e861b1ea8d4d7fa4c3dcabda3a0aace8306d14b17fd94d5cb6056b86c5e2904"
+    },
+    {
+      "source": "scale-0.5-rotation-90/reference/bevel_full.mesh.json",
+      "stored": "scale-0.5-rotation-90/reference/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20341,
+      "original_sha256": "5b369335f12dd81ed4b813b27b9b6251ea89b40fd06444c45f0c067ca8d5c971",
+      "stored_bytes": 20341,
+      "stored_sha256": "5b369335f12dd81ed4b813b27b9b6251ea89b40fd06444c45f0c067ca8d5c971"
+    },
+    {
+      "source": "scale-0.5-rotation-90/reference/bevel_trim.mesh.json",
+      "stored": "scale-0.5-rotation-90/reference/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14142,
+      "original_sha256": "43aca2a7a5e9b7c9a93423e5198a3b632c184f70d32da8cd88f1499ab018d838",
+      "stored_bytes": 14142,
+      "stored_sha256": "43aca2a7a5e9b7c9a93423e5198a3b632c184f70d32da8cd88f1499ab018d838"
+    },
+    {
+      "source": "scale-0.5-rotation-90/reference/cut.mesh.json",
+      "stored": "scale-0.5-rotation-90/reference/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11346,
+      "original_sha256": "241eed866623d1c8ab45c59496dde2f23c8c1367c394ee5fcd5eb379e64d2294",
+      "stored_bytes": 11346,
+      "stored_sha256": "241eed866623d1c8ab45c59496dde2f23c8c1367c394ee5fcd5eb379e64d2294"
+    },
+    {
+      "source": "scale-0.5-rotation-90/reference/protocol.json",
+      "stored": "scale-0.5-rotation-90/reference/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1603540,
+      "original_sha256": "8b4599ce3271b4b0b60780862ccc498ee3945579903f7b223ca9d3139f0551ba",
+      "stored_bytes": 151327,
+      "stored_sha256": "cb6b2dc5cd8edd5b8cb9647b60b147ab71cd0a68670942a1a53975e6e678c07a"
+    },
+    {
+      "source": "scale-0.5-rotation-90/reference/shell.mesh.json",
+      "stored": "scale-0.5-rotation-90/reference/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40636,
+      "original_sha256": "c12e6361075549a273cb951879b2ec3b6c96ee0a3afafc537ebab1251baecab6",
+      "stored_bytes": 40636,
+      "stored_sha256": "c12e6361075549a273cb951879b2ec3b6c96ee0a3afafc537ebab1251baecab6"
+    },
+    {
+      "source": "scale-0.5-rotation-90/reference/source.mesh.json",
+      "stored": "scale-0.5-rotation-90/reference/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "8dfab62c38a1bb9bf7ef049a50d93eb7644bfd0afff494d4934a7ef4bda17408",
+      "stored_bytes": 9117,
+      "stored_sha256": "8dfab62c38a1bb9bf7ef049a50d93eb7644bfd0afff494d4934a7ef4bda17408"
+    },
+    {
+      "source": "scale-0.5-rotation-90/reference/source.obj",
+      "stored": "scale-0.5-rotation-90/reference/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1074,
+      "original_sha256": "caf75e7592add759c550badc2b7689590c170919628603dcb4e8fd6eb8de1b63",
+      "stored_bytes": 1074,
+      "stored_sha256": "caf75e7592add759c550badc2b7689590c170919628603dcb4e8fd6eb8de1b63"
+    },
+    {
+      "source": "scale-0.5-rotation-90/reference/stderr.log",
+      "stored": "scale-0.5-rotation-90/reference/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-0.5-rotation-90/reference/subdivision.mesh.json",
+      "stored": "scale-0.5-rotation-90/reference/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 168195,
+      "original_sha256": "7bc841fd379693387bf64041643f0834d90321aee9ce8f954f97afcc33460003",
+      "stored_bytes": 8449,
+      "stored_sha256": "c3ddb717b56740c62b43cce032fdd9becb18d16c6b49e8db4a822b14b1bda34b"
+    },
+    {
+      "source": "scale-1-rotation-0/blender.log",
+      "stored": "scale-1-rotation-0/blender.log",
+      "encoding": "identity",
+      "original_bytes": 104,
+      "original_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb",
+      "stored_bytes": 104,
+      "stored_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb"
+    },
+    {
+      "source": "scale-1-rotation-0/comparison.json",
+      "stored": "scale-1-rotation-0/comparison.json",
+      "encoding": "identity",
+      "original_bytes": 83356,
+      "original_sha256": "b098c41b74ed61cad1182186dbe871e7c4bfcaa31ef4917c838268abb6edfca6",
+      "stored_bytes": 83356,
+      "stored_sha256": "b098c41b74ed61cad1182186dbe871e7c4bfcaa31ef4917c838268abb6edfca6"
+    },
+    {
+      "source": "scale-1-rotation-0/fixture.json",
+      "stored": "scale-1-rotation-0/fixture.json",
+      "encoding": "identity",
+      "original_bytes": 3121,
+      "original_sha256": "dc9121424ffb890d9370028c741296ca16042ce19cde618e8f62b75a5c6e932e",
+      "stored_bytes": 3121,
+      "stored_sha256": "dc9121424ffb890d9370028c741296ca16042ce19cde618e8f62b75a5c6e932e"
+    },
+    {
+      "source": "scale-1-rotation-0/gpu/bend.mesh.json",
+      "stored": "scale-1-rotation-0/gpu/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41130,
+      "original_sha256": "2ed967b35cfec4d1ab3f95e37702a5869070ee3d548131121e3ead7c6a8bed3b",
+      "stored_bytes": 41130,
+      "stored_sha256": "2ed967b35cfec4d1ab3f95e37702a5869070ee3d548131121e3ead7c6a8bed3b"
+    },
+    {
+      "source": "scale-1-rotation-0/gpu/bevel_full.mesh.json",
+      "stored": "scale-1-rotation-0/gpu/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20316,
+      "original_sha256": "b751a3f767e4c822729ebb9967a459f8d3265a5270e907bcda2b0da4ea7a4ae5",
+      "stored_bytes": 20316,
+      "stored_sha256": "b751a3f767e4c822729ebb9967a459f8d3265a5270e907bcda2b0da4ea7a4ae5"
+    },
+    {
+      "source": "scale-1-rotation-0/gpu/bevel_trim.mesh.json",
+      "stored": "scale-1-rotation-0/gpu/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14117,
+      "original_sha256": "f07e42d1619674b6d82e00a55aabda71263609f4d9821a0c2e8253638a1a9f43",
+      "stored_bytes": 14117,
+      "stored_sha256": "f07e42d1619674b6d82e00a55aabda71263609f4d9821a0c2e8253638a1a9f43"
+    },
+    {
+      "source": "scale-1-rotation-0/gpu/cut.mesh.json",
+      "stored": "scale-1-rotation-0/gpu/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11343,
+      "original_sha256": "3d3d180617536abbf95a65599603fb01275554111a0912f1cefe9d9fcd360161",
+      "stored_bytes": 11343,
+      "stored_sha256": "3d3d180617536abbf95a65599603fb01275554111a0912f1cefe9d9fcd360161"
+    },
+    {
+      "source": "scale-1-rotation-0/gpu/protocol.json",
+      "stored": "scale-1-rotation-0/gpu/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1601771,
+      "original_sha256": "7a0e21926fe525e568f6489b8c957f42d4a634090648f87b8aa06c7d15140448",
+      "stored_bytes": 150750,
+      "stored_sha256": "170767ff5a0ce6d19acbcc13c2ef47142aaa2cc2f3bad4f9cf84272aad23ca3b"
+    },
+    {
+      "source": "scale-1-rotation-0/gpu/shell.mesh.json",
+      "stored": "scale-1-rotation-0/gpu/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40550,
+      "original_sha256": "b732c457efa075abb7f09be7fa285802e80c576cfc62066d2941da6e429aef01",
+      "stored_bytes": 40550,
+      "stored_sha256": "b732c457efa075abb7f09be7fa285802e80c576cfc62066d2941da6e429aef01"
+    },
+    {
+      "source": "scale-1-rotation-0/gpu/source.mesh.json",
+      "stored": "scale-1-rotation-0/gpu/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "eeb00e03fedb61d2ac60242ef65b7063ff53de6e67a659698ae0bc519a3346d5",
+      "stored_bytes": 9117,
+      "stored_sha256": "eeb00e03fedb61d2ac60242ef65b7063ff53de6e67a659698ae0bc519a3346d5"
+    },
+    {
+      "source": "scale-1-rotation-0/gpu/source.obj",
+      "stored": "scale-1-rotation-0/gpu/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1071,
+      "original_sha256": "8af99094663e4da44f70c1b17120f4afca65812b5e662311450375f0060d215b",
+      "stored_bytes": 1071,
+      "stored_sha256": "8af99094663e4da44f70c1b17120f4afca65812b5e662311450375f0060d215b"
+    },
+    {
+      "source": "scale-1-rotation-0/gpu/stderr.log",
+      "stored": "scale-1-rotation-0/gpu/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-1-rotation-0/gpu/subdivision.mesh.json",
+      "stored": "scale-1-rotation-0/gpu/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 166119,
+      "original_sha256": "94e35ff34fbdc4bb36eae677f2236307ade5659fbd3bf9ebd1b76efb42d38b28",
+      "stored_bytes": 7883,
+      "stored_sha256": "76e204cbf404eb0ddd2a11bc49d50ee6e312d9f739ba9abfd4b1c8ad8d3e52af"
+    },
+    {
+      "source": "scale-1-rotation-0/native/bend.json",
+      "stored": "scale-1-rotation-0/native/bend.json",
+      "encoding": "identity",
+      "original_bytes": 45070,
+      "original_sha256": "0752ac0b2cc97a698d5248b994b412b207d3bf3a99cc64dde67b0b7596735f51",
+      "stored_bytes": 45070,
+      "stored_sha256": "0752ac0b2cc97a698d5248b994b412b207d3bf3a99cc64dde67b0b7596735f51"
+    },
+    {
+      "source": "scale-1-rotation-0/native/bevel_full.json",
+      "stored": "scale-1-rotation-0/native/bevel_full.json",
+      "encoding": "identity",
+      "original_bytes": 24900,
+      "original_sha256": "795d020c3d9b0215c08b9b85bd9bf2758c90f74461678d0f9ac33b257b46c5b3",
+      "stored_bytes": 24900,
+      "stored_sha256": "795d020c3d9b0215c08b9b85bd9bf2758c90f74461678d0f9ac33b257b46c5b3"
+    },
+    {
+      "source": "scale-1-rotation-0/native/bevel_trim.json",
+      "stored": "scale-1-rotation-0/native/bevel_trim.json",
+      "encoding": "identity",
+      "original_bytes": 15283,
+      "original_sha256": "5e9cd8105910706b0dce14c30b6265ec0ce206499c7a4d8ed2a01b88c1ba9c81",
+      "stored_bytes": 15283,
+      "stored_sha256": "5e9cd8105910706b0dce14c30b6265ec0ce206499c7a4d8ed2a01b88c1ba9c81"
+    },
+    {
+      "source": "scale-1-rotation-0/native/cut.json",
+      "stored": "scale-1-rotation-0/native/cut.json",
+      "encoding": "identity",
+      "original_bytes": 12169,
+      "original_sha256": "7400b886ffb3f21d98b499a1eeed8473ab6e8580457cca6e5994127daf2674a8",
+      "stored_bytes": 12169,
+      "stored_sha256": "7400b886ffb3f21d98b499a1eeed8473ab6e8580457cca6e5994127daf2674a8"
+    },
+    {
+      "source": "scale-1-rotation-0/native/native.blend",
+      "stored": "scale-1-rotation-0/native/native.blend",
+      "encoding": "identity",
+      "original_bytes": 95338,
+      "original_sha256": "fda1441fb25987b52d5c122c68406aaf43b531460a2fe99b96431cba1c4b426c",
+      "stored_bytes": 95338,
+      "stored_sha256": "fda1441fb25987b52d5c122c68406aaf43b531460a2fe99b96431cba1c4b426c"
+    },
+    {
+      "source": "scale-1-rotation-0/native/shell.json",
+      "stored": "scale-1-rotation-0/native/shell.json",
+      "encoding": "identity",
+      "original_bytes": 44482,
+      "original_sha256": "171083678e1b9f86aba5e6e9fc2656a0d9492c6daf3139a1b09afdc192fb2ded",
+      "stored_bytes": 44482,
+      "stored_sha256": "171083678e1b9f86aba5e6e9fc2656a0d9492c6daf3139a1b09afdc192fb2ded"
+    },
+    {
+      "source": "scale-1-rotation-0/native/source.json",
+      "stored": "scale-1-rotation-0/native/source.json",
+      "encoding": "identity",
+      "original_bytes": 9757,
+      "original_sha256": "5fd6e1ba92f6a5b8671adda9c824f8492a187156c70c92a2e55cbc19a6d43593",
+      "stored_bytes": 9757,
+      "stored_sha256": "5fd6e1ba92f6a5b8671adda9c824f8492a187156c70c92a2e55cbc19a6d43593"
+    },
+    {
+      "source": "scale-1-rotation-0/native/subdivision.json",
+      "stored": "scale-1-rotation-0/native/subdivision.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 183781,
+      "original_sha256": "f78be18065d3eca420fd2da0c07dd084a67d6153cf0c886d835245de6b9e7360",
+      "stored_bytes": 9917,
+      "stored_sha256": "d5b80a3e084eef2c8935e2f0205412fc206d6d8a7c177d1312a19023830c58db"
+    },
+    {
+      "source": "scale-1-rotation-0/native/summary.json",
+      "stored": "scale-1-rotation-0/native/summary.json",
+      "encoding": "identity",
+      "original_bytes": 624,
+      "original_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec",
+      "stored_bytes": 624,
+      "stored_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec"
+    },
+    {
+      "source": "scale-1-rotation-0/reference/bend.mesh.json",
+      "stored": "scale-1-rotation-0/reference/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41130,
+      "original_sha256": "2ed967b35cfec4d1ab3f95e37702a5869070ee3d548131121e3ead7c6a8bed3b",
+      "stored_bytes": 41130,
+      "stored_sha256": "2ed967b35cfec4d1ab3f95e37702a5869070ee3d548131121e3ead7c6a8bed3b"
+    },
+    {
+      "source": "scale-1-rotation-0/reference/bevel_full.mesh.json",
+      "stored": "scale-1-rotation-0/reference/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20316,
+      "original_sha256": "b751a3f767e4c822729ebb9967a459f8d3265a5270e907bcda2b0da4ea7a4ae5",
+      "stored_bytes": 20316,
+      "stored_sha256": "b751a3f767e4c822729ebb9967a459f8d3265a5270e907bcda2b0da4ea7a4ae5"
+    },
+    {
+      "source": "scale-1-rotation-0/reference/bevel_trim.mesh.json",
+      "stored": "scale-1-rotation-0/reference/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14117,
+      "original_sha256": "f07e42d1619674b6d82e00a55aabda71263609f4d9821a0c2e8253638a1a9f43",
+      "stored_bytes": 14117,
+      "stored_sha256": "f07e42d1619674b6d82e00a55aabda71263609f4d9821a0c2e8253638a1a9f43"
+    },
+    {
+      "source": "scale-1-rotation-0/reference/cut.mesh.json",
+      "stored": "scale-1-rotation-0/reference/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11343,
+      "original_sha256": "3d3d180617536abbf95a65599603fb01275554111a0912f1cefe9d9fcd360161",
+      "stored_bytes": 11343,
+      "stored_sha256": "3d3d180617536abbf95a65599603fb01275554111a0912f1cefe9d9fcd360161"
+    },
+    {
+      "source": "scale-1-rotation-0/reference/protocol.json",
+      "stored": "scale-1-rotation-0/reference/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1601012,
+      "original_sha256": "089c05f95aaacef573d37e980903f809cf19c76a2557d1da95026e4e6e76ab1e",
+      "stored_bytes": 150434,
+      "stored_sha256": "c3321d88b3609a9281de1d008457ff84e5d612aa2b3e76d15e7dd3a2efc1d762"
+    },
+    {
+      "source": "scale-1-rotation-0/reference/shell.mesh.json",
+      "stored": "scale-1-rotation-0/reference/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40550,
+      "original_sha256": "b732c457efa075abb7f09be7fa285802e80c576cfc62066d2941da6e429aef01",
+      "stored_bytes": 40550,
+      "stored_sha256": "b732c457efa075abb7f09be7fa285802e80c576cfc62066d2941da6e429aef01"
+    },
+    {
+      "source": "scale-1-rotation-0/reference/source.mesh.json",
+      "stored": "scale-1-rotation-0/reference/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "eeb00e03fedb61d2ac60242ef65b7063ff53de6e67a659698ae0bc519a3346d5",
+      "stored_bytes": 9117,
+      "stored_sha256": "eeb00e03fedb61d2ac60242ef65b7063ff53de6e67a659698ae0bc519a3346d5"
+    },
+    {
+      "source": "scale-1-rotation-0/reference/source.obj",
+      "stored": "scale-1-rotation-0/reference/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1071,
+      "original_sha256": "8af99094663e4da44f70c1b17120f4afca65812b5e662311450375f0060d215b",
+      "stored_bytes": 1071,
+      "stored_sha256": "8af99094663e4da44f70c1b17120f4afca65812b5e662311450375f0060d215b"
+    },
+    {
+      "source": "scale-1-rotation-0/reference/stderr.log",
+      "stored": "scale-1-rotation-0/reference/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-1-rotation-0/reference/subdivision.mesh.json",
+      "stored": "scale-1-rotation-0/reference/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 166119,
+      "original_sha256": "94e35ff34fbdc4bb36eae677f2236307ade5659fbd3bf9ebd1b76efb42d38b28",
+      "stored_bytes": 7883,
+      "stored_sha256": "76e204cbf404eb0ddd2a11bc49d50ee6e312d9f739ba9abfd4b1c8ad8d3e52af"
+    },
+    {
+      "source": "scale-1-rotation-90/blender.log",
+      "stored": "scale-1-rotation-90/blender.log",
+      "encoding": "identity",
+      "original_bytes": 104,
+      "original_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb",
+      "stored_bytes": 104,
+      "stored_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb"
+    },
+    {
+      "source": "scale-1-rotation-90/comparison.json",
+      "stored": "scale-1-rotation-90/comparison.json",
+      "encoding": "identity",
+      "original_bytes": 83336,
+      "original_sha256": "5b25e5381b87e18a8ec642e1c531035b0c95ef4e6a8501f6f8d4bce79ff1bd81",
+      "stored_bytes": 83336,
+      "stored_sha256": "5b25e5381b87e18a8ec642e1c531035b0c95ef4e6a8501f6f8d4bce79ff1bd81"
+    },
+    {
+      "source": "scale-1-rotation-90/fixture.json",
+      "stored": "scale-1-rotation-90/fixture.json",
+      "encoding": "identity",
+      "original_bytes": 3128,
+      "original_sha256": "d4c37c5839483729f7491490c3e8b042601bf27a9fb306dfed07e9c92d55c116",
+      "stored_bytes": 3128,
+      "stored_sha256": "d4c37c5839483729f7491490c3e8b042601bf27a9fb306dfed07e9c92d55c116"
+    },
+    {
+      "source": "scale-1-rotation-90/gpu/bend.mesh.json",
+      "stored": "scale-1-rotation-90/gpu/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41365,
+      "original_sha256": "affbc69b692dbc85d57d8af7d155268567e4584d18fe31a60cd4a0434c2768ed",
+      "stored_bytes": 41365,
+      "stored_sha256": "affbc69b692dbc85d57d8af7d155268567e4584d18fe31a60cd4a0434c2768ed"
+    },
+    {
+      "source": "scale-1-rotation-90/gpu/bevel_full.mesh.json",
+      "stored": "scale-1-rotation-90/gpu/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20321,
+      "original_sha256": "83aabcb51d9c18e3559fb46d61f085d8fcb2c4234c39a94adec09a47b860a6ce",
+      "stored_bytes": 20321,
+      "stored_sha256": "83aabcb51d9c18e3559fb46d61f085d8fcb2c4234c39a94adec09a47b860a6ce"
+    },
+    {
+      "source": "scale-1-rotation-90/gpu/bevel_trim.mesh.json",
+      "stored": "scale-1-rotation-90/gpu/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14122,
+      "original_sha256": "c2386ffc47150cdceb6d239d71e4ee28550d379aa629c39a68cba287721e3e58",
+      "stored_bytes": 14122,
+      "stored_sha256": "c2386ffc47150cdceb6d239d71e4ee28550d379aa629c39a68cba287721e3e58"
+    },
+    {
+      "source": "scale-1-rotation-90/gpu/cut.mesh.json",
+      "stored": "scale-1-rotation-90/gpu/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11346,
+      "original_sha256": "ecab3a236d922ebdbf6ae119c608926e9701c47101545bf2655151b766dcf93d",
+      "stored_bytes": 11346,
+      "stored_sha256": "ecab3a236d922ebdbf6ae119c608926e9701c47101545bf2655151b766dcf93d"
+    },
+    {
+      "source": "scale-1-rotation-90/gpu/protocol.json",
+      "stored": "scale-1-rotation-90/gpu/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1603722,
+      "original_sha256": "16abcf8df199c704ace1fced4b5e8ff8fa5269f39d218d66881833f90f70650c",
+      "stored_bytes": 151645,
+      "stored_sha256": "79c058d986fbee017234240b4144051026c79d38ff3d6cf7c44d135212f3b0db"
+    },
+    {
+      "source": "scale-1-rotation-90/gpu/shell.mesh.json",
+      "stored": "scale-1-rotation-90/gpu/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40560,
+      "original_sha256": "c2d32426380719808788b101fcc39b220cc7c7cafe8c3bcab928bbc2ae352a4c",
+      "stored_bytes": 40560,
+      "stored_sha256": "c2d32426380719808788b101fcc39b220cc7c7cafe8c3bcab928bbc2ae352a4c"
+    },
+    {
+      "source": "scale-1-rotation-90/gpu/source.mesh.json",
+      "stored": "scale-1-rotation-90/gpu/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "d6d2ae2eba484539a5dadd3c1bdcee4513177ae412ed2203104c6ad0043cb81d",
+      "stored_bytes": 9117,
+      "stored_sha256": "d6d2ae2eba484539a5dadd3c1bdcee4513177ae412ed2203104c6ad0043cb81d"
+    },
+    {
+      "source": "scale-1-rotation-90/gpu/source.obj",
+      "stored": "scale-1-rotation-90/gpu/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1074,
+      "original_sha256": "7547bb12b0aa027cc2b815688f6d2012c3f0efd9c6634b80ea1c0c764fd3b97a",
+      "stored_bytes": 1074,
+      "stored_sha256": "7547bb12b0aa027cc2b815688f6d2012c3f0efd9c6634b80ea1c0c764fd3b97a"
+    },
+    {
+      "source": "scale-1-rotation-90/gpu/stderr.log",
+      "stored": "scale-1-rotation-90/gpu/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-1-rotation-90/gpu/subdivision.mesh.json",
+      "stored": "scale-1-rotation-90/gpu/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 167802,
+      "original_sha256": "1056d04a74db8c91ae64de3f4bbe39f6abe78a914b0bd946b26acae87ff7a0dd",
+      "stored_bytes": 8442,
+      "stored_sha256": "da8aa0db8456e4dc427fdb97e1007ef5d0d499cb0d4a8b998fa3563b43592e4a"
+    },
+    {
+      "source": "scale-1-rotation-90/native/bend.json",
+      "stored": "scale-1-rotation-90/native/bend.json",
+      "encoding": "identity",
+      "original_bytes": 45299,
+      "original_sha256": "c9777ae919f3b580140b53547fa7831348043a94498b4a22fc295def006d86bb",
+      "stored_bytes": 45299,
+      "stored_sha256": "c9777ae919f3b580140b53547fa7831348043a94498b4a22fc295def006d86bb"
+    },
+    {
+      "source": "scale-1-rotation-90/native/bevel_full.json",
+      "stored": "scale-1-rotation-90/native/bevel_full.json",
+      "encoding": "identity",
+      "original_bytes": 24907,
+      "original_sha256": "eae21b6379d430efd26ce597dc23edccfcc5dde64470853619e6eec6aa7be162",
+      "stored_bytes": 24907,
+      "stored_sha256": "eae21b6379d430efd26ce597dc23edccfcc5dde64470853619e6eec6aa7be162"
+    },
+    {
+      "source": "scale-1-rotation-90/native/bevel_trim.json",
+      "stored": "scale-1-rotation-90/native/bevel_trim.json",
+      "encoding": "identity",
+      "original_bytes": 15290,
+      "original_sha256": "c7991b1fa3728aa4e0fde5e2d00aa7aaf6eaf6871d64d95a2e4b340b92541175",
+      "stored_bytes": 15290,
+      "stored_sha256": "c7991b1fa3728aa4e0fde5e2d00aa7aaf6eaf6871d64d95a2e4b340b92541175"
+    },
+    {
+      "source": "scale-1-rotation-90/native/cut.json",
+      "stored": "scale-1-rotation-90/native/cut.json",
+      "encoding": "identity",
+      "original_bytes": 12175,
+      "original_sha256": "5f9a68720db0c3b0ac586a009df7f35b8622b0d65e91e62958320364b184ccb6",
+      "stored_bytes": 12175,
+      "stored_sha256": "5f9a68720db0c3b0ac586a009df7f35b8622b0d65e91e62958320364b184ccb6"
+    },
+    {
+      "source": "scale-1-rotation-90/native/native.blend",
+      "stored": "scale-1-rotation-90/native/native.blend",
+      "encoding": "identity",
+      "original_bytes": 95326,
+      "original_sha256": "f1bdd4c30ffca6de8259709228cadbe1ca3e3e73cc3bc345f52102b2dfc494ac",
+      "stored_bytes": 95326,
+      "stored_sha256": "f1bdd4c30ffca6de8259709228cadbe1ca3e3e73cc3bc345f52102b2dfc494ac"
+    },
+    {
+      "source": "scale-1-rotation-90/native/shell.json",
+      "stored": "scale-1-rotation-90/native/shell.json",
+      "encoding": "identity",
+      "original_bytes": 44492,
+      "original_sha256": "2edac48510e00102448848cad53521ae0dce44dea1991aed5232219ae9a72eec",
+      "stored_bytes": 44492,
+      "stored_sha256": "2edac48510e00102448848cad53521ae0dce44dea1991aed5232219ae9a72eec"
+    },
+    {
+      "source": "scale-1-rotation-90/native/source.json",
+      "stored": "scale-1-rotation-90/native/source.json",
+      "encoding": "identity",
+      "original_bytes": 9760,
+      "original_sha256": "de1cb4b37deebbce715737f6385ea48c1f687865eecbe3199e0e3ae7389b7b04",
+      "stored_bytes": 9760,
+      "stored_sha256": "de1cb4b37deebbce715737f6385ea48c1f687865eecbe3199e0e3ae7389b7b04"
+    },
+    {
+      "source": "scale-1-rotation-90/native/subdivision.json",
+      "stored": "scale-1-rotation-90/native/subdivision.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 185644,
+      "original_sha256": "1069cd548067f4a40c479b34cdc3c2e1dd5a8c964e6f6213f46e25d3ae8c5261",
+      "stored_bytes": 10533,
+      "stored_sha256": "66cc66c44770b3a3be08b05abc607fc432e519f938b48484abc25c1f86c6fd61"
+    },
+    {
+      "source": "scale-1-rotation-90/native/summary.json",
+      "stored": "scale-1-rotation-90/native/summary.json",
+      "encoding": "identity",
+      "original_bytes": 624,
+      "original_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec",
+      "stored_bytes": 624,
+      "stored_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec"
+    },
+    {
+      "source": "scale-1-rotation-90/reference/bend.mesh.json",
+      "stored": "scale-1-rotation-90/reference/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41365,
+      "original_sha256": "affbc69b692dbc85d57d8af7d155268567e4584d18fe31a60cd4a0434c2768ed",
+      "stored_bytes": 41365,
+      "stored_sha256": "affbc69b692dbc85d57d8af7d155268567e4584d18fe31a60cd4a0434c2768ed"
+    },
+    {
+      "source": "scale-1-rotation-90/reference/bevel_full.mesh.json",
+      "stored": "scale-1-rotation-90/reference/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20321,
+      "original_sha256": "83aabcb51d9c18e3559fb46d61f085d8fcb2c4234c39a94adec09a47b860a6ce",
+      "stored_bytes": 20321,
+      "stored_sha256": "83aabcb51d9c18e3559fb46d61f085d8fcb2c4234c39a94adec09a47b860a6ce"
+    },
+    {
+      "source": "scale-1-rotation-90/reference/bevel_trim.mesh.json",
+      "stored": "scale-1-rotation-90/reference/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14122,
+      "original_sha256": "c2386ffc47150cdceb6d239d71e4ee28550d379aa629c39a68cba287721e3e58",
+      "stored_bytes": 14122,
+      "stored_sha256": "c2386ffc47150cdceb6d239d71e4ee28550d379aa629c39a68cba287721e3e58"
+    },
+    {
+      "source": "scale-1-rotation-90/reference/cut.mesh.json",
+      "stored": "scale-1-rotation-90/reference/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11346,
+      "original_sha256": "ecab3a236d922ebdbf6ae119c608926e9701c47101545bf2655151b766dcf93d",
+      "stored_bytes": 11346,
+      "stored_sha256": "ecab3a236d922ebdbf6ae119c608926e9701c47101545bf2655151b766dcf93d"
+    },
+    {
+      "source": "scale-1-rotation-90/reference/protocol.json",
+      "stored": "scale-1-rotation-90/reference/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1602963,
+      "original_sha256": "2afeadfdc9093ebc63888c2c49755e40e17fba4d98d7af2aa63290a1d7582c64",
+      "stored_bytes": 151330,
+      "stored_sha256": "7549ba9bd672a0e753d9fda472f606b0899972541f0053859a3a44f02b8b47f4"
+    },
+    {
+      "source": "scale-1-rotation-90/reference/shell.mesh.json",
+      "stored": "scale-1-rotation-90/reference/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40560,
+      "original_sha256": "c2d32426380719808788b101fcc39b220cc7c7cafe8c3bcab928bbc2ae352a4c",
+      "stored_bytes": 40560,
+      "stored_sha256": "c2d32426380719808788b101fcc39b220cc7c7cafe8c3bcab928bbc2ae352a4c"
+    },
+    {
+      "source": "scale-1-rotation-90/reference/source.mesh.json",
+      "stored": "scale-1-rotation-90/reference/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "d6d2ae2eba484539a5dadd3c1bdcee4513177ae412ed2203104c6ad0043cb81d",
+      "stored_bytes": 9117,
+      "stored_sha256": "d6d2ae2eba484539a5dadd3c1bdcee4513177ae412ed2203104c6ad0043cb81d"
+    },
+    {
+      "source": "scale-1-rotation-90/reference/source.obj",
+      "stored": "scale-1-rotation-90/reference/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1074,
+      "original_sha256": "7547bb12b0aa027cc2b815688f6d2012c3f0efd9c6634b80ea1c0c764fd3b97a",
+      "stored_bytes": 1074,
+      "stored_sha256": "7547bb12b0aa027cc2b815688f6d2012c3f0efd9c6634b80ea1c0c764fd3b97a"
+    },
+    {
+      "source": "scale-1-rotation-90/reference/stderr.log",
+      "stored": "scale-1-rotation-90/reference/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-1-rotation-90/reference/subdivision.mesh.json",
+      "stored": "scale-1-rotation-90/reference/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 167802,
+      "original_sha256": "1056d04a74db8c91ae64de3f4bbe39f6abe78a914b0bd946b26acae87ff7a0dd",
+      "stored_bytes": 8442,
+      "stored_sha256": "da8aa0db8456e4dc427fdb97e1007ef5d0d499cb0d4a8b998fa3563b43592e4a"
+    },
+    {
+      "source": "scale-2-rotation-0/blender.log",
+      "stored": "scale-2-rotation-0/blender.log",
+      "encoding": "identity",
+      "original_bytes": 104,
+      "original_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb",
+      "stored_bytes": 104,
+      "stored_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb"
+    },
+    {
+      "source": "scale-2-rotation-0/comparison.json",
+      "stored": "scale-2-rotation-0/comparison.json",
+      "encoding": "identity",
+      "original_bytes": 83326,
+      "original_sha256": "9fc2108984913f5e51742c0fea77669b05fae541216fb7a04da5961954495095",
+      "stored_bytes": 83326,
+      "stored_sha256": "9fc2108984913f5e51742c0fea77669b05fae541216fb7a04da5961954495095"
+    },
+    {
+      "source": "scale-2-rotation-0/fixture.json",
+      "stored": "scale-2-rotation-0/fixture.json",
+      "encoding": "identity",
+      "original_bytes": 3121,
+      "original_sha256": "a304711ddf9bb35897e9d4755bf46c662f6cd60e92a3a52521ab0c751b4e439e",
+      "stored_bytes": 3121,
+      "stored_sha256": "a304711ddf9bb35897e9d4755bf46c662f6cd60e92a3a52521ab0c751b4e439e"
+    },
+    {
+      "source": "scale-2-rotation-0/gpu/bend.mesh.json",
+      "stored": "scale-2-rotation-0/gpu/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41094,
+      "original_sha256": "2bec455ac98b96c3de77c4a1256509e4d37d2fc1a67b41d05f245fe8eef4be45",
+      "stored_bytes": 41094,
+      "stored_sha256": "2bec455ac98b96c3de77c4a1256509e4d37d2fc1a67b41d05f245fe8eef4be45"
+    },
+    {
+      "source": "scale-2-rotation-0/gpu/bevel_full.mesh.json",
+      "stored": "scale-2-rotation-0/gpu/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20316,
+      "original_sha256": "00bb84f3c1bb243463a857a14a7e3e195af7767de7e89f1473912f2c3da89dbe",
+      "stored_bytes": 20316,
+      "stored_sha256": "00bb84f3c1bb243463a857a14a7e3e195af7767de7e89f1473912f2c3da89dbe"
+    },
+    {
+      "source": "scale-2-rotation-0/gpu/bevel_trim.mesh.json",
+      "stored": "scale-2-rotation-0/gpu/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14117,
+      "original_sha256": "de923e7711cbc18f5daf9d0e2d14f4fc33446aac1a45e982ffcdd0898d943a4c",
+      "stored_bytes": 14117,
+      "stored_sha256": "de923e7711cbc18f5daf9d0e2d14f4fc33446aac1a45e982ffcdd0898d943a4c"
+    },
+    {
+      "source": "scale-2-rotation-0/gpu/cut.mesh.json",
+      "stored": "scale-2-rotation-0/gpu/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11343,
+      "original_sha256": "2374ac7037ab32e31260e804ffcf546f5e081aa9b66b10eb0f35f2a1aae62484",
+      "stored_bytes": 11343,
+      "stored_sha256": "2374ac7037ab32e31260e804ffcf546f5e081aa9b66b10eb0f35f2a1aae62484"
+    },
+    {
+      "source": "scale-2-rotation-0/gpu/protocol.json",
+      "stored": "scale-2-rotation-0/gpu/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1601373,
+      "original_sha256": "df485ba29bec5353ab1ec41cb8455d5409c56f66f8ccf45361f859a43f4f4b0d",
+      "stored_bytes": 150748,
+      "stored_sha256": "832d93097375322876fa4d0a6d84bdb7b003d2803d53497ea6f7fe79f1c3b125"
+    },
+    {
+      "source": "scale-2-rotation-0/gpu/shell.mesh.json",
+      "stored": "scale-2-rotation-0/gpu/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40502,
+      "original_sha256": "9c071079621e063040c36e9f857c4d54d2529c91fe1f993239582eff9dc9c583",
+      "stored_bytes": 40502,
+      "stored_sha256": "9c071079621e063040c36e9f857c4d54d2529c91fe1f993239582eff9dc9c583"
+    },
+    {
+      "source": "scale-2-rotation-0/gpu/source.mesh.json",
+      "stored": "scale-2-rotation-0/gpu/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "f0d0f52d8bc556e9a90dc791d4906f244a3971e045c1e873f807693851bfc3b1",
+      "stored_bytes": 9117,
+      "stored_sha256": "f0d0f52d8bc556e9a90dc791d4906f244a3971e045c1e873f807693851bfc3b1"
+    },
+    {
+      "source": "scale-2-rotation-0/gpu/source.obj",
+      "stored": "scale-2-rotation-0/gpu/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1071,
+      "original_sha256": "76bc2150f6ae25b596c7f33a2163d29fff645f2e168980e9a935e42ba600df57",
+      "stored_bytes": 1071,
+      "stored_sha256": "76bc2150f6ae25b596c7f33a2163d29fff645f2e168980e9a935e42ba600df57"
+    },
+    {
+      "source": "scale-2-rotation-0/gpu/stderr.log",
+      "stored": "scale-2-rotation-0/gpu/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-2-rotation-0/gpu/subdivision.mesh.json",
+      "stored": "scale-2-rotation-0/gpu/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 165807,
+      "original_sha256": "35b0c16d369a610c8a5e9f4cc06bb3a6eadb569013b68e1b918c781ff41569b1",
+      "stored_bytes": 7876,
+      "stored_sha256": "6b39dba2061d3405382825d9defd42724697decb7ad0a84542b41bb71ee00a5c"
+    },
+    {
+      "source": "scale-2-rotation-0/native/bend.json",
+      "stored": "scale-2-rotation-0/native/bend.json",
+      "encoding": "identity",
+      "original_bytes": 45066,
+      "original_sha256": "28b4a092883543cd99f1eeef30292607b6e35b32945c05a2d298a927f71959cf",
+      "stored_bytes": 45066,
+      "stored_sha256": "28b4a092883543cd99f1eeef30292607b6e35b32945c05a2d298a927f71959cf"
+    },
+    {
+      "source": "scale-2-rotation-0/native/bevel_full.json",
+      "stored": "scale-2-rotation-0/native/bevel_full.json",
+      "encoding": "identity",
+      "original_bytes": 24900,
+      "original_sha256": "67a66337695acb8382265351692880f08f015dd62a38d7ead5c03054e472e8d4",
+      "stored_bytes": 24900,
+      "stored_sha256": "67a66337695acb8382265351692880f08f015dd62a38d7ead5c03054e472e8d4"
+    },
+    {
+      "source": "scale-2-rotation-0/native/bevel_trim.json",
+      "stored": "scale-2-rotation-0/native/bevel_trim.json",
+      "encoding": "identity",
+      "original_bytes": 15283,
+      "original_sha256": "deaefcd23aeea6c5bd06be7cbe7fe4c6aa50787988f4e07f017e27754d57c246",
+      "stored_bytes": 15283,
+      "stored_sha256": "deaefcd23aeea6c5bd06be7cbe7fe4c6aa50787988f4e07f017e27754d57c246"
+    },
+    {
+      "source": "scale-2-rotation-0/native/cut.json",
+      "stored": "scale-2-rotation-0/native/cut.json",
+      "encoding": "identity",
+      "original_bytes": 12169,
+      "original_sha256": "4c2740c50c434068d40116dcdbf416b98faff7dcd7f324da257a0775829d500a",
+      "stored_bytes": 12169,
+      "stored_sha256": "4c2740c50c434068d40116dcdbf416b98faff7dcd7f324da257a0775829d500a"
+    },
+    {
+      "source": "scale-2-rotation-0/native/native.blend",
+      "stored": "scale-2-rotation-0/native/native.blend",
+      "encoding": "identity",
+      "original_bytes": 95346,
+      "original_sha256": "5a2be28eb856e3428dc260d42ac4dddd6d7deeabece4f6f7ddcd2d82a5373e83",
+      "stored_bytes": 95346,
+      "stored_sha256": "5a2be28eb856e3428dc260d42ac4dddd6d7deeabece4f6f7ddcd2d82a5373e83"
+    },
+    {
+      "source": "scale-2-rotation-0/native/shell.json",
+      "stored": "scale-2-rotation-0/native/shell.json",
+      "encoding": "identity",
+      "original_bytes": 44466,
+      "original_sha256": "e759db4cf4c06112183e19e8add88a6f653e38ac5e97b73b45341828ce40e655",
+      "stored_bytes": 44466,
+      "stored_sha256": "e759db4cf4c06112183e19e8add88a6f653e38ac5e97b73b45341828ce40e655"
+    },
+    {
+      "source": "scale-2-rotation-0/native/source.json",
+      "stored": "scale-2-rotation-0/native/source.json",
+      "encoding": "identity",
+      "original_bytes": 9757,
+      "original_sha256": "bf5c076a7218f94065e34d83b930eb21634c326833fb4b1993a42034db9c37bc",
+      "stored_bytes": 9757,
+      "stored_sha256": "bf5c076a7218f94065e34d83b930eb21634c326833fb4b1993a42034db9c37bc"
+    },
+    {
+      "source": "scale-2-rotation-0/native/subdivision.json",
+      "stored": "scale-2-rotation-0/native/subdivision.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 183701,
+      "original_sha256": "bb8fe60979a9f8ebf95a435721b8be275c33a79ab80df74c99b248efddc73ba4",
+      "stored_bytes": 9894,
+      "stored_sha256": "4c5831b86b1fc8c08380f22153acd7ce737fdccd0ee50c388743cf2b3326f828"
+    },
+    {
+      "source": "scale-2-rotation-0/native/summary.json",
+      "stored": "scale-2-rotation-0/native/summary.json",
+      "encoding": "identity",
+      "original_bytes": 624,
+      "original_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec",
+      "stored_bytes": 624,
+      "stored_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec"
+    },
+    {
+      "source": "scale-2-rotation-0/reference/bend.mesh.json",
+      "stored": "scale-2-rotation-0/reference/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41094,
+      "original_sha256": "2bec455ac98b96c3de77c4a1256509e4d37d2fc1a67b41d05f245fe8eef4be45",
+      "stored_bytes": 41094,
+      "stored_sha256": "2bec455ac98b96c3de77c4a1256509e4d37d2fc1a67b41d05f245fe8eef4be45"
+    },
+    {
+      "source": "scale-2-rotation-0/reference/bevel_full.mesh.json",
+      "stored": "scale-2-rotation-0/reference/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20316,
+      "original_sha256": "00bb84f3c1bb243463a857a14a7e3e195af7767de7e89f1473912f2c3da89dbe",
+      "stored_bytes": 20316,
+      "stored_sha256": "00bb84f3c1bb243463a857a14a7e3e195af7767de7e89f1473912f2c3da89dbe"
+    },
+    {
+      "source": "scale-2-rotation-0/reference/bevel_trim.mesh.json",
+      "stored": "scale-2-rotation-0/reference/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14117,
+      "original_sha256": "de923e7711cbc18f5daf9d0e2d14f4fc33446aac1a45e982ffcdd0898d943a4c",
+      "stored_bytes": 14117,
+      "stored_sha256": "de923e7711cbc18f5daf9d0e2d14f4fc33446aac1a45e982ffcdd0898d943a4c"
+    },
+    {
+      "source": "scale-2-rotation-0/reference/cut.mesh.json",
+      "stored": "scale-2-rotation-0/reference/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11343,
+      "original_sha256": "2374ac7037ab32e31260e804ffcf546f5e081aa9b66b10eb0f35f2a1aae62484",
+      "stored_bytes": 11343,
+      "stored_sha256": "2374ac7037ab32e31260e804ffcf546f5e081aa9b66b10eb0f35f2a1aae62484"
+    },
+    {
+      "source": "scale-2-rotation-0/reference/protocol.json",
+      "stored": "scale-2-rotation-0/reference/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1600614,
+      "original_sha256": "d980747be2bd08622dd81a5ff7ae3826eebc1440a50867a34a6275553ee37a18",
+      "stored_bytes": 150437,
+      "stored_sha256": "9b37f63a7c18670b096ee9c50145615abb3f59adf170ebc0654b3429d055cc9d"
+    },
+    {
+      "source": "scale-2-rotation-0/reference/shell.mesh.json",
+      "stored": "scale-2-rotation-0/reference/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40502,
+      "original_sha256": "9c071079621e063040c36e9f857c4d54d2529c91fe1f993239582eff9dc9c583",
+      "stored_bytes": 40502,
+      "stored_sha256": "9c071079621e063040c36e9f857c4d54d2529c91fe1f993239582eff9dc9c583"
+    },
+    {
+      "source": "scale-2-rotation-0/reference/source.mesh.json",
+      "stored": "scale-2-rotation-0/reference/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "f0d0f52d8bc556e9a90dc791d4906f244a3971e045c1e873f807693851bfc3b1",
+      "stored_bytes": 9117,
+      "stored_sha256": "f0d0f52d8bc556e9a90dc791d4906f244a3971e045c1e873f807693851bfc3b1"
+    },
+    {
+      "source": "scale-2-rotation-0/reference/source.obj",
+      "stored": "scale-2-rotation-0/reference/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1071,
+      "original_sha256": "76bc2150f6ae25b596c7f33a2163d29fff645f2e168980e9a935e42ba600df57",
+      "stored_bytes": 1071,
+      "stored_sha256": "76bc2150f6ae25b596c7f33a2163d29fff645f2e168980e9a935e42ba600df57"
+    },
+    {
+      "source": "scale-2-rotation-0/reference/stderr.log",
+      "stored": "scale-2-rotation-0/reference/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-2-rotation-0/reference/subdivision.mesh.json",
+      "stored": "scale-2-rotation-0/reference/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 165807,
+      "original_sha256": "35b0c16d369a610c8a5e9f4cc06bb3a6eadb569013b68e1b918c781ff41569b1",
+      "stored_bytes": 7876,
+      "stored_sha256": "6b39dba2061d3405382825d9defd42724697decb7ad0a84542b41bb71ee00a5c"
+    },
+    {
+      "source": "scale-2-rotation-90/blender.log",
+      "stored": "scale-2-rotation-90/blender.log",
+      "encoding": "identity",
+      "original_bytes": 104,
+      "original_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb",
+      "stored_bytes": 104,
+      "stored_sha256": "922bff1e54fefee4aa49a0a8b8d038b19ab38c0eb492ee94ff6f7c89fe1245cb"
+    },
+    {
+      "source": "scale-2-rotation-90/comparison.json",
+      "stored": "scale-2-rotation-90/comparison.json",
+      "encoding": "identity",
+      "original_bytes": 83334,
+      "original_sha256": "df5d61fadec1c033fe6c1cb762c479aa2d85f3f1bfe834df94d01b6bd4b6fc98",
+      "stored_bytes": 83334,
+      "stored_sha256": "df5d61fadec1c033fe6c1cb762c479aa2d85f3f1bfe834df94d01b6bd4b6fc98"
+    },
+    {
+      "source": "scale-2-rotation-90/fixture.json",
+      "stored": "scale-2-rotation-90/fixture.json",
+      "encoding": "identity",
+      "original_bytes": 3128,
+      "original_sha256": "879c705e3cdcd2dffb3c1c3fd95f66130a2420240618f87c32917df8735d4b11",
+      "stored_bytes": 3128,
+      "stored_sha256": "879c705e3cdcd2dffb3c1c3fd95f66130a2420240618f87c32917df8735d4b11"
+    },
+    {
+      "source": "scale-2-rotation-90/gpu/bend.mesh.json",
+      "stored": "scale-2-rotation-90/gpu/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41317,
+      "original_sha256": "82b8b267882d51dd83680aac1cc5ce4862ed420bf92c5c5a1417f18105d33f56",
+      "stored_bytes": 41317,
+      "stored_sha256": "82b8b267882d51dd83680aac1cc5ce4862ed420bf92c5c5a1417f18105d33f56"
+    },
+    {
+      "source": "scale-2-rotation-90/gpu/bevel_full.mesh.json",
+      "stored": "scale-2-rotation-90/gpu/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20321,
+      "original_sha256": "5f7fd2545dde803b2751ed77c654d950f0013e398198e45390cb872054cff25a",
+      "stored_bytes": 20321,
+      "stored_sha256": "5f7fd2545dde803b2751ed77c654d950f0013e398198e45390cb872054cff25a"
+    },
+    {
+      "source": "scale-2-rotation-90/gpu/bevel_trim.mesh.json",
+      "stored": "scale-2-rotation-90/gpu/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14122,
+      "original_sha256": "8ada82fbc1d551844ccc00636e41e224c81a174f3c8382fc0ee6c13389272b1d",
+      "stored_bytes": 14122,
+      "stored_sha256": "8ada82fbc1d551844ccc00636e41e224c81a174f3c8382fc0ee6c13389272b1d"
+    },
+    {
+      "source": "scale-2-rotation-90/gpu/cut.mesh.json",
+      "stored": "scale-2-rotation-90/gpu/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11346,
+      "original_sha256": "242a96b30505a235f20ebb437f225cf4e78699353f9def52a52161ca7784be55",
+      "stored_bytes": 11346,
+      "stored_sha256": "242a96b30505a235f20ebb437f225cf4e78699353f9def52a52161ca7784be55"
+    },
+    {
+      "source": "scale-2-rotation-90/gpu/protocol.json",
+      "stored": "scale-2-rotation-90/gpu/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1603330,
+      "original_sha256": "2f5c788de71eb74cc715461de5b22b9a150e30f5a424f131d09d6e5b025fe32c",
+      "stored_bytes": 151635,
+      "stored_sha256": "fb96a3c41edd3fbf0867fe04029bde05e86d00585c48dc88370e28449f99fb10"
+    },
+    {
+      "source": "scale-2-rotation-90/gpu/shell.mesh.json",
+      "stored": "scale-2-rotation-90/gpu/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40512,
+      "original_sha256": "bc3eb72860b9c31eea9f2d47d7a00a4928cbf8f4c78f1b8d2d82d1ba003b9d59",
+      "stored_bytes": 40512,
+      "stored_sha256": "bc3eb72860b9c31eea9f2d47d7a00a4928cbf8f4c78f1b8d2d82d1ba003b9d59"
+    },
+    {
+      "source": "scale-2-rotation-90/gpu/source.mesh.json",
+      "stored": "scale-2-rotation-90/gpu/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "950c4a1f1ef618b4e903e1ce8ddf498b92bc8321bcff6c4721357504498e6378",
+      "stored_bytes": 9117,
+      "stored_sha256": "950c4a1f1ef618b4e903e1ce8ddf498b92bc8321bcff6c4721357504498e6378"
+    },
+    {
+      "source": "scale-2-rotation-90/gpu/source.obj",
+      "stored": "scale-2-rotation-90/gpu/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1074,
+      "original_sha256": "f86567f306b7db0e05e020ec90554c846da2f6c42e1f8ef10c6776d0554fa5a2",
+      "stored_bytes": 1074,
+      "stored_sha256": "f86567f306b7db0e05e020ec90554c846da2f6c42e1f8ef10c6776d0554fa5a2"
+    },
+    {
+      "source": "scale-2-rotation-90/gpu/stderr.log",
+      "stored": "scale-2-rotation-90/gpu/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-2-rotation-90/gpu/subdivision.mesh.json",
+      "stored": "scale-2-rotation-90/gpu/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 167508,
+      "original_sha256": "21c4bd9d27f85d4787d682920dfac64bcb84bd5e64a36da1d8c1ff42df12067c",
+      "stored_bytes": 8443,
+      "stored_sha256": "2232e1d7703881e6f7967c09d9f608fd0173a8a2788130578089eb13d773a4d7"
+    },
+    {
+      "source": "scale-2-rotation-90/native/bend.json",
+      "stored": "scale-2-rotation-90/native/bend.json",
+      "encoding": "identity",
+      "original_bytes": 45279,
+      "original_sha256": "7b139254d3de696a762d2e1934803562815ebf268235e83391722bfeab5f70ee",
+      "stored_bytes": 45279,
+      "stored_sha256": "7b139254d3de696a762d2e1934803562815ebf268235e83391722bfeab5f70ee"
+    },
+    {
+      "source": "scale-2-rotation-90/native/bevel_full.json",
+      "stored": "scale-2-rotation-90/native/bevel_full.json",
+      "encoding": "identity",
+      "original_bytes": 24907,
+      "original_sha256": "2e4fef3a36058e15dd46bc087396a3e7cc4ce56b4bb77537bc8d1f01dd41e867",
+      "stored_bytes": 24907,
+      "stored_sha256": "2e4fef3a36058e15dd46bc087396a3e7cc4ce56b4bb77537bc8d1f01dd41e867"
+    },
+    {
+      "source": "scale-2-rotation-90/native/bevel_trim.json",
+      "stored": "scale-2-rotation-90/native/bevel_trim.json",
+      "encoding": "identity",
+      "original_bytes": 15290,
+      "original_sha256": "0b0ddb8d70a94d28a9722c111cc57cb96a97f05e678987796b080a028bce4ce6",
+      "stored_bytes": 15290,
+      "stored_sha256": "0b0ddb8d70a94d28a9722c111cc57cb96a97f05e678987796b080a028bce4ce6"
+    },
+    {
+      "source": "scale-2-rotation-90/native/cut.json",
+      "stored": "scale-2-rotation-90/native/cut.json",
+      "encoding": "identity",
+      "original_bytes": 12175,
+      "original_sha256": "9d9f31dc6f45b8d7a856011a0db1c3a50b4c9ecf9051779fa13ec9ab8228574e",
+      "stored_bytes": 12175,
+      "stored_sha256": "9d9f31dc6f45b8d7a856011a0db1c3a50b4c9ecf9051779fa13ec9ab8228574e"
+    },
+    {
+      "source": "scale-2-rotation-90/native/native.blend",
+      "stored": "scale-2-rotation-90/native/native.blend",
+      "encoding": "identity",
+      "original_bytes": 95347,
+      "original_sha256": "46dbc9e43567dc836555f43ab92c6a3dc5356c1b986dccab6ac12c6b9816b221",
+      "stored_bytes": 95347,
+      "stored_sha256": "46dbc9e43567dc836555f43ab92c6a3dc5356c1b986dccab6ac12c6b9816b221"
+    },
+    {
+      "source": "scale-2-rotation-90/native/shell.json",
+      "stored": "scale-2-rotation-90/native/shell.json",
+      "encoding": "identity",
+      "original_bytes": 44476,
+      "original_sha256": "fedc9db8f2d1b67b953d622ba99bf337b96911c212e6cc06380351f498f12e51",
+      "stored_bytes": 44476,
+      "stored_sha256": "fedc9db8f2d1b67b953d622ba99bf337b96911c212e6cc06380351f498f12e51"
+    },
+    {
+      "source": "scale-2-rotation-90/native/source.json",
+      "stored": "scale-2-rotation-90/native/source.json",
+      "encoding": "identity",
+      "original_bytes": 9760,
+      "original_sha256": "212f508ff7813ba7466533ce8b3a38b854faa0ab888bc7ee13ed18174f340d28",
+      "stored_bytes": 9760,
+      "stored_sha256": "212f508ff7813ba7466533ce8b3a38b854faa0ab888bc7ee13ed18174f340d28"
+    },
+    {
+      "source": "scale-2-rotation-90/native/subdivision.json",
+      "stored": "scale-2-rotation-90/native/subdivision.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 185521,
+      "original_sha256": "7e7af94271e7683712448b3cc3bbc0bb3b2d8d19c57d1c930209fcd66c3e463a",
+      "stored_bytes": 10506,
+      "stored_sha256": "5f96b7892db5eb7510b1d6a4bf9ea77d2f2e909dee408cf45ab9268f4309466e"
+    },
+    {
+      "source": "scale-2-rotation-90/native/summary.json",
+      "stored": "scale-2-rotation-90/native/summary.json",
+      "encoding": "identity",
+      "original_bytes": 624,
+      "original_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec",
+      "stored_bytes": 624,
+      "stored_sha256": "86bff9fe9d34de9e7588dee524f6bc1450862108ae02bdde3abf9902afc502ec"
+    },
+    {
+      "source": "scale-2-rotation-90/reference/bend.mesh.json",
+      "stored": "scale-2-rotation-90/reference/bend.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 41317,
+      "original_sha256": "82b8b267882d51dd83680aac1cc5ce4862ed420bf92c5c5a1417f18105d33f56",
+      "stored_bytes": 41317,
+      "stored_sha256": "82b8b267882d51dd83680aac1cc5ce4862ed420bf92c5c5a1417f18105d33f56"
+    },
+    {
+      "source": "scale-2-rotation-90/reference/bevel_full.mesh.json",
+      "stored": "scale-2-rotation-90/reference/bevel_full.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 20321,
+      "original_sha256": "5f7fd2545dde803b2751ed77c654d950f0013e398198e45390cb872054cff25a",
+      "stored_bytes": 20321,
+      "stored_sha256": "5f7fd2545dde803b2751ed77c654d950f0013e398198e45390cb872054cff25a"
+    },
+    {
+      "source": "scale-2-rotation-90/reference/bevel_trim.mesh.json",
+      "stored": "scale-2-rotation-90/reference/bevel_trim.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 14122,
+      "original_sha256": "8ada82fbc1d551844ccc00636e41e224c81a174f3c8382fc0ee6c13389272b1d",
+      "stored_bytes": 14122,
+      "stored_sha256": "8ada82fbc1d551844ccc00636e41e224c81a174f3c8382fc0ee6c13389272b1d"
+    },
+    {
+      "source": "scale-2-rotation-90/reference/cut.mesh.json",
+      "stored": "scale-2-rotation-90/reference/cut.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 11346,
+      "original_sha256": "242a96b30505a235f20ebb437f225cf4e78699353f9def52a52161ca7784be55",
+      "stored_bytes": 11346,
+      "stored_sha256": "242a96b30505a235f20ebb437f225cf4e78699353f9def52a52161ca7784be55"
+    },
+    {
+      "source": "scale-2-rotation-90/reference/protocol.json",
+      "stored": "scale-2-rotation-90/reference/protocol.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 1602571,
+      "original_sha256": "5172dff7d4ab7097d7e9e4d5671b450f23ee1bce9b561ca9bb0b6d47349dcaa6",
+      "stored_bytes": 151321,
+      "stored_sha256": "837a4c1db2df1ab79ed578d7a765ef4b67455ad2b2959fda383df558ec63c319"
+    },
+    {
+      "source": "scale-2-rotation-90/reference/shell.mesh.json",
+      "stored": "scale-2-rotation-90/reference/shell.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 40512,
+      "original_sha256": "bc3eb72860b9c31eea9f2d47d7a00a4928cbf8f4c78f1b8d2d82d1ba003b9d59",
+      "stored_bytes": 40512,
+      "stored_sha256": "bc3eb72860b9c31eea9f2d47d7a00a4928cbf8f4c78f1b8d2d82d1ba003b9d59"
+    },
+    {
+      "source": "scale-2-rotation-90/reference/source.mesh.json",
+      "stored": "scale-2-rotation-90/reference/source.mesh.json",
+      "encoding": "identity",
+      "original_bytes": 9117,
+      "original_sha256": "950c4a1f1ef618b4e903e1ce8ddf498b92bc8321bcff6c4721357504498e6378",
+      "stored_bytes": 9117,
+      "stored_sha256": "950c4a1f1ef618b4e903e1ce8ddf498b92bc8321bcff6c4721357504498e6378"
+    },
+    {
+      "source": "scale-2-rotation-90/reference/source.obj",
+      "stored": "scale-2-rotation-90/reference/source.obj",
+      "encoding": "identity",
+      "original_bytes": 1074,
+      "original_sha256": "f86567f306b7db0e05e020ec90554c846da2f6c42e1f8ef10c6776d0554fa5a2",
+      "stored_bytes": 1074,
+      "stored_sha256": "f86567f306b7db0e05e020ec90554c846da2f6c42e1f8ef10c6776d0554fa5a2"
+    },
+    {
+      "source": "scale-2-rotation-90/reference/stderr.log",
+      "stored": "scale-2-rotation-90/reference/stderr.log",
+      "encoding": "identity",
+      "original_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_bytes": 0,
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "scale-2-rotation-90/reference/subdivision.mesh.json",
+      "stored": "scale-2-rotation-90/reference/subdivision.mesh.json.gz",
+      "encoding": "gzip (mtime=0, empty filename)",
+      "original_bytes": 167508,
+      "original_sha256": "21c4bd9d27f85d4787d682920dfac64bcb84bd5e64a36da1d8c1ff42df12067c",
+      "stored_bytes": 8443,
+      "stored_sha256": "2232e1d7703881e6f7967c09d9f608fd0173a8a2788130578089eb13d773a4d7"
+    },
+    {
+      "source": "summary.json",
+      "stored": "summary.json",
+      "encoding": "identity",
+      "original_bytes": 625285,
+      "original_sha256": "1a8ef21b710f73701d9ab64b465e3a6e4d3d1ad942baa687d05c2327dc385120",
+      "stored_bytes": 625285,
+      "stored_sha256": "1a8ef21b710f73701d9ab64b465e3a6e4d3d1ad942baa687d05c2327dc385120"
+    }
+  ],
+  "source_snapshots": [
+    {
+      "path": "scripts/blender_composition_compare.py",
+      "sha256": "0bbddbb419c7a0aba01508404a4bec2b18830701c986fe28643282a1b57e3464",
+      "snapshot": "inputs/scripts/blender_composition_compare.py"
+    },
+    {
+      "path": "scripts/blender_composition_worker.py",
+      "sha256": "cc2a5c6907d75e967e94014b867695f288f137d1fee38510ae41e2ac33e65ed6",
+      "snapshot": "inputs/scripts/blender_composition_worker.py"
+    }
+  ]
+}

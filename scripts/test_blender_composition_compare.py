@@ -16,6 +16,16 @@ def cube():
 
 
 class CompositionComparisonTests(unittest.TestCase):
+    def test_complete_endpoint_distance_is_bidirectional_and_untrimmed(self):
+        a=cube(); b=copy.deepcopy(a)
+        exact=composition.endpoint_difference(a,b)
+        self.assertAlmostEqual(exact['native_to_kernel']['maximum'],0.)
+        b['vertices'][0][0]-=.5
+        result=composition.endpoint_difference(a,b)
+        self.assertGreater(result['kernel_to_native']['maximum'],.49)
+        self.assertEqual(result['native']['faces'],6)
+        self.assertFalse(result['equivalent'])
+
     def test_closed_oriented_cube_has_independent_positive_volume_and_euler(self):
         result=composition.topology(cube(),True)
         self.assertEqual(result['signed_volume'],8)

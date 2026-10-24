@@ -1,0 +1,110 @@
+{
+  "source": "artifacts/local/extended-profile-final-gate-20261024",
+  "retained_files": {
+    "build.log": {
+      "stored": "build.log",
+      "sha256": "9abb7c252004a3eeac70647a6948bf82d3402b6ce205cb5cec187d9ddc4199c5",
+      "stored_sha256": "9abb7c252004a3eeac70647a6948bf82d3402b6ce205cb5cec187d9ddc4199c5",
+      "bytes": 117,
+      "stored_bytes": 117
+    },
+    "clippy.log": {
+      "stored": "clippy.log",
+      "sha256": "8a2933ae25e59188be988ea6218274cb341f13d8bc4b533f57b12ececd4be8b3",
+      "stored_sha256": "8a2933ae25e59188be988ea6218274cb341f13d8bc4b533f57b12ececd4be8b3",
+      "bytes": 72,
+      "stored_bytes": 72
+    },
+    "format.log": {
+      "stored": "format.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "stored_bytes": 0
+    },
+    "gpu-smoke/document.json": {
+      "stored": "gpu-smoke/document.json",
+      "sha256": "7b1f63b53877a43ccc24f032937f5de1049f990d66f162a8076ab3d1dfb62277",
+      "stored_sha256": "7b1f63b53877a43ccc24f032937f5de1049f990d66f162a8076ab3d1dfb62277",
+      "bytes": 33588,
+      "stored_bytes": 33588
+    },
+    "gpu-smoke/protocol.json": {
+      "stored": "gpu-smoke/protocol.json.gz",
+      "sha256": "2371935cb2d84b7f9e48fbf3933a2e5691da20515f6f008c2af79ae1c08125f7",
+      "stored_sha256": "807f4bbd2f56498de8f3ec128960ed656efbd95a49412a63501379fc5654d5a4",
+      "bytes": 805185,
+      "stored_bytes": 122219
+    },
+    "gpu-smoke/report.json": {
+      "stored": "gpu-smoke/report.json",
+      "sha256": "a8090614ff09e505ec7f3f2a7bd2c67a8f54c5fe8e9faed51c94152f2ae81dd3",
+      "stored_sha256": "a8090614ff09e505ec7f3f2a7bd2c67a8f54c5fe8e9faed51c94152f2ae81dd3",
+      "bytes": 405,
+      "stored_bytes": 405
+    },
+    "gpu-smoke/stderr.log": {
+      "stored": "gpu-smoke/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "stored_bytes": 0
+    },
+    "reference-smoke/document.json": {
+      "stored": "reference-smoke/document.json",
+      "sha256": "004a7a6ce5cf08caa2b733d6fc1288f0a12aeaf82a50fe271a6362e2e5d8eb38",
+      "stored_sha256": "004a7a6ce5cf08caa2b733d6fc1288f0a12aeaf82a50fe271a6362e2e5d8eb38",
+      "bytes": 33428,
+      "stored_bytes": 33428
+    },
+    "reference-smoke/protocol.json": {
+      "stored": "reference-smoke/protocol.json.gz",
+      "sha256": "70379bf406a3583506f434e8e573848ebc351170590cae2161b825e07d47a87e",
+      "stored_sha256": "dc93b2c91dbc8402b61a5ea9ffc034fb0ea7d5d7a8b7b1a849208acf576cb245",
+      "bytes": 804798,
+      "stored_bytes": 122127
+    },
+    "reference-smoke/report.json": {
+      "stored": "reference-smoke/report.json",
+      "sha256": "a8563a2731359977595966f9bb00a7a37b82440eb1a223c1c1acaa008dca8a80",
+      "stored_sha256": "a8563a2731359977595966f9bb00a7a37b82440eb1a223c1c1acaa008dca8a80",
+      "bytes": 236,
+      "stored_bytes": 236
+    },
+    "reference-smoke/stderr.log": {
+      "stored": "reference-smoke/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "stored_bytes": 0
+    },
+    "runner.log": {
+      "stored": "runner.log",
+      "sha256": "ea9a40f4c93d091fbf61bd28d789bae8c6c32eea1d2cd0da2e62a8307d9f3f76",
+      "stored_sha256": "ea9a40f4c93d091fbf61bd28d789bae8c6c32eea1d2cd0da2e62a8307d9f3f76",
+      "bytes": 318,
+      "stored_bytes": 318
+    },
+    "summary.json": {
+      "stored": "summary.json",
+      "sha256": "6e05521595f1a2db2a4772bfda7fbdcacc4684f710427825d906ad87d5e8c5c1",
+      "stored_sha256": "6e05521595f1a2db2a4772bfda7fbdcacc4684f710427825d906ad87d5e8c5c1",
+      "bytes": 1501,
+      "stored_bytes": 1501
+    },
+    "test-counts.json": {
+      "stored": "test-counts.json",
+      "sha256": "39aa596d83fb48862b6a072138292b30ef10ba27bb1a78db8c037ebd1a44201b",
+      "stored_sha256": "39aa596d83fb48862b6a072138292b30ef10ba27bb1a78db8c037ebd1a44201b",
+      "bytes": 75,
+      "stored_bytes": 75
+    },
+    "tests.log": {
+      "stored": "tests.log",
+      "sha256": "96f295bdc506f9972ddf170844fc17d1fad35fd31aa9dc9a8207c78feeed8782",
+      "stored_sha256": "96f295bdc506f9972ddf170844fc17d1fad35fd31aa9dc9a8207c78feeed8782",
+      "bytes": 215953,
+      "stored_bytes": 215953
+    }
+  }
+}

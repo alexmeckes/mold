@@ -18,6 +18,7 @@ pub fn build_blended(
         Some(&p.refined),
         Some(p),
         true,
+        None,
     )
 }
 
@@ -25,6 +26,7 @@ struct Leaf {
     root: [f64; 2],
     outward: [f64; 2],
     width: f64,
+    depth: f64,
     extent: f64,
 }
 impl Leaf {
@@ -60,18 +62,18 @@ pub(super) struct DepthPolicy {
     body_slope: f64,
 }
 impl DepthPolicy {
-    pub(super) fn new(
+    pub(super) fn with_mouth(
         nodes: &BTreeMap<VertexId, ([f64; 2], [f64; 3])>,
         adj: &BTreeMap<VertexId, Vec<VertexId>>,
         p: &CurvedParams,
+        mouth: Option<VertexId>,
     ) -> Result<Self, ModelError> {
         let Cap::Taper { length } = p.refined.profile.cap else {
             unreachable!()
         };
-        let width = p.refined.profile.width + p.refined.shoulder_collar;
         let leaves = adj
             .iter()
-            .filter(|(_, ns)| ns.len() == 1)
+            .filter(|(v, ns)| ns.len() == 1 && mouth != Some(**v))
             .map(|(v, ns)| {
                 let root = nodes[v].0;
                 let d = sub(root, nodes[&ns[0]].0);
@@ -79,8 +81,9 @@ impl DepthPolicy {
                 Leaf {
                     root,
                     outward: d.map(|x| x / norm),
-                    width,
-                    extent: length + width,
+                    depth: nodes[v].1[2],
+                    width: nodes[v].1[0] + p.refined.shoulder_collar,
+                    extent: length + nodes[v].1[0] + p.refined.shoulder_collar,
                 }
             })
             .collect::<Vec<_>>();
@@ -113,6 +116,18 @@ impl DepthPolicy {
             }
         }
         Ok(())
+    }
+    pub(super) fn scaled_depth(&self, q: [f64; 2], interpolated: f64, fraction: f64) -> f64 {
+        for leaf in &self.leaves {
+            let [along, across] = leaf.local(q);
+            if along > 0.
+                && along <= leaf.extent * (1. + 1e-12)
+                && across.abs() <= leaf.width * (1. + 1e-12)
+            {
+                return self.depth(q, leaf.depth * fraction);
+            }
+        }
+        interpolated
     }
     pub(super) fn depth(&self, q: [f64; 2], section_depth: f64) -> f64 {
         for leaf in &self.leaves {
@@ -166,12 +181,14 @@ mod tests {
             root: [0., 0.],
             outward: [1., 0.],
             width: 0.25,
+            depth: 0.1875,
             extent: 0.5,
         };
         let b = Leaf {
             root: [0., 0.],
             outward: [-1., 0.],
             width: 0.25,
+            depth: 0.1875,
             extent: 0.5,
         };
         assert!(!overlaps(&a.polygon(), &b.polygon()));
@@ -179,6 +196,7 @@ mod tests {
             root: [0.25, 0.],
             outward: [1., 0.],
             width: 0.25,
+            depth: 0.1875,
             extent: 0.5,
         };
         assert!(overlaps(&a.polygon(), &c.polygon()));
@@ -191,6 +209,7 @@ mod tests {
                     root: [0., 0.],
                     outward: [1., 0.],
                     width: 0.375,
+                    depth: 0.1875,
                     extent: 0.625,
                 }],
                 length: 0.25,
