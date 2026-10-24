@@ -1,0 +1,5 @@
+{"command":"describe_operation","operation":"bevel_quad_chain_terminated"}
+{"command":"apply","request_id":"define","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"control":{"value":0.15,"min":0.01,"max":0.3}},"steps":[{"name":"grid","action":{"kind":"game_surface","surface":{"kind":"grid","size":[4,16],"divisions":[2,16]},"origin":[0,0,0],"material":3}},{"name":"result","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-0.001,-8.001,-0.001],"max":[0.001,8.001,0.001],"mode":"contained"}},"entity_kind":"edge","min_count":16,"max_count":16},"operation":{"kind":"bevel_quad_chain_terminated","params":{"width":{"parameter":"control"},"profile":[[1,0],[0.5625,0.0625],[0.25,0.25],[0.0625,0.5625],[0,1]],"start_length":4,"end_length":4,"start_poles":[2],"end_poles":[2]}}}}]}}]}
+{"command":"resolve","name":"$result.bevel"}
+{"command":"apply","request_id":"regenerate","expected_revision":1,"commands":[{"command":"set_parameters","values":{"control":0.2}}]}
+{"command":"inspect"}

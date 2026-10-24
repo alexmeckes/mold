@@ -462,6 +462,17 @@ authored baseline widths. `bevel_quad_corner` takes exactly two adjacent edges o
 a complete four-quad star with explicit `miter` or `patch`; it does not join
 arbitrary long chains. Both require `controlled_curved_bevels_v1`.
 
+[Connected curved bevels](connected-curved-bevels.md) extend the corner to two
+multi-edge arms around exactly one topological turn. The separate
+`bevel_quad_chain_terminated` uses odd profile counts and authored distance or semantic vertex pole
+anchors to distribute endings over quad rows; opposed pole pairs need two full
+profile stations between them. It does not attach those endings to the connected
+corner operation. `insert_quad_chain_stations` creates actual arclength samples by
+propagating conforming cuts through convex planar quad strips. Use it before bending
+when a curved collar needs more stations. Consume `edges.chain` and exactly-one
+`vertices.station_N` outputs; propagation can replace faces outside the immediate
+collar. All three require `connected_curved_bevels_v1` for native replay.
+
 ### Local quad contours
 
 Use [open-chain fitting](fit-edge-chain.md) for an authored polyline with exact

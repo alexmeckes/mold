@@ -59,6 +59,7 @@ pub(super) struct Resolved {
     pub widths: Vec<f64>,
     pub capped: bool,
     pub quad_ends: bool,
+    pub active_samples: Option<Vec<Vec<usize>>>,
 }
 
 fn length(a: [f32; 3], b: [f32; 3]) -> f64 {
@@ -255,6 +256,7 @@ pub fn build(
             widths,
             capped,
             quad_ends,
+            active_samples: None,
         }),
     )?;
     // Pins address generated profile rows rather than retired source centers.

@@ -746,6 +746,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "connected_curved_bevels_v1",
+        diagnostic: "connected curved bevels require connected_curved_bevels_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_connected_curved_bevels,
+                uses_connected_curved_bevels,
+                uses_connected_curved_bevels,
+            )
+        },
+    },
 ];
 
 fn uses_goals<T: Serialize>(data: &T) -> bool {
@@ -2284,4 +2296,24 @@ fn uses_controlled_curved_bevels<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed controlled curved bevel data serializes"))
+}
+
+fn uses_connected_curved_bevels<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "insert_quad_chain_stations"
+                            | "bevel_quad_chains_connected"
+                            | "bevel_quad_chain_terminated"
+                    )
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed connected curved bevel data serializes"))
 }

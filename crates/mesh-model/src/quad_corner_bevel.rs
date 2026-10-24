@@ -21,13 +21,13 @@ pub struct Params {
 }
 
 #[derive(Clone)]
-struct Sample {
-    position: [f64; 3],
-    uv: [f32; 2],
-    uv1: Option<[f32; 2]>,
-    color: Option<[f32; 4]>,
+pub(super) struct Sample {
+    pub(super) position: [f64; 3],
+    pub(super) uv: [f32; 2],
+    pub(super) uv1: Option<[f32; 2]>,
+    pub(super) color: Option<[f32; 4]>,
 }
-fn blend<const N: usize>(v: &[[f32; N]], w: &[f64]) -> Result<[f32; N], ModelError> {
+pub(super) fn blend<const N: usize>(v: &[[f32; N]], w: &[f64]) -> Result<[f32; N], ModelError> {
     boundary_resample::interpolate(
         v,
         &w.iter()
@@ -39,7 +39,7 @@ fn blend<const N: usize>(v: &[[f32; N]], w: &[f64]) -> Result<[f32; N], ModelErr
 fn length(v: [f64; 3]) -> f64 {
     dot(v, v).sqrt()
 }
-fn sample(
+pub(super) fn sample(
     source: &PolyMesh,
     owner: FaceId,
     center: VertexId,

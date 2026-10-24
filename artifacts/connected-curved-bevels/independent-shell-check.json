@@ -1,0 +1,14 @@
+{
+  "reference": {
+    "normal_offset_pairs": 194,
+    "thickness": 0.12,
+    "maximum_position_error": 2.0577017600942327e-07,
+    "tolerance": 2.4e-07
+  },
+  "gpu": {
+    "normal_offset_pairs": 194,
+    "thickness": 0.12,
+    "maximum_position_error": 2.0577017600942327e-07,
+    "tolerance": 2.4e-07
+  }
+}

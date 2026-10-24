@@ -1,0 +1,6 @@
+{
+  "executor": "root",
+  "check": "changed Markdown local link targets exist (anchors excluded)",
+  "links_checked": 462,
+  "missing": []
+}

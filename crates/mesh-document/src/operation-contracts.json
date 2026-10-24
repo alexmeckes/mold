@@ -11877,5 +11877,258 @@
         }
       }
     }
+  },
+  "bevel_quad_chains_connected": {
+    "native_capability": "connected_curved_bevels_v1",
+    "selection": "One open interior quad chain of 4..64 edges, with exactly one adjacent-edge turn and 2..62 edges in each straight topological arm; complete oriented valence-four collars.",
+    "constraints": [
+      "One connected chain with two arms around exactly one valence-four junction. Every other interior chain vertex traverses opposite edges of its complete four-quad star. Loops, branching networks, more than one turn, two-edge corners and unsupported collar overlaps reject.",
+      "Finite positive f64 width and 2..17 convex profile samples from exact [1,0] to [0,1]; strict decreasing left and increasing right weights. Setback is less than half each transverse source edge. Endpoints taper to unchanged tips over their first/last edge.",
+      "Explicit miter or patch junction. Patch requires at least three samples and intermediate coefficient sums strictly below one. Source bilinear quadrant samples at junction; physical transverse-edge setback along arms. No analytic fillet or geodesic width guarantee.",
+      "Uniform material/shading and optional channel presence across the selected collar; shared colors agree. Selected seam/crease edges reject. Outside fields and identities remain fixed; shortened transverse edges inherit protected policies.",
+      "At most 16384 source vertices, 32768 source edges, 4096 source faces and 16384 source triangles. Conservative generated budgets source_vertices+N*S <=16384, source_faces+E*(S+2)+S <=4096; N chain vertices, E selected edges, S profile samples.",
+      "f64 operands and f32 triangles receive orientation/fold/full-mesh intersection audits and unchanged feature-relative 1e8 coordinate, 2e-6 representation bounds. All Scalar controls evaluate as f64."
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 4,
+        "max": 64
+      },
+      "arm_edges": {
+        "min": 2,
+        "max": 62
+      },
+      "profile_samples": {
+        "min": 2,
+        "max": 17
+      },
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_faces": 4096,
+      "source_represented_triangles": 16384
+    },
+    "attribute_policy": "Retained shoulder boundary corners remain exact. Inner and opposite shoulders sample UV0/UV1 bilinearly in their own source quadrant; the other two shoulders carry their own original center UV0/UV1 to the moved outer corner, preserving their charts. Shared generated colors use the common bilinear sample color. Bands and patch use deterministic unit UV0 and unit UV1 when present. Uniform source material/shading retained. Outside fields, boundary policies and shortened unselected radial descendants retained; selected marked edges reject.",
+    "face_roles": [
+      "faces",
+      "bevel",
+      "shoulders",
+      "tips",
+      "junction",
+      "arm_a",
+      "arm_b",
+      "profile_N"
+    ],
+    "edge_roles": [
+      "rail_inner",
+      "rail_outer",
+      "profile_N",
+      "tips",
+      "boundary"
+    ],
+    "vertex_roles": [
+      "rail_inner",
+      "rail_outer",
+      "profile_N",
+      "tips",
+      "created",
+      "border",
+      "junction_profile_N",
+      "start",
+      "end"
+    ],
+    "example_context": "Revision-scoped edges along two multi-edge arms; prefer count-checked semantic targets. profile_N and junction_profile_N are zero-based.",
+    "example": {
+      "kind": "bevel_quad_chains_connected",
+      "parameters": {
+        "edges": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "params": {
+          "width": 0.1,
+          "profile": [
+            [
+              1,
+              0
+            ],
+            [
+              0.25,
+              0.25
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "junction": "miter"
+        }
+      }
+    }
+  },
+  "bevel_quad_chain_terminated": {
+    "native_capability": "connected_curved_bevels_v1",
+    "selection": "Open 2..64-edge interior quad chain satisfying the two-sided regular bevel collar contract.",
+    "constraints": [
+      "An odd 3..17 profile samples, positive finite f64 width and positive start_length/end_length whose sum does not exceed physical source chain length. Source endpoints retain zero width. Width tapers linearly over authored physical lengths.",
+      "Exactly (profile_samples-3)/2 authored pole anchors per end. Each anchor is either an inward f64 arclength number, uniquely matching an existing chain vertex within 1e-12 times total represented source-chain length, or {vertex:...}, naming an exact source-chain vertex. Direct operations use VertexId, selections use exactly-one-vertex selection names, and programs use exactly-one-vertex count-checked Targets resolved again on regeneration. Anchors must be strictly inside their end transition, ordered inward, with a preceding row, next inward station at or before transition length and two-station spacing. Two full-profile stations separate opposed pole pairs; three-sample profiles have no pairs.",
+      "Progressive symmetric sample-pair collapse creates all-quad endings with explicit valence-five/three pole pairs. It does not insert stations: use insert_quad_chain_stations first, then consume vertices.station_N through semantic pole anchors. Original authored insertion distances can differ from represented arclength after f32 publication, so numeric pole matching remains strict and does not snap.",
+      "All source, local precision, attribute, protected-edge, orientation, full-mesh intersection and resource bounds of controlled curved bevels apply. Source at most 16384 vertices,32768 edges,4096 faces,16384 represented triangles; source_vertices+N*S<=16384, source_faces+E*(S+1)<=4096.",
+      "Only an open regular two-sided collar is supported. Unsupported pole placement, triangle endpoints, folded or collapsed transition quads reject atomically. Every authored geometric Scalar is evaluated as f64."
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 2,
+        "max": 64
+      },
+      "profile_samples": {
+        "min": 3,
+        "max": 17
+      },
+      "max_poles_per_end": 7,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_faces": 4096,
+      "source_represented_triangles": 16384
+    },
+    "attribute_policy": "Same face-owned shoulder, unit band chart, optional UV1/color and transverse edge policy transfer as bevel_quad_chain_controlled; endpoints and outside fields retained. Selected marked edges reject.",
+    "face_roles": [
+      "faces",
+      "bevel",
+      "shoulders",
+      "tips",
+      "profile_N",
+      "end_caps",
+      "transitions"
+    ],
+    "edge_roles": [
+      "rail_left",
+      "rail_right",
+      "profile_N",
+      "tips",
+      "boundary"
+    ],
+    "vertex_roles": [
+      "rail_left",
+      "rail_right",
+      "profile_N",
+      "tips",
+      "created",
+      "border",
+      "width_stations",
+      "start",
+      "end",
+      "poles_five",
+      "poles_three"
+    ],
+    "example_context": "Five-sample source chain with enough existing stations for a distinct pole pair at each end; distances are inward source arclength. Numeric JSON remains supported; semantic {vertex:...} anchors avoid rounding-sensitive distance matching after insertion.",
+    "example": {
+      "kind": "bevel_quad_chain_terminated",
+      "parameters": {
+        "edges": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "params": {
+          "width": 0.1,
+          "profile": [
+            [
+              1,
+              0
+            ],
+            [
+              0.5625,
+              0.0625
+            ],
+            [
+              0.25,
+              0.25
+            ],
+            [
+              0.0625,
+              0.5625
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "start_length": 4.0,
+          "end_length": 4.0,
+          "start_poles": [
+            2.0
+          ],
+          "end_poles": [
+            2.0
+          ]
+        }
+      }
+    }
+  },
+  "insert_quad_chain_stations": {
+    "native_capability": "connected_curved_bevels_v1",
+    "selection": "One deterministic open or closed 2..64-edge two-sided interior chain.",
+    "constraints": [
+      "1..64 strictly increasing positive finite f64 physical distances, measured from the deterministic lower-ID endpoint (loop: lowest vertex, lower-ID neighbor). Every station must lie strictly within a source segment; distances within 1e-12 total length of an existing vertex reject. No existing-vertex-only sampling.",
+      "Each station splits its selected edge and propagates through opposite edges of convex planar quads to mesh boundaries or a consistent closed strip. Warped quads, non-quads, intersecting propagation axes, contact with a different selected chain edge and inconsistent closed propagation reject atomically.",
+      "At most 2048 distinct propagated source edges; source at most 16384 vertices,32768 edges,4096 faces,16384 represented triangles. For K inserted vertices, source_vertices+K<=16384,source_faces+2*K<=4096,source_edges+3*K<=32768.",
+      "Original vertices and geometric surface remain fixed within audited f64/f32 feature precision. Interpolated positions and fields use original operands. Source-boundary samples interpolate face-owned UV0/UV1/colors; new face triangulation may alter non-affine attribute interiors.",
+      "Split edges inherit seam/crease; retained outside fields remain exact. New cross-section edges default unmarked. Full-mesh f64-position contact/intersection validation precedes publication. Coordinate bound 1e8 times local feature, rounding <=2e-6 times it. Scalar distances evaluate as f64."
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 2,
+        "max": 64
+      },
+      "stations": {
+        "min": 1,
+        "max": 64
+      },
+      "propagated_source_edges": 2048,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_faces": 4096,
+      "source_represented_triangles": 16384
+    },
+    "attribute_policy": "Per-parent material/shading, audited nonzero-weight boundary interpolation of UV0 and optional UV1/colors; original corners/outside fields exact. Split edge policies inherited; interior attribute triangulation is reconstructed. Every replacement face records its own source face.",
+    "face_roles": [
+      "faces"
+    ],
+    "vertex_roles": [
+      "chain",
+      "inserted",
+      "station_N",
+      "created",
+      "border"
+    ],
+    "edge_roles": [
+      "chain",
+      "cross_section_N",
+      "boundary"
+    ],
+    "example_context": "Distances address genuine new interior stations. Consume edges.chain for bevel and vertices.station_N as exactly-one-vertex width anchors; N is zero-based.",
+    "example": {
+      "kind": "insert_quad_chain_stations",
+      "parameters": {
+        "edges": [
+          1,
+          2,
+          3
+        ],
+        "params": {
+          "distances": [
+            0.25,
+            1.5
+          ]
+        }
+      }
+    }
   }
 }

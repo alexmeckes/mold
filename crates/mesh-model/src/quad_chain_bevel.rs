@@ -17,6 +17,8 @@ struct Side {
     // Chain-forward order, independent of the face's orientation.
     rails: [VertexId; 2],
 }
+type BandCell = (Vec<usize>, Vec<(usize, usize)>);
+
 fn delta(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|k| a[k] - b[k])
 }
@@ -253,6 +255,7 @@ pub(super) fn build_with_controls(
     let n = row.len();
     let m = edges.len();
     let samples = params.profile.len();
+    let active_samples = controls.and_then(|c| c.active_samples.as_ref());
     let capped = controls.is_some_and(|c| c.capped);
     let quad_ends = controls.is_some_and(|c| c.quad_ends);
     let widths = controls.map_or_else(|| vec![params.width; n], |c| c.widths.clone());
@@ -421,7 +424,11 @@ pub(super) fn build_with_controls(
             }
             fractions[i][side] = widths[i] / length;
         }
+        let mut generated = BTreeMap::new();
         for (j, p) in params.profile.iter().enumerate() {
+            if active_samples.is_some_and(|active| !active[i].contains(&j)) {
+                continue;
+            }
             let target = std::array::from_fn(|k| {
                 center[k]
                     + p[0] * fractions[i][0] * directions[0][k]
@@ -429,7 +436,15 @@ pub(super) fn build_with_controls(
             });
             let id = add_vertex(&mut mesh, boundary_extrude::represented(target, widths[i])?)?;
             targets.insert(id, target);
-            profile_rows[j].push(id);
+            generated.insert(j, id);
+        }
+        for (j, profile_row) in profile_rows.iter_mut().enumerate() {
+            profile_row.push(
+                generated
+                    .get(&j)
+                    .copied()
+                    .unwrap_or_else(|| generated[&(samples / 2)]),
+            );
         }
         if closed || (i != 0 && i + 1 != n) || !capped {
             mesh.vertices.remove(&v);
@@ -525,19 +540,94 @@ pub(super) fn build_with_controls(
                 "quad chain bevel source sides have opposing frames",
             ));
         }
-        for j in 0..samples - 1 {
-            if quad_ends && is_tip && j != 0 {
-                continue;
-            }
-            let corners = if quad_ends && is_tip {
-                if i == 0 {
-                    vec![(i, 0), (k, 2), (k, 1), (k, 0)]
-                } else {
-                    vec![(i, 0), (i, 1), (i, 2), (k, 0)]
-                }
+        let cells: Vec<BandCell> = if let Some(active) = active_samples {
+            let left = &active[i];
+            let right = &active[k];
+            let (small, large, small_station, large_station, reverse) = if left.len() < right.len()
+            {
+                (left, right, i, k, false)
             } else {
-                vec![(i, j), (i, j + 1), (k, j + 1), (k, j)]
+                (right, left, k, i, true)
             };
+            if left == right {
+                left.windows(2)
+                    .map(|pair| {
+                        (
+                            (pair[0]..pair[1]).collect(),
+                            vec![(i, pair[0]), (i, pair[1]), (k, pair[1]), (k, pair[0])],
+                        )
+                    })
+                    .collect()
+            } else if small.len() == 1 && large.len() == 3 {
+                let mut corners = vec![
+                    (small_station, samples / 2),
+                    (large_station, large[2]),
+                    (large_station, large[1]),
+                    (large_station, large[0]),
+                ];
+                if reverse {
+                    corners.reverse();
+                }
+                vec![((0..samples - 1).collect(), corners)]
+            } else {
+                let center = samples / 2;
+                let pivot = small.iter().position(|j| *j == center).unwrap();
+                let upper = large.iter().position(|j| *j == center).unwrap();
+                let mut cells = Vec::new();
+                for t in 0..small.len() - 1 {
+                    let u = if t < pivot { t } else { t + 2 };
+                    let mut corners = vec![
+                        (small_station, small[t]),
+                        (small_station, small[t + 1]),
+                        (large_station, large[u + 1]),
+                        (large_station, large[u]),
+                    ];
+                    if reverse {
+                        corners.reverse();
+                    }
+                    let lo = corners.iter().map(|c| c.1).min().unwrap();
+                    let hi = corners.iter().map(|c| c.1).max().unwrap();
+                    cells.push(((lo..hi).collect(), corners));
+                }
+                let mut corners = vec![
+                    (small_station, center),
+                    (large_station, large[upper + 1]),
+                    (large_station, center),
+                    (large_station, large[upper - 1]),
+                ];
+                if reverse {
+                    corners.reverse();
+                }
+                cells.push(((large[upper - 1]..large[upper + 1]).collect(), corners));
+                cells
+            }
+        } else {
+            (0..samples - 1)
+                .filter_map(|j| {
+                    if quad_ends && is_tip && j != 0 {
+                        return None;
+                    }
+                    let corners = if quad_ends && is_tip {
+                        if i == 0 {
+                            vec![(i, 0), (k, 2), (k, 1), (k, 0)]
+                        } else {
+                            vec![(i, 0), (i, 1), (i, 2), (k, 0)]
+                        }
+                    } else {
+                        vec![(i, j), (i, j + 1), (k, j + 1), (k, j)]
+                    };
+                    Some((
+                        if quad_ends && is_tip {
+                            vec![0, 1]
+                        } else {
+                            vec![j]
+                        },
+                        corners,
+                    ))
+                })
+                .collect()
+        };
+        for (bands, corners) in cells {
             let vertices = corners
                 .iter()
                 .map(|&(station, sample)| profile_rows[sample][station])
@@ -596,9 +686,10 @@ pub(super) fn build_with_controls(
                     band_edges.insert(key([vertices[z], vertices[(z + 1) % 4]]));
                 }
             }
-            roles.entry(format!("profile_{j}")).or_default().push(id);
-            if quad_ends && is_tip {
-                roles.entry("profile_1".into()).or_default().push(id);
+            for band in bands {
+                roles.entry(format!("profile_{band}")).or_default().push(id);
+            }
+            if (quad_ends || active_samples.is_some()) && is_tip {
                 roles.get_mut("transitions").unwrap().push(id);
             }
             roles.get_mut("faces").unwrap().push(id);
@@ -739,12 +830,26 @@ pub(super) fn build_with_controls(
     let mut result = detail_plan::finish(source, mesh, roles, provenance)?;
     for (j, vertices) in profile_rows.iter().enumerate() {
         let pairs = (0..m)
+            .filter(|&i| {
+                active_samples.is_none_or(|a| {
+                    (a[i].contains(&j) || i == 0) && (a[(i + 1) % n].contains(&j) || i + 2 == n)
+                })
+            })
             .map(|i| key([vertices[i], vertices[(i + 1) % n]]))
             .collect();
         boundary_extrude::install_edge_role(&mut result, &format!("profile_{j}"), &pairs);
-        result
-            .vertex_roles
-            .insert(format!("profile_{j}"), vertices.clone());
+        result.vertex_roles.insert(
+            format!("profile_{j}"),
+            vertices
+                .iter()
+                .enumerate()
+                .filter_map(|(i, v)| {
+                    active_samples
+                        .is_none_or(|a| a[i].contains(&j))
+                        .then_some(*v)
+                })
+                .collect(),
+        );
         if j == 0 || j + 1 == samples {
             let name = if j == 0 { "rail_left" } else { "rail_right" };
             boundary_extrude::install_edge_role(&mut result, name, &pairs);

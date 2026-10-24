@@ -10,6 +10,7 @@ pub mod character_shape;
 pub mod character_skin;
 pub mod character_topology;
 pub mod character_weights;
+pub mod connected_quad_bevel;
 pub mod controlled_quad_bevel;
 pub mod curve_sculpt;
 mod fit_patch_boundary;
@@ -21,6 +22,7 @@ pub mod partial_quad_strip_insert;
 pub mod partial_quad_strip_remove;
 pub mod profile_quad_row;
 pub mod quad_chain_bevel;
+pub mod quad_chain_stations;
 pub mod quad_corner_bevel;
 pub mod quad_inset_band;
 pub mod quad_junction;
@@ -41,6 +43,7 @@ pub mod surface_matched_fill;
 pub mod surface_offset_band;
 pub mod surface_support_loop;
 pub mod surface_trace;
+pub mod terminated_quad_bevel;
 pub mod variable_profile_bevel;
 pub use surface_matched_bridge::SurfaceMatchedBridgeParameters;
 pub use surface_matched_fill::SurfaceMatchedFillParameters;
@@ -405,6 +408,18 @@ pub enum Operation {
     BevelQuadChainControlled {
         edges: Vec<EdgeId>,
         params: controlled_quad_bevel::Params,
+    },
+    BevelQuadChainsConnected {
+        edges: Vec<EdgeId>,
+        params: connected_quad_bevel::Params,
+    },
+    InsertQuadChainStations {
+        edges: Vec<EdgeId>,
+        params: quad_chain_stations::Params,
+    },
+    BevelQuadChainTerminated {
+        edges: Vec<EdgeId>,
+        params: terminated_quad_bevel::Params,
     },
     BevelQuadCorner {
         edges: Vec<EdgeId>,
@@ -1821,6 +1836,15 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::BevelQuadChainControlled { edges, params } => {
             return controlled_quad_bevel::build(source, edges, params);
         }
+        Operation::BevelQuadChainsConnected { edges, params } => {
+            return connected_quad_bevel::build(source, edges, params);
+        }
+        Operation::InsertQuadChainStations { edges, params } => {
+            return quad_chain_stations::build(source, edges, params);
+        }
+        Operation::BevelQuadChainTerminated { edges, params } => {
+            return terminated_quad_bevel::build(source, edges, params);
+        }
         Operation::BevelQuadCorner { edges, params } => {
             return quad_corner_bevel::build(source, edges, params);
         }
@@ -2508,6 +2532,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::InsetSurfaceRegion { .. }
         | Operation::BevelQuadChain { .. }
         | Operation::BevelQuadChainControlled { .. }
+        | Operation::BevelQuadChainsConnected { .. }
+        | Operation::InsertQuadChainStations { .. }
+        | Operation::BevelQuadChainTerminated { .. }
         | Operation::BevelQuadCorner { .. }
         | Operation::QuadRegionInset { .. }
         | Operation::QuadInsetBand { .. }

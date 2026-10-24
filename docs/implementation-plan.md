@@ -1,6 +1,11 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [subdivision-ready character topology](subdivision-topology-plan.md):
+Current work: [connected curved bevels](connected-curved-bevels.md): longer two-arm
+junctions, conforming interior station cuts and progressive quad terminations.
+Optimization remains paused; supported contracts and verification are recorded in
+the feature guides and [verification history](verification-history.md).
+
+Earlier implementation: [subdivision-ready character topology](subdivision-topology-plan.md):
 mixed-face patch replacement, curved quad inset bands and bounded strip removal.
 The connected facial cage passes two smooth subdivision levels on CPU and Metal;
 see the [acceptance report](../artifacts/subdivision-topology-tools/verification.md).
@@ -38,7 +43,7 @@ The [Blender comparison suite](blender-comparison.md) checks bounded geometry an
 attribute behavior against native BMesh; it does not measure MCP or agent success.
 Optimization remains paused; historical performance targets below are unchanged.
 
-Status reviewed October 23, 2026. This is a roadmap with partial implementations,
+Status reviewed October 24, 2026. This is a roadmap with partial implementations,
 not a claim that every milestone below has passed. The [README](../README.md) is the
 current runnable entry point; [feature guides](README.md) specify supported contracts.
 

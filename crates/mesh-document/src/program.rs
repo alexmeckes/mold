@@ -197,6 +197,15 @@ pub enum Edit {
     BevelQuadChain {
         params: crate::program_curved_modeling::Bevel,
     },
+    InsertQuadChainStations {
+        params: crate::program_connected_bevel::Stations,
+    },
+    BevelQuadChainsConnected {
+        params: crate::program_controlled_bevel::Corner,
+    },
+    BevelQuadChainTerminated {
+        params: crate::program_connected_bevel::ProgramTerminated,
+    },
     BevelQuadChainControlled {
         params: crate::program_controlled_bevel::ProgramControlled,
     },
@@ -1433,6 +1442,21 @@ impl Edit {
             Self::QuadPatchReplace { params } => SelectionOperation::QuadPatchReplace {
                 params: Box::new(params.compile(p)?),
             },
+            Self::InsertQuadChainStations { params } => {
+                SelectionOperation::InsertQuadChainStations {
+                    params: params.compile(p)?,
+                }
+            }
+            Self::BevelQuadChainsConnected { params } => {
+                SelectionOperation::BevelQuadChainsConnected {
+                    params: params.compile(p)?,
+                }
+            }
+            Self::BevelQuadChainTerminated { params } => {
+                SelectionOperation::BevelQuadChainTerminated {
+                    params: params.compile(p)?,
+                }
+            }
             Self::BevelQuadChainControlled { params } => {
                 SelectionOperation::BevelQuadChainControlled {
                     params: params.compile(p)?,
@@ -2593,6 +2617,7 @@ impl Program {
                         let mut dependencies = vec![target];
                         crate::program_quad_connections::validate_targets(operation, target)?;
                         crate::program_curved_modeling::validate_targets(operation, target)?;
+                        crate::program_connected_bevel::validate_targets(operation, target)?;
                         if let Edit::FitEdgeChain { deformation, .. } = operation {
                             if target.entity_kind != EntityKind::Edge
                                 || target.min_count < 2
@@ -2632,6 +2657,7 @@ impl Program {
                         for secondary in crate::program_anatomy::dependencies(operation, target)?
                             .into_iter()
                             .chain(crate::program_facial::dependencies(operation, target)?)
+                            .chain(crate::program_connected_bevel::dependencies(operation)?)
                             .chain(crate::program_controlled_bevel::dependencies(
                                 operation, target,
                             )?)
@@ -3464,6 +3490,7 @@ impl Step {
                 crate::program_constrained_form::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_facial::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_controlled_bevel::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_connected_bevel::bind(operation, &mut compiled, c, &self.name)?;
                 if let (
                     Edit::CharacterShape {
                         seeds, pins, masks, ..

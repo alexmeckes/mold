@@ -715,3 +715,29 @@ fn controlled_bevel_examples_close_armor_and_regenerate_corner_templates() {
         }
     }
 }
+
+#[test]
+fn connected_curved_bevel_examples_discover_regenerate_and_publish_semantic_outputs() {
+    for example in [
+        include_str!("../../../docs/examples/insert-quad-chain-stations.jsonl"),
+        include_str!("../../../docs/examples/bevel-quad-chains-connected.jsonl"),
+        include_str!("../../../docs/examples/bevel-quad-chain-terminated.jsonl"),
+        include_str!("../../../docs/examples/progressive-bevel-stations.jsonl"),
+    ] {
+        let mut client = Client::reference();
+        for line in example.lines().filter(|line| !line.is_empty()) {
+            let request: Value = serde_json::from_str(line).unwrap();
+            let response = client.send(request.clone());
+            assert_eq!(response["ok"], true, "{request}: {response}");
+            if request["command"] == "describe_operation" {
+                assert_eq!(
+                    response["result"]["contract"]["native_capability"],
+                    "connected_curved_bevels_v1"
+                );
+                for api in ["operation", "selection_operation", "program_edit"] {
+                    assert!(response["result"]["schemas"][api].is_object());
+                }
+            }
+        }
+    }
+}

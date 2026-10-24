@@ -1,0 +1,5 @@
+{"command":"describe_operation","operation":"insert_quad_chain_stations"}
+{"command":"apply","request_id":"define","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"control":{"value":0.15,"min":0.01,"max":0.3}},"steps":[{"name":"grid","action":{"kind":"game_surface","surface":{"kind":"grid","size":[4,16],"divisions":[2,16]},"origin":[0,0,0],"material":3}},{"name":"result","action":{"kind":"edit","target":{"source":{"kind":"query","query":{"kind":"edge_bounds","min":[-0.001,-8.001,-0.001],"max":[0.001,8.001,0.001],"mode":"contained"}},"entity_kind":"edge","min_count":16,"max_count":16},"operation":{"kind":"insert_quad_chain_stations","params":{"distances":[{"parameter":"control"},1.5]}}}}]}}]}
+{"command":"resolve","name":"$result.edges.chain"}
+{"command":"apply","request_id":"regenerate","expected_revision":1,"commands":[{"command":"set_parameters","values":{"control":0.2}}]}
+{"command":"inspect"}

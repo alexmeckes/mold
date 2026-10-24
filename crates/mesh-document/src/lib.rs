@@ -22,6 +22,7 @@ pub mod program_attached_curve;
 pub mod program_attached_loft;
 pub mod program_boundary;
 pub mod program_character;
+pub mod program_connected_bevel;
 pub mod program_constrained_form;
 pub mod program_controlled_bevel;
 pub mod program_curved_modeling;
@@ -209,6 +210,15 @@ pub enum SelectionOperation {
     },
     BevelQuadChain {
         params: mesh_model::quad_chain_bevel::Params,
+    },
+    InsertQuadChainStations {
+        params: mesh_model::quad_chain_stations::Params,
+    },
+    BevelQuadChainsConnected {
+        params: mesh_model::connected_quad_bevel::Params,
+    },
+    BevelQuadChainTerminated {
+        params: program_connected_bevel::SelectionTerminated,
     },
     BevelQuadChainControlled {
         params: program_controlled_bevel::SelectionControlled,
@@ -1972,6 +1982,24 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             faces: faces()?,
             params: params.clone(),
         },
+        SelectionOperation::InsertQuadChainStations { params } => {
+            Operation::InsertQuadChainStations {
+                edges: edges()?,
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::BevelQuadChainsConnected { params } => {
+            Operation::BevelQuadChainsConnected {
+                edges: edges()?,
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::BevelQuadChainTerminated { params } => {
+            Operation::BevelQuadChainTerminated {
+                edges: edges()?,
+                params: params.resolve(c)?,
+            }
+        }
         SelectionOperation::BevelQuadChainControlled { params } => {
             Operation::BevelQuadChainControlled {
                 edges: edges()?,

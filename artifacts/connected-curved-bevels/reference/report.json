@@ -1,0 +1,72 @@
+{
+  "status": "passed",
+  "backend": "explicit-reference",
+  "adapter": null,
+  "baseline": {
+    "vertices": 2318,
+    "edges": 4632,
+    "faces": 2316,
+    "components": 1,
+    "boundary_edges": 0,
+    "signed_volume": 9.108590132146825
+  },
+  "regenerated": {
+    "vertices": 2318,
+    "edges": 4632,
+    "faces": 2316,
+    "components": 1,
+    "boundary_edges": 0,
+    "signed_volume": 9.109368539701988
+  },
+  "private_preview_replay_rollback_history_native": true,
+  "stages": {
+    "stations": {
+      "vertices": 143,
+      "edges": 262,
+      "faces": 120,
+      "components": 1,
+      "boundary_edges": 44,
+      "signed_volume": null,
+      "independent_inserted_positions": 4
+    },
+    "flat_cage": {
+      "vertices": 194,
+      "edges": 369,
+      "faces": 176,
+      "components": 1,
+      "boundary_edges": 44,
+      "signed_volume": null,
+      "independent_pole_valences": [
+        5,
+        5,
+        3,
+        3
+      ]
+    },
+    "cage": {
+      "vertices": 194,
+      "edges": 369,
+      "faces": 176,
+      "components": 1,
+      "boundary_edges": 44,
+      "signed_volume": null
+    },
+    "shell": {
+      "vertices": 388,
+      "edges": 1158,
+      "faces": 772,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 9.48710833568775
+    },
+    "subdivision": {
+      "vertices": 2318,
+      "edges": 4632,
+      "faces": 2316,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 9.10859013214684
+    }
+  },
+  "limitations": "separate rim and channel collars in one connected guard; corner and tip triangles; mixed shell triangulates before subdivision; smooth shading does not remove cage faceting or diagonal ripples; engineering fixture, not production-quality asset or proof of pinching elimination; sampled geometry, not analytic fillet"
+}

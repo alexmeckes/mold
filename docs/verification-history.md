@@ -1,5 +1,19 @@
 # Recorded verification
 
+The [connected curved bevel milestone](../artifacts/connected-curved-bevels/verification.md)
+adds longer two-arm miter/patch joins, progressive all-quad endings and conforming
+interior station insertion through Rust, named selections, Scalar programs and
+JSONL. Review added semantic pole anchors so inserted non-dyadic stations compose
+without relaxing distance tolerances. The connected shoulder guard has **176 mixed
+cage faces → 772 shell triangles → 2,316 subdivision quads**. All six CPU/Metal mesh
+pairs match exactly; four GLB pairs are byte-identical and eight exports validate
+without errors or warnings. Independent station, pole, shell-offset and closed-loop
+checks pass, alongside regeneration, rollback and native continuation. The full
+gate passes **1,545 Rust tests, zero failures and one existing ignored diagnostic**,
+strict Clippy, formatting, **31 Python checks** and reference/Metal smoke. Corner
+pinching and surface rippling remain visible; connected joins and progressive
+endings use separate collars in the fixture. Optimization remains paused.
+
 The [controlled curved bevel milestone](../artifacts/controlled-curved-bevels/verification.md)
 adds physical width stations, authored taper lengths, boundary caps, quad end
 transitions and bounded two-edge miter/patch corners through Rust, selections,
