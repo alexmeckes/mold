@@ -74,6 +74,26 @@ pub fn focused_schema(schema: &Value, tag: &str, name: &str) -> Option<Value> {
         .iter()
         .find(|variant| variant["properties"][tag]["const"].as_str() == Some(name))?
         .clone();
+    // A generated recursive reference to `#` denotes the complete original
+    // enum, not the variant replacing it at the focused document root.
+    let mut source = schema.clone();
+    let mut root_name = "__focused_root".to_owned();
+    while source["$defs"].get(&root_name).is_some() {
+        root_name.push('_');
+    }
+    let root_reference = format!("#/$defs/{root_name}");
+    let mut original_root = source.clone();
+    original_root.as_object_mut()?.remove("$defs");
+    original_root.as_object_mut()?.remove("$schema");
+    rebase_root_refs(&mut source, &root_reference);
+    rebase_root_refs(&mut original_root, &root_reference);
+    rebase_root_refs(&mut focused, &root_reference);
+    source
+        .as_object_mut()?
+        .entry("$defs")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()?
+        .insert(root_name, original_root);
     let mut pending = BTreeSet::new();
     collect_definition_refs(&focused, &mut pending);
     let mut definitions = BTreeMap::new();
@@ -81,7 +101,7 @@ pub fn focused_schema(schema: &Value, tag: &str, name: &str) -> Option<Value> {
         if definitions.contains_key(&reference) {
             continue;
         }
-        let definition = schema
+        let definition = source
             .pointer(
                 reference
                     .strip_prefix('#')
@@ -106,6 +126,25 @@ pub fn focused_schema(schema: &Value, tag: &str, name: &str) -> Option<Value> {
         focused["$defs"] = Value::Object(defs);
     }
     Some(focused)
+}
+
+fn rebase_root_refs(value: &mut Value, root_reference: &str) {
+    match value {
+        Value::Object(object) => {
+            if object.get("$ref").and_then(Value::as_str) == Some("#") {
+                object.insert("$ref".into(), Value::String(root_reference.to_owned()));
+            }
+            for child in object.values_mut() {
+                rebase_root_refs(child, root_reference);
+            }
+        }
+        Value::Array(array) => {
+            for child in array {
+                rebase_root_refs(child, root_reference);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn collect_definition_refs(value: &Value, refs: &mut BTreeSet<String>) {
@@ -230,15 +269,52 @@ mod tests {
     use super::*;
     #[test]
     fn focused_operation_schemas_have_only_reachable_resolved_definitions() {
+        // Recursive children may be any original variant, even though the
+        // published top-level schema accepts only the requested branch.
+        let recursive = json!({
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "oneOf": [
+                {"type":"object","properties":{"kind":{"const":"leaf"},"value":{"$ref":"#/$defs/Value"}},"required":["kind","value"]},
+                {"type":"object","properties":{"kind":{"const":"branch"},"children":{"type":"array","items":{"$ref":"#"}}},"required":["kind","children"]}
+            ],
+            "$defs": {"Value":{"type":"integer"},"__focused_root":{"type":"string"},"Unused":{"type":"boolean"}}
+        });
+        let focused = focused_schema(&recursive, "kind", "branch").unwrap();
+        assert_eq!(focused["properties"]["kind"]["const"], "branch");
+        let child_ref = focused["properties"]["children"]["items"]["$ref"]
+            .as_str()
+            .unwrap();
+        assert_eq!(child_ref, "#/$defs/__focused_root_");
+        let original_root = focused.pointer(&child_ref[1..]).unwrap();
+        assert_eq!(original_root["oneOf"][0], recursive["oneOf"][0]);
+        assert_eq!(
+            original_root["oneOf"][1]["properties"]["kind"]["const"],
+            "branch"
+        );
+        assert_eq!(
+            original_root["oneOf"][1]["properties"]["children"]["items"]["$ref"],
+            child_ref
+        );
+        assert!(original_root.get("$defs").is_none());
+        assert!(original_root.get("$schema").is_none());
+        assert_eq!(focused["$defs"]["Value"], recursive["$defs"]["Value"]);
+        assert_eq!(focused["$defs"].as_object().unwrap().len(), 2);
         let direct = serde_json::to_value(schemars::schema_for!(mesh_model::Operation)).unwrap();
         let selection =
             serde_json::to_value(schemars::schema_for!(crate::SelectionOperation)).unwrap();
+        let edit = serde_json::to_value(schemars::schema_for!(crate::program::Edit)).unwrap();
+        let action = serde_json::to_value(schemars::schema_for!(crate::program::Action)).unwrap();
         let names = operation_names();
         assert_eq!(names.len(), contracts().as_object().unwrap().len());
         for name in names {
             let description = describe_operation(&name).unwrap();
             assert_eq!(description["contract"], contracts()[&name]);
-            for (key, source) in [("operation", &direct), ("selection_operation", &selection)] {
+            for (key, source) in [
+                ("operation", &direct),
+                ("selection_operation", &selection),
+                ("program_edit", &edit),
+                ("program_action", &action),
+            ] {
                 let expected = variants(source).find(|variant| variant_name(variant) == name);
                 let schema = &description["schemas"][key];
                 let Some(expected) = expected else {
@@ -249,7 +325,15 @@ mod tests {
                 let mut variant = schema.clone();
                 variant.as_object_mut().unwrap().remove("$defs");
                 variant.as_object_mut().unwrap().remove("$schema");
-                assert_eq!(&variant, expected, "{name} {key}");
+                let mut expected = expected.clone();
+                let mut root_name = "__focused_root".to_owned();
+                while source["$defs"].get(&root_name).is_some() {
+                    root_name.push('_');
+                }
+                // The only permitted variant transformation relocates references
+                // to the original complete enum away from the focused root.
+                rebase_root_refs(&mut expected, &format!("#/$defs/{root_name}"));
+                assert_eq!(variant, expected, "{name} {key}");
                 let mut refs = BTreeSet::new();
                 collect_definition_refs(schema, &mut refs);
                 for reference in &refs {
