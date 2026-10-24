@@ -220,6 +220,10 @@ pub enum Edit {
         graph: Target,
         params: crate::program_quad_profile_network_refined::ProgramParams,
     },
+    QuadProfileNetworkCurved {
+        graph: Target,
+        params: Box<crate::program_quad_profile_network_curved::ProgramParams>,
+    },
     BevelQuadRoute {
         params: crate::program_quad_bevel_route::ProgramParams,
     },
@@ -1483,6 +1487,12 @@ impl Edit {
                 graph: String::new(),
                 params: crate::program_quad_profile_graph::compile(params, p)?,
             },
+            Self::QuadProfileNetworkCurved { params, .. } => {
+                SelectionOperation::QuadProfileNetworkCurved {
+                    graph: String::new(),
+                    params: crate::program_quad_profile_network_curved::compile(params, p)?,
+                }
+            }
             Self::QuadProfileNetworkRefined { params, .. } => {
                 SelectionOperation::QuadProfileNetworkRefined {
                     graph: String::new(),
@@ -2677,6 +2687,9 @@ impl Program {
                         crate::program_quad_detail_graph::validate_targets(operation, target)?;
                         crate::program_quad_profile_graph::validate_targets(operation, target)?;
                         crate::program_quad_profile_network::validate_targets(operation, target)?;
+                        crate::program_quad_profile_network_curved::validate_targets(
+                            operation, target,
+                        )?;
                         crate::program_quad_profile_network_refined::validate_targets(
                             operation, target,
                         )?;
@@ -2723,6 +2736,9 @@ impl Program {
                             .chain(crate::program_quad_bevel_route::dependencies(operation)?)
                             .chain(crate::program_quad_detail_graph::dependencies(operation)?)
                             .chain(crate::program_quad_profile_graph::dependencies(operation)?)
+                            .chain(crate::program_quad_profile_network_curved::dependencies(
+                                operation,
+                            )?)
                             .chain(crate::program_quad_profile_network_refined::dependencies(
                                 operation,
                             )?)
@@ -3566,6 +3582,12 @@ impl Step {
                 crate::program_quad_detail_graph::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_quad_profile_graph::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_quad_profile_network::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_quad_profile_network_curved::bind(
+                    operation,
+                    &mut compiled,
+                    c,
+                    &self.name,
+                )?;
                 crate::program_quad_profile_network_refined::bind(
                     operation,
                     &mut compiled,

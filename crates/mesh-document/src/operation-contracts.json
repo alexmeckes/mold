@@ -12713,5 +12713,144 @@
         }
       }
     }
+  },
+  "quad_profile_network_curved": {
+    "native_capability": "curved_profile_sections_v1",
+    "selection": "One interior straight graph edge and a separately resolved local convex planar quad disk; bounded individual rib or channel only.",
+    "constraints": [
+      "Every generated vertex samples transverse wall depth multiplied by one common longitudinal Hermite envelope over the authored taper length. Expanded outer contour tips retain XY positions and lie flat beyond the floor-tip interval. This differs from legacy wall-cap interpolation; downstream shell checks remain independent.",
+      "Only one interior graph edge, taper cap, no section stations, no legacy support fractions, and no legacy cap_pole are supported. Branches, turns, boundary mouths and other cap kinds reject explicitly; use the older network operations for their documented scope.",
+      "One through eight authored wall knots give physical lateral offset from the floor rail and signed depth. Offsets strictly increase inside width-floor_width; depths progress strictly from floor depth toward zero. These sampled cross sections create explicit quad wall rows, not analytic curves. The authored cap length is the common fade distance across all wall rows; the legacy lateral cap extent remains and extended wall tips are flat on the source surface. Linear slopes retain old floor taper and body rails, but wall-cap depths follow the new section policy.",
+      "End blend row_spacing authors zero through four increasing homothetic annular cap-floor inset fractions, with gaps >=0.05 and final fraction <=0.8; these do not propagate longitudinal stations or wall rows. Pole lies in [0.25,0.75]. tip_slope and body_slope are normalized root-to-tip cubic Hermite depth derivatives in [-3,0], magnitude sum <=3; zero gives smoothstep, -1/-1 linear. Intermediate annular vertices have valence four; inner core interfaces retain one valence-six and four valence-three vertices plus two controlled valence-three poles per cap.",
+      "Width, floor width, depth, collars, wall knots, end spacing, slopes and poles retain f64 through named-selection and Scalar program wrappers. Programs independently re-resolve count-checked face and exactly-one-edge targets.",
+      "All existing source disk, attribute, precision, displacement and resource audits apply atomically. Named outputs identify walls, collars and tapers; end_blend_rows, end_blend_core and end_row_N classify annuli and cores; tapers includes both. Generated IDs are revision scoped and clients must parse u64 losslessly."
+    ],
+    "limits": {
+      "graph_edges": {
+        "min": 1,
+        "max": 1
+      },
+      "selected_faces": {
+        "min": 1,
+        "max": 256
+      },
+      "stations": {
+        "max": 0
+      },
+      "support_fractions": {
+        "max": 0
+      },
+      "boundary_vertices": {
+        "max": 256,
+        "parity": "even",
+        "minimum": "effective count >= twice the authored contour corner count; effective count is source count plus two for a mouth"
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "output_faces": 8192,
+      "output_vertices": 32768,
+      "output_triangles": 32768,
+      "boundary_mouths": 0,
+      "minimum_segment_length_width_ratio": 3,
+      "floor_collar": "0 < floor_collar < every floor_width",
+      "shoulder_collar": "0 < shoulder_collar <= every width",
+      "wall_knots": {
+        "min": 1,
+        "max": 8
+      },
+      "end_blend_rows": {
+        "max": 4
+      },
+      "end_blend_pole": {
+        "min": 0.25,
+        "max": 0.75
+      },
+      "end_row_spacing": "increasing fractions with gaps >=0.05 and last <=0.8",
+      "end_slopes": "each [-3,0], magnitude sum <=3"
+    },
+    "attribute_policy": "Selected faces require uniform material/shading and coherent UV0, optional UV1 and corner colors; generated corners sample source triangles. Marked retired interior edges and discontinuities reject. Boundary fields and unselected entities remain preserved.",
+    "face_roles": [
+      "faces",
+      "floor",
+      "walls",
+      "shoulders",
+      "junctions",
+      "turns",
+      "runs",
+      "caps",
+      "tapers",
+      "mouths",
+      "profile_N",
+      "floor_collar",
+      "shoulder_collar",
+      "shoulder_transition",
+      "end_blend_rows",
+      "end_blend_core",
+      "end_row_N"
+    ],
+    "example_context": "Direct syntax only; resolve the local face disk and single interior edge semantically before editing.",
+    "example": {
+      "kind": "quad_profile_network_curved",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "edges": [
+          1
+        ],
+        "params": {
+          "refined": {
+            "profile": {
+              "width": 0.25,
+              "floor_width": 0.125,
+              "depth": -0.25,
+              "support": [],
+              "max_displacement": 0.3,
+              "stations": [],
+              "cap": {
+                "kind": "taper",
+                "length": 0.5
+              }
+            },
+            "floor_collar": 0.025,
+            "shoulder_collar": 0.05,
+            "cap_pole": null
+          },
+          "wall_profile": [
+            {
+              "offset": 0.0625,
+              "depth": -0.125
+            }
+          ],
+          "end_blend": {
+            "row_spacing": [
+              0.25,
+              0.5
+            ],
+            "tip_slope": 0.0,
+            "body_slope": 0.0,
+            "pole": 0.5
+          }
+        }
+      }
+    },
+    "vertex_roles": [
+      "boundary",
+      "profile_N",
+      "floor_collar",
+      "shoulder_collar",
+      "cap_poles"
+    ],
+    "edge_roles": [
+      "boundary",
+      "profile_N",
+      "floor_collar",
+      "shoulder_collar"
+    ]
   }
 }

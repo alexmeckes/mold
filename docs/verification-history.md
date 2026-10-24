@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [curved profile sections milestone](../artifacts/curved-profile-sections/verification.md)
+adds authored wall knots, Hermite taper depth and annular quad end rows for bounded
+individual straight ribs/channels through Rust, selections, Scalar programs and
+native recovery. The receiver has **792 base-shell → 928 ribbed-body → 3,712
+subdivision quads**; the rib is solid on a pre-shelled body. Twelve CPU/Metal mesh
+pairs match exactly; ten GLB pairs are byte-identical and all twenty exports validate
+without errors or warnings. Against the same newly authored curved target, sampled
+RMS height error falls about 30.3% and RMS normal error about 26.9%, while peak normal
+error and raw normal variation worsen. End pinching and downstream precision/shell
+limits remain explicit. The full gate passes **1,662 Rust tests and 38 Python tests**,
+strict Clippy and reference/Metal smoke. Optimization is paused.
+
 The [profile transition controls milestone](../artifacts/profile-transition-controls/verification.md)
 adds independent physical floor/shoulder collars, controlled taper poles and
 crease-aware finite patch fairing through Rust, JSONL, Scalar programs and native

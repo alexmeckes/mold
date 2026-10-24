@@ -1,0 +1,122 @@
+[
+  {
+    "file": "gpu/baseline_flat_subdivision/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "gpu/cage/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "gpu/centered/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "gpu/flat_cage/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "gpu/flat_subdivision/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "gpu/raised_body/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "gpu/shell/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "gpu/shell_source/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "gpu/source/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "gpu/subdivision/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "reference/baseline_flat_subdivision/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "reference/cage/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "reference/centered/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "reference/flat_cage/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "reference/flat_subdivision/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "reference/raised_body/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "reference/shell/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "reference/shell_source/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "reference/source/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  },
+  {
+    "file": "reference/subdivision/model.glb",
+    "validatorVersion": "2.0.0-dev.3.10",
+    "errors": 0,
+    "warnings": 0
+  }
+]

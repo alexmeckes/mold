@@ -2,6 +2,8 @@
 //! one source edge or leaf, so stations never interpolate across unrelated arms.
 use super::*;
 mod contour;
+mod end_blend;
+pub use end_blend::EndBlend;
 mod prepare;
 mod rounded;
 mod shoulder;
@@ -53,12 +55,82 @@ pub struct RefinedParams<S = f64> {
     pub cap_pole: Option<S>,
 }
 
+/// Physical cross-section controls for a bounded single straight rib or channel.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct WallKnot<S = f64> {
+    pub offset: S,
+    pub depth: S,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CurvedParams<S = f64> {
+    pub refined: RefinedParams<S>,
+    pub wall_profile: Vec<WallKnot<S>>,
+    pub end_blend: EndBlend<S>,
+}
+
+pub fn build_curved(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    edges: &[EdgeId],
+    p: &CurvedParams,
+) -> Result<OperationPlan, ModelError> {
+    end_blend::validate(&p.end_blend)?;
+    let profile = &p.refined.profile;
+    if edges.len() != 1 || !profile.stations.is_empty() || !profile.support.is_empty() {
+        return Err(unsupported(
+            "curved profiles require one straight edge, no stations or legacy support fractions",
+        ));
+    }
+    if !matches!(profile.cap, Cap::Taper { .. }) {
+        return Err(unsupported(
+            "curved profiles currently require finite taper caps",
+        ));
+    }
+    let span = profile.width - profile.floor_width;
+    if p.wall_profile.is_empty() || p.wall_profile.len() > 8 {
+        return Err(invalid(
+            "wall_profile requires 1..8 interior physical knots",
+        ));
+    }
+    let mut last = 0.;
+    let mut previous_depth_fraction = 1.;
+    for knot in &p.wall_profile {
+        if !knot.offset.is_finite()
+            || knot.offset <= last
+            || knot.offset >= span
+            || !knot.depth.is_finite()
+            || knot.depth / profile.depth <= 0.
+            || knot.depth / profile.depth >= previous_depth_fraction
+        {
+            return Err(invalid(
+                "wall knots need increasing offsets inside the wall and monotone signed depths strictly toward the source",
+            ));
+        }
+        last = knot.offset;
+        previous_depth_fraction = knot.depth / profile.depth;
+    }
+    // Reuse the complete refined bounds before enabling the new shape policy.
+    validate_refined(&p.refined)?;
+    if p.refined.cap_pole.is_some() {
+        return Err(invalid(
+            "curved profiles require refined.cap_pole null; use end_blend.pole",
+        ));
+    }
+    build_internal(source, faces, edges, profile, Some(&p.refined), Some(p))
+}
+
 pub fn build_refined(
     source: &PolyMesh,
     faces: &[FaceId],
     edges: &[EdgeId],
     p: &RefinedParams,
 ) -> Result<OperationPlan, ModelError> {
+    validate_refined(p)?;
+    build_internal(source, faces, edges, &p.profile, Some(p), None)
+}
+fn validate_refined(p: &RefinedParams) -> Result<(), ModelError> {
     for distance in [p.floor_collar, p.shoulder_collar] {
         if !distance.is_finite() || distance <= 0. {
             return Err(invalid("refined collars must be positive finite distances"));
@@ -80,7 +152,7 @@ pub fn build_refined(
             "cap_pole requires taper and a finite fraction in [0.25,0.75]",
         ));
     }
-    build_internal(source, faces, edges, &p.profile, Some(p))
+    Ok(())
 }
 fn sub(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
     [a[0] - b[0], a[1] - b[1]]
@@ -106,7 +178,7 @@ pub fn build(
     edges: &[EdgeId],
     p: &Params,
 ) -> Result<OperationPlan, ModelError> {
-    build_internal(source, faces, edges, p, None)
+    build_internal(source, faces, edges, p, None, None)
 }
 
 fn build_internal(
@@ -115,6 +187,7 @@ fn build_internal(
     edges: &[EdgeId],
     p: &Params,
     refined: Option<&RefinedParams>,
+    curved: Option<&CurvedParams>,
 ) -> Result<OperationPlan, ModelError> {
     let prepare::Prepared {
         boundary,
@@ -132,6 +205,55 @@ fn build_internal(
     let project = |v: VertexId| {
         let d = std::array::from_fn(|k| f64::from(source.vertices[&v][k]) - origin[k]);
         [dot(d, x), dot(d, y)]
+    };
+    if curved.is_some() && mouth.is_some() {
+        return Err(unsupported(
+            "curved profiles do not support boundary mouths",
+        ));
+    }
+    let endpoints = nodes.values().map(|(q, _)| *q).collect::<Vec<_>>();
+    let curved_depth = |a: &Point| -> f64 {
+        let Some(c) = curved else {
+            return a.z;
+        };
+        let d = sub(endpoints[1], endpoints[0]);
+        let length = d[0].hypot(d[1]);
+        let u = d.map(|v| v / length);
+        let relative = sub(a.q, endpoints[0]);
+        let along = relative[0] * u[0] + relative[1] * u[1];
+        let across = cross2(u, relative).abs();
+        let outside = (-along).max(along - length).max(0.);
+        let Cap::Taper {
+            length: taper_length,
+        } = p.cap
+        else {
+            return a.z;
+        };
+        let fade = (1. - outside / taper_length).clamp(0., 1.);
+        let h = fade * fade * (3. - 2. * fade)
+            - c.end_blend.tip_slope * fade * (1. - fade).powi(2)
+            - c.end_blend.body_slope * fade * fade * (fade - 1.);
+        let wall_depth = if across <= p.floor_width {
+            p.depth
+        } else {
+            let mut previous = (0., p.depth);
+            let mut depth = 0.;
+            for knot in c
+                .wall_profile
+                .iter()
+                .map(|k| (k.offset, k.depth))
+                .chain(std::iter::once((p.width - p.floor_width, 0.)))
+            {
+                if across - p.floor_width <= knot.0 {
+                    let f = (across - p.floor_width - previous.0) / (knot.0 - previous.0);
+                    depth = previous.1 + f * (knot.1 - previous.1);
+                    break;
+                }
+                previous = knot;
+            }
+            depth
+        };
+        wall_depth * h
     };
     let mut core_nodes = nodes.clone();
     if let Some(r) = refined {
@@ -213,8 +335,11 @@ fn build_internal(
         full.push((s, (t + end) * 0.5));
     }
     let floor_triangles = base.cells.iter().map(|(c, _)| c.len()).sum::<usize>() + n / 2 - m;
-    let generated_faces =
-        3 * floor_triangles + n * (p.support.len() + if refined.is_some() { 8 } else { 4 });
+    let blend_budget = curved.map_or(0, |c| 20 * c.end_blend.row_spacing.len());
+    let generated_faces = blend_budget
+        + 3 * floor_triangles
+        + n * (curved.map_or(p.support.len(), |c| c.wall_profile.len())
+            + if refined.is_some() { 8 } else { 4 });
     let source_triangles = source
         .faces
         .values()
@@ -227,7 +352,10 @@ fn build_internal(
         .saturating_add(generated_faces)
         > 8192
         || source.vertices.len().saturating_add(
-            6 * floor_triangles + n * (p.support.len() + if refined.is_some() { 8 } else { 4 }),
+            blend_budget
+                + 6 * floor_triangles
+                + n * (curved.map_or(p.support.len(), |c| c.wall_profile.len())
+                    + if refined.is_some() { 8 } else { 4 }),
         ) > 32768
         || source_triangles
             .saturating_sub(2 * faces.len())
@@ -251,8 +379,9 @@ fn build_internal(
     let mut precise = BTreeMap::new();
     let mut generated = vec![];
     let mut add = |mesh: &mut PolyMesh, a: &Point| -> Result<VertexId, ModelError> {
-        let target =
-            std::array::from_fn(|k| origin[k] + x[k] * a.q[0] + y[k] * a.q[1] + normal[k] * a.z);
+        let target = std::array::from_fn(|k| {
+            origin[k] + x[k] * a.q[0] + y[k] * a.q[1] + normal[k] * curved_depth(a)
+        });
         let v = add_vertex(
             mesh,
             boundary_extrude::represented(target, scale).map_err(|e| {
@@ -374,7 +503,24 @@ fn build_internal(
         // Keep the original conforming fan available. Exactly collinear
         // quality-template stations can become slightly concave in f32 on an
         // oblique source, in which case that cap deterministically uses its fan.
-        let quality = if role == "tapers" && poly.len() == 5 {
+        let quality = if let Some(c) = curved.filter(|_| role == "tapers") {
+            if poly.len() != 5 {
+                return Err(unsupported(
+                    "curved end blends require unsplit five-corner cap cells",
+                ));
+            }
+            let blend = end_blend::quads(
+                &mut mesh,
+                &poly,
+                &local,
+                &verts,
+                &mids,
+                &c.end_blend,
+                &mut add,
+            )?;
+            cap_poles.extend(blend.poles);
+            Some(blend.quads)
+        } else if role == "tapers" && poly.len() == 5 {
             Some(taper::quads(
                 &mut mesh,
                 &poly,
@@ -395,7 +541,8 @@ fn build_internal(
                 "controlled taper poles require unsplit five-corner cap cells",
             ));
         }
-        if refined.and_then(|r| r.cap_pole).is_some()
+        if curved.is_none()
+            && refined.and_then(|r| r.cap_pole).is_some()
             && role == "tapers"
             && let Some(quads) = &quality
         {
@@ -405,7 +552,15 @@ fn build_internal(
     }
     let mut rings = vec![];
     let mut fractions = vec![0.];
-    fractions.extend(&p.support);
+    if let Some(c) = curved {
+        fractions.extend(
+            c.wall_profile
+                .iter()
+                .map(|k| k.offset / (p.width - p.floor_width)),
+        );
+    } else {
+        fractions.extend(&p.support);
+    }
     fractions.push(1.);
     // The first ring reuses the floor's exterior vertices and midpoints.
     let mut base_ring = vec![];
@@ -477,7 +632,7 @@ fn build_internal(
     )?;
     let mut floor = vec![];
     for (role, quality, general) in floor_candidates {
-        if refined.and_then(|r| r.cap_pole).is_some()
+        if (curved.is_some() || refined.and_then(|r| r.cap_pole).is_some())
             && role == "tapers"
             && quality.as_ref().is_some_and(|qs| {
                 qs.iter()
@@ -495,11 +650,20 @@ fn build_internal(
                     .all(|q| convex_floor_quad(*q, &mesh, &precise, origin, x, y))
             })
             .unwrap_or(general);
-        floor.extend(quads.into_iter().map(|q| (q, role.clone())));
+        floor.extend(quads.into_iter().enumerate().map(|(index, q)| {
+            let extra = curved.filter(|_| role == "tapers").map(|c| {
+                if index < 10 * c.end_blend.row_spacing.len() {
+                    format!("end_row_{}", index / 10)
+                } else {
+                    "end_blend_core".into()
+                }
+            });
+            (q, role.clone(), extra)
+        }));
     }
     // The fallback is subject to the same complete floor audit, followed by
     // the existing precision, winding, triangulation and surface validation.
-    for (q, _) in &floor {
+    for (q, _, _) in &floor {
         if !convex_floor_quad(*q, &mesh, &precise, origin, x, y) {
             return Err(unsupported(
                 "network floor quad must be convex in authored and represented geometry",
@@ -523,6 +687,11 @@ fn build_internal(
     .into_iter()
     .map(|s| (s.into(), vec![]))
     .collect();
+    if curved.is_some() {
+        for name in ["end_blend_rows", "end_blend_core"] {
+            roles.insert(name.into(), vec![]);
+        }
+    }
     if refined.is_some() {
         roles.insert("floor_collar".into(), vec![]);
         roles.insert("shoulder_collar".into(), vec![]);
@@ -545,8 +714,12 @@ fn build_internal(
             }
             Ok(())
         };
-    for (q, role) in floor {
+    let mut end_roles = Vec::new();
+    for (index, (q, role, extra)) in floor.into_iter().enumerate() {
         emit(q, "floor", Some(role))?;
+        if let Some(extra) = extra {
+            end_roles.push((index, extra));
+        }
     }
     for k in 0..rings.len() - 1 {
         for i in 0..n {
@@ -581,6 +754,13 @@ fn build_internal(
             "shoulders",
             refined.map(|_| "shoulder_transition".into()),
         )?;
+    }
+    for (index, extra) in end_roles {
+        let id = roles["faces"][index];
+        roles.entry(extra.clone()).or_default().push(id);
+        if extra.starts_with("end_row_") {
+            roles.entry("end_blend_rows".into()).or_default().push(id);
+        }
     }
     let used = mesh
         .faces

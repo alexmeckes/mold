@@ -1,0 +1,338 @@
+{
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "stages": {
+    "source": {
+      "vertices": 220,
+      "edges": 408,
+      "faces": 189,
+      "components": 1,
+      "boundary_edges": 60,
+      "signed_volume": null,
+      "all_faces_are_quads": true
+    },
+    "flat_cage": {
+      "vertices": 533,
+      "edges": 1030,
+      "faces": 498,
+      "components": 1,
+      "boundary_edges": 68,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "network": {
+        "shared_floor_components": 1,
+        "positive_projected_floor_area": 2.016845703125,
+        "independent_cross_section_witnesses": [
+          [
+            -1.5,
+            -0.15625,
+            -0.015625
+          ],
+          [
+            -1.5,
+            0.15625,
+            -0.015625
+          ],
+          [
+            0.0,
+            -0.1875,
+            -0.03125
+          ],
+          [
+            0.0,
+            0.1875,
+            -0.03125
+          ],
+          [
+            0.0,
+            -0.2421875,
+            0.0
+          ],
+          [
+            0.0,
+            0.2421875,
+            0.0
+          ]
+        ],
+        "represented_junctions": 2,
+        "represented_right_angle_turns": 1
+      },
+      "rib": {
+        "shared_floor_components": 1,
+        "positive_projected_floor_area": 0.75,
+        "expected_projected_floor_area": 0.75
+      },
+      "taper_endings": {
+        "authored_length": 0.25,
+        "represented_tip_depth": 0.0
+      },
+      "true_boundary_outlet": {
+        "vertices": 11,
+        "boundary_incidence_verified": true,
+        "exact_nonmouth_source_boundary_edges": 58
+      },
+      "planar_uv1_and_constant_color_transfer": true,
+      "exact_retained_source_faces": 97,
+      "exact_retained_source_edges": 232,
+      "curved_profile": {
+        "taper_vertex_count": 44,
+        "independent_hermite_max_error": 0.0,
+        "independent_physical_wall_samples": [
+          [
+            -0.28125,
+            -2.875,
+            0.1875
+          ],
+          [
+            0.28125,
+            -2.875,
+            0.1875
+          ],
+          [
+            0.28125,
+            -2.375,
+            0.1875
+          ],
+          [
+            0.28125,
+            -1.875,
+            0.1875
+          ],
+          [
+            -0.28125,
+            -1.875,
+            0.1875
+          ],
+          [
+            -0.28125,
+            -2.375,
+            0.1875
+          ]
+        ],
+        "cap_floor_row_faces": 20,
+        "inner_core_faces": 12,
+        "controlled_valence_three_poles": 4
+      },
+      "recovery": {
+        "private_preview_discard": true,
+        "actual_geometry_regeneration": true,
+        "parameter_rejection_atomic": true,
+        "invalid_rows_prepare_atomic": true,
+        "undo_redo": true,
+        "native_continuation": true,
+        "native_checkpoint_history": "baseline only"
+      }
+    },
+    "flat_subdivision": {
+      "vertices": 2061,
+      "edges": 4052,
+      "faces": 1992,
+      "components": 1,
+      "boundary_edges": 136,
+      "signed_volume": null,
+      "all_faces_are_quads": true
+    },
+    "baseline_flat_subdivision": {
+      "vertices": 1917,
+      "edges": 3764,
+      "faces": 1848,
+      "components": 1,
+      "boundary_edges": 136,
+      "signed_volume": null,
+      "all_faces_are_quads": true
+    },
+    "shell_source": {
+      "vertices": 397,
+      "edges": 758,
+      "faces": 362,
+      "components": 1,
+      "boundary_edges": 68,
+      "signed_volume": null,
+      "all_faces_are_quads": true
+    },
+    "shell": {
+      "vertices": 794,
+      "edges": 1584,
+      "faces": 792,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 4.034610452376943,
+      "all_faces_are_quads": true,
+      "normal_offset_pairs": 397,
+      "thickness": 0.0625,
+      "placement": "centered",
+      "expected_skin_offsets": [
+        0.03125,
+        -0.03125
+      ],
+      "maximum_position_error": 5.643338041316781e-08,
+      "tolerance": 1.25e-07
+    },
+    "raised_body": {
+      "vertices": 930,
+      "edges": 1856,
+      "faces": 928,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 4.215470125757166,
+      "all_faces_are_quads": true,
+      "raised_rib": {
+        "outer_source_plane": 0.03125,
+        "independent_profile_translation_max_error": 0.0,
+        "exact_retained_shell_faces": 776,
+        "construction": "solid raised rib on pre-shelled body; not uniform-thickness formed rib"
+      }
+    },
+    "centered": {
+      "vertices": 930,
+      "edges": 1856,
+      "faces": 928,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 4.215470124051752,
+      "all_faces_are_quads": true
+    },
+    "cage": {
+      "vertices": 930,
+      "edges": 1856,
+      "faces": 928,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 4.22770475738234,
+      "all_faces_are_quads": true,
+      "independent_bend": {
+        "cylindrical_radius": 22.91831180523293,
+        "max_radius_residual": 4.711204937279945e-08,
+        "max_angle_residual_radians": 1.021144027668619e-08,
+        "max_preserved_y_residual": 0.0,
+        "max_represented_displacement": 0.4415565222565691
+      }
+    },
+    "subdivision": {
+      "vertices": 3714,
+      "edges": 7424,
+      "faces": 3712,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 4.114850819384767,
+      "all_faces_are_quads": true,
+      "recovery": {
+        "private_preview_discard": true,
+        "actual_geometry_regeneration": true,
+        "parameter_rejection_atomic": true,
+        "invalid_rows_prepare_atomic": true,
+        "undo_redo": true,
+        "native_continuation": true,
+        "native_checkpoint_history": "baseline only"
+      }
+    }
+  },
+  "surface_comparison": {
+    "metric_version": 1,
+    "coordinate_frame": "authored flat pre-shell XY; no alignment",
+    "target": {
+      "kind": "Hermite depth fade",
+      "depth": 0.25,
+      "length": 0.25,
+      "normalized_start_slope": 0.0,
+      "normalized_end_slope": 0.0
+    },
+    "sampling": "same inclusive physical XY grids and four-point normal stencils in both meshes and target",
+    "comparison": "both variants measured against the same new curved target, not their respective targets",
+    "limitations": "finite represented triangle samples; intentional shape change; no analytic continuity, shell or bend guarantee",
+    "regions": [
+      {
+        "region": {
+          "name": "lower_rib_cap_floor",
+          "x_min": -0.21875,
+          "x_max": 0.21875,
+          "y_min": -3.109375,
+          "y_max": -2.890625,
+          "nx": 25,
+          "ny": 25,
+          "target_plane": [
+            0.0,
+            1.0,
+            3.125
+          ]
+        },
+        "baseline": {
+          "samples": 625,
+          "height_error_rms": 0.020464124740933044,
+          "height_error_max": 0.03741977782621714,
+          "normal_error_rms_degrees": 10.983683743169225,
+          "normal_error_max_degrees": 24.181365784975522,
+          "finite_normal_variation_rms_radians_per_unit": 5.9244089890347915,
+          "finite_normal_variation_max_radians_per_unit": 33.714469322058214
+        },
+        "curved": {
+          "samples": 625,
+          "height_error_rms": 0.014263236668208402,
+          "height_error_max": 0.03539438953715793,
+          "normal_error_rms_degrees": 8.025431286987097,
+          "normal_error_max_degrees": 26.66462510807253,
+          "finite_normal_variation_rms_radians_per_unit": 6.682800182745658,
+          "finite_normal_variation_max_radians_per_unit": 35.085022120362325
+        },
+        "curved_minus_baseline": {
+          "height_error_rms": -0.006200888072724642,
+          "height_error_max": -0.00202538828905921,
+          "normal_error_rms_degrees": -2.9582524561821284,
+          "normal_error_max_degrees": 2.483259323097009,
+          "finite_normal_variation_rms_radians_per_unit": 0.7583911937108665,
+          "finite_normal_variation_max_radians_per_unit": 1.3705527983041108
+        }
+      },
+      {
+        "region": {
+          "name": "upper_rib_cap_floor",
+          "x_min": -0.21875,
+          "x_max": 0.21875,
+          "y_min": -1.859375,
+          "y_max": -1.640625,
+          "nx": 25,
+          "ny": 25,
+          "target_plane": [
+            0.0,
+            -1.0,
+            -1.625
+          ]
+        },
+        "baseline": {
+          "samples": 625,
+          "height_error_rms": 0.02046413058988292,
+          "height_error_max": 0.03741977782621711,
+          "normal_error_rms_degrees": 10.983685471971585,
+          "normal_error_max_degrees": 24.18136578497561,
+          "finite_normal_variation_rms_radians_per_unit": 5.924418591954415,
+          "finite_normal_variation_max_radians_per_unit": 33.71447754177661
+        },
+        "curved": {
+          "samples": 625,
+          "height_error_rms": 0.01426323687264637,
+          "height_error_max": 0.03539438953715793,
+          "normal_error_rms_degrees": 8.025432507883343,
+          "normal_error_max_degrees": 26.664625108072734,
+          "finite_normal_variation_rms_radians_per_unit": 6.682805902831018,
+          "finite_normal_variation_max_radians_per_unit": 35.08502212036177
+        },
+        "curved_minus_baseline": {
+          "height_error_rms": -0.00620089371723655,
+          "height_error_max": -0.0020253882890591823,
+          "normal_error_rms_degrees": -2.958252964088242,
+          "normal_error_max_degrees": 2.4832593230971227,
+          "finite_normal_variation_rms_radians_per_unit": 0.7583873108766035,
+          "finite_normal_variation_max_radians_per_unit": 1.3705445785851609
+        }
+      }
+    ]
+  },
+  "construction_order": "legacy channel, channel creases, normal base shell, solid curved rib on outer patch, center, rigid orientation, bend, finite subdivision",
+  "limitations": "single straight tapered curved rib; finite polygon samples and subdivision; no performance claim"
+}

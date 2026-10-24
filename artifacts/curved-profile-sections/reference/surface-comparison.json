@@ -1,0 +1,100 @@
+{
+  "metric_version": 1,
+  "coordinate_frame": "authored flat pre-shell XY; no alignment",
+  "target": {
+    "kind": "Hermite depth fade",
+    "depth": 0.25,
+    "length": 0.25,
+    "normalized_start_slope": 0.0,
+    "normalized_end_slope": 0.0
+  },
+  "sampling": "same inclusive physical XY grids and four-point normal stencils in both meshes and target",
+  "comparison": "both variants measured against the same new curved target, not their respective targets",
+  "limitations": "finite represented triangle samples; intentional shape change; no analytic continuity, shell or bend guarantee",
+  "regions": [
+    {
+      "region": {
+        "name": "lower_rib_cap_floor",
+        "x_min": -0.21875,
+        "x_max": 0.21875,
+        "y_min": -3.109375,
+        "y_max": -2.890625,
+        "nx": 25,
+        "ny": 25,
+        "target_plane": [
+          0.0,
+          1.0,
+          3.125
+        ]
+      },
+      "baseline": {
+        "samples": 625,
+        "height_error_rms": 0.020464124740933044,
+        "height_error_max": 0.03741977782621714,
+        "normal_error_rms_degrees": 10.983683743169225,
+        "normal_error_max_degrees": 24.181365784975522,
+        "finite_normal_variation_rms_radians_per_unit": 5.9244089890347915,
+        "finite_normal_variation_max_radians_per_unit": 33.714469322058214
+      },
+      "curved": {
+        "samples": 625,
+        "height_error_rms": 0.014263236668208402,
+        "height_error_max": 0.03539438953715793,
+        "normal_error_rms_degrees": 8.025431286987097,
+        "normal_error_max_degrees": 26.66462510807253,
+        "finite_normal_variation_rms_radians_per_unit": 6.682800182745658,
+        "finite_normal_variation_max_radians_per_unit": 35.085022120362325
+      },
+      "curved_minus_baseline": {
+        "height_error_rms": -0.006200888072724642,
+        "height_error_max": -0.00202538828905921,
+        "normal_error_rms_degrees": -2.9582524561821284,
+        "normal_error_max_degrees": 2.483259323097009,
+        "finite_normal_variation_rms_radians_per_unit": 0.7583911937108665,
+        "finite_normal_variation_max_radians_per_unit": 1.3705527983041108
+      }
+    },
+    {
+      "region": {
+        "name": "upper_rib_cap_floor",
+        "x_min": -0.21875,
+        "x_max": 0.21875,
+        "y_min": -1.859375,
+        "y_max": -1.640625,
+        "nx": 25,
+        "ny": 25,
+        "target_plane": [
+          0.0,
+          -1.0,
+          -1.625
+        ]
+      },
+      "baseline": {
+        "samples": 625,
+        "height_error_rms": 0.02046413058988292,
+        "height_error_max": 0.03741977782621711,
+        "normal_error_rms_degrees": 10.983685471971585,
+        "normal_error_max_degrees": 24.18136578497561,
+        "finite_normal_variation_rms_radians_per_unit": 5.924418591954415,
+        "finite_normal_variation_max_radians_per_unit": 33.71447754177661
+      },
+      "curved": {
+        "samples": 625,
+        "height_error_rms": 0.01426323687264637,
+        "height_error_max": 0.03539438953715793,
+        "normal_error_rms_degrees": 8.025432507883343,
+        "normal_error_max_degrees": 26.664625108072734,
+        "finite_normal_variation_rms_radians_per_unit": 6.682805902831018,
+        "finite_normal_variation_max_radians_per_unit": 35.08502212036177
+      },
+      "curved_minus_baseline": {
+        "height_error_rms": -0.00620089371723655,
+        "height_error_max": -0.0020253882890591823,
+        "normal_error_rms_degrees": -2.958252964088242,
+        "normal_error_max_degrees": 2.4832593230971227,
+        "finite_normal_variation_rms_radians_per_unit": 0.7583873108766035,
+        "finite_normal_variation_max_radians_per_unit": 1.3705445785851609
+      }
+    }
+  ]
+}

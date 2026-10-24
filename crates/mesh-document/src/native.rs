@@ -818,6 +818,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "curved_profile_sections_v1",
+        diagnostic: "curved profile sections require curved_profile_sections_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_curved_profile_sections,
+                uses_curved_profile_sections,
+                uses_curved_profile_sections,
+            )
+        },
+    },
 ];
 
 fn uses_goals<T: Serialize>(data: &T) -> bool {
@@ -2448,4 +2460,18 @@ fn uses_profile_transition_controls<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed transition control data serializes"))
+}
+
+fn uses_curved_profile_sections<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("quad_profile_network_curved")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed curved profile data serializes"))
 }

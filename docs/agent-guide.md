@@ -484,6 +484,12 @@ fairing. `subdivision_crease_fair` protects crease endpoints and fractional/dart
 supports while reducing the finite smooth-region objective. Both new operations
 require `profile_transition_controls_v1`; old operations retain their replay behavior.
 
+[Curved profile sections](curved-profile-sections.md) add sampled wall cross sections,
+Hermite taper depth and multirow quad end blends for one straight interior rib or
+channel. Require an exactly-one-edge program graph target. Branches, stations,
+mouths and legacy support fractions reject. New intent requires
+`curved_profile_sections_v1`; geometric controls retain f64 through Scalar edits.
+
 [Quad-chain bevels](curved-modeling.md#quad-chain-bevel) accept two-sided quad
 collars through valence-four interior vertices. Width measures physical setback
 along existing transverse source edges; profile coefficients retain authored

@@ -238,6 +238,7 @@ pub fn bundle() -> Value {
             "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. External URI textures and explicit alpha modes; Audited MikkTSpace tangents for compatible UV0 and geometry; normal mapping rejects undefined or invalid tangent frames. Other materials may use explicitly marked ORTHOGONAL_FALLBACK frames, which are not normal-map compatible. No texture embedding or skinning."
         },
         "semantics": {
+            "curved_profile_sections": "quad_profile_network_curved adds sampled physical wall cross sections and Hermite taper depth with authored quad end-blend rows for a bounded individual straight rib or channel. Requires curved_profile_sections_v1; branches, stations and mouths reject.",
             "profile_transition_controls": "quad_profile_network_refined adds independent physical floor/shoulder collars and optional taper cap pole placement. subdivision_crease_fair fixes crease rails and complete finite-mask supports while fairing smooth samples. Both preserve legacy operation behavior and require profile_transition_controls_v1 for native recovery.",
             "quad_profile_graphs": "quad_profile_graph locally replaces an explicit planar quad face disk using a separately resolved 3..4-edge star, exact floor/wall/shoulder profiles, f64 Scalar controls and quad_profile_graphs_v1 recovery; discover its bounded junction and endpoint contracts.",
             "quad_profile_networks": "quad_profile_network replaces a planar quad disk around a bounded connected tree, with semantic graph and section station targets, f64 Scalar controls, explicit caps and quad_profile_networks_v1 recovery.",
@@ -411,6 +412,26 @@ mod tests {
         let params = crate::program_quad_profile_graph::tests::direct_params();
         let _: crate::SelectionOperation = serde_json::from_value(
             json!({"kind":"quad_profile_graph","graph":"semantic_edges","params":params}),
+        )
+        .unwrap();
+    }
+    #[test]
+    fn curved_profile_sections_discover_all_api_shapes() {
+        let d = describe_operation("quad_profile_network_curved").unwrap();
+        assert_eq!(
+            d["contract"]["native_capability"],
+            "curved_profile_sections_v1"
+        );
+        for api in ["operation", "selection_operation", "program_edit"] {
+            assert_eq!(
+                d["schemas"][api]["properties"]["kind"]["const"],
+                "quad_profile_network_curved"
+            );
+        }
+        assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        let params = crate::program_quad_profile_network_curved::tests::direct_params();
+        let _: crate::SelectionOperation = serde_json::from_value(
+            json!({"kind":"quad_profile_network_curved","graph":"semantic_edges","params":params}),
         )
         .unwrap();
     }
