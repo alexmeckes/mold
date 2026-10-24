@@ -780,3 +780,34 @@ fn quad_detail_graph_example_discovers_regenerates_and_recovers_after_rejection(
     let inspect = client.send(json!({"command":"inspect"}));
     assert_eq!(inspect["ok"], true);
 }
+
+#[test]
+fn quad_profile_graph_example_discovers_regenerates_and_recovers_after_rejection() {
+    let mut client = Client::reference();
+    for line in include_str!("../../../docs/examples/profiled-forearm.jsonl")
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+    {
+        let request: Value = serde_json::from_str(line).unwrap();
+        let response = client.send(request.clone());
+        assert_eq!(response["ok"], true, "{request}: {response}");
+        if request["command"] == "describe_operation" {
+            assert_eq!(
+                response["result"]["contract"]["native_capability"],
+                "quad_profile_graphs_v1"
+            );
+            for api in ["operation", "selection_operation", "program_edit"] {
+                assert!(response["result"]["schemas"][api].is_object());
+            }
+            assert!(response["result"]["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        }
+    }
+    let inspection = client.send(json!({"command":"inspect"}));
+    let revision = inspection["result"]["revision"].as_u64().unwrap();
+    let before = client.send(json!({"command":"get_mesh"}));
+    let bad = client.send(json!({"command":"apply","request_id":"profile-bad-width","expected_revision":revision,"commands":[{"command":"set_parameters","values":{"width":1e30}}]}));
+    assert_eq!(bad["ok"], false, "{bad}");
+    assert_eq!(client.send(json!({"command":"get_mesh"})), before);
+    let next = client.send(json!({"command":"apply","request_id":"profile-recover","expected_revision":revision,"commands":[{"command":"set_parameters","values":{"width":0.3125}}]}));
+    assert_eq!(next["ok"], true, "{next}");
+}

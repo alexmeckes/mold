@@ -238,6 +238,7 @@ pub fn bundle() -> Value {
             "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. External URI textures and explicit alpha modes; Audited MikkTSpace tangents for compatible UV0 and geometry; normal mapping rejects undefined or invalid tangent frames. Other materials may use explicitly marked ORTHOGONAL_FALLBACK frames, which are not normal-map compatible. No texture embedding or skinning."
         },
         "semantics": {
+            "quad_profile_graphs": "quad_profile_graph locally replaces an explicit planar quad face disk using a separately resolved 3..4-edge star, exact floor/wall/shoulder profiles, f64 Scalar controls and quad_profile_graphs_v1 recovery; discover its bounded junction and endpoint contracts.",
             "quad_detail_graphs": "quad_detail_graph builds bounded branching sampled relief on a planar disk of convex quads with independently resolved semantic nodes, f64 Scalar depth/width controls and quad_detail_junctions_v1 recovery; the entire connected source component is refined, and its exterior boundary geometry remains fixed while topology is refined.",
             "quad_bevel_routes": "bevel_quad_route supports bounded nonbranching open/closed all-quad collars with multiple corner patches, support fractions, pole offset, corner bias, semantic width stations and composed progressive endings; f64 Scalar controls and quad_bevel_routes_v1 recovery.",
             "connected_curved_bevels": "insert_quad_chain_stations inserts genuine interior arclength samples and propagates conforming transverse rows through convex planar quads; bevel_quad_chains_connected joins two multi-edge arms at a single explicit miter/patch junction; bevel_quad_chain_terminated forms all-quad endings using existing-station pole pairs addressed by inward distances or exactly-one-vertex semantic anchors. f64 Scalar controls, semantic outputs and connected_curved_bevels_v1 native capability.",
@@ -391,6 +392,68 @@ mod tests {
                     .contains(&json!("bevel"))
             );
         }
+    }
+    #[test]
+    fn quad_profile_graph_discovery_exposes_local_faces_graph_target_and_scalar_controls() {
+        let d = describe_operation("quad_profile_graph").unwrap();
+        assert_eq!(d["contract"]["native_capability"], "quad_profile_graphs_v1");
+        for api in ["operation", "selection_operation", "program_edit"] {
+            assert_eq!(
+                d["schemas"][api]["properties"]["kind"]["const"],
+                "quad_profile_graph"
+            );
+        }
+        assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        assert!(d["schemas"]["selection_operation"]["properties"]["graph"].is_object());
+        assert!(d["schemas"]["program_edit"]["properties"]["graph"].is_object());
+        let params = crate::program_quad_profile_graph::tests::direct_params();
+        let _: crate::SelectionOperation = serde_json::from_value(
+            json!({"kind":"quad_profile_graph","graph":"semantic_edges","params":params}),
+        )
+        .unwrap();
+    }
+    #[test]
+    fn profile_graph_full_bundle_preserves_distinct_numeric_and_scalar_parameter_definitions() {
+        let all = bundle();
+        let command = &all["schemas"]["command"];
+        let params: Vec<_> = command["$defs"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .filter(|(_, value)| {
+                value["properties"]["floor_width"].is_object()
+                    && value["properties"]["support"].is_object()
+                    && value["properties"]["max_displacement"].is_object()
+            })
+            .collect();
+        assert_eq!(
+            params.len(),
+            2,
+            "numeric and Scalar profile params must coexist"
+        );
+        let numeric = params
+            .iter()
+            .find(|(_, value)| value["properties"]["width"]["type"] == "number")
+            .unwrap();
+        let scalar = params
+            .iter()
+            .find(|(_, value)| value["properties"]["width"]["$ref"].is_string())
+            .unwrap();
+        assert_ne!(numeric.0, scalar.0);
+        for field in ["width", "floor_width", "depth", "max_displacement"] {
+            assert_eq!(numeric.1["properties"][field]["type"], "number");
+            assert_eq!(scalar.1["properties"][field]["$ref"], "#/$defs/Scalar");
+        }
+        assert_eq!(
+            numeric.1["properties"]["support"]["items"]["type"],
+            "number"
+        );
+        assert_eq!(
+            scalar.1["properties"]["support"]["items"]["$ref"],
+            "#/$defs/Scalar"
+        );
+        assert!(command["$defs"]["Scalar"]["anyOf"].is_array());
+        assert!(all["schemas"]["program"]["$defs"]["Scalar"].is_object());
     }
     #[test]
     fn quad_detail_graph_discovery_exposes_semantic_nodes_and_scalar_controls() {

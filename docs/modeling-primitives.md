@@ -112,6 +112,10 @@ open `Sweep` behavior remains available unchanged.
 
 ## Bend, taper and twist
 
+These deformations preserve face/edge identities, corner UV0/UV1 and colors,
+material/shading and edge policies. They move positions without resampling the
+mesh; existing explicit quad diagonals remain the surface definition.
+
 `Deform { vertices, deformation }` selects complete components, up to 100,000 unique
 vertices. Its tagged deformation is one of:
 

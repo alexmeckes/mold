@@ -458,6 +458,15 @@ it does not guarantee constant geodesic boundary distance. Cap interior vertices
 keep their source tangential positions. Use `cap`, `band_N` and `edges.loop_N`
 outputs; `band_N` starts at one and `loop_0` is the retained boundary.
 
+[Local profiled quad junctions](quad-profile-graphs.md) use two semantic selections:
+a local planar face disk and a three- or four-edge star. Width/floor-width are
+physical half-widths. One genuine boundary leaf can infer an open mouth; other
+leaves receive closed caps. The face output `faces` covers the replacement patch,
+so query the full component separately before whole-body bending or shelling.
+Programs preserve f64 controls and independently re-resolve both targets. Native
+history requires `quad_profile_graphs_v1`. This bounded one-junction template is
+separate from whole-component sampled relief and nonbranching bevel routes.
+
 [Quad-chain bevels](curved-modeling.md#quad-chain-bevel) accept two-sided quad
 collars through valence-four interior vertices. Width measures physical setback
 along existing transverse source edges; profile coefficients retain authored

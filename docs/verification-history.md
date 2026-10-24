@@ -1,5 +1,15 @@
 # Recorded verification
 
+The [local profiled junction milestone](../artifacts/quad-profile-graphs/verification.md)
+adds explicit floor/wall/shoulder profiles, shared planar T/Y/X junctions, closed
+caps and true sheet-boundary mouths with exact outside preservation. The forearm
+workflow has **147 cage quads → 334 shell quads → 1,336 subdivision quads**.
+Seven CPU/Metal mesh pairs match exactly; five GLB pairs are byte-identical and
+all ten exports validate cleanly. Independent geometry, full regeneration and
+native continuation pass. Convex floor layout preference fixes the reviewed
+T-junction subdivision contact; bounded mouth fallbacks and downstream limits
+remain documented. Optimization remains paused.
+
 The [branching quad detail milestone](../artifacts/quad-detail-junctions/verification.md)
 adds sampled shared T/Y/X relief, nodal width/depth transitions and a recessed
 channel attached to an interior raised rim. The forearm workflow uses **1,024 cage

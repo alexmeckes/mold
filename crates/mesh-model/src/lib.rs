@@ -14,6 +14,7 @@ pub mod connected_quad_bevel;
 pub mod quad_bevel_route;
 pub mod quad_bevel_route_controls;
 pub mod quad_detail_graph;
+pub mod quad_profile_graph;
 pub use quad_bevel_route_controls::{
     Ending as BevelQuadRouteEnding, Params as BevelQuadRouteParams,
 };
@@ -414,6 +415,11 @@ pub enum Operation {
     BevelQuadChainControlled {
         edges: Vec<EdgeId>,
         params: controlled_quad_bevel::Params,
+    },
+    QuadProfileGraph {
+        faces: Vec<FaceId>,
+        edges: Vec<EdgeId>,
+        params: quad_profile_graph::Params,
     },
     QuadDetailGraph {
         edges: Vec<EdgeId>,
@@ -1850,6 +1856,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::BevelQuadChainControlled { edges, params } => {
             return controlled_quad_bevel::build(source, edges, params);
         }
+        Operation::QuadProfileGraph {
+            faces,
+            edges,
+            params,
+        } => {
+            return quad_profile_graph::build(source, faces, edges, params);
+        }
         Operation::QuadDetailGraph { edges, params } => {
             return quad_detail_graph::build(source, edges, params);
         }
@@ -2444,10 +2457,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::SurfaceRegion { .. }
                 | Operation::SurfaceCut { .. }
                 | Operation::DeleteFaces { .. }
-                | Operation::Deform {
-                    deformation: deform::Deformation::Lattice { .. },
-                    ..
-                }
+                | Operation::Deform { .. }
                 | Operation::Bevel { .. }
                 | Operation::BevelEdges { .. }
                 | Operation::ChamferNetwork { .. }
@@ -2552,6 +2562,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::InsetSurfaceRegion { .. }
         | Operation::BevelQuadChain { .. }
         | Operation::BevelQuadChainControlled { .. }
+        | Operation::QuadProfileGraph { .. }
         | Operation::QuadDetailGraph { .. }
         | Operation::BevelQuadRoute { .. }
         | Operation::BevelQuadChainsConnected { .. }

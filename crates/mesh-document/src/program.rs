@@ -208,6 +208,10 @@ pub enum Edit {
     QuadDetailGraph {
         params: crate::program_quad_detail_graph::ProgramParams,
     },
+    QuadProfileGraph {
+        graph: Target,
+        params: crate::program_quad_profile_graph::ProgramParams,
+    },
     BevelQuadRoute {
         params: crate::program_quad_bevel_route::ProgramParams,
     },
@@ -1461,6 +1465,10 @@ impl Edit {
             Self::QuadDetailGraph { params } => SelectionOperation::QuadDetailGraph {
                 params: crate::program_quad_detail_graph::compile(params, p)?,
             },
+            Self::QuadProfileGraph { params, .. } => SelectionOperation::QuadProfileGraph {
+                graph: String::new(),
+                params: crate::program_quad_profile_graph::compile(params, p)?,
+            },
             Self::BevelQuadRoute { params } => SelectionOperation::BevelQuadRoute {
                 params: params.compile(p)?,
             },
@@ -2637,6 +2645,7 @@ impl Program {
                         crate::program_connected_bevel::validate_targets(operation, target)?;
                         crate::program_quad_bevel_route::validate_targets(operation, target)?;
                         crate::program_quad_detail_graph::validate_targets(operation, target)?;
+                        crate::program_quad_profile_graph::validate_targets(operation, target)?;
                         if let Edit::FitEdgeChain { deformation, .. } = operation {
                             if target.entity_kind != EntityKind::Edge
                                 || target.min_count < 2
@@ -2679,6 +2688,7 @@ impl Program {
                             .chain(crate::program_connected_bevel::dependencies(operation)?)
                             .chain(crate::program_quad_bevel_route::dependencies(operation)?)
                             .chain(crate::program_quad_detail_graph::dependencies(operation)?)
+                            .chain(crate::program_quad_profile_graph::dependencies(operation)?)
                             .chain(crate::program_controlled_bevel::dependencies(
                                 operation, target,
                             )?)
@@ -3514,6 +3524,7 @@ impl Step {
                 crate::program_connected_bevel::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_quad_bevel_route::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_quad_detail_graph::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_quad_profile_graph::bind(operation, &mut compiled, c, &self.name)?;
                 if let (
                     Edit::CharacterShape {
                         seeds, pins, masks, ..

@@ -1,0 +1,31 @@
+{
+  "status": "passed",
+  "binary_sha256": "cc0c423e75f6758dd22d5379826ccf4128754c70dae55f4ed3ed39021c59eeb9",
+  "method": "Compare sorted represented vertex coordinate lists, ignoring allocation IDs and preserving multiplicities.",
+  "checks": [
+    {
+      "executor": "reference",
+      "stage": "flat_cage",
+      "vertices": 168,
+      "represented_positions_changed": true
+    },
+    {
+      "executor": "reference",
+      "stage": "subdivision",
+      "vertices": 1338,
+      "represented_positions_changed": true
+    },
+    {
+      "executor": "gpu",
+      "stage": "flat_cage",
+      "vertices": 168,
+      "represented_positions_changed": true
+    },
+    {
+      "executor": "gpu",
+      "stage": "subdivision",
+      "vertices": 1338,
+      "represented_positions_changed": true
+    }
+  ]
+}

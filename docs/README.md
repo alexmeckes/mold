@@ -86,6 +86,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Connected curved bevels](connected-curved-bevels.md): longer two-arm junctions, conforming interior station cuts and multi-row quad endings with authored pole placement.
 - [All-quad bevel routes](quad-bevel-routes.md): bounded multiple-turn paths and closed loops, local quad corner patches, support rings and composed progressive endings.
 - [Branching quad detail graphs](quad-detail-junctions.md): sampled shared T/Y/X relief and signed channel-to-rib transitions on a uniformly refined planar quad disk.
+- [Local profiled quad junctions](quad-profile-graphs.md): explicit floors, linear walls, shoulders, square caps and boundary mouths on bounded planar T/Y/X patches.
 - [Tapered bevel tips](tapered-profile-bevel.md): open convex rim bevels ending at shared zero-width tips.
 - [Variable-width profile bevels](variable-profile-bevel.md): explicit endpoint widths on connected convex reference rims.
 - [Custom profile bevels](custom-profile-bevel.md): authored monotone stepped bands on convex planar reference-face rims.

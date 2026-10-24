@@ -399,7 +399,7 @@
       "bend/taper/twist local Z interval",
       "no resampling",
       "explicit quad surface definitions preserved",
-      "New lattice kind: displacement-form Bernstein FFD,2..5absolute controls/axis,x-fastest order;4096selected vertices/8192source faces;bounds/control coordinates within1e6;extent1e-6..1e6;full components required;rowsum displacement derivative bound<.95 certifies continuous map injectivity;represented polygon mesh also validated. Outside keep requires every boundary control at canonical f32 rest point. UV0/UV1/colors preserved, touched quads declare diagonals; legacy bend/twist/taper transfer limits unchanged."
+      "New lattice kind: displacement-form Bernstein FFD,2..5absolute controls/axis,x-fastest order;4096selected vertices/8192source faces;bounds/control coordinates within1e6;extent1e-6..1e6;full components required;rowsum displacement derivative bound<.95 certifies continuous map injectivity;represented polygon mesh also validated. Outside keep requires every boundary control at canonical f32 rest point. UV0/UV1/colors preserved, touched lattice quads declare diagonals. Bend/twist/taper preserve existing topology, UV0/UV1, corner colors, material/shading and edge policies; their geometric bounds and existing explicit quad surface definitions remain unchanged."
     ],
     "face_roles": [],
     "example": {
@@ -12321,5 +12321,98 @@
         }
       }
     }
+  },
+  "quad_profile_graph": {
+    "native_capability": "quad_profile_graphs_v1",
+    "selection": "Explicit local planar quad face disk and separate connected three- or four-edge star sharing exactly one central vertex; selection and program wrappers independently resolve the local face patch and graph edges.",
+    "constraints": [
+      "Width and floor_width are physical half-widths with 0 < floor_width < width; signed nonzero depth produces recessed channels or raised borders. The operation constructs explicit flat floor, linear walls and flat shoulders, including shared degree-three/four junction geometry, rather than a sampled height field. Closed square contour caps extend beyond each source leaf by the current profile half-width; graph leaves are centerline controls, not fixed cap-section endpoints.",
+      "The selected edges form exactly one three- or four-arm star sharing a central patch-interior vertex. Each angular sector lies in [0.35, pi] radians and every arm is at least three widths long. The source patch is a consistently oriented planar disk of ordinary strictly convex quads with an even boundary count at most 64; closed patches require at least three times their arm count boundary vertices. Arbitrary multi-junction routes are unsupported.",
+      "The selected patch is replaced locally, preserving unselected entities. Closed interior leaves produce caps. At most one leaf may lie on a true sheet boundary, producing an inferred open mouth: its adjacent two boundary segments must form a straight transverse line, both neighboring vertices must be farther than width, and no outside face may touch that leaf. A mouth patch requires at least three times its arm count plus one boundary vertices. Ordinary patch boundary vertices remain fixed; the mouth tip is retired and its boundary segment is replaced by the explicit floor/wall profile.",
+      "At most eight finite support fractions are strictly increasing in (0,1), adding exact intermediate rows across the linear walls. Width, floor width, depth, support fractions and positive max_displacement preserve authored f64 through Scalar programs. abs(depth) must not exceed max_displacement.",
+      "Direct operations carry revision-scoped faces and edges. Named-selection operations consume a local face selection and a separate named graph edge selection. Programs re-resolve a count-checked local face target and separate 3..4-edge graph target on every regeneration.",
+      "Unsupported topology, folded or intersecting output, incompatible attributes, precision violations and resource violations reject atomically. Named outputs must be resolved and count-checked before downstream use.",
+      "faces/floor/walls/shoulders/junctions/caps/mouths classify replacement faces; caps and mouths may be empty. profile_N face roles identify consecutive wall bands; vertices.profile_N and edges.profile_N identify matching profile contours, open at a mouth. profile_0 is the floor contour, followed by support contours and the outer shoulder contour. Zero-based vertices.support_N and edges.support_N alias profile_(N+1). vertices.boundary and edges.boundary identify the actual replacement patch boundary, including the generated mouth chain. vertices.mouths and edges.mouths identify that generated mouth chain, and vertices.junctions identifies the shared floor center."
+    ],
+    "limits": {
+      "graph_edges": {
+        "min": 3,
+        "max": 4
+      },
+      "selected_faces": {
+        "min": 1,
+        "max": 256
+      },
+      "boundary_vertices": {
+        "max": 64,
+        "min_per_arm": 3,
+        "parity": "even"
+      },
+      "support_fractions": {
+        "max": 8
+      },
+      "source_edges": 32768,
+      "sector_angle_radians": {
+        "min": 0.35,
+        "max": "pi"
+      },
+      "minimum_arm_length_width_ratio": 3,
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_triangles": 16384,
+      "output_faces": 8192,
+      "output_vertices": 32768,
+      "output_triangles": 32768,
+      "boundary_mouths": 1,
+      "correspondence_candidates": 256
+    },
+    "attribute_policy": "Selected faces require uniform material/shading and coherent UV0, optional UV1 and optional corner colors; new corners sample the owning source triangles. Marked retired interior edges, marked retiring mouth boundary edges, and chart/color discontinuities reject. Boundary fields and unselected source entities are preserved, subject to documented boundary mouth exceptions.",
+    "face_roles": [
+      "faces",
+      "floor",
+      "walls",
+      "shoulders",
+      "junctions",
+      "caps",
+      "mouths",
+      "profile_N"
+    ],
+    "example_context": "Requires an existing supported local planar quad disk and a degree-three/four edge star. Use semantic, count-checked targets; IDs below only illustrate direct syntax. See docs/examples/profiled-forearm.jsonl.",
+    "example": {
+      "kind": "quad_profile_graph",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "edges": [
+          1,
+          2,
+          3
+        ],
+        "params": {
+          "width": 0.25,
+          "floor_width": 0.125,
+          "depth": -0.25,
+          "support": [],
+          "max_displacement": 0.3
+        }
+      }
+    },
+    "vertex_roles": [
+      "boundary",
+      "junctions",
+      "mouths",
+      "profile_N",
+      "support_N"
+    ],
+    "edge_roles": [
+      "boundary",
+      "mouths",
+      "profile_N",
+      "support_N"
+    ]
   }
 }

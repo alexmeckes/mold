@@ -1,0 +1,122 @@
+{
+  "baseline_commit": "52f24f68bf3ef5fc92e549b738d1ff709388cab1",
+  "branch": "codex/quad-profile-graphs",
+  "binary_sha256": "cc0c423e75f6758dd22d5379826ccf4128754c70dae55f4ed3ed39021c59eeb9",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 8664,
+      "sha256": "1cfd2e6aaa52e8d298c1afc7269ce49c4e3e7746c2ec8d8b6cd865a493408e3a"
+    },
+    {
+      "path": "crates/mesh-cli/tests/cli.rs",
+      "bytes": 39121,
+      "sha256": "3dbb0a7b200aa2cfb1696b11157f5534f0890c35596b60b520a0273808d36fbc"
+    },
+    {
+      "path": "crates/mesh-document/src/lib.rs",
+      "bytes": 128458,
+      "sha256": "ae510620f69969daa99147df493b1c9a64350a73cc70a6361ba4b854b413c602"
+    },
+    {
+      "path": "crates/mesh-document/src/native.rs",
+      "bytes": 87244,
+      "sha256": "d1be75e89cb3e4bb00238e937ec1f84d25f074a39b211360020feaf08f9d58b4"
+    },
+    {
+      "path": "crates/mesh-document/src/native/tests.rs",
+      "bytes": 215781,
+      "sha256": "742c297c0f859ac47276f27685f1dac2e782b1f066ba9a1b94cedf0ef7b88a11"
+    },
+    {
+      "path": "crates/mesh-document/src/operation-contracts.json",
+      "bytes": 492051,
+      "sha256": "d015e04de13b91f65d61bed3673bac21e26a9173358a81ad4295cf2bfd6db9ed"
+    },
+    {
+      "path": "crates/mesh-document/src/program.rs",
+      "bytes": 148001,
+      "sha256": "6beaf7f92bb708a004f4b2ba47fffba710180a33837e7f1b1e8cca6c22d4ac67"
+    },
+    {
+      "path": "crates/mesh-document/src/program_quad_profile_graph.rs",
+      "bytes": 2850,
+      "sha256": "4e6672f5b7aa6f01554479c16d646fbcab4aefef6ea54b784bc7102ceca7dfd9"
+    },
+    {
+      "path": "crates/mesh-document/src/program_quad_profile_graph/tests.rs",
+      "bytes": 9667,
+      "sha256": "6563c37bb95a40366ea3b03259ee3604341825771c46455722f73bf8c056d00e"
+    },
+    {
+      "path": "crates/mesh-document/src/schema.rs",
+      "bytes": 39219,
+      "sha256": "91e9f1028dcf19f68b393ce262d53d62ff84bca16d6111b04fe7ea8902d9d5f3"
+    },
+    {
+      "path": "crates/mesh-gpu/tests/quad_profile_graph.rs",
+      "bytes": 15481,
+      "sha256": "2e892a1d7bb75164fdaacac8adb7285be57677011dfe71e896a5ac1c271a00fc"
+    },
+    {
+      "path": "crates/mesh-model/README.md",
+      "bytes": 7618,
+      "sha256": "0108400f2b92ebbb6f41cc63285a8aad069acae8e561cfc490b1b97a76464f32"
+    },
+    {
+      "path": "crates/mesh-model/src/lib.rs",
+      "bytes": 143431,
+      "sha256": "71717dae2277ed5b35771c076e4af978cf0027d1ea3306f9ef0b7c59c2e4250c"
+    },
+    {
+      "path": "crates/mesh-model/src/quad_profile_graph.rs",
+      "bytes": 31386,
+      "sha256": "6e351b409284414393ee8b4440ef054131176c67a90a49418ea1fe6f9cc911e4"
+    },
+    {
+      "path": "crates/mesh-model/tests/quad_profile_graph.rs",
+      "bytes": 9852,
+      "sha256": "96b17574ea2f83f0a0d806bec234b4c63f09e0298572a0906cd6ec98c52ee079"
+    },
+    {
+      "path": "crates/mesh-model/tests/quad_profile_graph_review.rs",
+      "bytes": 8594,
+      "sha256": "77ff919cbf70e7039549addac856cdd7f1a1e82fc26e92ae5b698253599ee99a"
+    },
+    {
+      "path": "docs/README.md",
+      "bytes": 19480,
+      "sha256": "8e0cb56d5dc1a635ff80c09527ff255a41db74e347d2c869acaa95cb812e43bb"
+    },
+    {
+      "path": "docs/agent-guide.md",
+      "bytes": 39724,
+      "sha256": "816f0e77d2a96925a0a04a00fde2a940f48ea9e274973db90f5bdedc2d20a093"
+    },
+    {
+      "path": "docs/examples/profiled-forearm.jsonl",
+      "bytes": 10258,
+      "sha256": "a7e44955f524a660a0ee05dc86b830154bc63b90d81a69a138813d188e8320cc"
+    },
+    {
+      "path": "docs/modeling-primitives.md",
+      "bytes": 11730,
+      "sha256": "641cb9560628d44c294242a541cad934323c3f7a948ff0b2663d9a4d96f367a0"
+    },
+    {
+      "path": "docs/quad-profile-graphs.md",
+      "bytes": 8102,
+      "sha256": "3618b7d115297e7a4a7ccd41a32e7cfeca47d4a470e2e8e33edbe38140abe799"
+    },
+    {
+      "path": "docs/verification-history.md",
+      "bytes": 40592,
+      "sha256": "681fc3123ec9ac486c7f22d238ab24997ea5d861bfda3bb6cb28ab7ca7f82ed7"
+    },
+    {
+      "path": "scripts/verify_quad_profile_graph.py",
+      "bytes": 15898,
+      "sha256": "a7a2dc7296fef3317a5a13602b11c371e7f30c3d3c0f0bed51dc70588bae9389"
+    }
+  ]
+}

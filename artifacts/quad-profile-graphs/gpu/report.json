@@ -1,0 +1,152 @@
+{
+  "backend": "wgpu recipe construction + CPU logical planning/validation",
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "stages": {
+    "source": {
+      "vertices": 99,
+      "edges": 178,
+      "faces": 80,
+      "components": 1,
+      "boundary_edges": 36,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "raised_perimeter_rim": {
+        "height": 0.25,
+        "raised_vertices": 31,
+        "planar_mouth_gap": "x=4, -2<=y<=2",
+        "method": "existing perimeter shaping with explicit corner diagonals"
+      }
+    },
+    "flat_cage": {
+      "vertices": 168,
+      "edges": 314,
+      "faces": 147,
+      "components": 1,
+      "boundary_edges": 40,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "exact_retained_source_faces": 36,
+      "exact_retained_source_edges": 101,
+      "profiles": {
+        "recessed_x": {
+          "convex_floor_quads": true,
+          "floor_area": 1.640625,
+          "expected_floor_area": 1.640625,
+          "independent_coordinate_face_counts": {
+            "floor": 8,
+            "wall": 16,
+            "shoulder": 16
+          },
+          "shared_floor_components": 1,
+          "represented_depth": -0.0625
+        },
+        "raised_t": {
+          "convex_floor_quads": true,
+          "floor_area": 1.265625,
+          "expected_floor_area": 1.265625,
+          "independent_coordinate_face_counts": {
+            "floor": 8,
+            "wall": 16,
+            "shoulder": 16
+          },
+          "shared_floor_components": 1,
+          "represented_depth": 0.0625
+        }
+      },
+      "outer_mouth": {
+        "actual_outer_boundary": true,
+        "authored_wall_station_depths": [
+          -0.0625,
+          -0.0
+        ],
+        "nonmouth_boundary_positions_exact": true,
+        "exact_nonmouth_boundary_edges": 34,
+        "mouth_faces": 7,
+        "closed_cap_faces": 2
+      },
+      "semantic_roles": {
+        "groove": {
+          "floor": 8,
+          "walls": 16,
+          "shoulders": 16,
+          "junctions": 8,
+          "faces": 40
+        },
+        "rib": {
+          "floor": 8,
+          "walls": 16,
+          "shoulders": 16,
+          "junctions": 8,
+          "faces": 40
+        },
+        "network": {
+          "floor": 7,
+          "walls": 12,
+          "shoulders": 12,
+          "junctions": 7,
+          "faces": 31
+        }
+      },
+      "recovery": {
+        "regeneration": true,
+        "rejected_edit_atomic": true,
+        "rejected_geometry_atomic": true,
+        "undo_redo": true,
+        "native_continuation": true
+      }
+    },
+    "cage": {
+      "vertices": 168,
+      "edges": 314,
+      "faces": 147,
+      "components": 1,
+      "boundary_edges": 40,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "authored_sharp_profile_rails": 90
+    },
+    "shell": {
+      "vertices": 336,
+      "edges": 668,
+      "faces": 334,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 10.115676923050417,
+      "all_faces_are_quads": true,
+      "propagated_front_back_sharp_rails": 180,
+      "normal_offset_pairs": 168,
+      "thickness": 0.125,
+      "maximum_position_error": 2.1673290540036305e-07,
+      "tolerance": 2.5e-07
+    },
+    "subdivision": {
+      "vertices": 1338,
+      "edges": 2672,
+      "faces": 1336,
+      "components": 1,
+      "boundary_edges": 0,
+      "signed_volume": 9.533335756895363,
+      "all_faces_are_quads": true,
+      "recovery": {
+        "regeneration": true,
+        "rejected_edit_atomic": true,
+        "rejected_geometry_atomic": true,
+        "undo_redo": true,
+        "native_continuation": true
+      }
+    }
+  },
+  "bend": {
+    "authored_angle_degrees": 100,
+    "length": 16,
+    "covered_source_axis": 8,
+    "represented_span_degrees": 50
+  },
+  "limitations": "Bounded planar source templates; finite mesh subdivision; no analytic fillet, limit surface, visual-quality or performance guarantee. Optimization paused."
+}
