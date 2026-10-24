@@ -82,6 +82,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 ### Bevels and support loops
 
 - [Curved quad-chain bevels](curved-modeling.md#quad-chain-bevel): physical transverse-rail width, authored profiles, valence-four collars and tapered open tips.
+- [Controlled curved bevels](controlled-curved-bevels.md): physical width stations, authored taper lengths, quad endings and bounded two-edge miter/patch corners.
 - [Tapered bevel tips](tapered-profile-bevel.md): open convex rim bevels ending at shared zero-width tips.
 - [Variable-width profile bevels](variable-profile-bevel.md): explicit endpoint widths on connected convex reference rims.
 - [Custom profile bevels](custom-profile-bevel.md): authored monotone stepped bands on convex planar reference-face rims.

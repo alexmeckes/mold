@@ -92,6 +92,7 @@ fn native_capability_order_is_stable() {
             "guarded_transactions_v1",
             "flexible_quad_connections_v1",
             "curved_modeling_tools_v1",
+            "controlled_curved_bevels_v1",
         ]
     );
 }
@@ -5214,6 +5215,137 @@ fn curved_modeling_capability_rejects_genuinely_abandoned_program_receipts() {
                 .unwrap()
                 .to_string()
                 .contains("curved_modeling_tools_v1")
+        );
+    }
+}
+
+#[test]
+fn controlled_curved_bevel_capability_guards_operations_selection_edits_and_nested_programs_in_all_ledgers()
+ {
+    let capability = "controlled_curved_bevels_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&capability.into())
+    );
+    for kind in ["bevel_quad_chain_controlled", "bevel_quad_corner"] {
+        let params = crate::program_controlled_bevel::tests::direct_params(kind);
+        let operation = serde_json::json!({"kind":kind,"parameters":{"edges":[],"params":params}});
+        let direct = Command::Operation {
+            operation: serde_json::from_value(operation).unwrap(),
+            output_prefix: None,
+        };
+        let selection = serde_json::json!({"kind":kind,"params":params});
+        let selection = Command::ApplyToSelection {
+            name: "first".into(),
+            operation: serde_json::from_value(selection).unwrap(),
+            output_prefix: None,
+        };
+        let program = crate::program_controlled_bevel::tests::variant_program(kind);
+        let mut nested = program.clone();
+        nested.steps = vec![program::Step {
+            name: "body".into(),
+            action: program::Action::Body {
+                steps: program.steps.clone(),
+                outputs: Default::default(),
+            },
+        }];
+        for command in [
+            direct,
+            selection,
+            Command::DefineProgram {
+                program: program.clone(),
+            },
+            Command::DefineProgram {
+                program: nested.clone(),
+            },
+        ] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                match location {
+                    0 => state.history[0].commands = vec![command.clone()],
+                    1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    _ => {
+                        state.history.clear();
+                        state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                    }
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} location {location}"
+                );
+            }
+        }
+        for definition in [program, nested] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let program = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = program,
+                    1 => state.history[0].before.program = program,
+                    _ => state.history[0].after.program = program,
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} program location {location}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn controlled_curved_bevel_capability_rejects_genuinely_abandoned_program_receipts() {
+    for kind in ["bevel_quad_chain_controlled", "bevel_quad_corner"] {
+        let mut document = Document::new(PolyMesh::default()).unwrap();
+        document
+            .apply_commands(
+                "connection",
+                vec![Command::DefineProgram {
+                    program: crate::program_controlled_bevel::tests::variant_program(kind),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        document.undo().unwrap();
+        document
+            .apply_commands(
+                "branch",
+                vec![Command::SetSelection {
+                    name: "branch".into(),
+                    selection: Selection::faces([]),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        let mut state: Checkpoint =
+            serde_json::from_value(serde_json::to_value(&document.state).unwrap()).unwrap();
+        assert!(!uses_controlled_curved_bevels(&state.content));
+        assert!(!state.history.iter().any(uses_controlled_curved_bevels));
+        assert!(state.requests.values().any(uses_controlled_curved_bevels));
+        state.capabilities = capabilities_before("controlled_curved_bevels_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("controlled_curved_bevels_v1")
         );
     }
 }

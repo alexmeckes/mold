@@ -10,6 +10,7 @@ pub mod character_shape;
 pub mod character_skin;
 pub mod character_topology;
 pub mod character_weights;
+pub mod controlled_quad_bevel;
 pub mod curve_sculpt;
 mod fit_patch_boundary;
 pub mod guided_irregular_quad_fill;
@@ -20,6 +21,7 @@ pub mod partial_quad_strip_insert;
 pub mod partial_quad_strip_remove;
 pub mod profile_quad_row;
 pub mod quad_chain_bevel;
+pub mod quad_corner_bevel;
 pub mod quad_inset_band;
 pub mod quad_junction;
 pub mod quad_patch_replace;
@@ -399,6 +401,14 @@ pub enum Operation {
     BevelQuadChain {
         edges: Vec<EdgeId>,
         params: quad_chain_bevel::Params,
+    },
+    BevelQuadChainControlled {
+        edges: Vec<EdgeId>,
+        params: controlled_quad_bevel::Params,
+    },
+    BevelQuadCorner {
+        edges: Vec<EdgeId>,
+        params: quad_corner_bevel::Params,
     },
     InsetCurvedRegion {
         faces: Vec<FaceId>,
@@ -1808,6 +1818,12 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::BevelQuadChain { edges, params } => {
             return quad_chain_bevel::build(source, edges, params);
         }
+        Operation::BevelQuadChainControlled { edges, params } => {
+            return controlled_quad_bevel::build(source, edges, params);
+        }
+        Operation::BevelQuadCorner { edges, params } => {
+            return quad_corner_bevel::build(source, edges, params);
+        }
         Operation::InsetCurvedRegion { faces, params } => {
             return inset_curved_region::build(source, faces, params);
         }
@@ -2491,6 +2507,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::InsetCurvedRegion { .. }
         | Operation::InsetSurfaceRegion { .. }
         | Operation::BevelQuadChain { .. }
+        | Operation::BevelQuadChainControlled { .. }
+        | Operation::BevelQuadCorner { .. }
         | Operation::QuadRegionInset { .. }
         | Operation::QuadInsetBand { .. }
         | Operation::SolvedPartialQuadStripRemove { .. }

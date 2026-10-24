@@ -23,7 +23,7 @@ fn delta(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 fn norm(a: [f64; 3]) -> f64 {
     dot(a, a).sqrt()
 }
-fn source_normal(mesh: &PolyMesh, id: FaceId) -> Result<[f64; 3], ModelError> {
+pub(super) fn source_normal(mesh: &PolyMesh, id: FaceId) -> Result<[f64; 3], ModelError> {
     let face = &mesh.faces[&id];
     let mut result = [0.; 3];
     for t in face_triangles(mesh, face)? {
@@ -41,7 +41,10 @@ fn source_normal(mesh: &PolyMesh, id: FaceId) -> Result<[f64; 3], ModelError> {
     }
     Ok(result.map(|x| x / length))
 }
-fn ordered(source: &PolyMesh, edges: &[EdgeId]) -> Result<(Vec<VertexId>, bool), ModelError> {
+pub(super) fn ordered(
+    source: &PolyMesh,
+    edges: &[EdgeId],
+) -> Result<(Vec<VertexId>, bool), ModelError> {
     if !(2..=64).contains(&edges.len())
         || edges.iter().collect::<BTreeSet<_>>().len() != edges.len()
     {
@@ -103,7 +106,7 @@ fn ordered(source: &PolyMesh, edges: &[EdgeId]) -> Result<(Vec<VertexId>, bool),
 
 /// Check the original f64 triangles against their source frame as well as their
 /// represented triangles. The chosen persistent diagonal must satisfy both.
-fn audit_face(
+pub(super) fn audit_face(
     mesh: &PolyMesh,
     id: FaceId,
     targets: &BTreeMap<VertexId, [f64; 3]>,
@@ -149,7 +152,7 @@ fn audit_face(
     }
     Ok(())
 }
-fn add_checked_face(
+pub(super) fn add_checked_face(
     mesh: &mut PolyMesh,
     mut vertices: Vec<VertexId>,
     mut uv: Vec<[f32; 2]>,
@@ -186,7 +189,7 @@ fn add_checked_face(
     audit_face(mesh, id, targets, normal)?;
     Ok((id, keep))
 }
-fn sampled<const N: usize>(
+pub(super) fn sampled<const N: usize>(
     source: &PolyMesh,
     owner: FaceId,
     values: &[[f32; N]],
@@ -214,6 +217,17 @@ pub fn build(
     edges: &[EdgeId],
     params: &Params,
 ) -> Result<OperationPlan, ModelError> {
+    build_with_controls(source, edges, params, None)
+}
+
+/// Shared collar planner. Controlled callers resolve physical widths before entry;
+/// the legacy caller retains its exact endpoint and profile behavior.
+pub(super) fn build_with_controls(
+    source: &PolyMesh,
+    edges: &[EdgeId],
+    params: &Params,
+    controls: Option<&super::controlled_quad_bevel::Resolved>,
+) -> Result<OperationPlan, ModelError> {
     if !params.width.is_finite() || params.width <= 0. || !(2..=17).contains(&params.profile.len())
     {
         return Err(invalid(
@@ -239,9 +253,16 @@ pub fn build(
     let n = row.len();
     let m = edges.len();
     let samples = params.profile.len();
+    let capped = controls.is_some_and(|c| c.capped);
+    let quad_ends = controls.is_some_and(|c| c.quad_ends);
+    let widths = controls.map_or_else(|| vec![params.width; n], |c| c.widths.clone());
     if source.edges.len() > 32768
         || source.vertices.len().saturating_add(n * samples) > 16384
-        || source.faces.len().saturating_add(m * (samples + 1)) > 4096
+        || source
+            .faces
+            .len()
+            .saturating_add(m * (samples + 1) + if capped { 2 } else { 0 })
+            > 4096
     {
         return Err(unsupported(
             "quad chain bevel exceeds 16384 vertices, 32768 source edges or 4096 output faces",
@@ -358,6 +379,19 @@ pub fn build(
             ));
         }
     }
+    if capped && !closed {
+        for tip in [row[0], row[n - 1]] {
+            if source
+                .faces
+                .iter()
+                .any(|(id, f)| f.vertices.contains(&tip) && !collar.contains(id))
+            {
+                return Err(unsupported(
+                    "controlled capped ends require source-boundary endpoints without outside face attachments",
+                ));
+            }
+        }
+    }
     let mut mesh = source.clone();
     for id in &collar {
         mesh.faces.remove(id);
@@ -368,7 +402,7 @@ pub fn build(
     let mut profile_rows = vec![vec![]; samples];
     let mut fractions = vec![[0.; 2]; n];
     for (i, &v) in row.iter().enumerate() {
-        if !closed && (i == 0 || i + 1 == n) {
+        if !closed && !capped && (i == 0 || i + 1 == n) {
             for r in &mut profile_rows {
                 r.push(v);
             }
@@ -380,12 +414,12 @@ pub fn build(
         });
         for side in 0..2 {
             let length = norm(directions[side]);
-            if !length.is_finite() || params.width >= length * 0.5 {
+            if !length.is_finite() || widths[i] >= length * 0.5 {
                 return Err(unsupported(
                     "quad chain bevel width must be less than half every active transverse rail edge",
                 ));
             }
-            fractions[i][side] = params.width / length;
+            fractions[i][side] = widths[i] / length;
         }
         for (j, p) in params.profile.iter().enumerate() {
             let target = std::array::from_fn(|k| {
@@ -393,20 +427,21 @@ pub fn build(
                     + p[0] * fractions[i][0] * directions[0][k]
                     + p[1] * fractions[i][1] * directions[1][k]
             });
-            let id = add_vertex(
-                &mut mesh,
-                boundary_extrude::represented(target, params.width)?,
-            )?;
+            let id = add_vertex(&mut mesh, boundary_extrude::represented(target, widths[i])?)?;
             targets.insert(id, target);
             profile_rows[j].push(id);
         }
-        mesh.vertices.remove(&v);
+        if closed || (i != 0 && i + 1 != n) || !capped {
+            mesh.vertices.remove(&v);
+        }
     }
     let mut roles: BTreeMap<String, Vec<FaceId>> = BTreeMap::from([
         ("faces".into(), vec![]),
         ("bevel".into(), vec![]),
         ("shoulders".into(), vec![]),
         ("tips".into(), vec![]),
+        ("end_caps".into(), vec![]),
+        ("transitions".into(), vec![]),
     ]);
     let mut provenance = BTreeMap::new();
     let mut band_edges = BTreeSet::new();
@@ -415,7 +450,7 @@ pub fn build(
         let k = (i + 1) % n;
         let a = row[i];
         let b = row[k];
-        let is_tip = !closed && (i == 0 || i + 1 == m);
+        let is_tip = !closed && !capped && (i == 0 || i + 1 == m);
         for side in 0..2 {
             let s = &sides[i][side];
             let parent = &source.faces[&s.owner];
@@ -491,12 +526,22 @@ pub fn build(
             ));
         }
         for j in 0..samples - 1 {
-            let vertices = vec![
-                profile_rows[j][i],
-                profile_rows[j + 1][i],
-                profile_rows[j + 1][k],
-                profile_rows[j][k],
-            ];
+            if quad_ends && is_tip && j != 0 {
+                continue;
+            }
+            let corners = if quad_ends && is_tip {
+                if i == 0 {
+                    vec![(i, 0), (k, 2), (k, 1), (k, 0)]
+                } else {
+                    vec![(i, 0), (i, 1), (i, 2), (k, 0)]
+                }
+            } else {
+                vec![(i, j), (i, j + 1), (k, j + 1), (k, j)]
+            };
+            let vertices = corners
+                .iter()
+                .map(|&(station, sample)| profile_rows[sample][station])
+                .collect::<Vec<_>>();
             let uv = vec![[0., 0.], [1., 0.], [1., 1.], [0., 1.]];
             let (id, keep) =
                 add_checked_face(&mut mesh, vertices.clone(), uv, parent, &targets, normal)?;
@@ -511,7 +556,7 @@ pub fn build(
                 .contains_key(&sides[i][0].owner)
             {
                 let mut values = vec![];
-                for (station, sample) in [(i, j), (i, j + 1), (k, j + 1), (k, j)] {
+                for &(station, sample) in &corners {
                     let v = row[station];
                     let p = params.profile[sample];
                     let mut samples = vec![];
@@ -552,12 +597,111 @@ pub fn build(
                 }
             }
             roles.entry(format!("profile_{j}")).or_default().push(id);
+            if quad_ends && is_tip {
+                roles.entry("profile_1".into()).or_default().push(id);
+                roles.get_mut("transitions").unwrap().push(id);
+            }
             roles.get_mut("faces").unwrap().push(id);
             roles.get_mut("bevel").unwrap().push(id);
             if is_tip {
                 roles.get_mut("tips").unwrap().push(id);
             }
             provenance.insert(id, vec![sides[i][0].owner, sides[i][1].owner]);
+        }
+    }
+    if capped && !closed {
+        for (station, segment, start) in [(0, 0, true), (n - 1, m - 1, false)] {
+            let parent = &source.faces[&sides[segment][0].owner];
+            let mut vertices = vec![row[station]];
+            vertices.extend(profile_rows.iter().map(|profile| profile[station]));
+            // At the start the longitudinal strip consumes the opposite edge
+            // winding from its end. The cap closes this transverse section.
+            if start {
+                vertices.reverse();
+            }
+            let p = vertices
+                .iter()
+                .map(|v| {
+                    targets
+                        .get(v)
+                        .copied()
+                        .unwrap_or_else(|| source.vertices[v].map(f64::from))
+                })
+                .collect::<Vec<_>>();
+            let normal = cross(delta(p[1], p[0]), delta(p[3], p[0]));
+            let (id, _) = add_checked_face(
+                &mut mesh,
+                vertices.clone(),
+                vec![[0., 0.], [1., 0.], [1., 1.], [0., 1.]],
+                parent,
+                &targets,
+                normal,
+            )?;
+            if source
+                .game_attributes
+                .uv1
+                .contains_key(&sides[segment][0].owner)
+            {
+                mesh.game_attributes
+                    .uv1
+                    .insert(id, mesh.faces[&id].corner_uvs.clone());
+            }
+            if source
+                .game_attributes
+                .colors
+                .contains_key(&sides[segment][0].owner)
+            {
+                let owner = sides[segment][0].owner;
+                let center = sampled(
+                    source,
+                    owner,
+                    &source.game_attributes.colors[&owner],
+                    row[station],
+                    row[station],
+                    0.,
+                )?;
+                let mut colors = vec![center];
+                for sample in 0..3 {
+                    let mut values = vec![center];
+                    for side in 0..2 {
+                        let owner = sides[segment][side].owner;
+                        values.push(sampled(
+                            source,
+                            owner,
+                            &source.game_attributes.colors[&owner],
+                            row[station],
+                            rails[side][station],
+                            fractions[station][side],
+                        )?);
+                    }
+                    let p = params.profile[sample];
+                    colors.push(boundary_resample::interpolate(
+                        &values,
+                        &[(0, 1. - p[0] - p[1]), (1, p[0]), (2, p[1])],
+                    )?);
+                }
+                if start {
+                    colors.reverse();
+                }
+                mesh.game_attributes.colors.insert(id, colors);
+            }
+            for side in 0..2 {
+                let old = source
+                    .edges
+                    .values()
+                    .find(|e| key(e.vertices) == key([row[station], rails[side][station]]))
+                    .unwrap();
+                policies.insert(
+                    key([
+                        row[station],
+                        profile_rows[if side == 0 { 0 } else { 2 }][station],
+                    ]),
+                    (old.seam, old.crease),
+                );
+            }
+            roles.get_mut("faces").unwrap().push(id);
+            roles.get_mut("end_caps").unwrap().push(id);
+            provenance.insert(id, vec![sides[segment][0].owner, sides[segment][1].owner]);
         }
     }
     rebuild_edges(&mut mesh)?;
@@ -584,6 +728,10 @@ pub fn build(
                 ));
             }
         }
+    }
+    if controls.is_none() {
+        roles.remove("end_caps");
+        roles.remove("transitions");
     }
     let added = roles["faces"].clone();
     boundary_resample::audit(&mesh, &targets, &added)?;

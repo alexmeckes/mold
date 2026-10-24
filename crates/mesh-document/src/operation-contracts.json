@@ -11686,5 +11686,196 @@
         }
       }
     }
+  },
+  "bevel_quad_chain_controlled": {
+    "native_capability": "controlled_curved_bevels_v1",
+    "selection": "2..64 distinct edges forming one simple connected unbranched open chain, or one closed loop with at least 3 edges; complete two-sided quad collar",
+    "constraints": [
+      "Complete two-sided quad collars and all source topology, frame, fold, attribute, source policy, precision and intersection requirements of bevel_quad_chain apply. Selected edges form one simple open chain or closed loop; no branches or arbitrary junction networks.",
+      "width is tagged constant with positive finite f64 width, or stations with 2..64 hard width constraints and explicit linear or smooth_step interpolation in physical source arclength. Each station anchor is tagged distance with finite f64 distance or vertex with a current chain vertex ID. Distances must coincide with an existing source chain vertex within total_arclength*1e-12; ambiguous matches reject and there is no station insertion or implicit resampling. Authored station ordering is strict after resolution. Open station lists include zero and total arclength; closed station lists start at the deterministic first loop vertex and close periodically to that first width without a duplicated end station.",
+      "Physical width at each active source station must be strictly below half both transverse edge lengths. Linear and smooth_step interpolation retain every authored station width. Width is source transverse setback, not geodesic distance or analytic fillet radius. Station pins constrain the baseline width; endpoint taper multiplies that baseline and therefore can reduce the final setback at a pinned station.",
+      "ends is explicitly tagged taper, capped or quad_transition. Taper start_length/end_length are positive finite f64 physical source arclengths with sum <= total chain length. Endpoint setback is zero; each interior station uses the minimum of its two normalized endpoint distances and one. Arbitrary positive taper lengths are sampled on existing source stations. Closed loops require taper with both lengths exactly zero and use the full baseline width; capped/quad_transition reject on closed loops.",
+      "Capped ends require source-boundary endpoint attachments and exactly three profile samples. Quad transitions require exactly three profile samples and merge the two tip triangles into an actual quad per endpoint while preserving original endpoint attachments. Unsupported endpoint topology or invalid quads reject. These are bounded authored templates, not automatic transition solving.",
+      "profile contains 2..17 finite f64 coefficient pairs, exact [1,0] and [0,1] endpoints, nonnegative convex weights, strictly decreasing left and strictly increasing right coefficients. Every geometric float supports bounded Scalar expressions without f32 pre-rounding. Vertex station anchors use named exactly-one-vertex selections or count-checked program Targets; all secondary targets resolve anew on regeneration.",
+      "Source edges <=32768 and represented triangles <=16384. Conservative source vertices + chain_vertex_count*profile_samples <=16384 and source faces + selected_edge_count*(profile_samples+1) + (2 if capped else 0) <=4096; source/output topology and full spatial validation apply.",
+      "Original f64 target triangles and represented triangles must agree with source frames and each other; chosen persistent quad diagonals must satisfy bounded fold checks. Generated minimum edge/triangle-altitude feature bounds coordinates to 1e8 times feature and rounding to 2e-6 times feature. Original target geometry and represented publication both receive full contact/intersection checks.",
+      "Outer rails, outside faces and surviving edge fields remain exact. Original selected edge seam or nonzero crease policies reject because they have no unique cross-section descendant. Original transverse seam/crease policies transfer to shortened shoulder descendants; all bevel-band edges are seams."
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 2,
+        "max": 64
+      },
+      "closed_loop_min_edges": 3,
+      "profile_samples": {
+        "min": 2,
+        "max": 17
+      },
+      "source_edges": 32768,
+      "source_represented_triangles": 16384,
+      "source_vertices_plus_chain_vertices_times_profile_samples": 16384,
+      "exclusive_max_width_transverse_edge_ratio": 0.5,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06,
+      "width_stations": {
+        "min": 2,
+        "max": 64
+      },
+      "capped_profile_samples": 3,
+      "quad_transition_profile_samples": 3,
+      "source_faces_plus_selected_edges_times_profile_samples_plus_one_plus_caps": 4096,
+      "station_distance_arclength_relative_tolerance": 1e-12
+    },
+    "attribute_policy": "Shoulders interpolate UV0 and optional UV1/colors independently along their own source transverse edges, retaining each side chart. Bevel faces use deterministic unit UV0 and matching UV1 when enabled; colors use convex profile interpolation of the agreeing source-chain color and the two sampled rail colors. Source side material/shading retained; bevel uses the chain-forward left side. Shoulder ancestry is its own source face, bevel/tip ancestry includes both source side faces. Outside fields and surviving edge policies remain exact; transverse seam/crease descendants retained and bevel edges marked seams.",
+    "face_roles": [
+      "faces",
+      "bevel",
+      "shoulders",
+      "tips",
+      "profile_N",
+      "end_caps",
+      "transitions"
+    ],
+    "edge_roles": [
+      "rail_left",
+      "rail_right",
+      "profile_N",
+      "tips",
+      "boundary"
+    ],
+    "vertex_roles": [
+      "rail_left",
+      "rail_right",
+      "profile_N",
+      "tips",
+      "created",
+      "border",
+      "width_stations",
+      "start",
+      "end"
+    ],
+    "example_context": "Illustrative revision-scoped centerline IDs for a complete 2-by-3 quad strip. Use count-checked semantic targets and named outputs. Station vertex anchors are named selections in selection APIs and exactly-one-vertex Targets in programs; direct operations use VertexId. Profile role indexing follows bevel_quad_chain.",
+    "example": {
+      "kind": "bevel_quad_chain_controlled",
+      "parameters": {
+        "edges": [
+          10,
+          11,
+          12
+        ],
+        "params": {
+          "width": {
+            "kind": "constant",
+            "width": 0.1
+          },
+          "profile": [
+            [
+              1,
+              0
+            ],
+            [
+              0.25,
+              0.25
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "ends": {
+            "kind": "taper",
+            "start_length": 1,
+            "end_length": 1
+          }
+        }
+      }
+    }
+  },
+  "bevel_quad_corner": {
+    "native_capability": "controlled_curved_bevels_v1",
+    "selection": "Exactly two distinct adjacent radial edges on a complete consistently oriented valence-four, four-quad star with a simple eight-vertex boundary; no outside attachments at the central vertex.",
+    "constraints": [
+      "The two selected edges share the star center and define two arms around one inner source quad and one opposite outer source quad. Retained arm tip vertices taper to zero width. Only this bounded local two-edge corner is supported; no arbitrary branching network, long-chain junction or automatic network meshing.",
+      "Finite positive f64 width is physical distance traveled along each source radial edge before bilinear quadrant interpolation, strictly less than half each active transverse edge length. profile contains 2..17 finite f64 convex coefficient pairs from exact [1,0] to [0,1], left strictly decreasing and right strictly increasing. All numeric controls accept bounded Scalar expressions without f32 pre-rounding.",
+      "junction is miter or patch. Miter joins arm samples directly; patch requires 3..17 profile samples with strictly interior coefficient sums below one and creates bounded central cells. Unsupported collapsed, reversed, folded or intersecting geometry rejects atomically.",
+      "All four source faces share material, shading and optional UV1/color presence. Shared source vertex colors agree. Selected edges with seams or nonzero creases reject; surviving boundary policies remain exact, and shortened unselected radial edges inherit their policies.",
+      "At most 16384 source vertices, 32768 source edges, 4096 source faces and 16384 represented source triangles. Conservative source_vertices+2*profile_samples <=16384 and source_faces+3*(profile_samples-1)+4 <=4096.",
+      "Original f64 targets and represented f32 publication receive independent local orientation, fold, precision and full spatial contact/intersection audits. Coordinates <=1e8 times local minimum edge/triangle altitude, represented rounding <=2e-6 times it. Outside geometry, boundary identities and fields remain exact.",
+      "Direct exactly-two-edge arrays, named edge selections and count-checked exactly-two-edge program Targets. Consume named output roles after publication; regenerate semantic targets after upstream changes."
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 2,
+        "max": 2
+      },
+      "profile_samples": {
+        "min": 2,
+        "max": 17
+      },
+      "patch_min_profile_samples": 3,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_faces": 4096,
+      "source_represented_triangles": 16384,
+      "source_vertices_plus_twice_profile_samples": 16384,
+      "source_faces_plus_three_profile_intervals_plus_four": 4096,
+      "exclusive_max_width_transverse_edge_ratio": 0.5,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06
+    },
+    "attribute_policy": "Retained shoulder boundary corners remain exact. Inner and opposite shoulders sample UV0/UV1 bilinearly in their own source quadrant; the other two shoulders carry their own original center UV0/UV1 to the moved outer corner, preserving their charts. Shared generated colors use the common bilinear sample color. Bands and patch use deterministic unit UV0 and unit UV1 when present. Uniform source material/shading retained. Outside fields, boundary policies and shortened unselected radial descendants retained; selected marked edges reject.",
+    "face_roles": [
+      "faces",
+      "bevel",
+      "shoulders",
+      "tips",
+      "junction",
+      "arm_a",
+      "arm_b",
+      "profile_N"
+    ],
+    "edge_roles": [
+      "rail_inner",
+      "rail_outer",
+      "profile_N",
+      "tips",
+      "boundary"
+    ],
+    "vertex_roles": [
+      "rail_inner",
+      "rail_outer",
+      "profile_N",
+      "tips",
+      "created",
+      "border"
+    ],
+    "example_context": "Illustrative revision-scoped two adjacent radial edges of a complete four-quad star. Use exactly-two-edge semantic Targets. Miter junction face role is empty; patch publishes its central cells. profile_N is zero-based.",
+    "example": {
+      "kind": "bevel_quad_corner",
+      "parameters": {
+        "edges": [
+          1,
+          2
+        ],
+        "params": {
+          "width": 0.1,
+          "profile": [
+            [
+              1,
+              0
+            ],
+            [
+              0.25,
+              0.25
+            ],
+            [
+              0,
+              1
+            ]
+          ],
+          "junction": "miter"
+        }
+      }
+    }
   }
 }

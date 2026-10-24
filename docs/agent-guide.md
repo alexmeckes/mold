@@ -454,6 +454,14 @@ orientation. Branching junctions and marked retired selected edges reject. Both
 operations put controls in `params`, support count-checked scalar program edits,
 and require native capability `curved_modeling_tools_v1`.
 
+[Controlled curved bevels](controlled-curved-bevels.md) add explicit taper lengths,
+full-width boundary caps and three-sample quad transitions. Width stations address
+existing chain vertices: use exactly-one-vertex semantic targets, ordered along
+the deterministic chain, and re-resolve on regeneration. Taper attenuates the
+authored baseline widths. `bevel_quad_corner` takes exactly two adjacent edges of
+a complete four-quad star with explicit `miter` or `patch`; it does not join
+arbitrary long chains. Both require `controlled_curved_bevels_v1`.
+
 ### Local quad contours
 
 Use [open-chain fitting](fit-edge-chain.md) for an authored polyline with exact

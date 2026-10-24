@@ -197,6 +197,12 @@ pub enum Edit {
     BevelQuadChain {
         params: crate::program_curved_modeling::Bevel,
     },
+    BevelQuadChainControlled {
+        params: crate::program_controlled_bevel::ProgramControlled,
+    },
+    BevelQuadCorner {
+        params: crate::program_controlled_bevel::Corner,
+    },
     InsetSurfaceRegion {
         params: crate::program_curved_modeling::Inset,
     },
@@ -1427,6 +1433,14 @@ impl Edit {
             Self::QuadPatchReplace { params } => SelectionOperation::QuadPatchReplace {
                 params: Box::new(params.compile(p)?),
             },
+            Self::BevelQuadChainControlled { params } => {
+                SelectionOperation::BevelQuadChainControlled {
+                    params: params.compile(p)?,
+                }
+            }
+            Self::BevelQuadCorner { params } => SelectionOperation::BevelQuadCorner {
+                params: params.compile(p)?,
+            },
             Self::BevelQuadChain { params } => SelectionOperation::BevelQuadChain {
                 params: params.compile(p)?,
             },
@@ -2618,6 +2632,9 @@ impl Program {
                         for secondary in crate::program_anatomy::dependencies(operation, target)?
                             .into_iter()
                             .chain(crate::program_facial::dependencies(operation, target)?)
+                            .chain(crate::program_controlled_bevel::dependencies(
+                                operation, target,
+                            )?)
                             .chain(crate::program_subdivision::dependencies(operation, target)?)
                             .chain(crate::program_surface_control::dependencies(
                                 operation, target,
@@ -3446,6 +3463,7 @@ impl Step {
                 crate::program_form_control::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_constrained_form::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_facial::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_controlled_bevel::bind(operation, &mut compiled, c, &self.name)?;
                 if let (
                     Edit::CharacterShape {
                         seeds, pins, masks, ..

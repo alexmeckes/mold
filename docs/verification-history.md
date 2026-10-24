@@ -1,5 +1,16 @@
 # Recorded verification
 
+The [controlled curved bevel milestone](../artifacts/controlled-curved-bevels/verification.md)
+adds physical width stations, authored taper lengths, boundary caps, quad end
+transitions and bounded two-edge miter/patch corners through Rust, selections,
+Scalar programs and JSONL. The closed shoulder workflow has **15 cage quads →
+38 shell quads → 152 subdivision quads**, with exact CPU/Metal agreement across
+seven mesh pairs, seven byte-identical GLB pairs and 14 clean exports. Independent
+checks cover inset positions, variable setbacks and thickness; regeneration,
+rollback and native continuation pass. The full gate passes **1,521 Rust tests,
+zero failures and one existing ignored diagnostic**, strict Clippy, formatting,
+**31 Python checks** and reference/Metal smoke. Optimization remains paused.
+
 The [curved modeling milestone](../artifacts/curved-modeling/verification.md)
 adds local surface-region insets and curved quad-chain bevels through Rust,
 named selections, Scalar programs and JSONL. The editable shoulder surface has

@@ -642,3 +642,76 @@ fn curved_shoulder_armor_example_regenerates_and_rejects_late_bevel_failure() {
         changed
     );
 }
+
+#[test]
+fn controlled_bevel_examples_close_armor_and_regenerate_corner_templates() {
+    let mut armor = Client::reference();
+    let requests: Vec<Value> = include_str!("../../../docs/examples/closed-shoulder-armor.jsonl")
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let mut baseline = Value::Null;
+    for (index, request) in requests.iter().enumerate() {
+        let response = armor.send(request.clone());
+        assert_eq!(response["ok"], true, "{response}");
+        if index == 2 {
+            baseline = armor.send(json!({"command":"get_mesh"}))["result"]["mesh"].clone();
+        }
+    }
+    let changed = armor.send(json!({"command":"get_mesh"}))["result"]["mesh"].clone();
+    assert_eq!(changed["faces"].as_object().unwrap().len(), 152);
+    assert_eq!(changed["vertices"].as_object().unwrap().len(), 154);
+    assert!(
+        changed["faces"]
+            .as_object()
+            .unwrap()
+            .values()
+            .all(|f| f["vertices"].as_array().unwrap().len() == 4)
+    );
+    assert_ne!(changed["vertices"], baseline["vertices"]);
+    let inspection = armor.send(json!({"command":"inspect"}));
+    assert_eq!(inspection["result"]["mesh"]["boundary_edges"], 0);
+    assert_eq!(inspection["result"]["mesh"]["euler_characteristic"], 2);
+    let mut bad = requests[2]["commands"][0]["program"].clone();
+    bad["steps"][4]["action"]["operation"]["params"]["width"] =
+        json!({"kind":"constant","width":1.});
+    let rejected = armor.send(json!({"command":"apply","request_id":"bad-controlled-width","expected_revision":2,"commands":[{"command":"replace_program","program":bad}]}));
+    assert_eq!(rejected["ok"], false);
+    assert_eq!(rejected["revision"], 2);
+    assert_eq!(rejected["diagnostic"]["step"], "rim");
+    assert_eq!(
+        armor.send(json!({"command":"get_mesh"}))["result"]["mesh"],
+        changed
+    );
+
+    let mut corner = Client::reference();
+    for (index, line) in include_str!("../../../docs/examples/curved-bevel-corner.jsonl")
+        .lines()
+        .enumerate()
+    {
+        let response = corner.send(serde_json::from_str(line).unwrap());
+        assert_eq!(response["ok"], true, "{response}");
+        if index == 1 || index == 6 {
+            let mesh = corner.send(json!({"command":"get_mesh"}))["result"]["mesh"].clone();
+            assert_eq!(
+                mesh["faces"].as_object().unwrap().len(),
+                if index == 1 { 16 } else { 12 }
+            );
+            let junction = corner.send(json!({"command":"resolve","name":"corner.junction"}));
+            if index == 1 {
+                assert_eq!(
+                    junction["result"]["references"].as_array().unwrap().len(),
+                    4
+                );
+            } else {
+                assert_eq!(junction["ok"], false);
+                assert!(
+                    junction["error"]
+                        .as_str()
+                        .unwrap()
+                        .contains("selection is empty")
+                );
+            }
+        }
+    }
+}

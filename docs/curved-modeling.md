@@ -136,7 +136,10 @@ retain their original vertex identities and collapse all profile samples to that
 same tip. The first and last selected segments taper from zero width to the full
 section, producing triangular bevel fans with quad shoulders. There is no separate
 taper-length control, full-width end cap or junction solver. The construction
-preserves the attachment to unselected faces at each endpoint.
+preserves the attachment to unselected faces at each endpoint. For authored
+taper lengths, width stations and quad endings, use the separate
+[controlled variant](controlled-curved-bevels.md); its bounded two-edge corner
+operation also provides explicit miter/patch templates.
 
 Chain orientation is deterministic from source topology, independent of input edge
 order: an open chain starts at its lower-ID endpoint; a loop starts at its lowest
