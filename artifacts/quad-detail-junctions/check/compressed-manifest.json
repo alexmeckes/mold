@@ -1,0 +1,26 @@
+[
+  {
+    "original_path": "reference-smoke/protocol.json",
+    "retained_path": "reference-smoke/protocol.json.gz",
+    "sha256": "668264928296a6aa49376cad2df94f573754423bafe4d8d308c84f416f08096b",
+    "uncompressed_bytes": 754739
+  },
+  {
+    "original_path": "reference-smoke/document.json",
+    "retained_path": "reference-smoke/document.json.gz",
+    "sha256": "0573537ff2f3606b0370e198c194c0b43cf4425b6483ccc736c4eb4b9eaad68c",
+    "uncompressed_bytes": 33215
+  },
+  {
+    "original_path": "gpu-smoke/protocol.json",
+    "retained_path": "gpu-smoke/protocol.json.gz",
+    "sha256": "51db66199a7f54dad7fa26fe84787c18ee1198842ab01f0631b9933456fe125a",
+    "uncompressed_bytes": 755126
+  },
+  {
+    "original_path": "gpu-smoke/document.json",
+    "retained_path": "gpu-smoke/document.json.gz",
+    "sha256": "b57bddd1e0f67b6cf158ed11a9ddcad795e2ce35c64681189ff91818576669fa",
+    "uncompressed_bytes": 33375
+  }
+]

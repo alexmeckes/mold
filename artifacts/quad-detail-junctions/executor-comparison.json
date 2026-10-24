@@ -1,0 +1,91 @@
+{
+  "status": "passed",
+  "mesh_pairs": 8,
+  "glb_pairs": 6,
+  "pairs": [
+    {
+      "path": "cage/mesh.json",
+      "bytes": 760158,
+      "sha256": "57a8cedff962dc2edea742d5fbe5431c9b05ae7ed4565c5218d14cf7ede11046",
+      "exact": true
+    },
+    {
+      "path": "cage/model.glb",
+      "bytes": 296228,
+      "sha256": "d4bf9c720205ae19c947387d9c57c149e9dd28ea8250b4f60043e4b144a0ffec",
+      "exact": true
+    },
+    {
+      "path": "flat_cage/mesh.json",
+      "bytes": 738138,
+      "sha256": "f5ea466fd7eba9a16015b2bb6d232da05f6b23ad9922457bbfe9d2583d84883c",
+      "exact": true
+    },
+    {
+      "path": "flat_cage/model.glb",
+      "bytes": 296204,
+      "sha256": "d8b5c129cfaa1476168ef3040595baf3993358974ac9ff299011a5d07deb9744",
+      "exact": true
+    },
+    {
+      "path": "quality/abrupt/cage.mesh.json",
+      "bytes": 738138,
+      "sha256": "020bf251d71a446a076094adc92e36eb9053b8ccd5ad7a5a2406778f6acf1ff8",
+      "exact": true
+    },
+    {
+      "path": "quality/abrupt/finite-subdivision.mesh.json",
+      "bytes": 3032868,
+      "sha256": "d0d993a640c2cc33e6c0133bb965ab14a860e130bf22f5c3086f89528c7af7ab",
+      "exact": true
+    },
+    {
+      "path": "quality/abrupt/model.glb",
+      "bytes": 1180948,
+      "sha256": "252627d8853a9ebe26fdfd79f7fe173651ae92aef55476a6987ebf64adaa6613",
+      "exact": true
+    },
+    {
+      "path": "quality/distributed/cage.mesh.json",
+      "bytes": 738138,
+      "sha256": "f5ea466fd7eba9a16015b2bb6d232da05f6b23ad9922457bbfe9d2583d84883c",
+      "exact": true
+    },
+    {
+      "path": "quality/distributed/finite-subdivision.mesh.json",
+      "bytes": 3032920,
+      "sha256": "1481af3ec9330e8e3b4089a52838278eb3821b375c43e4f649bfceab1c32fee9",
+      "exact": true
+    },
+    {
+      "path": "quality/distributed/model.glb",
+      "bytes": 1180948,
+      "sha256": "099ac79318c113f229ad3ba6dec693dba3aed3d9e5a7d81daf95d603fe4fdbce",
+      "exact": true
+    },
+    {
+      "path": "shell/mesh.json",
+      "bytes": 1609936,
+      "sha256": "9da1dab89088abe498199b9086fea5cfc424e6924b765761515a950217bbfdc7",
+      "exact": true
+    },
+    {
+      "path": "shell/model.glb",
+      "bytes": 628016,
+      "sha256": "c5638b374bdef87bab1c29a9f83c5c257ba4536f7c1e750d5e6f6dc5ac0f8e30",
+      "exact": true
+    },
+    {
+      "path": "subdivision/mesh.json",
+      "bytes": 6846455,
+      "sha256": "de7d4955f004cb82fe6f0f610276fe972d0ef50620154e5fbfc18a7581739833",
+      "exact": true
+    },
+    {
+      "path": "subdivision/model.glb",
+      "bytes": 2508084,
+      "sha256": "5b338809f8c2be48699cda9427f4bce8ad85deae53ee5267d62ea79b94ee5dc7",
+      "exact": true
+    }
+  ]
+}

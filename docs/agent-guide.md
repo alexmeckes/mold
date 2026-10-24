@@ -252,6 +252,13 @@ faceted cages with bounded junction angles, not arbitrary doubly curved meshes.
 
 ### Bevels, patches and shells
 
+Use [branching quad relief graphs](quad-detail-junctions.md) for connected T/Y/X
+channels and ribs on a bounded planar quad disk. The whole component is refined;
+outer boundary geometry is fixed but its topology changes. Width is blended field
+support, and node depth is a control rather than an exact pin under overlapping
+support. Resolve each node through an exactly-one-vertex target; use `faces` for
+subsequent bending and shelling. Native recovery requires `quad_detail_junctions_v1`.
+
 Use [all-quad bevel routes](quad-bevel-routes.md) for bounded nonbranching paths
 with multiple turns or closed loops. Open routes require both progressive endings;
 closed routes reject endings. Keep corner stars disjoint and pole transitions clear

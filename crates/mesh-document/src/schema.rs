@@ -238,6 +238,7 @@ pub fn bundle() -> Value {
             "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. External URI textures and explicit alpha modes; Audited MikkTSpace tangents for compatible UV0 and geometry; normal mapping rejects undefined or invalid tangent frames. Other materials may use explicitly marked ORTHOGONAL_FALLBACK frames, which are not normal-map compatible. No texture embedding or skinning."
         },
         "semantics": {
+            "quad_detail_graphs": "quad_detail_graph builds bounded branching sampled relief on a planar disk of convex quads with independently resolved semantic nodes, f64 Scalar depth/width controls and quad_detail_junctions_v1 recovery; the entire connected source component is refined, and its exterior boundary geometry remains fixed while topology is refined.",
             "quad_bevel_routes": "bevel_quad_route supports bounded nonbranching open/closed all-quad collars with multiple corner patches, support fractions, pole offset, corner bias, semantic width stations and composed progressive endings; f64 Scalar controls and quad_bevel_routes_v1 recovery.",
             "connected_curved_bevels": "insert_quad_chain_stations inserts genuine interior arclength samples and propagates conforming transverse rows through convex planar quads; bevel_quad_chains_connected joins two multi-edge arms at a single explicit miter/patch junction; bevel_quad_chain_terminated forms all-quad endings using existing-station pole pairs addressed by inward distances or exactly-one-vertex semantic anchors. f64 Scalar controls, semantic outputs and connected_curved_bevels_v1 native capability.",
             "controlled_curved_bevels": "bevel_quad_chain_controlled provides f64 constant/station widths, physical source-arclength interpolation and explicit taper/capped/quad-transition endings; vertex stations use semantic exactly-one-vertex selections or count-checked program Targets. bevel_quad_corner handles exactly two adjacent radial edges in a complete four-quad star with authored miter/patch junctions; controlled_curved_bevels_v1 native capability.",
@@ -390,6 +391,32 @@ mod tests {
                     .contains(&json!("bevel"))
             );
         }
+    }
+    #[test]
+    fn quad_detail_graph_discovery_exposes_semantic_nodes_and_scalar_controls() {
+        let d = describe_operation("quad_detail_graph").unwrap();
+        assert_eq!(
+            d["contract"]["native_capability"],
+            "quad_detail_junctions_v1"
+        );
+        for api in ["operation", "selection_operation", "program_edit"] {
+            assert_eq!(
+                d["schemas"][api]["properties"]["kind"]["const"],
+                "quad_detail_graph"
+            );
+        }
+        assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        let _: crate::program::Edit = serde_json::from_value(
+            serde_json::to_value(
+                match &crate::program_quad_detail_graph::tests::variant_program("").steps[1].action
+                {
+                    crate::program::Action::Edit { operation, .. } => operation,
+                    _ => unreachable!(),
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
     }
     #[test]
     fn quad_route_discovery_exposes_all_layers_and_lossless_controls() {

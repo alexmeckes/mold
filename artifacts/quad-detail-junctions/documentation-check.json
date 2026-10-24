@@ -1,0 +1,7 @@
+{
+  "status": "passed",
+  "checked_local_file_links": 435,
+  "jsonl_examples_parsed": 2,
+  "source_fingerprints_verified": 23,
+  "executed_examples": "Minimal JSONL via reference CLI test; forearm through reference/Metal workflow driver"
+}

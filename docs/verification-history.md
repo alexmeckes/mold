@@ -1,5 +1,13 @@
 # Recorded verification
 
+The [branching quad detail milestone](../artifacts/quad-detail-junctions/verification.md)
+adds sampled shared T/Y/X relief, nodal width/depth transitions and a recessed
+channel attached to an interior raised rim. The forearm workflow uses **1,024 cage
+quads → 2,176 shell quads → 8,704 subdivision quads**. Its report records independent
+shape/topology checks, CPU/Metal comparisons, finite transition-quality measurements
+and native recovery. Whole-component refinement and the **64 MiB full-history
+checkpoint limit** remain explicit constraints. Optimization remains paused.
+
 The [readability cleanup](../artifacts/readability-cleanup/verification.md)
 splits quad-route planning into private phases, clarifies control adapters and
 verification checks, and replaces crate README chronology with contract/source maps.

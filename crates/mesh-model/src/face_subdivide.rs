@@ -11,6 +11,19 @@ pub(crate) fn build(
     faces: &[FaceId],
     segments: u32,
 ) -> Result<OperationPlan, ModelError> {
+    build_with_edge_samples(source, faces, segments).map(|(plan, _)| plan)
+}
+
+pub(crate) type EdgeSamples = BTreeMap<[VertexId; 2], Vec<VertexId>>;
+type SampledPlan = (OperationPlan, EdgeSamples);
+
+/// Private ancestry for consumers that need exact original-edge descendants.
+/// Chains are in sorted endpoint order; public subdivision roles stay unchanged.
+pub(crate) fn build_with_edge_samples(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    segments: u32,
+) -> Result<SampledPlan, ModelError> {
     if faces.is_empty() || faces.len() > 256 || !(2..=32).contains(&segments) {
         return Err(unsupported(
             "subdivide_faces needs 1..256 faces and 2..32 edge intervals",
@@ -263,7 +276,7 @@ pub(crate) fn build(
     plan.vertex_roles.insert("inserted".into(), inserted);
     plan.edge_roles.insert("descendants".into(), descendants);
     plan.edge_roles.insert("interior".into(), interior);
-    Ok(plan)
+    Ok((plan, samples))
 }
 
 fn edge_sample(chain: &[VertexId], start: VertexId, k: usize, n: usize) -> VertexId {

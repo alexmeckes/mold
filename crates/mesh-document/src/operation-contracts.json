@@ -12241,5 +12241,85 @@
         }
       }
     }
+  },
+  "quad_detail_graph": {
+    "native_capability": "quad_detail_junctions_v1",
+    "selection": "One connected branching 2..64-edge graph on interior vertices of one planar disk component of convex quads; exact per-node anchors cover every selected edge endpoint.",
+    "constraints": [
+      "Supported junctions have three or four incident selected edges; degree is at most four and at least one junction is required. T/Y denotes topological valence three, not an inferred geometric Y layout.",
+      "The entire connected source face component is conformingly refined into quads; component boundary geometry remains fixed while its topology is refined. Source must be a planar disk of at most 256 individually convex ordinary quads, without holes or explicit triangle diagonals. This is sampled graph relief, not analytic bevel rails or arbitrary curved network surgery.",
+      "Every node has a finite signed depth and optional finite positive width; missing widths inherit the positive global width. Width and depth interpolate smoothly along each source edge. Overlapping compact influence fields blend without adding their depths; authored node values are field controls, not exact point constraints. Every graph segment must clear every original boundary segment by at least the maximum of its two endpoint widths, conservatively keeping continuous support off the boundary. A positive max_displacement bounds the resulting represented displacement.",
+      "subdivisions is even in 4..16; output is bounded to 8192 faces and 32768 vertices. Unsupported topology, intersecting output, incompatible attributes, and precision/resource violations reject atomically.",
+      "Direct nodes use revision-scoped VertexIds; selection nodes use named exactly-one-vertex selections; Scalar programs re-resolve every exactly-one-vertex count-checked node target on regeneration. All width, depth and displacement controls preserve authored f64 values.",
+      "Raised borders are positive-depth graph paths on the same sheet, connected to negative-depth channels through explicitly authored node transitions. Exterior sheet-boundary mouths are not supported.",
+      "vertices.node_N follows authored node order; edges.graph_N follows resolved selected-edge order. detail/junctions/transitions are sampled face masks and may be empty where no represented influence qualifies; resolve outputs and check counts before consuming them."
+    ],
+    "limits": {
+      "selected_edges": {
+        "min": 2,
+        "max": 64
+      },
+      "nodes": {
+        "min": 2,
+        "max": 65
+      },
+      "source_component_faces": 256,
+      "subdivisions": {
+        "min": 4,
+        "max": 16
+      },
+      "output_faces": 8192,
+      "output_vertices": 32768
+    },
+    "attribute_policy": "Per-parent material/shading and interpolated corner fields; source component boundary geometry remains fixed while its topology is refined. Discover feature guide for marked-edge constraints.",
+    "face_roles": [
+      "faces",
+      "detail",
+      "junctions",
+      "transitions"
+    ],
+    "vertex_roles": [
+      "nodes",
+      "junctions",
+      "node_N"
+    ],
+    "edge_roles": [
+      "graph",
+      "graph_N"
+    ],
+    "example_context": "Requires an existing supported branching graph; discover and count-check named targets rather than copying these illustrative IDs. See docs/examples/quad-detail-graph.jsonl for a complete semantic example.",
+    "example": {
+      "kind": "quad_detail_graph",
+      "parameters": {
+        "edges": [
+          1,
+          2,
+          3
+        ],
+        "params": {
+          "width": 0.4,
+          "nodes": [
+            {
+              "vertex": 1,
+              "depth": -0.1
+            },
+            {
+              "vertex": 2,
+              "depth": -0.1
+            },
+            {
+              "vertex": 3,
+              "depth": -0.1
+            },
+            {
+              "vertex": 4,
+              "depth": -0.1
+            }
+          ],
+          "subdivisions": 4,
+          "max_displacement": 0.3
+        }
+      }
+    }
   }
 }

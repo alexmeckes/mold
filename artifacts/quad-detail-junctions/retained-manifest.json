@@ -1,0 +1,162 @@
+[
+  {
+    "path": "reference/report.json",
+    "source_sha256": "89b61839229aabe0a332289c1d99a5ed075e8ab9f7094ace3fc191e67585e9f1",
+    "source_bytes": 5081
+  },
+  {
+    "path": "reference/quality/report.json",
+    "source_sha256": "694f5124cfd9c56e0f20806c42b7f77f8ffdf187e2b9842afdba0aeebdbd39b7",
+    "source_bytes": 2814
+  },
+  {
+    "path": "reference/flat_cage/model.glb",
+    "source_sha256": "d8b5c129cfaa1476168ef3040595baf3993358974ac9ff299011a5d07deb9744",
+    "source_bytes": 296204
+  },
+  {
+    "path": "reference/flat_cage/mesh.json.gz",
+    "source_sha256": "f5ea466fd7eba9a16015b2bb6d232da05f6b23ad9922457bbfe9d2583d84883c",
+    "source_bytes": 738138
+  },
+  {
+    "path": "reference/cage/model.glb",
+    "source_sha256": "d4bf9c720205ae19c947387d9c57c149e9dd28ea8250b4f60043e4b144a0ffec",
+    "source_bytes": 296228
+  },
+  {
+    "path": "reference/cage/mesh.json.gz",
+    "source_sha256": "57a8cedff962dc2edea742d5fbe5431c9b05ae7ed4565c5218d14cf7ede11046",
+    "source_bytes": 760158
+  },
+  {
+    "path": "reference/shell/model.glb",
+    "source_sha256": "c5638b374bdef87bab1c29a9f83c5c257ba4536f7c1e750d5e6f6dc5ac0f8e30",
+    "source_bytes": 628016
+  },
+  {
+    "path": "reference/shell/mesh.json.gz",
+    "source_sha256": "9da1dab89088abe498199b9086fea5cfc424e6924b765761515a950217bbfdc7",
+    "source_bytes": 1609936
+  },
+  {
+    "path": "reference/subdivision/model.glb",
+    "source_sha256": "5b338809f8c2be48699cda9427f4bce8ad85deae53ee5267d62ea79b94ee5dc7",
+    "source_bytes": 2508084
+  },
+  {
+    "path": "reference/subdivision/mesh.json.gz",
+    "source_sha256": "de7d4955f004cb82fe6f0f610276fe972d0ef50620154e5fbfc18a7581739833",
+    "source_bytes": 6846455
+  },
+  {
+    "path": "reference/quality/abrupt/model.glb",
+    "source_sha256": "252627d8853a9ebe26fdfd79f7fe173651ae92aef55476a6987ebf64adaa6613",
+    "source_bytes": 1180948
+  },
+  {
+    "path": "reference/quality/abrupt/finite-subdivision.mesh.json.gz",
+    "source_sha256": "d0d993a640c2cc33e6c0133bb965ab14a860e130bf22f5c3086f89528c7af7ab",
+    "source_bytes": 3032868
+  },
+  {
+    "path": "reference/quality/abrupt/cage.mesh.json.gz",
+    "source_sha256": "020bf251d71a446a076094adc92e36eb9053b8ccd5ad7a5a2406778f6acf1ff8",
+    "source_bytes": 738138
+  },
+  {
+    "path": "reference/quality/distributed/model.glb",
+    "source_sha256": "099ac79318c113f229ad3ba6dec693dba3aed3d9e5a7d81daf95d603fe4fdbce",
+    "source_bytes": 1180948
+  },
+  {
+    "path": "reference/quality/distributed/finite-subdivision.mesh.json.gz",
+    "source_sha256": "1481af3ec9330e8e3b4089a52838278eb3821b375c43e4f649bfceab1c32fee9",
+    "source_bytes": 3032920
+  },
+  {
+    "path": "reference/quality/distributed/cage.mesh.json.gz",
+    "source_sha256": "f5ea466fd7eba9a16015b2bb6d232da05f6b23ad9922457bbfe9d2583d84883c",
+    "source_bytes": 738138
+  },
+  {
+    "path": "gpu/report.json",
+    "source_sha256": "b678ebf805581af130ed5ed1b1ac67cd2f712115b5d31025c0bb5e74e033aaa8",
+    "source_bytes": 5250
+  },
+  {
+    "path": "gpu/quality/report.json",
+    "source_sha256": "694f5124cfd9c56e0f20806c42b7f77f8ffdf187e2b9842afdba0aeebdbd39b7",
+    "source_bytes": 2814
+  },
+  {
+    "path": "gpu/flat_cage/model.glb",
+    "source_sha256": "d8b5c129cfaa1476168ef3040595baf3993358974ac9ff299011a5d07deb9744",
+    "source_bytes": 296204
+  },
+  {
+    "path": "gpu/flat_cage/mesh.json.gz",
+    "source_sha256": "f5ea466fd7eba9a16015b2bb6d232da05f6b23ad9922457bbfe9d2583d84883c",
+    "source_bytes": 738138
+  },
+  {
+    "path": "gpu/cage/model.glb",
+    "source_sha256": "d4bf9c720205ae19c947387d9c57c149e9dd28ea8250b4f60043e4b144a0ffec",
+    "source_bytes": 296228
+  },
+  {
+    "path": "gpu/cage/mesh.json.gz",
+    "source_sha256": "57a8cedff962dc2edea742d5fbe5431c9b05ae7ed4565c5218d14cf7ede11046",
+    "source_bytes": 760158
+  },
+  {
+    "path": "gpu/shell/model.glb",
+    "source_sha256": "c5638b374bdef87bab1c29a9f83c5c257ba4536f7c1e750d5e6f6dc5ac0f8e30",
+    "source_bytes": 628016
+  },
+  {
+    "path": "gpu/shell/mesh.json.gz",
+    "source_sha256": "9da1dab89088abe498199b9086fea5cfc424e6924b765761515a950217bbfdc7",
+    "source_bytes": 1609936
+  },
+  {
+    "path": "gpu/subdivision/model.glb",
+    "source_sha256": "5b338809f8c2be48699cda9427f4bce8ad85deae53ee5267d62ea79b94ee5dc7",
+    "source_bytes": 2508084
+  },
+  {
+    "path": "gpu/subdivision/mesh.json.gz",
+    "source_sha256": "de7d4955f004cb82fe6f0f610276fe972d0ef50620154e5fbfc18a7581739833",
+    "source_bytes": 6846455
+  },
+  {
+    "path": "gpu/quality/abrupt/model.glb",
+    "source_sha256": "252627d8853a9ebe26fdfd79f7fe173651ae92aef55476a6987ebf64adaa6613",
+    "source_bytes": 1180948
+  },
+  {
+    "path": "gpu/quality/abrupt/finite-subdivision.mesh.json.gz",
+    "source_sha256": "d0d993a640c2cc33e6c0133bb965ab14a860e130bf22f5c3086f89528c7af7ab",
+    "source_bytes": 3032868
+  },
+  {
+    "path": "gpu/quality/abrupt/cage.mesh.json.gz",
+    "source_sha256": "020bf251d71a446a076094adc92e36eb9053b8ccd5ad7a5a2406778f6acf1ff8",
+    "source_bytes": 738138
+  },
+  {
+    "path": "gpu/quality/distributed/model.glb",
+    "source_sha256": "099ac79318c113f229ad3ba6dec693dba3aed3d9e5a7d81daf95d603fe4fdbce",
+    "source_bytes": 1180948
+  },
+  {
+    "path": "gpu/quality/distributed/finite-subdivision.mesh.json.gz",
+    "source_sha256": "1481af3ec9330e8e3b4089a52838278eb3821b375c43e4f649bfceab1c32fee9",
+    "source_bytes": 3032920
+  },
+  {
+    "path": "gpu/quality/distributed/cage.mesh.json.gz",
+    "source_sha256": "f5ea466fd7eba9a16015b2bb6d232da05f6b23ad9922457bbfe9d2583d84883c",
+    "source_bytes": 738138
+  }
+]

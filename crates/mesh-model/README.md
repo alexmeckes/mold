@@ -82,6 +82,7 @@ links when independently allocated IDs overlap.
 | --- | --- |
 | Core types, `Operation`, planning dispatch and validation | [`src/lib.rs`](src/lib.rs) |
 | Operation geometry and bounded construction | Operation-specific modules in `src/`; use the [feature index](../../docs/README.md) to find the contract |
+| Branching sampled quad relief | [`quad_detail_graph.rs`](src/quad_detail_graph.rs); [contract](../../docs/quad-detail-junctions.md) |
 | Quad bevel paths, corners and endings | [`quad_bevel_route.rs`](src/quad_bevel_route.rs), [`quad_bevel_route_controls.rs`](src/quad_bevel_route_controls.rs) |
 | Existing chain/corner geometry shared by bevel operations | [`quad_chain_bevel.rs`](src/quad_chain_bevel.rs), [`quad_corner_bevel.rs`](src/quad_corner_bevel.rs) |
 | Subdivision geometry | [`subdivision.rs`](src/subdivision.rs); finite fitting and constraints use `subdivision_*` modules |

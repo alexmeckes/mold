@@ -757,3 +757,26 @@ fn quad_bevel_route_example_discovers_regenerates_and_publishes_semantic_outputs
         }
     }
 }
+
+#[test]
+fn quad_detail_graph_example_discovers_regenerates_and_recovers_after_rejection() {
+    let mut client = Client::reference();
+    for line in include_str!("../../../docs/examples/quad-detail-graph.jsonl").lines() {
+        let request: Value = serde_json::from_str(line).unwrap();
+        let response = client.send(request.clone());
+        assert_eq!(response["ok"], true, "{request}: {response}");
+        if request["command"] == "describe_operation" {
+            assert_eq!(
+                response["result"]["contract"]["native_capability"],
+                "quad_detail_junctions_v1"
+            );
+            assert!(response["result"]["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        }
+    }
+    let bad = client.send(json!({"command":"apply","request_id":"bad-width","expected_revision":2,"commands":[{"command":"set_parameters","values":{"width":10}}]}));
+    assert_eq!(bad["ok"], false, "{bad}");
+    let next = client.send(json!({"command":"apply","request_id":"recover","expected_revision":2,"commands":[{"command":"set_parameters","values":{"width":0.5}}]}));
+    assert_eq!(next["ok"], true, "{next}");
+    let inspect = client.send(json!({"command":"inspect"}));
+    assert_eq!(inspect["ok"], true);
+}
