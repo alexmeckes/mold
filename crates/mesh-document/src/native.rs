@@ -710,6 +710,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
         diagnostic: "transaction goals require guarded_transactions_v1 capability",
         in_use: |state| uses_ledgers(state, uses_goals, uses_goals, uses_goals),
     },
+    CapabilityUpgrade {
+        name: "flexible_quad_connections_v1",
+        diagnostic: "flexible quad connections require flexible_quad_connections_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_flexible_quad_connections,
+                uses_flexible_quad_connections,
+                uses_flexible_quad_connections,
+            )
+        },
+    },
 ];
 
 fn uses_goals<T: Serialize>(data: &T) -> bool {
@@ -2200,4 +2212,20 @@ fn uses_semantic_targets<T: Serialize>(data: &T) -> bool {
         }
     }
     serde_json::to_value(data).is_ok_and(|value| visit(&value))
+}
+
+fn uses_flexible_quad_connections<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some("adaptive_quad_bridge" | "guided_irregular_quad_fill")
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed flexible quad data serializes"))
 }

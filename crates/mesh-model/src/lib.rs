@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 //! Logical polygon modeling and bounded GPU construction recipes.
+pub mod adaptive_quad_bridge;
 pub mod arap_deform;
 pub mod branch_surface;
 pub mod character_detail;
@@ -11,6 +12,7 @@ pub mod character_topology;
 pub mod character_weights;
 pub mod curve_sculpt;
 mod fit_patch_boundary;
+pub mod guided_irregular_quad_fill;
 pub mod inset_curved_region;
 pub mod irregular_quad_fill;
 pub mod partial_quad_strip_insert;
@@ -437,6 +439,10 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         params: Box<irregular_quad_fill::IrregularQuadFillPatch>,
     },
+    GuidedIrregularQuadFill {
+        edges: Vec<EdgeId>,
+        params: Box<guided_irregular_quad_fill::Params>,
+    },
     RemeshDensity {
         faces: Vec<FaceId>,
         pins: Vec<VertexId>,
@@ -609,6 +615,11 @@ pub enum Operation {
         first_anchor: [f32; 3],
         second_anchor: [f32; 3],
         anchor_tolerance: f32,
+    },
+    AdaptiveQuadBridge {
+        first: Vec<EdgeId>,
+        second: Vec<EdgeId>,
+        params: Box<adaptive_quad_bridge::Params>,
     },
     QuadResampleBoundary {
         edges: Vec<EdgeId>,
@@ -1817,6 +1828,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::IrregularQuadFill { edges, params } => {
             return irregular_quad_fill::build(source, edges, params);
         }
+        Operation::GuidedIrregularQuadFill { edges, params } => {
+            return guided_irregular_quad_fill::build(source, edges, params);
+        }
         Operation::RemeshDensity {
             faces,
             pins,
@@ -1999,6 +2013,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 *second_anchor,
                 *anchor_tolerance,
             );
+        }
+        Operation::AdaptiveQuadBridge {
+            first,
+            second,
+            params,
+        } => {
+            return adaptive_quad_bridge::build(source, first, second, params);
         }
         Operation::QuadResampleBoundary {
             edges,
@@ -2463,6 +2484,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::QuadStripRemove { .. }
         | Operation::SurfaceOffsetBand { .. }
         | Operation::IrregularQuadFill { .. }
+        | Operation::GuidedIrregularQuadFill { .. }
         | Operation::RemeshDensity { .. }
         | Operation::VolumeArap { .. }
         | Operation::SurfaceTrace { .. }
@@ -2494,6 +2516,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::RetopoRelax { .. }
         | Operation::TaperedProfileBevel { .. }
         | Operation::QuadTransitionBridge { .. }
+        | Operation::AdaptiveQuadBridge { .. }
         | Operation::QuadResampleBoundary { .. }
         | Operation::OffsetSurfaceEdgeLoop { .. }
         | Operation::VariableProfileBevel { .. }

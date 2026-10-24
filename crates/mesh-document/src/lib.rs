@@ -31,6 +31,7 @@ pub mod program_game;
 pub mod program_mesh_edit;
 pub mod program_organic;
 pub mod program_pockets;
+pub mod program_quad_connections;
 pub mod program_shoulders;
 pub mod program_subdivision;
 pub mod program_support_rows;
@@ -239,6 +240,13 @@ pub enum SelectionOperation {
     },
     IrregularQuadFill {
         params: Box<mesh_model::irregular_quad_fill::IrregularQuadFillPatch>,
+    },
+    AdaptiveQuadBridge {
+        second: String,
+        params: Box<mesh_model::adaptive_quad_bridge::Params>,
+    },
+    GuidedIrregularQuadFill {
+        params: Box<mesh_model::guided_irregular_quad_fill::Params>,
     },
     RemeshDensity {
         #[serde(default)]
@@ -2006,6 +2014,19 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             edges: edges()?,
             params: params.clone(),
         },
+        SelectionOperation::AdaptiveQuadBridge { second, params } => {
+            Operation::AdaptiveQuadBridge {
+                first: edges()?,
+                second: mesh_edit::selected_edges(c, second)?,
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::GuidedIrregularQuadFill { params } => {
+            Operation::GuidedIrregularQuadFill {
+                edges: edges()?,
+                params: params.clone(),
+            }
+        }
         SelectionOperation::RemeshDensity {
             pins,
             params,

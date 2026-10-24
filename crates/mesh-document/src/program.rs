@@ -230,6 +230,13 @@ pub enum Edit {
     IrregularQuadFill {
         params: Box<crate::program_facial::Fill>,
     },
+    AdaptiveQuadBridge {
+        second: Target,
+        params: Box<crate::program_quad_connections::Bridge>,
+    },
+    GuidedIrregularQuadFill {
+        params: Box<crate::program_quad_connections::Fill>,
+    },
     RemeshDensity {
         #[serde(default)]
         pins: Option<Target>,
@@ -1346,7 +1353,8 @@ impl Edit {
     }
     fn bridge_target(&self) -> Option<&Target> {
         match self {
-            Self::RetopoBridge { second, .. }
+            Self::AdaptiveQuadBridge { second, .. }
+            | Self::RetopoBridge { second, .. }
             | Self::QuadTransitionBridge { second, .. }
             | Self::CurvedBridge { second, .. }
             | Self::AttachedLoft { second, .. }
@@ -1455,6 +1463,15 @@ impl Edit {
             Self::IrregularQuadFill { params } => SelectionOperation::IrregularQuadFill {
                 params: Box::new(params.compile(p)?),
             },
+            Self::AdaptiveQuadBridge { params, .. } => SelectionOperation::AdaptiveQuadBridge {
+                second: String::new(),
+                params: Box::new(params.compile(p)?),
+            },
+            Self::GuidedIrregularQuadFill { params } => {
+                SelectionOperation::GuidedIrregularQuadFill {
+                    params: Box::new(params.compile(p)?),
+                }
+            }
             Self::RemeshDensity {
                 pins,
                 params,
@@ -2548,6 +2565,7 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        crate::program_quad_connections::validate_targets(operation, target)?;
                         if let Edit::FitEdgeChain { deformation, .. } = operation {
                             if target.entity_kind != EntityKind::Edge
                                 || target.min_count < 2
@@ -3531,7 +3549,8 @@ impl Step {
                         .map_err(|e| attach_step(&self.name, e))?;
                     let second_name = format!("bridge_second:{}", self.name);
                     c.selections.insert(second_name.clone(), selected);
-                    if let SelectionOperation::RetopoBridge { second, .. }
+                    if let SelectionOperation::AdaptiveQuadBridge { second, .. }
+                    | SelectionOperation::RetopoBridge { second, .. }
                     | SelectionOperation::QuadTransitionBridge { second, .. }
                     | SelectionOperation::CurvedBridge { second, .. }
                     | SelectionOperation::AttachedLoft { second, .. }

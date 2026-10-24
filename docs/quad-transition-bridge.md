@@ -57,3 +57,6 @@ Both selections resolve again during parameter regeneration. The runnable
 mouth to a 16-edge socket and regenerates after changing both source radii.
 The connected all-quad surface can be extruded or shelled using complete current
 component selections; this operation does not close remaining open ends.
+
+See [flexible quad connections](flexible-quad-connections.md) for generated
+three-to-five-spoke fills and bridges supporting additional same-parity ratios.

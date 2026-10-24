@@ -65,6 +65,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Boundary edge offsets](edge-offset.md): physical-distance mitered strips attached to existing planar loops.
 - [Internal support offsets](internal-edge-offset.md): planar quad collars with a separate side-face target.
 - [Boundary resampling and curved bridges](loop-connections.md): pinned mouth sampling and anchored loop correspondence.
+- [Flexible quad connections](flexible-quad-connections.md): same-parity unequal-loop bridges and generated three-to-five-spoke fills with guided placement.
 - [Unequal quad bridges](quad-transition-bridge.md): explicit 2:1 transition patterns retaining endpoint loops.
 - [Quad collar resampling](quad-resample-boundary.md): pinned mouth sampling with a fixed opposite ring.
 - [Attached multi-section lofts](attached-loft.md): reuse two endpoint loops through authored intermediate cross-sections.

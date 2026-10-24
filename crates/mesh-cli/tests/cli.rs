@@ -547,3 +547,47 @@ fn reference_quad_pole_route_example_and_scalar_rejection() {
     assert_eq!(bad["revision"], 2);
     assert_eq!(c.send(json!({"command":"inspect"})), before);
 }
+
+#[test]
+fn reference_flexible_quad_connections_example_is_closed_editable_and_atomic() {
+    let mut client = Client::reference();
+    for line in include_str!("../../../docs/examples/flexible-quad-connections.jsonl").lines() {
+        let response = client.send(serde_json::from_str(line).unwrap());
+        assert_eq!(response["ok"], true, "{response}");
+    }
+    let mesh = client.send(json!({"command":"get_mesh"}))["result"]["mesh"].clone();
+    let faces = mesh["faces"].as_object().unwrap();
+    let vertices = mesh["vertices"].as_object().unwrap();
+    let edges = mesh["edges"].as_object().unwrap();
+    assert_eq!(faces.len(), 78);
+    assert_eq!(vertices.len() + faces.len(), edges.len() + 2);
+    let mut incidence = std::collections::BTreeMap::<[u64; 2], Vec<[u64; 2]>>::new();
+    for face in faces.values() {
+        let points = face["vertices"].as_array().unwrap();
+        assert_eq!(points.len(), 4);
+        for i in 0..4 {
+            let directed = [
+                points[i].as_u64().unwrap(),
+                points[(i + 1) % 4].as_u64().unwrap(),
+            ];
+            let mut key = directed;
+            key.sort();
+            incidence.entry(key).or_default().push(directed);
+        }
+    }
+    for uses in incidence.values() {
+        assert_eq!(uses.len(), 2);
+        assert_eq!(uses[0], [uses[1][1], uses[1][0]]);
+    }
+    let before = client.send(json!({"command":"inspect"}));
+    let failure = client.send(json!({"command":"apply","request_id":"invalid-flexible-radius","expected_revision":2,"commands":[{"command":"set_parameters","values":{"distal_radius":2}}]}));
+    assert_eq!(failure["ok"], false);
+    assert_eq!(failure["revision"], 2);
+    assert_eq!(client.send(json!({"command":"inspect"})), before);
+    assert_eq!(
+        client.send(json!({"command":"get_mesh"}))["result"]["mesh"],
+        mesh
+    );
+    let continued = client.send(json!({"command":"apply","request_id":"continue-flexible-radius","expected_revision":2,"commands":[{"command":"set_parameters","values":{"distal_radius":0.85}}]}));
+    assert_eq!(continued["ok"], true, "{continued}");
+}

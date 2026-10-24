@@ -16,7 +16,7 @@ steps use the configured executor. There is no silent CPU execution fallback and
 | Task | Guides and supported scope |
 | --- | --- |
 | Construct surfaces and solids | [Primitives and sweeps](docs/sweep-and-constructors.md), [profiles and holes](docs/profiles-and-holes.md), [loft, repetition and Booleans](docs/solid-modeling.md), [named bodies](docs/composable-solids.md) |
-| Edit topology and shape | [Local topology tools](docs/README.md#topology-and-shaping), [boundary connections and patches](docs/README.md#boundaries-patches-and-shells), [bevels and support loops](docs/README.md#bevels-and-support-loops) |
+| Edit topology and shape | [Local topology tools](docs/README.md#topology-and-shaping), [boundary connections and patches](docs/README.md#boundaries-patches-and-shells), [adaptive quad bridges and guided fills](docs/flexible-quad-connections.md), [bevels and support loops](docs/README.md#bevels-and-support-loops) |
 | Build mechanical features | [Openings, panels and integrated details](docs/README.md#openings-panels-and-integrated-details), [curved hard surfaces](docs/curved-hard-surface.md), [surface detailing](docs/curved-surface-detailing.md) |
 | Model and deform characters | [Shaping, retopology and detail](docs/README.md#characters), [skinning, morphs and pose inspection](docs/character-skinning.md) |
 | Finish game assets | [UVs, colors, GLB, LODs and collision](docs/game-assets.md), [reusable assemblies](docs/modular-game-assets.md), [rigid joints and clips](docs/articulated-game-assets.md) |

@@ -66,7 +66,7 @@ pub(crate) fn boundary(
     })
 }
 
-fn anchor(
+pub(crate) fn anchor(
     source: &PolyMesh,
     edges: &[EdgeId],
     p: [f32; 3],

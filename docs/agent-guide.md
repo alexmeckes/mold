@@ -546,3 +546,14 @@ All four have revision-guarded prospective inspections and direct, named-selecti
 Scalar-program and JSONL interfaces. Preserve authored f64 values and resolve every
 sample face independently on regeneration. Native recovery requires
 `subdivision_constrained_form_v1`; the feature guide contains runnable examples.
+
+### Flexible quad connections
+
+[Adaptive bridges and generated fills](flexible-quad-connections.md) retain existing
+boundary vertices. Bridges support same-parity counts with a ratio at most 2:1;
+`transition_starts` controls transition-sector placement in anchored coarse order.
+Generated fills use three through five spoke lengths and an optional hard center;
+boundary count must equal twice their sum. Use separate count-checked bridge targets
+and consume the named center/pole roles after regeneration. Discover each operation
+schema: both put geometric controls inside `params`. Native recovery requires
+`flexible_quad_connections_v1`.

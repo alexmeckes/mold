@@ -108,3 +108,6 @@ count-checked parameter regeneration, replay and native history persistence:
 CARGO_PROFILE_RELEASE_LTO=off cargo test --release -p mesh-model --test irregular_quad_fill --locked
 CARGO_PROFILE_RELEASE_LTO=off cargo test --release -p mesh-document --test facial_fill --locked
 ```
+
+See [flexible quad connections](flexible-quad-connections.md) for generated
+three-to-five-spoke fills and bridges supporting additional same-parity ratios.

@@ -11337,5 +11337,188 @@
         }
       }
     }
+  },
+  "adaptive_quad_bridge": {
+    "selection": "Two disjoint oriented open boundary loops, each 4..64 edges; same parity and larger count at most twice the smaller",
+    "constraints": [
+      "Generated bounded sectors: k=(larger-smaller)/2 two-coarse/four-fine transitions and remaining one-to-one sectors. Equal counts produce a direct quad strip. No universal quad remeshing or smooth continuity guarantee.",
+      "Finite anchors uniquely nearest within positive finite anchor_tolerance determine correspondence. First loop follows source winding; second reverses while retaining its anchor.",
+      "params.transition_starts is empty for deterministic evenly distributed sectors, or exactly k distinct nonoverlapping starts in 0..coarse_count-2. Indices use the anchored aligned coarse traversal; no sector crosses the anchor.",
+      "Unequal counts n<m produce n+k+m quads and m interior vertices. Interior rail fraction is 0.5 except the middle fine vertex of each transition at0.625. Equal n=m produces n quads and no vertices.",
+      "Endpoint vertices, source faces and existing edge fields remain exact. Folded quads, collapsed corners, intersections, unsupported correspondence and unrepresentable geometry reject.",
+      "Uniform source-owner material/shading, all-or-none UV1/colors and coherent shared-vertex colors required. New interior edges are seams with crease0.",
+      "Original f64 targets and source operands audited against final triangle altitudes/edges. Source budgets precede validation; full topology and represented spatial validation.",
+      "Direct arrays, named second selection and separately count-checked program second target. Anchors/tolerance accept Scalar program controls; transition starts are static.",
+      "See docs/flexible-quad-connections.md for bounds and runnable workflow."
+    ],
+    "face_roles": [
+      "faces",
+      "bridge"
+    ],
+    "edge_roles": [
+      "first",
+      "second"
+    ],
+    "vertex_roles": [
+      "first",
+      "second",
+      "inserted",
+      "transition",
+      "coarse_poles",
+      "fine_poles"
+    ],
+    "limits": {
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "result_faces": 16384,
+      "result_vertices": 65536,
+      "dimension_relative_coordinate_bound": 100000000.0,
+      "dimension_relative_rounding_error": 2e-06,
+      "generated_quads": 127,
+      "generated_vertices": 64,
+      "endpoint_edges": {
+        "min": 4,
+        "max": 64
+      }
+    },
+    "attribute_policy": "Original faces/UV0/UV1/colors unchanged. Generated quads use uniform owner material/shading, unit UV0 and optional matching UV1, exact endpoint and interpolated interior colors. Every generated face records all incident source owner ancestry. Existing edge metadata survives; new edges are seams.",
+    "example": {
+      "kind": "adaptive_quad_bridge",
+      "parameters": {
+        "first": [
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17
+        ],
+        "second": [
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41
+        ],
+        "params": {
+          "first_anchor": [
+            1,
+            0,
+            0
+          ],
+          "second_anchor": [
+            1,
+            0,
+            2
+          ],
+          "anchor_tolerance": 0.01,
+          "transition_starts": [
+            0,
+            4
+          ]
+        }
+      }
+    },
+    "example_context": "Illustrative revision-scoped boundary IDs; docs/examples/flexible-quad-connections.jsonl uses semantic count-checked targets.",
+    "native_capability": "flexible_quad_connections_v1"
+  },
+  "guided_irregular_quad_fill": {
+    "native_capability": "flexible_quad_connections_v1",
+    "selection": "One oriented open boundary with 6..64 edges, count exactly twice the sum of 3..5 spoke lengths",
+    "constraints": [
+      "Generated radial grid family with 3..5 spokes, each length1..8, at most64 quads and64 interior vertices. No authored quad indices or automatic layout inference.",
+      "For lengths r_i, sector i has r_i*r_(i+1) quads. Boundary anchor fixes first spoke endpoint; the oriented boundary proceeds r_(i+1) edges to the sector outer corner then r_i edges to the next spoke endpoint.",
+      "One central vertex has valence equal to the number of spokes; other generated interior vertices have valence4. Optional center is an exact hard guide; otherwise all interior positions are solved.",
+      "Fixed-boundary Jacobi neighbor averaging, optionally nearest-reference projected for free interior vertices. Hard center and boundary are never reference projected, and may lie off the reference.",
+      "iterations1..4096; tolerance(0,1] is the fresh represented fixed-point residual divided by minimum boundary edge length. Nonconvergence or failed represented residual rejects.",
+      "Exactly one boundary vertex within finite positive anchor_tolerance; explicit unit projection_normal within1e-4; positive convex projected quads, valid disk, no intersections.",
+      "Original f64 solve targets and represented positions audited against smallest generated edge and triangle altitude before publication; precision bound coordinate<=1e8*scale and rounding<=2e-6*scale.",
+      "Source/output budgets faces4096 vertices16384 edges32768, source triangles16384. Boundary vertices/edges and source faces/fields retained exactly.",
+      "Optional reference requires1..1024 selected faces producing1..2048 triangles; reference source budgets and finite max_distance in(0,1e6] apply. Geometric floats accept Scalar program controls; counts and embedded reference stay static.",
+      "See docs/flexible-quad-connections.md for full contracts and examples."
+    ],
+    "example_context": "Illustrative revision-scoped boundary IDs; docs/examples/flexible-quad-connections.jsonl uses semantic count-checked targets.",
+    "attribute_policy": "New patch uses generated planar UV0; matching UV1 and opaque white corner colors are present only when the corresponding source-owner optional channel is enabled. Adjacent/source fields are retained exactly. Explicit material and flat shading.",
+    "face_roles": [
+      "fill",
+      "patch"
+    ],
+    "edge_roles": [
+      "boundary",
+      "interior"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5",
+      "center",
+      "poles_4"
+    ],
+    "example": {
+      "kind": "guided_irregular_quad_fill",
+      "parameters": {
+        "edges": [
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "params": {
+          "boundary_anchor": [
+            3,
+            0,
+            0
+          ],
+          "anchor_tolerance": 0.001,
+          "projection_normal": [
+            0,
+            0,
+            1
+          ],
+          "spoke_lengths": [
+            1,
+            1,
+            1
+          ],
+          "iterations": 4096,
+          "tolerance": 1e-05,
+          "material": 3
+        }
+      }
+    },
+    "limits": {
+      "boundary_edges": {
+        "min": 6,
+        "max": 64
+      },
+      "spokes": {
+        "min": 3,
+        "max": 5
+      },
+      "spoke_length": {
+        "min": 1,
+        "max": 8
+      },
+      "generated_quads": 64,
+      "generated_vertices": 64,
+      "result_faces": 4096,
+      "result_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384
+    }
   }
 }

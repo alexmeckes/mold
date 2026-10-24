@@ -1,5 +1,15 @@
 # Recorded verification
 
+The [flexible quad connections milestone](../artifacts/flexible-quad-connections/verification.md)
+adds adaptive same-parity bridges and generated three-to-five-spoke fills through
+Rust, named selections, Scalar programs and JSONL. The editable 8↔12 connection
+closes into **78 quads**, with exact CPU/Metal mesh agreement and byte-identical
+GLBs; both exports validate with zero errors or warnings. Review fixed empty-free
+reference handling and clarified generated-count, precision and attribute bounds.
+The full gate passes **1,470 Rust tests, zero failures and one existing ignored
+diagnostic**, strict Clippy, formatting, **31 Python checks** and reference/Metal
+smoke. Optimization remains paused.
+
 The [agent workflow milestone](../artifacts/agent-workflow/verification.md) adds
 shared count-checked semantic targets, structured diagnostics and actual-planner
 preflight, final-candidate transaction goals, region differences, candidate overlays,
