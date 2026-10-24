@@ -1,5 +1,16 @@
 # Recorded verification
 
+The [profile transition controls milestone](../artifacts/profile-transition-controls/verification.md)
+adds independent physical floor/shoulder collars, controlled taper poles and
+crease-aware finite patch fairing through Rust, JSONL, Scalar programs and native
+recovery. The unchanged-dimension receiver uses **462 flat → 992 shell → 3,968
+subdivision quads**. Twelve CPU/Metal mesh pairs match exactly; ten GLB pairs are
+byte-identical and all 20 exports validate cleanly. The full gate passes **1647
+Rust tests and 36 Python tests**, plus strict Clippy and reference/Metal smoke.
+Fixed physical cap samples show about 34% lower ramp RMS error and 38% less
+transverse variation, with 21% higher RMS normal variation. End pinching and
+strict downstream shell precision remain explicit limitations. Optimization is paused.
+
 The [connected profile network milestone](../artifacts/quad-profile-networks/verification.md)
 adds multi-segment channels/ribs, connected planar T/Y/X trees, variable sections,
 finite caps and true boundary outlets through Rust, JSONL and native recovery.

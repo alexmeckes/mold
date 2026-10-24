@@ -806,6 +806,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "profile_transition_controls_v1",
+        diagnostic: "profile transition controls require profile_transition_controls_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_profile_transition_controls,
+                uses_profile_transition_controls,
+                uses_profile_transition_controls,
+            )
+        },
+    },
 ];
 
 fn uses_goals<T: Serialize>(data: &T) -> bool {
@@ -2420,4 +2432,20 @@ fn uses_quad_profile_networks<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed quad profile network data serializes"))
+}
+
+fn uses_profile_transition_controls<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some("quad_profile_network_refined" | "subdivision_crease_fair")
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed transition control data serializes"))
 }

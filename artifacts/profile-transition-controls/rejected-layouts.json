@@ -1,0 +1,352 @@
+[
+  {
+    "attempt": "profile-transition-probe-1",
+    "binary": "same release binary as accepted workflow",
+    "profiles": {
+      "rib": {
+        "profile": {
+          "width": 0.3125,
+          "floor_width": 0.25,
+          "depth": 0.25,
+          "support": [],
+          "max_displacement": 0.25,
+          "stations": [],
+          "cap": {
+            "kind": "taper",
+            "length": 0.25
+          }
+        },
+        "floor_collar": 0.0625,
+        "shoulder_collar": 0.03125,
+        "cap_pole": 0.5
+      },
+      "network": {
+        "profile": {
+          "width": {
+            "parameter": "width"
+          },
+          "floor_width": 0.1875,
+          "depth": -0.03125,
+          "support": [],
+          "max_displacement": 0.25,
+          "stations": [
+            {
+              "vertex": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      -1.501,
+                      -0.001,
+                      -0.001
+                    ],
+                    "max": [
+                      -1.499,
+                      0.001,
+                      0.001
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "width": 0.21875,
+              "floor_width": 0.15625,
+              "depth": -0.015625
+            },
+            {
+              "vertex": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      1.499,
+                      0.749,
+                      -0.001
+                    ],
+                    "max": [
+                      1.501,
+                      0.751,
+                      0.001
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "width": 0.21875,
+              "floor_width": 0.15625,
+              "depth": -0.03125
+            },
+            {
+              "vertex": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      1.499,
+                      1.499,
+                      -0.001
+                    ],
+                    "max": [
+                      1.501,
+                      1.501,
+                      0.001
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "width": 0.21875,
+              "floor_width": 0.15625,
+              "depth": -0.03125
+            },
+            {
+              "vertex": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      -0.751,
+                      0.749,
+                      -0.001
+                    ],
+                    "max": [
+                      -0.749,
+                      0.751,
+                      0.001
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "width": 0.203125,
+              "floor_width": 0.140625,
+              "depth": -0.015625
+            },
+            {
+              "vertex": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      0.749,
+                      -0.751,
+                      -0.001
+                    ],
+                    "max": [
+                      0.751,
+                      -0.749,
+                      0.001
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "width": 0.1875,
+              "floor_width": 0.125,
+              "depth": -0.015625
+            }
+          ],
+          "cap": {
+            "kind": "rounded",
+            "segments": 2
+          }
+        },
+        "floor_collar": 0.03125,
+        "shoulder_collar": 0.03125,
+        "cap_pole": null
+      }
+    },
+    "rejected_stage": "armor",
+    "condition": "variable shell vertex 10033 feature 0.028361159704996336 position [0.2494771476079843, -2.067467097724149, 0.03084829112892508]: unsupported operation: extrusion exceeds dimension-relative f32 placement bound"
+  },
+  {
+    "attempt": "profile-transition-fair-probe-1",
+    "binary": "same release binary as accepted workflow",
+    "profiles": {
+      "rib": {
+        "profile": {
+          "width": 0.3125,
+          "floor_width": 0.25,
+          "depth": 0.25,
+          "support": [],
+          "max_displacement": 0.25,
+          "stations": [],
+          "cap": {
+            "kind": "taper",
+            "length": 0.25
+          }
+        },
+        "floor_collar": 0.0625,
+        "shoulder_collar": 0.03125,
+        "cap_pole": 0.375
+      },
+      "network": {
+        "profile": {
+          "width": {
+            "parameter": "width"
+          },
+          "floor_width": 0.1875,
+          "depth": -0.03125,
+          "support": [],
+          "max_displacement": 0.25,
+          "stations": [
+            {
+              "vertex": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      -1.501,
+                      -0.001,
+                      -0.001
+                    ],
+                    "max": [
+                      -1.499,
+                      0.001,
+                      0.001
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "width": 0.21875,
+              "floor_width": 0.15625,
+              "depth": -0.015625
+            },
+            {
+              "vertex": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      1.499,
+                      0.749,
+                      -0.001
+                    ],
+                    "max": [
+                      1.501,
+                      0.751,
+                      0.001
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "width": 0.21875,
+              "floor_width": 0.15625,
+              "depth": -0.03125
+            },
+            {
+              "vertex": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      1.499,
+                      1.499,
+                      -0.001
+                    ],
+                    "max": [
+                      1.501,
+                      1.501,
+                      0.001
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "width": 0.21875,
+              "floor_width": 0.15625,
+              "depth": -0.03125
+            },
+            {
+              "vertex": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      -0.751,
+                      0.749,
+                      -0.001
+                    ],
+                    "max": [
+                      -0.749,
+                      0.751,
+                      0.001
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "width": 0.203125,
+              "floor_width": 0.140625,
+              "depth": -0.015625
+            },
+            {
+              "vertex": {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "vertex_bounds",
+                    "min": [
+                      0.749,
+                      -0.751,
+                      -0.001
+                    ],
+                    "max": [
+                      0.751,
+                      -0.749,
+                      0.001
+                    ]
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 1
+              },
+              "width": 0.1875,
+              "floor_width": 0.125,
+              "depth": -0.015625
+            }
+          ],
+          "cap": {
+            "kind": "rounded",
+            "segments": 2
+          }
+        },
+        "floor_collar": 0.03125,
+        "shoulder_collar": 0.03125,
+        "cap_pole": null
+      }
+    },
+    "rejected_stage": "armor",
+    "condition": "variable shell vertex 10033 feature 0.028361159704996336 position [0.2494771476079843, -2.067467097724149, 0.03084829112892508]: unsupported operation: extrusion exceeds dimension-relative f32 placement bound"
+  }
+]

@@ -12524,5 +12524,194 @@
       "mouths",
       "support_N"
     ]
+  },
+  "quad_profile_network_refined": {
+    "native_capability": "profile_transition_controls_v1",
+    "selection": "Connected explicit planar tree graph with separately resolved local face patch, graph edges, and exactly-one-vertex section station anchors; at most one leaf may open on the true sheet boundary.",
+    "constraints": [
+      "Bounded planar connected acyclic source-edge network with degree at most four, including multisegment corners and multiple junctions; interior leaves receive authored caps. At most one boundary leaf can infer an open mouth on an unmarked straight transverse true sheet boundary with clearance beyond width and no incident outside faces; its boundary tip is retired and replaced by the profile chain. Source patch is a consistently oriented convex-quad disk. Unsupported turns, short segments, intersections and collar clearance reject atomically.",
+      "Width and floor_width are physical half-widths with 0 < floor_width < width; depth is signed and nonzero. Support fractions add linear profile rows. Optional vertex stations author width, floor_width and depth along graph segments; cap kind is square, chamfer, rounded with 2..8 segments, or taper with positive length. All floating controls retain f64 through Scalar programs.",
+      "Programs independently re-resolve count-checked face, graph and exactly-one-vertex station targets on regeneration. Named selections use separate graph and station names. Generated numeric IDs are revision scoped.",
+      "Attributes, displacement, precision, topology and resource checks reject atomically. Named output roles classify replacement faces and profile contours; inspect and count-check outputs before use.",
+      "Every selected source segment is at least three times the larger endpoint outer half-width. Angular sectors are at least 0.35 radians, and junction sectors at most pi; miters are bounded to eight half-widths. Shoulders use a bounded local triangulation and quad conversion; unsupported layouts reject. Generated triangle altitudes, f64 targets and represented f32 geometry must pass the existing precision and fold audits.",
+      "Rounded caps are finite sampled semicircle templates with 2..8 segments. Each unit angular coefficient is rounded to the nearest multiple of 1/1024 (axis endpoints remain exact); distance from the ideal angular sample is at most sqrt(2)/2048 times the contour half-width, in addition to ordinary straight-chord deviation. Authored width, floor_width, depth and station controls retain f64 without coefficient quantization.",
+      "Generated floor quads must be convex in both authored f64 and represented f32 geometry, allowing collinear contour stations. The source disk boundary has even parity, at most 256 vertices, and enough effective stations for twice the contour-corner count (source count plus two for a mouth). turns face/vertex roles identify geometric degree-two turns and exclude straight degree-two stations; junctions identify degree-three/four nodes. Higher-valence floor poles and generated shoulders do not imply unpinched subdivision.",
+      "Both collars are mandatory finite positive physical widths: floor_collar < every floor_width and, for taper caps, floor_collar < taper length; shoulder_collar <= every width. floor_collar creates an inward floor support ring; shoulder_collar creates one regular outer shoulder collar. Unsupported collar intersections or source clearance reject.",
+      "Optional cap_pole is finite in [0.25,0.75] and supported only for taper caps with an unsplit convex five-corner taper cell; incompatible cap templates reject. None retains the base cap template."
+    ],
+    "limits": {
+      "graph_edges": {
+        "min": 1,
+        "max": 32
+      },
+      "selected_faces": {
+        "min": 1,
+        "max": 256
+      },
+      "stations": {
+        "max": 33
+      },
+      "support_fractions": {
+        "max": 8
+      },
+      "rounded_cap_segments": {
+        "min": 2,
+        "max": 8
+      },
+      "boundary_vertices": {
+        "max": 256,
+        "parity": "even",
+        "minimum": "effective count >= twice the authored contour corner count; effective count is source count plus two for a mouth"
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "output_faces": 8192,
+      "output_vertices": 32768,
+      "output_triangles": 32768,
+      "boundary_mouths": 1,
+      "minimum_segment_length_width_ratio": 3,
+      "miter_half_width_ratio": 8,
+      "sector_angle_radians": {
+        "min": 0.35,
+        "junction_max": "pi"
+      },
+      "rounded_cap_coefficient_step": "1/1024",
+      "rounded_cap_normalized_point_error_bound": "sqrt(2)/2048",
+      "cap_pole": {
+        "min": 0.25,
+        "max": 0.75
+      },
+      "floor_collar": "0 < floor_collar < every floor_width",
+      "shoulder_collar": "0 < shoulder_collar <= every width"
+    },
+    "attribute_policy": "Selected faces require uniform material/shading and coherent UV0, optional UV1 and corner colors; generated corners sample the source triangles. Marked retired interior edges and discontinuities reject. Boundary fields and unselected entities are preserved, except the documented retiring boundary mouth tip and edges, which must be unmarked.",
+    "face_roles": [
+      "faces",
+      "floor",
+      "walls",
+      "shoulders",
+      "junctions",
+      "turns",
+      "runs",
+      "caps",
+      "tapers",
+      "mouths",
+      "profile_N",
+      "floor_collar",
+      "shoulder_collar",
+      "shoulder_transition"
+    ],
+    "example_context": "Requires a supported local planar quad disk and connected tree graph. IDs illustrate direct syntax; clients should use semantic selections or count-checked program targets.",
+    "example": {
+      "kind": "quad_profile_network_refined",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "edges": [
+          1,
+          2,
+          3
+        ],
+        "params": {
+          "profile": {
+            "width": 0.25,
+            "floor_width": 0.125,
+            "depth": -0.25,
+            "support": [],
+            "max_displacement": 0.3,
+            "stations": [],
+            "cap": {
+              "kind": "square"
+            }
+          },
+          "floor_collar": 0.025,
+          "shoulder_collar": 0.05,
+          "cap_pole": null
+        }
+      }
+    },
+    "vertex_roles": [
+      "boundary",
+      "junctions",
+      "turns",
+      "profile_N",
+      "mouths",
+      "support_N",
+      "floor_collar",
+      "shoulder_collar",
+      "cap_poles"
+    ],
+    "edge_roles": [
+      "boundary",
+      "profile_N",
+      "mouths",
+      "support_N",
+      "floor_collar",
+      "shoulder_collar"
+    ]
+  },
+  "subdivision_crease_fair": {
+    "native_capability": "profile_transition_controls_v1",
+    "selection": "4..64 distinct explicit-diagonal quads forming one oriented manifold disk with <=81 vertices and at least one free interior vertex",
+    "constraints": [
+      "Position only: boundary and optional distinct selected vertex pins remain exact; source topology, face/edge/corner fields and outside geometry are unchanged. Interior fans must be complete inside the disk, with valence 3..16. Positive crease endpoints and the documented complete support fans remain exact.",
+      "Finite one-pass semi-sharp Catmull\u2013Clark graph Laplacian samples: each updated selected-interior vertex minus the mean of its incident edgepoints; each selected internal edgepoint with both endpoints interior minus the mean of its two updated endpoint samples and two adjacent facepoints. Uses complete source fans, not artificial patch boundary rules.",
+      "Bending B=sum squared sample residuals/(sample_count*minimum_source_patch_edge_length^2). Fidelity D=sum free cage displacement squared/(free_count*same_edge_length^2). Minimize strength*B+(1-strength)*D by deterministic projected block minimization with fixed boundary/pins and source-centered displacement balls.",
+      "strength and tolerance finite in (0,1]; iterations 1..256. max_displacement finite in (0,1e6] and <=10 minimum patch edges. Final represented projected-coordinate residual/minimum source patch edge <=tolerance. Final represented bending AND total objective must strictly improve; ineffective, unconverged or unsafe candidates reject atomically.",
+      "Whole source <=4096 faces, 16384 vertices, 16384 represented triangles. Preserves existing full polygon/contact validation and feature-relative f32 precision; positive source triangle orientation and noncollapsed triangle altitudes required. No limit-surface, geodesic or broad fairing-convergence guarantee.",
+      "character_surface inspect_subdivision_crease_fair computes a CPU-derived prospective report at expected_revision without publication: one subdivision level, vertex/edge sample counts, normalization edge, initial/final bending and total objective, fidelity, represented max displacement, iteration count, projected residual and convergence.",
+      "Crease weights must lie in [0,1]. Automatically fix every endpoint of a positive crease; fractional crease endpoints and binary dart endpoints also fix their complete incident face support. Boundary vertices and separately selected pins remain exact. Finite semi-sharp subdivision masks match the ordinary subdivision operator; smooth-region bending/fairness residuals omit crease vertices and crease edges. Both finite bending and weighted objective must strictly decrease."
+    ],
+    "attribute_policy": "All topology and face/edge/corner/game attributes remain exact; only unpinned interior vertex positions may change. No resampling or attribute transfer.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "pinned",
+      "moved",
+      "crease",
+      "protected"
+    ],
+    "example_context": "Illustrative revision-scoped face IDs; use named selections or independently count-checked face and pin targets.",
+    "example": {
+      "kind": "subdivision_crease_fair",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "pins": [],
+        "params": {
+          "strength": 0.9,
+          "iterations": 256,
+          "tolerance": 1e-05,
+          "max_displacement": 0.5
+        }
+      }
+    }
   }
 }

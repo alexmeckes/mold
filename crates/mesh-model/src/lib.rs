@@ -154,6 +154,7 @@ mod solid_orientation;
 pub mod subdivision;
 pub mod subdivision_constraint;
 pub mod subdivision_contour_spacing;
+pub mod subdivision_crease_fair;
 pub mod subdivision_curve_brush;
 pub mod subdivision_directional;
 pub mod subdivision_fit;
@@ -422,6 +423,11 @@ pub enum Operation {
         edges: Vec<EdgeId>,
         params: quad_profile_network::Params,
     },
+    QuadProfileNetworkRefined {
+        faces: Vec<FaceId>,
+        edges: Vec<EdgeId>,
+        params: quad_profile_network::RefinedParams,
+    },
     QuadProfileGraph {
         faces: Vec<FaceId>,
         edges: Vec<EdgeId>,
@@ -598,6 +604,12 @@ pub enum Operation {
         #[serde(default)]
         pins: Vec<VertexId>,
         params: subdivision_patch_fair::Params,
+    },
+    SubdivisionCreaseFair {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: subdivision_crease_fair::Params,
     },
     SolvedQuadJunction {
         faces: Vec<FaceId>,
@@ -1862,6 +1874,11 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::BevelQuadChainControlled { edges, params } => {
             return controlled_quad_bevel::build(source, edges, params);
         }
+        Operation::QuadProfileNetworkRefined {
+            faces,
+            edges,
+            params,
+        } => return quad_profile_network::build_refined(source, faces, edges, params),
         Operation::QuadProfileNetwork {
             faces,
             edges,
@@ -2017,6 +2034,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             params,
         } => {
             return subdivision_patch_fair::build(source, faces, pins, params);
+        }
+        Operation::SubdivisionCreaseFair {
+            faces,
+            pins,
+            params,
+        } => {
+            return subdivision_crease_fair::build(source, faces, pins, params);
         }
         Operation::SolvedQuadJunction { faces, params } => {
             return solved_quad_junction::build(source, faces, params);
@@ -2576,6 +2600,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::BevelQuadChain { .. }
         | Operation::BevelQuadChainControlled { .. }
         | Operation::QuadProfileGraph { .. }
+        | Operation::QuadProfileNetworkRefined { .. }
         | Operation::QuadProfileNetwork { .. }
         | Operation::QuadDetailGraph { .. }
         | Operation::BevelQuadRoute { .. }
@@ -2611,6 +2636,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::SubdivisionContourFit { .. }
         | Operation::SubdivisionPatchFit { .. }
         | Operation::SubdivisionPatchFair { .. }
+        | Operation::SubdivisionCreaseFair { .. }
         | Operation::SolvedQuadJunction { .. }
         | Operation::QuadJunction { .. }
         | Operation::RetopoStrip { .. }

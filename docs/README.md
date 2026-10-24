@@ -87,6 +87,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [All-quad bevel routes](quad-bevel-routes.md): bounded multiple-turn paths and closed loops, local quad corner patches, support rings and composed progressive endings.
 - [Branching quad detail graphs](quad-detail-junctions.md): sampled shared T/Y/X relief and signed channel-to-rib transitions on a uniformly refined planar quad disk.
 - [Connected explicit profile networks](quad-profile-networks.md): multi-segment planar trees, local quad floors, section stations and controlled endings.
+- [Profile transition controls](profile-transition-controls.md): structured physical collars, explicit taper poles and crease-aware finite patch fairing.
 - [Local profiled quad junctions](quad-profile-graphs.md): explicit floors, linear walls, shoulders, square caps and boundary mouths on bounded planar T/Y/X patches.
 - [Tapered bevel tips](tapered-profile-bevel.md): open convex rim bevels ending at shared zero-width tips.
 - [Variable-width profile bevels](variable-profile-bevel.md): explicit endpoint widths on connected convex reference rims.

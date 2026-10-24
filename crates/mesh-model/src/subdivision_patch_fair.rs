@@ -90,6 +90,15 @@ pub fn build_with_report(
     pins: &[VertexId],
     params: &Params,
 ) -> Result<(OperationPlan, Report), ModelError> {
+    build_mode(source, faces, pins, params, false)
+}
+pub(crate) fn build_mode(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    params: &Params,
+    crease_aware: bool,
+) -> Result<(OperationPlan, Report), ModelError> {
     if !(4..=64).contains(&faces.len())
         || faces.iter().collect::<BTreeSet<_>>().len() != faces.len()
         || !(1..=256).contains(&params.iterations)
@@ -108,6 +117,14 @@ pub fn build_with_report(
         ));
     }
     boundary_extrude::source_budget(source)?;
+    if crease_aware
+        && source
+            .edges
+            .values()
+            .any(|e| !e.crease.is_finite() || !(0. ..=1.).contains(&e.crease))
+    {
+        return Err(invalid("crease fairing requires crease weights in [0,1]"));
+    }
     let selected = faces.iter().copied().collect::<BTreeSet<_>>();
     let polygons = faces
         .iter()
@@ -163,8 +180,40 @@ pub fn build_with_report(
         .enumerate()
         .map(|(i, &v)| (v, i))
         .collect::<BTreeMap<_, _>>();
+    let crease_vertices = source
+        .edges
+        .values()
+        .filter(|e| crease_aware && e.crease > 0.)
+        .flat_map(|e| e.vertices)
+        .filter(|v| lookup.contains_key(v))
+        .collect::<BTreeSet<_>>();
+    let mut fractional = source
+        .edges
+        .values()
+        .filter(|e| crease_aware && e.crease > 0. && e.crease < 1.)
+        .flat_map(|e| e.vertices)
+        .collect::<BTreeSet<_>>();
+    // Dart endpoints use a smooth vertex mask even with a binary sharp edge.
+    // Freeze their full face support as well as fractional crease supports.
+    for &v in &crease_vertices {
+        let count = source
+            .edges
+            .values()
+            .filter(|e| e.vertices.contains(&v) && e.crease == 1.)
+            .count();
+        if count < 2 {
+            fractional.insert(v);
+        }
+    }
+    let mut protected = crease_vertices.clone();
+    for q in &polygons {
+        if q.iter().any(|v| fractional.contains(v)) {
+            protected.extend(q);
+        }
+    }
+    let fixed = pinned.union(&protected).copied().collect::<BTreeSet<_>>();
     let free = interior
-        .difference(&pinned)
+        .difference(&fixed)
         .map(|v| lookup[v])
         .collect::<Vec<_>>();
     if free.is_empty() {
@@ -184,7 +233,7 @@ pub fn build_with_report(
         .collect::<Vec<_>>();
     if patch_edges
         .iter()
-        .any(|e| e.crease != 0. && e.vertices.iter().any(|v| interior.contains(v)))
+        .any(|e| !crease_aware && e.crease != 0. && e.vertices.iter().any(|v| interior.contains(v)))
     {
         return Err(unsupported(
             "subdivision fairing sampled fans require zero crease weights",
@@ -229,6 +278,21 @@ pub fn build_with_report(
         for f in adjacent {
             accumulate(&mut mask, &face_masks[f], 0.25);
         }
+        if crease_aware {
+            let sharpness = f64::from(
+                patch_edges
+                    .iter()
+                    .find(|e| key(e.vertices) == *pair)
+                    .unwrap()
+                    .crease,
+            );
+            for value in mask.values_mut() {
+                *value *= 1. - sharpness;
+            }
+            for v in pair {
+                *mask.entry(lookup[v]).or_default() += sharpness * 0.5;
+            }
+        }
         edge_masks.insert(*pair, mask);
     }
     let mut vertex_masks = BTreeMap::new();
@@ -258,10 +322,36 @@ pub fn build_with_report(
                 *mask.entry(lookup[vertex]).or_default() += 1. / (n * n) as f64;
             }
         }
+        if crease_aware {
+            let mut neighbors = patch_edges
+                .iter()
+                .filter(|e| e.vertices.contains(&v))
+                .map(|e| {
+                    (
+                        if e.vertices[0] == v {
+                            e.vertices[1]
+                        } else {
+                            e.vertices[0]
+                        },
+                        f64::from(e.crease),
+                    )
+                })
+                .collect::<Vec<_>>();
+            neighbors.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            let second = neighbors.get(1).map_or(0., |p| p.1);
+            let third = neighbors.get(2).map_or(0., |p| p.1);
+            for value in mask.values_mut() {
+                *value *= 1. - second;
+            }
+            *mask.entry(lookup[&v]).or_default() += 0.75 * (second - third) + third;
+            for &(n, _) in neighbors.iter().take(2) {
+                *mask.entry(lookup[&n]).or_default() += 0.125 * (second - third);
+            }
+        }
         vertex_masks.insert(v, mask);
     }
     let mut rows = vec![];
-    for &v in &interior {
+    for &v in interior.difference(&crease_vertices) {
         let edges = internal_edges
             .iter()
             .filter(|e| e.contains(&v))
@@ -273,10 +363,16 @@ pub fn build_with_report(
         rows.push(row);
     }
     let vertex_samples = rows.len();
-    for pair in internal_edges
-        .iter()
-        .filter(|e| e.iter().all(|v| interior.contains(v)))
-    {
+    for pair in internal_edges.iter().filter(|e| {
+        e.iter().all(|v| interior.contains(v))
+            && (!crease_aware
+                || patch_edges
+                    .iter()
+                    .find(|p| key(p.vertices) == **e)
+                    .unwrap()
+                    .crease
+                    == 0.)
+    }) {
         let mut row = edge_masks[pair].clone();
         for v in pair {
             accumulate(&mut row, &vertex_masks[v], -0.25);
@@ -289,6 +385,9 @@ pub fn build_with_report(
             accumulate(&mut row, &face_masks[f], -0.25);
         }
         rows.push(row);
+    }
+    if rows.is_empty() {
+        return Err(unsupported("crease fairing requires smooth-region samples"));
     }
     let bending = |p: &[Point]| {
         rows.iter()
@@ -518,6 +617,12 @@ pub fn build_with_report(
         ("interior".into(), interior.into_iter().collect()),
         ("moved".into(), moved),
     ]);
+    if crease_aware {
+        plan.vertex_roles
+            .insert("crease".into(), crease_vertices.into_iter().collect());
+        plan.vertex_roles
+            .insert("protected".into(), protected.into_iter().collect());
+    }
     Ok((
         plan,
         Report {

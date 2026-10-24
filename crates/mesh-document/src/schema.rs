@@ -238,6 +238,7 @@ pub fn bundle() -> Value {
             "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. External URI textures and explicit alpha modes; Audited MikkTSpace tangents for compatible UV0 and geometry; normal mapping rejects undefined or invalid tangent frames. Other materials may use explicitly marked ORTHOGONAL_FALLBACK frames, which are not normal-map compatible. No texture embedding or skinning."
         },
         "semantics": {
+            "profile_transition_controls": "quad_profile_network_refined adds independent physical floor/shoulder collars and optional taper cap pole placement. subdivision_crease_fair fixes crease rails and complete finite-mask supports while fairing smooth samples. Both preserve legacy operation behavior and require profile_transition_controls_v1 for native recovery.",
             "quad_profile_graphs": "quad_profile_graph locally replaces an explicit planar quad face disk using a separately resolved 3..4-edge star, exact floor/wall/shoulder profiles, f64 Scalar controls and quad_profile_graphs_v1 recovery; discover its bounded junction and endpoint contracts.",
             "quad_profile_networks": "quad_profile_network replaces a planar quad disk around a bounded connected tree, with semantic graph and section station targets, f64 Scalar controls, explicit caps and quad_profile_networks_v1 recovery.",
             "quad_detail_graphs": "quad_detail_graph builds bounded branching sampled relief on a planar disk of convex quads with independently resolved semantic nodes, f64 Scalar depth/width controls and quad_detail_junctions_v1 recovery; the entire connected source component is refined, and its exterior boundary geometry remains fixed while topology is refined.",
@@ -410,6 +411,25 @@ mod tests {
         let params = crate::program_quad_profile_graph::tests::direct_params();
         let _: crate::SelectionOperation = serde_json::from_value(
             json!({"kind":"quad_profile_graph","graph":"semantic_edges","params":params}),
+        )
+        .unwrap();
+    }
+    #[test]
+    fn transition_controls_discover_direct_named_and_scalar_program_shapes() {
+        for operation in ["quad_profile_network_refined", "subdivision_crease_fair"] {
+            let d = describe_operation(operation).unwrap();
+            assert_eq!(
+                d["contract"]["native_capability"],
+                "profile_transition_controls_v1"
+            );
+            for api in ["operation", "selection_operation", "program_edit"] {
+                assert_eq!(d["schemas"][api]["properties"]["kind"]["const"], operation);
+            }
+            assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        }
+        let params = crate::program_quad_profile_network_refined::tests::direct_params();
+        let _: crate::SelectionOperation = serde_json::from_value(
+            json!({"kind":"quad_profile_network_refined","graph":"semantic_edges","params":params}),
         )
         .unwrap();
     }

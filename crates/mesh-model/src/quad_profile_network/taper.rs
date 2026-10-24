@@ -10,6 +10,7 @@ pub(super) fn quads(
     local: &[Point],
     vertices: &[VertexId],
     midpoints: &BTreeMap<(usize, usize), VertexId>,
+    pole: f64,
     add: &mut impl FnMut(&mut PolyMesh, &Point) -> Result<VertexId, ModelError>,
 ) -> Result<Vec<[VertexId; 4]>, ModelError> {
     let [center, left, back_left, back_right, right]: [usize; 5] = poly
@@ -17,8 +18,12 @@ pub(super) fn quads(
         .map_err(|_| invalid("rectangular taper template requires five coarse vertices"))?;
     let midpoint = |a, b| midpoints[&if a < b { (a, b) } else { (b, a) }];
     let interior = |a: usize, b: usize| Point {
-        q: mix(local[a].q, local[b].q, 0.5),
-        z: (local[a].z + local[b].z) * 0.5,
+        q: mix(local[a].q, local[b].q, pole),
+        z: if pole == 0.5 {
+            (local[a].z + local[b].z) * 0.5
+        } else {
+            local[a].z + (local[b].z - local[a].z) * pole
+        },
     };
     let left_interior = add(mesh, &interior(center, back_left))?;
     let right_interior = add(mesh, &interior(center, back_right))?;

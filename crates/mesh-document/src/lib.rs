@@ -39,6 +39,7 @@ pub mod program_quad_connections;
 pub mod program_quad_detail_graph;
 pub mod program_quad_profile_graph;
 pub mod program_quad_profile_network;
+pub mod program_quad_profile_network_refined;
 pub mod program_shoulders;
 pub mod program_subdivision;
 pub mod program_support_rows;
@@ -229,6 +230,10 @@ pub enum SelectionOperation {
         graph: String,
         params: program_quad_profile_network::SelectionParams,
     },
+    QuadProfileNetworkRefined {
+        graph: String,
+        params: program_quad_profile_network_refined::SelectionParams,
+    },
     BevelQuadRoute {
         params: program_quad_bevel_route::SelectionParams,
     },
@@ -372,6 +377,11 @@ pub enum SelectionOperation {
         #[serde(default)]
         pins: Option<String>,
         params: mesh_model::subdivision_patch_fair::Params,
+    },
+    SubdivisionCreaseFair {
+        #[serde(default)]
+        pins: Option<String>,
+        params: mesh_model::subdivision_crease_fair::Params,
     },
     SolvedQuadJunction {
         params: Box<mesh_model::solved_quad_junction::Params>,
@@ -2015,6 +2025,13 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             edges: program_quad_profile_graph::resolve_graph(graph, c)?,
             params: params.clone(),
         },
+        SelectionOperation::QuadProfileNetworkRefined { graph, params } => {
+            Operation::QuadProfileNetworkRefined {
+                faces: faces()?,
+                edges: program_quad_profile_network::resolve_graph(graph, c)?,
+                params: params.resolve(c)?,
+            }
+        }
         SelectionOperation::QuadProfileNetwork { graph, params } => Operation::QuadProfileNetwork {
             faces: faces()?,
             edges: program_quad_profile_network::resolve_graph(graph, c)?,
@@ -2224,6 +2241,13 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
         )?,
         SelectionOperation::SubdivisionPatchFair { pins, params } => {
             Operation::SubdivisionPatchFair {
+                faces: faces()?,
+                pins: program_character::resolve_vertices(c, pins.as_deref())?,
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::SubdivisionCreaseFair { pins, params } => {
+            Operation::SubdivisionCreaseFair {
                 faces: faces()?,
                 pins: program_character::resolve_vertices(c, pins.as_deref())?,
                 params: params.clone(),

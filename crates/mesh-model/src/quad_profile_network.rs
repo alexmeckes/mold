@@ -42,6 +42,46 @@ pub enum Cap<S = f64> {
         length: S,
     },
 }
+/// Explicit contour collars and optional taper pole placement. Legacy profiles
+/// keep their original topology and deterministic fallback behavior.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RefinedParams<S = f64> {
+    pub profile: Params<S>,
+    pub floor_collar: S,
+    pub shoulder_collar: S,
+    pub cap_pole: Option<S>,
+}
+
+pub fn build_refined(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    edges: &[EdgeId],
+    p: &RefinedParams,
+) -> Result<OperationPlan, ModelError> {
+    for distance in [p.floor_collar, p.shoulder_collar] {
+        if !distance.is_finite() || distance <= 0. {
+            return Err(invalid("refined collars must be positive finite distances"));
+        }
+    }
+    for (width, floor) in std::iter::once((p.profile.width, p.profile.floor_width))
+        .chain(p.profile.stations.iter().map(|s| (s.width, s.floor_width)))
+    {
+        if p.floor_collar >= floor || p.shoulder_collar > width {
+            return Err(invalid("refined collars exceed station width bounds"));
+        }
+    }
+    if let Some(t) = p.cap_pole
+        && (!t.is_finite()
+            || !(0.25..=0.75).contains(&t)
+            || !matches!(p.profile.cap, Cap::Taper { .. }))
+    {
+        return Err(invalid(
+            "cap_pole requires taper and a finite fraction in [0.25,0.75]",
+        ));
+    }
+    build_internal(source, faces, edges, &p.profile, Some(p))
+}
 fn sub(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
     [a[0] - b[0], a[1] - b[1]]
 }
@@ -66,6 +106,16 @@ pub fn build(
     edges: &[EdgeId],
     p: &Params,
 ) -> Result<OperationPlan, ModelError> {
+    build_internal(source, faces, edges, p, None)
+}
+
+fn build_internal(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    edges: &[EdgeId],
+    p: &Params,
+    refined: Option<&RefinedParams>,
+) -> Result<OperationPlan, ModelError> {
     let prepare::Prepared {
         boundary,
         retiring,
@@ -83,7 +133,39 @@ pub fn build(
         let d = std::array::from_fn(|k| f64::from(source.vertices[&v][k]) - origin[k]);
         [dot(d, x), dot(d, y)]
     };
-    let base = shape(&nodes, &adj, p, 0., mouth)?;
+    let mut core_nodes = nodes.clone();
+    if let Some(r) = refined {
+        for (_, section) in core_nodes.values_mut() {
+            section[1] -= r.floor_collar;
+        }
+    }
+    let mut base = shape(&core_nodes, &adj, p, 0., mouth)?;
+    if let (Some(r), Cap::Taper { length }) = (refined, &p.cap) {
+        if r.floor_collar >= *length {
+            return Err(invalid("floor collar must be smaller than taper length"));
+        }
+        // Inset the cap front as well as its side rails. Sample the authored
+        // affine ramp rather than extending the inset contour to the old tip.
+        for (cell, role) in &base.cells {
+            if role == "tapers" {
+                let center = base.points[cell[0]].clone();
+                for index in [cell[2], cell[3]] {
+                    let point = &mut base.points[index];
+                    let fraction = r.floor_collar / length;
+                    // Only the longitudinal component moves: half width was
+                    // already inset through core_nodes.
+                    let left = &nodes[&base.owners[index]];
+                    let neighbor = adj[&base.owners[index]][0];
+                    let direction = sub(nodes[&neighbor].0, left.0);
+                    let norm = direction[0].hypot(direction[1]);
+                    for (coordinate, direction) in point.q.iter_mut().zip(direction) {
+                        *coordinate += direction / norm * r.floor_collar;
+                    }
+                    point.z = center.z * fraction;
+                }
+            }
+        }
+    }
     let outer = shape(&nodes, &adj, p, 1., mouth)?;
     let m = base.boundary.len();
     let n = boundary.len();
@@ -131,7 +213,8 @@ pub fn build(
         full.push((s, (t + end) * 0.5));
     }
     let floor_triangles = base.cells.iter().map(|(c, _)| c.len()).sum::<usize>() + n / 2 - m;
-    let generated_faces = 3 * floor_triangles + n * (p.support.len() + 4);
+    let generated_faces =
+        3 * floor_triangles + n * (p.support.len() + if refined.is_some() { 8 } else { 4 });
     let source_triangles = source
         .faces
         .values()
@@ -143,11 +226,9 @@ pub fn build(
         .saturating_sub(faces.len())
         .saturating_add(generated_faces)
         > 8192
-        || source
-            .vertices
-            .len()
-            .saturating_add(6 * floor_triangles + n * (p.support.len() + 4))
-            > 32768
+        || source.vertices.len().saturating_add(
+            6 * floor_triangles + n * (p.support.len() + if refined.is_some() { 8 } else { 4 }),
+        ) > 32768
         || source_triangles
             .saturating_sub(2 * faces.len())
             .saturating_add(2 * generated_faces)
@@ -279,6 +360,7 @@ pub fn build(
         }
     }
     let mut floor_candidates = vec![];
+    let mut cap_poles = vec![];
     for (poly, c, role) in polygons {
         let general = (0..poly.len())
             .map(|j| {
@@ -294,7 +376,13 @@ pub fn build(
         // oblique source, in which case that cap deterministically uses its fan.
         let quality = if role == "tapers" && poly.len() == 5 {
             Some(taper::quads(
-                &mut mesh, &poly, &local, &verts, &mids, &mut add,
+                &mut mesh,
+                &poly,
+                &local,
+                &verts,
+                &mids,
+                refined.and_then(|r| r.cap_pole).unwrap_or(0.5),
+                &mut add,
             )?)
         } else if role == "caps" && matches!(p.cap, Cap::Rounded { segments: 2 }) && poly.len() == 4
         {
@@ -302,6 +390,17 @@ pub fn build(
         } else {
             None
         };
+        if refined.and_then(|r| r.cap_pole).is_some() && role == "tapers" && quality.is_none() {
+            return Err(unsupported(
+                "controlled taper poles require unsplit five-corner cap cells",
+            ));
+        }
+        if refined.and_then(|r| r.cap_pole).is_some()
+            && role == "tapers"
+            && let Some(quads) = &quality
+        {
+            cap_poles.extend([quads[0][0], quads[3][0]]);
+        }
         floor_candidates.push((role, quality, general));
     }
     let mut rings = vec![];
@@ -338,8 +437,22 @@ pub fn build(
         base_ring.push(mids[&if id < bid { (id, bid) } else { (bid, id) }]);
     }
     rings.push(base_ring);
+    let profile_start = usize::from(refined.is_some());
+    let mut ring_shapes = vec![];
+    if refined.is_some() {
+        ring_shapes.push(shape(&nodes, &adj, p, 0., mouth)?);
+    }
     for t in fractions.iter().skip(1) {
-        let sh = shape(&nodes, &adj, p, *t, mouth)?;
+        ring_shapes.push(shape(&nodes, &adj, p, *t, mouth)?);
+    }
+    if let Some(r) = refined {
+        let mut expanded = nodes.clone();
+        for (_, section) in expanded.values_mut() {
+            section[0] += r.shoulder_collar;
+        }
+        ring_shapes.push(shape(&expanded, &adj, p, 1., mouth)?);
+    }
+    for sh in ring_shapes {
         let mut ring = vec![];
         for (s, u) in &full {
             let a = &sh.points[sh.boundary[*s]];
@@ -364,6 +477,17 @@ pub fn build(
     )?;
     let mut floor = vec![];
     for (role, quality, general) in floor_candidates {
+        if refined.and_then(|r| r.cap_pole).is_some()
+            && role == "tapers"
+            && quality.as_ref().is_some_and(|qs| {
+                qs.iter()
+                    .any(|q| !convex_floor_quad(*q, &mesh, &precise, origin, x, y))
+            })
+        {
+            return Err(unsupported(
+                "controlled taper pole template is not convex in authored and represented geometry",
+            ));
+        }
         let quads = quality
             .filter(|quads| {
                 quads
@@ -399,12 +523,23 @@ pub fn build(
     .into_iter()
     .map(|s| (s.into(), vec![]))
     .collect();
+    if refined.is_some() {
+        roles.insert("floor_collar".into(), vec![]);
+        roles.insert("shoulder_collar".into(), vec![]);
+        roles.insert("shoulder_transition".into(), vec![]);
+    }
     let mut emit =
         |q: [VertexId; 4], role: &str, extra: Option<String>| -> Result<(), ModelError> {
             let id =
                 quad_profile_graph::append_face(&mut mesh, q, &parent, &fields, &precise, normal)?;
             roles.get_mut("faces").unwrap().push(id);
             roles.entry(role.into()).or_default().push(id);
+            if role == "floor_collar" {
+                roles.get_mut("floor").unwrap().push(id);
+            }
+            if role == "shoulder_collar" {
+                roles.get_mut("shoulders").unwrap().push(id);
+            }
             if let Some(extra) = extra {
                 roles.entry(extra).or_default().push(id);
             }
@@ -425,13 +560,27 @@ pub fn build(
                     rings[k + 1][i],
                     rings[k + 1][(i + 1) % n],
                 ],
-                "walls",
-                Some(format!("profile_{k}")),
+                if refined.is_some() && k == 0 {
+                    "floor_collar"
+                } else if refined.is_some() && k + 2 == rings.len() {
+                    "shoulder_collar"
+                } else {
+                    "walls"
+                },
+                if k >= profile_start && k < profile_start + fractions.len() - 1 {
+                    Some(format!("profile_{}", k - profile_start))
+                } else {
+                    None
+                },
             )?;
         }
     }
     for q in shoulders {
-        emit(q, "shoulders", None)?;
+        emit(
+            q,
+            "shoulders",
+            refined.map(|_| "shoulder_transition".into()),
+        )?;
     }
     let used = mesh
         .faces
@@ -455,9 +604,20 @@ pub fn build(
     rebuild_edges(&mut mesh)?;
     let provenance = ids.iter().map(|id| (*id, faces.to_vec())).collect();
     let mut plan = detail_plan::finish(source, mesh, roles, provenance)?;
-    for (i, ring) in rings.iter().enumerate() {
+    if refined.is_some() {
+        plan.vertex_roles.insert("cap_poles".into(), cap_poles);
+    }
+    for (index, ring) in rings.iter().enumerate() {
+        let i = index.saturating_sub(profile_start);
+        let ring_name = if refined.is_some() && index == 0 {
+            "floor_collar".to_string()
+        } else if refined.is_some() && index + 1 == rings.len() {
+            "shoulder_collar".to_string()
+        } else {
+            format!("profile_{i}")
+        };
         plan.vertex_roles.insert(
-            format!("profile_{i}"),
+            ring_name.clone(),
             ring.iter()
                 .copied()
                 .filter(|v| plan.topology.vertices.contains_key(v))
@@ -467,8 +627,8 @@ pub fn build(
             .filter(|j| mouth.is_none() || i == 0 || *j >= 4)
             .map(|j| key([ring[j], ring[(j + 1) % n]]))
             .collect();
-        boundary_extrude::install_edge_role(&mut plan, &format!("profile_{i}"), &pairs);
-        if i > 0 && i + 1 < rings.len() {
+        boundary_extrude::install_edge_role(&mut plan, &ring_name, &pairs);
+        if index > profile_start && index < profile_start + fractions.len() - 1 {
             plan.vertex_roles.insert(
                 format!("support_{}", i - 1),
                 ring.iter()

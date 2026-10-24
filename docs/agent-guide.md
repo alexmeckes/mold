@@ -475,6 +475,15 @@ its own `quad_profile_networks_v1` native capability and keeps the older single-
 operation available. Discover cap and boundary requirements before building a
 network; downstream shell and subdivision limits remain independent.
 
+[Refined profile transitions](profile-transition-controls.md) retain those original
+rails while adding independent floor/shoulder collars and optional taper pole
+placement. Use `floor_collar`, `shoulder_collar`, `shoulder_transition` and
+`vertices.cap_poles` outputs. Whole collars are annuli and combined end-cap roles
+can be disconnected; select a bounded single disk before crease-aware patch
+fairing. `subdivision_crease_fair` protects crease endpoints and fractional/dart
+supports while reducing the finite smooth-region objective. Both new operations
+require `profile_transition_controls_v1`; old operations retain their replay behavior.
+
 [Quad-chain bevels](curved-modeling.md#quad-chain-bevel) accept two-sided quad
 collars through valence-four interior vertices. Width measures physical setback
 along existing transverse source edges; profile coefficients retain authored

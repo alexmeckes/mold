@@ -216,6 +216,10 @@ pub enum Edit {
         graph: Target,
         params: crate::program_quad_profile_network::ProgramParams,
     },
+    QuadProfileNetworkRefined {
+        graph: Target,
+        params: crate::program_quad_profile_network_refined::ProgramParams,
+    },
     BevelQuadRoute {
         params: crate::program_quad_bevel_route::ProgramParams,
     },
@@ -356,6 +360,11 @@ pub enum Edit {
         params: Box<crate::program_surface_control::Patch<Target, Scalar>>,
     },
     SubdivisionPatchFair {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: crate::program_subdivision::Fair,
+    },
+    SubdivisionCreaseFair {
         #[serde(default)]
         pins: Option<Target>,
         params: crate::program_subdivision::Fair,
@@ -1424,6 +1433,7 @@ impl Edit {
             | Self::SubdivisionSurfaceHandles { pins, .. }
             | Self::SubdivisionContourFit { pins, .. }
             | Self::SubdivisionPatchFit { pins, .. }
+            | Self::SubdivisionCreaseFair { pins, .. }
             | Self::SubdivisionPatchFair { pins, .. } => pins.as_ref(),
             Self::ResampleBoundary { pins, .. } | Self::QuadResampleBoundary { pins, .. } => {
                 Some(pins)
@@ -1473,6 +1483,12 @@ impl Edit {
                 graph: String::new(),
                 params: crate::program_quad_profile_graph::compile(params, p)?,
             },
+            Self::QuadProfileNetworkRefined { params, .. } => {
+                SelectionOperation::QuadProfileNetworkRefined {
+                    graph: String::new(),
+                    params: crate::program_quad_profile_network_refined::compile(params, p)?,
+                }
+            }
             Self::QuadProfileNetwork { params, .. } => SelectionOperation::QuadProfileNetwork {
                 graph: String::new(),
                 params: crate::program_quad_profile_network::compile(params, p)?,
@@ -1666,6 +1682,12 @@ impl Edit {
                 pins: None,
                 params: params.compile(p)?,
             },
+            Self::SubdivisionCreaseFair { params, .. } => {
+                SelectionOperation::SubdivisionCreaseFair {
+                    pins: None,
+                    params: params.compile(p)?,
+                }
+            }
             Self::SolvedQuadJunction { params } => SelectionOperation::SolvedQuadJunction {
                 params: Box::new(params.compile(p)?),
             },
@@ -2655,6 +2677,9 @@ impl Program {
                         crate::program_quad_detail_graph::validate_targets(operation, target)?;
                         crate::program_quad_profile_graph::validate_targets(operation, target)?;
                         crate::program_quad_profile_network::validate_targets(operation, target)?;
+                        crate::program_quad_profile_network_refined::validate_targets(
+                            operation, target,
+                        )?;
                         if let Edit::FitEdgeChain { deformation, .. } = operation {
                             if target.entity_kind != EntityKind::Edge
                                 || target.min_count < 2
@@ -2698,6 +2723,9 @@ impl Program {
                             .chain(crate::program_quad_bevel_route::dependencies(operation)?)
                             .chain(crate::program_quad_detail_graph::dependencies(operation)?)
                             .chain(crate::program_quad_profile_graph::dependencies(operation)?)
+                            .chain(crate::program_quad_profile_network_refined::dependencies(
+                                operation,
+                            )?)
                             .chain(crate::program_quad_profile_network::dependencies(
                                 operation,
                             )?)
@@ -3538,6 +3566,12 @@ impl Step {
                 crate::program_quad_detail_graph::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_quad_profile_graph::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_quad_profile_network::bind(operation, &mut compiled, c, &self.name)?;
+                crate::program_quad_profile_network_refined::bind(
+                    operation,
+                    &mut compiled,
+                    c,
+                    &self.name,
+                )?;
                 if let (
                     Edit::CharacterShape {
                         seeds, pins, masks, ..
@@ -3702,6 +3736,7 @@ impl Step {
                         | SelectionOperation::SubdivisionSurfaceHandles { pins, .. }
                         | SelectionOperation::SubdivisionContourFit { pins, .. }
                         | SelectionOperation::SubdivisionPatchFit { pins, .. }
+                        | SelectionOperation::SubdivisionCreaseFair { pins, .. }
                         | SelectionOperation::SubdivisionPatchFair { pins, .. }
                         | SelectionOperation::FitPatchBoundary { pins, .. }
                         | SelectionOperation::RemeshTriangles { pins, .. } => {
