@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [connected profile network milestone](../artifacts/quad-profile-networks/verification.md)
+adds multi-segment channels/ribs, connected planar T/Y/X trees, variable sections,
+finite caps and true boundary outlets through Rust, JSONL and native recovery.
+The receiver workflow has **430 flat quads → 928 shell quads → 3,712 subdivision
+quads**. Eight CPU/Metal mesh pairs match exactly; six GLB pairs are byte-identical
+and all 12 exports validate without errors or warnings. Independent geometry,
+normal offsets, bend invariants and recovery pass. Review added convexity-checked
+cap templates with an oblique-input fallback. Rib cap/shoulder pinching and strict
+feature-relative precision remain documented limitations. The full workspace gate
+preceded the final cap refinements; final focused CPU/Metal checks pass as recorded.
+Optimization remains paused.
+
 The [local profiled junction milestone](../artifacts/quad-profile-graphs/verification.md)
 adds explicit floor/wall/shoulder profiles, shared planar T/Y/X junctions, closed
 caps and true sheet-boundary mouths with exact outside preservation. The forearm

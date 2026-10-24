@@ -1,0 +1,604 @@
+//! Local explicit profiles on embedded planar trees. Every floor cell belongs to
+//! one source edge or leaf, so stations never interpolate across unrelated arms.
+use super::*;
+mod contour;
+mod prepare;
+mod rounded;
+mod shoulder;
+mod taper;
+use contour::shape;
+use shoulder::shoulder_quads;
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "QuadProfileNetworkParams")]
+pub struct Params<S = f64> {
+    pub width: S,
+    pub floor_width: S,
+    pub depth: S,
+    pub support: Vec<S>,
+    pub max_displacement: S,
+    pub stations: Vec<Station<S>>,
+    pub cap: Cap<S>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Station<S = f64> {
+    pub vertex: VertexId,
+    pub width: S,
+    pub floor_width: S,
+    pub depth: S,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Cap<S = f64> {
+    Square,
+    Chamfer,
+    /// Finite semicircle template. Angular coefficients are nearest multiples
+    /// of 1/1024; normalized point error is at most sqrt(2)/2048.
+    Rounded {
+        segments: u32,
+    },
+    Taper {
+        length: S,
+    },
+}
+fn sub(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
+    [a[0] - b[0], a[1] - b[1]]
+}
+fn cross2(a: [f64; 2], b: [f64; 2]) -> f64 {
+    a[0] * b[1] - a[1] * b[0]
+}
+fn area(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
+    cross2(sub(b, a), sub(c, a))
+}
+fn mix(a: [f64; 2], b: [f64; 2], t: f64) -> [f64; 2] {
+    std::array::from_fn(|k| a[k] + t * (b[k] - a[k]))
+}
+#[derive(Clone)]
+struct Point {
+    q: [f64; 2],
+    z: f64,
+}
+
+pub fn build(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    edges: &[EdgeId],
+    p: &Params,
+) -> Result<OperationPlan, ModelError> {
+    let prepare::Prepared {
+        boundary,
+        retiring,
+        parent,
+        origin,
+        x,
+        y,
+        normal,
+        scale,
+        nodes,
+        adj,
+        mouth,
+    } = prepare::prepare(source, faces, edges, p)?;
+    let project = |v: VertexId| {
+        let d = std::array::from_fn(|k| f64::from(source.vertices[&v][k]) - origin[k]);
+        [dot(d, x), dot(d, y)]
+    };
+    let base = shape(&nodes, &adj, p, 0., mouth)?;
+    let outer = shape(&nodes, &adj, p, 1., mouth)?;
+    let m = base.boundary.len();
+    let n = boundary.len();
+    if n < 2 * m {
+        return Err(unsupported(format!(
+            "network needs at least {} boundary vertices for {} contour corners",
+            2 * m,
+            m
+        )));
+    }
+    // Floor conversion introduces one midpoint per boundary segment. Keep an
+    // explicit coarse/fine correspondence; shoulder topology is filled locally
+    // rather than stretching a single band through concave branch pockets.
+    let mut samples = (0..m).map(|i| (i, 0.)).collect::<Vec<_>>();
+    while samples.len() < n / 2 {
+        let mut best = (0., 0);
+        for i in 0..samples.len() {
+            let (s, t) = samples[i];
+            if mouth.is_some() && s < 2 {
+                continue;
+            }
+            let next = samples[(i + 1) % samples.len()];
+            let end = if next.0 == s { next.1 } else { 1. };
+            let d = sub(
+                outer.points[outer.boundary[s]].q,
+                outer.points[outer.boundary[(s + 1) % m]].q,
+            );
+            let score = d[0].hypot(d[1]) * (end - t);
+            if score > best.0 {
+                best = (score, i);
+            }
+        }
+        let i = best.1;
+        let (s, t) = samples[i];
+        let next = samples[(i + 1) % samples.len()];
+        let end = if next.0 == s { next.1 } else { 1. };
+        samples.insert(i + 1, (s, (t + end) * 0.5));
+    }
+    let mut full = vec![];
+    for i in 0..samples.len() {
+        let (s, t) = samples[i];
+        let next = samples[(i + 1) % samples.len()];
+        let end = if next.0 == s { next.1 } else { 1. };
+        full.push((s, t));
+        full.push((s, (t + end) * 0.5));
+    }
+    let floor_triangles = base.cells.iter().map(|(c, _)| c.len()).sum::<usize>() + n / 2 - m;
+    let generated_faces = 3 * floor_triangles + n * (p.support.len() + 4);
+    let source_triangles = source
+        .faces
+        .values()
+        .map(|f| f.vertices.len() + 2 * f.hole_starts.len() - 2)
+        .sum::<usize>();
+    if source
+        .faces
+        .len()
+        .saturating_sub(faces.len())
+        .saturating_add(generated_faces)
+        > 8192
+        || source
+            .vertices
+            .len()
+            .saturating_add(6 * floor_triangles + n * (p.support.len() + 4))
+            > 32768
+        || source_triangles
+            .saturating_sub(2 * faces.len())
+            .saturating_add(2 * generated_faces)
+            > 32768
+    {
+        return Err(unsupported(
+            "network conservative generated topology budget exceeded",
+        ));
+    }
+    let mut mesh = source.clone();
+    for id in faces {
+        mesh.faces.remove(id);
+        mesh.game_attributes.uv1.remove(id);
+        mesh.game_attributes.colors.remove(id);
+    }
+    for v in &retiring {
+        mesh.vertices.remove(v);
+    }
+    let mut fields = quad_profile_graph::Fields::source(source, faces, &parent)?;
+    let mut precise = BTreeMap::new();
+    let mut generated = vec![];
+    let mut add = |mesh: &mut PolyMesh, a: &Point| -> Result<VertexId, ModelError> {
+        let target =
+            std::array::from_fn(|k| origin[k] + x[k] * a.q[0] + y[k] * a.q[1] + normal[k] * a.z);
+        let v = add_vertex(
+            mesh,
+            boundary_extrude::represented(target, scale).map_err(|e| {
+                unsupported(format!("network placement {target:?} scale {scale}: {e}"))
+            })?,
+        )?;
+        let disp = dot(
+            std::array::from_fn(|k| f64::from(mesh.vertices[&v][k]) - origin[k]),
+            normal,
+        )
+        .abs();
+        if disp > p.max_displacement {
+            return Err(unsupported(
+                "network represented depth exceeds maximum displacement",
+            ));
+        }
+        precise.insert(v, target);
+        generated.push((v, a.q));
+        Ok(v)
+    };
+    // Convex local polygons split into midpoint quads around a dyadic interior
+    // point. Shared cell edges retain the exact authored node sections.
+    let mut local = base.points.clone();
+    let mut polygons = vec![];
+    let mut boundary_splits = BTreeMap::new();
+    for (s, t) in &samples {
+        if *t == 0. {
+            continue;
+        }
+        let a = base.boundary[*s];
+        let b = base.boundary[(*s + 1) % m];
+        let i = local.len();
+        local.push(Point {
+            q: mix(local[a].q, local[b].q, *t),
+            z: local[a].z + (local[b].z - local[a].z) * t,
+        });
+        boundary_splits
+            .entry((a, b))
+            .or_insert_with(Vec::new)
+            .push((*t, i));
+    }
+    for (cell, role) in &base.cells {
+        let mut poly = vec![];
+        for i in 0..cell.len() {
+            let a = cell[i];
+            let b = cell[(i + 1) % cell.len()];
+            poly.push(a);
+            if let Some(split) = boundary_splits.get(&(a, b)) {
+                poly.extend(split.iter().map(|(_, i)| *i));
+            }
+        }
+
+        let c = local.len();
+        let count = (4 * poly.len()).next_power_of_two();
+        let weighted = |k: usize| {
+            poly.iter()
+                .enumerate()
+                .map(|(j, i)| {
+                    local[*i].q[k]
+                        * (count / poly.len() + usize::from(j < count % poly.len())) as f64
+                })
+                .sum::<f64>()
+                / count as f64
+        };
+        let q = std::array::from_fn(weighted);
+        let z = poly
+            .iter()
+            .enumerate()
+            .map(|(j, i)| {
+                local[*i].z * (count / poly.len() + usize::from(j < count % poly.len())) as f64
+            })
+            .sum::<f64>()
+            / count as f64;
+        local.push(Point { q, z });
+        for i in 0..poly.len() {
+            let a = poly[i];
+            let b = poly[(i + 1) % poly.len()];
+            if area(local[c].q, local[a].q, local[b].q) <= scale * scale * 1e-12 {
+                return Err(unsupported(
+                    "network local floor cell must be strictly convex",
+                ));
+            }
+        }
+        polygons.push((poly, c, role.clone()));
+    }
+    let mut verts = vec![];
+    for a in &local {
+        verts.push(add(&mut mesh, a)?);
+    }
+    let mut mids = BTreeMap::new();
+    for (poly, _, _) in &polygons {
+        for j in 0..poly.len() {
+            let a = poly[j];
+            let b = poly[(j + 1) % poly.len()];
+            let pair = if a < b { (a, b) } else { (b, a) };
+            if let std::collections::btree_map::Entry::Vacant(e) = mids.entry(pair) {
+                e.insert(add(
+                    &mut mesh,
+                    &Point {
+                        q: mix(local[a].q, local[b].q, 0.5),
+                        z: (local[a].z + local[b].z) * 0.5,
+                    },
+                )?);
+            }
+        }
+    }
+    let mut floor_candidates = vec![];
+    for (poly, c, role) in polygons {
+        let general = (0..poly.len())
+            .map(|j| {
+                let a = poly[j];
+                let b = poly[(j + 1) % poly.len()];
+                let d = poly[(j + poly.len() - 1) % poly.len()];
+                let mid = |a, b| mids[&if a < b { (a, b) } else { (b, a) }];
+                [verts[a], mid(a, b), verts[c], mid(d, a)]
+            })
+            .collect::<Vec<_>>();
+        // Keep the original conforming fan available. Exactly collinear
+        // quality-template stations can become slightly concave in f32 on an
+        // oblique source, in which case that cap deterministically uses its fan.
+        let quality = if role == "tapers" && poly.len() == 5 {
+            Some(taper::quads(
+                &mut mesh, &poly, &local, &verts, &mids, &mut add,
+            )?)
+        } else if role == "caps" && matches!(p.cap, Cap::Rounded { segments: 2 }) && poly.len() == 4
+        {
+            Some(rounded::quads(&poly, &verts, &mids)?.to_vec())
+        } else {
+            None
+        };
+        floor_candidates.push((role, quality, general));
+    }
+    let mut rings = vec![];
+    let mut fractions = vec![0.];
+    fractions.extend(&p.support);
+    fractions.push(1.);
+    // The first ring reuses the floor's exterior vertices and midpoints.
+    let mut base_ring = vec![];
+    for i in 0..samples.len() {
+        let (s, t) = samples[i];
+        let a = base.boundary[s];
+        let b = base.boundary[(s + 1) % m];
+        let id = if t == 0. {
+            a
+        } else {
+            boundary_splits[&(a, b)]
+                .iter()
+                .find(|(v, _)| *v == t)
+                .unwrap()
+                .1
+        };
+        let next = samples[(i + 1) % samples.len()];
+        let end = if next.0 == s { next.1 } else { 1. };
+        let bid = if end == 1. {
+            b
+        } else {
+            boundary_splits[&(a, b)]
+                .iter()
+                .find(|(v, _)| *v == end)
+                .unwrap()
+                .1
+        };
+        base_ring.push(verts[id]);
+        base_ring.push(mids[&if id < bid { (id, bid) } else { (bid, id) }]);
+    }
+    rings.push(base_ring);
+    for t in fractions.iter().skip(1) {
+        let sh = shape(&nodes, &adj, p, *t, mouth)?;
+        let mut ring = vec![];
+        for (s, u) in &full {
+            let a = &sh.points[sh.boundary[*s]];
+            let b = &sh.points[sh.boundary[(*s + 1) % m]];
+            ring.push(add(
+                &mut mesh,
+                &Point {
+                    q: mix(a.q, b.q, *u),
+                    z: a.z + (b.z - a.z) * u,
+                },
+            )?);
+        }
+        rings.push(ring);
+    }
+    let shoulders = shoulder_quads(
+        &mut mesh,
+        &boundary,
+        rings.last().unwrap(),
+        mouth.is_some(),
+        &project,
+        &mut add,
+    )?;
+    let mut floor = vec![];
+    for (role, quality, general) in floor_candidates {
+        let quads = quality
+            .filter(|quads| {
+                quads
+                    .iter()
+                    .all(|q| convex_floor_quad(*q, &mesh, &precise, origin, x, y))
+            })
+            .unwrap_or(general);
+        floor.extend(quads.into_iter().map(|q| (q, role.clone())));
+    }
+    // The fallback is subject to the same complete floor audit, followed by
+    // the existing precision, winding, triangulation and surface validation.
+    for (q, _) in &floor {
+        if !convex_floor_quad(*q, &mesh, &precise, origin, x, y) {
+            return Err(unsupported(
+                "network floor quad must be convex in authored and represented geometry",
+            ));
+        }
+    }
+
+    fields.sample(source, faces, &project, generated)?;
+    let mut roles: BTreeMap<String, Vec<FaceId>> = [
+        "faces",
+        "floor",
+        "walls",
+        "shoulders",
+        "junctions",
+        "turns",
+        "runs",
+        "caps",
+        "tapers",
+        "mouths",
+    ]
+    .into_iter()
+    .map(|s| (s.into(), vec![]))
+    .collect();
+    let mut emit =
+        |q: [VertexId; 4], role: &str, extra: Option<String>| -> Result<(), ModelError> {
+            let id =
+                quad_profile_graph::append_face(&mut mesh, q, &parent, &fields, &precise, normal)?;
+            roles.get_mut("faces").unwrap().push(id);
+            roles.entry(role.into()).or_default().push(id);
+            if let Some(extra) = extra {
+                roles.entry(extra).or_default().push(id);
+            }
+            Ok(())
+        };
+    for (q, role) in floor {
+        emit(q, "floor", Some(role))?;
+    }
+    for k in 0..rings.len() - 1 {
+        for i in 0..n {
+            if mouth.is_some() && i < 4 {
+                continue;
+            }
+            emit(
+                [
+                    rings[k][(i + 1) % n],
+                    rings[k][i],
+                    rings[k + 1][i],
+                    rings[k + 1][(i + 1) % n],
+                ],
+                "walls",
+                Some(format!("profile_{k}")),
+            )?;
+        }
+    }
+    for q in shoulders {
+        emit(q, "shoulders", None)?;
+    }
+    let used = mesh
+        .faces
+        .values()
+        .flat_map(|f| f.vertices.iter().copied())
+        .collect::<BTreeSet<_>>();
+    for v in precise.keys() {
+        if !used.contains(v) {
+            mesh.vertices.remove(v);
+        }
+    }
+    if let Some(v) = mouth {
+        mesh.vertices.remove(&v);
+    }
+    if mesh.faces.len() > 8192 || mesh.vertices.len() > 32768 {
+        return Err(unsupported("network generated topology budget exceeded"));
+    }
+    let ids = roles["faces"].clone();
+    boundary_resample::audit(&mesh, &precise, &ids)
+        .map_err(|e| unsupported(format!("network final precision audit: {e}")))?;
+    rebuild_edges(&mut mesh)?;
+    let provenance = ids.iter().map(|id| (*id, faces.to_vec())).collect();
+    let mut plan = detail_plan::finish(source, mesh, roles, provenance)?;
+    for (i, ring) in rings.iter().enumerate() {
+        plan.vertex_roles.insert(
+            format!("profile_{i}"),
+            ring.iter()
+                .copied()
+                .filter(|v| plan.topology.vertices.contains_key(v))
+                .collect(),
+        );
+        let pairs = (0..n)
+            .filter(|j| mouth.is_none() || i == 0 || *j >= 4)
+            .map(|j| key([ring[j], ring[(j + 1) % n]]))
+            .collect();
+        boundary_extrude::install_edge_role(&mut plan, &format!("profile_{i}"), &pairs);
+        if i > 0 && i + 1 < rings.len() {
+            plan.vertex_roles.insert(
+                format!("support_{}", i - 1),
+                ring.iter()
+                    .copied()
+                    .filter(|v| plan.topology.vertices.contains_key(v))
+                    .collect(),
+            );
+            boundary_extrude::install_edge_role(&mut plan, &format!("support_{}", i - 1), &pairs);
+        }
+    }
+    for (role, degree) in [("junctions", 3), ("turns", 2)] {
+        let vs = adj
+            .iter()
+            .filter(|(v, ns)| {
+                if degree == 3 {
+                    ns.len() >= 3
+                } else {
+                    ns.len() == 2
+                        && cross2(
+                            sub(nodes[&ns[0]].0, nodes[v].0),
+                            sub(nodes[&ns[1]].0, nodes[v].0),
+                        )
+                        .abs()
+                            > scale * scale * 1e-8
+                }
+            })
+            .map(|(v, _)| verts[*base.owners.iter().position(|a| a == v).as_ref().unwrap()])
+            .collect::<Vec<_>>();
+        plan.vertex_roles.insert(role.into(), vs.clone());
+        let fs = plan.output_roles["floor"]
+            .iter()
+            .copied()
+            .filter(|id| {
+                plan.topology.faces[id]
+                    .vertices
+                    .iter()
+                    .any(|v| vs.contains(v))
+            })
+            .collect();
+        plan.output_roles.insert(role.into(), fs);
+    }
+    let mut uses = BTreeMap::new();
+    for id in &plan.output_roles["faces"] {
+        let f = &plan.topology.faces[id];
+        for (i, j) in f.boundary_corner_pairs()? {
+            *uses
+                .entry(key([f.vertices[i], f.vertices[j]]))
+                .or_insert(0usize) += 1;
+        }
+    }
+    let pairs = uses
+        .into_iter()
+        .filter(|(_, n)| *n == 1)
+        .map(|(p, _)| p)
+        .collect::<BTreeSet<_>>();
+    plan.vertex_roles.insert(
+        "boundary".into(),
+        pairs
+            .iter()
+            .flatten()
+            .copied()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect(),
+    );
+    boundary_extrude::install_edge_role(&mut plan, "boundary", &pairs);
+    let mouth_pairs = if mouth.is_some() {
+        let original = source
+            .edges
+            .values()
+            .map(|e| key(e.vertices))
+            .collect::<BTreeSet<_>>();
+        pairs.difference(&original).copied().collect()
+    } else {
+        BTreeSet::new()
+    };
+    let mouth_vertices = mouth_pairs
+        .iter()
+        .flatten()
+        .copied()
+        .collect::<BTreeSet<_>>();
+    plan.vertex_roles
+        .insert("mouths".into(), mouth_vertices.iter().copied().collect());
+    boundary_extrude::install_edge_role(&mut plan, "mouths", &mouth_pairs);
+    let mf = plan.output_roles["faces"]
+        .iter()
+        .copied()
+        .filter(|id| {
+            plan.topology.faces[id]
+                .vertices
+                .iter()
+                .any(|v| mouth_vertices.contains(v))
+        })
+        .collect();
+    plan.output_roles.insert("mouths".into(), mf);
+    Ok(plan)
+}
+
+fn convex_floor_quad(
+    q: [VertexId; 4],
+    mesh: &PolyMesh,
+    precise: &BTreeMap<VertexId, [f64; 3]>,
+    origin: [f64; 3],
+    x: [f64; 3],
+    y: [f64; 3],
+) -> bool {
+    for represented in [false, true] {
+        let ps = q.map(|v| {
+            let target = if represented {
+                mesh.vertices[&v].map(f64::from)
+            } else {
+                precise[&v]
+            };
+            let d = std::array::from_fn(|k| target[k] - origin[k]);
+            [dot(d, x), dot(d, y)]
+        });
+        let span = ps
+            .iter()
+            .flat_map(|a| {
+                ps.iter().map(move |b| {
+                    let d = sub(*a, *b);
+                    d[0] * d[0] + d[1] * d[1]
+                })
+            })
+            .fold(0., f64::max);
+        if (0..4)
+            .any(|i| area(ps[i], ps[(i + 1) % 4], ps[(i + 2) % 4]) < -64. * f64::EPSILON * span)
+        {
+            return false;
+        }
+    }
+    true
+}

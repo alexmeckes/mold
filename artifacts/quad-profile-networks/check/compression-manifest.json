@@ -1,0 +1,14 @@
+[
+  {
+    "original": "gpu-smoke/protocol.json",
+    "stored": "gpu-smoke/protocol.json.gz",
+    "bytes": 768251,
+    "sha256": "87068ccaa528e84a0f98db1844d39c7ce2c4e8642c8be67d55db4408cc42b4ba"
+  },
+  {
+    "original": "reference-smoke/protocol.json",
+    "stored": "reference-smoke/protocol.json.gz",
+    "bytes": 767864,
+    "sha256": "62b8d41c0abc8bac99344b2ee09b0c30d18d4a367cdd4caf7a7cde1cbad5bf2b"
+  }
+]

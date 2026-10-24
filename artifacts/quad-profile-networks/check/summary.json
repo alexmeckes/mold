@@ -1,0 +1,76 @@
+{
+  "status": "pass",
+  "mode": "gpu",
+  "output": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/quad-profile-network-final-gate",
+  "checks": [
+    {
+      "name": "format",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--check"
+      ],
+      "exit_code": 0,
+      "seconds": 1.198
+    },
+    {
+      "name": "runner",
+      "command": [
+        "/Applications/Xcode.app/Contents/Developer/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts",
+        "-p",
+        "test_*.py"
+      ],
+      "exit_code": 0,
+      "seconds": 2.709
+    },
+    {
+      "name": "clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "seconds": 32.829
+    },
+    {
+      "name": "build",
+      "command": [
+        "cargo",
+        "build",
+        "--release",
+        "-p",
+        "mesh-cli"
+      ],
+      "exit_code": 0,
+      "seconds": 93.108
+    },
+    {
+      "name": "tests",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--workspace"
+      ],
+      "exit_code": 0,
+      "seconds": 1297.318
+    }
+  ],
+  "release_lto": "off",
+  "optimization": "paused",
+  "binary_sha256": "271cf5f4a1aef3fc550aae0fb1da92feced91ab8c38e52b14ed104ba84635608",
+  "reference_smoke": "pass",
+  "gpu_smoke": "pass",
+  "gpu_reference_mesh_exact": true
+}

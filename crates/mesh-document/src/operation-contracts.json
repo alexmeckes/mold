@@ -12414,5 +12414,115 @@
       "profile_N",
       "support_N"
     ]
+  },
+  "quad_profile_network": {
+    "native_capability": "quad_profile_networks_v1",
+    "selection": "Connected explicit planar tree graph with separately resolved local face patch, graph edges, and exactly-one-vertex section station anchors; at most one leaf may open on the true sheet boundary.",
+    "constraints": [
+      "Bounded planar connected acyclic source-edge network with degree at most four, including multisegment corners and multiple junctions; interior leaves receive authored caps. At most one boundary leaf can infer an open mouth on an unmarked straight transverse true sheet boundary with clearance beyond width and no incident outside faces; its boundary tip is retired and replaced by the profile chain. Source patch is a consistently oriented convex-quad disk. Unsupported turns, short segments, intersections and collar clearance reject atomically.",
+      "Width and floor_width are physical half-widths with 0 < floor_width < width; depth is signed and nonzero. Support fractions add linear profile rows. Optional vertex stations author width, floor_width and depth along graph segments; cap kind is square, chamfer, rounded with 2..8 segments, or taper with positive length. All floating controls retain f64 through Scalar programs.",
+      "Programs independently re-resolve count-checked face, graph and exactly-one-vertex station targets on regeneration. Named selections use separate graph and station names. Generated numeric IDs are revision scoped.",
+      "Attributes, displacement, precision, topology and resource checks reject atomically. Named output roles classify replacement faces and profile contours; inspect and count-check outputs before use.",
+      "Every selected source segment is at least three times the larger endpoint outer half-width. Angular sectors are at least 0.35 radians, and junction sectors at most pi; miters are bounded to eight half-widths. Shoulders use a bounded local triangulation and quad conversion; unsupported layouts reject. Generated triangle altitudes, f64 targets and represented f32 geometry must pass the existing precision and fold audits.",
+      "Rounded caps are finite sampled semicircle templates with 2..8 segments. Each unit angular coefficient is rounded to the nearest multiple of 1/1024 (axis endpoints remain exact); distance from the ideal angular sample is at most sqrt(2)/2048 times the contour half-width, in addition to ordinary straight-chord deviation. Authored width, floor_width, depth and station controls retain f64 without coefficient quantization.",
+      "Generated floor quads must be convex in both authored f64 and represented f32 geometry, allowing collinear contour stations. The source disk boundary has even parity, at most 256 vertices, and enough effective stations for twice the contour-corner count (source count plus two for a mouth). turns face/vertex roles identify geometric degree-two turns and exclude straight degree-two stations; junctions identify degree-three/four nodes. Higher-valence floor poles and generated shoulders do not imply unpinched subdivision."
+    ],
+    "limits": {
+      "graph_edges": {
+        "min": 1,
+        "max": 32
+      },
+      "selected_faces": {
+        "min": 1,
+        "max": 256
+      },
+      "stations": {
+        "max": 33
+      },
+      "support_fractions": {
+        "max": 8
+      },
+      "rounded_cap_segments": {
+        "min": 2,
+        "max": 8
+      },
+      "boundary_vertices": {
+        "max": 256,
+        "parity": "even",
+        "minimum": "effective count >= twice the authored contour corner count; effective count is source count plus two for a mouth"
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "output_faces": 8192,
+      "output_vertices": 32768,
+      "output_triangles": 32768,
+      "boundary_mouths": 1,
+      "minimum_segment_length_width_ratio": 3,
+      "miter_half_width_ratio": 8,
+      "sector_angle_radians": {
+        "min": 0.35,
+        "junction_max": "pi"
+      },
+      "rounded_cap_coefficient_step": "1/1024",
+      "rounded_cap_normalized_point_error_bound": "sqrt(2)/2048"
+    },
+    "attribute_policy": "Selected faces require uniform material/shading and coherent UV0, optional UV1 and corner colors; generated corners sample the source triangles. Marked retired interior edges and discontinuities reject. Boundary fields and unselected entities are preserved, except the documented retiring boundary mouth tip and edges, which must be unmarked.",
+    "face_roles": [
+      "faces",
+      "floor",
+      "walls",
+      "shoulders",
+      "junctions",
+      "turns",
+      "runs",
+      "caps",
+      "tapers",
+      "mouths",
+      "profile_N"
+    ],
+    "example_context": "Requires a supported local planar quad disk and connected tree graph. IDs illustrate direct syntax; clients should use semantic selections or count-checked program targets.",
+    "example": {
+      "kind": "quad_profile_network",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "edges": [
+          1,
+          2,
+          3
+        ],
+        "params": {
+          "width": 0.25,
+          "floor_width": 0.125,
+          "depth": -0.25,
+          "support": [],
+          "max_displacement": 0.3,
+          "stations": [],
+          "cap": {
+            "kind": "square"
+          }
+        }
+      }
+    },
+    "vertex_roles": [
+      "boundary",
+      "junctions",
+      "turns",
+      "profile_N",
+      "mouths",
+      "support_N"
+    ],
+    "edge_roles": [
+      "boundary",
+      "profile_N",
+      "mouths",
+      "support_N"
+    ]
   }
 }

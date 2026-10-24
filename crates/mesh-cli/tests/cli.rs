@@ -811,3 +811,25 @@ fn quad_profile_graph_example_discovers_regenerates_and_recovers_after_rejection
     let next = client.send(json!({"command":"apply","request_id":"profile-recover","expected_revision":revision,"commands":[{"command":"set_parameters","values":{"width":0.3125}}]}));
     assert_eq!(next["ok"], true, "{next}");
 }
+
+#[test]
+fn quad_profile_network_discovery_rejection_and_recovery() {
+    let mut client = Client::reference();
+    let discovery =
+        client.send(json!({"command":"describe_operation","operation":"quad_profile_network"}));
+    assert_eq!(discovery["ok"], true, "{discovery}");
+    assert_eq!(
+        discovery["result"]["contract"]["native_capability"],
+        "quad_profile_networks_v1"
+    );
+    for api in ["operation", "selection_operation", "program_edit"] {
+        assert!(discovery["result"]["schemas"][api].is_object());
+    }
+    assert!(discovery["result"]["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+    let before = client.send(json!({"command":"get_mesh"}));
+    let bad = client.send(json!({"command":"apply","request_id":"bad-network","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"quad_profile_network","parameters":{"faces":[],"edges":[],"params":{"width":0.25,"floor_width":0.125,"depth":-0.125,"support":[],"max_displacement":0.3,"stations":[],"cap":{"kind":"square"}}}}}]}));
+    assert_eq!(bad["ok"], false, "{bad}");
+    assert_eq!(client.send(json!({"command":"get_mesh"})), before);
+    let recovery = client.send(json!({"command":"apply","request_id":"recover-network","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[1,1,1]}},"output_prefix":"body"}]}));
+    assert_eq!(recovery["ok"], true, "{recovery}");
+}

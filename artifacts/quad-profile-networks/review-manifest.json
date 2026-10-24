@@ -1,0 +1,147 @@
+{
+  "baseline_commit": "0fc9b24af3cabd500ba389613135e9f7c42267d6",
+  "branch": "codex/quad-profile-networks",
+  "binary_sha256": "866eb8162edab17bc6ef0a268b7d09dd9e713cb6d3010fa8f77c87833cf68d8b",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 8725,
+      "sha256": "d30859069ff7ea890f49409d241ffba54159251cfac20ce5393e51936a28b2e5"
+    },
+    {
+      "path": "crates/mesh-cli/tests/cli.rs",
+      "bytes": 40588,
+      "sha256": "8ad79cf6977dcd8a52dcf6d91a044e2891c17f55f62ee8664f10c3b6e824d31b"
+    },
+    {
+      "path": "crates/mesh-document/src/lib.rs",
+      "bytes": 128869,
+      "sha256": "289c2a2deaa738a1fd353712a5ec194327e4eecec50f51ef8d4b5bc27b4ffe39"
+    },
+    {
+      "path": "crates/mesh-document/src/native.rs",
+      "bytes": 88157,
+      "sha256": "76a370b4c746cfc25d27cad9fcb7ee26030639a97b58d9c232007c31bde4f4a1"
+    },
+    {
+      "path": "crates/mesh-document/src/native/tests.rs",
+      "bytes": 220436,
+      "sha256": "ddb44f59b6346f7e6987523ed3a98080c72e2c104b8bd8db71ad229d558b55f5"
+    },
+    {
+      "path": "crates/mesh-document/src/operation-contracts.json",
+      "bytes": 497739,
+      "sha256": "33abdc64067f40d526e819f03dc8513717bb91ab80803bf096ac49497aff40ff"
+    },
+    {
+      "path": "crates/mesh-document/src/program.rs",
+      "bytes": 148716,
+      "sha256": "a57cfbaa65c333584e6825947e4c3bcc1906bd255eea2bec71f6b3db13c138d9"
+    },
+    {
+      "path": "crates/mesh-document/src/program_quad_profile_network.rs",
+      "bytes": 6944,
+      "sha256": "14eef59f40fc04df5b80b974fe5ee25137b111b823e7fbb7c0eaec8c0ac7ddb0"
+    },
+    {
+      "path": "crates/mesh-document/src/program_quad_profile_network/tests.rs",
+      "bytes": 13327,
+      "sha256": "aaf0e01f3016d9f892277734f0d0ded61a4d359445d31a8f612fe81d5ccd3393"
+    },
+    {
+      "path": "crates/mesh-document/src/schema.rs",
+      "bytes": 42602,
+      "sha256": "e34027111b62d899f2b4ef23f1955733e7a8d23c5d46c08973b292ab7eccdfc3"
+    },
+    {
+      "path": "crates/mesh-gpu/tests/quad_profile_network.rs",
+      "bytes": 9597,
+      "sha256": "f4c57dbaab3a055d7c30008a6319086e6bd4011c606dba8bc13b32513162cec7"
+    },
+    {
+      "path": "crates/mesh-model/README.md",
+      "bytes": 7766,
+      "sha256": "b46cba7d0b774ac72b2920f186cdea1219cb1404d4e029c7ea659be9683f565b"
+    },
+    {
+      "path": "crates/mesh-model/src/lib.rs",
+      "bytes": 143843,
+      "sha256": "763f014a0c0d1094e52b98af4ffdef044485710ac07f4de04c57ff206585ece4"
+    },
+    {
+      "path": "crates/mesh-model/src/quad_profile_graph.rs",
+      "bytes": 31461,
+      "sha256": "04600d83404bb2f370d3c9add50025cf61029028000f27aa9cf239bf5bbc6707"
+    },
+    {
+      "path": "crates/mesh-model/src/quad_profile_network.rs",
+      "bytes": 19850,
+      "sha256": "64175a00465914282e6a655eb910445c7467870be9061e32252dab8441c8c84f"
+    },
+    {
+      "path": "crates/mesh-model/src/quad_profile_network/contour.rs",
+      "bytes": 7685,
+      "sha256": "57051f2356a37097be70f61b9e8ae4cb3c7da64a781cfbde5e9f1fc494356c64"
+    },
+    {
+      "path": "crates/mesh-model/src/quad_profile_network/prepare.rs",
+      "bytes": 9144,
+      "sha256": "d902fc339679b603816a78492e03352b1446e70c94ce4918baffc5159d6c7d67"
+    },
+    {
+      "path": "crates/mesh-model/src/quad_profile_network/rounded.rs",
+      "bytes": 960,
+      "sha256": "708abd2a00b8402c659aa75bd1828c25542fd4c7e87493b539ede17cd1fc8be7"
+    },
+    {
+      "path": "crates/mesh-model/src/quad_profile_network/shoulder.rs",
+      "bytes": 6649,
+      "sha256": "c4c45a677e3ef2d29a37149bddf39a870a4074404e5484463c570f1aaef3d2df"
+    },
+    {
+      "path": "crates/mesh-model/src/quad_profile_network/taper.rs",
+      "bytes": 1692,
+      "sha256": "3ba5286f0bccbff34cbee66dd4f9568b56110831b46f8e4244d902fe017cff40"
+    },
+    {
+      "path": "crates/mesh-model/tests/quad_profile_network.rs",
+      "bytes": 21622,
+      "sha256": "60e06c5c7a08ea0563935a73bf9712a4bfc70c43a6eb0fd396da14d48d024f82"
+    },
+    {
+      "path": "crates/mesh-model/tests/quad_profile_network_review.rs",
+      "bytes": 9979,
+      "sha256": "7559cb131e7af083489ea6b1fe72130387942810e11dead18b5484b40cfd2d4c"
+    },
+    {
+      "path": "docs/README.md",
+      "bytes": 19635,
+      "sha256": "f60d60cdae9df77ba8bb751cd0ee31798f3832cecfb50ac34b4bf7d9ada8aca2"
+    },
+    {
+      "path": "docs/agent-guide.md",
+      "bytes": 40275,
+      "sha256": "d58f28134780f21f542d2f2fbbbddc8de6e27f520f1f89d801b3df9b5f34ddce"
+    },
+    {
+      "path": "docs/examples/profiled-receiver.jsonl",
+      "bytes": 17684,
+      "sha256": "e69f8769c86c4748963926bbd4562f1c8b752fc9f4fd8cf7dc636fe1ef42841e"
+    },
+    {
+      "path": "docs/quad-profile-networks.md",
+      "bytes": 10807,
+      "sha256": "538dff3c6b7b6056952b8f0e89fc66f39d3e43613d720ab7629de3d6380608be"
+    },
+    {
+      "path": "docs/verification-history.md",
+      "bytes": 41457,
+      "sha256": "f08151b6604b05e7330fb5e8adac821bfb3e116c0c156b392e0939f363cd31d3"
+    },
+    {
+      "path": "scripts/verify_quad_profile_network.py",
+      "bytes": 19404,
+      "sha256": "983c4c2c0a7490de8efb63c4f14626b06a1569a5d1b3caed3af49da7d3a14355"
+    }
+  ]
+}

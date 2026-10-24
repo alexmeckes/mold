@@ -239,6 +239,7 @@ pub fn bundle() -> Value {
         },
         "semantics": {
             "quad_profile_graphs": "quad_profile_graph locally replaces an explicit planar quad face disk using a separately resolved 3..4-edge star, exact floor/wall/shoulder profiles, f64 Scalar controls and quad_profile_graphs_v1 recovery; discover its bounded junction and endpoint contracts.",
+            "quad_profile_networks": "quad_profile_network replaces a planar quad disk around a bounded connected tree, with semantic graph and section station targets, f64 Scalar controls, explicit caps and quad_profile_networks_v1 recovery.",
             "quad_detail_graphs": "quad_detail_graph builds bounded branching sampled relief on a planar disk of convex quads with independently resolved semantic nodes, f64 Scalar depth/width controls and quad_detail_junctions_v1 recovery; the entire connected source component is refined, and its exterior boundary geometry remains fixed while topology is refined.",
             "quad_bevel_routes": "bevel_quad_route supports bounded nonbranching open/closed all-quad collars with multiple corner patches, support fractions, pole offset, corner bias, semantic width stations and composed progressive endings; f64 Scalar controls and quad_bevel_routes_v1 recovery.",
             "connected_curved_bevels": "insert_quad_chain_stations inserts genuine interior arclength samples and propagates conforming transverse rows through convex planar quads; bevel_quad_chains_connected joins two multi-edge arms at a single explicit miter/patch junction; bevel_quad_chain_terminated forms all-quad endings using existing-station pole pairs addressed by inward distances or exactly-one-vertex semantic anchors. f64 Scalar controls, semantic outputs and connected_curved_bevels_v1 native capability.",
@@ -413,6 +414,86 @@ mod tests {
         .unwrap();
     }
     #[test]
+    fn quad_profile_network_discovery_exposes_local_faces_graph_target_and_scalar_controls() {
+        let d = describe_operation("quad_profile_network").unwrap();
+        assert_eq!(
+            d["contract"]["native_capability"],
+            "quad_profile_networks_v1"
+        );
+        for api in ["operation", "selection_operation", "program_edit"] {
+            assert_eq!(
+                d["schemas"][api]["properties"]["kind"]["const"],
+                "quad_profile_network"
+            );
+        }
+        assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        assert!(d["schemas"]["selection_operation"]["properties"]["graph"].is_object());
+        assert!(d["schemas"]["program_edit"]["properties"]["graph"].is_object());
+        let params = crate::program_quad_profile_network::tests::direct_params();
+        let _: crate::SelectionOperation = serde_json::from_value(
+            json!({"kind":"quad_profile_network","graph":"semantic_edges","params":params}),
+        )
+        .unwrap();
+    }
+    #[test]
+    fn quad_profile_network_schema_keeps_semantic_station_and_scalar_cap_definitions() {
+        let all = bundle();
+        let definitions = all["schemas"]["command"]["$defs"].as_object().unwrap();
+        let params: Vec<_> = definitions
+            .values()
+            .filter(|value| {
+                value["properties"]["stations"].is_object()
+                    && value["properties"]["floor_width"].is_object()
+                    && value["properties"]["support"].is_object()
+            })
+            .collect();
+        assert!(
+            params
+                .iter()
+                .any(|v| v["properties"]["width"]["type"] == "number")
+        );
+        assert!(
+            params
+                .iter()
+                .any(|v| v["properties"]["width"]["$ref"] == "#/$defs/Scalar")
+        );
+        let cap_variants: Vec<_> = definitions
+            .values()
+            .filter_map(|v| v["oneOf"].as_array())
+            .flatten()
+            .filter(|v| {
+                v["properties"]["kind"]["const"] == "taper" && v["properties"]["length"].is_object()
+            })
+            .collect();
+        assert!(
+            cap_variants
+                .iter()
+                .any(|v| v["properties"]["length"]["type"] == "number")
+        );
+        assert!(
+            cap_variants
+                .iter()
+                .any(|v| v["properties"]["length"]["$ref"] == "#/$defs/Scalar")
+        );
+        let station_defs: Vec<_> = definitions
+            .values()
+            .filter(|value| {
+                value["properties"]["vertex"].is_object()
+                    && value["properties"]["floor_width"].is_object()
+            })
+            .collect();
+        assert!(
+            station_defs
+                .iter()
+                .any(|v| v["properties"]["vertex"]["type"] == "string")
+        );
+        assert!(
+            station_defs
+                .iter()
+                .any(|v| v["properties"]["vertex"]["$ref"] == "#/$defs/Target")
+        );
+    }
+    #[test]
     fn profile_graph_full_bundle_preserves_distinct_numeric_and_scalar_parameter_definitions() {
         let all = bundle();
         let command = &all["schemas"]["command"];
@@ -422,6 +503,7 @@ mod tests {
             .iter()
             .filter(|(_, value)| {
                 value["properties"]["floor_width"].is_object()
+                    && value["properties"]["stations"].is_null()
                     && value["properties"]["support"].is_object()
                     && value["properties"]["max_displacement"].is_object()
             })

@@ -15,6 +15,7 @@ pub mod quad_bevel_route;
 pub mod quad_bevel_route_controls;
 pub mod quad_detail_graph;
 pub mod quad_profile_graph;
+pub mod quad_profile_network;
 pub use quad_bevel_route_controls::{
     Ending as BevelQuadRouteEnding, Params as BevelQuadRouteParams,
 };
@@ -415,6 +416,11 @@ pub enum Operation {
     BevelQuadChainControlled {
         edges: Vec<EdgeId>,
         params: controlled_quad_bevel::Params,
+    },
+    QuadProfileNetwork {
+        faces: Vec<FaceId>,
+        edges: Vec<EdgeId>,
+        params: quad_profile_network::Params,
     },
     QuadProfileGraph {
         faces: Vec<FaceId>,
@@ -1856,6 +1862,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::BevelQuadChainControlled { edges, params } => {
             return controlled_quad_bevel::build(source, edges, params);
         }
+        Operation::QuadProfileNetwork {
+            faces,
+            edges,
+            params,
+        } => {
+            return quad_profile_network::build(source, faces, edges, params);
+        }
         Operation::QuadProfileGraph {
             faces,
             edges,
@@ -2563,6 +2576,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::BevelQuadChain { .. }
         | Operation::BevelQuadChainControlled { .. }
         | Operation::QuadProfileGraph { .. }
+        | Operation::QuadProfileNetwork { .. }
         | Operation::QuadDetailGraph { .. }
         | Operation::BevelQuadRoute { .. }
         | Operation::BevelQuadChainsConnected { .. }

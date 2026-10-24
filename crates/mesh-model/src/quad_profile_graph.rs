@@ -447,7 +447,7 @@ fn correspondence(
 
 /// A coherent source chart sampled at exact planar guide locations. Shared
 /// generated vertices own one color/UV sample; discontinuous charts reject.
-struct Fields {
+pub(super) struct Fields {
     uv: BTreeMap<VertexId, [f32; 2]>,
     uv1: BTreeMap<VertexId, [f32; 2]>,
     color: BTreeMap<VertexId, [f32; 4]>,
@@ -455,7 +455,11 @@ struct Fields {
     has_color: bool,
 }
 impl Fields {
-    fn source(source: &PolyMesh, faces: &[FaceId], parent: &PolyFace) -> Result<Self, ModelError> {
+    pub(super) fn source(
+        source: &PolyMesh,
+        faces: &[FaceId],
+        parent: &PolyFace,
+    ) -> Result<Self, ModelError> {
         let mut uv = BTreeMap::new();
         let mut uv1 = BTreeMap::new();
         let mut color = BTreeMap::new();
@@ -499,7 +503,7 @@ impl Fields {
             has_color,
         })
     }
-    fn sample(
+    pub(super) fn sample(
         &mut self,
         source: &PolyMesh,
         faces: &[FaceId],
@@ -558,7 +562,7 @@ impl Fields {
         Ok(())
     }
 }
-fn append_face(
+pub(super) fn append_face(
     mesh: &mut PolyMesh,
     q: [VertexId; 4],
     parent: &PolyFace,

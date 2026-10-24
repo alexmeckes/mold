@@ -1,0 +1,30 @@
+Command: CARGO_PROFILE_RELEASE_LTO=off cargo test --release -p mesh-model --test quad_profile_network --test quad_profile_network_review --locked
+Executor: reference CPU (tests) / Rust Clippy (lint)
+
+    Blocking waiting for file lock on build directory
+    Finished `release` profile [optimized] target(s) in 0.49s
+     Running tests/quad_profile_network.rs (target/release/deps/quad_profile_network-34c372a92f6f4b15)
+
+running 10 tests
+test unsplit_two_segment_rounded_caps_preserve_shape_area_and_balanced_altitudes ... ok
+test mouth_rejects_marked_retiring_edges ... ok
+test oblique_taper_uses_convex_general_fallback_without_weakening_public_audits ... ok
+test short_taper_rectangle_has_balanced_quads_and_linear_depth ... ok
+test genuine_120_degree_y_shares_exact_floor_and_profile_rings ... ok
+test true_network_mouth ... ok
+test rounded_four_segment_caps ... ok
+test exact_t_x_local_profiles ... ok
+test caps_with_additional_contour_stations_retain_general_conforming_templates ... ok
+test two_junction_turn_stations_and_all_cap_styles ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.86s
+
+     Running tests/quad_profile_network_review.rs (target/release/deps/quad_profile_network_review-767550948ad74bf1)
+
+running 3 tests
+test network_rejects_invalid_controls_graphs_and_station_membership ... ok
+test network_rejects_retired_marks_and_discontinuous_fields_without_mutation ... ok
+test network_preserves_all_outside_records_and_interpolates_coherent_fields ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+

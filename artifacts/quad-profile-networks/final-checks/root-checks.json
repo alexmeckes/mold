@@ -1,0 +1,30 @@
+{
+  "executor": "root",
+  "toolchain": "1.98.1",
+  "CARGO_PROFILE_RELEASE_LTO": "off",
+  "checks": [
+    {
+      "command": "cargo fmt --all -- --check",
+      "status": "passed",
+      "log": "fmt.log"
+    },
+    {
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "status": "passed",
+      "log": "clippy.log"
+    },
+    {
+      "command": "cargo test --release -p mesh-document --lib quad_profile_network",
+      "status": "passed",
+      "passed": 9,
+      "log": "document.log"
+    },
+    {
+      "command": "cargo test --release -p mesh-gpu --test quad_profile_network -- --nocapture",
+      "status": "passed",
+      "passed": 2,
+      "adapter": "Apple M5 Pro / Metal",
+      "log": "gpu.log"
+    }
+  ]
+}

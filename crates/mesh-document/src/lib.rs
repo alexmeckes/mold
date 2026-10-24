@@ -38,6 +38,7 @@ pub mod program_quad_bevel_route;
 pub mod program_quad_connections;
 pub mod program_quad_detail_graph;
 pub mod program_quad_profile_graph;
+pub mod program_quad_profile_network;
 pub mod program_shoulders;
 pub mod program_subdivision;
 pub mod program_support_rows;
@@ -223,6 +224,10 @@ pub enum SelectionOperation {
     QuadProfileGraph {
         graph: String,
         params: program_quad_profile_graph::SelectionParams,
+    },
+    QuadProfileNetwork {
+        graph: String,
+        params: program_quad_profile_network::SelectionParams,
     },
     BevelQuadRoute {
         params: program_quad_bevel_route::SelectionParams,
@@ -2009,6 +2014,11 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             faces: faces()?,
             edges: program_quad_profile_graph::resolve_graph(graph, c)?,
             params: params.clone(),
+        },
+        SelectionOperation::QuadProfileNetwork { graph, params } => Operation::QuadProfileNetwork {
+            faces: faces()?,
+            edges: program_quad_profile_network::resolve_graph(graph, c)?,
+            params: params.resolve(c)?,
         },
         SelectionOperation::BevelQuadRoute { params } => Operation::BevelQuadRoute {
             edges: edges()?,

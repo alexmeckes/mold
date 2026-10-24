@@ -1,0 +1,36 @@
+{
+  "executor": "Sol 6.1 geometry agent; reference CPU tests and Rust Clippy; no GPU or CLI build",
+  "checks": [
+    {
+      "log": "model-tests.log",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "-p",
+        "mesh-model",
+        "--test",
+        "quad_profile_network",
+        "--test",
+        "quad_profile_network_review",
+        "--locked"
+      ],
+      "exit_code": 0
+    },
+    {
+      "log": "model-clippy.log",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "mesh-model",
+        "--tests",
+        "--locked",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0
+    }
+  ]
+}

@@ -467,6 +467,14 @@ Programs preserve f64 controls and independently re-resolve both targets. Native
 history requires `quad_profile_graphs_v1`. This bounded one-junction template is
 separate from whole-component sampled relief and nonbranching bevel routes.
 
+[Connected profile networks](quad-profile-networks.md) add multi-segment tree runs
+and multiple branch nodes. Face and graph targets remain separate; station
+width/floor-width/depth overrides use independently resolved exactly-one-vertex
+targets. Unspecified graph nodes use the global controls. The new operation has
+its own `quad_profile_networks_v1` native capability and keeps the older single-star
+operation available. Discover cap and boundary requirements before building a
+network; downstream shell and subdivision limits remain independent.
+
 [Quad-chain bevels](curved-modeling.md#quad-chain-bevel) accept two-sided quad
 collars through valence-four interior vertices. Width measures physical setback
 along existing transverse source edges; profile coefficients retain authored
