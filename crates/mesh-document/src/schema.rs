@@ -238,6 +238,7 @@ pub fn bundle() -> Value {
             "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. External URI textures and explicit alpha modes; Audited MikkTSpace tangents for compatible UV0 and geometry; normal mapping rejects undefined or invalid tangent frames. Other materials may use explicitly marked ORTHOGONAL_FALLBACK frames, which are not normal-map compatible. No texture embedding or skinning."
         },
         "semantics": {
+            "authored_path_finishing": "surface_profile_paths_finished wraps legacy authored paths with bounded structured interior rows and guides, indexed vertices.interior_station_N controls, junction blending, shaped endings and shared boundary outlets; requires authored_path_finishing_v1 native recovery.",
             "authored_surface_profile_paths": "surface_profile_paths remeshes a bounded single-valued quad disk around authored projected node paths independent of source edges, including sampled radius turns, node section stations, simple concave circuits and one explicit shared-node branch; f64 Scalar controls, count-checked source face targets and surface_profile_paths_v1 native recovery.",
             "curved_profile_sections": "quad_profile_network_curved adds sampled physical wall cross sections and Hermite taper depth with authored quad end-blend rows for a bounded individual straight rib or channel. Requires curved_profile_sections_v1; branches, stations and mouths reject.",
             "profile_transition_controls": "quad_profile_network_refined adds independent physical floor/shoulder collars and optional taper cap pole placement. subdivision_crease_fair fixes crease rails and complete finite-mask supports while fairing smooth samples. Both preserve legacy operation behavior and require profile_transition_controls_v1 for native recovery.",
@@ -484,6 +485,65 @@ mod tests {
                     value
                 )
                 .is_err()
+            );
+        }
+    }
+    #[test]
+    fn authored_path_finishing_preserves_legacy_discovery_and_rejects_unknown_fields() {
+        let expected: Value = serde_json::from_str(include_str!(
+            "../tests/fixtures/surface-profile-paths-legacy-description.json"
+        ))
+        .unwrap();
+        assert_eq!(
+            describe_operation("surface_profile_paths").unwrap(),
+            expected
+        );
+        let d = describe_operation("surface_profile_paths_finished").unwrap();
+        assert_eq!(
+            d["contract"]["native_capability"],
+            "authored_path_finishing_v1"
+        );
+        for api in ["operation", "selection_operation", "program_edit"] {
+            assert_eq!(
+                d["schemas"][api]["properties"]["kind"]["const"],
+                "surface_profile_paths_finished"
+            );
+        }
+        assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        let mut params = crate::program_surface_profile_paths_finished::tests::direct_params();
+        params["interior"] = json!({"rows":3,"pole":[0.,0.,0.],"guides":[{"boundary_station":0,"control":[0.,0.,0.]}]});
+        params["junction"] =
+            json!({"radius":0.1,"support_spacing":0.05,"pole_offset":[0.,0.],"segments":3});
+        params["endings"] = json!([{"node":0,"style":"rounded","length":0.5,"tip_width":0.05,"depth_fraction":0.25,"segments":3}]);
+        params["outlets"] = json!([{"node":1,"tolerance":0.001}]);
+        for pointer in [
+            "",
+            "/base",
+            "/base/nodes/0",
+            "/base/paths/0",
+            "/base/section",
+            "/base/section/wall_profile/0",
+            "/interior",
+            "/interior/guides/0",
+            "/junction",
+            "/endings/0",
+            "/outlets/0",
+        ] {
+            let mut v = params.clone();
+            v.pointer_mut(pointer).unwrap()["unknown"] = json!(true);
+            assert!(
+                serde_json::from_value::<mesh_model::authored_surface_profiles::FinishedParams>(
+                    v.clone()
+                )
+                .is_err(),
+                "direct {pointer}"
+            );
+            assert!(
+                serde_json::from_value::<
+                    crate::program_surface_profile_paths_finished::ProgramParams,
+                >(v)
+                .is_err(),
+                "program {pointer}"
             );
         }
     }

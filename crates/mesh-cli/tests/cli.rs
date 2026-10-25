@@ -891,3 +891,47 @@ fn reference_authored_surface_profile_discovery_and_rejected_edit_recovery() {
     let recovered = c.send(json!({"command":"apply","request_id":"recovered-box","expected_revision":0,"commands":box_commands()}));
     assert_eq!(recovered["ok"], true, "{recovered}");
 }
+
+#[test]
+fn reference_authored_path_finishing_discovery_replay_and_recovery() {
+    let mut c = Client::reference();
+    let description = c
+        .send(json!({"command":"describe_operation","operation":"surface_profile_paths_finished"}));
+    assert_eq!(description["ok"], true, "{description}");
+    assert_eq!(
+        description["result"]["contract"]["native_capability"],
+        "authored_path_finishing_v1"
+    );
+    for api in ["operation", "selection_operation", "program_edit"] {
+        assert!(description["result"]["schemas"][api].is_object());
+    }
+    let operation = description["result"]["contract"]["example"].clone();
+    let mut unknown = operation.clone();
+    unknown["parameters"]["params"]["base"]["nodes"][0]["unknown"] = json!(true);
+    let rejected = c.send(json!({"command":"apply","request_id":"unknown-finishing-field","expected_revision":0,"commands":[{"command":"operation","operation":unknown}]}));
+    assert_eq!(rejected["ok"], false, "{rejected}");
+    let failed = c.send(json!({"command":"apply","request_id":"invalid-finishing","expected_revision":0,"commands":[{"command":"operation","operation":operation}]}));
+    assert_eq!(failed["ok"], false, "{failed}");
+    let mut params = description["result"]["contract"]["example"]["parameters"]["params"].clone();
+    params["base"]["nodes"][0]["position"] = json!([-2.25, 0.375, 0.]);
+    params["base"]["nodes"][1]["position"] = json!([2.25, 0.375, 0.]);
+    params["base"]["section"] = json!({"width":0.625,"floor_width":0.375,"depth":0.25,"wall_profile":[{"offset":0.125,"depth":0.125}],"floor_collar":0.1875,"shoulder_collar":0.25,"max_displacement":0.5});
+    params["endings"] = json!([{"node":0,"style":"rounded","length":1.5,"tip_width":0.625,"depth_fraction":0.5,"segments":2}]);
+    let program = json!({"version":1,"parameters":{},"steps":[
+        {"name":"source","action":{"kind":"game_surface","surface":{"kind":"grid","size":[16,16],"divisions":[8,8]},"origin":[0,0,0],"material":3}},
+        {"name":"profile","action":{"kind":"edit","target":{"source":{"kind":"output","step":"source","role":"faces"},"entity_kind":"face","min_count":64,"max_count":64},"operation":{"kind":"surface_profile_paths_finished","params":params}}}
+    ]});
+    let request = json!({"command":"apply","request_id":"finished-program","expected_revision":0,"commands":[{"command":"define_program","program":program}]});
+    let created = c.send(request.clone());
+    assert_eq!(created["ok"], true, "{created}");
+    let replayed = c.send(request);
+    assert_eq!(replayed["ok"], true, "{replayed}");
+    assert_eq!(
+        replayed["result"]["receipt"]["replayed"], true,
+        "{replayed}"
+    );
+    for role in ["floor", "walls", "shoulders", "vertices.centerline"] {
+        let resolved = c.send(json!({"command":"resolve","name":format!("profile.{role}")}));
+        assert_eq!(resolved["ok"], true, "{resolved}");
+    }
+}

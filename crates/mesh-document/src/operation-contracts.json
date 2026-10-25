@@ -13567,5 +13567,208 @@
         }
       }
     }
+  },
+  "surface_profile_paths_finished": {
+    "native_capability": "authored_path_finishing_v1",
+    "selection": "1..256 count-checked source quads forming one single-valued disk, with authored projected world-space paths independent of source edges.",
+    "constraints": [
+      "Separate finishing operation. params.base retains legacy authored path graph, section, single-valued source projection, topology, precision, field and resource contracts. Empty endings/outlets with null interior/junction preserve the complete legacy planner and output roles.",
+      "Interior fill requires a simple supported circuit with 3..64 coarse interior stations whose zero-depth inner border is star-shaped around the projected authored pole. The pole lies strictly inside every oriented coarse boundary edge. interior.rows creates 1..8 quadratic radial rows at t=j/[2*(rows+1)] for j=1..rows and an explicit terminal quad fan at the hard pole; there is no automatic pole search or general quad retopology.",
+      "Interior guides are quadratic Bezier control points for coarse radial spokes. boundary_station indexes the positive interior contour, starting at the deterministic first retained contour station and following its reversed incoming order. Discover vertices.interior_station_N to identify each station independently; output selections are sets, so vertices.interior_guides must not be treated as an ordered station array. Unspecified guides use the boundary/pole midpoint. Each generated row shares averaged edge midpoints. At most 64 distinct in-range guides are permitted; folded or collapsed rows reject.",
+      "Junction blending requires exactly one supported degree-three branch-to-border node. The positive radius authors shared sampled sector-circle fillets with 2..8 segments. Two support rows are inserted only on the authored open branch; existing closed-border stations remain unchanged. Adjacent closed-border width, floor_width and depth must equal the junction values, or planning rejects so the surrounding border section stays fixed. support_spacing is positive and at most radius; pole_offset is a chart displacement with norm at most radius/4. The first branch support preserves the junction section and the second returns to the original branch interpolation. Blend extent plus twice support_spacing must be strictly below 90 percent of the incoming branch run. pole_offset uses the deterministic projection chart basis: normalize direction to n, choose the least-aligned global reference axis with ties in Y,Z,X order, set chart x=normalize(reference cross n) and chart y=n cross x.",
+      "Endings address distinct degree-one authored endpoints without turn radii. Rounded styles use Hermite attenuation; tapered styles use linear attenuation over the authored 2..8 sampled longitudinal intervals (rounded with segments=2 uses four longitudinal intervals to distinguish its cubic attenuation; each coarse cap arc includes an explicit ellipse sample, yielding 2*segments cap-contour intervals) and positive length, strictly below 80 percent of the incoming expanded run. tip_width is positive, no greater than the endpoint width, and its proportionally scaled floor width must exceed the constant floor collar. depth_fraction is in (0,1]. The outer wall cap longitudinal semiaxis equals length, with additive cross-section band offsets; tapered style retains a finite rounded tip rather than collapsing quads to zero width. The length must also exceed tip_width minus the proportionally scaled tip floor width plus floor_collar, preserving a positive innermost cap extent. Opposed endings on the same original run must have summed lengths strictly below that original run length. In the projected construction chart, length controls both the inward fade distance and the cap reach outward from the authored endpoint, opposite the incoming run. Outer-wall outward reach equals length; the shoulder reaches length+shoulder_collar, and the innermost floor reaches length-tip_width+scaled_tip_floor_width-floor_collar before source-normal lifting. Cap sampling is finite and intentionally nonuniform for segments=2: intermediate normalized axial/latitude coordinates are (-sqrt(7)/4,+3/4) and (-sqrt(7)/4,-3/4). For segments=3..8 each intermediate sample uses the coarse arc half angle. All samples retain the exact intended f64 ellipse target before represented placement; no uniform angular or analytic-surface guarantee is made.",
+      "At most one outlet addresses a degree-one authored endpoint on a straight actual selected source boundary, with no unselected exterior owner. Its complete outer collar joins two existing coarse source perimeter stations exactly; the mouth shares boundary topology across floor, walls and collars. tolerance is positive and no greater than source chart scale times 1e-5; it validates matching and never permits moving or permissively welding original joins.",
+      "Ending and outlet node indices cannot repeat or overlap. At most two endings and one outlet are permitted. No generated numeric entity IDs are authored controls. Unsupported control combinations, intersections, discontinuous fields and topology/precision/resource failures reject atomically.",
+      "All authored coordinates and dimensional finishing controls retain f64 through direct operations, named selections, Scalar programs and native persistence. Programs resolve count-checked 1..256 source face targets again on regeneration. Projection-direction coordinates in world controls are ignored. Generated quads use represented triangulation, source-normal relief and the unchanged final publication audits.",
+      "Finishing-specific roles are emitted only for active controls. vertices.ending_tips contains the attenuated authored endpoint floor controls; sampled cap extrema belong to the profile_N contour roles. vertices.interior_rows and vertices.interior_guides expose the generated row samples as sets, and vertices.interior_poles exposes the hard pole. vertices.junction_support contains exactly the two generated branch centerline support stations."
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 256
+      },
+      "nodes": {
+        "min": 2,
+        "max": 32
+      },
+      "turn_segments": {
+        "min": 2,
+        "max": 8
+      },
+      "paths": {
+        "min": 1,
+        "max": 2
+      },
+      "degree": 3,
+      "max_normal_angle_degrees": "finite 0 < angle <= 60",
+      "max_source_deviation": "positive finite",
+      "wall_knots": {
+        "min": 1,
+        "max": 8
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "output_faces": 8192,
+      "output_vertices": 32768,
+      "output_triangles": 32768,
+      "expanded_graph_nodes": 128,
+      "boundary_vertices": {
+        "max": 256,
+        "parity": "even",
+        "stations": "alternating retained corners and represented midpoints"
+      },
+      "minimum_sector_radians": 0.35,
+      "junction_maximum_sector_radians": "pi+1e-7",
+      "maximum_miter_half_widths": 8,
+      "interior_rows": {
+        "min": 1,
+        "max": 8
+      },
+      "interior_guides": {
+        "max": 64,
+        "stations": "distinct local coarse interior contour indices"
+      },
+      "junction_segments": {
+        "min": 2,
+        "max": 8
+      },
+      "ending_segments": {
+        "min": 2,
+        "max": 8
+      },
+      "endings": {
+        "max": 2
+      },
+      "outlets": {
+        "max": 1
+      },
+      "junction_pole_offset": "norm <= radius/4",
+      "outlet_tolerance": "positive <= chart_scale * 1e-5",
+      "interior_coarse_stations": {
+        "min": 3,
+        "max": 64
+      },
+      "ending_cap_intervals": {
+        "min": 4,
+        "max": 16,
+        "sampling": "two intervals per authored coarse cap arc"
+      }
+    },
+    "attribute_policy": "Uniform source material/shading and coherent UV0, optional UV1 and corner colors are sampled from represented source triangles. Retired marked interior edges and discontinuities reject. The source perimeter and unselected geometry retain legacy preservation, except the authored outlet mouth replaces only its bounded selected-boundary cross section while preserving exact outer join vertices.",
+    "face_roles": [
+      "faces",
+      "floor",
+      "walls",
+      "shoulders",
+      "runs",
+      "caps",
+      "junctions",
+      "turns",
+      "floor_collar",
+      "shoulder_collar",
+      "shoulder_transition",
+      "profile_N",
+      "interior_fill",
+      "junction_blend"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "profile_N",
+      "path_samples",
+      "centerline",
+      "turns",
+      "junctions",
+      "floor_collar",
+      "shoulder_collar",
+      "interior_guides",
+      "interior_poles",
+      "interior_station_N",
+      "junction_support",
+      "junction_poles",
+      "ending_tips",
+      "outlet_joins",
+      "outlet_mouth",
+      "interior_stations",
+      "interior_rows"
+    ],
+    "edge_roles": [
+      "boundary",
+      "profile_N",
+      "centerline",
+      "floor_collar",
+      "shoulder_collar",
+      "outlet_mouth"
+    ],
+    "example_context": "Direct syntax only; resolve a valid single-valued quad source disk semantically. Optional finishing controls require their documented supported layout.",
+    "example": {
+      "kind": "surface_profile_paths_finished",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "params": {
+          "base": {
+            "nodes": [
+              {
+                "position": [
+                  -1.25,
+                  0.375,
+                  0.0
+                ],
+                "radius": 0.0
+              },
+              {
+                "position": [
+                  1.25,
+                  0.375,
+                  0.0
+                ],
+                "radius": 0.0
+              }
+            ],
+            "paths": [
+              {
+                "nodes": [
+                  0,
+                  1
+                ],
+                "closed": false
+              }
+            ],
+            "section": {
+              "width": 0.25,
+              "floor_width": 0.125,
+              "depth": -0.125,
+              "wall_profile": [
+                {
+                  "offset": 0.0625,
+                  "depth": -0.0625
+                }
+              ],
+              "floor_collar": 0.03125,
+              "shoulder_collar": 0.0625,
+              "max_displacement": 0.25
+            },
+            "turn_segments": 2,
+            "direction": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "max_normal_angle_degrees": 45.0,
+            "max_source_deviation": 0.125
+          },
+          "interior": null,
+          "junction": null,
+          "endings": [],
+          "outlets": []
+        }
+      }
+    }
   }
 }

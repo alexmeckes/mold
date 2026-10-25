@@ -1,0 +1,199 @@
+{
+  "status": "passed",
+  "pairs": {
+    "base": {
+      "vertices": 425,
+      "edges": 808,
+      "faces": 384,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "14d15545050cd847eaae1693ee71af8b46a8ce62fd3958026a385f989386e755",
+      "glb_sha256": "d238fb4b5a0ce561f3e9b74032b8e20434fa6903ff4103033250152db05546b4"
+    },
+    "border": {
+      "vertices": 895,
+      "edges": 1744,
+      "faces": 850,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "5406f7a44d73b6d646d513211f22cb6f6f5e9f4a401ae4f1c30fb3d5d9c3a73e",
+      "glb_sha256": "b144456b9aca09ee1542d32f608cb9e01d6f3ee16a1331db6d38e7785ee31978"
+    },
+    "cage": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "1e125018cd4fc9b2cbc4e31fa22a5b1d0244daafe9ba9c6eb21ca32c6470006e",
+      "glb_sha256": "4847dec67ad11445d66f0f73a254cb76174fe9020ca3e591d40fe776d54ae361"
+    },
+    "changed_cage": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "4b343d8c117e8875c3a4d6b9de17fa6dfb0f3434d205c91523ea104d4c7a1144",
+      "glb_sha256": "e38820801ef3e53ece098efd901e0350e8c38d7644d2387fce1ca78c5b8aec87"
+    },
+    "derived_baseline": {
+      "vertices": 8546,
+      "edges": 17088,
+      "faces": 8544,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "16d1541a51b22d27f1e9ea95b1821718731b7731a8dff13faede012fc9b9a9a5",
+      "glb_sha256": "770842193eb50586287af5bfc3e9402fd3ad6af5fe23a2bd0efaeb04dbb943c9"
+    },
+    "derived_changed": {
+      "vertices": 8546,
+      "edges": 17088,
+      "faces": 8544,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "95726d0b5602f4e23507c3c6de618ded88bfb50ee83fec9d425a550378c4fe6c",
+      "glb_sha256": "aad5551b3ff7aae852130542db11e6d602f3d9a08481dfe18367dae766b85ce5"
+    },
+    "shell": {
+      "vertices": 2138,
+      "edges": 4272,
+      "faces": 2136,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "025dc92594515bd58b3695dedd7918e6b11bc66488fac01faa5af4f472711686",
+      "glb_sha256": "951263b9591ee4c4b7b562334bc60b6fb9d48f52e7c5abb3c41977e31c76aaa8"
+    },
+    "smooth": {
+      "vertices": 8546,
+      "edges": 17088,
+      "faces": 8544,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "eed1fdd5b3436e7bfd6789e63390e9016de708037351248bec193cbdb5a4fdd8",
+      "glb_sha256": "770842193eb50586287af5bfc3e9402fd3ad6af5fe23a2bd0efaeb04dbb943c9"
+    },
+    "control_interior_pole_x": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "4895bbd5f3095b5318b959de38caecc3b9455236c3093d2ee32c6c2853b0037c",
+      "glb_sha256": "5e386185ef2b9f778fb4f519235c72f2fe661cd0faabd2de89b81e57bab501a6"
+    },
+    "control_interior_guide_x": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "1306de8b14d3986cd502169d8c123eaba9ed73a9ff46cad4243e454a89b0b0e3",
+      "glb_sha256": "331c9bdab68d2cd8dbe1236c98450074ecec383fafa46377e309e140b37b2d77"
+    },
+    "control_junction_radius": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "1f3c06a55efb7542e99c7d09133830a1c9f145495f11907b7e51e88d0f2da122",
+      "glb_sha256": "2c88312a06ab19917fef442a87080c0497570089e5cc554bad17ab3b31cb9cca"
+    },
+    "control_junction_support": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "0b691f1784420060509b45b816a4dacef8efe912758bcc34ca461852eb643e2c",
+      "glb_sha256": "84447fb04595169694e4c4499f4dc9befb6c4528754101aa9f76c179951ca2fb"
+    },
+    "control_junction_pole_x": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "ce054f4cbfb757a1d0195aa1b3421006f1c51f9c45b10cc0ee6d48a1b3dfb9db",
+      "glb_sha256": "9b9b570b9518cb1c5f8ca485aa73c164c891e87a64a79aa4e2fff73cc7d6585c"
+    },
+    "control_ending_length": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "dbeea7f05911737fec676dea2abd301b8341d8c8b85b65f2d7d2a2c6b9dc4d5e",
+      "glb_sha256": "ff887dd6a6a65556a9dce26d08de01073946f198e4eaa1903e1c16bbc69e9d4c"
+    },
+    "control_ending_tip": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "eedf65e4fb4f4591dc9064c84be44be9344bc0314f2fac5d0a4fc385d95b62f4",
+      "glb_sha256": "c3a909ecb031765896e6f67b3f9cbadbceea8dfe09ebe2a4dae47a338489e98e"
+    },
+    "control_ending_depth": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "019d4762ec7751255b5efe6e6592bc1d38e254cc60a1f1aaed9d3341999ac1b8",
+      "glb_sha256": "4dc437042f4832817723e02741f36079d8b34c4779c93793d37832d16d8d1a10"
+    },
+    "legacy_cage": {
+      "vertices": 719,
+      "edges": 1396,
+      "faces": 678,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "590219612e676609f4b305c111d32528b79fe4e17a73827bb7dcfd6e66b45e86",
+      "glb_sha256": "0aa986c26b9cd5dfb3a133968314f2f5ef41890d44bcbab251aba169957e5ba2"
+    },
+    "quality_before": {
+      "vertices": 2793,
+      "edges": 5504,
+      "faces": 2712,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "fb7ffaabec09fb1f530aab1113de13311bea8feb263105916cc19aeadf1b0ec1",
+      "glb_sha256": "254defda411f9b253773335495b0aa62d426cb51eaff1d5e9ed62d4bc1404d4d"
+    },
+    "quality_after": {
+      "vertices": 4185,
+      "edges": 8280,
+      "faces": 4096,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "c5974db9a0532de20329b4abda5672bab1ae0f9ad9e671b9e55b573d37ebc595",
+      "glb_sha256": "0cf7e456188bef5481aedcdcb4a85f70f603455b440e8bc1039038b2500b2354"
+    },
+    "quality_changed": {
+      "vertices": 4185,
+      "edges": 8280,
+      "faces": 4096,
+      "exact_complete_mesh": true,
+      "exact_glb_bytes": true,
+      "complete_mesh_canonical_json_sha256": "34f7133f9f26a7e84fbb26690f97693c8dad820e91e11720bda0b8abea6fb1fc",
+      "glb_sha256": "6783d486c114ed67ca2085ff0f00073f7850f7e891f150ea38f3488267437e8a"
+    }
+  },
+  "reference_executor": {
+    "backend": "explicit-reference",
+    "adapter": null
+  },
+  "gpu_executor": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    }
+  }
+}

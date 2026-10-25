@@ -878,6 +878,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "authored_path_finishing_v1",
+        diagnostic: "authored path finishing requires authored_path_finishing_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_authored_path_finishing,
+                uses_authored_path_finishing,
+                uses_authored_path_finishing,
+            )
+        },
+    },
 ];
 
 fn uses_goals<T: Serialize>(data: &T) -> bool {
@@ -2580,4 +2592,18 @@ fn uses_surface_profile_paths<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed authored surface profile data serializes"))
+}
+
+fn uses_authored_path_finishing<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("surface_profile_paths_finished")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed authored path finishing data serializes"))
 }

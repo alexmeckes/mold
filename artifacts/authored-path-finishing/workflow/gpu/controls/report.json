@@ -1,0 +1,3250 @@
+{
+  "interior_pole_x": {
+    "control_change": {
+      "previous_vertices": 1069,
+      "changed_vertices": 1069,
+      "removed_positions": 33,
+      "added_positions": 33
+    },
+    "mesh": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "components": 1,
+      "boundary_edges": 88,
+      "euler": 1,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "attributes": {
+        "material": 3,
+        "all_face_colors_preserved": true,
+        "complete_corner_uvs": true
+      },
+      "intersections": {
+        "executor": "CPU represented-triangle spatial query",
+        "count": 0
+      }
+    },
+    "border": {
+      "circular_turns": [
+        {
+          "center": [
+            -2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              -3.5,
+              -3.0
+            ],
+            [
+              -3.0606601717798214,
+              -4.060660171779821
+            ],
+            [
+              -2.0000000000000004,
+              -4.5
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              1.9999999999999998,
+              -4.5
+            ],
+            [
+              3.060660171779821,
+              -4.060660171779821
+            ],
+            [
+              3.5,
+              -3.0
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              3.5,
+              2.5114050237256027
+            ],
+            [
+              2.9032932697166793,
+              3.708927995899644
+            ],
+            [
+              1.5879183081539328,
+              3.953690945186837
+            ]
+          ]
+        },
+        {
+          "center": [
+            0.0,
+            6.620047095405937
+          ],
+          "radius": 3,
+          "sweep_radians": -0.5565993180102229,
+          "samples": [
+            [
+              0.8241633836921345,
+              3.7354752524834676
+            ],
+            [
+              1.8369701987210297e-16,
+              3.620047095405937
+            ],
+            [
+              -0.8241633836921343,
+              3.7354752524834676
+            ]
+          ]
+        },
+        {
+          "center": [
+            -2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              -1.5879183081539332,
+              3.953690945186837
+            ],
+            [
+              -2.90329326971668,
+              3.708927995899644
+            ],
+            [
+              -3.5,
+              2.5114050237256027
+            ]
+          ]
+        }
+      ],
+      "endings": [],
+      "unchanged_tangent_circle_samples": {
+        "witnesses": 15,
+        "maximum_coordinate_error": 1.904638313732221e-07,
+        "tolerance": 4e-06
+      },
+      "junction": {
+        "authored_radius": 0.75,
+        "support_spacing": 0.5,
+        "preserved_incoming_variable_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 3.231431122685535e-08,
+          "tolerance": 4e-06
+        },
+        "exact_two_branch_support_rows": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 1.779086442610378e-07,
+          "tolerance": 4e-06
+        },
+        "physical_tangent_circle_samples": {
+          "witnesses": 30,
+          "maximum_coordinate_error": 2.1522932236450742e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 2.4646505281111786e-08,
+          "tolerance": 4e-06
+        }
+      },
+      "structured_interior": {
+        "rows": 1,
+        "boundary_stations": 16,
+        "guide_station_indices": [
+          0
+        ],
+        "quadratic_guide_samples": {
+          "witnesses": 32,
+          "maximum_coordinate_error": 1.1920928955078125e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "pole_valence": [
+          16
+        ],
+        "limitation": "guided radial rows retain one high-valence terminal pole"
+      },
+      "outlet": {
+        "boundary_vertices": 13,
+        "one_sided_mouth_edges": 12,
+        "unique_indexed_vertices": true,
+        "boundary_degree_two": true,
+        "explanation": "mouth edges belong to the same oriented manifold sheet boundary",
+        "zero_depth_joins": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "authored_complete_mouth_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 1.819553663295892e-07,
+          "tolerance": 4e-06
+        },
+        "expected_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "measured_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "maximum_source_boundary_projection_error": 1.7685091777130957e-07,
+        "exact_original_join_ids": null,
+        "same_revision_source_join_ids_checked": false
+      },
+      "unchanged_incoming_section": {
+        "witnesses": 9,
+        "maximum_coordinate_error": 0.0,
+        "tolerance": 4e-06
+      }
+    },
+    "endings": {
+      "circular_turns": [],
+      "endings": [
+        {
+          "style": "rounded",
+          "length": 1.6875,
+          "tip_half_width": 0.765625,
+          "tip_floor_half_width": 0.4375,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                -5.5,
+                12.375
+              ],
+              "depth": -0.25,
+              "half_width": 0.765625,
+              "floor_half_width": 0.4375
+            },
+            {
+              "fraction": 0.25,
+              "chart_position": [
+                -5.078125,
+                12.375
+              ],
+              "depth": -0.2861328125,
+              "half_width": 0.78564453125,
+              "floor_half_width": 0.4501953125
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                -4.65625,
+                12.375
+              ],
+              "depth": -0.369140625,
+              "half_width": 0.826171875,
+              "floor_half_width": 0.474609375
+            },
+            {
+              "fraction": 0.75,
+              "chart_position": [
+                -4.234375,
+                12.375
+              ],
+              "depth": -0.4521484375,
+              "half_width": 0.86669921875,
+              "floor_half_width": 0.4990234375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                -3.8125,
+                12.375
+              ],
+              "depth": -0.48828125,
+              "half_width": 0.88671875,
+              "floor_half_width": 0.51171875
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.1875,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4375,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.765625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.015625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.6015625,
+              "depth": -0.125,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 5,
+            "maximum_coordinate_error": 2.073878011543684e-07,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3086768496938248e-07,
+            "tolerance": 4e-06
+          }
+        },
+        {
+          "style": "tapered",
+          "length": 1.6875,
+          "tip_half_width": 0.8203125,
+          "tip_floor_half_width": 0.4921875,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                3.5,
+                12.375
+              ],
+              "depth": -0.21875,
+              "half_width": 0.8203125,
+              "floor_half_width": 0.4921875
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                2.65625,
+                12.375
+              ],
+              "depth": -0.333984375,
+              "half_width": 0.873046875,
+              "floor_half_width": 0.521484375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                1.8125,
+                12.375
+              ],
+              "depth": -0.44921875,
+              "half_width": 0.92578125,
+              "floor_half_width": 0.55078125
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.2421875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4921875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.8203125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.0703125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.65625,
+              "depth": -0.109375,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 3,
+            "maximum_coordinate_error": 2.3148511996140542e-08,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3714353858395043e-07,
+            "tolerance": 4e-06
+          }
+        }
+      ]
+    }
+  },
+  "interior_guide_x": {
+    "control_change": {
+      "previous_vertices": 1069,
+      "changed_vertices": 1069,
+      "removed_positions": 3,
+      "added_positions": 3
+    },
+    "mesh": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "components": 1,
+      "boundary_edges": 88,
+      "euler": 1,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "attributes": {
+        "material": 3,
+        "all_face_colors_preserved": true,
+        "complete_corner_uvs": true
+      },
+      "intersections": {
+        "executor": "CPU represented-triangle spatial query",
+        "count": 0
+      }
+    },
+    "border": {
+      "circular_turns": [
+        {
+          "center": [
+            -2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              -3.5,
+              -3.0
+            ],
+            [
+              -3.0606601717798214,
+              -4.060660171779821
+            ],
+            [
+              -2.0000000000000004,
+              -4.5
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              1.9999999999999998,
+              -4.5
+            ],
+            [
+              3.060660171779821,
+              -4.060660171779821
+            ],
+            [
+              3.5,
+              -3.0
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              3.5,
+              2.5114050237256027
+            ],
+            [
+              2.9032932697166793,
+              3.708927995899644
+            ],
+            [
+              1.5879183081539328,
+              3.953690945186837
+            ]
+          ]
+        },
+        {
+          "center": [
+            0.0,
+            6.620047095405937
+          ],
+          "radius": 3,
+          "sweep_radians": -0.5565993180102229,
+          "samples": [
+            [
+              0.8241633836921345,
+              3.7354752524834676
+            ],
+            [
+              1.8369701987210297e-16,
+              3.620047095405937
+            ],
+            [
+              -0.8241633836921343,
+              3.7354752524834676
+            ]
+          ]
+        },
+        {
+          "center": [
+            -2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              -1.5879183081539332,
+              3.953690945186837
+            ],
+            [
+              -2.90329326971668,
+              3.708927995899644
+            ],
+            [
+              -3.5,
+              2.5114050237256027
+            ]
+          ]
+        }
+      ],
+      "endings": [],
+      "unchanged_tangent_circle_samples": {
+        "witnesses": 15,
+        "maximum_coordinate_error": 1.904638313732221e-07,
+        "tolerance": 4e-06
+      },
+      "junction": {
+        "authored_radius": 0.75,
+        "support_spacing": 0.5,
+        "preserved_incoming_variable_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 3.231431122685535e-08,
+          "tolerance": 4e-06
+        },
+        "exact_two_branch_support_rows": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 1.779086442610378e-07,
+          "tolerance": 4e-06
+        },
+        "physical_tangent_circle_samples": {
+          "witnesses": 30,
+          "maximum_coordinate_error": 2.1522932236450742e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 2.4646505281111786e-08,
+          "tolerance": 4e-06
+        }
+      },
+      "structured_interior": {
+        "rows": 1,
+        "boundary_stations": 16,
+        "guide_station_indices": [
+          0
+        ],
+        "quadratic_guide_samples": {
+          "witnesses": 32,
+          "maximum_coordinate_error": 1.1920928955078125e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "pole_valence": [
+          16
+        ],
+        "limitation": "guided radial rows retain one high-valence terminal pole"
+      },
+      "outlet": {
+        "boundary_vertices": 13,
+        "one_sided_mouth_edges": 12,
+        "unique_indexed_vertices": true,
+        "boundary_degree_two": true,
+        "explanation": "mouth edges belong to the same oriented manifold sheet boundary",
+        "zero_depth_joins": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "authored_complete_mouth_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 1.819553663295892e-07,
+          "tolerance": 4e-06
+        },
+        "expected_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "measured_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "maximum_source_boundary_projection_error": 1.7685091777130957e-07,
+        "exact_original_join_ids": null,
+        "same_revision_source_join_ids_checked": false
+      },
+      "unchanged_incoming_section": {
+        "witnesses": 9,
+        "maximum_coordinate_error": 0.0,
+        "tolerance": 4e-06
+      }
+    },
+    "endings": {
+      "circular_turns": [],
+      "endings": [
+        {
+          "style": "rounded",
+          "length": 1.6875,
+          "tip_half_width": 0.765625,
+          "tip_floor_half_width": 0.4375,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                -5.5,
+                12.375
+              ],
+              "depth": -0.25,
+              "half_width": 0.765625,
+              "floor_half_width": 0.4375
+            },
+            {
+              "fraction": 0.25,
+              "chart_position": [
+                -5.078125,
+                12.375
+              ],
+              "depth": -0.2861328125,
+              "half_width": 0.78564453125,
+              "floor_half_width": 0.4501953125
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                -4.65625,
+                12.375
+              ],
+              "depth": -0.369140625,
+              "half_width": 0.826171875,
+              "floor_half_width": 0.474609375
+            },
+            {
+              "fraction": 0.75,
+              "chart_position": [
+                -4.234375,
+                12.375
+              ],
+              "depth": -0.4521484375,
+              "half_width": 0.86669921875,
+              "floor_half_width": 0.4990234375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                -3.8125,
+                12.375
+              ],
+              "depth": -0.48828125,
+              "half_width": 0.88671875,
+              "floor_half_width": 0.51171875
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.1875,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4375,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.765625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.015625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.6015625,
+              "depth": -0.125,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 5,
+            "maximum_coordinate_error": 2.073878011543684e-07,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3086768496938248e-07,
+            "tolerance": 4e-06
+          }
+        },
+        {
+          "style": "tapered",
+          "length": 1.6875,
+          "tip_half_width": 0.8203125,
+          "tip_floor_half_width": 0.4921875,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                3.5,
+                12.375
+              ],
+              "depth": -0.21875,
+              "half_width": 0.8203125,
+              "floor_half_width": 0.4921875
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                2.65625,
+                12.375
+              ],
+              "depth": -0.333984375,
+              "half_width": 0.873046875,
+              "floor_half_width": 0.521484375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                1.8125,
+                12.375
+              ],
+              "depth": -0.44921875,
+              "half_width": 0.92578125,
+              "floor_half_width": 0.55078125
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.2421875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4921875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.8203125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.0703125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.65625,
+              "depth": -0.109375,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 3,
+            "maximum_coordinate_error": 2.3148511996140542e-08,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3714353858395043e-07,
+            "tolerance": 4e-06
+          }
+        }
+      ]
+    }
+  },
+  "junction_radius": {
+    "control_change": {
+      "previous_vertices": 1069,
+      "changed_vertices": 1069,
+      "removed_positions": 171,
+      "added_positions": 171
+    },
+    "mesh": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "components": 1,
+      "boundary_edges": 88,
+      "euler": 1,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "attributes": {
+        "material": 3,
+        "all_face_colors_preserved": true,
+        "complete_corner_uvs": true
+      },
+      "intersections": {
+        "executor": "CPU represented-triangle spatial query",
+        "count": 0
+      }
+    },
+    "border": {
+      "circular_turns": [
+        {
+          "center": [
+            -2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              -3.5,
+              -3.0
+            ],
+            [
+              -3.0606601717798214,
+              -4.060660171779821
+            ],
+            [
+              -2.0000000000000004,
+              -4.5
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              1.9999999999999998,
+              -4.5
+            ],
+            [
+              3.060660171779821,
+              -4.060660171779821
+            ],
+            [
+              3.5,
+              -3.0
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              3.5,
+              2.5114050237256027
+            ],
+            [
+              2.9032932697166793,
+              3.708927995899644
+            ],
+            [
+              1.5879183081539328,
+              3.953690945186837
+            ]
+          ]
+        },
+        {
+          "center": [
+            0.0,
+            6.620047095405937
+          ],
+          "radius": 3,
+          "sweep_radians": -0.5565993180102229,
+          "samples": [
+            [
+              0.8241633836921345,
+              3.7354752524834676
+            ],
+            [
+              1.8369701987210297e-16,
+              3.620047095405937
+            ],
+            [
+              -0.8241633836921343,
+              3.7354752524834676
+            ]
+          ]
+        },
+        {
+          "center": [
+            -2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              -1.5879183081539332,
+              3.953690945186837
+            ],
+            [
+              -2.90329326971668,
+              3.708927995899644
+            ],
+            [
+              -3.5,
+              2.5114050237256027
+            ]
+          ]
+        }
+      ],
+      "endings": [],
+      "unchanged_tangent_circle_samples": {
+        "witnesses": 15,
+        "maximum_coordinate_error": 1.904638313732221e-07,
+        "tolerance": 4e-06
+      },
+      "junction": {
+        "authored_radius": 0.875,
+        "support_spacing": 0.5,
+        "preserved_incoming_variable_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 4.342515680377801e-08,
+          "tolerance": 4e-06
+        },
+        "exact_two_branch_support_rows": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 8.251260208425037e-08,
+          "tolerance": 4e-06
+        },
+        "physical_tangent_circle_samples": {
+          "witnesses": 30,
+          "maximum_coordinate_error": 2.1522932236450742e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 2.4646505281111786e-08,
+          "tolerance": 4e-06
+        }
+      },
+      "structured_interior": {
+        "rows": 1,
+        "boundary_stations": 16,
+        "guide_station_indices": [
+          0
+        ],
+        "quadratic_guide_samples": {
+          "witnesses": 32,
+          "maximum_coordinate_error": 1.1920928955078125e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "pole_valence": [
+          16
+        ],
+        "limitation": "guided radial rows retain one high-valence terminal pole"
+      },
+      "outlet": {
+        "boundary_vertices": 13,
+        "one_sided_mouth_edges": 12,
+        "unique_indexed_vertices": true,
+        "boundary_degree_two": true,
+        "explanation": "mouth edges belong to the same oriented manifold sheet boundary",
+        "zero_depth_joins": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "authored_complete_mouth_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 1.819553663295892e-07,
+          "tolerance": 4e-06
+        },
+        "expected_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "measured_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "maximum_source_boundary_projection_error": 1.7685091777130957e-07,
+        "exact_original_join_ids": null,
+        "same_revision_source_join_ids_checked": false
+      },
+      "unchanged_incoming_section": {
+        "witnesses": 9,
+        "maximum_coordinate_error": 0.0,
+        "tolerance": 4e-06
+      }
+    },
+    "endings": {
+      "circular_turns": [],
+      "endings": [
+        {
+          "style": "rounded",
+          "length": 1.6875,
+          "tip_half_width": 0.765625,
+          "tip_floor_half_width": 0.4375,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                -5.5,
+                12.375
+              ],
+              "depth": -0.25,
+              "half_width": 0.765625,
+              "floor_half_width": 0.4375
+            },
+            {
+              "fraction": 0.25,
+              "chart_position": [
+                -5.078125,
+                12.375
+              ],
+              "depth": -0.2861328125,
+              "half_width": 0.78564453125,
+              "floor_half_width": 0.4501953125
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                -4.65625,
+                12.375
+              ],
+              "depth": -0.369140625,
+              "half_width": 0.826171875,
+              "floor_half_width": 0.474609375
+            },
+            {
+              "fraction": 0.75,
+              "chart_position": [
+                -4.234375,
+                12.375
+              ],
+              "depth": -0.4521484375,
+              "half_width": 0.86669921875,
+              "floor_half_width": 0.4990234375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                -3.8125,
+                12.375
+              ],
+              "depth": -0.48828125,
+              "half_width": 0.88671875,
+              "floor_half_width": 0.51171875
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.1875,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4375,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.765625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.015625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.6015625,
+              "depth": -0.125,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 5,
+            "maximum_coordinate_error": 2.073878011543684e-07,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3086768496938248e-07,
+            "tolerance": 4e-06
+          }
+        },
+        {
+          "style": "tapered",
+          "length": 1.6875,
+          "tip_half_width": 0.8203125,
+          "tip_floor_half_width": 0.4921875,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                3.5,
+                12.375
+              ],
+              "depth": -0.21875,
+              "half_width": 0.8203125,
+              "floor_half_width": 0.4921875
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                2.65625,
+                12.375
+              ],
+              "depth": -0.333984375,
+              "half_width": 0.873046875,
+              "floor_half_width": 0.521484375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                1.8125,
+                12.375
+              ],
+              "depth": -0.44921875,
+              "half_width": 0.92578125,
+              "floor_half_width": 0.55078125
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.2421875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4921875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.8203125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.0703125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.65625,
+              "depth": -0.109375,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 3,
+            "maximum_coordinate_error": 2.3148511996140542e-08,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3714353858395043e-07,
+            "tolerance": 4e-06
+          }
+        }
+      ]
+    }
+  },
+  "junction_support": {
+    "control_change": {
+      "previous_vertices": 1069,
+      "changed_vertices": 1069,
+      "removed_positions": 81,
+      "added_positions": 81
+    },
+    "mesh": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "components": 1,
+      "boundary_edges": 88,
+      "euler": 1,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "attributes": {
+        "material": 3,
+        "all_face_colors_preserved": true,
+        "complete_corner_uvs": true
+      },
+      "intersections": {
+        "executor": "CPU represented-triangle spatial query",
+        "count": 0
+      }
+    },
+    "border": {
+      "circular_turns": [
+        {
+          "center": [
+            -2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              -3.5,
+              -3.0
+            ],
+            [
+              -3.0606601717798214,
+              -4.060660171779821
+            ],
+            [
+              -2.0000000000000004,
+              -4.5
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              1.9999999999999998,
+              -4.5
+            ],
+            [
+              3.060660171779821,
+              -4.060660171779821
+            ],
+            [
+              3.5,
+              -3.0
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              3.5,
+              2.5114050237256027
+            ],
+            [
+              2.9032932697166793,
+              3.708927995899644
+            ],
+            [
+              1.5879183081539328,
+              3.953690945186837
+            ]
+          ]
+        },
+        {
+          "center": [
+            0.0,
+            6.620047095405937
+          ],
+          "radius": 3,
+          "sweep_radians": -0.5565993180102229,
+          "samples": [
+            [
+              0.8241633836921345,
+              3.7354752524834676
+            ],
+            [
+              1.8369701987210297e-16,
+              3.620047095405937
+            ],
+            [
+              -0.8241633836921343,
+              3.7354752524834676
+            ]
+          ]
+        },
+        {
+          "center": [
+            -2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              -1.5879183081539332,
+              3.953690945186837
+            ],
+            [
+              -2.90329326971668,
+              3.708927995899644
+            ],
+            [
+              -3.5,
+              2.5114050237256027
+            ]
+          ]
+        }
+      ],
+      "endings": [],
+      "unchanged_tangent_circle_samples": {
+        "witnesses": 15,
+        "maximum_coordinate_error": 1.904638313732221e-07,
+        "tolerance": 4e-06
+      },
+      "junction": {
+        "authored_radius": 0.75,
+        "support_spacing": 0.625,
+        "preserved_incoming_variable_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 2.2996722126578106e-07,
+          "tolerance": 4e-06
+        },
+        "exact_two_branch_support_rows": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 2.2996722126578106e-07,
+          "tolerance": 4e-06
+        },
+        "physical_tangent_circle_samples": {
+          "witnesses": 30,
+          "maximum_coordinate_error": 2.1522932236450742e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 2.4646505281111786e-08,
+          "tolerance": 4e-06
+        }
+      },
+      "structured_interior": {
+        "rows": 1,
+        "boundary_stations": 16,
+        "guide_station_indices": [
+          0
+        ],
+        "quadratic_guide_samples": {
+          "witnesses": 32,
+          "maximum_coordinate_error": 1.1920928955078125e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "pole_valence": [
+          16
+        ],
+        "limitation": "guided radial rows retain one high-valence terminal pole"
+      },
+      "outlet": {
+        "boundary_vertices": 13,
+        "one_sided_mouth_edges": 12,
+        "unique_indexed_vertices": true,
+        "boundary_degree_two": true,
+        "explanation": "mouth edges belong to the same oriented manifold sheet boundary",
+        "zero_depth_joins": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "authored_complete_mouth_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 1.819553663295892e-07,
+          "tolerance": 4e-06
+        },
+        "expected_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "measured_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "maximum_source_boundary_projection_error": 1.7685091777130957e-07,
+        "exact_original_join_ids": null,
+        "same_revision_source_join_ids_checked": false
+      },
+      "unchanged_incoming_section": {
+        "witnesses": 9,
+        "maximum_coordinate_error": 0.0,
+        "tolerance": 4e-06
+      }
+    },
+    "endings": {
+      "circular_turns": [],
+      "endings": [
+        {
+          "style": "rounded",
+          "length": 1.6875,
+          "tip_half_width": 0.765625,
+          "tip_floor_half_width": 0.4375,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                -5.5,
+                12.375
+              ],
+              "depth": -0.25,
+              "half_width": 0.765625,
+              "floor_half_width": 0.4375
+            },
+            {
+              "fraction": 0.25,
+              "chart_position": [
+                -5.078125,
+                12.375
+              ],
+              "depth": -0.2861328125,
+              "half_width": 0.78564453125,
+              "floor_half_width": 0.4501953125
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                -4.65625,
+                12.375
+              ],
+              "depth": -0.369140625,
+              "half_width": 0.826171875,
+              "floor_half_width": 0.474609375
+            },
+            {
+              "fraction": 0.75,
+              "chart_position": [
+                -4.234375,
+                12.375
+              ],
+              "depth": -0.4521484375,
+              "half_width": 0.86669921875,
+              "floor_half_width": 0.4990234375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                -3.8125,
+                12.375
+              ],
+              "depth": -0.48828125,
+              "half_width": 0.88671875,
+              "floor_half_width": 0.51171875
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.1875,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4375,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.765625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.015625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.6015625,
+              "depth": -0.125,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 5,
+            "maximum_coordinate_error": 2.073878011543684e-07,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3086768496938248e-07,
+            "tolerance": 4e-06
+          }
+        },
+        {
+          "style": "tapered",
+          "length": 1.6875,
+          "tip_half_width": 0.8203125,
+          "tip_floor_half_width": 0.4921875,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                3.5,
+                12.375
+              ],
+              "depth": -0.21875,
+              "half_width": 0.8203125,
+              "floor_half_width": 0.4921875
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                2.65625,
+                12.375
+              ],
+              "depth": -0.333984375,
+              "half_width": 0.873046875,
+              "floor_half_width": 0.521484375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                1.8125,
+                12.375
+              ],
+              "depth": -0.44921875,
+              "half_width": 0.92578125,
+              "floor_half_width": 0.55078125
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.2421875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4921875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.8203125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.0703125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.65625,
+              "depth": -0.109375,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 3,
+            "maximum_coordinate_error": 2.3148511996140542e-08,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3714353858395043e-07,
+            "tolerance": 4e-06
+          }
+        }
+      ]
+    }
+  },
+  "junction_pole_x": {
+    "control_change": {
+      "previous_vertices": 1069,
+      "changed_vertices": 1069,
+      "removed_positions": 21,
+      "added_positions": 21
+    },
+    "mesh": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "components": 1,
+      "boundary_edges": 88,
+      "euler": 1,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "attributes": {
+        "material": 3,
+        "all_face_colors_preserved": true,
+        "complete_corner_uvs": true
+      },
+      "intersections": {
+        "executor": "CPU represented-triangle spatial query",
+        "count": 0
+      }
+    },
+    "border": {
+      "circular_turns": [
+        {
+          "center": [
+            -2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              -3.5,
+              -3.0
+            ],
+            [
+              -3.0606601717798214,
+              -4.060660171779821
+            ],
+            [
+              -2.0000000000000004,
+              -4.5
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              1.9999999999999998,
+              -4.5
+            ],
+            [
+              3.060660171779821,
+              -4.060660171779821
+            ],
+            [
+              3.5,
+              -3.0
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              3.5,
+              2.5114050237256027
+            ],
+            [
+              2.9032932697166793,
+              3.708927995899644
+            ],
+            [
+              1.5879183081539328,
+              3.953690945186837
+            ]
+          ]
+        },
+        {
+          "center": [
+            0.0,
+            6.620047095405937
+          ],
+          "radius": 3,
+          "sweep_radians": -0.5565993180102229,
+          "samples": [
+            [
+              0.8241633836921345,
+              3.7354752524834676
+            ],
+            [
+              1.8369701987210297e-16,
+              3.620047095405937
+            ],
+            [
+              -0.8241633836921343,
+              3.7354752524834676
+            ]
+          ]
+        },
+        {
+          "center": [
+            -2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              -1.5879183081539332,
+              3.953690945186837
+            ],
+            [
+              -2.90329326971668,
+              3.708927995899644
+            ],
+            [
+              -3.5,
+              2.5114050237256027
+            ]
+          ]
+        }
+      ],
+      "endings": [],
+      "unchanged_tangent_circle_samples": {
+        "witnesses": 15,
+        "maximum_coordinate_error": 1.904638313732221e-07,
+        "tolerance": 4e-06
+      },
+      "junction": {
+        "authored_radius": 0.75,
+        "support_spacing": 0.5,
+        "preserved_incoming_variable_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 3.231431122685535e-08,
+          "tolerance": 4e-06
+        },
+        "exact_two_branch_support_rows": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 1.779086442610378e-07,
+          "tolerance": 4e-06
+        },
+        "physical_tangent_circle_samples": {
+          "witnesses": 30,
+          "maximum_coordinate_error": 2.1522932236450742e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 1.1897754381706704e-07,
+          "tolerance": 4e-06
+        }
+      },
+      "structured_interior": {
+        "rows": 1,
+        "boundary_stations": 16,
+        "guide_station_indices": [
+          0
+        ],
+        "quadratic_guide_samples": {
+          "witnesses": 32,
+          "maximum_coordinate_error": 1.1920928955078125e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "pole_valence": [
+          16
+        ],
+        "limitation": "guided radial rows retain one high-valence terminal pole"
+      },
+      "outlet": {
+        "boundary_vertices": 13,
+        "one_sided_mouth_edges": 12,
+        "unique_indexed_vertices": true,
+        "boundary_degree_two": true,
+        "explanation": "mouth edges belong to the same oriented manifold sheet boundary",
+        "zero_depth_joins": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "authored_complete_mouth_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 1.819553663295892e-07,
+          "tolerance": 4e-06
+        },
+        "expected_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "measured_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "maximum_source_boundary_projection_error": 1.7685091777130957e-07,
+        "exact_original_join_ids": null,
+        "same_revision_source_join_ids_checked": false
+      },
+      "unchanged_incoming_section": {
+        "witnesses": 9,
+        "maximum_coordinate_error": 0.0,
+        "tolerance": 4e-06
+      }
+    },
+    "endings": {
+      "circular_turns": [],
+      "endings": [
+        {
+          "style": "rounded",
+          "length": 1.6875,
+          "tip_half_width": 0.765625,
+          "tip_floor_half_width": 0.4375,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                -5.5,
+                12.375
+              ],
+              "depth": -0.25,
+              "half_width": 0.765625,
+              "floor_half_width": 0.4375
+            },
+            {
+              "fraction": 0.25,
+              "chart_position": [
+                -5.078125,
+                12.375
+              ],
+              "depth": -0.2861328125,
+              "half_width": 0.78564453125,
+              "floor_half_width": 0.4501953125
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                -4.65625,
+                12.375
+              ],
+              "depth": -0.369140625,
+              "half_width": 0.826171875,
+              "floor_half_width": 0.474609375
+            },
+            {
+              "fraction": 0.75,
+              "chart_position": [
+                -4.234375,
+                12.375
+              ],
+              "depth": -0.4521484375,
+              "half_width": 0.86669921875,
+              "floor_half_width": 0.4990234375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                -3.8125,
+                12.375
+              ],
+              "depth": -0.48828125,
+              "half_width": 0.88671875,
+              "floor_half_width": 0.51171875
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.1875,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4375,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.765625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.015625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.6015625,
+              "depth": -0.125,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 5,
+            "maximum_coordinate_error": 2.073878011543684e-07,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3086768496938248e-07,
+            "tolerance": 4e-06
+          }
+        },
+        {
+          "style": "tapered",
+          "length": 1.6875,
+          "tip_half_width": 0.8203125,
+          "tip_floor_half_width": 0.4921875,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                3.5,
+                12.375
+              ],
+              "depth": -0.21875,
+              "half_width": 0.8203125,
+              "floor_half_width": 0.4921875
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                2.65625,
+                12.375
+              ],
+              "depth": -0.333984375,
+              "half_width": 0.873046875,
+              "floor_half_width": 0.521484375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                1.8125,
+                12.375
+              ],
+              "depth": -0.44921875,
+              "half_width": 0.92578125,
+              "floor_half_width": 0.55078125
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.2421875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4921875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.8203125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.0703125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.65625,
+              "depth": -0.109375,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 3,
+            "maximum_coordinate_error": 2.3148511996140542e-08,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3714353858395043e-07,
+            "tolerance": 4e-06
+          }
+        }
+      ]
+    }
+  },
+  "ending_length": {
+    "control_change": {
+      "previous_vertices": 1069,
+      "changed_vertices": 1069,
+      "removed_positions": 225,
+      "added_positions": 225
+    },
+    "mesh": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "components": 1,
+      "boundary_edges": 88,
+      "euler": 1,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "attributes": {
+        "material": 3,
+        "all_face_colors_preserved": true,
+        "complete_corner_uvs": true
+      },
+      "intersections": {
+        "executor": "CPU represented-triangle spatial query",
+        "count": 0
+      }
+    },
+    "border": {
+      "circular_turns": [
+        {
+          "center": [
+            -2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              -3.5,
+              -3.0
+            ],
+            [
+              -3.0606601717798214,
+              -4.060660171779821
+            ],
+            [
+              -2.0000000000000004,
+              -4.5
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              1.9999999999999998,
+              -4.5
+            ],
+            [
+              3.060660171779821,
+              -4.060660171779821
+            ],
+            [
+              3.5,
+              -3.0
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              3.5,
+              2.5114050237256027
+            ],
+            [
+              2.9032932697166793,
+              3.708927995899644
+            ],
+            [
+              1.5879183081539328,
+              3.953690945186837
+            ]
+          ]
+        },
+        {
+          "center": [
+            0.0,
+            6.620047095405937
+          ],
+          "radius": 3,
+          "sweep_radians": -0.5565993180102229,
+          "samples": [
+            [
+              0.8241633836921345,
+              3.7354752524834676
+            ],
+            [
+              1.8369701987210297e-16,
+              3.620047095405937
+            ],
+            [
+              -0.8241633836921343,
+              3.7354752524834676
+            ]
+          ]
+        },
+        {
+          "center": [
+            -2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              -1.5879183081539332,
+              3.953690945186837
+            ],
+            [
+              -2.90329326971668,
+              3.708927995899644
+            ],
+            [
+              -3.5,
+              2.5114050237256027
+            ]
+          ]
+        }
+      ],
+      "endings": [],
+      "unchanged_tangent_circle_samples": {
+        "witnesses": 15,
+        "maximum_coordinate_error": 1.904638313732221e-07,
+        "tolerance": 4e-06
+      },
+      "junction": {
+        "authored_radius": 0.75,
+        "support_spacing": 0.5,
+        "preserved_incoming_variable_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 3.231431122685535e-08,
+          "tolerance": 4e-06
+        },
+        "exact_two_branch_support_rows": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 1.779086442610378e-07,
+          "tolerance": 4e-06
+        },
+        "physical_tangent_circle_samples": {
+          "witnesses": 30,
+          "maximum_coordinate_error": 2.1522932236450742e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 2.4646505281111786e-08,
+          "tolerance": 4e-06
+        }
+      },
+      "structured_interior": {
+        "rows": 1,
+        "boundary_stations": 16,
+        "guide_station_indices": [
+          0
+        ],
+        "quadratic_guide_samples": {
+          "witnesses": 32,
+          "maximum_coordinate_error": 1.1920928955078125e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "pole_valence": [
+          16
+        ],
+        "limitation": "guided radial rows retain one high-valence terminal pole"
+      },
+      "outlet": {
+        "boundary_vertices": 13,
+        "one_sided_mouth_edges": 12,
+        "unique_indexed_vertices": true,
+        "boundary_degree_two": true,
+        "explanation": "mouth edges belong to the same oriented manifold sheet boundary",
+        "zero_depth_joins": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "authored_complete_mouth_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 1.819553663295892e-07,
+          "tolerance": 4e-06
+        },
+        "expected_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "measured_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "maximum_source_boundary_projection_error": 1.7685091777130957e-07,
+        "exact_original_join_ids": null,
+        "same_revision_source_join_ids_checked": false
+      },
+      "unchanged_incoming_section": {
+        "witnesses": 9,
+        "maximum_coordinate_error": 0.0,
+        "tolerance": 4e-06
+      }
+    },
+    "endings": {
+      "circular_turns": [],
+      "endings": [
+        {
+          "style": "rounded",
+          "length": 1.40625,
+          "tip_half_width": 0.765625,
+          "tip_floor_half_width": 0.4375,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                -5.5,
+                12.375
+              ],
+              "depth": -0.25,
+              "half_width": 0.765625,
+              "floor_half_width": 0.4375
+            },
+            {
+              "fraction": 0.25,
+              "chart_position": [
+                -5.1484375,
+                12.375
+              ],
+              "depth": -0.28662109375,
+              "half_width": 0.78515625,
+              "floor_half_width": 0.44970703125
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                -4.796875,
+                12.375
+              ],
+              "depth": -0.3701171875,
+              "half_width": 0.8251953125,
+              "floor_half_width": 0.4736328125
+            },
+            {
+              "fraction": 0.75,
+              "chart_position": [
+                -4.4453125,
+                12.375
+              ],
+              "depth": -0.45361328125,
+              "half_width": 0.865234375,
+              "floor_half_width": 0.49755859375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                -4.09375,
+                12.375
+              ],
+              "depth": -0.490234375,
+              "half_width": 0.884765625,
+              "floor_half_width": 0.509765625
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.078125,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.1875,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 0.828125
+            },
+            {
+              "half_width": 0.4375,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.078125
+            },
+            {
+              "half_width": 0.765625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.40625
+            },
+            {
+              "half_width": 1.015625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.65625
+            },
+            {
+              "half_width": 0.6015625,
+              "depth": -0.125,
+              "longitudinal_semiaxis": 1.2421875
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 5,
+            "maximum_coordinate_error": 1.8910527188609194e-07,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3814629201979187e-07,
+            "tolerance": 4e-06
+          }
+        },
+        {
+          "style": "tapered",
+          "length": 1.40625,
+          "tip_half_width": 0.8203125,
+          "tip_floor_half_width": 0.4921875,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                3.5,
+                12.375
+              ],
+              "depth": -0.21875,
+              "half_width": 0.8203125,
+              "floor_half_width": 0.4921875
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                2.796875,
+                12.375
+              ],
+              "depth": -0.3330078125,
+              "half_width": 0.8740234375,
+              "floor_half_width": 0.5224609375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                2.09375,
+                12.375
+              ],
+              "depth": -0.447265625,
+              "half_width": 0.927734375,
+              "floor_half_width": 0.552734375
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.078125,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.2421875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 0.828125
+            },
+            {
+              "half_width": 0.4921875,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.078125
+            },
+            {
+              "half_width": 0.8203125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.40625
+            },
+            {
+              "half_width": 1.0703125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.65625
+            },
+            {
+              "half_width": 0.65625,
+              "depth": -0.109375,
+              "longitudinal_semiaxis": 1.2421875
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 3,
+            "maximum_coordinate_error": 8.332089196372294e-08,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.257243627568073e-07,
+            "tolerance": 4e-06
+          }
+        }
+      ]
+    }
+  },
+  "ending_tip": {
+    "control_change": {
+      "previous_vertices": 1069,
+      "changed_vertices": 1069,
+      "removed_positions": 190,
+      "added_positions": 190
+    },
+    "mesh": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "components": 1,
+      "boundary_edges": 88,
+      "euler": 1,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "attributes": {
+        "material": 3,
+        "all_face_colors_preserved": true,
+        "complete_corner_uvs": true
+      },
+      "intersections": {
+        "executor": "CPU represented-triangle spatial query",
+        "count": 0
+      }
+    },
+    "border": {
+      "circular_turns": [
+        {
+          "center": [
+            -2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              -3.5,
+              -3.0
+            ],
+            [
+              -3.0606601717798214,
+              -4.060660171779821
+            ],
+            [
+              -2.0000000000000004,
+              -4.5
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              1.9999999999999998,
+              -4.5
+            ],
+            [
+              3.060660171779821,
+              -4.060660171779821
+            ],
+            [
+              3.5,
+              -3.0
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              3.5,
+              2.5114050237256027
+            ],
+            [
+              2.9032932697166793,
+              3.708927995899644
+            ],
+            [
+              1.5879183081539328,
+              3.953690945186837
+            ]
+          ]
+        },
+        {
+          "center": [
+            0.0,
+            6.620047095405937
+          ],
+          "radius": 3,
+          "sweep_radians": -0.5565993180102229,
+          "samples": [
+            [
+              0.8241633836921345,
+              3.7354752524834676
+            ],
+            [
+              1.8369701987210297e-16,
+              3.620047095405937
+            ],
+            [
+              -0.8241633836921343,
+              3.7354752524834676
+            ]
+          ]
+        },
+        {
+          "center": [
+            -2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              -1.5879183081539332,
+              3.953690945186837
+            ],
+            [
+              -2.90329326971668,
+              3.708927995899644
+            ],
+            [
+              -3.5,
+              2.5114050237256027
+            ]
+          ]
+        }
+      ],
+      "endings": [],
+      "unchanged_tangent_circle_samples": {
+        "witnesses": 15,
+        "maximum_coordinate_error": 1.904638313732221e-07,
+        "tolerance": 4e-06
+      },
+      "junction": {
+        "authored_radius": 0.75,
+        "support_spacing": 0.5,
+        "preserved_incoming_variable_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 3.231431122685535e-08,
+          "tolerance": 4e-06
+        },
+        "exact_two_branch_support_rows": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 1.779086442610378e-07,
+          "tolerance": 4e-06
+        },
+        "physical_tangent_circle_samples": {
+          "witnesses": 30,
+          "maximum_coordinate_error": 2.1522932236450742e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 2.4646505281111786e-08,
+          "tolerance": 4e-06
+        }
+      },
+      "structured_interior": {
+        "rows": 1,
+        "boundary_stations": 16,
+        "guide_station_indices": [
+          0
+        ],
+        "quadratic_guide_samples": {
+          "witnesses": 32,
+          "maximum_coordinate_error": 1.1920928955078125e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "pole_valence": [
+          16
+        ],
+        "limitation": "guided radial rows retain one high-valence terminal pole"
+      },
+      "outlet": {
+        "boundary_vertices": 13,
+        "one_sided_mouth_edges": 12,
+        "unique_indexed_vertices": true,
+        "boundary_degree_two": true,
+        "explanation": "mouth edges belong to the same oriented manifold sheet boundary",
+        "zero_depth_joins": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "authored_complete_mouth_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 1.819553663295892e-07,
+          "tolerance": 4e-06
+        },
+        "expected_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "measured_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "maximum_source_boundary_projection_error": 1.7685091777130957e-07,
+        "exact_original_join_ids": null,
+        "same_revision_source_join_ids_checked": false
+      },
+      "unchanged_incoming_section": {
+        "witnesses": 9,
+        "maximum_coordinate_error": 0.0,
+        "tolerance": 4e-06
+      }
+    },
+    "endings": {
+      "circular_turns": [],
+      "endings": [
+        {
+          "style": "rounded",
+          "length": 1.6875,
+          "tip_half_width": 0.8203125,
+          "tip_floor_half_width": 0.46875,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                -5.5,
+                12.375
+              ],
+              "depth": -0.25,
+              "half_width": 0.8203125,
+              "floor_half_width": 0.46875
+            },
+            {
+              "fraction": 0.25,
+              "chart_position": [
+                -5.078125,
+                12.375
+              ],
+              "depth": -0.2861328125,
+              "half_width": 0.831787109375,
+              "floor_half_width": 0.4765625
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                -4.65625,
+                12.375
+              ],
+              "depth": -0.369140625,
+              "half_width": 0.853515625,
+              "floor_half_width": 0.490234375
+            },
+            {
+              "fraction": 0.75,
+              "chart_position": [
+                -4.234375,
+                12.375
+              ],
+              "depth": -0.4521484375,
+              "half_width": 0.875244140625,
+              "floor_half_width": 0.50390625
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                -3.8125,
+                12.375
+              ],
+              "depth": -0.48828125,
+              "half_width": 0.88671875,
+              "floor_half_width": 0.51171875
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.3359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.21875,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.0859375
+            },
+            {
+              "half_width": 0.46875,
+              "depth": -0.25,
+              "longitudinal_semiaxis": 1.3359375
+            },
+            {
+              "half_width": 0.8203125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.0703125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.64453125,
+              "depth": -0.125,
+              "longitudinal_semiaxis": 1.51171875
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 5,
+            "maximum_coordinate_error": 2.073878011543684e-07,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.3192588560760896e-07,
+            "tolerance": 4e-06
+          }
+        },
+        {
+          "style": "tapered",
+          "length": 1.6875,
+          "tip_half_width": 0.87890625,
+          "tip_floor_half_width": 0.52734375,
+          "depth_fraction": 0.5,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                3.5,
+                12.375
+              ],
+              "depth": -0.21875,
+              "half_width": 0.87890625,
+              "floor_half_width": 0.52734375
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                2.65625,
+                12.375
+              ],
+              "depth": -0.333984375,
+              "half_width": 0.90234375,
+              "floor_half_width": 0.5390625
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                1.8125,
+                12.375
+              ],
+              "depth": -0.44921875,
+              "half_width": 0.92578125,
+              "floor_half_width": 0.55078125
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.3359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.27734375,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.0859375
+            },
+            {
+              "half_width": 0.52734375,
+              "depth": -0.21875,
+              "longitudinal_semiaxis": 1.3359375
+            },
+            {
+              "half_width": 0.87890625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.12890625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.703125,
+              "depth": -0.109375,
+              "longitudinal_semiaxis": 1.51171875
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 3,
+            "maximum_coordinate_error": 2.3148511996140542e-08,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.262997051971638e-07,
+            "tolerance": 4e-06
+          }
+        }
+      ]
+    }
+  },
+  "ending_depth": {
+    "control_change": {
+      "previous_vertices": 1069,
+      "changed_vertices": 1069,
+      "removed_positions": 102,
+      "added_positions": 102
+    },
+    "mesh": {
+      "vertices": 1069,
+      "edges": 2092,
+      "faces": 1024,
+      "components": 1,
+      "boundary_edges": 88,
+      "euler": 1,
+      "signed_volume": null,
+      "all_faces_are_quads": true,
+      "attributes": {
+        "material": 3,
+        "all_face_colors_preserved": true,
+        "complete_corner_uvs": true
+      },
+      "intersections": {
+        "executor": "CPU represented-triangle spatial query",
+        "count": 0
+      }
+    },
+    "border": {
+      "circular_turns": [
+        {
+          "center": [
+            -2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              -3.5,
+              -3.0
+            ],
+            [
+              -3.0606601717798214,
+              -4.060660171779821
+            ],
+            [
+              -2.0000000000000004,
+              -4.5
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            -3.0
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.5707963267948968,
+          "samples": [
+            [
+              1.9999999999999998,
+              -4.5
+            ],
+            [
+              3.060660171779821,
+              -4.060660171779821
+            ],
+            [
+              3.5,
+              -3.0
+            ]
+          ]
+        },
+        {
+          "center": [
+            2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              3.5,
+              2.5114050237256027
+            ],
+            [
+              2.9032932697166793,
+              3.708927995899644
+            ],
+            [
+              1.5879183081539328,
+              3.953690945186837
+            ]
+          ]
+        },
+        {
+          "center": [
+            0.0,
+            6.620047095405937
+          ],
+          "radius": 3,
+          "sweep_radians": -0.5565993180102229,
+          "samples": [
+            [
+              0.8241633836921345,
+              3.7354752524834676
+            ],
+            [
+              1.8369701987210297e-16,
+              3.620047095405937
+            ],
+            [
+              -0.8241633836921343,
+              3.7354752524834676
+            ]
+          ]
+        },
+        {
+          "center": [
+            -2.0,
+            2.5114050237256027
+          ],
+          "radius": 1.5,
+          "sweep_radians": 1.849095985800008,
+          "samples": [
+            [
+              -1.5879183081539332,
+              3.953690945186837
+            ],
+            [
+              -2.90329326971668,
+              3.708927995899644
+            ],
+            [
+              -3.5,
+              2.5114050237256027
+            ]
+          ]
+        }
+      ],
+      "endings": [],
+      "unchanged_tangent_circle_samples": {
+        "witnesses": 15,
+        "maximum_coordinate_error": 1.904638313732221e-07,
+        "tolerance": 4e-06
+      },
+      "junction": {
+        "authored_radius": 0.75,
+        "support_spacing": 0.5,
+        "preserved_incoming_variable_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 3.231431122685535e-08,
+          "tolerance": 4e-06
+        },
+        "exact_two_branch_support_rows": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 1.779086442610378e-07,
+          "tolerance": 4e-06
+        },
+        "physical_tangent_circle_samples": {
+          "witnesses": 30,
+          "maximum_coordinate_error": 2.1522932236450742e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 2.4646505281111786e-08,
+          "tolerance": 4e-06
+        }
+      },
+      "structured_interior": {
+        "rows": 1,
+        "boundary_stations": 16,
+        "guide_station_indices": [
+          0
+        ],
+        "quadratic_guide_samples": {
+          "witnesses": 32,
+          "maximum_coordinate_error": 1.1920928955078125e-07,
+          "tolerance": 4e-06
+        },
+        "authored_pole": {
+          "witnesses": 1,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "pole_valence": [
+          16
+        ],
+        "limitation": "guided radial rows retain one high-valence terminal pole"
+      },
+      "outlet": {
+        "boundary_vertices": 13,
+        "one_sided_mouth_edges": 12,
+        "unique_indexed_vertices": true,
+        "boundary_degree_two": true,
+        "explanation": "mouth edges belong to the same oriented manifold sheet boundary",
+        "zero_depth_joins": {
+          "witnesses": 2,
+          "maximum_coordinate_error": 0.0,
+          "tolerance": 4e-06
+        },
+        "authored_complete_mouth_section": {
+          "witnesses": 11,
+          "maximum_coordinate_error": 1.819553663295892e-07,
+          "tolerance": 4e-06
+        },
+        "expected_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "measured_chart_span": [
+          -2.0,
+          2.0
+        ],
+        "maximum_source_boundary_projection_error": 1.7685091777130957e-07,
+        "exact_original_join_ids": null,
+        "same_revision_source_join_ids_checked": false
+      },
+      "unchanged_incoming_section": {
+        "witnesses": 9,
+        "maximum_coordinate_error": 0.0,
+        "tolerance": 4e-06
+      }
+    },
+    "endings": {
+      "circular_turns": [],
+      "endings": [
+        {
+          "style": "rounded",
+          "length": 1.6875,
+          "tip_half_width": 0.765625,
+          "tip_floor_half_width": 0.4375,
+          "depth_fraction": 0.625,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                -5.5,
+                12.375
+              ],
+              "depth": -0.3125,
+              "half_width": 0.765625,
+              "floor_half_width": 0.4375
+            },
+            {
+              "fraction": 0.25,
+              "chart_position": [
+                -5.078125,
+                12.375
+              ],
+              "depth": -0.3388671875,
+              "half_width": 0.78564453125,
+              "floor_half_width": 0.4501953125
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                -4.65625,
+                12.375
+              ],
+              "depth": -0.400390625,
+              "half_width": 0.826171875,
+              "floor_half_width": 0.474609375
+            },
+            {
+              "fraction": 0.75,
+              "chart_position": [
+                -4.234375,
+                12.375
+              ],
+              "depth": -0.4619140625,
+              "half_width": 0.86669921875,
+              "floor_half_width": 0.4990234375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                -3.8125,
+                12.375
+              ],
+              "depth": -0.48828125,
+              "half_width": 0.88671875,
+              "floor_half_width": 0.51171875
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.1875,
+              "depth": -0.3125,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4375,
+              "depth": -0.3125,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.765625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.015625,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.6015625,
+              "depth": -0.15625,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 5,
+            "maximum_coordinate_error": 1.2771270974099025e-07,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.0596792271732056e-07,
+            "tolerance": 4e-06
+          }
+        },
+        {
+          "style": "tapered",
+          "length": 1.6875,
+          "tip_half_width": 0.8203125,
+          "tip_floor_half_width": 0.4921875,
+          "depth_fraction": 0.625,
+          "stations": [
+            {
+              "fraction": 0.0,
+              "chart_position": [
+                3.5,
+                12.375
+              ],
+              "depth": -0.2734375,
+              "half_width": 0.8203125,
+              "floor_half_width": 0.4921875
+            },
+            {
+              "fraction": 0.5,
+              "chart_position": [
+                2.65625,
+                12.375
+              ],
+              "depth": -0.361328125,
+              "half_width": 0.873046875,
+              "floor_half_width": 0.521484375
+            },
+            {
+              "fraction": 1.0,
+              "chart_position": [
+                1.8125,
+                12.375
+              ],
+              "depth": -0.44921875,
+              "half_width": 0.92578125,
+              "floor_half_width": 0.55078125
+            }
+          ],
+          "tip_floor_longitudinal_semiaxis": 1.359375,
+          "cap_angular_intervals": 4,
+          "cap_band_dimensions": [
+            {
+              "half_width": 0.2421875,
+              "depth": -0.2734375,
+              "longitudinal_semiaxis": 1.109375
+            },
+            {
+              "half_width": 0.4921875,
+              "depth": -0.2734375,
+              "longitudinal_semiaxis": 1.359375
+            },
+            {
+              "half_width": 0.8203125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.6875
+            },
+            {
+              "half_width": 1.0703125,
+              "depth": 0,
+              "longitudinal_semiaxis": 1.9375
+            },
+            {
+              "half_width": 0.65625,
+              "depth": -0.13671875,
+              "longitudinal_semiaxis": 1.5234375
+            }
+          ],
+          "falloff_center_stations": {
+            "witnesses": 3,
+            "maximum_coordinate_error": 9.027364988867248e-08,
+            "tolerance": 4e-06
+          },
+          "tip_offset_half_ellipse": {
+            "witnesses": 25,
+            "maximum_coordinate_error": 2.0596792271732056e-07,
+            "tolerance": 4e-06
+          }
+        }
+      ]
+    }
+  }
+}

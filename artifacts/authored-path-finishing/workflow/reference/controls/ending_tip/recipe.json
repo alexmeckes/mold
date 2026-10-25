@@ -1,0 +1,2834 @@
+{
+  "version": 1,
+  "parameters": {
+    "curvature": {
+      "value": 0.0078125,
+      "min": 0.0078125,
+      "max": 0.015625
+    },
+    "corner_width": {
+      "value": 0.9375,
+      "min": 0.9375,
+      "max": 1
+    },
+    "corner_floor": {
+      "value": 0.5625,
+      "min": 0.5625,
+      "max": 0.625
+    },
+    "corner_depth": {
+      "value": 0.4375,
+      "min": 0.375,
+      "max": 0.4375
+    },
+    "corner_radius": {
+      "value": 3,
+      "min": 3,
+      "max": 3.125
+    },
+    "corner_y": {
+      "value": 3.5,
+      "min": 3.375,
+      "max": 3.5
+    },
+    "thickness": {
+      "value": 0.0625,
+      "min": 0.0625,
+      "max": 0.0625
+    },
+    "interior_pole_x": {
+      "value": 0,
+      "min": -0.5,
+      "max": 0.5
+    },
+    "interior_guide_x": {
+      "value": 0,
+      "min": -0.5,
+      "max": 0.5
+    },
+    "junction_radius": {
+      "value": 0.75,
+      "min": 0.75,
+      "max": 0.875
+    },
+    "junction_support": {
+      "value": 0.5,
+      "min": 0.5,
+      "max": 0.625
+    },
+    "junction_pole_x": {
+      "value": 0,
+      "min": -0.125,
+      "max": 0.125
+    },
+    "ending_length": {
+      "value": 1.6875,
+      "min": 1.125,
+      "max": 1.96875
+    },
+    "ending_tip": {
+      "value": 0.9375,
+      "min": 0.875,
+      "max": 0.9375
+    },
+    "ending_depth": {
+      "value": 0.5,
+      "min": 0.5,
+      "max": 0.625
+    }
+  },
+  "steps": [
+    {
+      "name": "blank",
+      "action": {
+        "kind": "game_surface",
+        "surface": {
+          "kind": "grid",
+          "size": [
+            16,
+            24
+          ],
+          "divisions": [
+            16,
+            24
+          ]
+        },
+        "origin": [
+          0,
+          4,
+          0
+        ],
+        "material": 3
+      }
+    },
+    {
+      "name": "colors",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -8,
+                -8,
+                -4
+              ],
+              "max": [
+                8,
+                16,
+                4
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 384,
+          "max_count": 384
+        },
+        "operation": {
+          "kind": "game",
+          "edit": {
+            "kind": "set_colors",
+            "rgba": [
+              0.12,
+              0.22,
+              0.31,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "exact_y_minus8",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                -8.00001,
+                -4
+              ],
+              "max": [
+                8.00001,
+                -7.99999,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            -8,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_minus7",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                -7.00001,
+                -4
+              ],
+              "max": [
+                8.00001,
+                -6.99999,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            -7,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_minus6",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                -6.00001,
+                -4
+              ],
+              "max": [
+                8.00001,
+                -5.99999,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            -6,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_minus5",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                -5.00001,
+                -4
+              ],
+              "max": [
+                8.00001,
+                -4.99999,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            -5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_minus4",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                -4.00001,
+                -4
+              ],
+              "max": [
+                8.00001,
+                -3.99999,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            -4,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_minus3",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                -3.00001,
+                -4
+              ],
+              "max": [
+                8.00001,
+                -2.99999,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            -3,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_minus2",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                -2.00001,
+                -4
+              ],
+              "max": [
+                8.00001,
+                -1.99999,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            -2,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_minus1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                -1.00001,
+                -4
+              ],
+              "max": [
+                8.00001,
+                -0.99999,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            -1,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_0",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                -1e-05,
+                -4
+              ],
+              "max": [
+                8.00001,
+                1e-05,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                0.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                1.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            1,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_2",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                1.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                2.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            2,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_3",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                2.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                3.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            3,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_4",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                3.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                4.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            4,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_5",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                4.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                5.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            5,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_6",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                5.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                6.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            6,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_7",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                6.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                7.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            7,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_8",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                7.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                8.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            8,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_9",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                8.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                9.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            9,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_10",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                9.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                10.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            10,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_11",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                10.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                11.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            11,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_12",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                11.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                12.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            12,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_13",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                12.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                13.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            13,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_14",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                13.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                14.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            14,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_15",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                14.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                15.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            15,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "exact_y_16",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                15.99999,
+                -4
+              ],
+              "max": [
+                8.00001,
+                16.00001,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 17,
+          "max_count": 17
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            16,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "name": "represented_quads",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -8,
+                -8,
+                -4
+              ],
+              "max": [
+                8,
+                16,
+                4
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 384,
+          "max_count": 384
+        },
+        "operation": {
+          "kind": "set_quad_diagonal",
+          "diagonal": "zero_two"
+        }
+      }
+    },
+    {
+      "name": "curve_minus8",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -8.00001,
+                -8,
+                -4
+              ],
+              "max": [
+                -7.99999,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 64
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_minus7",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -7.00001,
+                -8,
+                -4
+              ],
+              "max": [
+                -6.99999,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 49
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_minus6",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -6.00001,
+                -8,
+                -4
+              ],
+              "max": [
+                -5.99999,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 36
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_minus5",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -5.00001,
+                -8,
+                -4
+              ],
+              "max": [
+                -4.99999,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 25
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_minus4",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -4.00001,
+                -8,
+                -4
+              ],
+              "max": [
+                -3.99999,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 16
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_minus3",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -3.00001,
+                -8,
+                -4
+              ],
+              "max": [
+                -2.99999,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_minus2",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -2.00001,
+                -8,
+                -4
+              ],
+              "max": [
+                -1.99999,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_minus1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -1.00001,
+                -8,
+                -4
+              ],
+              "max": [
+                -0.99999,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_0",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                -1e-05,
+                -8,
+                -4
+              ],
+              "max": [
+                1e-05,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_1",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                0.99999,
+                -8,
+                -4
+              ],
+              "max": [
+                1.00001,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_2",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                1.99999,
+                -8,
+                -4
+              ],
+              "max": [
+                2.00001,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 4
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_3",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                2.99999,
+                -8,
+                -4
+              ],
+              "max": [
+                3.00001,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 9
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_4",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                3.99999,
+                -8,
+                -4
+              ],
+              "max": [
+                4.00001,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 16
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_5",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                4.99999,
+                -8,
+                -4
+              ],
+              "max": [
+                5.00001,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 25
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_6",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                5.99999,
+                -8,
+                -4
+              ],
+              "max": [
+                6.00001,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 36
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "curve_7",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                6.99999,
+                -8,
+                -4
+              ],
+              "max": [
+                7.00001,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 49
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "base",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "vertex_bounds",
+              "min": [
+                7.99999,
+                -8,
+                -4
+              ],
+              "max": [
+                8.00001,
+                16,
+                4
+              ]
+            }
+          },
+          "entity_kind": "vertex",
+          "min_count": 25,
+          "max_count": 25
+        },
+        "operation": {
+          "kind": "transform",
+          "matrix": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ],
+          "offset": [
+            0,
+            0,
+            {
+              "parameter": "curvature",
+              "scale": 64
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "border",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -8,
+                -8,
+                -4
+              ],
+              "max": [
+                8,
+                8,
+                4
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 256,
+          "max_count": 256
+        },
+        "operation": {
+          "kind": "surface_profile_paths_finished",
+          "params": {
+            "base": {
+              "nodes": [
+                {
+                  "position": [
+                    -3.5,
+                    -4.5,
+                    0
+                  ],
+                  "radius": 1.5
+                },
+                {
+                  "position": [
+                    3.5,
+                    -4.5,
+                    0
+                  ],
+                  "radius": 1.5
+                },
+                {
+                  "position": [
+                    3.5,
+                    4.5,
+                    0
+                  ],
+                  "radius": 1.5
+                },
+                {
+                  "position": [
+                    0,
+                    {
+                      "parameter": "corner_y"
+                    },
+                    0
+                  ],
+                  "radius": {
+                    "parameter": "corner_radius"
+                  },
+                  "width": {
+                    "parameter": "corner_width"
+                  },
+                  "floor_width": {
+                    "parameter": "corner_floor"
+                  },
+                  "depth": {
+                    "parameter": "corner_depth"
+                  }
+                },
+                {
+                  "position": [
+                    -3.5,
+                    4.5,
+                    0
+                  ],
+                  "radius": 1.5
+                },
+                {
+                  "position": [
+                    -3.5,
+                    0,
+                    0
+                  ],
+                  "radius": 0
+                },
+                {
+                  "position": [
+                    -8,
+                    0,
+                    0
+                  ],
+                  "radius": 0,
+                  "depth": 0.4375,
+                  "width": 1.75,
+                  "floor_width": 0.875
+                }
+              ],
+              "paths": [
+                {
+                  "nodes": [
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5
+                  ],
+                  "closed": true
+                },
+                {
+                  "nodes": [
+                    5,
+                    6
+                  ],
+                  "closed": false
+                }
+              ],
+              "section": {
+                "width": 0.875,
+                "floor_width": 0.5,
+                "depth": 0.5,
+                "wall_profile": [
+                  {
+                    "offset": 0.1875,
+                    "depth": 0.25
+                  }
+                ],
+                "floor_collar": 0.1875,
+                "shoulder_collar": 0.25,
+                "max_displacement": 1
+              },
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "max_normal_angle_degrees": 30,
+              "max_source_deviation": 0.25,
+              "turn_segments": 2
+            },
+            "interior": {
+              "rows": 1,
+              "pole": [
+                {
+                  "parameter": "interior_pole_x"
+                },
+                0,
+                0
+              ],
+              "guides": [
+                {
+                  "boundary_station": 0,
+                  "control": [
+                    {
+                      "parameter": "interior_guide_x"
+                    },
+                    -1,
+                    0
+                  ]
+                }
+              ]
+            },
+            "junction": {
+              "radius": {
+                "parameter": "junction_radius"
+              },
+              "support_spacing": {
+                "parameter": "junction_support"
+              },
+              "pole_offset": [
+                {
+                  "parameter": "junction_pole_x"
+                },
+                0
+              ],
+              "segments": 2
+            },
+            "endings": [],
+            "outlets": [
+              {
+                "node": 6,
+                "tolerance": 1e-06
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "cage",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -8,
+                8,
+                -4
+              ],
+              "max": [
+                8,
+                16,
+                4
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 128,
+          "max_count": 128
+        },
+        "operation": {
+          "kind": "surface_profile_paths_finished",
+          "params": {
+            "base": {
+              "nodes": [
+                {
+                  "position": [
+                    -5.5,
+                    12.375,
+                    0
+                  ],
+                  "radius": 0
+                },
+                {
+                  "position": [
+                    3.5,
+                    12.375,
+                    0
+                  ],
+                  "radius": 0,
+                  "width": 0.9375,
+                  "floor_width": 0.5625,
+                  "depth": -0.4375
+                }
+              ],
+              "paths": [
+                {
+                  "nodes": [
+                    0,
+                    1
+                  ],
+                  "closed": false
+                }
+              ],
+              "section": {
+                "width": 0.875,
+                "floor_width": 0.5,
+                "depth": -0.5,
+                "wall_profile": [
+                  {
+                    "offset": 0.1875,
+                    "depth": -0.25
+                  }
+                ],
+                "floor_collar": 0.25,
+                "shoulder_collar": 0.25,
+                "max_displacement": 1
+              },
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "max_normal_angle_degrees": 30,
+              "max_source_deviation": 0.25,
+              "turn_segments": 2
+            },
+            "interior": null,
+            "junction": null,
+            "endings": [
+              {
+                "style": "rounded",
+                "length": {
+                  "parameter": "ending_length"
+                },
+                "tip_width": {
+                  "parameter": "ending_tip",
+                  "scale": 0.875
+                },
+                "depth_fraction": {
+                  "parameter": "ending_depth"
+                },
+                "segments": 2,
+                "node": 0
+              },
+              {
+                "style": "tapered",
+                "length": {
+                  "parameter": "ending_length"
+                },
+                "tip_width": {
+                  "parameter": "ending_tip",
+                  "scale": 0.9375
+                },
+                "depth_fraction": {
+                  "parameter": "ending_depth"
+                },
+                "segments": 2,
+                "node": 1
+              }
+            ],
+            "outlets": []
+          }
+        }
+      }
+    },
+    {
+      "name": "shell",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -20,
+                -20,
+                -4
+              ],
+              "max": [
+                20,
+                20,
+                4
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1024
+        },
+        "operation": {
+          "kind": "directional_quad_shell",
+          "params": {
+            "thickness": {
+              "parameter": "thickness"
+            },
+            "placement": "centered",
+            "direction": [
+              0,
+              0,
+              1
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "subdivision",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -20,
+                -20,
+                -4
+              ],
+              "max": [
+                20,
+                20,
+                4
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 4096
+        },
+        "operation": {
+          "kind": "subdivide"
+        }
+      }
+    },
+    {
+      "name": "smooth",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "face_bounds",
+              "min": [
+                -20,
+                -20,
+                -4
+              ],
+              "max": [
+                20,
+                20,
+                4
+              ],
+              "mode": "contained"
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 16384
+        },
+        "operation": {
+          "kind": "set_face_shading",
+          "shading": "smooth"
+        }
+      }
+    }
+  ]
+}

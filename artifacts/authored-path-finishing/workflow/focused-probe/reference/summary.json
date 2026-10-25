@@ -1,0 +1,51 @@
+{
+  "status": "passed",
+  "variants": {
+    "baseline": {
+      "vertices": 8546,
+      "edges": 17088,
+      "faces": 8544,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler": 2,
+      "signed_volume": 23.366651998285885,
+      "all_faces_are_quads": true,
+      "attributes": {
+        "material": 3,
+        "all_face_colors_preserved": true,
+        "complete_corner_uvs": true
+      },
+      "intersections": {
+        "executor": "CPU represented-triangle spatial query",
+        "count": 0
+      },
+      "executor": {
+        "backend": "explicit-reference",
+        "adapter": null
+      }
+    },
+    "changed": {
+      "vertices": 8546,
+      "edges": 17088,
+      "faces": 8544,
+      "components": 1,
+      "boundary_edges": 0,
+      "euler": 2,
+      "signed_volume": 23.368149376894845,
+      "all_faces_are_quads": true,
+      "attributes": {
+        "material": 3,
+        "all_face_colors_preserved": true,
+        "complete_corner_uvs": true
+      },
+      "intersections": {
+        "executor": "CPU represented-triangle spatial query",
+        "count": 0
+      },
+      "executor": {
+        "backend": "explicit-reference",
+        "adapter": null
+      }
+    }
+  }
+}

@@ -669,6 +669,14 @@ The selected disk interior is remeshed, including the area inside a closed borde
 consume named output roles instead of retaining interior references. Native
 recovery requires `surface_profile_paths_v1`.
 
+For additional shaping, discover `surface_profile_paths_finished` and read the
+[finishing contract](authored-path-finishing.md). Its `base` contains the original
+path controls; additional controls address recipe-local nodes and interior stations,
+not generated IDs. The separate native capability is `authored_path_finishing_v1`.
+Finishing controls have narrower topology and placement requirements than an
+unmodified path. Check the feature guide before choosing a boundary outlet or
+interior fill, and inspect the regenerated named roles after each parameter edit.
+
 ### Flexible quad connections
 
 [Adaptive bridges and generated fills](flexible-quad-connections.md) retain existing

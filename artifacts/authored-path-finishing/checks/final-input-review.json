@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "source_and_rust_tests_unchanged": true,
+  "only_change": {
+    "scripts/verify_authored_path_finishing.py": {
+      "before": "9124e730271064dbb42d675bc55e14c08479ee5f0ca89c60122b143c7928061e",
+      "after": "ce86eef70d24a2bdabe04c1941ddba3d419aa1b01ff4462ce4d537b61e0f2fee"
+    }
+  },
+  "reason": "Changed acceptance ending_length directly from rejected1.125 to passing1.40625. No production code or precision guard changed.",
+  "python_refresh": {
+    "command": "python3 -m unittest discover -s scripts -p 'test_*.py'",
+    "passed": 76,
+    "failed": 0,
+    "log": "python-final.log"
+  }
+}

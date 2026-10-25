@@ -1,0 +1,91 @@
+{
+  "status": "passed",
+  "probe_only": true,
+  "input_sha256": {
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-finishing-cli-snapshot-20261025-d/mesh-cli": "dc69f1cd424c909060bda385a60e48916e3462b8e6ff233fd5702038a0c2f903",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/docs/examples/authored-path-finishing.jsonl": "3f26c3bbfbdd816df5f83d472b0b6aabfdb323208f8c21910c8c079d0d862aaf",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/docs/examples/authored-surface-paths.jsonl": "9c5d5cda5dd1ca0b4869b51ab1ab4a10400f1c861e69fa70de0a523fdf331f84",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_authored_path_finishing.py": "ce86eef70d24a2bdabe04c1941ddba3d419aa1b01ff4462ce4d537b61e0f2fee",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_modeling_composition.py": "040621ec211c63c9cbf47bc0a04f44493f8a28932545cc7232a6ffcd700fb836",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_local_quad_detail.py": "a4121c34631665850f221d0ce3b5f4a2841023f6254514fcc85ec86a08136bb1",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_quad_bevel_routes.py": "864c7c0242fb35d0226885d5cd9a13bbdf7e3e831de87049b6734b947bca9057",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_agent_workflow.py": "4222adb3cbf77c96d4b7aff0f486eedb89f9c8b925851382713ddf45f85dac41",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_local_quad_contours.py": "2146637a18f63e0a53ba1f672b4ea221eabbe30b84441efb5be42ca4002907a1",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_controlled_bevels.py": "a8a92d45f0f2747b060e663ea3442422641ac3d5cd2d1855d640b34d3ced672e",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_flexible_quad_connections.py": "af939775c887b29ced000dc02b27d8cf00cd31aa8f0a605abc10cfd92d326c1b",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_blended_end_quality.py": "e6aeecb795c7cd35a718d18e629c35acdcdcfe01b3939dc7b8450c0f6a63524d",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_surface_profile_quality.py": "e68820a2f2d6d1866ecd1b7959e4d8f295bd60d35dce58d426b921b940e5b668",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_surface_profiles.py": "819e61fc78d15d3129a88a2992cd8abb889d923cb5f2de78979f701914a662db",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_subdivision_surface_control.py": "0b31c5d6c040cc5994486b1ec68749714e982d9142ad17cf4b16269ddbe47652",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_profile_transitions.py": "5338d0234bcdfee5119dce84448541edbcf3c7478725548880eaf0355e9ddabf",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_quad_profile_graph.py": "a7a2dc7296fef3317a5a13602b11c371e7f30c3d3c0f0bed51dc70588bae9389",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_subdivision_form_controls.py": "6b075390b430218022cd63368397cf6f73af7e4689ea29d4794078d3119054e7",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_quad_shape_control.py": "5fed2fa5da9f4a80a61332d7c8bbdebde9108dc5e062c1387a093cd10ee051e3",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_constrained_subdivision.py": "c0ecb767957f8d99ca8ded9856d79702e9e7cb6f26f72fd959c0a6f841a9347d",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_quad_detail_junctions.py": "dfb8987016d84098a97870863e4dc9154ff0e960ba48aae05f72e634fe5ebac4",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_curved_modeling.py": "cb2afe8d5aa582b34723c532999336ae46d0ca23b929428fc9232e7a84cc105b",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_extended_end_quality.py": "78427023af038f0b97de687338fb675ac9e6efdfc9d0e7facd7d923808f8058d",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_curved_profiles.py": "62b1c451790b0bf58fd17e729e91bd9393c07129021649f7bb71dc49d1fc4874",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_connected_bevels.py": "9ff40f416006f70146ed7c93c18cec1882be6961f0ed5153d9e6058c887506b6",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_extended_profiles.py": "5989c7410bcea4c9c86d897cd9a34a728f2d1a6a3796ac654c70ceee981a0f28",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_curved_character.py": "b448acfabe40da1ccf681d6dd43357111d10e0e0b0fba775491e48b501db2d54",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_surface_following.py": "e177711144d82c0851573a79706ab38ef7cb8922a19b5173f552c06fc47fc5d9",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_quad_profile_network.py": "983c4c2c0a7490de8efb63c4f14626b06a1569a5d1b3caed3af49da7d3a14355",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/curved_profile_metrics.py": "1b2134544362e18424c2cde4bba8ccbebacc0c11cadb38ff3c32c9d2c856997c",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/authored_path_finishing_oracles.py": "4769b9311c8b8eba708b62497aacd187ffd84c80558ba15556e3e12decc19126",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/profile_transition_metrics.py": "d1ed9c8fcbe1830a486a3b56c1c4ceba9bcb660c0c35879c1834b5f4f45d9441",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_authored_surface_paths.py": "e0bde35a3b9c815a3f92c53777c7195b522a7285c2857afe78215989356cfc13",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/authored_path_oracles.py": "05d5d0dacd4c93131ce184598cc1e1cc8724699d286451b7b262e0cbbb36fac3",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/check.py": "084ea421835d11a8850699570c5be67eb99cb4cc00bbe7a919918455d4cc162c"
+  },
+  "reports": {
+    "reference": {
+      "baseline": {
+        "vertices": 8546,
+        "edges": 17088,
+        "faces": 8544,
+        "components": 1,
+        "boundary_edges": 0,
+        "euler": 2,
+        "signed_volume": 23.366651998285885,
+        "all_faces_are_quads": true,
+        "attributes": {
+          "material": 3,
+          "all_face_colors_preserved": true,
+          "complete_corner_uvs": true
+        },
+        "intersections": {
+          "executor": "CPU represented-triangle spatial query",
+          "count": 0
+        },
+        "executor": {
+          "backend": "explicit-reference",
+          "adapter": null
+        }
+      },
+      "changed": {
+        "vertices": 8546,
+        "edges": 17088,
+        "faces": 8544,
+        "components": 1,
+        "boundary_edges": 0,
+        "euler": 2,
+        "signed_volume": 23.368149376894845,
+        "all_faces_are_quads": true,
+        "attributes": {
+          "material": 3,
+          "all_face_colors_preserved": true,
+          "complete_corner_uvs": true
+        },
+        "intersections": {
+          "executor": "CPU represented-triangle spatial query",
+          "count": 0
+        },
+        "executor": {
+          "backend": "explicit-reference",
+          "adapter": null
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "status": "reviewed",
+  "reviewer": "root",
+  "executor": "Apple M5 Pro / Metal",
+  "browser": "actual in-app browser screenshot inspection",
+  "screenshots_sha256": {
+    "metal-cage-isometric.png": "df4699a6d00d4163b63acd68a9c598f8b15e1823080aff3bf9a90e2790ef7529",
+    "metal-cage-top.png": "274edef96d65670ad7219f1dc0113b9df49d993bd7eea0a797a2bb022f91489b",
+    "metal-smooth-shaded.png": "3241c4db3bfe1cd48f11e789a00fecd1062998e561e3a929dfd4ad6fa590c82f",
+    "metal-smooth-wire.png": "2ac5ea42406f79f432353cc49de7fdb486c2f30b829b2045fe3e3921051ff527"
+  },
+  "source_viewer_sha256": {
+    "cage": "7a9e0896435d57b533ec35632d5fdec0cd56fc5419e98b07e22301148bd20f43",
+    "smooth": "f1ff600ecdc3835e930460720b869cc1586c2c568bcca3b81651dba215d5d13f"
+  },
+  "limitations": [
+    "Nonuniform shoulder layout and valence16 interior pole",
+    "Visible junction/collar waviness; numerical regressions retained",
+    "Visual inspection is not proof of continuous surface quality"
+  ]
+}

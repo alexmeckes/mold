@@ -3,8 +3,13 @@
 use super::*;
 
 mod contour;
+mod finishing;
 mod flat;
+mod interior;
 mod shoulder;
+pub use finishing::{
+    Ending, EndingStyle, FinishedParams, InteriorFill, InteriorGuide, JunctionBlend, Outlet,
+};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "AuthoredSurfaceProfileParams")]
@@ -119,6 +124,24 @@ pub fn build(
     source: &PolyMesh,
     faces: &[FaceId],
     params: &Params,
+) -> Result<OperationPlan, ModelError> {
+    build_impl(source, faces, params, None)
+}
+
+pub fn build_finished(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    params: &FinishedParams,
+) -> Result<OperationPlan, ModelError> {
+    finishing::validate(params)?;
+    build_impl(source, faces, &params.base, Some(params))
+}
+
+fn build_impl(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    params: &Params,
+    finishing: Option<&FinishedParams>,
 ) -> Result<OperationPlan, ModelError> {
     boundary_extrude::source_budget(source)?;
     validate(source)?;
@@ -300,8 +323,75 @@ pub fn build(
     for f in chart.faces.values_mut() {
         f.quad_diagonal = None;
     }
+    // Outlet mouths may retire selected boundary stations, but never an
+    // attached exterior owner or marked source-boundary edge.
+    if let Some(finish) = finishing {
+        for outlet in &finish.outlets {
+            let endpoint = finish.base.nodes[outlet.node as usize].position;
+            let q = project(endpoint);
+            let width = finish.base.nodes[outlet.node as usize]
+                .width
+                .unwrap_or(params.section.width)
+                + params.section.shoulder_collar;
+            let mut touched = false;
+            for edge in source.edges.values() {
+                if incidence.get(&key(edge.vertices)) != Some(&1) {
+                    continue;
+                }
+                let a = project(source.vertices[&edge.vertices[0]].map(f64::from));
+                let b = project(source.vertices[&edge.vertices[1]].map(f64::from));
+                let d = sub(b, a);
+                let length = d[0].hypot(d[1]);
+                let t = ((q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1]) / (length * length);
+                let gap = ((q[0] - a[0]) * d[1] - (q[1] - a[1]) * d[0]).abs() / length;
+                if gap <= tangent_length * 1e-10
+                    && t > -width / length + 1e-10
+                    && t < 1. + width / length - 1e-10
+                {
+                    touched = true;
+                    let owners = source
+                        .faces
+                        .values()
+                        .filter(|f| {
+                            f.boundary_corner_pairs().is_ok_and(|pairs| {
+                                pairs.iter().any(|(a, b)| {
+                                    key([f.vertices[*a], f.vertices[*b]]) == key(edge.vertices)
+                                })
+                            })
+                        })
+                        .count();
+                    if owners != 1 || edge.seam || edge.crease != 0. {
+                        return Err(unsupported(
+                            "outlet mouth requires unmarked actual source-boundary edges without exterior owners",
+                        ));
+                    }
+                }
+            }
+            if !touched {
+                return Err(unsupported(
+                    "outlet endpoint must lie exactly on an actual source boundary",
+                ));
+            }
+            let mouth_vertices = boundary
+                .iter()
+                .filter(|v| {
+                    let d = sub(project(source.vertices[v].map(f64::from)), q);
+                    d[0].hypot(d[1]) < width - tangent_length * 1e-10
+                })
+                .copied()
+                .collect::<BTreeSet<_>>();
+            if source.faces.iter().any(|(id, f)| {
+                !selected.contains(id) && f.vertices.iter().any(|v| mouth_vertices.contains(v))
+            }) {
+                return Err(unsupported(
+                    "outlet cannot retire mouth vertices attached to unselected exterior faces",
+                ));
+            }
+        }
+    }
     let project_source = |v: VertexId| project(source.vertices[&v].map(f64::from));
-    let (flat, flat_precise) = flat::build(&chart, faces, params, &project, &project_source)?;
+    let (flat, flat_precise) =
+        flat::build(&chart, faces, params, &project, &project_source, finishing)?;
     let generated = flat
         .topology
         .vertices
@@ -466,8 +556,13 @@ pub fn build(
             .fold(0., f64::max);
         unsupported(format!(
             "surface lift precision audit: {error}; minimum triangle altitude \
-             {feature} on face {}; maximum coordinate error {max_error}",
+             {feature} on face {} {:?}; maximum coordinate error {max_error}",
             feature_face.0,
+            lifted.faces[&feature_face]
+                .vertices
+                .iter()
+                .map(|v| lifted.vertices[v])
+                .collect::<Vec<_>>(),
         ))
     })?;
     for id in &flat.output_roles["faces"] {

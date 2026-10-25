@@ -50,6 +50,7 @@ pub mod program_support_rows;
 pub mod program_surface_control;
 pub mod program_surface_profile_network;
 pub mod program_surface_profile_paths;
+pub mod program_surface_profile_paths_finished;
 pub mod program_variable_shell;
 pub mod schema;
 pub mod targets;
@@ -250,6 +251,9 @@ pub enum SelectionOperation {
     },
     SurfaceProfilePaths {
         params: Box<program_surface_profile_paths::SelectionParams>,
+    },
+    SurfaceProfilePathsFinished {
+        params: Box<program_surface_profile_paths_finished::SelectionParams>,
     },
     SurfaceProfileNetwork {
         graph: String,
@@ -2071,6 +2075,12 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             faces: faces()?,
             params: params.clone(),
         },
+        SelectionOperation::SurfaceProfilePathsFinished { params } => {
+            Operation::SurfaceProfilePathsFinished {
+                faces: faces()?,
+                params: params.clone(),
+            }
+        }
         SelectionOperation::SurfaceProfileNetwork { graph, params } => {
             Operation::SurfaceProfileNetwork {
                 faces: faces()?,

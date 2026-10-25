@@ -1,5 +1,19 @@
 # Recorded verification
 
+The [authored path-finishing milestone](../artifacts/authored-path-finishing/verification.md)
+adds guided interior rows/poles, physical branch blends/supports, rounded/tapered
+endings and true shared-topology boundary outlets. The combined panel has
+**1,024 cage → 2,136 shell → 8,544 subdivision quads**, exactly reaching the
+shell's unchanged source-face ceiling. All **20 complete CPU/Metal mesh pairs and
+20 GLB byte pairs match exactly**; all 40 exports pass Khronos validation without
+errors or warnings. Both native cages reopen, restore parameters and derive their
+finishes. The final gate passes **1,769 Rust tests** and **76 Python tests**, strict
+Clippy and reference/Metal smoke. Quality remains mixed: worst junction-normal
+deviation against the legacy cage increases **33.3° → 45.3°**, while deviation
+against the independently authored rounded-junction target decreases **24.1° →
+15.1°**. High-valence fill, finite sampling and precision/resource limits remain
+explicit. Optimization remains paused.
+
 The [authored surface-path milestone](../artifacts/authored-surface-paths/verification.md)
 adds paths independent of source edges, sampled circular turns and station controls,
 concave closed borders, and one shared-topology branch. The curved panel has

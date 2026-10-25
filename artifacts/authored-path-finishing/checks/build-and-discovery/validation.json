@@ -1,0 +1,18 @@
+{
+  "validated_utc": "2026-10-25T07:33:50.378888+00:00",
+  "binary_sha256": "9491eb9ccd6ceeb8699bb0efc17900d7aaf7b2e3a9f602f111c3a6ac3bcee8a7",
+  "binary_present_in_retained_evidence": false,
+  "build_exit_code": 0,
+  "build_reported_elapsed": "3m 56s",
+  "build_completion_output": "Finished `release` profile [optimized] target(s) in 3m 56s",
+  "build_completion_note": "Completion result transcribed from the successful final-source build tool result; a separate full build log was not saved.",
+  "source_manifest_sha256": "e3ac7119fba09446574e925a3e9f79c0e2531fdfb099ecd23b597a826d4b2d7c",
+  "source_manifest_entries": 271,
+  "source_manifest_mismatches": [],
+  "source_manifest_validated_at_build_copy": true,
+  "source_manifest_validated_at_retention": true,
+  "legacy_description_baseline_sha256": "6a1752fb261b28264099ca0d90c83df745df667a2e2dd4dbed3c94ef4a2952ef",
+  "legacy_description_final_sha256": "6a1752fb261b28264099ca0d90c83df745df667a2e2dd4dbed3c94ef4a2952ef",
+  "legacy_description_bytes": 17649,
+  "legacy_description_bytes_equal": true
+}

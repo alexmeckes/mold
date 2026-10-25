@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "local_markdown_files": 11,
+  "local_file_links_checked": 469,
+  "missing": [],
+  "example_jsonl_syntax": true,
+  "example_execution": "Both frozen reference and Metal acceptance runs passed",
+  "final_rust_sources_and_tests_match_passed_gate": true,
+  "documented_python_fixture_delta_only": [
+    "scripts/verify_authored_path_finishing.py"
+  ],
+  "pre_existing_artifacts_and_benchmarks_unchanged": true
+}

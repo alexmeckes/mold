@@ -435,6 +435,10 @@ pub enum Operation {
         faces: Vec<FaceId>,
         params: Box<authored_surface_profiles::Params>,
     },
+    SurfaceProfilePathsFinished {
+        faces: Vec<FaceId>,
+        params: Box<authored_surface_profiles::FinishedParams>,
+    },
     SurfaceProfileNetwork {
         faces: Vec<FaceId>,
         edges: Vec<EdgeId>,
@@ -1910,6 +1914,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             edges,
             params,
         } => return quad_profile_network::build_blended(source, faces, edges, params),
+        Operation::SurfaceProfilePathsFinished { faces, params } => {
+            return authored_surface_profiles::build_finished(source, faces, params);
+        }
         Operation::SurfaceProfilePaths { faces, params } => {
             return authored_surface_profiles::build(source, faces, params);
         }
@@ -2659,6 +2666,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::QuadProfileGraph { .. }
         | Operation::QuadProfileNetworkRefined { .. }
         | Operation::QuadProfileNetworkBlended { .. }
+        | Operation::SurfaceProfilePathsFinished { .. }
         | Operation::SurfaceProfilePaths { .. }
         | Operation::SurfaceProfileNetwork { .. }
         | Operation::QuadProfileNetworkExtended { .. }

@@ -12,6 +12,16 @@ fn unit(d: [f64; 2]) -> Result<[f64; 2], ModelError> {
     Ok(d.map(|x| x / length))
 }
 
+fn valid_section(s: &Section, c: [f64; 3]) -> bool {
+    c.iter().all(|v| v.is_finite())
+        && c[1] > s.floor_collar
+        && c[0] > c[1]
+        && s.shoulder_collar <= c[0]
+        && c[2] != 0.
+        && c[2].signum() == s.depth.signum()
+        && c[2].abs() <= s.max_displacement
+}
+
 fn graph(p: &Params, project: &impl Fn([f64; 3]) -> [f64; 2]) -> Result<SampledGraph, ModelError> {
     if !(2..=32).contains(&p.nodes.len())
         || !(1..=2).contains(&p.paths.len())
@@ -91,15 +101,7 @@ fn graph(p: &Params, project: &impl Fn([f64; 3]) -> [f64; 2]) -> Result<SampledG
         || s.depth == 0.
         || s.depth.abs() > s.max_displacement
         || s.shoulder_collar > s.width
-        || controls.iter().any(|c| {
-            !c.iter().all(|v| v.is_finite())
-                || c[1] <= s.floor_collar
-                || c[0] <= c[1]
-                || s.shoulder_collar > c[0]
-                || c[2] == 0.
-                || c[2].signum() != s.depth.signum()
-                || c[2].abs() > s.max_displacement
-        })
+        || controls.iter().any(|c| !valid_section(s, *c))
     {
         return Err(invalid(
             "authored sections require finite positive separated widths/collars and same-sign bounded depths",
@@ -259,8 +261,32 @@ pub(super) fn build(
     p: &Params,
     project_world: &impl Fn([f64; 3]) -> [f64; 2],
     project_source: &impl Fn(VertexId) -> [f64; 2],
+    finishing: Option<&FinishedParams>,
 ) -> Result<(OperationPlan, BTreeMap<VertexId, [f64; 3]>), ModelError> {
-    let (nodes, adj, turn_nodes, junction_nodes) = graph(p, project_world)?;
+    let (mut nodes, mut adj, turn_nodes, junction_nodes) = graph(p, project_world)?;
+    let mut round = BTreeMap::new();
+    let mut outlets = BTreeSet::new();
+    if let Some(finish) = finishing {
+        finishing::prepare_graph(
+            p,
+            finish,
+            project_world,
+            &mut nodes,
+            &mut adj,
+            &mut round,
+            &mut outlets,
+        )?;
+        if nodes.values().any(|(_, c)| !valid_section(&p.section, *c)) {
+            return Err(invalid(
+                "finished sampled sections require finite positive separated widths/collars and same-sign bounded depths",
+            ));
+        }
+    }
+    let outlet_frame = outlets.first().map(|id| {
+        let q = nodes[id].0;
+        let d = sub(nodes[&adj[id][0]].0, q);
+        (q, d)
+    });
     let parent = &source.faces[&faces[0]];
     let mut uses = BTreeMap::<[VertexId; 2], Vec<(VertexId, VertexId)>>::new();
     let mut old = BTreeSet::new();
@@ -357,14 +383,20 @@ pub(super) fn build(
                 (*id, (*q, [width, width, z * c[2]]))
             })
             .collect();
-        shapes.push(contour::shape(&local, &adj)?);
+        shapes.push(contour::shape(
+            &local,
+            &adj,
+            &round,
+            &outlets,
+            finishing.and_then(|f| f.junction.as_ref()),
+        )?);
     }
     let base = &shapes[0];
     if shapes.iter().any(|shape| {
-        shape
-            .cells
-            .iter()
-            .any(|(poly, _)| !positive(&shape.points, poly))
+        shape.cells.iter().any(|(poly, _)| {
+            let points = contour::cell_points(shape, poly);
+            !positive(&points, &(0..points.len()).collect::<Vec<_>>())
+        })
     }) {
         return Err(unsupported(
             "authored offset produces a collapsed, concave or reversing local run",
@@ -374,16 +406,14 @@ pub(super) fn build(
     // concave pocket pinching shut. Audit each nested footprint independently.
     for shape in &shapes {
         for i in 0..shape.cells.len() {
-            let a = shape.cells[i]
-                .0
-                .iter()
-                .map(|j| shape.points[*j].q)
+            let a = contour::cell_points(shape, &shape.cells[i].0)
+                .into_iter()
+                .map(|point| point.q)
                 .collect::<Vec<_>>();
             for j in 0..i {
-                let b = shape.cells[j]
-                    .0
-                    .iter()
-                    .map(|k| shape.points[*k].q)
+                let b = contour::cell_points(shape, &shape.cells[j].0)
+                    .into_iter()
+                    .map(|point| point.q)
                     .collect::<Vec<_>>();
                 let overlap = (1..b.len() - 1)
                     .map(|k| polygon_area(&clip(a.clone(), [b[0], b[k], b[k + 1]])))
@@ -444,6 +474,24 @@ pub(super) fn build(
     // Split each edge-owned half-strip longitudinally. Only centerline and
     // outer-rail midpoints are necessary; internal station spokes stay whole.
     for (poly, role) in &base.cells {
+        let outlet_center = if !outlets.is_empty() {
+            Some(add(
+                &mut mesh,
+                &Point {
+                    q: if poly.len() == 3 {
+                        shoulder::quality_center(std::array::from_fn(|i| base.points[poly[i]].q))
+                    } else {
+                        std::array::from_fn(|k| {
+                            poly.iter().map(|i| base.points[*i].q[k]).sum::<f64>()
+                                / poly.len() as f64
+                        })
+                    },
+                    z: poly.iter().map(|i| base.points[*i].z).sum::<f64>() / poly.len() as f64,
+                },
+            )?)
+        } else {
+            None
+        };
         let mut midpoint = |a: usize, b: usize| -> Result<VertexId, ModelError> {
             let pair = (a.min(b), a.max(b));
             if let Some(v) = mids.get(&pair) {
@@ -451,15 +499,30 @@ pub(super) fn build(
             }
             let v = add(
                 &mut mesh,
-                &Point {
-                    q: mix(base.points[a].q, base.points[b].q, 0.5),
-                    z: (base.points[a].z + base.points[b].z) * 0.5,
-                },
+                &base
+                    .curved_midpoints
+                    .get(&pair)
+                    .cloned()
+                    .unwrap_or_else(|| Point {
+                        q: mix(base.points[a].q, base.points[b].q, 0.5),
+                        z: (base.points[a].z + base.points[b].z) * 0.5,
+                    }),
             )?;
             mids.insert(pair, v);
             Ok(v)
         };
-        if poly.len() == 3 {
+        if !outlets.is_empty() {
+            let center = outlet_center.unwrap();
+            for i in 0..poly.len() {
+                let a = poly[i];
+                let b = poly[(i + 1) % poly.len()];
+                let d = poly[(i + poly.len() - 1) % poly.len()];
+                quads.push((
+                    [vertices[a], midpoint(a, b)?, center, midpoint(d, a)?],
+                    role.clone(),
+                ));
+            }
+        } else if poly.len() == 3 {
             let m = midpoint(poly[1], poly[2])?;
             quads.push((
                 [vertices[poly[0]], vertices[poly[1]], m, vertices[poly[2]]],
@@ -501,10 +564,17 @@ pub(super) fn build(
                 out.push(add(&mut mesh, a)?);
                 out.push(add(
                     &mut mesh,
-                    &Point {
-                        q: mix(a.q, b.q, 0.5),
-                        z: (a.z + b.z) * 0.5,
-                    },
+                    &shape
+                        .curved_midpoints
+                        .get(&(
+                            ring[i].min(ring[(i + 1) % ring.len()]),
+                            ring[i].max(ring[(i + 1) % ring.len()]),
+                        ))
+                        .cloned()
+                        .unwrap_or_else(|| Point {
+                            q: mix(a.q, b.q, 0.5),
+                            z: (a.z + b.z) * 0.5,
+                        }),
                 )?);
             }
             shape_rings.push(out);
@@ -526,6 +596,15 @@ pub(super) fn build(
             }
             for i in 0..a.len() {
                 let j = (i + 1) % a.len();
+                if let Some((origin, inward)) = outlet_frame {
+                    let qa = precise.borrow()[&a[i]];
+                    let qj = precise.borrow()[&a[j]];
+                    if finishing::on_mouth([qa[0], qa[1]], origin, inward, scale)
+                        && finishing::on_mouth([qj[0], qj[1]], origin, inward, scale)
+                    {
+                        continue;
+                    }
+                }
                 let (role, extra) = if k == 0 {
                     ("floor", Some("floor_collar".to_string()))
                 } else if k == rings.len() - 2 {
@@ -537,7 +616,7 @@ pub(super) fn build(
             }
         }
     }
-    let last = rings.last().unwrap();
+    let last = rings.last().unwrap().clone();
     let positions = mesh
         .vertices
         .keys()
@@ -563,12 +642,66 @@ pub(super) fn build(
             "authored network requires one exterior contour",
         ));
     }
-    let shoulder = shoulder::shoulder_quads(&mut mesh, &boundary, exterior[0], &chart, &mut add)?;
+    let mut mouth_joins = Vec::new();
+    let shoulder = if let Some((origin, inward)) = outlet_frame {
+        let mut outer = exterior[0].clone();
+        let (quads, joins) = finishing::outlet_shoulder(
+            &mut mesh,
+            source,
+            &boundary,
+            &mut outer,
+            &positions,
+            origin,
+            inward,
+            finishing.unwrap().outlets[0].tolerance,
+            !round.is_empty(),
+            &shapes.last().unwrap().junction_centers,
+            &mut role_quads,
+            &mut add,
+        )?;
+        mouth_joins = joins.values().copied().collect();
+        for layer in &mut rings {
+            for ring in layer {
+                for v in ring {
+                    if let Some(to) = joins.get(v) {
+                        *v = *to;
+                    }
+                }
+            }
+        }
+        quads
+    } else {
+        shoulder::shoulder_quads(
+            &mut mesh,
+            &boundary,
+            exterior[0],
+            &chart,
+            !finishing.is_some_and(|f| f.junction.is_some() || !f.endings.is_empty()),
+            !round.is_empty(),
+            &shapes.last().unwrap().junction_centers,
+            &mut add,
+        )?
+    };
     for q in shoulder {
         role_quads.push((q, "shoulders".into(), Some("shoulder_transition".into())));
     }
+    let mut interior_stations = Vec::new();
+    let mut interior_samples = Vec::new();
+    let mut interior_poles = Vec::new();
     // A circuit's zero-depth interior is remeshed, with the same shared midpoint rule.
     for ring in last.iter().filter(|r| signed(r) < 0.) {
+        if let Some(fill) = finishing.and_then(|f| f.interior.as_ref()) {
+            interior_stations
+                .extend((0..ring.len() / 2).map(|i| ring[(ring.len() - 2 * i) % ring.len()]));
+            let (quads, samples, pole) =
+                interior::quads(&mut mesh, ring, &positions, fill, project_world, &mut add)?;
+            interior_samples.extend(samples);
+            interior_poles.push(pole);
+            for q in quads {
+                role_quads.push((q, "shoulders".into(), Some("interior_fill".into())));
+            }
+            continue;
+        }
         let mut coarse = (0..ring.len())
             .step_by(2)
             .map(|i| ring[i])
@@ -644,7 +777,8 @@ pub(super) fn build(
     if role_quads.len() > 8192 || mesh.vertices.len() > 32768 {
         return Err(unsupported("authored generated topology budget exceeded"));
     }
-    let precise = precise.into_inner();
+    let mut precise = precise.into_inner();
+    precise.retain(|v, _| mesh.vertices.contains_key(v));
     let mut fields = quad_profile_graph::Fields::source(source, faces, parent)?;
     fields.sample(source, faces, &project, generated)?;
     let mut roles = [
@@ -671,6 +805,19 @@ pub(super) fn build(
         if let Some(extra) = extra {
             roles.entry(extra).or_default().push(id);
         }
+    }
+    if !outlets.is_empty() {
+        // The removed mouth cap and retired source-mouth stations can leave
+        // intentionally unused construction samples; publish only live nodes.
+        let live = mesh
+            .faces
+            .values()
+            .flat_map(|f| f.vertices.iter().copied())
+            .collect::<BTreeSet<_>>();
+        mesh.vertices.retain(|v, _| live.contains(v));
+        mesh.edges
+            .retain(|_, e| e.vertices.iter().all(|v| live.contains(v)));
+        precise.retain(|v, _| live.contains(v));
     }
     let ids = roles["faces"].clone();
     // Maximize the minimum ideal and represented triangle altitude before
@@ -730,6 +877,47 @@ pub(super) fn build(
         .collect::<BTreeMap<_, _>>();
     plan.vertex_roles
         .insert("path_samples".into(), center.values().copied().collect());
+    if finishing.and_then(|f| f.interior.as_ref()).is_some() {
+        for (i, v) in interior_stations.iter().enumerate() {
+            plan.vertex_roles
+                .insert(format!("interior_station_{i}"), vec![*v]);
+        }
+        plan.vertex_roles
+            .insert("interior_stations".into(), interior_stations);
+        plan.vertex_roles
+            .insert("interior_guides".into(), interior_samples.clone());
+        plan.vertex_roles
+            .insert("interior_rows".into(), interior_samples);
+        plan.vertex_roles
+            .insert("interior_poles".into(), interior_poles);
+    }
+    if finishing.and_then(|f| f.junction.as_ref()).is_some() {
+        let mut supports = BTreeSet::new();
+        for id in &junction_nodes {
+            let neighbor = finishing::branch_neighbor(p, project_world, &nodes, &adj, *id)?;
+            supports.insert(center[&neighbor]);
+            for second in &adj[&neighbor] {
+                if second != id {
+                    supports.insert(center[second]);
+                }
+            }
+        }
+        plan.vertex_roles
+            .insert("junction_support".into(), supports.into_iter().collect());
+        plan.vertex_roles.insert(
+            "junction_poles".into(),
+            junction_nodes.iter().map(|v| center[v]).collect(),
+        );
+    }
+    if finishing.is_some_and(|f| !f.endings.is_empty()) {
+        let tips = adj
+            .iter()
+            .filter(|(_, ns)| ns.len() == 1)
+            .filter(|(id, _)| round.contains_key(id))
+            .map(|(id, _)| center[id])
+            .collect();
+        plan.vertex_roles.insert("ending_tips".into(), tips);
+    }
     plan.vertex_roles.insert(
         "turns".into(),
         turn_nodes.iter().map(|v| center[v]).collect(),
@@ -764,12 +952,74 @@ pub(super) fn build(
             .insert(name.clone(), rings[k].iter().flatten().copied().collect());
         boundary_extrude::install_edge_role(&mut plan, name, &pairs);
     }
-    plan.vertex_roles
-        .insert("boundary".into(), boundary.clone());
+    plan.vertex_roles.insert(
+        "boundary".into(),
+        boundary
+            .iter()
+            .filter(|v| plan.topology.vertices.contains_key(v))
+            .copied()
+            .collect(),
+    );
     let pairs = (0..boundary.len())
         .map(|i| key([boundary[i], boundary[(i + 1) % boundary.len()]]))
         .collect();
     boundary_extrude::install_edge_role(&mut plan, "boundary", &pairs);
+    if let Some((origin, inward)) = outlet_frame {
+        let live = plan
+            .topology
+            .faces
+            .values()
+            .flat_map(|f| f.vertices.iter().copied())
+            .collect::<BTreeSet<_>>();
+        for role in plan.vertex_roles.values_mut() {
+            role.retain(|v| live.contains(v));
+        }
+        for role in plan.edge_roles.values_mut() {
+            role.retain(|e| plan.topology.edges.contains_key(e));
+        }
+        plan.vertex_roles.insert(
+            "outlet_joins".into(),
+            mouth_joins
+                .into_iter()
+                .filter(|v| live.contains(v))
+                .collect(),
+        );
+        let incidence = plan
+            .topology
+            .faces
+            .values()
+            .flat_map(|f| (0..4).map(|i| key([f.vertices[i], f.vertices[(i + 1) % 4]])))
+            .fold(BTreeMap::<_, usize>::new(), |mut m, e| {
+                *m.entry(e).or_default() += 1;
+                m
+            });
+        let pairs = incidence
+            .iter()
+            .filter(|(e, count)| {
+                **count == 1
+                    && e.iter().all(|v| {
+                        let point = precise.get(v).copied().unwrap_or_else(|| positions[v]);
+                        let raw = &p.nodes[finishing.unwrap().outlets[0].node as usize];
+                        let width =
+                            raw.width.unwrap_or(p.section.width) + p.section.shoulder_collar;
+                        let delta = sub([point[0], point[1]], origin);
+                        finishing::on_mouth([point[0], point[1]], origin, inward, scale)
+                            && delta[0].hypot(delta[1]) <= width + scale * 1e-10
+                    })
+            })
+            .map(|(e, _)| *e)
+            .collect();
+        boundary_extrude::install_edge_role(&mut plan, "outlet_mouth", &pairs);
+        plan.vertex_roles.insert(
+            "outlet_mouth".into(),
+            plan.edge_roles["outlet_mouth"]
+                .iter()
+                .flat_map(|e| plan.topology.edges[e].vertices)
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect(),
+        );
+    }
     for role in ["turns", "junctions"] {
         let vs = &plan.vertex_roles[role];
         let fs = plan.output_roles["floor"]

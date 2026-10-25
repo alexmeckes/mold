@@ -1,0 +1,18 @@
+{
+  "validated_utc": "2026-10-25T07:42:42.948807+00:00",
+  "binary_sha256": "dc69f1cd424c909060bda385a60e48916e3462b8e6ff233fd5702038a0c2f903",
+  "binary_present_in_retained_evidence": false,
+  "build_exit_code": 0,
+  "build_reported_elapsed": "3m 42s",
+  "build_log_sha256": "45cf1a52248db39d552ddcb43032127a34476642854ff1393f7283aa98272ee6",
+  "source_manifest_sha256": "3fde298da4cce37d785f5b4c06e2b2e3539ce6c293717ca205fef109d54d1ba5",
+  "source_manifest_entries": 271,
+  "source_manifest_mismatches": [],
+  "source_manifest_validated_at_build_copy": true,
+  "source_manifest_validated_at_retention": true,
+  "legacy_description_baseline_sha256": "6a1752fb261b28264099ca0d90c83df745df667a2e2dd4dbed3c94ef4a2952ef",
+  "legacy_description_final_sha256": "6a1752fb261b28264099ca0d90c83df745df667a2e2dd4dbed3c94ef4a2952ef",
+  "legacy_description_bytes": 17649,
+  "legacy_description_bytes_equal": true,
+  "supersedes": "snapshot-c"
+}
