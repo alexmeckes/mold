@@ -1,0 +1,34 @@
+{
+  "status": "passed",
+  "executor": "Independent Python readback of retained files",
+  "retained_files_verified": 305,
+  "exact_pairs": 24,
+  "quality": [
+    {
+      "stage": "quality_finished",
+      "regions": 10,
+      "samples": 2890,
+      "exact_cpu_gpu_metrics": true,
+      "fixed_regions_and_target_families": true
+    },
+    {
+      "stage": "quality_transitioned",
+      "regions": 10,
+      "samples": 2890,
+      "exact_cpu_gpu_metrics": true,
+      "fixed_regions_and_target_families": true
+    },
+    {
+      "stage": "quality_changed",
+      "regions": 10,
+      "samples": 2890,
+      "exact_cpu_gpu_metrics": true,
+      "fixed_regions_and_target_families": true
+    }
+  ],
+  "original_baseline_quality_exact": true,
+  "physical_faces_preserved": 676,
+  "all_original_source_faces_covered": 384,
+  "all_24_tangent_boundary_edges_audited": true,
+  "native_limit_unchanged_bytes": 67108864
+}

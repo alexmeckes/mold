@@ -1,0 +1,9 @@
+{
+  "scope": "Discovery metadata only; no Rust geometry, document, serialization, schema types, recipe, bound or shader changes",
+  "before_sha256": "68142acef570970c383cf524a4efa4d9dae4c8cce2cf5966b349ebac424e6b6f",
+  "after_sha256": "c20215f8b1ce5587becbb21f284e76a36ce523ed87043d293750925630676ec6",
+  "changes": [
+    "Advertise inherited faces role for generated pole and tangent patches",
+    "Distinguish shoulder bridge seam charts from continuous replacement-annulus interiors"
+  ]
+}

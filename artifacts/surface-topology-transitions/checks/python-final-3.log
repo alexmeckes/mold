@@ -1,0 +1,8 @@
+................................................[format] cargo fmt --all --check
+..[reference-smoke] Discovery, transactions, previews and native roundtrip
+[gpu-smoke] Actual GPU execution and exact mesh comparison
+................................
+----------------------------------------------------------------------
+Ran 82 tests in 2.336s
+
+OK

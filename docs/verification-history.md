@@ -1,5 +1,19 @@
 # Recorded verification
 
+The [surface topology transition milestone](../artifacts/surface-topology-transitions/verification.md)
+adds generated pole-splitting patches, controlled shoulder replacements and
+finite tangent-controlled junction patches. The same curved panel has **1,023
+cage → 2,134 shell → 8,536 subdivision quads**. All **12 complete CPU/Metal mesh
+pairs and 12 GLB pairs** agree exactly; all 24 exports pass Khronos validation
+without errors or warnings. Editable recovery passes within the original 64 MiB
+native limit using exact source-reference subsets, verified against complete
+full-reference cages. The workspace gate passes **1,788 Rust tests**; the final
+Python suite passes **82 tests**. Central interior height RMS improves
+**0.002780 → 0.001880**, while junction variation changes only about **0.0285%**,
+junction normal RMS regresses slightly and worst junction metrics are unchanged.
+All ten physical quality grids retain full coverage and all regressions are
+recorded. Optimization remains paused.
+
 The [authored path-finishing milestone](../artifacts/authored-path-finishing/verification.md)
 adds guided interior rows/poles, physical branch blends/supports, rounded/tapered
 endings and true shared-topology boundary outlets. The combined panel has

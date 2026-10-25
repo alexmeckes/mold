@@ -13770,5 +13770,258 @@
         }
       }
     }
+  },
+  "generated_pole_patch": {
+    "selection": "One consistently oriented quad disk with 1..64 faces and one even 16..64-vertex boundary",
+    "constraints": [
+      "Generates a bounded rectangular grid with one fully interior two-cell edge rotation; no caller-authored quad arrays or automatic general retopology.",
+      "Grid width short_side>=4, height=boundary_count/2-short_side>=3; width*height<=64. pole_cell [x,y] requires x>=1, x+2<width, y>=1, y+1<height. The rotation generates two valence-3 and two valence-5 interior poles; remaining interior vertices have valence4.",
+      "boundary_anchor must uniquely identify one boundary vertex within positive finite anchor_tolerance. Boundary order follows the selected disk winding.",
+      "Fixed-boundary graph averaging uses iterations1..4096 and tolerance(0,1], measured against minimum boundary edge length. Optional immutable reference projects free interior vertices. Nonconvergence and invalid geometry reject atomically.",
+      "Finite positive max_distance<=1e6 is conservatively rounded down and certified bidirectionally over complete represented source/candidate triangles using quad_patch_replace; uncertifiable bounds reject.",
+      "Inherits quad_patch_replace field, protected-edge, precision, topology and spatial validation; boundary/outside geometry and fields remain exact. References remain revision-scoped.",
+      "Physical f64 controls accept Scalar program values; integer layout controls and embedded reference are static. Native replay requires surface_topology_transitions_v1."
+    ],
+    "attribute_policy": "Fixed boundary IDs, positions, corner fields and edge policies; unselected geometry and fields exact. Compatible generated interior UV0/UV1/colors sample selected source triangles. Uniform source material/shading and selected-face ancestry retained; protected retired edges reject.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [
+      "boundary",
+      "interior"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5"
+    ],
+    "native_capability": "surface_topology_transitions_v1",
+    "example": {
+      "kind": "generated_pole_patch",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "params": {
+          "boundary_anchor": [
+            0,
+            0,
+            0
+          ],
+          "anchor_tolerance": 0.001,
+          "short_side": 4,
+          "pole_cell": [
+            1,
+            1
+          ],
+          "max_distance": 0.1,
+          "iterations": 2048,
+          "tolerance": 1e-05
+        }
+      }
+    },
+    "example_context": "Illustrative revision-scoped face IDs; requires an existing compatible sixteen-face quad disk with a suitable fixed boundary."
+  },
+  "controlled_shoulder_transition": {
+    "selection": "Two disjoint oriented open boundary edge loops, each4..64 edges, same parity, larger count at most twice smaller",
+    "constraints": [
+      "Generates ordered quad shoulder rows at1..8 strictly increasing spacing fractions in(0,1). Retained endpoint rails remain exact. Interior points are authored linear physical correspondences between the aligned rails.",
+      "Anchors uniquely resolve within positive finite anchor_tolerance. First traversal follows source winding; second reverses while retaining its anchor.",
+      "Unequal counts n<m require exactly(m-n)/2 distinct nonoverlapping two-coarse-edge transition_starts, with starts in0..n-2. transition_row selects an interval between generated rows:1<=transition_row<spacing.len(). Equal counts require transition_row0 and no starts.",
+      "Optional pole_bias in (0,0.5] moves each fine transition pole away from the coarse row toward the next neighboring row by that fraction of the available row gap. Omitted/null retains the authored spacing row exactly. This bounded local transition control can resolve collinear straight-rail sectors; it does not guarantee valid topology for arbitrary rails.",
+      "Unequal transition interval produces n+(m-n)/2 quads with interior3/5 poles. Other intervals are regular strips. For36/48 rails, two interior rows and transition_row1 produce36+42+48=126 quads.",
+      "Uniform source-owner material/shading, coherent optional corner channels and supported fields required. Source faces and existing edge metadata retained; new interior edges are seams with zero crease.",
+      "Finite f64 targets audited against represented shortest features; invalid folds, intersections, unsupported correspondence, precision and resource exhaustion reject atomically.",
+      "Optional replace_faces selects an existing annulus for atomic replacement retaining both boundary rails, including an actual sheet perimeter without an exterior owner. Direct arrays, named selection and count-checked program targets resolve replacement faces separately. Optional immutable reference projects free interior rows.",
+      "Direct arrays, named second selection and separately count-checked program second target. Geometric controls accept Scalar program values. Native replay requires surface_topology_transitions_v1."
+    ],
+    "attribute_policy": "Original source faces and edge fields remain exact when bridging. Annulus replacement preserves complete boundary fields and outside geometry; inserted UV0/UV1/colors sample the original annulus, retaining uniform material/shading and ancestry. Protected retired internal seams/creases reject. Bridge charts mark new interior edges as seams with crease zero. Annulus replacement creates continuous interior edges with seam false and crease zero.",
+    "face_roles": [
+      "faces",
+      "shoulders"
+    ],
+    "edge_roles": [
+      "first",
+      "second"
+    ],
+    "vertex_roles": [
+      "first",
+      "second",
+      "inserted",
+      "poles_3",
+      "poles_5",
+      "row_N"
+    ],
+    "native_capability": "surface_topology_transitions_v1",
+    "example": {
+      "kind": "controlled_shoulder_transition",
+      "parameters": {
+        "first": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "second": [
+          5,
+          6,
+          7,
+          8
+        ],
+        "params": {
+          "first_anchor": [
+            0,
+            0,
+            0
+          ],
+          "second_anchor": [
+            0,
+            0,
+            1
+          ],
+          "anchor_tolerance": 0.001,
+          "spacing": [
+            0.25,
+            0.75
+          ],
+          "transition_row": 0,
+          "transition_starts": []
+        }
+      }
+    },
+    "example_context": "Illustrative revision-scoped boundary edge IDs; both loops must already be exposed and consistently oriented."
+  },
+  "tangent_junction_patch": {
+    "selection": "One connected consistently oriented quad disk, 1..64 faces, even16..64-vertex boundary; exterior owner across each edge unless explicitly allowing an original sheet boundary",
+    "native_capability": "surface_topology_transitions_v1",
+    "constraints": [
+      "allow_sheet_boundary defaults false. When true, actual free sheet edges retain exact original geometry and compare their generated-owner triangle normal against the ORIGINAL selected source-owner triangle normal. Shared boundary edges still compare actual adjacent source/candidate triangles. Every boundary angle is checked; free-edge slope retention is not an exterior continuity guarantee.",
+      "base uses generated_pole_patch layout, anchor, solver, reference, precision, field, resource and conservative represented-distance contracts. The boundary remains exact.",
+      "incoming contains3..4 distinct boundary_station indices in anchored boundary order, each with finite nonzero direction and cross_section vectors. Each selected station must have a unique adjacent generated interior continuation; unsupported corners or shared continuations reject.",
+      "Positive finite blend_extent imposes each incoming tangent displacement on the adjacent interior continuation. Remaining free vertices use the bounded harmonic solve. Cross sections define the authored incoming tangent frame.",
+      "Finite max_boundary_angle_radians in (0,pi/2] bounds actual geometric normals of adjacent represented triangles across every boundary edge. Failure rejects atomically; this finite audit does not establish analytic tangent continuity or limit-surface smoothness.",
+      "Authored f64 geometric controls accept Scalar program values. Embedded immutable reference and integer layout/station controls remain static. Consume generated patch and pole roles after regeneration; entity references are revision-scoped."
+    ],
+    "attribute_policy": "Inherits generated_pole_patch and quad_patch_replace: exact boundary/outside geometry and fields, coherent sampled interior UV0/UV1/colors, uniform material/shading and replacement-face ancestry; retired protected edges reject.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [
+      "boundary",
+      "interior",
+      "sheet_boundary",
+      "matched_boundary"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "interior",
+      "poles_3",
+      "poles_5",
+      "tangent_guides",
+      "guide_N"
+    ],
+    "example": {
+      "kind": "tangent_junction_patch",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "params": {
+          "base": {
+            "boundary_anchor": [
+              0,
+              0,
+              0
+            ],
+            "anchor_tolerance": 0.001,
+            "short_side": 4,
+            "pole_cell": [
+              1,
+              1
+            ],
+            "max_distance": 0.1,
+            "iterations": 4096,
+            "tolerance": 1e-05
+          },
+          "incoming": [
+            {
+              "boundary_station": 1,
+              "direction": [
+                0,
+                1,
+                0
+              ],
+              "cross_section": [
+                1,
+                0,
+                0
+              ]
+            },
+            {
+              "boundary_station": 5,
+              "direction": [
+                -1,
+                0,
+                0
+              ],
+              "cross_section": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "boundary_station": 9,
+              "direction": [
+                0,
+                -1,
+                0
+              ],
+              "cross_section": [
+                -1,
+                0,
+                0
+              ]
+            }
+          ],
+          "blend_extent": 0.1,
+          "max_boundary_angle_radians": 0.1
+        }
+      }
+    },
+    "example_context": "Illustrative revision-scoped face IDs and recipe-local stations; requires an existing compatible disk and exterior tangent fields."
   }
 }

@@ -890,7 +890,39 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "surface_topology_transitions_v1",
+        diagnostic: "surface topology transitions require surface_topology_transitions_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_surface_topology_transitions,
+                uses_surface_topology_transitions,
+                uses_surface_topology_transitions,
+            )
+        },
+    },
 ];
+
+fn uses_surface_topology_transitions<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "generated_pole_patch"
+                            | "controlled_shoulder_transition"
+                            | "tangent_junction_patch"
+                    )
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed surface topology data serializes"))
+}
 
 fn uses_goals<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {

@@ -1,0 +1,484 @@
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 7m 02s
+     Running unittests src/lib.rs (target/release/deps/mesh_document-8c87f3b6f57f88ea)
+
+running 8 tests
+test program_surface_topology::tests::explicitly_empty_replacement_does_not_fall_back_to_bridge_mode ... ok
+test program_surface_topology::tests::parameter_references_preserve_all_geometric_f64_controls ... ok
+test program_surface_topology::tests::scalar_controls_preserve_f64_and_targets_are_count_checked ... ok
+test program_surface_topology::tests::discovery_exposes_three_api_shapes_scalars_and_pole_roles ... ok
+test program_surface_topology::tests::serde_rejects_unknown_controls_and_wrapper_fields ... ok
+test native::tests::surface_topology_capability_guards_all_api_shapes_and_ledgers ... ok
+test program_surface_topology::tests::named_selections_preview_commit_native_continue_and_invalid_edits_are_atomic ... ok
+test program_surface_topology::tests::topology_programs_preview_replay_regenerate_and_native_continue ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 202 filtered out; finished in 2.96s
+
+     Running tests/anatomy_modeling.rs (target/release/deps/anatomy_modeling-f05551594ec76867)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/anatomy_programs.rs (target/release/deps/anatomy_programs-6b9d3ee3d8e400c7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/angled_modeling.rs (target/release/deps/angled_modeling-2766b5f8021b947b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/append_profile.rs (target/release/deps/append_profile-515e431aa4f430a9)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/boundary_shape_primitives.rs (target/release/deps/boundary_shape_primitives-2047d30917f34e29)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/character_modeling.rs (target/release/deps/character_modeling-ece234201df0d6de)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/closed_path_features.rs (target/release/deps/closed_path_features-30af7acf9cd0cbdd)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/components_review.rs (target/release/deps/components_review-32ed27db34d5f35f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/composable.rs (target/release/deps/composable-6ffe28a895212a90)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/concave_offsets.rs (target/release/deps/concave_offsets-bb38e516140e4f26)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/connected_bevel.rs (target/release/deps/connected_bevel-0750c42953c9410d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/curved_region_extrude.rs (target/release/deps/curved_region_extrude-eaa2343687efb8a4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/curved_uv.rs (target/release/deps/curved_uv-4c6040b743a5f801)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/dissolve.rs (target/release/deps/dissolve-c0e4a11f7ddc4595)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/edge_flange.rs (target/release/deps/edge_flange-06dfe0e89342f052)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/edge_frame_primitives.rs (target/release/deps/edge_frame_primitives-9ef4aef13c199acb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/edited_opening_rim.rs (target/release/deps/edited_opening_rim-b606b03093006c57)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/elbow_modeling_primitives.rs (target/release/deps/elbow_modeling_primitives-ac322d26c2b6774c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/extrude_normal_region.rs (target/release/deps/extrude_normal_region-c2a7571ee21c2a03)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/extrusion_primitives.rs (target/release/deps/extrusion_primitives-ab581bc2fb48b083)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/face_conversion.rs (target/release/deps/face_conversion-b43fc558e615f6c8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/face_subdivide.rs (target/release/deps/face_subdivide-0bb3b1fdd464754f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/facial_bands.rs (target/release/deps/facial_bands-d6bdc830279ade2c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/facial_deformation.rs (target/release/deps/facial_deformation-7f52649b33e63591)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/facial_fill.rs (target/release/deps/facial_fill-6b293c50c46d3725)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/feature_patterns.rs (target/release/deps/feature_patterns-3a4f00ab857eb4e8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/finishing_attributes.rs (target/release/deps/finishing_attributes-56624658fb271685)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/fit_edge_chain.rs (target/release/deps/fit_edge_chain-2610177727bd67fa)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/fit_loop_curve.rs (target/release/deps/fit_loop_curve-9ec3272333842ff0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/fit_patch_boundary.rs (target/release/deps/fit_patch_boundary-424e5594b9bb95b5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/fitted_panel.rs (target/release/deps/fitted_panel-24320d15bb34bfa6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/game_assets.rs (target/release/deps/game_assets-ddb49b8cadacb45d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/game_curves.rs (target/release/deps/game_curves-7523a7e1f60ae993)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/guarded_transactions.rs (target/release/deps/guarded_transactions-20cfac6cc1573125)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/individual_faces.rs (target/release/deps/individual_faces-3effbb8f450e5161)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/inset_curved_region.rs (target/release/deps/inset_curved_region-9e5e0fb8e33b96ae)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/integrated_pockets.rs (target/release/deps/integrated_pockets-51f50bff3884247c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/knife_path.rs (target/release/deps/knife_path-71fb4f4d097efccc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/live_components.rs (target/release/deps/live_components-cfd1b203da311ad5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/loop_connections.rs (target/release/deps/loop_connections-fb997b28be0f28ea)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/mechanical_modeling.rs (target/release/deps/mechanical_modeling-d3e7ba793660f343)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/mesh_edge_vertex.rs (target/release/deps/mesh_edge_vertex-2376311ac8be65f3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/mesh_shaping.rs (target/release/deps/mesh_shaping-75f7b0c16dc04041)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/modeling_composition_profiles.rs (target/release/deps/modeling_composition_profiles-605738eab8c25a14)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/modeling_composition_shell.rs (target/release/deps/modeling_composition_shell-d6f1fc60d45c21ad)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/modeling_primitives.rs (target/release/deps/modeling_primitives-397f0d2dae6a4611)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/opening_rim.rs (target/release/deps/opening_rim-1a7b61e356476387)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/organic_character.rs (target/release/deps/organic_character-6b5a6b4bfefe572d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/panel_seat.rs (target/release/deps/panel_seat-1e7fef72e2b1e656)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/partial_quad_strip_remove.rs (target/release/deps/partial_quad_strip_remove-0c8cbf1edf7d3ad8)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/path_features.rs (target/release/deps/path_features-bde657bed0880b54)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/pocket_finishing.rs (target/release/deps/pocket_finishing-9b17f6cd12ac802f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/program_review.rs (target/release/deps/program_review-498f8a1ee0d8dc81)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.00s
+
+     Running tests/quad_modeling.rs (target/release/deps/quad_modeling-1020fa5bcc8958fc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/quad_pole_relocate.rs (target/release/deps/quad_pole_relocate-1871931f684ab3e4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/quad_pole_route.rs (target/release/deps/quad_pole_route-cba82ee0f983eecc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/quad_region_inset.rs (target/release/deps/quad_region_inset-0a4dccce9632b38b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/quad_support_rows.rs (target/release/deps/quad_support_rows-52edbb6bee5b819c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/raised_profile.rs (target/release/deps/raised_profile-9ee2f3a17eacff02)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/revolve.rs (target/release/deps/revolve-9412623ff6991ad5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/rip.rs (target/release/deps/rip-63a3954405a09471)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/rounded_bevel.rs (target/release/deps/rounded_bevel-41ba29952fa524e2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/semantic_targets.rs (target/release/deps/semantic_targets-adbf824146b1d775)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/shaped_opening_rim.rs (target/release/deps/shaped_opening_rim-a0a3084121bdb488)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/shell_finishing.rs (target/release/deps/shell_finishing-cb01c65e7286e8ef)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/shoulder_modeling_primitives.rs (target/release/deps/shoulder_modeling_primitives-dfe5d850defbea9f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+
+     Running tests/solid_tools.rs (target/release/deps/solid_tools-2ab8e0766a04f76b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/solved_partial_quad_strip_remove.rs (target/release/deps/solved_partial_quad_strip_remove-276bbcf2d66ffbef)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/subdivision_crease_fair.rs (target/release/deps/subdivision_crease_fair-f97b2b61a1379ee6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/subdivision_patch_fair.rs (target/release/deps/subdivision_patch_fair-17f5497dd46a2806)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/subdivision_topology.rs (target/release/deps/subdivision_topology-0bb6bc94b560d1de)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/surface_attach.rs (target/release/deps/surface_attach-2be2bb5ed022497d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/sweep_constructors.rs (target/release/deps/sweep_constructors-0d92e127a2f4c283)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/transactions.rs (target/release/deps/transactions-d0337fc9b1bf473e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests/variable_shell_targets.rs (target/release/deps/variable_shell_targets-c10914507992693f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+     Running tests/vertex_bevel.rs (target/release/deps/vertex_bevel-0ddf82ec0de34871)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/vertex_slide.rs (target/release/deps/vertex_slide-1b1772e56f1ba6a2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/wrist_topology_primitives.rs (target/release/deps/wrist_topology_primitives-0e5952cbd65afc54)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+

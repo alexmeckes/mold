@@ -1,0 +1,22 @@
+{
+  "status": "passed",
+  "executor": "CPU Draft202012Validator; explicit-reference discovery, not geometry execution",
+  "binary_sha256": "0a3db57ad7f29e076676f7a6bd8dd1af588a720d7acce75f6492e77dc32b89cd",
+  "example": "docs/examples/surface-topology-transitions.jsonl",
+  "example_sha256": "664542a2110ab76e733db729c660837289d5b8e11e70306a43a28704827e8cb5",
+  "schema_sha256": "b199f994950206c7d9490b5d3ed9fc11f855cfa481b733aeb40cf1cb5c05868f",
+  "schema_gzip_sha256": "d5ddec294cdc2a3ad8da9755af8f3730bbbbb11b0e1cbde605540c22f8456689",
+  "checks": [
+    "Runtime Draft202012 request schema valid",
+    "Full parameterized example apply requests validate",
+    "generated_pole_patch: direct contract example valid",
+    "generated_pole_patch: unknown field rejected",
+    "generated_pole_patch: Scalar object in direct f64 field rejected",
+    "controlled_shoulder_transition: direct contract example valid",
+    "controlled_shoulder_transition: unknown field rejected",
+    "controlled_shoulder_transition: Scalar object in direct f64 field rejected",
+    "tangent_junction_patch: direct contract example valid",
+    "tangent_junction_patch: unknown field rejected",
+    "tangent_junction_patch: Scalar object in direct f64 field rejected"
+  ]
+}

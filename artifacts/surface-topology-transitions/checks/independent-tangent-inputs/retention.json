@@ -1,0 +1,29 @@
+{
+  "status": "losslessly_verified",
+  "files": [
+    {
+      "original_name": "protocol.json",
+      "retained_name": "protocol.json.gz",
+      "original_bytes": 18820545,
+      "retained_bytes": 745529,
+      "original_sha256": "b87ee41125c2919b4598f43e019e3c33c499aa06e40ed3b72025edacb1db6626",
+      "retained_sha256": "14b6266f05cdcd2c863fe81add9456b764dd57a974f32650ea8986ea88e5215c"
+    },
+    {
+      "original_name": "result.mesh.json",
+      "retained_name": "result.mesh.json.gz",
+      "original_bytes": 747803,
+      "retained_bytes": 71348,
+      "original_sha256": "1a3433b7cd29adc29c74ccc87bffec6400f21b7302ab8628df2c2e8dc3011143",
+      "retained_sha256": "cc1c2aba1202d6053d259c555989fd709326dd8523fa1914fc4670569153c7ef"
+    },
+    {
+      "original_name": "source.native.json",
+      "retained_name": "source.native.json.gz",
+      "original_bytes": 24920097,
+      "retained_bytes": 713638,
+      "original_sha256": "ba3134c174feb95a9962013d0d422a58ef311feec4d743921f20edc097233e8b",
+      "retained_sha256": "a223c191858e14b5e43a2b89e69f10831dc41f9de92172ff767522e5b2d0fe6d"
+    }
+  ]
+}

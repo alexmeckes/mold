@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "typed_schemas_exact": true,
+  "changed_contract_fields": {
+    "generated_pole_patch": [
+      "face_roles"
+    ],
+    "controlled_shoulder_transition": [
+      "attribute_policy"
+    ],
+    "tangent_junction_patch": [
+      "face_roles"
+    ]
+  },
+  "inputs": {
+    "artifacts/local/surface-topology-final-probe-1/reference/discovery/contracts.json": "60eb205a3930675ac846f54e28fbb7e93795bd413e3cc6b451015c76a965e29d",
+    "artifacts/local/surface-topology-root-review-1/final-discovery/operations.json": "e8fc4705990a4bafed636404e6357d4e6cae01731363f1aa4f147c94ae707690"
+  }
+}

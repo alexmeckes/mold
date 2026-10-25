@@ -1,0 +1,31 @@
+{
+  "reviewer": "root",
+  "method": "CUA in-app browser on actual Metal final workflow 3",
+  "captures": [
+    {
+      "file": "metal-cage-isometric.png",
+      "sha256": "eeaa2c1280786f52d828e56902970096294f8fb32d8e9721599d9c5e1c52b25a"
+    },
+    {
+      "file": "metal-cage-top.png",
+      "sha256": "94a3c666745822cb1d8a24c6ea6074afcbb07b21e91de2132e5aa7e26c63bee8"
+    },
+    {
+      "file": "metal-smooth-shaded.png",
+      "sha256": "82fb1cd91e9c763f36fcf9a2318c766bf04a9daa894ab4e462a224b436a9a4ee"
+    },
+    {
+      "file": "metal-smooth-wire.png",
+      "sha256": "012e9e971e399f98b1663146dc1cc531f5b563bc8e2235d2c00acdc03a76a23b"
+    }
+  ],
+  "viewer_inputs": {
+    "transitioned": "36d206f835448e2348e0a5ba18a827fa6ef7cdb4314e1025afc57a3bd7e436c0",
+    "smooth": "b9b3bbb8d0b18b1b32829ac7218b8d3ea10d7170e3fbc32d3a3630c6b117cff8"
+  },
+  "observations": [
+    "Connected cage layouts and original profile silhouette remain visible.",
+    "Long, skewed cage quads remain; shaded finish shows local waviness.",
+    "No obvious cracks in these views. Screenshots do not certify global quality or analytic continuity."
+  ]
+}

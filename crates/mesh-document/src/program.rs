@@ -300,6 +300,18 @@ pub enum Edit {
         second: Target,
         params: Box<crate::program_quad_connections::Bridge>,
     },
+    TangentJunctionPatch {
+        params: Box<mesh_model::tangent_junction_patch::Params<Scalar>>,
+    },
+    GeneratedPolePatch {
+        params: Box<mesh_model::generated_pole_patch::Params<Scalar>>,
+    },
+    ControlledShoulderTransition {
+        second: Target,
+        #[serde(default)]
+        replace_faces: Option<Target>,
+        params: Box<mesh_model::controlled_shoulder_transition::Params<Scalar>>,
+    },
     GuidedIrregularQuadFill {
         params: Box<crate::program_quad_connections::Fill>,
     },
@@ -1427,7 +1439,8 @@ impl Edit {
     }
     fn bridge_target(&self) -> Option<&Target> {
         match self {
-            Self::AdaptiveQuadBridge { second, .. }
+            Self::ControlledShoulderTransition { second, .. }
+            | Self::AdaptiveQuadBridge { second, .. }
             | Self::RetopoBridge { second, .. }
             | Self::QuadTransitionBridge { second, .. }
             | Self::CurvedBridge { second, .. }
@@ -1624,6 +1637,25 @@ impl Edit {
             Self::AdaptiveQuadBridge { params, .. } => SelectionOperation::AdaptiveQuadBridge {
                 second: String::new(),
                 params: Box::new(params.compile(p)?),
+            },
+            Self::TangentJunctionPatch { params } => SelectionOperation::TangentJunctionPatch {
+                params: Box::new(crate::program_surface_topology::compile_junction(
+                    params, p,
+                )?),
+            },
+            Self::GeneratedPolePatch { params } => SelectionOperation::GeneratedPolePatch {
+                params: Box::new(crate::program_surface_topology::compile_pole(params, p)?),
+            },
+            Self::ControlledShoulderTransition {
+                params,
+                replace_faces,
+                ..
+            } => SelectionOperation::ControlledShoulderTransition {
+                second: String::new(),
+                replace_faces: replace_faces.as_ref().map(|_| String::new()),
+                params: Box::new(crate::program_surface_topology::compile_shoulder(
+                    params, p,
+                )?),
             },
             Self::GuidedIrregularQuadFill { params } => {
                 SelectionOperation::GuidedIrregularQuadFill {
@@ -2732,6 +2764,15 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        crate::program_surface_topology::validate_targets(operation, target)?;
+                        if let Edit::ControlledShoulderTransition {
+                            replace_faces: Some(patch),
+                            ..
+                        } = operation
+                        {
+                            patch.validate(&names.difference(&body_names).cloned().collect())?;
+                            dependencies.push(patch);
+                        }
                         crate::program_quad_connections::validate_targets(operation, target)?;
                         crate::program_curved_modeling::validate_targets(operation, target)?;
                         crate::program_connected_bevel::validate_targets(operation, target)?;
@@ -3796,13 +3837,29 @@ impl Step {
                         *seed = seed_name;
                     }
                 }
+                if let (
+                    Edit::ControlledShoulderTransition {
+                        replace_faces: Some(patch),
+                        ..
+                    },
+                    SelectionOperation::ControlledShoulderTransition { replace_faces, .. },
+                ) = (operation, &mut compiled)
+                {
+                    let selected = patch
+                        .resolve(c, &self.name)
+                        .map_err(|e| attach_step(&self.name, e))?;
+                    let name = format!("shoulder_patch:{}", self.name);
+                    c.selections.insert(name.clone(), selected);
+                    *replace_faces = Some(name);
+                }
                 if let Some(second) = operation.bridge_target() {
                     let selected = second
                         .resolve(c, &self.name)
                         .map_err(|e| attach_step(&self.name, e))?;
                     let second_name = format!("bridge_second:{}", self.name);
                     c.selections.insert(second_name.clone(), selected);
-                    if let SelectionOperation::AdaptiveQuadBridge { second, .. }
+                    if let SelectionOperation::ControlledShoulderTransition { second, .. }
+                    | SelectionOperation::AdaptiveQuadBridge { second, .. }
                     | SelectionOperation::RetopoBridge { second, .. }
                     | SelectionOperation::QuadTransitionBridge { second, .. }
                     | SelectionOperation::CurvedBridge { second, .. }

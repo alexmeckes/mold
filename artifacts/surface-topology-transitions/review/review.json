@@ -1,0 +1,32 @@
+{
+  "reviewer": "root",
+  "method": "CUA in-app browser, final actual-Metal workflow2 exports",
+  "captures": [
+    {
+      "file": "metal-cage-isometric.png",
+      "sha256": "eeaa2c1280786f52d828e56902970096294f8fb32d8e9721599d9c5e1c52b25a"
+    },
+    {
+      "file": "metal-cage-top.png",
+      "sha256": "94a3c666745822cb1d8a24c6ea6074afcbb07b21e91de2132e5aa7e26c63bee8"
+    },
+    {
+      "file": "metal-smooth-shaded.png",
+      "sha256": "82fb1cd91e9c763f36fcf9a2318c766bf04a9daa894ab4e462a224b436a9a4ee"
+    },
+    {
+      "file": "metal-smooth-wire.png",
+      "sha256": "012e9e971e399f98b1663146dc1cc531f5b563bc8e2235d2c00acdc03a76a23b"
+    }
+  ],
+  "viewer_inputs": {
+    "transitioned": "1c7f66000c5e318e81bad72f9a1d000d9bbe5765d0c55d29535c93ffb89115e0",
+    "smooth": "5081367dd3b8ce2f31b4c459ffb4ee05c238b50b80732f07124bbbabc65fb0de"
+  },
+  "observations": [
+    "Cage shows connected pole, shoulder and tangent layouts; long skewed quads remain.",
+    "Subdivided wire and shaded views retain the original profile, rib and open sheet silhouette.",
+    "No obvious cracks in inspected views; this does not certify global visual quality or analytic continuity.",
+    "Fixed-grid numerical comparisons, not these screenshots, determine measured quality changes."
+  ]
+}

@@ -22,9 +22,11 @@ pub use quad_bevel_route_controls::{
     Ending as BevelQuadRouteEnding, Params as BevelQuadRouteParams,
 };
 pub mod controlled_quad_bevel;
+pub mod controlled_shoulder_transition;
 pub mod curve_sculpt;
 pub mod directional_quad_shell;
 mod fit_patch_boundary;
+pub mod generated_pole_patch;
 pub mod guided_irregular_quad_fill;
 pub mod inset_curved_region;
 pub mod inset_surface_region;
@@ -54,6 +56,7 @@ pub mod surface_matched_fill;
 pub mod surface_offset_band;
 pub mod surface_support_loop;
 pub mod surface_trace;
+pub mod tangent_junction_patch;
 pub mod terminated_quad_bevel;
 pub mod variable_profile_bevel;
 pub use surface_matched_bridge::SurfaceMatchedBridgeParameters;
@@ -536,6 +539,21 @@ pub enum Operation {
     IrregularQuadFill {
         edges: Vec<EdgeId>,
         params: Box<irregular_quad_fill::IrregularQuadFillPatch>,
+    },
+    TangentJunctionPatch {
+        faces: Vec<FaceId>,
+        params: Box<tangent_junction_patch::Params>,
+    },
+    GeneratedPolePatch {
+        faces: Vec<FaceId>,
+        params: Box<generated_pole_patch::Params>,
+    },
+    ControlledShoulderTransition {
+        first: Vec<EdgeId>,
+        second: Vec<EdgeId>,
+        #[serde(default)]
+        replace_faces: Vec<FaceId>,
+        params: Box<controlled_shoulder_transition::Params>,
     },
     GuidedIrregularQuadFill {
         edges: Vec<EdgeId>,
@@ -2008,6 +2026,26 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::IrregularQuadFill { edges, params } => {
             return irregular_quad_fill::build(source, edges, params);
         }
+        Operation::TangentJunctionPatch { faces, params } => {
+            return tangent_junction_patch::build(source, faces, params);
+        }
+        Operation::GeneratedPolePatch { faces, params } => {
+            return generated_pole_patch::build(source, faces, params);
+        }
+        Operation::ControlledShoulderTransition {
+            first,
+            second,
+            replace_faces,
+            params,
+        } => {
+            return controlled_shoulder_transition::build(
+                source,
+                first,
+                second,
+                replace_faces,
+                params,
+            );
+        }
         Operation::GuidedIrregularQuadFill { edges, params } => {
             return guided_irregular_quad_fill::build(source, edges, params);
         }
@@ -2689,6 +2727,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::QuadStripRemove { .. }
         | Operation::SurfaceOffsetBand { .. }
         | Operation::IrregularQuadFill { .. }
+        | Operation::TangentJunctionPatch { .. }
+        | Operation::GeneratedPolePatch { .. }
+        | Operation::ControlledShoulderTransition { .. }
         | Operation::GuidedIrregularQuadFill { .. }
         | Operation::RemeshDensity { .. }
         | Operation::VolumeArap { .. }

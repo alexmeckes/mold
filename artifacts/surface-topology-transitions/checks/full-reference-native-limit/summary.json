@@ -1,0 +1,46 @@
+{
+  "status": "expected_native_limit_encountered",
+  "run": "surface-topology-final-workflow-2",
+  "baseline_native_bytes": 42209832,
+  "changed_checkpoint": "rejected: checkpoint exceeds 64 MiB bound",
+  "baseline_and_changed_meshes_exported": true,
+  "limit_unchanged_bytes": 67108864,
+  "files": [
+    {
+      "source": "artifacts/local/surface-topology-final-workflow-2/reference/recovery/protocol.json",
+      "retained": "reference/recovery/protocol.json.gz",
+      "source_sha256": "28d22354b10f829ab5ed04bc9e9cd8f92fe5ab08cd7df61d66587edf80ebf8e4",
+      "retained_sha256": "5985064894daf0bdcfc0710127875d3851ad626653abbb6ee7044daca99b89e0"
+    },
+    {
+      "source": "artifacts/local/surface-topology-final-workflow-2/reference/recovery/changed-authoring.mesh.json",
+      "retained": "reference/recovery/changed-authoring.mesh.json.gz",
+      "source_sha256": "29b97ae2cf759ced90874f967969339b48ac86ee41c2496081d2c15d7a91507a",
+      "retained_sha256": "32f0957f560ca9ba3e446112986f43b3eb88c4751915a1773698f3dfcdaf9ddf"
+    },
+    {
+      "source": "artifacts/local/surface-topology-final-workflow-2/reference/transitioned/model.mesh.json",
+      "retained": "reference/transitioned/model.mesh.json.gz",
+      "source_sha256": "0a080eb25a46319570634efa61a4c15ed613b4593044e90eab013f229b773061",
+      "retained_sha256": "1700b27a468f64843d0610577465f8256374bd7f8a9f4523f16ca627b71c4086"
+    },
+    {
+      "source": "artifacts/local/surface-topology-final-workflow-2/gpu/recovery/protocol.json",
+      "retained": "gpu/recovery/protocol.json.gz",
+      "source_sha256": "bcef8ad0de0a2686853406eb71129f27e6b3bb742527e2e0a5d08c415385c78c",
+      "retained_sha256": "b487a37a980ef0b3e27e71d0f25a3cb94ec44ff700687de5e34d0ceb10a177ee"
+    },
+    {
+      "source": "artifacts/local/surface-topology-final-workflow-2/gpu/recovery/changed-authoring.mesh.json",
+      "retained": "gpu/recovery/changed-authoring.mesh.json.gz",
+      "source_sha256": "29b97ae2cf759ced90874f967969339b48ac86ee41c2496081d2c15d7a91507a",
+      "retained_sha256": "32f0957f560ca9ba3e446112986f43b3eb88c4751915a1773698f3dfcdaf9ddf"
+    },
+    {
+      "source": "artifacts/local/surface-topology-final-workflow-2/gpu/transitioned/model.mesh.json",
+      "retained": "gpu/transitioned/model.mesh.json.gz",
+      "source_sha256": "0a080eb25a46319570634efa61a4c15ed613b4593044e90eab013f229b773061",
+      "retained_sha256": "1700b27a468f64843d0610577465f8256374bd7f8a9f4523f16ca627b71c4086"
+    }
+  ]
+}

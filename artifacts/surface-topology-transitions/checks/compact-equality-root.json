@@ -1,0 +1,27 @@
+{
+  "status": "passed",
+  "executor": "Root independent Python complete-mesh equality and saved byte-size checks",
+  "pairs": [
+    {
+      "stage": "baseline",
+      "exact_all_mesh_fields": true,
+      "inputs": {
+        "artifacts/local/surface-topology-compact-checkpoint-1/baseline.mesh.json": "0a080eb25a46319570634efa61a4c15ed613b4593044e90eab013f229b773061",
+        "artifacts/local/surface-topology-final-workflow-2/reference/transitioned/model.mesh.json": "0a080eb25a46319570634efa61a4c15ed613b4593044e90eab013f229b773061"
+      }
+    },
+    {
+      "stage": "changed",
+      "exact_all_mesh_fields": true,
+      "inputs": {
+        "artifacts/local/surface-topology-compact-checkpoint-2/changed.mesh.json": "29b97ae2cf759ced90874f967969339b48ac86ee41c2496081d2c15d7a91507a",
+        "artifacts/local/surface-topology-final-workflow-2/reference/recovery/changed-authoring.mesh.json": "29b97ae2cf759ced90874f967969339b48ac86ee41c2496081d2c15d7a91507a"
+      }
+    }
+  ],
+  "native_bytes": {
+    "baseline.native.json": 32843260,
+    "changed.native.json": 65261803
+  },
+  "compaction_review_sha256": "96c091411be12db8d9614543314446cf250febd71d112327fd5d592e2c1c45ce"
+}

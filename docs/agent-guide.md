@@ -687,3 +687,20 @@ boundary count must equal twice their sum. Use separate count-checked bridge tar
 and consume the named center/pole roles after regeneration. Discover each operation
 schema: both put geometric controls inside `params`. Native recovery requires
 `flexible_quad_connections_v1`.
+
+### Surface topology transitions
+
+[Generated pole patches, shoulder strips and tangent junctions](surface-topology-transitions.md)
+use `surface_topology_transitions_v1`. Discover each operation before selecting:
+`generated_pole_patch` and `tangent_junction_patch` replace count-checked quad disks;
+`controlled_shoulder_transition` consumes two separately count-checked boundary
+loops. Omit `replace_faces` to bridge exposed loops; provide a nonempty,
+count-checked annulus target to replace an existing strip atomically, including
+when a rail lies on the sheet perimeter. Anchors determine traversal, while station,
+row and cell indices address recipe-local topology. Preserve authored f64 controls
+and consume regenerated `vertices.poles_3`, `vertices.poles_5`, numbered row or
+tangent-guide outputs.
+The junction boundary-angle audit measures represented triangles. The explicit
+`allow_sheet_boundary` mode compares free-edge slope against the original selected
+surface; shared edges still compare against their exterior neighbors. It does not
+promise analytic continuity or automatically improve a chosen quality target.

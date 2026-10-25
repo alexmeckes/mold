@@ -51,6 +51,7 @@ pub mod program_surface_control;
 pub mod program_surface_profile_network;
 pub mod program_surface_profile_paths;
 pub mod program_surface_profile_paths_finished;
+pub mod program_surface_topology;
 pub mod program_variable_shell;
 pub mod schema;
 pub mod targets;
@@ -320,6 +321,18 @@ pub enum SelectionOperation {
     AdaptiveQuadBridge {
         second: String,
         params: Box<mesh_model::adaptive_quad_bridge::Params>,
+    },
+    TangentJunctionPatch {
+        params: Box<mesh_model::tangent_junction_patch::Params>,
+    },
+    GeneratedPolePatch {
+        params: Box<mesh_model::generated_pole_patch::Params>,
+    },
+    ControlledShoulderTransition {
+        second: String,
+        #[serde(default)]
+        replace_faces: Option<String>,
+        params: Box<mesh_model::controlled_shoulder_transition::Params>,
     },
     GuidedIrregularQuadFill {
         params: Box<mesh_model::guided_irregular_quad_fill::Params>,
@@ -2204,6 +2217,24 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 params: params.clone(),
             }
         }
+        SelectionOperation::TangentJunctionPatch { params } => Operation::TangentJunctionPatch {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::GeneratedPolePatch { params } => Operation::GeneratedPolePatch {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::ControlledShoulderTransition {
+            second,
+            replace_faces,
+            params,
+        } => Operation::ControlledShoulderTransition {
+            first: edges()?,
+            second: mesh_edit::selected_edges(c, second)?,
+            replace_faces: program_surface_topology::resolve_faces(c, replace_faces.as_deref())?,
+            params: params.clone(),
+        },
         SelectionOperation::GuidedIrregularQuadFill { params } => {
             Operation::GuidedIrregularQuadFill {
                 edges: edges()?,

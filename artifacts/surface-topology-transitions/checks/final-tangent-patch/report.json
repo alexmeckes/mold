@@ -1,0 +1,196 @@
+{
+  "status": "passed",
+  "executor": "independent read-only Python review; generated IDs ignored through a one-to-one exact-coordinate map",
+  "scope": "default composed transitioned cage patch only; no transfer claim for edited recipes or derived subdivision cages",
+  "authored_guide_recipe_exact": true,
+  "reference_is_exact_original_subset": true,
+  "original_baseline_source_patch_faces": 33,
+  "standalone_patch_sha256": "d4484c9d7a8f4485ec47151d0474860ef032c15ec2c398edac5a284601bcd3fa",
+  "modes": {
+    "reference": {
+      "exact_patch_match": true,
+      "faces": 32,
+      "vertices": 45,
+      "edges": 76,
+      "face_corner_fields": true,
+      "edge_fields": true,
+      "oriented_topology": true,
+      "physical_diagonals": true,
+      "guide_proof_transferred": [
+        {
+          "index": 0,
+          "standalone_vertex": "5638",
+          "position": [
+            -5.916161060333252,
+            1.8769464492797852,
+            0.2719080448150635
+          ],
+          "independent_f64_frame_measurement": {
+            "index": 0,
+            "boundary_station": 6,
+            "boundary_vertex": "2142",
+            "guide_vertex": "5638",
+            "authored_extent": 0.5,
+            "represented_extent": 0.500000186262505,
+            "extent_error": 1.8626250497533192e-07,
+            "direction_error_radians": 2.606638622959845e-07,
+            "maximum_coordinate_error": 2.2227340323865974e-07,
+            "position_error": 2.272508532886713e-07,
+            "authored_section_source_normal_angle_radians": 0.003717385215314528
+          },
+          "composed_vertex": "6219",
+          "exact_coordinate_match": true,
+          "exact_oriented_incidence_and_fields_match": true
+        },
+        {
+          "index": 1,
+          "standalone_vertex": "5652",
+          "position": [
+            -5.119704246520996,
+            1.9386998414993286,
+            0.20372919738292694
+          ],
+          "independent_f64_frame_measurement": {
+            "index": 1,
+            "boundary_station": 14,
+            "boundary_vertex": "2134",
+            "guide_vertex": "5652",
+            "authored_extent": 0.5,
+            "represented_extent": 0.4999998799804804,
+            "extent_error": 1.200195196005005e-07,
+            "direction_error_radians": 8.688795409866128e-08,
+            "maximum_coordinate_error": 1.1348120310117338e-07,
+            "position_error": 1.276112888384637e-07,
+            "authored_section_source_normal_angle_radians": 0.0019432732653150739
+          },
+          "composed_vertex": "6233",
+          "exact_coordinate_match": true,
+          "exact_oriented_incidence_and_fields_match": true
+        },
+        {
+          "index": 2,
+          "standalone_vertex": "5640",
+          "position": [
+            -6.14729118347168,
+            5.824085235595703,
+            0.2978310286998749
+          ],
+          "independent_f64_frame_measurement": {
+            "index": 2,
+            "boundary_station": 22,
+            "boundary_vertex": "2241",
+            "guide_vertex": "5640",
+            "authored_extent": 0.5,
+            "represented_extent": 0.4999998820745655,
+            "extent_error": 1.1792543447297632e-07,
+            "direction_error_radians": 4.721575831697883e-07,
+            "maximum_coordinate_error": 1.9224719327581852e-07,
+            "position_error": 2.6394110606183786e-07,
+            "authored_section_source_normal_angle_radians": 0.004091383891273304
+          },
+          "composed_vertex": "6221",
+          "exact_coordinate_match": true,
+          "exact_oriented_incidence_and_fields_match": true
+        }
+      ]
+    },
+    "gpu": {
+      "exact_patch_match": true,
+      "faces": 32,
+      "vertices": 45,
+      "edges": 76,
+      "face_corner_fields": true,
+      "edge_fields": true,
+      "oriented_topology": true,
+      "physical_diagonals": true,
+      "guide_proof_transferred": [
+        {
+          "index": 0,
+          "standalone_vertex": "5638",
+          "position": [
+            -5.916161060333252,
+            1.8769464492797852,
+            0.2719080448150635
+          ],
+          "independent_f64_frame_measurement": {
+            "index": 0,
+            "boundary_station": 6,
+            "boundary_vertex": "2142",
+            "guide_vertex": "5638",
+            "authored_extent": 0.5,
+            "represented_extent": 0.500000186262505,
+            "extent_error": 1.8626250497533192e-07,
+            "direction_error_radians": 2.606638622959845e-07,
+            "maximum_coordinate_error": 2.2227340323865974e-07,
+            "position_error": 2.272508532886713e-07,
+            "authored_section_source_normal_angle_radians": 0.003717385215314528
+          },
+          "composed_vertex": "6219",
+          "exact_coordinate_match": true,
+          "exact_oriented_incidence_and_fields_match": true
+        },
+        {
+          "index": 1,
+          "standalone_vertex": "5652",
+          "position": [
+            -5.119704246520996,
+            1.9386998414993286,
+            0.20372919738292694
+          ],
+          "independent_f64_frame_measurement": {
+            "index": 1,
+            "boundary_station": 14,
+            "boundary_vertex": "2134",
+            "guide_vertex": "5652",
+            "authored_extent": 0.5,
+            "represented_extent": 0.4999998799804804,
+            "extent_error": 1.200195196005005e-07,
+            "direction_error_radians": 8.688795409866128e-08,
+            "maximum_coordinate_error": 1.1348120310117338e-07,
+            "position_error": 1.276112888384637e-07,
+            "authored_section_source_normal_angle_radians": 0.0019432732653150739
+          },
+          "composed_vertex": "6233",
+          "exact_coordinate_match": true,
+          "exact_oriented_incidence_and_fields_match": true
+        },
+        {
+          "index": 2,
+          "standalone_vertex": "5640",
+          "position": [
+            -6.14729118347168,
+            5.824085235595703,
+            0.2978310286998749
+          ],
+          "independent_f64_frame_measurement": {
+            "index": 2,
+            "boundary_station": 22,
+            "boundary_vertex": "2241",
+            "guide_vertex": "5640",
+            "authored_extent": 0.5,
+            "represented_extent": 0.4999998820745655,
+            "extent_error": 1.1792543447297632e-07,
+            "direction_error_radians": 4.721575831697883e-07,
+            "maximum_coordinate_error": 1.9224719327581852e-07,
+            "position_error": 2.6394110606183786e-07,
+            "authored_section_source_normal_angle_radians": 0.004091383891273304
+          },
+          "composed_vertex": "6221",
+          "exact_coordinate_match": true,
+          "exact_oriented_incidence_and_fields_match": true
+        }
+      ]
+    }
+  },
+  "input_sha256": {
+    "artifacts/local/surface-topology-final-workflow-3/summary.json": "d976f6196b09e7823769fb374526354c22e489b68535e21ebc723de0995a979c",
+    "artifacts/local/surface-topology-final-workflow-3/enriched-full-recipe.json": "ef1fbc17720a82a0e76681674af2737ec74c5301c3f7cdb7e96225a442a271b6",
+    "artifacts/local/surface-topology-tangent-search-7/result.mesh.json": "1a3433b7cd29adc29c74ccc87bffec6400f21b7302ab8628df2c2e8dc3011143",
+    "artifacts/local/surface-topology-tangent-search-7/protocol.json": "b87ee41125c2919b4598f43e019e3c33c499aa06e40ed3b72025edacb1db6626",
+    "artifacts/local/surface-topology-tangent-independent-1/report.json": "efcc48a24ddaea7fea1fd08fc8d8ea6dcc8ad6dbe1d70920c6b93a66c6c4a355",
+    "artifacts/authored-path-finishing/workflow/reference/cage/model.mesh.json.gz": "58967b21ea5ac5ca962d0579487456c1856070fed06bc26adcf3460814fa170a",
+    "artifacts/authored-path-finishing/workflow/reference/cage/authoring.native.json.gz": "a223c191858e14b5e43a2b89e69f10831dc41f9de92172ff767522e5b2d0fe6d",
+    "artifacts/local/surface-topology-final-workflow-3/reference/transitioned/model.mesh.json": "0a080eb25a46319570634efa61a4c15ed613b4593044e90eab013f229b773061",
+    "artifacts/local/surface-topology-final-workflow-3/gpu/transitioned/model.mesh.json": "0a080eb25a46319570634efa61a4c15ed613b4593044e90eab013f229b773061"
+  }
+}
