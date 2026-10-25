@@ -1,0 +1,302 @@
+{
+  "status": "implementation_verified_full_workflow_partial",
+  "reviewer": "root",
+  "scope": [
+    "dimensional profile geometry and staged precision",
+    "physical multi-depth rows",
+    "document/scalar/native integration",
+    "independent workflow oracles and fixture scope"
+  ],
+  "findings_addressed": [
+    "Retain explicit <=10-spoke correspondence rather than inferring it from vertex counts.",
+    "Preserve original-source ideal and represented core-motion checks for corresponding controls.",
+    "Shape and audit coarse geometry before introducing fine generated topology; keep both stage audits and final composed distance.",
+    "Use mouth chord for transverse frame and report unsupported curved lip baselines explicitly.",
+    "Bound legacy row-wrapper input cardinality before cloning.",
+    "Distinguish first core-valid layout from final composed acceptance.",
+    "Scope original five-band witnesses separately from the Y floor/wall/shoulder fixture.",
+    "Use correctly addressed source face-point constraint and sufficient free controls for constrained fairing.",
+    "Replace reused asset-specific color/material assertions with nonvacuous generic field validation.",
+    "Freeze executable bytes for long workflow runs.",
+    "Require nonempty exported geometry, matching recorded fixtures and complete expected exports for split-run backend parity."
+  ],
+  "checks": {
+    "python_tests": {
+      "passed": 99,
+      "executor": "root explicit local Python",
+      "seconds": 4.503,
+      "log": "python-final-2.log"
+    },
+    "documentation_local_paths": {
+      "checked": 510,
+      "missing": 0,
+      "anchors_checked": false,
+      "report": "links-final.json"
+    },
+    "git_diff_check": "passed",
+    "final_cli_build": {
+      "status": "passed",
+      "seconds": 221,
+      "executor": "root, pinned Rust 1.98.1, release LTO off",
+      "log": "final-cli-build.log",
+      "binary_sha256": "54e90daaf3cc2aa0147cda9e354e6842921801ebdd6a8af0e5461a5eee577e01"
+    },
+    "final_clippy": {
+      "status": "passed",
+      "seconds": 65,
+      "command": "cargo clippy --workspace --all-targets -- -D warnings",
+      "log": "final-clippy.log",
+      "executor": "root"
+    },
+    "final_format": {
+      "status": "passed",
+      "command": "cargo fmt --all --check",
+      "log": "final-format.log",
+      "executor": "root"
+    },
+    "document_unit_group": {
+      "passed": 221,
+      "failed": 0,
+      "seconds": 732.54,
+      "executor": "root full workspace gate",
+      "includes": "eight meaningful dimensional edits and representative native recovery"
+    },
+    "workspace": {
+      "passed": 1819,
+      "failed": 0,
+      "ignored": 1,
+      "executor": "root, pinned Rust 1.98.1 with release LTO off; actual GPU tests and Apple M5 Pro/Metal smoke",
+      "log": "../workspace-gate/tests.log",
+      "summary": "../workspace-gate/summary.json",
+      "reference_smoke": "passed",
+      "actual_gpu_smoke": "passed",
+      "gpu_reference_mesh_exact": true,
+      "binary_sha256": "54e90daaf3cc2aa0147cda9e354e6842921801ebdd6a8af0e5461a5eee577e01"
+    },
+    "gltf_validator": {
+      "executor": "Sol 6.1 API agent, Khronos glTF Validator 2.0.0-dev.3.10",
+      "files": 40,
+      "errors": 0,
+      "warnings": 0,
+      "skipped": 0,
+      "informational_notices": 600,
+      "file_sizes_and_sha256_independently_rechecked": true,
+      "manifest": "../glb-validation/final-manifest.json"
+    },
+    "reference_composition_audit": {
+      "executor": "root independently summarized final workflow report",
+      "row_audits": 9,
+      "controls_per_audit": 10,
+      "max_row_target_error": 2.3979297506490093e-07,
+      "all_nine_reported_fairing_objectives_decrease": true,
+      "report": "reference-composition-audit.json"
+    },
+    "api_discovery": {
+      "executor": "Sol 6.1 API agent, final54e90d executable",
+      "all_ok": true,
+      "schema_and_contracts_match_final_source": true,
+      "report": "../api-discovery/summary.json"
+    }
+  },
+  "visual_review": {
+    "executor": "root browser inspection",
+    "views": [
+      "isometric",
+      "top"
+    ],
+    "scope": "reference Y cage before and after fairing, prior stage-first binary",
+    "finding": "Connected three-mouth broad basin with continuous quad topology, visible density variation, no visible cracks or missing faces; not a surface-quality or finished-asset claim.",
+    "final_nominal_open_subdivision": {
+      "binary_sha256": "73a729388b7bce5222397e67f3b9242266f5667a02400292d1864f08e4ce257d",
+      "executor": "explicit-reference",
+      "views": [
+        "isometric",
+        "top"
+      ],
+      "vertices": 1185,
+      "quads": 1152,
+      "triangles": 2304,
+      "finding": "Continuous open basin with three incoming mouths, broad central surface and visible density variation. No visible cracks or missing faces. Neither a shelled asset nor an independent quality pass.",
+      "final_matrix_complete_mesh_equal": true
+    },
+    "final_gpu_open_subdivision": {
+      "scope": "Final immutable73a nominal Metal workflow output",
+      "view": "isometric",
+      "vertices": 1185,
+      "quads": 1152,
+      "triangles": 2304,
+      "executor_label": "wgpu recipe construction + CPU logical planning/validation",
+      "indexed_mesh_equals_reviewed_reference": true,
+      "finding": "Same continuous open basin and density variation; shell remains unconstructed."
+    }
+  },
+  "limitations": [
+    "Original curved/scalloped panel remains rejected for mixed heights about straight lip baseline; strict original quality gate unmet.",
+    "Unequal incoming counts positively tested on T/Y; X positive fixture uses equal counts.",
+    "Precision guarantees are per stage, followed by final represented contact and composed distance.",
+    "Final audit can reject the first core-valid template without searching later templates.",
+    "Isolated combined-motion gap regression not claimed; code check and positive correspondence covered.",
+    "Unchanged .0625 centered normal shell rejected for strict f32 placement; directional Z shell is unsuitable for the exact vertical walls.",
+    "Frozen +10-degree branch-angle source rejected by coarse dimensional f32 placement; no tuning or precision relaxation."
+  ],
+  "integration_gate": "../workspace-gate/summary.json",
+  "implementation_commit": "9703a12",
+  "residual_design_review": {
+    "executor": "Sol 6.1 geometry agent, root-reviewed, read-only; no implementation or new acceptance claim",
+    "curved_sections": "Proposed optional immutable background reference and recipe-local section-band spans. Derive signed relief against that surface, preserve source collar/floor proportions, and keep current straight-chord mode unchanged. Construction must still satisfy the original strict quality gate.",
+    "curved_section_code": [
+      "crates/mesh-model/src/dimensional_profile_junction/sections.rs:64",
+      "crates/mesh-model/src/dimensional_profile_junction/sections.rs:195"
+    ],
+    "precision": "Exact reported shell target cannot meet the current world-f32 bound. Supporting that target needs higher-precision geometry or persistent local-coordinate storage. Temporary recentering followed by conversion back to world-f32 cannot solve it.",
+    "alternate_contract": "A separately specified constrained/approximate placement operation with independently audited dimensional, offset, thickness and angular residuals would be a different contract; it would not pass the frozen legacy gate.",
+    "acceptance": "Unchanged original242-face source,45 mouth vertices,2890 frozen samples and joint quality gates; frozen+10-degree source; unchanged .0625 centered normal shell; exact fields, meaningful edits, atomic failures and actual CPU/Metal comparison."
+  },
+  "final_reference_matrix": {
+    "status": "failed",
+    "executor": {
+      "backend": "explicit-reference",
+      "adapter": null
+    },
+    "dimensional_edits": {
+      "width_minus": {
+        "status": "passed",
+        "matched_control_max_displacement": 0.0760266026386721
+      },
+      "width_plus": {
+        "status": "passed",
+        "matched_control_max_displacement": 0.07602672066067566
+      },
+      "depth_minus": {
+        "status": "passed",
+        "matched_control_max_displacement": 0.03433031100070086
+      },
+      "depth_plus": {
+        "status": "passed",
+        "matched_control_max_displacement": 0.03433032591336084
+      },
+      "shoulder_radius_minus": {
+        "status": "passed",
+        "matched_control_max_displacement": 0.021703527023773875
+      },
+      "shoulder_radius_plus": {
+        "status": "passed",
+        "matched_control_max_displacement": 0.021659160075154914
+      },
+      "blend_length_minus": {
+        "status": "passed",
+        "matched_control_max_displacement": 0.010348210822243693
+      },
+      "blend_length_plus": {
+        "status": "passed",
+        "matched_control_max_displacement": 0.009880211324759794
+      }
+    },
+    "native_files": 9,
+    "max_native_bytes": 9521455,
+    "required_stage_failures": [
+      {
+        "variant": "baseline",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "width_minus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "width_plus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "depth_minus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "depth_plus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "shoulder_radius_minus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "shoulder_radius_plus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "blend_length_minus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "blend_length_plus",
+        "stage": "normal_quad_shell"
+      }
+    ]
+  },
+  "final_metal_matrix": {
+    "status": "failed",
+    "executor": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      }
+    },
+    "all_dimensional_edit_reports_equal_reference": true,
+    "all_nine_quality_reports_equal_reference": true,
+    "samples_each_variant": 1156,
+    "native_files": 9,
+    "max_native_bytes": 9522255,
+    "required_stage_failures": [
+      {
+        "variant": "baseline",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "width_minus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "width_plus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "depth_minus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "depth_plus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "shoulder_radius_minus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "shoulder_radius_plus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "blend_length_minus",
+        "stage": "normal_quad_shell"
+      },
+      {
+        "variant": "blend_length_plus",
+        "stage": "normal_quad_shell"
+      }
+    ]
+  },
+  "final_backend_comparison": {
+    "indexed_mesh_pairs": 20,
+    "glb_byte_pairs": 20,
+    "exact": true,
+    "reports": [
+      "../runs/matrix-comparison/summary.json",
+      "../runs/angle-minus/summary.json"
+    ],
+    "rejected_plus_angle_contributes_no_pairs": true
+  }
+}

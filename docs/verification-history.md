@@ -1,5 +1,19 @@
 # Recorded verification
 
+The [dimensional junction milestone](../artifacts/dimensional-junction-modeling/verification.md)
+adds bounded width/depth/radius/blend controls and multiple physical blending rows,
+with scalar programs, semantic outputs and native recovery. **Acceptance is partial.**
+The original curved incoming sections remain unsupported, the frozen +10° branch
+variant rejects at strict f32 placement, and normal-shell finishing is blocked by
+the same precision policy. The nominal Y retains all 1,156 quality samples, but
+central normal RMS error is about 19° against its independent target; finite
+fairing improvement does not establish target fidelity. Twenty complete indexed
+CPU/Metal mesh pairs and twenty GLB byte pairs match; all forty GLBs pass Khronos
+validation with zero errors or warnings. The root workspace gate passes **1,819
+Rust tests** (one existing diagnostic ignored), plus reference and actual Metal
+smoke; final Python checks pass **99 tests**. Full per-stage outcomes and validation
+scope are retained in the report. Optimization remains paused.
+
 The [profile junction and row-control milestone](../artifacts/full-profile-junctions/verification.md)
 adds bounded junction-core replacement and whole joining rows, composed with
 existing constrained fairing. The combined 230-face region covers all five profile

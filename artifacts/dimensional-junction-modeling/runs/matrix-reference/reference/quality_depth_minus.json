@@ -1,0 +1,127 @@
+{
+  "variant": "depth_minus_10_percent",
+  "authored_parameters": {
+    "branch_angles_degrees": [
+      -95.0,
+      25.0,
+      145.0
+    ],
+    "incoming_vertex_counts": [
+      7,
+      9,
+      11
+    ],
+    "length": 5.0,
+    "width": 1.6,
+    "depth": 0.315,
+    "shoulder_radius": 0.25,
+    "blend_length": 2.0,
+    "source_curvature": 0.01,
+    "incoming_mouth_width": 2.0,
+    "incoming_mouth_depth": 0.45,
+    "incoming_mouth_shoulder_radius": 0.2
+  },
+  "target_definition": "curved sheet minus independent compact cubic channel union",
+  "regions": [
+    {
+      "region": {
+        "name": "independent_y_junction",
+        "x_min": -0.75,
+        "x_max": 0.75,
+        "y_min": -0.75,
+        "y_max": 0.75,
+        "nx": 17,
+        "ny": 17
+      },
+      "metrics": {
+        "samples": 289,
+        "height_error_rms": 0.07585529647581826,
+        "height_error_max": 0.30018185602493985,
+        "normal_error_rms_degrees": 17.54958032976083,
+        "normal_error_max_degrees": 52.578521483894825,
+        "finite_normal_variation_rms_radians_per_unit": 0.012009319146081934,
+        "finite_normal_variation_max_radians_per_unit": 0.05258087962145827,
+        "height_error_mean_absolute": 0.051370762718308066,
+        "normal_error_mean_degrees": 11.49126262093193
+      }
+    },
+    {
+      "region": {
+        "name": "independent_y_incoming_0",
+        "x_min": -0.7614672282429746,
+        "x_max": 0.2385327717570253,
+        "y_min": -3.488584094275237,
+        "y_max": -2.488584094275237,
+        "nx": 17,
+        "ny": 17
+      },
+      "metrics": {
+        "samples": 289,
+        "height_error_rms": 0.044416443894851464,
+        "height_error_max": 0.08577733744184274,
+        "normal_error_rms_degrees": 8.559311825558533,
+        "normal_error_max_degrees": 18.880598300208334,
+        "finite_normal_variation_rms_radians_per_unit": 0.503992197318102,
+        "finite_normal_variation_max_radians_per_unit": 1.8709505828598971,
+        "height_error_mean_absolute": 0.0391397538403965,
+        "normal_error_mean_degrees": 7.629581764039954
+      }
+    },
+    {
+      "region": {
+        "name": "independent_y_incoming_1",
+        "x_min": 2.2189233611099497,
+        "x_max": 3.2189233611099497,
+        "y_min": 0.7678547852220983,
+        "y_max": 1.7678547852220983,
+        "nx": 17,
+        "ny": 17
+      },
+      "metrics": {
+        "samples": 289,
+        "height_error_rms": 0.051513613666085735,
+        "height_error_max": 0.17341924124239577,
+        "normal_error_rms_degrees": 6.984993215739755,
+        "normal_error_max_degrees": 52.37213872991437,
+        "finite_normal_variation_rms_radians_per_unit": 0.2740468547970632,
+        "finite_normal_variation_max_radians_per_unit": 1.7382134666167974,
+        "height_error_mean_absolute": 0.04971517812197476,
+        "normal_error_mean_degrees": 3.0869991441617968
+      }
+    },
+    {
+      "region": {
+        "name": "independent_y_incoming_2",
+        "x_min": -2.9574561328669757,
+        "x_max": -1.9574561328669757,
+        "y_min": 1.2207293090531377,
+        "y_max": 2.2207293090531377,
+        "nx": 17,
+        "ny": 17
+      },
+      "metrics": {
+        "samples": 289,
+        "height_error_rms": 0.06612997583064094,
+        "height_error_max": 0.2606370497267531,
+        "normal_error_rms_degrees": 9.335807419902626,
+        "normal_error_max_degrees": 60.088337175071025,
+        "finite_normal_variation_rms_radians_per_unit": 0.13875456938812214,
+        "finite_normal_variation_max_radians_per_unit": 0.7019282457177268,
+        "height_error_mean_absolute": 0.0623538878592968,
+        "normal_error_mean_degrees": 3.14997911279254
+      }
+    }
+  ],
+  "coverage": {
+    "required": 1156,
+    "covered": 1156,
+    "removed_samples": 0
+  },
+  "coordinate_frame": "authored physical XY; no candidate alignment",
+  "target_families": [
+    "independent authored Y target",
+    "independent authored Y target",
+    "independent authored Y target",
+    "independent authored Y target"
+  ]
+}

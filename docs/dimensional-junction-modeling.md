@@ -207,12 +207,45 @@ independent central target, the nominal height RMS/max errors are
 `18.97944/55.48434` degrees. Full coverage does not establish fidelity; no
 independent Y fidelity threshold or broad quality pass is established.
 
+The completed reference/Metal matrix constructs ten of the eleven declared
+variants: nominal, all eight dimensional edits and branch angle −10°. Each has
+all 1,156 physical samples per backend. The +10° source rejects atomically before
+construction, so its downstream stages are unexecuted. All twenty available cage
+and open-subdivision mesh pairs match exactly, as do their twenty GLB byte pairs.
+Independent Khronos validation of all forty GLBs reports no errors or warnings.
+All eight dimensional edits pass the greater-than-`0.001` matched-control motion
+gate; their maximum corresponding control displacements are:
+
+| Control | −10% motion | +10% motion |
+| --- | ---: | ---: |
+| Width | 0.0760266 | 0.0760267 |
+| Depth | 0.0343303 | 0.0343303 |
+| Shoulder radius | 0.0217035 | 0.0216592 |
+| Blend length | 0.0103482 | 0.00988021 |
+
+Every surviving variant passes exact incoming/exterior field preservation,
+scalar-value native reopening, independent row and finite-fair audits, and complete
+open subdivision. All eight dimensional edits also pass private preview, request
+replay, undo/redo and discard checks. The largest saved native
+is 9,522,255 bytes, within the unchanged 64 MiB bound. All ten area-normal shells
+reject on each backend; shell subdivision is therefore unexecuted. These are
+required failures, so the construction workflow and full milestone do not pass.
+
+The [retained evidence](../artifacts/dimensional-junction-modeling/README.md)
+records implementation revision `9703a12` and frozen workflow executable SHA256
+`73a729388b7bce5222397e67f3b9242266f5667a02400292d1864f08e4ce257d`.
+Its [stage and quality matrix](../artifacts/dimensional-junction-modeling/runs/matrix-comparison/stage-and-quality-matrix.json)
+retains every per-domain metric and all diagnostic increases relative to nominal.
+Each Y variant uses its own frozen target; those differences are not an original-
+panel same-target quality comparison or a new Y fidelity gate. Portable native
+fixtures use gzip only for transport; native format and serialization are unchanged.
+
 Directional Z shelling correctly rejects the exact vertical incoming walls.
 The appropriate existing area-normal `quad_shell` also rejects the nominal cage,
 at the unchanged dimension-relative f32 placement bound: the reported local
 feature bound is `0.03252818` model units. No shell or shell subdivision pass
-is established. These finishing failures remain required failures while the
-independent cage variants, recovery, quality samples and backend comparisons run.
+is established. These finishing failures remain required failures after the complete
+independent cage, recovery, quality and backend matrix.
 The frozen +10° branch source is rejected on both explicit reference and Apple
 M5 Pro/Metal at coarse-profile f32 target placement. Both actual runs verify
 that rejection preserves the exact published source mesh and revision; downstream

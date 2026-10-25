@@ -1,0 +1,2081 @@
+{
+  "status": "partial",
+  "full_milestone_acceptance": false,
+  "binary_sha256": "73a729388b7bce5222397e67f3b9242266f5667a02400292d1864f08e4ce257d",
+  "successful_cage_variants": 10,
+  "declared_variants": 11,
+  "physical_samples_per_successful_variant_per_backend": 1156,
+  "physical_samples_per_backend": 11560,
+  "indexed_mesh_pairs_equal": 20,
+  "glb_byte_pairs_equal": 20,
+  "normal_shell_rejections_per_backend": 10,
+  "max_native_bytes": 9522255,
+  "quality_comparison_scope": "All metric increases retained as diagnostics; each variant has its own predeclared independent target, and angle changes also move the incoming sample windows. No Y fidelity threshold or quality-pass claim.",
+  "variants": [
+    {
+      "variant": "baseline",
+      "construction": "passed",
+      "recovery": "passed",
+      "row_and_fair_audit": "passed",
+      "open_subdivision": "passed",
+      "physical_samples": 1156,
+      "normal_shell": "failed_strict_f32_placement",
+      "shell_subdivision": "unexecuted",
+      "complete_quality": {
+        "variant": "baseline",
+        "authored_parameters": {
+          "branch_angles_degrees": [
+            -95.0,
+            25.0,
+            145.0
+          ],
+          "incoming_vertex_counts": [
+            7,
+            9,
+            11
+          ],
+          "length": 5.0,
+          "width": 1.6,
+          "depth": 0.35,
+          "shoulder_radius": 0.25,
+          "blend_length": 2.0,
+          "source_curvature": 0.01,
+          "incoming_mouth_width": 2.0,
+          "incoming_mouth_depth": 0.45,
+          "incoming_mouth_shoulder_radius": 0.2
+        },
+        "target_definition": "curved sheet minus independent compact cubic channel union",
+        "regions": [
+          {
+            "region": {
+              "name": "independent_y_junction",
+              "x_min": -0.75,
+              "x_max": 0.75,
+              "y_min": -0.75,
+              "y_max": 0.75,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.07294660505706242,
+              "height_error_max": 0.3144438587130209,
+              "normal_error_rms_degrees": 18.979438992695275,
+              "normal_error_max_degrees": 55.48434089996985,
+              "finite_normal_variation_rms_radians_per_unit": 0.012790786721554639,
+              "finite_normal_variation_max_radians_per_unit": 0.05323612306461273,
+              "height_error_mean_absolute": 0.04366137922092508,
+              "normal_error_mean_degrees": 12.517571890213453
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_0",
+              "x_min": -0.7614672282429746,
+              "x_max": 0.2385327717570253,
+              "y_min": -3.488584094275237,
+              "y_max": -2.488584094275237,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.04436439729840155,
+              "height_error_max": 0.11357478445809432,
+              "normal_error_rms_degrees": 8.788178188861835,
+              "normal_error_max_degrees": 19.34132317534677,
+              "finite_normal_variation_rms_radians_per_unit": 0.5170346977822298,
+              "finite_normal_variation_max_radians_per_unit": 1.9983939622569329,
+              "height_error_mean_absolute": 0.03602397133277177,
+              "normal_error_mean_degrees": 7.727978218588752
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_1",
+              "x_min": 2.2189233611099497,
+              "x_max": 3.2189233611099497,
+              "y_min": 0.7678547852220983,
+              "y_max": 1.7678547852220983,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.030326320678739666,
+              "height_error_max": 0.16096726123641852,
+              "normal_error_rms_degrees": 7.411647914712484,
+              "normal_error_max_degrees": 54.472383559047024,
+              "finite_normal_variation_rms_radians_per_unit": 0.28437269839729434,
+              "finite_normal_variation_max_radians_per_unit": 1.7501446061288517,
+              "height_error_mean_absolute": 0.026826191821097987,
+              "normal_error_mean_degrees": 3.386026159946123
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_2",
+              "x_min": -2.9574561328669757,
+              "x_max": -1.9574561328669757,
+              "y_min": 1.2207293090531377,
+              "y_max": 2.2207293090531377,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.04795478334495288,
+              "height_error_max": 0.2547608097878864,
+              "normal_error_rms_degrees": 9.687490852205649,
+              "normal_error_max_degrees": 61.600907274617065,
+              "finite_normal_variation_rms_radians_per_unit": 0.14515774280770719,
+              "finite_normal_variation_max_radians_per_unit": 0.6713368494462555,
+              "height_error_mean_absolute": 0.041906888735239324,
+              "normal_error_mean_degrees": 3.339108687802896
+            }
+          }
+        ],
+        "coverage": {
+          "required": 1156,
+          "covered": 1156,
+          "removed_samples": 0
+        },
+        "coordinate_frame": "authored physical XY; no candidate alignment",
+        "target_families": [
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target"
+        ]
+      },
+      "metric_deltas_vs_nominal": {
+        "independent_y_junction": {
+          "height_error_rms": 0.0,
+          "height_error_max": 0.0,
+          "normal_error_rms_degrees": 0.0,
+          "normal_error_max_degrees": 0.0,
+          "finite_normal_variation_rms_radians_per_unit": 0.0,
+          "finite_normal_variation_max_radians_per_unit": 0.0,
+          "height_error_mean_absolute": 0.0,
+          "normal_error_mean_degrees": 0.0
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 0.0,
+          "height_error_max": 0.0,
+          "normal_error_rms_degrees": 0.0,
+          "normal_error_max_degrees": 0.0,
+          "finite_normal_variation_rms_radians_per_unit": 0.0,
+          "finite_normal_variation_max_radians_per_unit": 0.0,
+          "height_error_mean_absolute": 0.0,
+          "normal_error_mean_degrees": 0.0
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": 0.0,
+          "height_error_max": 0.0,
+          "normal_error_rms_degrees": 0.0,
+          "normal_error_max_degrees": 0.0,
+          "finite_normal_variation_rms_radians_per_unit": 0.0,
+          "finite_normal_variation_max_radians_per_unit": 0.0,
+          "height_error_mean_absolute": 0.0,
+          "normal_error_mean_degrees": 0.0
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": 0.0,
+          "height_error_max": 0.0,
+          "normal_error_rms_degrees": 0.0,
+          "normal_error_max_degrees": 0.0,
+          "finite_normal_variation_rms_radians_per_unit": 0.0,
+          "finite_normal_variation_max_radians_per_unit": 0.0,
+          "height_error_mean_absolute": 0.0,
+          "normal_error_mean_degrees": 0.0
+        }
+      },
+      "positive_metric_increases": {
+        "independent_y_junction": {},
+        "independent_y_incoming_0": {},
+        "independent_y_incoming_1": {},
+        "independent_y_incoming_2": {}
+      }
+    },
+    {
+      "variant": "width_minus",
+      "construction": "passed",
+      "recovery": "passed",
+      "row_and_fair_audit": "passed",
+      "open_subdivision": "passed",
+      "physical_samples": 1156,
+      "normal_shell": "failed_strict_f32_placement",
+      "shell_subdivision": "unexecuted",
+      "complete_quality": {
+        "variant": "width_minus_10_percent",
+        "authored_parameters": {
+          "branch_angles_degrees": [
+            -95.0,
+            25.0,
+            145.0
+          ],
+          "incoming_vertex_counts": [
+            7,
+            9,
+            11
+          ],
+          "length": 5.0,
+          "width": 1.4400000000000002,
+          "depth": 0.35,
+          "shoulder_radius": 0.25,
+          "blend_length": 2.0,
+          "source_curvature": 0.01,
+          "incoming_mouth_width": 2.0,
+          "incoming_mouth_depth": 0.45,
+          "incoming_mouth_shoulder_radius": 0.2
+        },
+        "target_definition": "curved sheet minus independent compact cubic channel union",
+        "regions": [
+          {
+            "region": {
+              "name": "independent_y_junction",
+              "x_min": -0.75,
+              "x_max": 0.75,
+              "y_min": -0.75,
+              "y_max": 0.75,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.09284882426251397,
+              "height_error_max": 0.298018845116123,
+              "normal_error_rms_degrees": 21.8842871583214,
+              "normal_error_max_degrees": 55.69080204712967,
+              "finite_normal_variation_rms_radians_per_unit": 0.018425116139310103,
+              "finite_normal_variation_max_radians_per_unit": 0.06972888349521032,
+              "height_error_mean_absolute": 0.06160235375720604,
+              "normal_error_mean_degrees": 15.010381968282895
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_0",
+              "x_min": -0.7614672282429746,
+              "x_max": 0.2385327717570253,
+              "y_min": -3.488584094275237,
+              "y_max": -2.488584094275237,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.04915318183455872,
+              "height_error_max": 0.12379007273815171,
+              "normal_error_rms_degrees": 11.631253148261006,
+              "normal_error_max_degrees": 45.604332587271244,
+              "finite_normal_variation_rms_radians_per_unit": 0.5769530386242786,
+              "finite_normal_variation_max_radians_per_unit": 2.1780553999396464,
+              "height_error_mean_absolute": 0.037772853665675975,
+              "normal_error_mean_degrees": 9.488864441064363
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_1",
+              "x_min": 2.2189233611099497,
+              "x_max": 3.2189233611099497,
+              "y_min": 0.7678547852220983,
+              "y_max": 1.7678547852220983,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.04756799358485272,
+              "height_error_max": 0.2994167966614793,
+              "normal_error_rms_degrees": 14.110113737129064,
+              "normal_error_max_degrees": 59.2016808620332,
+              "finite_normal_variation_rms_radians_per_unit": 0.3179511566210546,
+              "finite_normal_variation_max_radians_per_unit": 1.7616823135274484,
+              "height_error_mean_absolute": 0.02794013251799057,
+              "normal_error_mean_degrees": 6.416281027665136
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_2",
+              "x_min": -2.9574561328669757,
+              "x_max": -1.9574561328669757,
+              "y_min": 1.2207293090531377,
+              "y_max": 2.2207293090531377,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.07078804392920482,
+              "height_error_max": 0.365815528775949,
+              "normal_error_rms_degrees": 16.18359115227135,
+              "normal_error_max_degrees": 61.318048235820875,
+              "finite_normal_variation_rms_radians_per_unit": 0.18279124289836174,
+              "finite_normal_variation_max_radians_per_unit": 0.9762878771798408,
+              "height_error_mean_absolute": 0.04871662880460704,
+              "normal_error_mean_degrees": 6.8052406373206775
+            }
+          }
+        ],
+        "coverage": {
+          "required": 1156,
+          "covered": 1156,
+          "removed_samples": 0
+        },
+        "coordinate_frame": "authored physical XY; no candidate alignment",
+        "target_families": [
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target"
+        ]
+      },
+      "metric_deltas_vs_nominal": {
+        "independent_y_junction": {
+          "height_error_rms": 0.019902219205451543,
+          "height_error_max": -0.01642501359689791,
+          "normal_error_rms_degrees": 2.904848165626124,
+          "normal_error_max_degrees": 0.20646114715982122,
+          "finite_normal_variation_rms_radians_per_unit": 0.005634329417755464,
+          "finite_normal_variation_max_radians_per_unit": 0.016492760430597594,
+          "height_error_mean_absolute": 0.017940974536280963,
+          "normal_error_mean_degrees": 2.492810078069441
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 0.004788784536157165,
+          "height_error_max": 0.010215288280057383,
+          "normal_error_rms_degrees": 2.8430749593991713,
+          "normal_error_max_degrees": 26.263009411924475,
+          "finite_normal_variation_rms_radians_per_unit": 0.059918340842048834,
+          "finite_normal_variation_max_radians_per_unit": 0.17966143768271348,
+          "height_error_mean_absolute": 0.0017488823329042044,
+          "normal_error_mean_degrees": 1.7608862224756114
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": 0.017241672906113052,
+          "height_error_max": 0.13844953542506078,
+          "normal_error_rms_degrees": 6.69846582241658,
+          "normal_error_max_degrees": 4.729297302986176,
+          "finite_normal_variation_rms_radians_per_unit": 0.033578458223760266,
+          "finite_normal_variation_max_radians_per_unit": 0.01153770739859672,
+          "height_error_mean_absolute": 0.0011139406968925826,
+          "normal_error_mean_degrees": 3.0302548677190124
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": 0.02283326058425194,
+          "height_error_max": 0.11105471898806257,
+          "normal_error_rms_degrees": 6.496100300065702,
+          "normal_error_max_degrees": -0.28285903879618957,
+          "finite_normal_variation_rms_radians_per_unit": 0.037633500090654554,
+          "finite_normal_variation_max_radians_per_unit": 0.3049510277335853,
+          "height_error_mean_absolute": 0.006809740069367715,
+          "normal_error_mean_degrees": 3.4661319495177816
+        }
+      },
+      "positive_metric_increases": {
+        "independent_y_junction": {
+          "height_error_rms": 0.019902219205451543,
+          "normal_error_rms_degrees": 2.904848165626124,
+          "normal_error_max_degrees": 0.20646114715982122,
+          "finite_normal_variation_rms_radians_per_unit": 0.005634329417755464,
+          "finite_normal_variation_max_radians_per_unit": 0.016492760430597594,
+          "height_error_mean_absolute": 0.017940974536280963,
+          "normal_error_mean_degrees": 2.492810078069441
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 0.004788784536157165,
+          "height_error_max": 0.010215288280057383,
+          "normal_error_rms_degrees": 2.8430749593991713,
+          "normal_error_max_degrees": 26.263009411924475,
+          "finite_normal_variation_rms_radians_per_unit": 0.059918340842048834,
+          "finite_normal_variation_max_radians_per_unit": 0.17966143768271348,
+          "height_error_mean_absolute": 0.0017488823329042044,
+          "normal_error_mean_degrees": 1.7608862224756114
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": 0.017241672906113052,
+          "height_error_max": 0.13844953542506078,
+          "normal_error_rms_degrees": 6.69846582241658,
+          "normal_error_max_degrees": 4.729297302986176,
+          "finite_normal_variation_rms_radians_per_unit": 0.033578458223760266,
+          "finite_normal_variation_max_radians_per_unit": 0.01153770739859672,
+          "height_error_mean_absolute": 0.0011139406968925826,
+          "normal_error_mean_degrees": 3.0302548677190124
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": 0.02283326058425194,
+          "height_error_max": 0.11105471898806257,
+          "normal_error_rms_degrees": 6.496100300065702,
+          "finite_normal_variation_rms_radians_per_unit": 0.037633500090654554,
+          "finite_normal_variation_max_radians_per_unit": 0.3049510277335853,
+          "height_error_mean_absolute": 0.006809740069367715,
+          "normal_error_mean_degrees": 3.4661319495177816
+        }
+      },
+      "matched_control_max_displacement": 0.0760266026386721,
+      "bidirectional_vertex_set_distance": 0.0760266026386721,
+      "meaningful_edit": "passed"
+    },
+    {
+      "variant": "width_plus",
+      "construction": "passed",
+      "recovery": "passed",
+      "row_and_fair_audit": "passed",
+      "open_subdivision": "passed",
+      "physical_samples": 1156,
+      "normal_shell": "failed_strict_f32_placement",
+      "shell_subdivision": "unexecuted",
+      "complete_quality": {
+        "variant": "width_plus_10_percent",
+        "authored_parameters": {
+          "branch_angles_degrees": [
+            -95.0,
+            25.0,
+            145.0
+          ],
+          "incoming_vertex_counts": [
+            7,
+            9,
+            11
+          ],
+          "length": 5.0,
+          "width": 1.7600000000000002,
+          "depth": 0.35,
+          "shoulder_radius": 0.25,
+          "blend_length": 2.0,
+          "source_curvature": 0.01,
+          "incoming_mouth_width": 2.0,
+          "incoming_mouth_depth": 0.45,
+          "incoming_mouth_shoulder_radius": 0.2
+        },
+        "target_definition": "curved sheet minus independent compact cubic channel union",
+        "regions": [
+          {
+            "region": {
+              "name": "independent_y_junction",
+              "x_min": -0.75,
+              "x_max": 0.75,
+              "y_min": -0.75,
+              "y_max": 0.75,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.0548412510970816,
+              "height_error_max": 0.2909972147482718,
+              "normal_error_rms_degrees": 14.411891389901276,
+              "normal_error_max_degrees": 55.04812686479792,
+              "finite_normal_variation_rms_radians_per_unit": 0.0076951653533546315,
+              "finite_normal_variation_max_radians_per_unit": 0.037488204080413555,
+              "height_error_mean_absolute": 0.03486224950375177,
+              "normal_error_mean_degrees": 8.691282935515268
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_0",
+              "x_min": -0.7614672282429746,
+              "x_max": 0.2385327717570253,
+              "y_min": -3.488584094275237,
+              "y_max": -2.488584094275237,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.041041843936510884,
+              "height_error_max": 0.10300268105265531,
+              "normal_error_rms_degrees": 8.198392732103684,
+              "normal_error_max_degrees": 17.93463516114426,
+              "finite_normal_variation_rms_radians_per_unit": 0.46742100412896953,
+              "finite_normal_variation_max_radians_per_unit": 1.7488763834197303,
+              "height_error_mean_absolute": 0.034764727882382065,
+              "normal_error_mean_degrees": 7.27425478072314
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_1",
+              "x_min": 2.2189233611099497,
+              "x_max": 3.2189233611099497,
+              "y_min": 0.7678547852220983,
+              "y_max": 1.7678547852220983,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.033486744436605646,
+              "height_error_max": 0.04813776039678619,
+              "normal_error_rms_degrees": 2.7776827034086984,
+              "normal_error_max_degrees": 9.875198998223905,
+              "finite_normal_variation_rms_radians_per_unit": 0.2599923138477682,
+              "finite_normal_variation_max_radians_per_unit": 1.7621821049197808,
+              "height_error_mean_absolute": 0.03255081851115489,
+              "normal_error_mean_degrees": 1.888208427317966
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_2",
+              "x_min": -2.9574561328669757,
+              "x_max": -1.9574561328669757,
+              "y_min": 1.2207293090531377,
+              "y_max": 2.2207293090531377,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.04259013323568681,
+              "height_error_max": 0.10734679832573632,
+              "normal_error_rms_degrees": 3.2472110441474435,
+              "normal_error_max_degrees": 35.03230946673501,
+              "finite_normal_variation_rms_radians_per_unit": 0.12011110482597502,
+              "finite_normal_variation_max_radians_per_unit": 0.5580078641835291,
+              "height_error_mean_absolute": 0.04206370614653522,
+              "normal_error_mean_degrees": 1.33852302370953
+            }
+          }
+        ],
+        "coverage": {
+          "required": 1156,
+          "covered": 1156,
+          "removed_samples": 0
+        },
+        "coordinate_frame": "authored physical XY; no candidate alignment",
+        "target_families": [
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target"
+        ]
+      },
+      "metric_deltas_vs_nominal": {
+        "independent_y_junction": {
+          "height_error_rms": -0.01810535395998082,
+          "height_error_max": -0.023446643964749103,
+          "normal_error_rms_degrees": -4.567547602793999,
+          "normal_error_max_degrees": -0.436214035171929,
+          "finite_normal_variation_rms_radians_per_unit": -0.005095621368200008,
+          "finite_normal_variation_max_radians_per_unit": -0.015747918984199173,
+          "height_error_mean_absolute": -0.00879912971717331,
+          "normal_error_mean_degrees": -3.8262889546981853
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": -0.003322553361890669,
+          "height_error_max": -0.010572103405439015,
+          "normal_error_rms_degrees": -0.5897854567581504,
+          "normal_error_max_degrees": -1.4066880142025084,
+          "finite_normal_variation_rms_radians_per_unit": -0.04961369365326024,
+          "finite_normal_variation_max_radians_per_unit": -0.2495175788372026,
+          "height_error_mean_absolute": -0.0012592434503897049,
+          "normal_error_mean_degrees": -0.4537234378656114
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": 0.003160423757865981,
+          "height_error_max": -0.11282950083963234,
+          "normal_error_rms_degrees": -4.633965211303785,
+          "normal_error_max_degrees": -44.59718456082312,
+          "finite_normal_variation_rms_radians_per_unit": -0.024380384549526124,
+          "finite_normal_variation_max_radians_per_unit": 0.01203749879092908,
+          "height_error_mean_absolute": 0.005724626690056904,
+          "normal_error_mean_degrees": -1.4978177326281572
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": -0.005364650109266067,
+          "height_error_max": -0.14741401146215008,
+          "normal_error_rms_degrees": -6.4402798080582055,
+          "normal_error_max_degrees": -26.568597807882057,
+          "finite_normal_variation_rms_radians_per_unit": -0.025046637981732164,
+          "finite_normal_variation_max_radians_per_unit": -0.11332898526272639,
+          "height_error_mean_absolute": 0.00015681741129589671,
+          "normal_error_mean_degrees": -2.000585664093366
+        }
+      },
+      "positive_metric_increases": {
+        "independent_y_junction": {},
+        "independent_y_incoming_0": {},
+        "independent_y_incoming_1": {
+          "height_error_rms": 0.003160423757865981,
+          "finite_normal_variation_max_radians_per_unit": 0.01203749879092908,
+          "height_error_mean_absolute": 0.005724626690056904
+        },
+        "independent_y_incoming_2": {
+          "height_error_mean_absolute": 0.00015681741129589671
+        }
+      },
+      "matched_control_max_displacement": 0.07602672066067566,
+      "bidirectional_vertex_set_distance": 0.07602672066067566,
+      "meaningful_edit": "passed"
+    },
+    {
+      "variant": "depth_minus",
+      "construction": "passed",
+      "recovery": "passed",
+      "row_and_fair_audit": "passed",
+      "open_subdivision": "passed",
+      "physical_samples": 1156,
+      "normal_shell": "failed_strict_f32_placement",
+      "shell_subdivision": "unexecuted",
+      "complete_quality": {
+        "variant": "depth_minus_10_percent",
+        "authored_parameters": {
+          "branch_angles_degrees": [
+            -95.0,
+            25.0,
+            145.0
+          ],
+          "incoming_vertex_counts": [
+            7,
+            9,
+            11
+          ],
+          "length": 5.0,
+          "width": 1.6,
+          "depth": 0.315,
+          "shoulder_radius": 0.25,
+          "blend_length": 2.0,
+          "source_curvature": 0.01,
+          "incoming_mouth_width": 2.0,
+          "incoming_mouth_depth": 0.45,
+          "incoming_mouth_shoulder_radius": 0.2
+        },
+        "target_definition": "curved sheet minus independent compact cubic channel union",
+        "regions": [
+          {
+            "region": {
+              "name": "independent_y_junction",
+              "x_min": -0.75,
+              "x_max": 0.75,
+              "y_min": -0.75,
+              "y_max": 0.75,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.07585529647581826,
+              "height_error_max": 0.30018185602493985,
+              "normal_error_rms_degrees": 17.54958032976083,
+              "normal_error_max_degrees": 52.578521483894825,
+              "finite_normal_variation_rms_radians_per_unit": 0.012009319146081934,
+              "finite_normal_variation_max_radians_per_unit": 0.05258087962145827,
+              "height_error_mean_absolute": 0.051370762718308066,
+              "normal_error_mean_degrees": 11.49126262093193
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_0",
+              "x_min": -0.7614672282429746,
+              "x_max": 0.2385327717570253,
+              "y_min": -3.488584094275237,
+              "y_max": -2.488584094275237,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.044416443894851464,
+              "height_error_max": 0.08577733744184274,
+              "normal_error_rms_degrees": 8.559311825558533,
+              "normal_error_max_degrees": 18.880598300208334,
+              "finite_normal_variation_rms_radians_per_unit": 0.503992197318102,
+              "finite_normal_variation_max_radians_per_unit": 1.8709505828598971,
+              "height_error_mean_absolute": 0.0391397538403965,
+              "normal_error_mean_degrees": 7.629581764039954
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_1",
+              "x_min": 2.2189233611099497,
+              "x_max": 3.2189233611099497,
+              "y_min": 0.7678547852220983,
+              "y_max": 1.7678547852220983,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.051513613666085735,
+              "height_error_max": 0.17341924124239577,
+              "normal_error_rms_degrees": 6.984993215739755,
+              "normal_error_max_degrees": 52.37213872991437,
+              "finite_normal_variation_rms_radians_per_unit": 0.2740468547970632,
+              "finite_normal_variation_max_radians_per_unit": 1.7382134666167974,
+              "height_error_mean_absolute": 0.04971517812197476,
+              "normal_error_mean_degrees": 3.0869991441617968
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_2",
+              "x_min": -2.9574561328669757,
+              "x_max": -1.9574561328669757,
+              "y_min": 1.2207293090531377,
+              "y_max": 2.2207293090531377,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.06612997583064094,
+              "height_error_max": 0.2606370497267531,
+              "normal_error_rms_degrees": 9.335807419902626,
+              "normal_error_max_degrees": 60.088337175071025,
+              "finite_normal_variation_rms_radians_per_unit": 0.13875456938812214,
+              "finite_normal_variation_max_radians_per_unit": 0.7019282457177268,
+              "height_error_mean_absolute": 0.0623538878592968,
+              "normal_error_mean_degrees": 3.14997911279254
+            }
+          }
+        ],
+        "coverage": {
+          "required": 1156,
+          "covered": 1156,
+          "removed_samples": 0
+        },
+        "coordinate_frame": "authored physical XY; no candidate alignment",
+        "target_families": [
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target"
+        ]
+      },
+      "metric_deltas_vs_nominal": {
+        "independent_y_junction": {
+          "height_error_rms": 0.0029086914187558405,
+          "height_error_max": -0.014262002688081032,
+          "normal_error_rms_degrees": -1.4298586629344463,
+          "normal_error_max_degrees": -2.905819416075026,
+          "finite_normal_variation_rms_radians_per_unit": -0.0007814675754727052,
+          "finite_normal_variation_max_radians_per_unit": -0.0006552434431544574,
+          "height_error_mean_absolute": 0.007709383497382989,
+          "normal_error_mean_degrees": -1.0263092692815228
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 5.204659644991033e-05,
+          "height_error_max": -0.027797447016251586,
+          "normal_error_rms_degrees": -0.22886636330330212,
+          "normal_error_max_degrees": -0.4607248751384354,
+          "finite_normal_variation_rms_radians_per_unit": -0.013042500464127804,
+          "finite_normal_variation_max_radians_per_unit": -0.12744337939703576,
+          "height_error_mean_absolute": 0.0031157825076247314,
+          "normal_error_mean_degrees": -0.09839645454879786
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": 0.02118729298734607,
+          "height_error_max": 0.012451980005977248,
+          "normal_error_rms_degrees": -0.4266546989727287,
+          "normal_error_max_degrees": -2.100244829132656,
+          "finite_normal_variation_rms_radians_per_unit": -0.010325843600231144,
+          "finite_normal_variation_max_radians_per_unit": -0.011931139512054267,
+          "height_error_mean_absolute": 0.022888986300876775,
+          "normal_error_mean_degrees": -0.29902701578432644
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": 0.01817519248568806,
+          "height_error_max": 0.005876239938866712,
+          "normal_error_rms_degrees": -0.3516834323030231,
+          "normal_error_max_degrees": -1.5125700995460392,
+          "finite_normal_variation_rms_radians_per_unit": -0.006403173419585045,
+          "finite_normal_variation_max_radians_per_unit": 0.03059139627147134,
+          "height_error_mean_absolute": 0.020446999124057473,
+          "normal_error_mean_degrees": -0.1891295750103561
+        }
+      },
+      "positive_metric_increases": {
+        "independent_y_junction": {
+          "height_error_rms": 0.0029086914187558405,
+          "height_error_mean_absolute": 0.007709383497382989
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 5.204659644991033e-05,
+          "height_error_mean_absolute": 0.0031157825076247314
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": 0.02118729298734607,
+          "height_error_max": 0.012451980005977248,
+          "height_error_mean_absolute": 0.022888986300876775
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": 0.01817519248568806,
+          "height_error_max": 0.005876239938866712,
+          "finite_normal_variation_max_radians_per_unit": 0.03059139627147134,
+          "height_error_mean_absolute": 0.020446999124057473
+        }
+      },
+      "matched_control_max_displacement": 0.03433031100070086,
+      "bidirectional_vertex_set_distance": 0.03433031100070086,
+      "meaningful_edit": "passed"
+    },
+    {
+      "variant": "depth_plus",
+      "construction": "passed",
+      "recovery": "passed",
+      "row_and_fair_audit": "passed",
+      "open_subdivision": "passed",
+      "physical_samples": 1156,
+      "normal_shell": "failed_strict_f32_placement",
+      "shell_subdivision": "unexecuted",
+      "complete_quality": {
+        "variant": "depth_plus_10_percent",
+        "authored_parameters": {
+          "branch_angles_degrees": [
+            -95.0,
+            25.0,
+            145.0
+          ],
+          "incoming_vertex_counts": [
+            7,
+            9,
+            11
+          ],
+          "length": 5.0,
+          "width": 1.6,
+          "depth": 0.385,
+          "shoulder_radius": 0.25,
+          "blend_length": 2.0,
+          "source_curvature": 0.01,
+          "incoming_mouth_width": 2.0,
+          "incoming_mouth_depth": 0.45,
+          "incoming_mouth_shoulder_radius": 0.2
+        },
+        "target_definition": "curved sheet minus independent compact cubic channel union",
+        "regions": [
+          {
+            "region": {
+              "name": "independent_y_junction",
+              "x_min": -0.75,
+              "x_max": 0.75,
+              "y_min": -0.75,
+              "y_max": 0.75,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.07266714041042374,
+              "height_error_max": 0.3287069759412817,
+              "normal_error_rms_degrees": 20.32892389359723,
+              "normal_error_max_degrees": 58.034468341240746,
+              "finite_normal_variation_rms_radians_per_unit": 0.013763218786917813,
+              "finite_normal_variation_max_radians_per_unit": 0.053892590241664484,
+              "height_error_mean_absolute": 0.047475021128082384,
+              "normal_error_mean_degrees": 13.501665103637563
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_0",
+              "x_min": -0.7614672282429746,
+              "x_max": 0.2385327717570253,
+              "y_min": -3.488584094275237,
+              "y_max": -2.488584094275237,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.054974418603155405,
+              "height_error_max": 0.14164323705853812,
+              "normal_error_rms_degrees": 9.055469223840765,
+              "normal_error_max_degrees": 19.808593594487526,
+              "finite_normal_variation_rms_radians_per_unit": 0.5333493183344057,
+              "finite_normal_variation_max_radians_per_unit": 2.125920583619583,
+              "height_error_mean_absolute": 0.03903755319177758,
+              "normal_error_mean_degrees": 7.85666449779678
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_1",
+              "x_min": 2.2189233611099497,
+              "x_max": 3.2189233611099497,
+              "y_min": 0.7678547852220983,
+              "y_max": 1.7678547852220983,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.01635559631011515,
+              "height_error_max": 0.14851538275261225,
+              "normal_error_rms_degrees": 7.830401664379111,
+              "normal_error_max_degrees": 56.20095834628482,
+              "finite_normal_variation_rms_radians_per_unit": 0.29986099221811496,
+              "finite_normal_variation_max_radians_per_unit": 1.7615502667553709,
+              "height_error_mean_absolute": 0.009262667927986861,
+              "normal_error_mean_degrees": 3.7414325753301414
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_2",
+              "x_min": -2.9574561328669757,
+              "x_max": -1.9574561328669757,
+              "y_min": 1.2207293090531377,
+              "y_max": 2.2207293090531377,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.03280246664969706,
+              "height_error_max": 0.24889737794395,
+              "normal_error_rms_degrees": 10.025865936686415,
+              "normal_error_max_degrees": 62.73755211782625,
+              "finite_normal_variation_rms_radians_per_unit": 0.16494265917099526,
+              "finite_normal_variation_max_radians_per_unit": 0.6418992966881829,
+              "height_error_mean_absolute": 0.021513456644189674,
+              "normal_error_mean_degrees": 3.702838214885773
+            }
+          }
+        ],
+        "coverage": {
+          "required": 1156,
+          "covered": 1156,
+          "removed_samples": 0
+        },
+        "coordinate_frame": "authored physical XY; no candidate alignment",
+        "target_families": [
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target"
+        ]
+      },
+      "metric_deltas_vs_nominal": {
+        "independent_y_junction": {
+          "height_error_rms": -0.0002794646466386802,
+          "height_error_max": 0.014263117228260791,
+          "normal_error_rms_degrees": 1.349484900901956,
+          "normal_error_max_degrees": 2.550127441270895,
+          "finite_normal_variation_rms_radians_per_unit": 0.0009724320653631737,
+          "finite_normal_variation_max_radians_per_unit": 0.0006564671770517561,
+          "height_error_mean_absolute": 0.003813641907157307,
+          "normal_error_mean_degrees": 0.98409321342411
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 0.010610021304753851,
+          "height_error_max": 0.0280684526004438,
+          "normal_error_rms_degrees": 0.26729103497893014,
+          "normal_error_max_degrees": 0.46727041914075684,
+          "finite_normal_variation_rms_radians_per_unit": 0.016314620552175918,
+          "finite_normal_variation_max_radians_per_unit": 0.12752662136265025,
+          "height_error_mean_absolute": 0.003013581859005812,
+          "normal_error_mean_degrees": 0.12868627920802833
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": -0.013970724368624517,
+          "height_error_max": -0.012451878483806272,
+          "normal_error_rms_degrees": 0.41875374966662715,
+          "normal_error_max_degrees": 1.7285747872377968,
+          "finite_normal_variation_rms_radians_per_unit": 0.01548829382082062,
+          "finite_normal_variation_max_radians_per_unit": 0.011405660626519154,
+          "height_error_mean_absolute": -0.017563523893111124,
+          "normal_error_mean_degrees": 0.3554064153840182
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": -0.015152316695255817,
+          "height_error_max": -0.005863431843936395,
+          "normal_error_rms_degrees": 0.3383750844807665,
+          "normal_error_max_degrees": 1.136644843209183,
+          "finite_normal_variation_rms_radians_per_unit": 0.01978491636328808,
+          "finite_normal_variation_max_radians_per_unit": -0.029437552758072583,
+          "height_error_mean_absolute": -0.02039343209104965,
+          "normal_error_mean_degrees": 0.3637295270828771
+        }
+      },
+      "positive_metric_increases": {
+        "independent_y_junction": {
+          "height_error_max": 0.014263117228260791,
+          "normal_error_rms_degrees": 1.349484900901956,
+          "normal_error_max_degrees": 2.550127441270895,
+          "finite_normal_variation_rms_radians_per_unit": 0.0009724320653631737,
+          "finite_normal_variation_max_radians_per_unit": 0.0006564671770517561,
+          "height_error_mean_absolute": 0.003813641907157307,
+          "normal_error_mean_degrees": 0.98409321342411
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 0.010610021304753851,
+          "height_error_max": 0.0280684526004438,
+          "normal_error_rms_degrees": 0.26729103497893014,
+          "normal_error_max_degrees": 0.46727041914075684,
+          "finite_normal_variation_rms_radians_per_unit": 0.016314620552175918,
+          "finite_normal_variation_max_radians_per_unit": 0.12752662136265025,
+          "height_error_mean_absolute": 0.003013581859005812,
+          "normal_error_mean_degrees": 0.12868627920802833
+        },
+        "independent_y_incoming_1": {
+          "normal_error_rms_degrees": 0.41875374966662715,
+          "normal_error_max_degrees": 1.7285747872377968,
+          "finite_normal_variation_rms_radians_per_unit": 0.01548829382082062,
+          "finite_normal_variation_max_radians_per_unit": 0.011405660626519154,
+          "normal_error_mean_degrees": 0.3554064153840182
+        },
+        "independent_y_incoming_2": {
+          "normal_error_rms_degrees": 0.3383750844807665,
+          "normal_error_max_degrees": 1.136644843209183,
+          "finite_normal_variation_rms_radians_per_unit": 0.01978491636328808,
+          "normal_error_mean_degrees": 0.3637295270828771
+        }
+      },
+      "matched_control_max_displacement": 0.03433032591336084,
+      "bidirectional_vertex_set_distance": 0.03433032591336084,
+      "meaningful_edit": "passed"
+    },
+    {
+      "variant": "shoulder_radius_minus",
+      "construction": "passed",
+      "recovery": "passed",
+      "row_and_fair_audit": "passed",
+      "open_subdivision": "passed",
+      "physical_samples": 1156,
+      "normal_shell": "failed_strict_f32_placement",
+      "shell_subdivision": "unexecuted",
+      "complete_quality": {
+        "variant": "radius_minus_10_percent",
+        "authored_parameters": {
+          "branch_angles_degrees": [
+            -95.0,
+            25.0,
+            145.0
+          ],
+          "incoming_vertex_counts": [
+            7,
+            9,
+            11
+          ],
+          "length": 5.0,
+          "width": 1.6,
+          "depth": 0.35,
+          "shoulder_radius": 0.225,
+          "blend_length": 2.0,
+          "source_curvature": 0.01,
+          "incoming_mouth_width": 2.0,
+          "incoming_mouth_depth": 0.45,
+          "incoming_mouth_shoulder_radius": 0.2
+        },
+        "target_definition": "curved sheet minus independent compact cubic channel union",
+        "regions": [
+          {
+            "region": {
+              "name": "independent_y_junction",
+              "x_min": -0.75,
+              "x_max": 0.75,
+              "y_min": -0.75,
+              "y_max": 0.75,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.07436202050150169,
+              "height_error_max": 0.3238223287824754,
+              "normal_error_rms_degrees": 18.884141455382785,
+              "normal_error_max_degrees": 56.283819133399625,
+              "finite_normal_variation_rms_radians_per_unit": 0.009908829456666069,
+              "finite_normal_variation_max_radians_per_unit": 0.044490611439473436,
+              "height_error_mean_absolute": 0.04472984307698968,
+              "normal_error_mean_degrees": 12.139238121079131
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_0",
+              "x_min": -0.7614672282429746,
+              "x_max": 0.2385327717570253,
+              "y_min": -3.488584094275237,
+              "y_max": -2.488584094275237,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.043316846731481555,
+              "height_error_max": 0.10956030136122052,
+              "normal_error_rms_degrees": 8.615441970817457,
+              "normal_error_max_degrees": 18.879943775128297,
+              "finite_normal_variation_rms_radians_per_unit": 0.49105498357886357,
+              "finite_normal_variation_max_radians_per_unit": 1.9070720030914345,
+              "height_error_mean_absolute": 0.036055303638066784,
+              "normal_error_mean_degrees": 7.599824247154367
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_1",
+              "x_min": 2.2189233611099497,
+              "x_max": 3.2189233611099497,
+              "y_min": 0.7678547852220983,
+              "y_max": 1.7678547852220983,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.0315629971193414,
+              "height_error_max": 0.13675921449144182,
+              "normal_error_rms_degrees": 6.031756473955168,
+              "normal_error_max_degrees": 51.700515918038185,
+              "finite_normal_variation_rms_radians_per_unit": 0.27566711894282536,
+              "finite_normal_variation_max_radians_per_unit": 1.7538408110441377,
+              "height_error_mean_absolute": 0.0294147087943995,
+              "normal_error_mean_degrees": 2.755357098358376
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_2",
+              "x_min": -2.9574561328669757,
+              "x_max": -1.9574561328669757,
+              "y_min": 1.2207293090531377,
+              "y_max": 2.2207293090531377,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.046433311279920855,
+              "height_error_max": 0.2362917200493546,
+              "normal_error_rms_degrees": 8.357913002439323,
+              "normal_error_max_degrees": 62.58876826981793,
+              "finite_normal_variation_rms_radians_per_unit": 0.12548607929944672,
+              "finite_normal_variation_max_radians_per_unit": 0.5921116417281433,
+              "height_error_mean_absolute": 0.04214145486597173,
+              "normal_error_mean_degrees": 2.578576476937565
+            }
+          }
+        ],
+        "coverage": {
+          "required": 1156,
+          "covered": 1156,
+          "removed_samples": 0
+        },
+        "coordinate_frame": "authored physical XY; no candidate alignment",
+        "target_families": [
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target"
+        ]
+      },
+      "metric_deltas_vs_nominal": {
+        "independent_y_junction": {
+          "height_error_rms": 0.0014154154444392664,
+          "height_error_max": 0.009378470069454525,
+          "normal_error_rms_degrees": -0.09529753731249002,
+          "normal_error_max_degrees": 0.7994782334297739,
+          "finite_normal_variation_rms_radians_per_unit": -0.0028819572648885704,
+          "finite_normal_variation_max_radians_per_unit": -0.008745511625139292,
+          "height_error_mean_absolute": 0.0010684638560645998,
+          "normal_error_mean_degrees": -0.37833376913432204
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": -0.0010475505669199983,
+          "height_error_max": -0.0040144830968738,
+          "normal_error_rms_degrees": -0.17273621804437767,
+          "normal_error_max_degrees": -0.46137940021847257,
+          "finite_normal_variation_rms_radians_per_unit": -0.0259797142033662,
+          "finite_normal_variation_max_radians_per_unit": -0.09132195916549835,
+          "height_error_mean_absolute": 3.133230529501346e-05,
+          "normal_error_mean_degrees": -0.12815397143438467
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": 0.0012366764406017347,
+          "height_error_max": -0.024208046744976702,
+          "normal_error_rms_degrees": -1.3798914407573157,
+          "normal_error_max_degrees": -2.771867641008839,
+          "finite_normal_variation_rms_radians_per_unit": -0.008705579454468981,
+          "finite_normal_variation_max_radians_per_unit": 0.0036962049152859944,
+          "height_error_mean_absolute": 0.0025885169733015113,
+          "normal_error_mean_degrees": -0.630669061587747
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": -0.0015214720650320243,
+          "height_error_max": -0.018469089738531813,
+          "normal_error_rms_degrees": -1.3295778497663253,
+          "normal_error_max_degrees": 0.9878609952008688,
+          "finite_normal_variation_rms_radians_per_unit": -0.019671663508260467,
+          "finite_normal_variation_max_radians_per_unit": -0.07922520771811215,
+          "height_error_mean_absolute": 0.00023456613073240262,
+          "normal_error_mean_degrees": -0.760532210865331
+        }
+      },
+      "positive_metric_increases": {
+        "independent_y_junction": {
+          "height_error_rms": 0.0014154154444392664,
+          "height_error_max": 0.009378470069454525,
+          "normal_error_max_degrees": 0.7994782334297739,
+          "height_error_mean_absolute": 0.0010684638560645998
+        },
+        "independent_y_incoming_0": {
+          "height_error_mean_absolute": 3.133230529501346e-05
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": 0.0012366764406017347,
+          "finite_normal_variation_max_radians_per_unit": 0.0036962049152859944,
+          "height_error_mean_absolute": 0.0025885169733015113
+        },
+        "independent_y_incoming_2": {
+          "normal_error_max_degrees": 0.9878609952008688,
+          "height_error_mean_absolute": 0.00023456613073240262
+        }
+      },
+      "matched_control_max_displacement": 0.021703527023773875,
+      "bidirectional_vertex_set_distance": 0.021703527023773875,
+      "meaningful_edit": "passed"
+    },
+    {
+      "variant": "shoulder_radius_plus",
+      "construction": "passed",
+      "recovery": "passed",
+      "row_and_fair_audit": "passed",
+      "open_subdivision": "passed",
+      "physical_samples": 1156,
+      "normal_shell": "failed_strict_f32_placement",
+      "shell_subdivision": "unexecuted",
+      "complete_quality": {
+        "variant": "radius_plus_10_percent",
+        "authored_parameters": {
+          "branch_angles_degrees": [
+            -95.0,
+            25.0,
+            145.0
+          ],
+          "incoming_vertex_counts": [
+            7,
+            9,
+            11
+          ],
+          "length": 5.0,
+          "width": 1.6,
+          "depth": 0.35,
+          "shoulder_radius": 0.275,
+          "blend_length": 2.0,
+          "source_curvature": 0.01,
+          "incoming_mouth_width": 2.0,
+          "incoming_mouth_depth": 0.45,
+          "incoming_mouth_shoulder_radius": 0.2
+        },
+        "target_definition": "curved sheet minus independent compact cubic channel union",
+        "regions": [
+          {
+            "region": {
+              "name": "independent_y_junction",
+              "x_min": -0.75,
+              "x_max": 0.75,
+              "y_min": -0.75,
+              "y_max": 0.75,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.07199695333055976,
+              "height_error_max": 0.30505903557764025,
+              "normal_error_rms_degrees": 19.109962331162016,
+              "normal_error_max_degrees": 54.52146232157106,
+              "finite_normal_variation_rms_radians_per_unit": 0.015806871935018153,
+              "finite_normal_variation_max_radians_per_unit": 0.061861586364528785,
+              "height_error_mean_absolute": 0.04557752310854962,
+              "normal_error_mean_degrees": 12.8722467485001
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_0",
+              "x_min": -0.7614672282429746,
+              "x_max": 0.2385327717570253,
+              "y_min": -3.488584094275237,
+              "y_max": -2.488584094275237,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.04573118869991842,
+              "height_error_max": 0.11752465482560434,
+              "normal_error_rms_degrees": 8.973497951424646,
+              "normal_error_max_degrees": 19.794007929304378,
+              "finite_normal_variation_rms_radians_per_unit": 0.5431593921167119,
+              "finite_normal_variation_max_radians_per_unit": 2.053628530759705,
+              "height_error_mean_absolute": 0.036023986830487284,
+              "normal_error_mean_degrees": 7.884833129539602
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_1",
+              "x_min": 2.2189233611099497,
+              "x_max": 3.2189233611099497,
+              "y_min": 0.7678547852220983,
+              "y_max": 1.7678547852220983,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.02990103744706703,
+              "height_error_max": 0.18004281647360823,
+              "normal_error_rms_degrees": 8.72058015033144,
+              "normal_error_max_degrees": 54.525754933082446,
+              "finite_normal_variation_rms_radians_per_unit": 0.29641810388159706,
+              "finite_normal_variation_max_radians_per_unit": 1.7465460880886,
+              "height_error_mean_absolute": 0.024558446183469123,
+              "normal_error_mean_degrees": 4.057352525822889
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_2",
+              "x_min": -2.9574561328669757,
+              "x_max": -1.9574561328669757,
+              "y_min": 1.2207293090531377,
+              "y_max": 2.2207293090531377,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.04982382153537171,
+              "height_error_max": 0.26837620188029765,
+              "normal_error_rms_degrees": 10.885739979831433,
+              "normal_error_max_degrees": 59.84087216354541,
+              "finite_normal_variation_rms_radians_per_unit": 0.16832678454638403,
+              "finite_normal_variation_max_radians_per_unit": 0.752037922447763,
+              "height_error_mean_absolute": 0.04187962094311541,
+              "normal_error_mean_degrees": 4.137873887877303
+            }
+          }
+        ],
+        "coverage": {
+          "required": 1156,
+          "covered": 1156,
+          "removed_samples": 0
+        },
+        "coordinate_frame": "authored physical XY; no candidate alignment",
+        "target_families": [
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target"
+        ]
+      },
+      "metric_deltas_vs_nominal": {
+        "independent_y_junction": {
+          "height_error_rms": -0.0009496517265026594,
+          "height_error_max": -0.009384823135380638,
+          "normal_error_rms_degrees": 0.13052333846674102,
+          "normal_error_max_degrees": -0.9628785783987936,
+          "finite_normal_variation_rms_radians_per_unit": 0.003016085213463514,
+          "finite_normal_variation_max_radians_per_unit": 0.008625463299916057,
+          "height_error_mean_absolute": 0.0019161438876245454,
+          "normal_error_mean_degrees": 0.35467485828664636
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 0.0013667914015168675,
+          "height_error_max": 0.003949870367510017,
+          "normal_error_rms_degrees": 0.1853197625628109,
+          "normal_error_max_degrees": 0.4526847539576089,
+          "finite_normal_variation_rms_radians_per_unit": 0.026124694334482168,
+          "finite_normal_variation_max_radians_per_unit": 0.055234568502771975,
+          "height_error_mean_absolute": 1.549771551367929e-08,
+          "normal_error_mean_degrees": 0.1568549109508499
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": -0.00042528323167263446,
+          "height_error_max": 0.019075555237189706,
+          "normal_error_rms_degrees": 1.3089322356189559,
+          "normal_error_max_degrees": 0.05337137403542158,
+          "finite_normal_variation_rms_radians_per_unit": 0.012045405484302718,
+          "finite_normal_variation_max_radians_per_unit": -0.003598518040251797,
+          "height_error_mean_absolute": -0.0022677456376288645,
+          "normal_error_mean_degrees": 0.6713263658767659
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": 0.00186903819041883,
+          "height_error_max": 0.01361539209241125,
+          "normal_error_rms_degrees": 1.1982491276257843,
+          "normal_error_max_degrees": -1.7600351110716517,
+          "finite_normal_variation_rms_radians_per_unit": 0.023169041738676843,
+          "finite_normal_variation_max_radians_per_unit": 0.08070107300150753,
+          "height_error_mean_absolute": -2.726779212391256e-05,
+          "normal_error_mean_degrees": 0.7987652000744072
+        }
+      },
+      "positive_metric_increases": {
+        "independent_y_junction": {
+          "normal_error_rms_degrees": 0.13052333846674102,
+          "finite_normal_variation_rms_radians_per_unit": 0.003016085213463514,
+          "finite_normal_variation_max_radians_per_unit": 0.008625463299916057,
+          "height_error_mean_absolute": 0.0019161438876245454,
+          "normal_error_mean_degrees": 0.35467485828664636
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 0.0013667914015168675,
+          "height_error_max": 0.003949870367510017,
+          "normal_error_rms_degrees": 0.1853197625628109,
+          "normal_error_max_degrees": 0.4526847539576089,
+          "finite_normal_variation_rms_radians_per_unit": 0.026124694334482168,
+          "finite_normal_variation_max_radians_per_unit": 0.055234568502771975,
+          "height_error_mean_absolute": 1.549771551367929e-08,
+          "normal_error_mean_degrees": 0.1568549109508499
+        },
+        "independent_y_incoming_1": {
+          "height_error_max": 0.019075555237189706,
+          "normal_error_rms_degrees": 1.3089322356189559,
+          "normal_error_max_degrees": 0.05337137403542158,
+          "finite_normal_variation_rms_radians_per_unit": 0.012045405484302718,
+          "normal_error_mean_degrees": 0.6713263658767659
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": 0.00186903819041883,
+          "height_error_max": 0.01361539209241125,
+          "normal_error_rms_degrees": 1.1982491276257843,
+          "finite_normal_variation_rms_radians_per_unit": 0.023169041738676843,
+          "finite_normal_variation_max_radians_per_unit": 0.08070107300150753,
+          "normal_error_mean_degrees": 0.7987652000744072
+        }
+      },
+      "matched_control_max_displacement": 0.021659160075154914,
+      "bidirectional_vertex_set_distance": 0.021659160075154914,
+      "meaningful_edit": "passed"
+    },
+    {
+      "variant": "blend_length_minus",
+      "construction": "passed",
+      "recovery": "passed",
+      "row_and_fair_audit": "passed",
+      "open_subdivision": "passed",
+      "physical_samples": 1156,
+      "normal_shell": "failed_strict_f32_placement",
+      "shell_subdivision": "unexecuted",
+      "complete_quality": {
+        "variant": "blend_minus_10_percent",
+        "authored_parameters": {
+          "branch_angles_degrees": [
+            -95.0,
+            25.0,
+            145.0
+          ],
+          "incoming_vertex_counts": [
+            7,
+            9,
+            11
+          ],
+          "length": 5.0,
+          "width": 1.6,
+          "depth": 0.35,
+          "shoulder_radius": 0.25,
+          "blend_length": 1.8,
+          "source_curvature": 0.01,
+          "incoming_mouth_width": 2.0,
+          "incoming_mouth_depth": 0.45,
+          "incoming_mouth_shoulder_radius": 0.2
+        },
+        "target_definition": "curved sheet minus independent compact cubic channel union",
+        "regions": [
+          {
+            "region": {
+              "name": "independent_y_junction",
+              "x_min": -0.75,
+              "x_max": 0.75,
+              "y_min": -0.75,
+              "y_max": 0.75,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.069657640485901,
+              "height_error_max": 0.3144438587130209,
+              "normal_error_rms_degrees": 18.4350834255551,
+              "normal_error_max_degrees": 55.61403531731683,
+              "finite_normal_variation_rms_radians_per_unit": 0.012790786721554639,
+              "finite_normal_variation_max_radians_per_unit": 0.05323612306461273,
+              "height_error_mean_absolute": 0.040454428542912,
+              "normal_error_mean_degrees": 12.067199174125186
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_0",
+              "x_min": -0.7614672282429746,
+              "x_max": 0.2385327717570253,
+              "y_min": -3.488584094275237,
+              "y_max": -2.488584094275237,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.04516040398105471,
+              "height_error_max": 0.1195476260719304,
+              "normal_error_rms_degrees": 8.81717425925875,
+              "normal_error_max_degrees": 19.555502750883143,
+              "finite_normal_variation_rms_radians_per_unit": 0.5226073031284141,
+              "finite_normal_variation_max_radians_per_unit": 1.997078103475849,
+              "height_error_mean_absolute": 0.036159695957314955,
+              "normal_error_mean_degrees": 7.712068824011483
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_1",
+              "x_min": 2.2189233611099497,
+              "x_max": 3.2189233611099497,
+              "y_min": 0.7678547852220983,
+              "y_max": 1.7678547852220983,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.02861644185694373,
+              "height_error_max": 0.16063162488520033,
+              "normal_error_rms_degrees": 7.3826331911209415,
+              "normal_error_max_degrees": 54.45245914038221,
+              "finite_normal_variation_rms_radians_per_unit": 0.2853000378791471,
+              "finite_normal_variation_max_radians_per_unit": 1.7347798746919658,
+              "height_error_mean_absolute": 0.025137766935495073,
+              "normal_error_mean_degrees": 3.2783939228926613
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_2",
+              "x_min": -2.9574561328669757,
+              "x_max": -1.9574561328669757,
+              "y_min": 1.2207293090531377,
+              "y_max": 2.2207293090531377,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.046495885708240446,
+              "height_error_max": 0.25281247506922916,
+              "normal_error_rms_degrees": 9.665932045690022,
+              "normal_error_max_degrees": 61.59618156328811,
+              "finite_normal_variation_rms_radians_per_unit": 0.14740755724068014,
+              "finite_normal_variation_max_radians_per_unit": 0.6780890748224535,
+              "height_error_mean_absolute": 0.04032574879482978,
+              "normal_error_mean_degrees": 3.2185940018294246
+            }
+          }
+        ],
+        "coverage": {
+          "required": 1156,
+          "covered": 1156,
+          "removed_samples": 0
+        },
+        "coordinate_frame": "authored physical XY; no candidate alignment",
+        "target_families": [
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target"
+        ]
+      },
+      "metric_deltas_vs_nominal": {
+        "independent_y_junction": {
+          "height_error_rms": -0.003288964571161415,
+          "height_error_max": 0.0,
+          "normal_error_rms_degrees": -0.5443555671401761,
+          "normal_error_max_degrees": 0.1296944173469754,
+          "finite_normal_variation_rms_radians_per_unit": 0.0,
+          "finite_normal_variation_max_radians_per_unit": 0.0,
+          "height_error_mean_absolute": -0.0032069506780130763,
+          "normal_error_mean_degrees": -0.45037271608826757
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 0.0007960066826531581,
+          "height_error_max": 0.005972841613836072,
+          "normal_error_rms_degrees": 0.02899607039691432,
+          "normal_error_max_degrees": 0.2141795755363738,
+          "finite_normal_variation_rms_radians_per_unit": 0.005572605346184312,
+          "finite_normal_variation_max_radians_per_unit": -0.0013158587810839784,
+          "height_error_mean_absolute": 0.0001357246245431848,
+          "normal_error_mean_degrees": -0.015909394577268365
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": -0.0017098788217959349,
+          "height_error_max": -0.0003356363512181937,
+          "normal_error_rms_degrees": -0.029014723591542335,
+          "normal_error_max_degrees": -0.019924418664814425,
+          "finite_normal_variation_rms_radians_per_unit": 0.0009273394818527514,
+          "finite_normal_variation_max_radians_per_unit": -0.015364731436885881,
+          "height_error_mean_absolute": -0.0016884248856029148,
+          "normal_error_mean_degrees": -0.10763223705346192
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": -0.0014588976367124334,
+          "height_error_max": -0.0019483347186572408,
+          "normal_error_rms_degrees": -0.021558806515626472,
+          "normal_error_max_degrees": -0.0047257113289518315,
+          "finite_normal_variation_rms_radians_per_unit": 0.002249814432972952,
+          "finite_normal_variation_max_radians_per_unit": 0.006752225376198018,
+          "height_error_mean_absolute": -0.0015811399404095441,
+          "normal_error_mean_degrees": -0.12051468597347137
+        }
+      },
+      "positive_metric_increases": {
+        "independent_y_junction": {
+          "normal_error_max_degrees": 0.1296944173469754
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 0.0007960066826531581,
+          "height_error_max": 0.005972841613836072,
+          "normal_error_rms_degrees": 0.02899607039691432,
+          "normal_error_max_degrees": 0.2141795755363738,
+          "finite_normal_variation_rms_radians_per_unit": 0.005572605346184312,
+          "height_error_mean_absolute": 0.0001357246245431848
+        },
+        "independent_y_incoming_1": {
+          "finite_normal_variation_rms_radians_per_unit": 0.0009273394818527514
+        },
+        "independent_y_incoming_2": {
+          "finite_normal_variation_rms_radians_per_unit": 0.002249814432972952,
+          "finite_normal_variation_max_radians_per_unit": 0.006752225376198018
+        }
+      },
+      "matched_control_max_displacement": 0.010348210822243693,
+      "bidirectional_vertex_set_distance": 0.010348210822243693,
+      "meaningful_edit": "passed"
+    },
+    {
+      "variant": "blend_length_plus",
+      "construction": "passed",
+      "recovery": "passed",
+      "row_and_fair_audit": "passed",
+      "open_subdivision": "passed",
+      "physical_samples": 1156,
+      "normal_shell": "failed_strict_f32_placement",
+      "shell_subdivision": "unexecuted",
+      "complete_quality": {
+        "variant": "blend_plus_10_percent",
+        "authored_parameters": {
+          "branch_angles_degrees": [
+            -95.0,
+            25.0,
+            145.0
+          ],
+          "incoming_vertex_counts": [
+            7,
+            9,
+            11
+          ],
+          "length": 5.0,
+          "width": 1.6,
+          "depth": 0.35,
+          "shoulder_radius": 0.25,
+          "blend_length": 2.2,
+          "source_curvature": 0.01,
+          "incoming_mouth_width": 2.0,
+          "incoming_mouth_depth": 0.45,
+          "incoming_mouth_shoulder_radius": 0.2
+        },
+        "target_definition": "curved sheet minus independent compact cubic channel union",
+        "regions": [
+          {
+            "region": {
+              "name": "independent_y_junction",
+              "x_min": -0.75,
+              "x_max": 0.75,
+              "y_min": -0.75,
+              "y_max": 0.75,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.0757314558425629,
+              "height_error_max": 0.3144438587130209,
+              "normal_error_rms_degrees": 19.427469958455223,
+              "normal_error_max_degrees": 55.3837874395455,
+              "finite_normal_variation_rms_radians_per_unit": 0.012790786721554639,
+              "finite_normal_variation_max_radians_per_unit": 0.05323612306461273,
+              "height_error_mean_absolute": 0.04619778047608617,
+              "normal_error_mean_degrees": 12.872276524138334
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_0",
+              "x_min": -0.7614672282429746,
+              "x_max": 0.2385327717570253,
+              "y_min": -3.488584094275237,
+              "y_max": -2.488584094275237,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.04344042552295977,
+              "height_error_max": 0.1082930907818857,
+              "normal_error_rms_degrees": 8.72364521597315,
+              "normal_error_max_degrees": 19.1011929844738,
+              "finite_normal_variation_rms_radians_per_unit": 0.508979898682232,
+              "finite_normal_variation_max_radians_per_unit": 1.9732959052929628,
+              "height_error_mean_absolute": 0.035897839726867,
+              "normal_error_mean_degrees": 7.706206775746354
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_1",
+              "x_min": 2.2189233611099497,
+              "x_max": 3.2189233611099497,
+              "y_min": 0.7678547852220983,
+              "y_max": 1.7678547852220983,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.0328980301510517,
+              "height_error_max": 0.162576707771379,
+              "normal_error_rms_degrees": 7.43684167107268,
+              "normal_error_max_degrees": 54.547358481414335,
+              "finite_normal_variation_rms_radians_per_unit": 0.2836512208438939,
+              "finite_normal_variation_max_radians_per_unit": 1.7651915770466708,
+              "height_error_mean_absolute": 0.029431186165336513,
+              "normal_error_mean_degrees": 3.465000205873885
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_2",
+              "x_min": -2.9574561328669757,
+              "x_max": -1.9574561328669757,
+              "y_min": 1.2207293090531377,
+              "y_max": 2.2207293090531377,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.050202465440442975,
+              "height_error_max": 0.2577254874691388,
+              "normal_error_rms_degrees": 9.710945014057314,
+              "normal_error_max_degrees": 61.56624264788761,
+              "finite_normal_variation_rms_radians_per_unit": 0.1406086986605817,
+              "finite_normal_variation_max_radians_per_unit": 0.6534216812524842,
+              "height_error_mean_absolute": 0.044307478935347804,
+              "normal_error_mean_degrees": 3.459556323199689
+            }
+          }
+        ],
+        "coverage": {
+          "required": 1156,
+          "covered": 1156,
+          "removed_samples": 0
+        },
+        "coordinate_frame": "authored physical XY; no candidate alignment",
+        "target_families": [
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target"
+        ]
+      },
+      "metric_deltas_vs_nominal": {
+        "independent_y_junction": {
+          "height_error_rms": 0.0027848507855004756,
+          "height_error_max": 0.0,
+          "normal_error_rms_degrees": 0.4480309657599477,
+          "normal_error_max_degrees": -0.10055346042435076,
+          "finite_normal_variation_rms_radians_per_unit": 0.0,
+          "finite_normal_variation_max_radians_per_unit": 0.0,
+          "height_error_mean_absolute": 0.0025364012551610943,
+          "normal_error_mean_degrees": 0.3547046339248805
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": -0.0009239717754417828,
+          "height_error_max": -0.005281693676208621,
+          "normal_error_rms_degrees": -0.06453297288868498,
+          "normal_error_max_degrees": -0.24013019087296783,
+          "finite_normal_variation_rms_radians_per_unit": -0.008054799099997734,
+          "finite_normal_variation_max_radians_per_unit": -0.02509805696397005,
+          "height_error_mean_absolute": -0.00012613160590477235,
+          "normal_error_mean_degrees": -0.021771442842397626
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": 0.002571709472312035,
+          "height_error_max": 0.0016094465349604792,
+          "normal_error_rms_degrees": 0.025193756360196495,
+          "normal_error_max_degrees": 0.07497492236731063,
+          "finite_normal_variation_rms_radians_per_unit": -0.0007214775534004625,
+          "finite_normal_variation_max_radians_per_unit": 0.015046970917819147,
+          "height_error_mean_absolute": 0.002604994344238526,
+          "normal_error_mean_degrees": 0.0789740459277617
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": 0.002247682095490096,
+          "height_error_max": 0.0029646776812524145,
+          "normal_error_rms_degrees": 0.02345416185166549,
+          "normal_error_max_degrees": -0.0346646267294517,
+          "finite_normal_variation_rms_radians_per_unit": -0.0045490441471254806,
+          "finite_normal_variation_max_radians_per_unit": -0.017915168193771258,
+          "height_error_mean_absolute": 0.0024005902001084795,
+          "normal_error_mean_degrees": 0.12044763539679293
+        }
+      },
+      "positive_metric_increases": {
+        "independent_y_junction": {
+          "height_error_rms": 0.0027848507855004756,
+          "normal_error_rms_degrees": 0.4480309657599477,
+          "height_error_mean_absolute": 0.0025364012551610943,
+          "normal_error_mean_degrees": 0.3547046339248805
+        },
+        "independent_y_incoming_0": {},
+        "independent_y_incoming_1": {
+          "height_error_rms": 0.002571709472312035,
+          "height_error_max": 0.0016094465349604792,
+          "normal_error_rms_degrees": 0.025193756360196495,
+          "normal_error_max_degrees": 0.07497492236731063,
+          "finite_normal_variation_max_radians_per_unit": 0.015046970917819147,
+          "height_error_mean_absolute": 0.002604994344238526,
+          "normal_error_mean_degrees": 0.0789740459277617
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": 0.002247682095490096,
+          "height_error_max": 0.0029646776812524145,
+          "normal_error_rms_degrees": 0.02345416185166549,
+          "height_error_mean_absolute": 0.0024005902001084795,
+          "normal_error_mean_degrees": 0.12044763539679293
+        }
+      },
+      "matched_control_max_displacement": 0.009880211324759794,
+      "bidirectional_vertex_set_distance": 0.009880211324759794,
+      "meaningful_edit": "passed"
+    },
+    {
+      "variant": "branch_minus_10_degrees",
+      "construction": "passed",
+      "recovery": "passed",
+      "row_and_fair_audit": "passed",
+      "open_subdivision": "passed",
+      "physical_samples": 1156,
+      "normal_shell": "failed_strict_f32_placement",
+      "shell_subdivision": "unexecuted",
+      "complete_quality": {
+        "variant": "branch_minus_10_degrees",
+        "authored_parameters": {
+          "branch_angles_degrees": [
+            -95.0,
+            15.0,
+            145.0
+          ],
+          "incoming_vertex_counts": [
+            7,
+            9,
+            11
+          ],
+          "length": 5.0,
+          "width": 1.6,
+          "depth": 0.35,
+          "shoulder_radius": 0.25,
+          "blend_length": 2.0,
+          "source_curvature": 0.01,
+          "incoming_mouth_width": 2.0,
+          "incoming_mouth_depth": 0.45,
+          "incoming_mouth_shoulder_radius": 0.2
+        },
+        "target_definition": "curved sheet minus independent compact cubic channel union",
+        "regions": [
+          {
+            "region": {
+              "name": "independent_y_junction",
+              "x_min": -0.75,
+              "x_max": 0.75,
+              "y_min": -0.75,
+              "y_max": 0.75,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.06981957104179713,
+              "height_error_max": 0.3099677498228054,
+              "normal_error_rms_degrees": 19.183441649685115,
+              "normal_error_max_degrees": 55.48668883868976,
+              "finite_normal_variation_rms_radians_per_unit": 0.011454767037517547,
+              "finite_normal_variation_max_radians_per_unit": 0.046821462344763,
+              "height_error_mean_absolute": 0.0432937495072388,
+              "normal_error_mean_degrees": 12.686106383420574
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_0",
+              "x_min": -0.7614672282429746,
+              "x_max": 0.2385327717570253,
+              "y_min": -3.488584094275237,
+              "y_max": -2.488584094275237,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.04700840688578093,
+              "height_error_max": 0.1226359920307652,
+              "normal_error_rms_degrees": 8.954869769336776,
+              "normal_error_max_degrees": 19.809237208216448,
+              "finite_normal_variation_rms_radians_per_unit": 0.5378645865382057,
+              "finite_normal_variation_max_radians_per_unit": 2.0371636897069334,
+              "height_error_mean_absolute": 0.03693422231678129,
+              "normal_error_mean_degrees": 7.885700822901864
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_1",
+              "x_min": 2.397777478867205,
+              "x_max": 3.397777478867205,
+              "y_min": 0.2764571353075622,
+              "y_max": 1.2764571353075622,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.028847173897416156,
+              "height_error_max": 0.07739626071453551,
+              "normal_error_rms_degrees": 7.2728130441260594,
+              "normal_error_max_degrees": 35.364473436496255,
+              "finite_normal_variation_rms_radians_per_unit": 0.3904309983335322,
+              "finite_normal_variation_max_radians_per_unit": 1.6811862013037966,
+              "height_error_mean_absolute": 0.025448043694321673,
+              "normal_error_mean_degrees": 5.24576464687173
+            }
+          },
+          {
+            "region": {
+              "name": "independent_y_incoming_2",
+              "x_min": -2.9574561328669757,
+              "x_max": -1.9574561328669757,
+              "y_min": 1.2207293090531377,
+              "y_max": 2.2207293090531377,
+              "nx": 17,
+              "ny": 17
+            },
+            "metrics": {
+              "samples": 289,
+              "height_error_rms": 0.049081160173655845,
+              "height_error_max": 0.2517093570698325,
+              "normal_error_rms_degrees": 9.664563376125951,
+              "normal_error_max_degrees": 60.908654663350895,
+              "finite_normal_variation_rms_radians_per_unit": 0.21172668068094452,
+              "finite_normal_variation_max_radians_per_unit": 0.8199122137917313,
+              "height_error_mean_absolute": 0.04299775276441655,
+              "normal_error_mean_degrees": 3.8872046196457397
+            }
+          }
+        ],
+        "coverage": {
+          "required": 1156,
+          "covered": 1156,
+          "removed_samples": 0
+        },
+        "coordinate_frame": "authored physical XY; no candidate alignment",
+        "target_families": [
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target",
+          "independent authored Y target"
+        ]
+      },
+      "metric_deltas_vs_nominal": {
+        "independent_y_junction": {
+          "height_error_rms": -0.00312703401526529,
+          "height_error_max": -0.004476108890215491,
+          "normal_error_rms_degrees": 0.20400265698983944,
+          "normal_error_max_degrees": 0.002347938719907461,
+          "finite_normal_variation_rms_radians_per_unit": -0.0013360196840370916,
+          "finite_normal_variation_max_radians_per_unit": -0.006414660719849731,
+          "height_error_mean_absolute": -0.000367629713686278,
+          "normal_error_mean_degrees": 0.16853449320712066
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 0.002644009587379377,
+          "height_error_max": 0.00906120757267087,
+          "normal_error_rms_degrees": 0.16669158047494115,
+          "normal_error_max_degrees": 0.4679140328696789,
+          "finite_normal_variation_rms_radians_per_unit": 0.02082988875597591,
+          "finite_normal_variation_max_radians_per_unit": 0.03876972745000051,
+          "height_error_mean_absolute": 0.000910250984009521,
+          "normal_error_mean_degrees": 0.15772260431311214
+        },
+        "independent_y_incoming_1": {
+          "height_error_rms": -0.00147914678132351,
+          "height_error_max": -0.08357100052188302,
+          "normal_error_rms_degrees": -0.1388348705864244,
+          "normal_error_max_degrees": -19.10791012255077,
+          "finite_normal_variation_rms_radians_per_unit": 0.10605829993623783,
+          "finite_normal_variation_max_radians_per_unit": -0.06895840482505511,
+          "height_error_mean_absolute": -0.0013781481267763143,
+          "normal_error_mean_degrees": 1.8597384869256066
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": 0.0011263768287029657,
+          "height_error_max": -0.003051452718053904,
+          "normal_error_rms_degrees": -0.022927476079697584,
+          "normal_error_max_degrees": -0.69225261126617,
+          "finite_normal_variation_rms_radians_per_unit": 0.06656893787323734,
+          "finite_normal_variation_max_radians_per_unit": 0.1485753643454758,
+          "height_error_mean_absolute": 0.001090864029177227,
+          "normal_error_mean_degrees": 0.5480959318428438
+        }
+      },
+      "positive_metric_increases": {
+        "independent_y_junction": {
+          "normal_error_rms_degrees": 0.20400265698983944,
+          "normal_error_max_degrees": 0.002347938719907461,
+          "normal_error_mean_degrees": 0.16853449320712066
+        },
+        "independent_y_incoming_0": {
+          "height_error_rms": 0.002644009587379377,
+          "height_error_max": 0.00906120757267087,
+          "normal_error_rms_degrees": 0.16669158047494115,
+          "normal_error_max_degrees": 0.4679140328696789,
+          "finite_normal_variation_rms_radians_per_unit": 0.02082988875597591,
+          "finite_normal_variation_max_radians_per_unit": 0.03876972745000051,
+          "height_error_mean_absolute": 0.000910250984009521,
+          "normal_error_mean_degrees": 0.15772260431311214
+        },
+        "independent_y_incoming_1": {
+          "finite_normal_variation_rms_radians_per_unit": 0.10605829993623783,
+          "normal_error_mean_degrees": 1.8597384869256066
+        },
+        "independent_y_incoming_2": {
+          "height_error_rms": 0.0011263768287029657,
+          "finite_normal_variation_rms_radians_per_unit": 0.06656893787323734,
+          "finite_normal_variation_max_radians_per_unit": 0.1485753643454758,
+          "height_error_mean_absolute": 0.001090864029177227,
+          "normal_error_mean_degrees": 0.5480959318428438
+        }
+      }
+    },
+    {
+      "variant": "branch_plus_10_degrees",
+      "construction": "rejected_coarse_profile_f32_target",
+      "rejection_atomic_both": true,
+      "recovery": "unexecuted",
+      "row_and_fair_audit": "unexecuted",
+      "open_subdivision": "unexecuted",
+      "physical_samples": 0,
+      "normal_shell": "unexecuted",
+      "shell_subdivision": "unexecuted"
+    }
+  ]
+}

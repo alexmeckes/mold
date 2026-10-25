@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "fixture": "oblique_y_armor_channel",
+  "baseline": {
+    "branch_angles_degrees": [
+      -95.0,
+      25.0,
+      145.0
+    ],
+    "incoming_vertex_counts": [
+      7,
+      9,
+      11
+    ],
+    "length": 5.0,
+    "width": 1.6,
+    "depth": 0.35,
+    "shoulder_radius": 0.25,
+    "blend_length": 2.0,
+    "source_curvature": 0.01
+  },
+  "variants": [
+    {
+      "name": "baseline",
+      "parameter": null,
+      "factor": 1.0
+    },
+    {
+      "name": "width_minus_10_percent",
+      "parameter": "width",
+      "factor": 0.9
+    },
+    {
+      "name": "width_plus_10_percent",
+      "parameter": "width",
+      "factor": 1.1
+    },
+    {
+      "name": "depth_minus_10_percent",
+      "parameter": "depth",
+      "factor": 0.9
+    },
+    {
+      "name": "depth_plus_10_percent",
+      "parameter": "depth",
+      "factor": 1.1
+    },
+    {
+      "name": "radius_minus_10_percent",
+      "parameter": "shoulder_radius",
+      "factor": 0.9
+    },
+    {
+      "name": "radius_plus_10_percent",
+      "parameter": "shoulder_radius",
+      "factor": 1.1
+    },
+    {
+      "name": "blend_minus_10_percent",
+      "parameter": "blend_length",
+      "factor": 0.9
+    },
+    {
+      "name": "blend_plus_10_percent",
+      "parameter": "blend_length",
+      "factor": 1.1
+    },
+    {
+      "name": "branch_minus_10_degrees",
+      "parameter": "branch_angle",
+      "delta": -10.0
+    },
+    {
+      "name": "branch_plus_10_degrees",
+      "parameter": "branch_angle",
+      "delta": 10.0
+    }
+  ],
+  "gates": {
+    "junction_normal_rms_reduction_fraction": 0.01,
+    "junction_variation_rms_max_ratio": 1.0,
+    "junction_variation_max_max_ratio": 1.0,
+    "junction_height_rms_max_ratio": 1.0,
+    "junction_height_max_max_ratio": 1.0
+  },
+  "same_panel": {
+    "required_samples": 2890,
+    "domains": 10,
+    "nx": 17,
+    "ny": 17,
+    "targets": "unchanged original legacy and analytic targets"
+  },
+  "target_definition": "curved sheet minus independent compact cubic channel union"
+}

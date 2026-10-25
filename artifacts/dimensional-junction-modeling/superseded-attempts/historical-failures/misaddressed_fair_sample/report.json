@@ -1,0 +1,621 @@
+{
+  "scope": "historical attempt summary; final fixture/binary evidence is separate",
+  "source_directory": "artifacts/local/dimensional-y-stagefirst-attempt-4-20261025-workflow",
+  "note": "Coarse vertex target was incorrectly addressed as a finite subdivision vertex; weight10 still rejected. Frozen source-facepoint correction superseded this.",
+  "failure_responses": [
+    {
+      "protocol": "reference/protocol.json",
+      "request": {
+        "command": "apply",
+        "request_id": "define-dimensional-program",
+        "expected_revision": 0,
+        "commands": [
+          {
+            "command": "define_program",
+            "program": {
+              "version": 1,
+              "parameters": {
+                "width_0": {
+                  "value": 1.6,
+                  "min": 1.4400000000000002,
+                  "max": 1.7600000000000002
+                },
+                "width_1": {
+                  "value": 1.6,
+                  "min": 1.4400000000000002,
+                  "max": 1.7600000000000002
+                },
+                "width_2": {
+                  "value": 1.6,
+                  "min": 1.4400000000000002,
+                  "max": 1.7600000000000002
+                },
+                "depth_0": {
+                  "value": 0.35,
+                  "min": 0.315,
+                  "max": 0.385
+                },
+                "depth_1": {
+                  "value": 0.35,
+                  "min": 0.315,
+                  "max": 0.385
+                },
+                "depth_2": {
+                  "value": 0.35,
+                  "min": 0.315,
+                  "max": 0.385
+                },
+                "shoulder_radius_0": {
+                  "value": 0.25,
+                  "min": 0.225,
+                  "max": 0.275
+                },
+                "shoulder_radius_1": {
+                  "value": 0.25,
+                  "min": 0.225,
+                  "max": 0.275
+                },
+                "shoulder_radius_2": {
+                  "value": 0.25,
+                  "min": 0.225,
+                  "max": 0.275
+                },
+                "blend_length_0": {
+                  "value": 2.0,
+                  "min": 1.8,
+                  "max": 2.2
+                },
+                "blend_length_1": {
+                  "value": 2.0,
+                  "min": 1.8,
+                  "max": 2.2
+                },
+                "blend_length_2": {
+                  "value": 2.0,
+                  "min": 1.8,
+                  "max": 2.2
+                }
+              },
+              "steps": [
+                {
+                  "name": "junction",
+                  "action": {
+                    "kind": "edit",
+                    "target": {
+                      "source": {
+                        "kind": "union",
+                        "targets": [
+                          {
+                            "source": {
+                              "kind": "query",
+                              "query": {
+                                "kind": "material",
+                                "material": 3
+                              }
+                            },
+                            "entity_kind": "face",
+                            "min_count": 219,
+                            "max_count": 219
+                          },
+                          {
+                            "source": {
+                              "kind": "query",
+                              "query": {
+                                "kind": "material",
+                                "material": 77
+                              }
+                            },
+                            "entity_kind": "face",
+                            "min_count": 20,
+                            "max_count": 20
+                          },
+                          {
+                            "source": {
+                              "kind": "query",
+                              "query": {
+                                "kind": "material",
+                                "material": 78
+                              }
+                            },
+                            "entity_kind": "face",
+                            "min_count": 1,
+                            "max_count": 1
+                          }
+                        ]
+                      },
+                      "entity_kind": "face",
+                      "min_count": 240,
+                      "max_count": 240
+                    },
+                    "operation": {
+                      "kind": "dimensional_profile_junction",
+                      "params": {
+                        "anchor_tolerance": 1e-05,
+                        "boundary_anchor": [
+                          -1.4319734573364258,
+                          -4.893817901611328,
+                          0.16420218348503113
+                        ],
+                        "center_anchor": [
+                          0.0,
+                          0.0,
+                          -0.45
+                        ],
+                        "incoming": [
+                          {
+                            "blend_length": {
+                              "parameter": "blend_length_0"
+                            },
+                            "boundary_count": 7,
+                            "boundary_start": 0,
+                            "depth": {
+                              "parameter": "depth_0"
+                            },
+                            "shoulder_radius": {
+                              "parameter": "shoulder_radius_0"
+                            },
+                            "width": {
+                              "parameter": "width_0"
+                            }
+                          },
+                          {
+                            "blend_length": {
+                              "parameter": "blend_length_1"
+                            },
+                            "boundary_count": 9,
+                            "boundary_start": 8,
+                            "depth": {
+                              "parameter": "depth_1"
+                            },
+                            "shoulder_radius": {
+                              "parameter": "shoulder_radius_1"
+                            },
+                            "width": {
+                              "parameter": "width_1"
+                            }
+                          },
+                          {
+                            "blend_length": {
+                              "parameter": "blend_length_2"
+                            },
+                            "boundary_count": 11,
+                            "boundary_start": 18,
+                            "depth": {
+                              "parameter": "depth_2"
+                            },
+                            "shoulder_radius": {
+                              "parameter": "shoulder_radius_2"
+                            },
+                            "width": {
+                              "parameter": "width_2"
+                            }
+                          }
+                        ],
+                        "iterations": 4096,
+                        "max_distance": 2.0,
+                        "max_motion": 2.0,
+                        "phase": 0,
+                        "radial_anchor": [
+                          -0.35104137659072876,
+                          -1.1996958255767822,
+                          -0.4401320815086365
+                        ],
+                        "tolerance": 1e-06
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "blending",
+                  "action": {
+                    "kind": "edit",
+                    "target": {
+                      "source": {
+                        "kind": "union",
+                        "targets": [
+                          {
+                            "source": {
+                              "kind": "query",
+                              "query": {
+                                "kind": "material",
+                                "material": 77
+                              }
+                            },
+                            "entity_kind": "face",
+                            "min_count": 20,
+                            "max_count": 20
+                          },
+                          {
+                            "source": {
+                              "kind": "query",
+                              "query": {
+                                "kind": "material",
+                                "material": 78
+                              }
+                            },
+                            "entity_kind": "face",
+                            "min_count": 1,
+                            "max_count": 1
+                          }
+                        ]
+                      },
+                      "entity_kind": "face",
+                      "min_count": 21,
+                      "max_count": 21
+                    },
+                    "operation": {
+                      "kind": "boundary_blending_rows",
+                      "params": {
+                        "boundary_anchor": [
+                          -1.4319734573364258,
+                          -4.893817901611328,
+                          0.16420218348503113
+                        ],
+                        "anchor_tolerance": 0.001,
+                        "rows": [
+                          {
+                            "start_station": 1,
+                            "directions": [
+                              [
+                                0.23159658908843994,
+                                0.42698144912719727,
+                                -0.0709104835987091
+                              ],
+                              [
+                                0.3788536787033081,
+                                0.39662647247314453,
+                                -0.030336499214172363
+                              ],
+                              [
+                                0.33591118454933167,
+                                0.44040536880493164,
+                                -0.026959329843521118
+                              ],
+                              [
+                                0.2933802902698517,
+                                0.5028986930847168,
+                                -0.02598246932029724
+                              ],
+                              [
+                                0.441829651594162,
+                                0.5267500877380371,
+                                -0.06678362190723419
+                              ]
+                            ],
+                            "spacing": [
+                              [
+                                0.4810776326621446,
+                                0.5383429743556188,
+                                0.5434539773713372,
+                                0.5711426034286087,
+                                0.6769375435367333
+                              ],
+                              [
+                                0.4776534198992726,
+                                0.5245922766910998,
+                                0.5273989992553204,
+                                0.5521667698486414,
+                                0.6425557950759733
+                              ]
+                            ],
+                            "slope_falloff": 0.5
+                          }
+                        ],
+                        "max_displacement": 0.5,
+                        "max_distance": 1.0,
+                        "max_boundary_angle_radians": 1.5,
+                        "allow_sheet_boundary": false
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "fairing",
+                  "action": {
+                    "kind": "edit",
+                    "target": {
+                      "source": {
+                        "kind": "union",
+                        "targets": [
+                          {
+                            "source": {
+                              "kind": "query",
+                              "query": {
+                                "kind": "material",
+                                "material": 77
+                              }
+                            },
+                            "entity_kind": "face",
+                            "min_count": 20,
+                            "max_count": 20
+                          },
+                          {
+                            "source": {
+                              "kind": "query",
+                              "query": {
+                                "kind": "material",
+                                "material": 78
+                              }
+                            },
+                            "entity_kind": "face",
+                            "min_count": 1,
+                            "max_count": 1
+                          }
+                        ]
+                      },
+                      "entity_kind": "face",
+                      "min_count": 21,
+                      "max_count": 21
+                    },
+                    "operation": {
+                      "kind": "subdivision_constrained_fair",
+                      "pins": {
+                        "source": {
+                          "kind": "output",
+                          "step": "blending",
+                          "role": "vertices.controls"
+                        },
+                        "entity_kind": "vertex",
+                        "min_count": 10,
+                        "max_count": 10
+                      },
+                      "params": {
+                        "constraints": {
+                          "positions": [
+                            {
+                              "sample": {
+                                "face": {
+                                  "source": {
+                                    "kind": "query",
+                                    "query": {
+                                      "kind": "material",
+                                      "material": 78
+                                    }
+                                  },
+                                  "entity_kind": "face",
+                                  "min_count": 1,
+                                  "max_count": 1
+                                },
+                                "corner": 2,
+                                "triangle": 0,
+                                "barycentric": [
+                                  1,
+                                  0,
+                                  0
+                                ]
+                              },
+                              "target": [
+                                1.1022350788116455,
+                                -4.490895748138428,
+                                0.058158084750175476
+                              ]
+                            }
+                          ],
+                          "frames": [],
+                          "views": [],
+                          "max_angle_radians": 0.2,
+                          "solver": {
+                            "regularization": 0.001,
+                            "iterations": 256,
+                            "tolerance": 0.001,
+                            "max_displacement": 0.2,
+                            "max_error": 0.5
+                          }
+                        },
+                        "bending_weight": 10.0,
+                        "min_bending_reduction": 0.0
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "response": {
+        "diagnostic": {
+          "candidate_count": 0,
+          "candidates": [],
+          "cause": {
+            "code": "objective_not_improved",
+            "field": "min_bending_reduction",
+            "message": "constrained fairing did not achieve requested finite bending reduction",
+            "next_inspection": [
+              "describe_operation",
+              "sample_subdivision_frames",
+              "inspect"
+            ],
+            "observed": -0.017929581932129714,
+            "operation": {
+              "kind": "subdivision_constrained_fair",
+              "parameters": {
+                "faces": [
+                  434,
+                  435,
+                  436,
+                  437,
+                  438,
+                  439,
+                  440,
+                  466,
+                  467,
+                  468,
+                  469,
+                  470,
+                  471,
+                  472,
+                  498,
+                  499,
+                  500,
+                  501,
+                  502,
+                  503,
+                  504
+                ],
+                "params": {
+                  "bending_weight": 10.0,
+                  "constraints": {
+                    "frames": [],
+                    "max_angle_radians": 0.2,
+                    "positions": [
+                      {
+                        "sample": {
+                          "barycentric": [
+                            1.0,
+                            0.0,
+                            0.0
+                          ],
+                          "corner": 2,
+                          "face": 471,
+                          "triangle": 0
+                        },
+                        "target": [
+                          1.1022350788116455,
+                          -4.490895748138428,
+                          0.058158084750175476
+                        ]
+                      }
+                    ],
+                    "solver": {
+                      "iterations": 256,
+                      "max_displacement": 0.20000000298023224,
+                      "max_error": 0.5,
+                      "regularization": 0.0010000000474974513,
+                      "tolerance": 0.0010000000474974513
+                    },
+                    "views": []
+                  },
+                  "min_bending_reduction": 0.0
+                },
+                "pins": [
+                  163,
+                  164,
+                  165,
+                  166,
+                  167,
+                  195,
+                  196,
+                  197,
+                  198,
+                  199
+                ]
+              }
+            },
+            "operation_index": 0,
+            "region": "selected_patch",
+            "required": null
+          },
+          "code": "program_failed",
+          "condition": "step_execution_failed",
+          "entity_scope": "unpublished_candidate",
+          "remedy": "revise parameters or the named step; the published document is unchanged",
+          "step": "fairing"
+        },
+        "error": "construction program Some(\"fairing\"): step_execution_failed",
+        "ok": false,
+        "revision": 0
+      }
+    }
+  ],
+  "source_summaries": {
+    "summary.json": {
+      "status": "failed",
+      "error": "Unexpected response to apply: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'objective_not_improved', 'field': 'min_bending_reduction', 'message': 'constrained fairing did not achieve requested finite bending reduction', 'next_inspection': ['describe_operation', 'sample_subdivision_frames', 'inspect'], 'observed': -0.017929581932129714, 'operation': {'kind': 'subdivision_constrained_fair', 'parameters': {'faces': [434, 435, 436, 437, 438, 439, 440, 466, 467, 468, 469, 470, 471, 472, 498, 499, 500, 501, 502, 503, 504], 'params': {'bending_weight': 10.0, 'constraints': {'frames': [], 'max_angle_radians': 0.2, 'positions': [{'sample': {'barycentric': [1.0, 0.0, 0.0], 'corner': 2, 'face': 471, 'triangle': 0}, 'target': [1.1022350788116455, -4.490895748138428, 0.058158084750175476]}], 'solver': {'iterations': 256, 'max_displacement': 0.20000000298023224, 'max_error': 0.5, 'regularization': 0.0010000000474974513, 'tolerance': 0.0010000000474974513}, 'views': []}, 'min_bending_reduction': 0.0}, 'pins': [163, 164, 165, 166, 167, 195, 196, 197, 198, 199]}}, 'operation_index': 0, 'region': 'selected_patch', 'required': None}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'fairing'}, 'error': 'construction program Some(\"fairing\"): step_execution_failed', 'ok': False, 'revision': 0}",
+      "binary_sha256": "61958f43d49ac3830e0b670cf3c750da18e19848cf9e34590b58bb4844cb9640",
+      "fixture_sha256": "94a201a566d22bee144508b720236a392d42376eded21d7e2f1772c2504a4bc7",
+      "full_milestone_acceptance": false
+    }
+  },
+  "source_reports": {
+    "reference/report.json": {
+      "binary_sha256": "61958f43d49ac3830e0b670cf3c750da18e19848cf9e34590b58bb4844cb9640",
+      "frozen_targets_sha256": "3de8bf3408b394292a6381f4e9824a7b9f52db0764c08f725335d8a498876532",
+      "executor": {
+        "backend": "explicit-reference",
+        "adapter": null
+      },
+      "nonvacuous_source_attributes": {
+        "policy": {
+          "uv0": "affine(.5+x/16,.5+y/16)",
+          "uv1": "affine(.25+x/32,.25+y/32)",
+          "colors": "affine(.5+x/32,.5+y/32,.5+z/8,1)",
+          "shading": "smooth",
+          "marked_edges": [
+            "1026",
+            "1029",
+            "1031",
+            "1033",
+            "1035",
+            "1037",
+            "1043",
+            "1045",
+            "1047",
+            "1049",
+            "1051",
+            "1053",
+            "1055",
+            "1057",
+            "1063",
+            "1065",
+            "1067",
+            "1069",
+            "1071",
+            "1073",
+            "1075",
+            "1077",
+            "1079",
+            "1081",
+            "1090",
+            "1091",
+            "1092",
+            "1093",
+            "1094",
+            "1095",
+            "1096",
+            "1097",
+            "1098",
+            "1099",
+            "1100",
+            "1101",
+            "1102",
+            "1103",
+            "1104",
+            "1105",
+            "1106",
+            "1107",
+            "1108",
+            "1109",
+            "1110",
+            "1111",
+            "1112",
+            "1113",
+            "1114",
+            "1115",
+            "1116",
+            "1117",
+            "1118",
+            "1119",
+            "1120",
+            "1121"
+          ],
+          "seam": true,
+          "crease": 1.0,
+          "edge_scope": "fixed incoming mouths and retained exterior perimeter only"
+        },
+        "uv1_faces": 272,
+        "color_faces": 272,
+        "marked_retained_edges": 56
+      },
+      "source_native_sha256": "362eae9f155cb479ad322902ec78431323bcc8fe03c3f88a40912e4032f0b9e7",
+      "composition_scope": {
+        "two_depth_blending": true,
+        "constrained_fairing_with_row_pins": true
+      },
+      "full_milestone_acceptance": false,
+      "acceptance_note": "Original-panel strict joint quality gate is separate; construction success alone is not full milestone acceptance.",
+      "status": "failed",
+      "error": "Unexpected response to apply: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'objective_not_improved', 'field': 'min_bending_reduction', 'message': 'constrained fairing did not achieve requested finite bending reduction', 'next_inspection': ['describe_operation', 'sample_subdivision_frames', 'inspect'], 'observed': -0.017929581932129714, 'operation': {'kind': 'subdivision_constrained_fair', 'parameters': {'faces': [434, 435, 436, 437, 438, 439, 440, 466, 467, 468, 469, 470, 471, 472, 498, 499, 500, 501, 502, 503, 504], 'params': {'bending_weight': 10.0, 'constraints': {'frames': [], 'max_angle_radians': 0.2, 'positions': [{'sample': {'barycentric': [1.0, 0.0, 0.0], 'corner': 2, 'face': 471, 'triangle': 0}, 'target': [1.1022350788116455, -4.490895748138428, 0.058158084750175476]}], 'solver': {'iterations': 256, 'max_displacement': 0.20000000298023224, 'max_error': 0.5, 'regularization': 0.0010000000474974513, 'tolerance': 0.0010000000474974513}, 'views': []}, 'min_bending_reduction': 0.0}, 'pins': [163, 164, 165, 166, 167, 195, 196, 197, 198, 199]}}, 'operation_index': 0, 'region': 'selected_patch', 'required': None}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'fairing'}, 'error': 'construction program Some(\"fairing\"): step_execution_failed', 'ok': False, 'revision': 0}"
+    }
+  }
+}

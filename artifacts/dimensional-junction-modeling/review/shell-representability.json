@@ -1,0 +1,28 @@
+{
+  "scope": "Independent nearest-f32 arithmetic check of the kernel diagnostic; not an independent reconstruction of local feature scale or shell normal.",
+  "source_protocol": "artifacts/local/dimensional-final-normal-shell-probe-20261025-workflow/protocol.json",
+  "source_sha256": "f41d6eaf6421f4f18cf04412d4e71c173c0cbc8fe30f903c1f7417dc13147d08",
+  "vertex": 42,
+  "local_feature": 0.03252818173666609,
+  "ideal": [
+    2.0156590112662838,
+    -0.6591730062604856,
+    -0.24209316015636775
+  ],
+  "nearest_f32": [
+    2.0156590938568115,
+    -0.6591730117797852,
+    -0.24209316074848175
+  ],
+  "coordinate_errors": [
+    8.25905277501704e-08,
+    5.519299572931402e-09,
+    5.92113996722432e-10
+  ],
+  "allowed_error": 6.505636347333218e-08,
+  "violating_coordinates": [
+    0
+  ],
+  "conclusion": "No f32 value can represent the reported x target within the unchanged local placement bound.",
+  "retained_source_protocol": "normal-shell-probe.protocol.json.gz"
+}

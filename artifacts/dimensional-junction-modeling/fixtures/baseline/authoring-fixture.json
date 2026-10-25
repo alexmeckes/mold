@@ -1,0 +1,842 @@
+{
+  "source_native": "source.native.json",
+  "params": {
+    "anchor_tolerance": 1e-05,
+    "boundary_anchor": [
+      -1.4319734573364258,
+      -4.893817901611328,
+      0.16420218348503113
+    ],
+    "center_anchor": [
+      0.0,
+      0.0,
+      -0.45
+    ],
+    "incoming": [
+      {
+        "blend_length": 2.0,
+        "boundary_count": 7,
+        "boundary_start": 0,
+        "depth": 0.35,
+        "shoulder_radius": 0.25,
+        "width": 1.6
+      },
+      {
+        "blend_length": 2.0,
+        "boundary_count": 9,
+        "boundary_start": 8,
+        "depth": 0.35,
+        "shoulder_radius": 0.25,
+        "width": 1.6
+      },
+      {
+        "blend_length": 2.0,
+        "boundary_count": 11,
+        "boundary_start": 18,
+        "depth": 0.35,
+        "shoulder_radius": 0.25,
+        "width": 1.6
+      }
+    ],
+    "iterations": 4096,
+    "max_distance": 2.0,
+    "max_motion": 2.0,
+    "phase": 0,
+    "radial_anchor": [
+      -0.35104137659072876,
+      -1.1996958255767822,
+      -0.4401320815086365
+    ],
+    "tolerance": 1e-06
+  },
+  "target": {
+    "source": {
+      "kind": "union",
+      "targets": [
+        {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 3
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 210,
+          "max_count": 210
+        },
+        {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 77
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 20,
+          "max_count": 20
+        },
+        {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 78
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 1,
+          "max_count": 1
+        },
+        {
+          "source": {
+            "kind": "query",
+            "query": {
+              "kind": "material",
+              "material": 79
+            }
+          },
+          "entity_kind": "face",
+          "min_count": 9,
+          "max_count": 9
+        }
+      ]
+    },
+    "entity_kind": "face",
+    "min_count": 240,
+    "max_count": 240
+  },
+  "variant": "baseline",
+  "frozen_targets": "frozen-targets.json",
+  "selected_faces": [
+    290,
+    291,
+    292,
+    293,
+    294,
+    295,
+    296,
+    297,
+    298,
+    299,
+    300,
+    301,
+    302,
+    303,
+    304,
+    305,
+    306,
+    307,
+    308,
+    309,
+    310,
+    311,
+    312,
+    313,
+    314,
+    315,
+    316,
+    317,
+    318,
+    319,
+    320,
+    321,
+    322,
+    323,
+    324,
+    325,
+    326,
+    327,
+    328,
+    329,
+    330,
+    331,
+    332,
+    333,
+    334,
+    335,
+    336,
+    337,
+    338,
+    339,
+    340,
+    341,
+    342,
+    343,
+    344,
+    345,
+    346,
+    347,
+    348,
+    349,
+    350,
+    351,
+    352,
+    353,
+    354,
+    355,
+    356,
+    357,
+    358,
+    359,
+    360,
+    361,
+    362,
+    363,
+    364,
+    365,
+    366,
+    367,
+    368,
+    369,
+    370,
+    371,
+    372,
+    373,
+    374,
+    375,
+    376,
+    377,
+    378,
+    379,
+    380,
+    381,
+    382,
+    383,
+    384,
+    385,
+    386,
+    387,
+    388,
+    389,
+    390,
+    391,
+    392,
+    393,
+    394,
+    395,
+    396,
+    397,
+    398,
+    399,
+    400,
+    401,
+    402,
+    403,
+    404,
+    405,
+    406,
+    407,
+    408,
+    409,
+    410,
+    411,
+    412,
+    413,
+    414,
+    415,
+    416,
+    417,
+    418,
+    419,
+    420,
+    421,
+    422,
+    423,
+    424,
+    425,
+    426,
+    427,
+    428,
+    429,
+    430,
+    431,
+    432,
+    433,
+    434,
+    435,
+    436,
+    437,
+    438,
+    439,
+    440,
+    441,
+    442,
+    443,
+    444,
+    445,
+    446,
+    447,
+    448,
+    449,
+    450,
+    451,
+    452,
+    453,
+    454,
+    455,
+    456,
+    457,
+    458,
+    459,
+    460,
+    461,
+    462,
+    463,
+    464,
+    465,
+    466,
+    467,
+    468,
+    469,
+    470,
+    471,
+    472,
+    473,
+    474,
+    475,
+    476,
+    477,
+    478,
+    479,
+    480,
+    481,
+    482,
+    483,
+    484,
+    485,
+    486,
+    487,
+    488,
+    489,
+    490,
+    491,
+    492,
+    493,
+    494,
+    495,
+    496,
+    497,
+    498,
+    499,
+    500,
+    501,
+    502,
+    503,
+    504,
+    505,
+    506,
+    507,
+    508,
+    509,
+    510,
+    511,
+    512,
+    513,
+    514,
+    515,
+    516,
+    517,
+    518,
+    519,
+    520,
+    521,
+    522,
+    523,
+    524,
+    525,
+    526,
+    527,
+    528,
+    529
+  ],
+  "incoming_sections": [
+    {
+      "name": "branch_0",
+      "vertices": [
+        "226",
+        "227",
+        "228",
+        "229",
+        "230",
+        "231",
+        "232"
+      ],
+      "cross_section_axis": [
+        0.9961946980917455,
+        -0.08715574274765824,
+        0.0
+      ],
+      "bands": {
+        "left_shoulder": [
+          0
+        ],
+        "left_wall": [
+          1
+        ],
+        "floor": [
+          2,
+          3
+        ],
+        "right_wall": [
+          4
+        ],
+        "right_shoulder": [
+          5
+        ]
+      }
+    },
+    {
+      "name": "branch_1",
+      "vertices": [
+        "234",
+        "235",
+        "236",
+        "237",
+        "238",
+        "239",
+        "240",
+        "241",
+        "242"
+      ],
+      "cross_section_axis": [
+        -0.42261826174069944,
+        0.9063077870366499,
+        0.0
+      ],
+      "bands": {
+        "left_shoulder": [
+          0,
+          1
+        ],
+        "left_wall": [
+          2
+        ],
+        "floor": [
+          3,
+          4
+        ],
+        "right_wall": [
+          5
+        ],
+        "right_shoulder": [
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "name": "branch_2",
+      "vertices": [
+        "244",
+        "245",
+        "246",
+        "247",
+        "248",
+        "249",
+        "250",
+        "251",
+        "252",
+        "253",
+        "254"
+      ],
+      "cross_section_axis": [
+        -0.5735764363510459,
+        -0.8191520442889919,
+        0.0
+      ],
+      "bands": {
+        "left_shoulder": [
+          0,
+          1
+        ],
+        "left_wall": [
+          2
+        ],
+        "floor": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "right_wall": [
+          7
+        ],
+        "right_shoulder": [
+          8,
+          9
+        ]
+      }
+    }
+  ],
+  "finishing_steps": [
+    {
+      "name": "blending",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "union",
+            "targets": [
+              {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "material",
+                    "material": 77
+                  }
+                },
+                "entity_kind": "face",
+                "min_count": 20,
+                "max_count": 20
+              },
+              {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "material",
+                    "material": 78
+                  }
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 1
+              }
+            ]
+          },
+          "entity_kind": "face",
+          "min_count": 21,
+          "max_count": 21
+        },
+        "operation": {
+          "kind": "boundary_blending_rows",
+          "params": {
+            "boundary_anchor": [
+              -1.4319734573364258,
+              -4.893817901611328,
+              0.16420218348503113
+            ],
+            "anchor_tolerance": 0.001,
+            "rows": [
+              {
+                "start_station": 1,
+                "directions": [
+                  [
+                    0.23159658908843994,
+                    0.42698144912719727,
+                    -0.0709104835987091
+                  ],
+                  [
+                    0.3788536787033081,
+                    0.39662647247314453,
+                    -0.030336499214172363
+                  ],
+                  [
+                    0.33591118454933167,
+                    0.44040536880493164,
+                    -0.026959329843521118
+                  ],
+                  [
+                    0.2933802902698517,
+                    0.5028986930847168,
+                    -0.02598246932029724
+                  ],
+                  [
+                    0.441829651594162,
+                    0.5267500877380371,
+                    -0.06678362190723419
+                  ]
+                ],
+                "spacing": [
+                  [
+                    0.4810776326621446,
+                    0.5383429743556188,
+                    0.5434539773713372,
+                    0.5711426034286087,
+                    0.6769375435367333
+                  ],
+                  [
+                    0.4776534198992726,
+                    0.5245922766910998,
+                    0.5273989992553204,
+                    0.5521667698486414,
+                    0.6425557950759733
+                  ]
+                ],
+                "slope_falloff": 0.5
+              }
+            ],
+            "max_displacement": 0.5,
+            "max_distance": 1.0,
+            "max_boundary_angle_radians": 1.5,
+            "allow_sheet_boundary": false
+          }
+        }
+      }
+    },
+    {
+      "name": "fairing",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "union",
+            "targets": [
+              {
+                "source": {
+                  "kind": "union",
+                  "targets": [
+                    {
+                      "source": {
+                        "kind": "query",
+                        "query": {
+                          "kind": "material",
+                          "material": 77
+                        }
+                      },
+                      "entity_kind": "face",
+                      "min_count": 20,
+                      "max_count": 20
+                    },
+                    {
+                      "source": {
+                        "kind": "query",
+                        "query": {
+                          "kind": "material",
+                          "material": 78
+                        }
+                      },
+                      "entity_kind": "face",
+                      "min_count": 1,
+                      "max_count": 1
+                    }
+                  ]
+                },
+                "entity_kind": "face",
+                "min_count": 21,
+                "max_count": 21
+              },
+              {
+                "source": {
+                  "kind": "query",
+                  "query": {
+                    "kind": "material",
+                    "material": 79
+                  }
+                },
+                "entity_kind": "face",
+                "min_count": 9,
+                "max_count": 9
+              }
+            ]
+          },
+          "entity_kind": "face",
+          "min_count": 30,
+          "max_count": 30
+        },
+        "operation": {
+          "kind": "subdivision_constrained_fair",
+          "pins": {
+            "source": {
+              "kind": "output",
+              "step": "blending",
+              "role": "vertices.controls"
+            },
+            "entity_kind": "vertex",
+            "min_count": 10,
+            "max_count": 10
+          },
+          "params": {
+            "constraints": {
+              "positions": [
+                {
+                  "sample": {
+                    "face": {
+                      "source": {
+                        "kind": "query",
+                        "query": {
+                          "kind": "material",
+                          "material": 78
+                        }
+                      },
+                      "entity_kind": "face",
+                      "min_count": 1,
+                      "max_count": 1
+                    },
+                    "corner": 2,
+                    "triangle": 0,
+                    "barycentric": [
+                      0,
+                      0,
+                      1
+                    ]
+                  },
+                  "target": [
+                    1.1376148015260696,
+                    -4.211662590503693,
+                    -0.06697588972747326
+                  ]
+                }
+              ],
+              "frames": [],
+              "views": [],
+              "max_angle_radians": 0.2,
+              "solver": {
+                "regularization": 0.001,
+                "iterations": 256,
+                "tolerance": 0.001,
+                "max_displacement": 0.2,
+                "max_error": 0.5
+              }
+            },
+            "bending_weight": 10.0,
+            "min_bending_reduction": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "source_witness_report": [
+    {
+      "name": "branch_0",
+      "samples": 7,
+      "projected_full_width": 2.0000000159061972,
+      "floor_depth": 0.4499999892225228,
+      "band_edges": {
+        "left_shoulder": 1,
+        "left_wall": 1,
+        "floor": 2,
+        "right_wall": 1,
+        "right_shoulder": 1
+      },
+      "exact_positions_and_edge_fields": true,
+      "physical_bands": "floor, two walls and two upper shoulders; no separate collars"
+    },
+    {
+      "name": "branch_1",
+      "samples": 9,
+      "projected_full_width": 2.000000161089358,
+      "floor_depth": 0.4499999869392982,
+      "band_edges": {
+        "left_shoulder": 2,
+        "left_wall": 1,
+        "floor": 2,
+        "right_wall": 1,
+        "right_shoulder": 2
+      },
+      "exact_positions_and_edge_fields": true,
+      "physical_bands": "floor, two walls and two upper shoulders; no separate collars"
+    },
+    {
+      "name": "branch_2",
+      "samples": 11,
+      "projected_full_width": 1.9999999395104284,
+      "floor_depth": 0.45000000776603566,
+      "band_edges": {
+        "left_shoulder": 2,
+        "left_wall": 1,
+        "floor": 4,
+        "right_wall": 1,
+        "right_shoulder": 2
+      },
+      "exact_positions_and_edge_fields": true,
+      "physical_bands": "floor, two walls and two upper shoulders; no separate collars"
+    }
+  ],
+  "blending_source_columns": [
+    [
+      "227",
+      "195",
+      "163"
+    ],
+    [
+      "228",
+      "196",
+      "164"
+    ],
+    [
+      "229",
+      "197",
+      "165"
+    ],
+    [
+      "230",
+      "198",
+      "166"
+    ],
+    [
+      "231",
+      "199",
+      "167"
+    ]
+  ],
+  "attribute_policy": {
+    "uv0": "affine(.5+x/16,.5+y/16)",
+    "uv1": "affine(.25+x/32,.25+y/32)",
+    "colors": "affine(.5+x/32,.5+y/32,.5+z/8,1)",
+    "shading": "smooth",
+    "marked_edges": [
+      "1026",
+      "1029",
+      "1031",
+      "1033",
+      "1035",
+      "1037",
+      "1043",
+      "1045",
+      "1047",
+      "1049",
+      "1051",
+      "1053",
+      "1055",
+      "1057",
+      "1063",
+      "1065",
+      "1067",
+      "1069",
+      "1071",
+      "1073",
+      "1075",
+      "1077",
+      "1079",
+      "1081",
+      "1090",
+      "1091",
+      "1092",
+      "1093",
+      "1094",
+      "1095",
+      "1096",
+      "1097",
+      "1098",
+      "1099",
+      "1100",
+      "1101",
+      "1102",
+      "1103",
+      "1104",
+      "1105",
+      "1106",
+      "1107",
+      "1108",
+      "1109",
+      "1110",
+      "1111",
+      "1112",
+      "1113",
+      "1114",
+      "1115",
+      "1116",
+      "1117",
+      "1118",
+      "1119",
+      "1120",
+      "1121"
+    ],
+    "seam": true,
+    "crease": 1.0,
+    "edge_scope": "fixed incoming mouths and retained exterior perimeter only"
+  },
+  "authored_source": "explicit independent raw source rings; semantic materials 3/77/78/79/9"
+}

@@ -1,0 +1,9 @@
+{"command":"describe_operation","operation":"boundary_blending_rows"}
+{"command":"apply","request_id":"boundary-blending-create","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{"spacing":{"value":0.95,"min":0.855,"max":1.045},"falloff":{"value":0.5,"min":0.25,"max":0.75}},"steps":[{"name":"source","action":{"kind":"game_surface","surface":{"kind":"grid","size":[4,4],"divisions":[4,4]},"origin":[2,2,0],"material":7}},{"name":"diagonals","action":{"kind":"edit","target":{"source":{"kind":"output","step":"source","role":"faces"},"entity_kind":"face","min_count":16,"max_count":16},"operation":{"kind":"set_quad_diagonal","diagonal":"zero_two"}}},{"name":"rows","action":{"kind":"edit","target":{"source":{"kind":"output","step":"source","role":"faces"},"entity_kind":"face","min_count":16,"max_count":16},"operation":{"kind":"boundary_blending_rows","pins":{"source":{"kind":"query","query":{"kind":"vertex_bounds","min":[3,2,0],"max":[3,2,0]}},"entity_kind":"vertex","min_count":1,"max_count":1},"params":{"boundary_anchor":[0,0,0],"anchor_tolerance":0.001,"rows":[{"start_station":1,"directions":[[0,1,0.05],[0,1,0.05]],"spacing":[[{"parameter":"spacing"},{"parameter":"spacing"}],[{"parameter":"spacing"},{"parameter":"spacing"}]],"slope_falloff":{"parameter":"falloff"}}],"max_displacement":0.4,"max_distance":0.5,"max_boundary_angle_radians":0.3,"allow_sheet_boundary":true}}}}]}}]}
+{"command":"resolve","name":"rows.vertices.controls"}
+{"command":"resolve","name":"rows.vertices.row_0_depth_1"}
+{"command":"resolve","name":"rows.vertices.pinned"}
+{"command":"inspect"}
+{"command":"apply","request_id":"boundary-blending-spacing","expected_revision":1,"commands":[{"command":"set_parameters","values":{"spacing":0.855}}]}
+{"command":"inspect"}
+{"command": "get_mesh"}
