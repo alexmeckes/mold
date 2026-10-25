@@ -1,0 +1,32 @@
+{
+  "reviewer": "root",
+  "method": "CUA in-app browser; actual final Metal snapshot, top wireframe and isometric shaded views",
+  "executor": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    }
+  },
+  "source_sha256": {
+    "artifacts/local/authored-path-gpu-final-1/gpu/cage/mesh.json": "2c38b68ac0bd37dcf1efb2c0e3a69938e6831df5b89c3693b81b54c366f618dc",
+    "artifacts/local/authored-path-gpu-final-1/gpu/cage/viewer.html": "7427d629ea4ab0882d229c5a257675b8ca7402a9179b1311bb3c24bb9ebc0d50",
+    "artifacts/local/authored-path-gpu-final-1/gpu/smooth/mesh.json": "029499b2817a1106e5c18582d3ecfe7dc5cdf7a5dd832f60ea0d4ce38408c39e",
+    "artifacts/local/authored-path-gpu-final-1/gpu/smooth/viewer.html": "1644f61b0b722bdadf157b3611f168c91248d8bebfbb2da47d226072798831e5"
+  },
+  "screenshot_sha256": {
+    "metal-cage-isometric.png": "ea5e57f084e6b630b0e1ec0fef6053252b01fc96017c9159a5c50afb4fd76738",
+    "metal-cage-top-wire.png": "f4c0e4b82bcfd545a1b1c5a0de2f5d1dd507873e1d1155b4414fcb16407bbbe5",
+    "metal-finish-isometric.png": "c84c25444e42dc032d7b0aeefe24ec4f0fced5ad9ba5237c7366399d23d8c86b",
+    "metal-finish-top-wire.png": "c085f4a3adbd57d205de817cf22173396b19dec450bbf8fbe1e555720e367f49"
+  },
+  "observations": [
+    "Rounded concave border and branch form one connected indexed panel; separate upper groove remains visible",
+    "Cage exposes coarse facets, dense profile rows and a high-valence interior pole",
+    "One finite subdivision rounds the silhouette; branch and corner transitions lose shape relative to the cage",
+    "Visual inspection does not replace oriented-incidence, precision, spatial-intersection or finite quality measurements"
+  ]
+}

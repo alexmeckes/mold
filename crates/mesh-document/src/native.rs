@@ -866,6 +866,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "surface_profile_paths_v1",
+        diagnostic: "authored surface profile paths require surface_profile_paths_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_surface_profile_paths,
+                uses_surface_profile_paths,
+                uses_surface_profile_paths,
+            )
+        },
+    },
 ];
 
 fn uses_goals<T: Serialize>(data: &T) -> bool {
@@ -2554,4 +2566,18 @@ fn uses_surface_profiles<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed extended profile data serializes"))
+}
+
+fn uses_surface_profile_paths<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("surface_profile_paths")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed authored surface profile data serializes"))
 }

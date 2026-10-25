@@ -13413,5 +13413,159 @@
       "mouths",
       "support_N"
     ]
+  },
+  "surface_profile_paths": {
+    "native_capability": "surface_profile_paths_v1",
+    "selection": "1..256 count-checked source quads forming one single-valued disk, with authored projected world-space paths independent of source edges.",
+    "constraints": [
+      "Authored node positions project along normalized direction onto the represented source; their longitudinal coordinate along that direction is ignored. Node indices are local recipe controls, never generated entity IDs. One open chain, or one simple closed concave or convex circuit with at most one open branch sharing exactly one circuit node at an endpoint of the branch; degrees are at most three. Explicit shared node indices join topology; coincident independent points do not imply a join.",
+      "The source perimeter has at most 256 vertices and must alternate retained corner stations with represented edge midpoints (within the model precision bound), in one even cycle. An even perimeter alone is insufficient.",
+      "Zero-radius degree-two nodes use bounded miter turns. Positive radii use finite circular fillets with turn_segments arc segments and turn_segments+1 samples; adjacent fillets, offset contours, other runs, and the source boundary must remain separated. This is sampled geometry, not an analytic arc.",
+      "Node width, floor_width and depth stations override the common section. Radius samples inherit that node station, and straight runs interpolate between expanded graph samples. Widths, radius and section offsets measure the projected chart, not source geodesic distance. Depth follows interpolated source normals.",
+      "Projection must preserve oriented source triangles without overlaps or folds; source inclination is bounded by max_normal_angle_degrees. max_source_deviation audits represented zero-depth reconstruction along direction, excluding intentional profile depth.",
+      "Original source perimeter and unselected geometry remain fixed. The disk interior, including the area inside a closed circuit, is remeshed; original interior IDs are retired. Generated faces remain quads with represented triangulation and existing fold/precision bounds.",
+      "All authored coordinates and dimensional controls retain f64 through direct, selection, Scalar programs and native persistence. Programs resolve and count-check source face targets again on regeneration. Unsupported topology, invalid geometry, discontinuous fields, or resource/precision failures reject atomically.",
+      "Positive radius requires a degree-two nonstraight node with sampled turn angle at most pi-0.35 radians; endpoints and branch junctions use radius zero. Widths obey 0 < floor_collar < floor_width < width, and 0 < shoulder_collar <= width for every node. Section depths are nonzero, same-sign and bounded by max_displacement; wall knots use increasing physical offsets and monotone depth fractions strictly between floor and zero.",
+      "For two paths, the closed circuit is first and the open branch second. Every authored node is used; indices within each path are distinct, edges do not repeat, and the sole shared circuit/branch node is a branch endpoint.",
+      "At every expanded graph node, angular sectors between incident arms are at least 0.35 radians. Degree-three junction sectors are each at most pi+1e-7; miter reach is at most eight local half-widths. A branch at a straight circuit node with perpendicular extension is supported; arbitrary angular joins are not guaranteed.",
+      "Wall knot offset/(default width-floor_width) and depth/default depth define fractions applied to every local station gap and depth. Floor and shoulder collar widths remain constant physical distances across stations.",
+      "Face profile_N wall-strip roles use N=0..wall_profile.len(); vertex/edge profile_N contour-ring roles use N=0..wall_profile.len()+1. Vertex turns contains positive-radius expanded graph samples; junctions contains degree-three graph nodes. path_samples contains all expanded graph stations, while centerline additionally includes longitudinal run midpoint vertices."
+    ],
+    "limits": {
+      "selected_faces": {
+        "min": 1,
+        "max": 256
+      },
+      "nodes": {
+        "min": 2,
+        "max": 32
+      },
+      "turn_segments": {
+        "min": 2,
+        "max": 8
+      },
+      "paths": {
+        "min": 1,
+        "max": 2
+      },
+      "degree": 3,
+      "max_normal_angle_degrees": "finite 0 < angle <= 60",
+      "max_source_deviation": "positive finite",
+      "wall_knots": {
+        "min": 1,
+        "max": 8
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "output_faces": 8192,
+      "output_vertices": 32768,
+      "output_triangles": 32768,
+      "expanded_graph_nodes": 128,
+      "boundary_vertices": {
+        "max": 256,
+        "parity": "even",
+        "stations": "alternating retained corners and represented midpoints"
+      },
+      "minimum_sector_radians": 0.35,
+      "junction_maximum_sector_radians": "pi+1e-7",
+      "maximum_miter_half_widths": 8
+    },
+    "attribute_policy": "Uniform source material/shading and coherent UV0, optional UV1 and corner colors are sampled from represented source triangles. Retired marked interior edges and discontinuities reject. Original perimeter fields and unselected entities remain preserved.",
+    "face_roles": [
+      "faces",
+      "floor",
+      "walls",
+      "shoulders",
+      "runs",
+      "caps",
+      "junctions",
+      "turns",
+      "floor_collar",
+      "shoulder_collar",
+      "shoulder_transition",
+      "profile_N"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "profile_N",
+      "path_samples",
+      "centerline",
+      "turns",
+      "junctions",
+      "floor_collar",
+      "shoulder_collar"
+    ],
+    "edge_roles": [
+      "boundary",
+      "profile_N",
+      "centerline",
+      "floor_collar",
+      "shoulder_collar"
+    ],
+    "example_context": "Direct syntax only; resolve source faces semantically on a valid gently curved quad disk.",
+    "example": {
+      "kind": "surface_profile_paths",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "params": {
+          "nodes": [
+            {
+              "position": [
+                -1.25,
+                0.375,
+                0.0
+              ],
+              "radius": 0.0
+            },
+            {
+              "position": [
+                1.25,
+                0.375,
+                0.0
+              ],
+              "radius": 0.0
+            }
+          ],
+          "paths": [
+            {
+              "nodes": [
+                0,
+                1
+              ],
+              "closed": false
+            }
+          ],
+          "section": {
+            "width": 0.25,
+            "floor_width": 0.125,
+            "depth": -0.125,
+            "wall_profile": [
+              {
+                "offset": 0.0625,
+                "depth": -0.0625
+              }
+            ],
+            "floor_collar": 0.03125,
+            "shoulder_collar": 0.0625,
+            "max_displacement": 0.25
+          },
+          "turn_segments": 2,
+          "direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "max_normal_angle_degrees": 45.0,
+          "max_source_deviation": 0.125
+        }
+      }
+    }
   }
 }

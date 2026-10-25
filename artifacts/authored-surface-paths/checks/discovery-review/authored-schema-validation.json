@@ -1,0 +1,13 @@
+{
+  "status": "pass",
+  "executor": "explicit-reference",
+  "schemas_checked": [
+    "commit_receipt",
+    "operation",
+    "program_edit",
+    "selection_operation"
+  ],
+  "direct_example_validates": true,
+  "validator": "jsonschema Draft202012Validator",
+  "binary_sha256": "3d208b4a28fc23d23685f34bc0ab31e9a294ab6d1af2f417aab6bd89733b8b0b"
+}

@@ -656,6 +656,19 @@ Scalar-program and JSONL interfaces. Preserve authored f64 values and resolve ev
 sample face independently on regeneration. Native recovery requires
 `subdivision_constrained_form_v1`; the feature guide contains runnable examples.
 
+### Authored surface paths
+
+Use [authored surface paths](authored-surface-paths.md) to build profile strips from
+projected world-space controls without selecting a pre-existing edge graph. Node
+indices refer to the authored recipe, not generated entity IDs. The source face
+target still resolves and count-checks on every regeneration. Discover
+`surface_profile_paths` for the supported chain or cycle-plus-branch layout,
+perimeter sampling, section, radius and source-deviation bounds. Projected widths
+and radii are chart distances; depth follows the represented source normal field.
+The selected disk interior is remeshed, including the area inside a closed border;
+consume named output roles instead of retaining interior references. Native
+recovery requires `surface_profile_paths_v1`.
+
 ### Flexible quad connections
 
 [Adaptive bridges and generated fills](flexible-quad-connections.md) retain existing

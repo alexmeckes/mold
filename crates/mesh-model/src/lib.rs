@@ -2,6 +2,7 @@
 //! Logical polygon modeling and bounded GPU construction recipes.
 pub mod adaptive_quad_bridge;
 pub mod arap_deform;
+pub mod authored_surface_profiles;
 pub mod branch_surface;
 pub mod character_detail;
 pub mod character_remesh;
@@ -429,6 +430,10 @@ pub enum Operation {
         faces: Vec<FaceId>,
         edges: Vec<EdgeId>,
         params: quad_profile_network::CurvedParams,
+    },
+    SurfaceProfilePaths {
+        faces: Vec<FaceId>,
+        params: Box<authored_surface_profiles::Params>,
     },
     SurfaceProfileNetwork {
         faces: Vec<FaceId>,
@@ -1905,6 +1910,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             edges,
             params,
         } => return quad_profile_network::build_blended(source, faces, edges, params),
+        Operation::SurfaceProfilePaths { faces, params } => {
+            return authored_surface_profiles::build(source, faces, params);
+        }
         Operation::SurfaceProfileNetwork {
             faces,
             edges,
@@ -2651,6 +2659,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::QuadProfileGraph { .. }
         | Operation::QuadProfileNetworkRefined { .. }
         | Operation::QuadProfileNetworkBlended { .. }
+        | Operation::SurfaceProfilePaths { .. }
         | Operation::SurfaceProfileNetwork { .. }
         | Operation::QuadProfileNetworkExtended { .. }
         | Operation::QuadProfileNetworkCurved { .. }

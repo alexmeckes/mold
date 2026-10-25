@@ -1,0 +1,19 @@
+{
+  "command": [
+    "cargo",
+    "test",
+    "--release",
+    "-p",
+    "mesh-cli",
+    "--test",
+    "cli",
+    "reference_authored_surface_profile_discovery_and_rejected_edit_recovery",
+    "--locked",
+    "--",
+    "--nocapture"
+  ],
+  "cwd": "/Users/alexmeckes/Documents/ChatGPT/geometry",
+  "CARGO_PROFILE_RELEASE_LTO": "off",
+  "executor": "explicit-reference CLI session",
+  "utc": "2026-10-25T05:22:07.445799+00:00"
+}

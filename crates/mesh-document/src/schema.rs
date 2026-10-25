@@ -238,6 +238,7 @@ pub fn bundle() -> Value {
             "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. External URI textures and explicit alpha modes; Audited MikkTSpace tangents for compatible UV0 and geometry; normal mapping rejects undefined or invalid tangent frames. Other materials may use explicitly marked ORTHOGONAL_FALLBACK frames, which are not normal-map compatible. No texture embedding or skinning."
         },
         "semantics": {
+            "authored_surface_profile_paths": "surface_profile_paths remeshes a bounded single-valued quad disk around authored projected node paths independent of source edges, including sampled radius turns, node section stations, simple concave circuits and one explicit shared-node branch; f64 Scalar controls, count-checked source face targets and surface_profile_paths_v1 native recovery.",
             "curved_profile_sections": "quad_profile_network_curved adds sampled physical wall cross sections and Hermite taper depth with authored quad end-blend rows for a bounded individual straight rib or channel. Requires curved_profile_sections_v1; branches, stations and mouths reject.",
             "profile_transition_controls": "quad_profile_network_refined adds independent physical floor/shoulder collars and optional taper cap pole placement. subdivision_crease_fair fixes crease rails and complete finite-mask supports while fairing smooth samples. Both preserve legacy operation behavior and require profile_transition_controls_v1 for native recovery.",
             "quad_profile_graphs": "quad_profile_graph locally replaces an explicit planar quad face disk using a separately resolved 3..4-edge star, exact floor/wall/shoulder profiles, f64 Scalar controls and quad_profile_graphs_v1 recovery; discover its bounded junction and endpoint contracts.",
@@ -444,6 +445,47 @@ mod tests {
             );
         }
         assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+    }
+    #[test]
+    fn authored_surface_profile_paths_discovery_exposes_typed_contracts() {
+        let d = describe_operation("surface_profile_paths").unwrap();
+        assert_eq!(
+            d["contract"]["native_capability"],
+            "surface_profile_paths_v1"
+        );
+        for api in ["operation", "selection_operation", "program_edit"] {
+            assert_eq!(
+                d["schemas"][api]["properties"]["kind"]["const"],
+                "surface_profile_paths"
+            );
+        }
+        assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        let params = crate::program_surface_profile_paths::tests::direct_params();
+        let _: crate::SelectionOperation =
+            serde_json::from_value(json!({"kind":"surface_profile_paths","params":params}))
+                .unwrap();
+        for path in ["node", "path", "section", "wall_knot", "params"] {
+            let mut value = params.clone();
+            match path {
+                "node" => value["nodes"][0]["unknown"] = json!(true),
+                "path" => value["paths"][0]["unknown"] = json!(true),
+                "section" => value["section"]["unknown"] = json!(true),
+                "wall_knot" => value["section"]["wall_profile"][0]["unknown"] = json!(true),
+                _ => value["unknown"] = json!(true),
+            }
+            assert!(
+                serde_json::from_value::<mesh_model::authored_surface_profiles::Params>(
+                    value.clone()
+                )
+                .is_err()
+            );
+            assert!(
+                serde_json::from_value::<crate::program_surface_profile_paths::ProgramParams>(
+                    value
+                )
+                .is_err()
+            );
+        }
     }
     #[test]
     fn modeling_composition_discovery_exposes_typed_contracts() {

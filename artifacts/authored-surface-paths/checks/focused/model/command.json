@@ -1,0 +1,17 @@
+{
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "mesh-model",
+    "--test",
+    "authored_surface_paths_contract",
+    "--locked",
+    "--",
+    "--nocapture"
+  ],
+  "cwd": "/Users/alexmeckes/Documents/ChatGPT/geometry",
+  "executor": "CPU model reference evaluator",
+  "CARGO_TARGET_DIR": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-debug-20261025",
+  "utc": "2026-10-25T05:17:01.318105+00:00"
+}

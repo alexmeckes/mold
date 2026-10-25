@@ -1,0 +1,76 @@
+{
+  "status": "pass",
+  "mode": "gpu",
+  "output": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-full-gate-final-mm1e8wh9/check",
+  "checks": [
+    {
+      "name": "format",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--check"
+      ],
+      "exit_code": 0,
+      "seconds": 3.134
+    },
+    {
+      "name": "runner",
+      "command": [
+        "/Applications/Xcode.app/Contents/Developer/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts",
+        "-p",
+        "test_*.py"
+      ],
+      "exit_code": 0,
+      "seconds": 3.342
+    },
+    {
+      "name": "clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "seconds": 20.768
+    },
+    {
+      "name": "build",
+      "command": [
+        "cargo",
+        "build",
+        "--release",
+        "-p",
+        "mesh-cli"
+      ],
+      "exit_code": 0,
+      "seconds": 0.253
+    },
+    {
+      "name": "tests",
+      "command": [
+        "cargo",
+        "test",
+        "--release",
+        "--workspace"
+      ],
+      "exit_code": 0,
+      "seconds": 1881.47
+    }
+  ],
+  "release_lto": "off",
+  "optimization": "paused",
+  "binary_sha256": "653b35830a7854406a5c7f86460ef59b874cc19d85d98db5eb3d0cad820c9a72",
+  "reference_smoke": "pass",
+  "gpu_smoke": "pass",
+  "gpu_reference_mesh_exact": true
+}

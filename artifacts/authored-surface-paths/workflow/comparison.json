@@ -1,0 +1,341 @@
+{
+  "status": "passed",
+  "exact_complete_mesh_pairs": 8,
+  "exact_glb_pairs": 8,
+  "exact_quality_metric_regions": true,
+  "input_sha256": {
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-api-tuning-current-t_93uasz/mesh-cli": "3d208b4a28fc23d23685f34bc0ab31e9a294ab6d1af2f417aab6bd89733b8b0b",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/docs/examples/authored-surface-paths.jsonl": "9c5d5cda5dd1ca0b4869b51ab1ab4a10400f1c861e69fa70de0a523fdf331f84",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_authored_surface_paths.py": "e0bde35a3b9c815a3f92c53777c7195b522a7285c2857afe78215989356cfc13",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/authored_path_oracles.py": "05d5d0dacd4c93131ce184598cc1e1cc8724699d286451b7b262e0cbbb36fac3",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/check.py": "084ea421835d11a8850699570c5be67eb99cb4cc00bbe7a919918455d4cc162c",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_surface_profiles.py": "819e61fc78d15d3129a88a2992cd8abb889d923cb5f2de78979f701914a662db",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_surface_profile_quality.py": "e68820a2f2d6d1866ecd1b7959e4d8f295bd60d35dce58d426b921b940e5b668",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/profile_transition_metrics.py": "d1ed9c8fcbe1830a486a3b56c1c4ceba9bcb660c0c35879c1834b5f4f45d9441",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/curved_profile_metrics.py": "1b2134544362e18424c2cde4bba8ccbebacc0c11cadb38ff3c32c9d2c856997c",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_quad_bevel_routes.py": "864c7c0242fb35d0226885d5cd9a13bbdf7e3e831de87049b6734b947bca9057",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_connected_bevels.py": "9ff40f416006f70146ed7c93c18cec1882be6961f0ed5153d9e6058c887506b6",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_extended_profiles.py": "5989c7410bcea4c9c86d897cd9a34a728f2d1a6a3796ac654c70ceee981a0f28",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_modeling_composition.py": "040621ec211c63c9cbf47bc0a04f44493f8a28932545cc7232a6ffcd700fb836",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_quad_profile_graph.py": "a7a2dc7296fef3317a5a13602b11c371e7f30c3d3c0f0bed51dc70588bae9389",
+    "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_curved_modeling.py": "cb2afe8d5aa582b34723c532999336ae46d0ca23b929428fc9232e7a84cc105b"
+  },
+  "original_commands": {
+    "reference": {
+      "cwd": "/Users/alexmeckes/Documents/ChatGPT/geometry",
+      "argv": [
+        "python3",
+        "scripts/verify_authored_surface_paths.py",
+        "--mode",
+        "reference",
+        "--binary",
+        "artifacts/local/authored-path-api-tuning-current-t_93uasz/mesh-cli",
+        "--out",
+        "artifacts/local/authored-path-reference-final-1"
+      ]
+    },
+    "gpu": {
+      "cwd": "/Users/alexmeckes/Documents/ChatGPT/geometry",
+      "argv": [
+        "python3",
+        "scripts/verify_authored_surface_paths.py",
+        "--mode",
+        "gpu",
+        "--binary",
+        "artifacts/local/authored-path-api-tuning-current-t_93uasz/mesh-cli",
+        "--out",
+        "artifacts/local/authored-path-gpu-final-1"
+      ]
+    }
+  },
+  "adapter": {
+    "backend": "Metal",
+    "device_type": "IntegratedGpu",
+    "driver": "",
+    "driver_info": "",
+    "name": "Apple M5 Pro"
+  },
+  "pairs": {
+    "base": {
+      "complete_mesh_fields_exact": true,
+      "glb_bytes_exact": true,
+      "counts": {
+        "vertices": 425,
+        "edges": 808,
+        "faces": 384
+      },
+      "original_mesh_paths": {
+        "reference": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/base/mesh.json",
+        "gpu": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/base/mesh.json"
+      },
+      "mesh_sha256": {
+        "reference": "4ecf6ef0655af243d1af0f8d661504c8fe7ffafb35ae04bcd08ab87aa0a019ad",
+        "gpu": "4ecf6ef0655af243d1af0f8d661504c8fe7ffafb35ae04bcd08ab87aa0a019ad"
+      },
+      "glb_sha256": "bfc505655b4ce8167b31721bcf3c16cc58678a59250df12e82f932468d72da29",
+      "glb_bytes": 148856
+    },
+    "border": {
+      "complete_mesh_fields_exact": true,
+      "glb_bytes_exact": true,
+      "counts": {
+        "vertices": 725,
+        "edges": 1408,
+        "faces": 684
+      },
+      "original_mesh_paths": {
+        "reference": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/border/mesh.json",
+        "gpu": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/border/mesh.json"
+      },
+      "mesh_sha256": {
+        "reference": "827f6da7a6d2156c7f8135ae93d829a54d8c0f7a9c66b21c4d21fb2de79c1e78",
+        "gpu": "827f6da7a6d2156c7f8135ae93d829a54d8c0f7a9c66b21c4d21fb2de79c1e78"
+      },
+      "glb_sha256": "49c10d55ec7062730c265d14cd6882a51b336594a2d2ac90a68b3ecb10ce4eea",
+      "glb_bytes": 264072
+    },
+    "cage": {
+      "complete_mesh_fields_exact": true,
+      "glb_bytes_exact": true,
+      "counts": {
+        "vertices": 719,
+        "edges": 1396,
+        "faces": 678
+      },
+      "original_mesh_paths": {
+        "reference": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/mesh.json",
+        "gpu": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/mesh.json"
+      },
+      "mesh_sha256": {
+        "reference": "2c38b68ac0bd37dcf1efb2c0e3a69938e6831df5b89c3693b81b54c366f618dc",
+        "gpu": "2c38b68ac0bd37dcf1efb2c0e3a69938e6831df5b89c3693b81b54c366f618dc"
+      },
+      "glb_sha256": "0aa986c26b9cd5dfb3a133968314f2f5ef41890d44bcbab251aba169957e5ba2",
+      "glb_bytes": 261784
+    },
+    "shell": {
+      "complete_mesh_fields_exact": true,
+      "glb_bytes_exact": true,
+      "counts": {
+        "vertices": 1438,
+        "edges": 2872,
+        "faces": 1436
+      },
+      "original_mesh_paths": {
+        "reference": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/shell/mesh.json",
+        "gpu": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/shell/mesh.json"
+      },
+      "mesh_sha256": {
+        "reference": "4000f80e66ff9fe8e19fd0c976edc7a971e1353e0e3dc83f36964c7a78a4e226",
+        "gpu": "4000f80e66ff9fe8e19fd0c976edc7a971e1353e0e3dc83f36964c7a78a4e226"
+      },
+      "glb_sha256": "a0a08b8275e7c8f1ab9fe49c924fbf73e5981796e6f5d94b1bdeb0a5cdae8739",
+      "glb_bytes": 552864
+    },
+    "smooth": {
+      "complete_mesh_fields_exact": true,
+      "glb_bytes_exact": true,
+      "counts": {
+        "vertices": 5746,
+        "edges": 11488,
+        "faces": 5744
+      },
+      "original_mesh_paths": {
+        "reference": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/smooth/mesh.json",
+        "gpu": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/smooth/mesh.json"
+      },
+      "mesh_sha256": {
+        "reference": "029499b2817a1106e5c18582d3ecfe7dc5cdf7a5dd832f60ea0d4ce38408c39e",
+        "gpu": "029499b2817a1106e5c18582d3ecfe7dc5cdf7a5dd832f60ea0d4ce38408c39e"
+      },
+      "glb_sha256": "fb4642191c26c6d801b07569c95f6309a97844c5cd0b158df870c293c077c26d",
+      "glb_bytes": 2207144
+    },
+    "derived_baseline": {
+      "complete_mesh_fields_exact": true,
+      "glb_bytes_exact": true,
+      "counts": {
+        "vertices": 5746,
+        "edges": 11488,
+        "faces": 5744
+      },
+      "original_mesh_paths": {
+        "reference": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/authoring.native-derived.mesh.json",
+        "gpu": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/authoring.native-derived.mesh.json"
+      },
+      "mesh_sha256": {
+        "reference": "9ee43d92b85529e06f824b5e05bf2869ef5458eccc020b24a5f0132ff1cb10c5",
+        "gpu": "9ee43d92b85529e06f824b5e05bf2869ef5458eccc020b24a5f0132ff1cb10c5"
+      },
+      "glb_sha256": "fb4642191c26c6d801b07569c95f6309a97844c5cd0b158df870c293c077c26d",
+      "glb_bytes": 2207144
+    },
+    "derived_changed": {
+      "complete_mesh_fields_exact": true,
+      "glb_bytes_exact": true,
+      "counts": {
+        "vertices": 5746,
+        "edges": 11488,
+        "faces": 5744
+      },
+      "original_mesh_paths": {
+        "reference": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/changed-authoring.native-derived.mesh.json",
+        "gpu": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/changed-authoring.native-derived.mesh.json"
+      },
+      "mesh_sha256": {
+        "reference": "7ae0aafd5e02e01f43b6596667b48002c9d7c11916ca999a078f5c4f004a87f6",
+        "gpu": "7ae0aafd5e02e01f43b6596667b48002c9d7c11916ca999a078f5c4f004a87f6"
+      },
+      "glb_sha256": "22456bc836b1c9d9e6d743407327910c3192fd87f3d937b6dd09eac4f9fb9961",
+      "glb_bytes": 2207144
+    },
+    "finite_quality": {
+      "complete_mesh_fields_exact": true,
+      "glb_bytes_exact": true,
+      "counts": {
+        "vertices": 2793,
+        "edges": 5504,
+        "faces": 2712
+      },
+      "original_mesh_paths": {
+        "reference": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/quality/finite-subdivision.mesh.json",
+        "gpu": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/quality/finite-subdivision.mesh.json"
+      },
+      "mesh_sha256": {
+        "reference": "a1fc48fa7e966f5f1a30d82ef468943af085f66c4e262e9203b19839a7e121ee",
+        "gpu": "a1fc48fa7e966f5f1a30d82ef468943af085f66c4e262e9203b19839a7e121ee"
+      },
+      "glb_sha256": "254defda411f9b253773335495b0aa62d426cb51eaff1d5e9ed62d4bc1404d4d",
+      "glb_bytes": 1042856
+    }
+  },
+  "native_checkpoint_bytes": {
+    "reference": {
+      "authoring.native.json": 16298974,
+      "changed-authoring.native.json": 33789282
+    },
+    "gpu": {
+      "authoring.native.json": 16300894,
+      "changed-authoring.native.json": 33793122
+    }
+  },
+  "quality_regions": [
+    {
+      "region": {
+        "name": "border_floor_and_walls",
+        "x_min": -1.4000000000000001,
+        "x_max": 1.4000000000000001,
+        "y_min": -5.55,
+        "y_max": -3.45,
+        "nx": 17,
+        "ny": 17
+      },
+      "metrics": {
+        "samples": 289,
+        "height_error_rms": 0.01314624801360289,
+        "height_error_max": 0.04045496341092225,
+        "normal_error_rms_degrees": 5.325461203919742,
+        "normal_error_max_degrees": 11.695167452391477,
+        "finite_normal_variation_rms_radians_per_unit": 1.573089568244964,
+        "finite_normal_variation_max_radians_per_unit": 3.7458688731210708,
+        "height_error_mean_absolute": 0.008953503981805283,
+        "normal_error_mean_degrees": 4.0002160135362494
+      }
+    },
+    {
+      "region": {
+        "name": "rounded_convex_turn",
+        "x_min": 0.9499999999999997,
+        "x_max": 4.55,
+        "y_min": -5.55,
+        "y_max": -1.95,
+        "nx": 17,
+        "ny": 17
+      },
+      "metrics": {
+        "samples": 289,
+        "height_error_rms": 0.017398702518957945,
+        "height_error_max": 0.09173321414579955,
+        "normal_error_rms_degrees": 4.075631726991922,
+        "normal_error_max_degrees": 16.306174169506306,
+        "finite_normal_variation_rms_radians_per_unit": 1.1777289670123765,
+        "finite_normal_variation_max_radians_per_unit": 3.182107412843807,
+        "height_error_mean_absolute": 0.00851092341060233,
+        "normal_error_mean_degrees": 2.7095474601711427
+      }
+    },
+    {
+      "region": {
+        "name": "rounded_concave_turn",
+        "x_min": -1.8741633836921343,
+        "x_max": 1.8741633836921345,
+        "y_min": 2.570047095405937,
+        "y_max": 4.785475252483468,
+        "nx": 17,
+        "ny": 17
+      },
+      "metrics": {
+        "samples": 289,
+        "height_error_rms": 0.012694536294659331,
+        "height_error_max": 0.035119406796904395,
+        "normal_error_rms_degrees": 4.488036697832057,
+        "normal_error_max_degrees": 11.009924000171164,
+        "finite_normal_variation_rms_radians_per_unit": 1.374869605995298,
+        "finite_normal_variation_max_radians_per_unit": 3.7573409409650114,
+        "height_error_mean_absolute": 0.00747716002881666,
+        "normal_error_mean_degrees": 3.218893007193328
+      }
+    },
+    {
+      "region": {
+        "name": "shared_branch_junction",
+        "x_min": -4.55,
+        "x_max": -2.45,
+        "y_min": -1.05,
+        "y_max": 1.05,
+        "nx": 17,
+        "ny": 17
+      },
+      "metrics": {
+        "samples": 289,
+        "height_error_rms": 0.03653064339573029,
+        "height_error_max": 0.1847187015599268,
+        "normal_error_rms_degrees": 9.242013480885884,
+        "normal_error_max_degrees": 33.317553919523284,
+        "finite_normal_variation_rms_radians_per_unit": 1.3866626435519633,
+        "finite_normal_variation_max_radians_per_unit": 3.888777039783666,
+        "height_error_mean_absolute": 0.016146615286414298,
+        "normal_error_mean_degrees": 5.604594818284216
+      }
+    },
+    {
+      "region": {
+        "name": "straight_groove_floor_and_walls",
+        "x_min": -3.25,
+        "x_max": 1.25,
+        "y_min": 11.25,
+        "y_max": 13.5,
+        "nx": 17,
+        "ny": 17
+      },
+      "metrics": {
+        "samples": 289,
+        "height_error_rms": 0.03293091367352515,
+        "height_error_max": 0.0740332168084874,
+        "normal_error_rms_degrees": 3.8509375348900523,
+        "normal_error_max_degrees": 10.334775466954769,
+        "finite_normal_variation_rms_radians_per_unit": 1.4585988205116285,
+        "finite_normal_variation_max_radians_per_unit": 3.2565580947125246,
+        "height_error_mean_absolute": 0.028535622986710495,
+        "normal_error_mean_degrees": 3.0937953223364065
+      }
+    }
+  ],
+  "retention": {
+    "lossless_gzip_threshold_bytes": 262144,
+    "files": 108,
+    "original_bytes": 749194086,
+    "retained_bytes": 56750613
+  },
+  "retention_driver_sha256": "5743123e35d8e4bf639c6f2fa8ebf2dc3dd993d3eb23f099727ada69fc905a42"
+}

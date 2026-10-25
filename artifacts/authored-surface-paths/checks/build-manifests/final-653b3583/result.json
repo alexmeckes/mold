@@ -1,0 +1,8 @@
+{
+  "status": "confirmed_up_to_date",
+  "exit_code": 0,
+  "attempts": 2,
+  "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-final-cli-sjpmxgg1/mesh-cli",
+  "sha256": "653b35830a7854406a5c7f86460ef59b874cc19d85d98db5eb3d0cad820c9a72",
+  "source_manifest_sha256": "ec73abd09ea4db175d0cd17bf56a52db7fbdd6d5ebcec042eaf9946ef822e992"
+}

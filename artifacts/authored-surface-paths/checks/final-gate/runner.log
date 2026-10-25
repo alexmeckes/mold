@@ -1,0 +1,9 @@
+Evidence: /Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-full-gate-final-mm1e8wh9/check
+[format] cargo fmt --all --check
+[runner] /Applications/Xcode.app/Contents/Developer/usr/bin/python3 -m unittest discover -s scripts -p test_*.py
+[clippy] cargo clippy --workspace --all-targets -- -D warnings
+[build] cargo build --release -p mesh-cli
+[tests] cargo test --release --workspace
+[reference-smoke] Discovery, transactions, previews and native roundtrip
+[gpu-smoke] Actual GPU execution and exact mesh comparison
+PASS: /Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-full-gate-final-mm1e8wh9/check/summary.json

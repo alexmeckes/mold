@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "reviewer": "root",
+  "retained_files_verified": 108,
+  "lossless_original_bytes_verified": 749194086,
+  "complete_mesh_pairs_with_identical_original_bytes": 8,
+  "exact_glb_pairs": 8,
+  "both_run_summaries_passed": true,
+  "all_original_input_hashes_match_current_files": true,
+  "method": "SHA256 of retained and independently decompressed original bytes; paired original mesh hashes; direct paired GLB byte equality"
+}

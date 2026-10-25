@@ -867,3 +867,27 @@ fn reference_surface_profile_discovery_and_rejected_edit_recovery() {
     let recovered = c.send(json!({"command":"apply","request_id":"recovered-box","expected_revision":0,"commands":box_commands()}));
     assert_eq!(recovered["ok"], true, "{recovered}");
 }
+
+#[test]
+fn reference_authored_surface_profile_discovery_and_rejected_edit_recovery() {
+    let mut c = Client::reference();
+    let description =
+        c.send(json!({"command":"describe_operation","operation":"surface_profile_paths"}));
+    assert_eq!(description["ok"], true, "{description}");
+    assert_eq!(
+        description["result"]["contract"]["native_capability"],
+        "surface_profile_paths_v1"
+    );
+    for api in ["operation", "selection_operation", "program_edit"] {
+        assert!(description["result"]["schemas"][api].is_object());
+    }
+    let operation = description["result"]["contract"]["example"].clone();
+    let mut unknown = operation.clone();
+    unknown["parameters"]["params"]["nodes"][0]["unknown"] = json!(true);
+    let rejected = c.send(json!({"command":"apply","request_id":"unknown-path-field","expected_revision":0,"commands":[{"command":"operation","operation":unknown}]}));
+    assert_eq!(rejected["ok"], false, "{rejected}");
+    let failed = c.send(json!({"command":"apply","request_id":"invalid-profile","expected_revision":0,"commands":[{"command":"operation","operation":operation}]}));
+    assert_eq!(failed["ok"], false, "{failed}");
+    let recovered = c.send(json!({"command":"apply","request_id":"recovered-box","expected_revision":0,"commands":box_commands()}));
+    assert_eq!(recovered["ok"], true, "{recovered}");
+}

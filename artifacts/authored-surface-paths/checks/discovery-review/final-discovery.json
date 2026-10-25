@@ -1,0 +1,5786 @@
+{
+  "surface_profile_network": {
+    "ok": true,
+    "result": {
+      "contract": {
+        "attribute_policy": "Selected faces require uniform material/shading and coherent UV0, optional UV1 and corner colors; generated corners sample source triangles. Marked retired interior edges and discontinuities reject. Boundary fields and unselected entities remain preserved.",
+        "constraints": [
+          "Projection along normalized direction must produce a nonoverlapping valid extended-network chart; every source triangle must face the direction within max_normal_angle_degrees.",
+          "Widths and shoulder collars measure chart footprint, not geodesic distance. Generated vertices lift onto source triangles and depth follows interpolated source normals. Source rims and unselected entities remain fixed.",
+          "Tree runs, T/Y junctions, closed convex circuits, station controls and controllable ends use the extended profile topology and resource bounds; unsupported projection folds and contacts reject.",
+          "All authored geometric controls retain f64 through Scalar programs and native checkpoints; graph and station targets resolve independently and count-check on each regeneration.",
+          "max_source_deviation bounds zero-depth remeshed shoulder deviation along normalized direction from the represented source surface; it does not bound intentional profile depth. Source normals derive from selected represented triangles, averaged at vertices and normalized after barycentric interpolation.",
+          "A boundary mouth requires every selected patch boundary edge to be unattached to unselected faces; partial-patch mouths adjacent to unselected geometry reject. Ordinary source quads remain planar; explicitly represented warped quads retain the mesh validation fold bounds."
+        ],
+        "edge_roles": [
+          "floor_collar",
+          "shoulder_collar",
+          "profile_N",
+          "shoulder_row_N",
+          "inner.profile_N",
+          "outer.profile_N",
+          "inner.floor_collar",
+          "outer.floor_collar",
+          "inner.shoulder_collar",
+          "outer.shoulder_collar",
+          "inner.shoulder_row_N",
+          "outer.shoulder_row_N",
+          "boundary",
+          "mouths",
+          "support_N"
+        ],
+        "example": {
+          "kind": "surface_profile_network",
+          "parameters": {
+            "edges": [
+              1
+            ],
+            "faces": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "params": {
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "max_normal_angle_degrees": 45,
+              "max_source_deviation": 0.05,
+              "profile": {
+                "section": {
+                  "end_blend": {
+                    "body_slope": 0.0,
+                    "pole": 0.5,
+                    "row_spacing": [],
+                    "tip_slope": 0.0
+                  },
+                  "refined": {
+                    "cap_pole": null,
+                    "floor_collar": 0.025,
+                    "profile": {
+                      "cap": {
+                        "kind": "taper",
+                        "length": 0.5
+                      },
+                      "depth": -0.25,
+                      "floor_width": 0.125,
+                      "max_displacement": 0.3,
+                      "stations": [],
+                      "support": [],
+                      "width": 0.25
+                    },
+                    "shoulder_collar": 0.05
+                  },
+                  "wall_profile": [
+                    {
+                      "depth": -0.125,
+                      "offset": 0.0625
+                    }
+                  ]
+                },
+                "shoulder_spacing": [
+                  0.5
+                ]
+              }
+            }
+          }
+        },
+        "example_context": "Direct syntax only; resolve source faces and graph edges semantically on a valid gently curved quad patch.",
+        "face_roles": [
+          "faces",
+          "floor",
+          "walls",
+          "shoulders",
+          "junctions",
+          "turns",
+          "runs",
+          "caps",
+          "tapers",
+          "mouths",
+          "profile_N",
+          "floor_collar",
+          "shoulder_collar",
+          "shoulder_transition",
+          "end_blend_rows",
+          "end_blend_core",
+          "end_row_N"
+        ],
+        "limits": {
+          "boundary_mouths": 1,
+          "boundary_vertices": {
+            "max": 256,
+            "minimum": "For a true boundary outlet, source count >= twice authored contour corner count; non-outlet extended profiles use conforming annular shoulder samples.",
+            "parity": "even"
+          },
+          "closed_circuit": {
+            "graph_edges": {
+              "max": 32,
+              "min": 3
+            },
+            "source_rims": {
+              "count": 2,
+              "max_vertices": 256,
+              "min_vertices": 4,
+              "parity": "even"
+            },
+            "stations": {
+              "max": 32
+            }
+          },
+          "end_blend_pole": {
+            "max": 0.75,
+            "min": 0.25
+          },
+          "end_blend_rows": {
+            "max": 4
+          },
+          "end_row_spacing": "increasing fractions with gaps >=0.05 and last <=0.8",
+          "end_slopes": "each [-3,0], magnitude sum <=3",
+          "floor_collar": "0 < floor_collar < every floor_width",
+          "graph_edges": {
+            "max": 32,
+            "min": 1
+          },
+          "max_normal_angle_degrees": "finite, 0 < angle <= 60",
+          "max_source_deviation": "positive finite deviation along normalized direction over represented zero-depth shoulders",
+          "minimum_segment_length_width_ratio": 3,
+          "output_faces": 8192,
+          "output_triangles": 32768,
+          "output_vertices": 32768,
+          "selected_faces": {
+            "max": 256,
+            "min": 1
+          },
+          "shoulder_collar": "0 < shoulder_collar <= every width",
+          "shoulder_spacing": {
+            "max": 8
+          },
+          "source_edges": 32768,
+          "source_faces": 4096,
+          "source_triangles": 16384,
+          "source_vertices": 16384,
+          "stations": {
+            "max": 33
+          },
+          "support_fractions": {
+            "max": 0
+          },
+          "wall_knots": {
+            "max": 8,
+            "min": 1
+          }
+        },
+        "native_capability": "surface_profile_networks_v1",
+        "selection": "A bounded single-valued gently curved quad disk for trees or quad annulus for closed circuits, with separately resolved graph edges and explicit projection direction.",
+        "vertex_roles": [
+          "junctions",
+          "turns",
+          "boundary",
+          "end_grid_controls",
+          "floor_collar",
+          "shoulder_collar",
+          "profile_N",
+          "shoulder_row_N",
+          "mouths",
+          "support_N"
+        ]
+      },
+      "detailed_patch_support": false,
+      "examples": {
+        "direct_operation": {
+          "kind": "surface_profile_network",
+          "parameters": {
+            "edges": [
+              1
+            ],
+            "faces": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "params": {
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "max_normal_angle_degrees": 45,
+              "max_source_deviation": 0.05,
+              "profile": {
+                "section": {
+                  "end_blend": {
+                    "body_slope": 0.0,
+                    "pole": 0.5,
+                    "row_spacing": [],
+                    "tip_slope": 0.0
+                  },
+                  "refined": {
+                    "cap_pole": null,
+                    "floor_collar": 0.025,
+                    "profile": {
+                      "cap": {
+                        "kind": "taper",
+                        "length": 0.5
+                      },
+                      "depth": -0.25,
+                      "floor_width": 0.125,
+                      "max_displacement": 0.3,
+                      "stations": [],
+                      "support": [],
+                      "width": 0.25
+                    },
+                    "shoulder_collar": 0.05
+                  },
+                  "wall_profile": [
+                    {
+                      "depth": -0.125,
+                      "offset": 0.0625
+                    }
+                  ]
+                },
+                "shoulder_spacing": [
+                  0.5
+                ]
+              }
+            }
+          }
+        }
+      },
+      "inspection_envelope": {
+        "command": "character_surface",
+        "expected_revision": "current revision",
+        "request": "inspection_request"
+      },
+      "operation": "surface_profile_network",
+      "preflight_supported": true,
+      "program_usage": "A program_edit belongs inside an edit action with a count-checked target; program_action is a complete action. Null means no same-named form.",
+      "schema_version": 1,
+      "schemas": {
+        "commit_receipt": {
+          "$defs": {
+            "EdgeId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "EntityRef": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/VertexId"
+                    },
+                    "kind": {
+                      "const": "vertex",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/EdgeId"
+                    },
+                    "kind": {
+                      "const": "edge",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/FaceId"
+                    },
+                    "kind": {
+                      "const": "face",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "FaceId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "GoalResult": {
+              "additionalProperties": false,
+              "properties": {
+                "index": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "measured": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "passed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "index",
+                "passed",
+                "measured",
+                "message"
+              ],
+              "type": "object"
+            },
+            "GuardReport": {
+              "additionalProperties": false,
+              "properties": {
+                "passed": {
+                  "type": "boolean"
+                },
+                "results": {
+                  "items": {
+                    "$ref": "#/$defs/GoalResult"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "passed",
+                "results"
+              ],
+              "type": "object"
+            },
+            "Provenance": {
+              "additionalProperties": false,
+              "properties": {
+                "backend": {
+                  "type": "string"
+                },
+                "created": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                },
+                "face_ancestry": {
+                  "additionalProperties": false,
+                  "patternProperties": {
+                    "^\\d+$": {
+                      "items": {
+                        "$ref": "#/$defs/FaceId"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "operation_index": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "operation_version": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "output_roles": {
+                  "additionalProperties": {
+                    "$ref": "#/$defs/Selection"
+                  },
+                  "type": "object"
+                },
+                "program_step": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "removed": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "operation_index",
+                "operation_version",
+                "backend",
+                "created",
+                "removed",
+                "output_roles",
+                "face_ancestry"
+              ],
+              "type": "object"
+            },
+            "Selection": {
+              "additionalProperties": false,
+              "properties": {
+                "entities": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "entities"
+              ],
+              "type": "object"
+            },
+            "VertexId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "backend": {
+              "type": "string"
+            },
+            "goals": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GuardReport"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "outputs": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Selection"
+              },
+              "type": "object"
+            },
+            "provenance": {
+              "items": {
+                "$ref": "#/$defs/Provenance"
+              },
+              "type": "array"
+            },
+            "replayed": {
+              "type": "boolean"
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "revision": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "request_id",
+            "revision",
+            "backend",
+            "replayed",
+            "outputs",
+            "provenance"
+          ],
+          "title": "CommitReceipt",
+          "type": "object"
+        },
+        "inspection_report": null,
+        "inspection_request": null,
+        "operation": {
+          "$defs": {
+            "Cap": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "square",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "chamfer",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "Finite semicircle template. Angular coefficients are nearest multiples\nof 1/1024; normalized point error is at most sqrt(2)/2048.",
+                  "properties": {
+                    "kind": {
+                      "const": "rounded",
+                      "type": "string"
+                    },
+                    "segments": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "segments"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "taper",
+                      "type": "string"
+                    },
+                    "length": {
+                      "format": "double",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "length"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "CurvedParams": {
+              "additionalProperties": false,
+              "properties": {
+                "end_blend": {
+                  "$ref": "#/$defs/EndBlend"
+                },
+                "refined": {
+                  "$ref": "#/$defs/RefinedParams"
+                },
+                "wall_profile": {
+                  "items": {
+                    "$ref": "#/$defs/WallKnot"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "refined",
+                "wall_profile",
+                "end_blend"
+              ],
+              "type": "object"
+            },
+            "EdgeId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "EndBlend": {
+              "additionalProperties": false,
+              "description": "Inset row fractions are measured from the retained cap boundary toward its\ncenter. These are cap-floor rows, not new longitudinal contour stations.",
+              "properties": {
+                "body_slope": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "pole": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "row_spacing": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "tip_slope": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "row_spacing",
+                "tip_slope",
+                "body_slope",
+                "pole"
+              ],
+              "type": "object"
+            },
+            "ExtendedParams": {
+              "additionalProperties": false,
+              "description": "Expanded, explicitly versioned section policy. Physical wall knots are\nnormalized to the default section, then scaled at each authored station.",
+              "properties": {
+                "section": {
+                  "$ref": "#/$defs/CurvedParams"
+                },
+                "shoulder_spacing": {
+                  "description": "Fractions across the physical shoulder collar, from the wall outward.",
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "section",
+                "shoulder_spacing"
+              ],
+              "type": "object"
+            },
+            "FaceId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "Params4": {
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "max_normal_angle_degrees": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "max_source_deviation": {
+                  "description": "Triangle-overlay directional deviation bound on represented zero-depth\nshoulders. Overlay coverage uses a 1e-7 relative area tolerance.",
+                  "format": "double",
+                  "type": "number"
+                },
+                "profile": {
+                  "$ref": "#/$defs/ExtendedParams"
+                }
+              },
+              "required": [
+                "profile",
+                "direction",
+                "max_normal_angle_degrees",
+                "max_source_deviation"
+              ],
+              "type": "object"
+            },
+            "QuadProfileNetworkParams": {
+              "additionalProperties": false,
+              "properties": {
+                "cap": {
+                  "$ref": "#/$defs/Cap"
+                },
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "max_displacement": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "stations": {
+                  "items": {
+                    "$ref": "#/$defs/Station"
+                  },
+                  "type": "array"
+                },
+                "support": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "width": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "width",
+                "floor_width",
+                "depth",
+                "support",
+                "max_displacement",
+                "stations",
+                "cap"
+              ],
+              "type": "object"
+            },
+            "RefinedParams": {
+              "additionalProperties": false,
+              "description": "Explicit contour collars and optional taper pole placement. Legacy profiles\nkeep their original topology and deterministic fallback behavior.",
+              "properties": {
+                "cap_pole": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "floor_collar": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "profile": {
+                  "$ref": "#/$defs/QuadProfileNetworkParams"
+                },
+                "shoulder_collar": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "profile",
+                "floor_collar",
+                "shoulder_collar"
+              ],
+              "type": "object"
+            },
+            "Station": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "vertex": {
+                  "$ref": "#/$defs/VertexId"
+                },
+                "width": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "vertex",
+                "width",
+                "floor_width",
+                "depth"
+              ],
+              "type": "object"
+            },
+            "VertexId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "WallKnot": {
+              "additionalProperties": false,
+              "description": "Physical cross-section controls for a bounded single straight rib or channel.",
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "offset": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "offset",
+                "depth"
+              ],
+              "type": "object"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "surface_profile_network",
+              "type": "string"
+            },
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "edges": {
+                  "items": {
+                    "$ref": "#/$defs/EdgeId"
+                  },
+                  "type": "array"
+                },
+                "faces": {
+                  "items": {
+                    "$ref": "#/$defs/FaceId"
+                  },
+                  "type": "array"
+                },
+                "params": {
+                  "$ref": "#/$defs/Params4"
+                }
+              },
+              "required": [
+                "faces",
+                "edges",
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        "program_action": null,
+        "program_edit": {
+          "$defs": {
+            "BoundsMode": {
+              "enum": [
+                "intersects",
+                "contained"
+              ],
+              "type": "string"
+            },
+            "Cap": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "square",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "chamfer",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "Finite semicircle template. Angular coefficients are nearest multiples\nof 1/1024; normalized point error is at most sqrt(2)/2048.",
+                  "properties": {
+                    "kind": {
+                      "const": "rounded",
+                      "type": "string"
+                    },
+                    "segments": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "segments"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "taper",
+                      "type": "string"
+                    },
+                    "length": {
+                      "$ref": "#/$defs/Scalar"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "length"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "EdgeId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "EndBlend": {
+              "additionalProperties": false,
+              "description": "Inset row fractions are measured from the retained cap boundary toward its\ncenter. These are cap-floor rows, not new longitudinal contour stations.",
+              "properties": {
+                "body_slope": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "pole": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "row_spacing": {
+                  "items": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "type": "array"
+                },
+                "tip_slope": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "row_spacing",
+                "tip_slope",
+                "body_slope",
+                "pole"
+              ],
+              "type": "object"
+            },
+            "EntityKind": {
+              "enum": [
+                "vertex",
+                "edge",
+                "face"
+              ],
+              "type": "string"
+            },
+            "FaceId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ParameterRef": {
+              "additionalProperties": false,
+              "properties": {
+                "offset": {
+                  "default": 0.0,
+                  "format": "double",
+                  "type": "number"
+                },
+                "parameter": {
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "parameter"
+              ],
+              "type": "object"
+            },
+            "Params2": {
+              "additionalProperties": false,
+              "properties": {
+                "cap": {
+                  "$ref": "#/$defs/Cap"
+                },
+                "depth": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "floor_width": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "max_displacement": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "stations": {
+                  "items": {
+                    "$ref": "#/$defs/Station"
+                  },
+                  "type": "array"
+                },
+                "support": {
+                  "items": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "type": "array"
+                },
+                "width": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "width",
+                "floor_width",
+                "depth",
+                "support",
+                "max_displacement",
+                "stations",
+                "cap"
+              ],
+              "type": "object"
+            },
+            "Params3": {
+              "additionalProperties": false,
+              "properties": {
+                "cap_pole": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Scalar"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "floor_collar": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "profile": {
+                  "$ref": "#/$defs/Params2"
+                },
+                "shoulder_collar": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "profile",
+                "floor_collar",
+                "shoulder_collar"
+              ],
+              "type": "object"
+            },
+            "Params4": {
+              "additionalProperties": false,
+              "properties": {
+                "end_blend": {
+                  "$ref": "#/$defs/EndBlend"
+                },
+                "refined": {
+                  "$ref": "#/$defs/Params3"
+                },
+                "wall_profile": {
+                  "items": {
+                    "$ref": "#/$defs/WallKnot"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "refined",
+                "wall_profile",
+                "end_blend"
+              ],
+              "type": "object"
+            },
+            "Params5": {
+              "additionalProperties": false,
+              "properties": {
+                "section": {
+                  "$ref": "#/$defs/Params4"
+                },
+                "shoulder_spacing": {
+                  "items": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "section",
+                "shoulder_spacing"
+              ],
+              "type": "object"
+            },
+            "Params6": {
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "items": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "max_normal_angle_degrees": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "max_source_deviation": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "profile": {
+                  "$ref": "#/$defs/Params5"
+                }
+              },
+              "required": [
+                "profile",
+                "direction",
+                "max_normal_angle_degrees",
+                "max_source_deviation"
+              ],
+              "type": "object"
+            },
+            "Query": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "description": "Inclusive spatial bounds over represented f32 vertex coordinates.",
+                  "properties": {
+                    "kind": {
+                      "const": "vertex_bounds",
+                      "type": "string"
+                    },
+                    "max": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "min": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "min",
+                    "max"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "edge": {
+                      "$ref": "#/$defs/EdgeId"
+                    },
+                    "kind": {
+                      "const": "edge_loop",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "edge"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "edge": {
+                      "$ref": "#/$defs/EdgeId"
+                    },
+                    "kind": {
+                      "const": "edge_ring",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "edge"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "edge_bounds",
+                      "type": "string"
+                    },
+                    "max": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "min": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "mode": {
+                      "$ref": "#/$defs/BoundsMode"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "min",
+                    "max",
+                    "mode"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "direction": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "kind": {
+                      "const": "normal",
+                      "type": "string"
+                    },
+                    "min_dot": {
+                      "format": "double",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "direction",
+                    "min_dot"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "material",
+                      "type": "string"
+                    },
+                    "material": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "material"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "connected_faces",
+                      "type": "string"
+                    },
+                    "material_barrier": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "seeds": {
+                      "items": {
+                        "$ref": "#/$defs/FaceId"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "seeds"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "boundary_loops",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "include_boundary": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "kind": {
+                      "const": "sharp_edges",
+                      "type": "string"
+                    },
+                    "minimum_angle_degrees": {
+                      "format": "double",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "minimum_angle_degrees"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "Tests each polygon's axis-aligned bounds, not exact polygon/box clipping.",
+                  "properties": {
+                    "kind": {
+                      "const": "face_bounds",
+                      "type": "string"
+                    },
+                    "max": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "min": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "mode": {
+                      "$ref": "#/$defs/BoundsMode"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "min",
+                    "max",
+                    "mode"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "Scalar": {
+              "anyOf": [
+                {
+                  "format": "double",
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/ParameterRef"
+                }
+              ],
+              "description": "A literal or a bounded affine reference; no scripting or arbitrary expressions."
+            },
+            "Source": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "named",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "boundary_edges",
+                      "type": "string"
+                    },
+                    "target": {
+                      "$ref": "#/$defs/Target"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "target"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "hops": {
+                      "format": "uint8",
+                      "maximum": 255,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "kind": {
+                      "const": "adjacent_faces",
+                      "type": "string"
+                    },
+                    "target": {
+                      "$ref": "#/$defs/Target"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "target",
+                    "hops"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "edges",
+                      "type": "string"
+                    },
+                    "target": {
+                      "$ref": "#/$defs/Target"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "target"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "vertices",
+                      "type": "string"
+                    },
+                    "target": {
+                      "$ref": "#/$defs/Target"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "target"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "union",
+                      "type": "string"
+                    },
+                    "targets": {
+                      "items": {
+                        "$ref": "#/$defs/Target"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "targets"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "intersection",
+                      "type": "string"
+                    },
+                    "targets": {
+                      "items": {
+                        "$ref": "#/$defs/Target"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "targets"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "$ref": "#/$defs/Target"
+                    },
+                    "kind": {
+                      "const": "difference",
+                      "type": "string"
+                    },
+                    "target": {
+                      "$ref": "#/$defs/Target"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "target",
+                    "exclude"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "component",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "output",
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string"
+                    },
+                    "step": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "step",
+                    "role"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "query",
+                      "type": "string"
+                    },
+                    "query": {
+                      "$ref": "#/$defs/Query"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "query"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "All edges on the selected logical polygons, deduplicated by stable ID.",
+                  "properties": {
+                    "kind": {
+                      "const": "face_edges",
+                      "type": "string"
+                    },
+                    "query": {
+                      "$ref": "#/$defs/Query"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "query"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "All vertices on the selected logical polygons, deduplicated by stable ID.",
+                  "properties": {
+                    "kind": {
+                      "const": "face_vertices",
+                      "type": "string"
+                    },
+                    "query": {
+                      "$ref": "#/$defs/Query"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "query"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "Station": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "floor_width": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "vertex": {
+                  "$ref": "#/$defs/Target"
+                },
+                "width": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "vertex",
+                "width",
+                "floor_width",
+                "depth"
+              ],
+              "type": "object"
+            },
+            "Target": {
+              "additionalProperties": false,
+              "properties": {
+                "entity_kind": {
+                  "$ref": "#/$defs/EntityKind"
+                },
+                "max_count": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "min_count": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "source": {
+                  "$ref": "#/$defs/Source"
+                }
+              },
+              "required": [
+                "source",
+                "entity_kind",
+                "min_count",
+                "max_count"
+              ],
+              "type": "object"
+            },
+            "WallKnot": {
+              "additionalProperties": false,
+              "description": "Physical cross-section controls for a bounded single straight rib or channel.",
+              "properties": {
+                "depth": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "offset": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "offset",
+                "depth"
+              ],
+              "type": "object"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "graph": {
+              "$ref": "#/$defs/Target"
+            },
+            "kind": {
+              "const": "surface_profile_network",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/$defs/Params6"
+            }
+          },
+          "required": [
+            "kind",
+            "graph",
+            "params"
+          ],
+          "type": "object"
+        },
+        "selection_operation": {
+          "$defs": {
+            "Cap": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "square",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "chamfer",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "Finite semicircle template. Angular coefficients are nearest multiples\nof 1/1024; normalized point error is at most sqrt(2)/2048.",
+                  "properties": {
+                    "kind": {
+                      "const": "rounded",
+                      "type": "string"
+                    },
+                    "segments": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "segments"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "taper",
+                      "type": "string"
+                    },
+                    "length": {
+                      "format": "double",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "length"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "EndBlend": {
+              "additionalProperties": false,
+              "description": "Inset row fractions are measured from the retained cap boundary toward its\ncenter. These are cap-floor rows, not new longitudinal contour stations.",
+              "properties": {
+                "body_slope": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "pole": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "row_spacing": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "tip_slope": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "row_spacing",
+                "tip_slope",
+                "body_slope",
+                "pole"
+              ],
+              "type": "object"
+            },
+            "Params4": {
+              "additionalProperties": false,
+              "properties": {
+                "cap": {
+                  "$ref": "#/$defs/Cap"
+                },
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "max_displacement": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "stations": {
+                  "items": {
+                    "$ref": "#/$defs/Station"
+                  },
+                  "type": "array"
+                },
+                "support": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "width": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "width",
+                "floor_width",
+                "depth",
+                "support",
+                "max_displacement",
+                "stations",
+                "cap"
+              ],
+              "type": "object"
+            },
+            "Params5": {
+              "additionalProperties": false,
+              "properties": {
+                "cap_pole": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "floor_collar": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "profile": {
+                  "$ref": "#/$defs/Params4"
+                },
+                "shoulder_collar": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "profile",
+                "floor_collar",
+                "shoulder_collar"
+              ],
+              "type": "object"
+            },
+            "Params6": {
+              "additionalProperties": false,
+              "properties": {
+                "end_blend": {
+                  "$ref": "#/$defs/EndBlend"
+                },
+                "refined": {
+                  "$ref": "#/$defs/Params5"
+                },
+                "wall_profile": {
+                  "items": {
+                    "$ref": "#/$defs/WallKnot"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "refined",
+                "wall_profile",
+                "end_blend"
+              ],
+              "type": "object"
+            },
+            "Params7": {
+              "additionalProperties": false,
+              "properties": {
+                "section": {
+                  "$ref": "#/$defs/Params6"
+                },
+                "shoulder_spacing": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "section",
+                "shoulder_spacing"
+              ],
+              "type": "object"
+            },
+            "Params8": {
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "max_normal_angle_degrees": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "max_source_deviation": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "profile": {
+                  "$ref": "#/$defs/Params7"
+                }
+              },
+              "required": [
+                "profile",
+                "direction",
+                "max_normal_angle_degrees",
+                "max_source_deviation"
+              ],
+              "type": "object"
+            },
+            "Station": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "vertex": {
+                  "type": "string"
+                },
+                "width": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "vertex",
+                "width",
+                "floor_width",
+                "depth"
+              ],
+              "type": "object"
+            },
+            "WallKnot": {
+              "additionalProperties": false,
+              "description": "Physical cross-section controls for a bounded single straight rib or channel.",
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "offset": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "offset",
+                "depth"
+              ],
+              "type": "object"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "graph": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "surface_profile_network",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/$defs/Params8"
+            }
+          },
+          "required": [
+            "kind",
+            "graph",
+            "params"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "quad_profile_network_extended": {
+    "ok": true,
+    "result": {
+      "contract": {
+        "attribute_policy": "Selected faces require uniform material/shading and coherent UV0, optional UV1 and corner colors; generated corners sample source triangles. Marked retired interior edges and discontinuities reject. Boundary fields and unselected entities remain preserved.",
+        "constraints": [
+          "Extended blended profiles retain explicit curved wall and end controls, add ordered shoulder spacing fractions and authored width/floor-width/depth stations. Consult feature guide for bounded graph topology support.",
+          "Shoulder spacing contains at most eight strictly increasing fractions inside (0,1), subdividing the physical shoulder collar from width to width+shoulder_collar. Existing source-field, correspondence, contact, displacement and represented-position checks remain enforced.",
+          "Authored geometric controls retain f64 through Scalar programs and native checkpoints. Programs independently resolve count-checked face, graph and station-vertex targets.",
+          "Stations retain the default depth sign. At most one transverse boundary leaf outlet is supported under the existing mouth clearance checks; unsupported contacts and folds reject.",
+          "Aligned graph arms prefer the proven structured-grid taper core, with a triangulated fallback when represented convexity rejects. Oblique arms use a bounded six-quad core with two interior controls; pole maps to placement 0.25+0.5*pole. All retain authored inset end rows and unchanged precision/contact audits. vertices.end_grid_controls has variable cardinality; extraordinary valences remain and no analytic tangent continuity is claimed.",
+          "A closed circuit requires a selected planar quad annulus with exactly two even source rims (each 4..256 vertices), and 3..32 interior graph edges forming one simple convex degree-two cycle. The unselected island and both source rims remain unchanged. Circuits allow at most 32 stations; taper/end controls validate but have no leaf caps to shape."
+        ],
+        "edge_roles": [
+          "floor_collar",
+          "shoulder_collar",
+          "profile_N",
+          "shoulder_row_N",
+          "inner.profile_N",
+          "outer.profile_N",
+          "inner.floor_collar",
+          "outer.floor_collar",
+          "inner.shoulder_collar",
+          "outer.shoulder_collar",
+          "inner.shoulder_row_N",
+          "outer.shoulder_row_N",
+          "boundary",
+          "mouths",
+          "support_N"
+        ],
+        "example": {
+          "kind": "quad_profile_network_extended",
+          "parameters": {
+            "edges": [
+              1
+            ],
+            "faces": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "params": {
+              "section": {
+                "end_blend": {
+                  "body_slope": 0.0,
+                  "pole": 0.5,
+                  "row_spacing": [],
+                  "tip_slope": 0.0
+                },
+                "refined": {
+                  "cap_pole": null,
+                  "floor_collar": 0.025,
+                  "profile": {
+                    "cap": {
+                      "kind": "taper",
+                      "length": 0.5
+                    },
+                    "depth": -0.25,
+                    "floor_width": 0.125,
+                    "max_displacement": 0.3,
+                    "stations": [],
+                    "support": [],
+                    "width": 0.25
+                  },
+                  "shoulder_collar": 0.05
+                },
+                "wall_profile": [
+                  {
+                    "depth": -0.125,
+                    "offset": 0.0625
+                  }
+                ]
+              },
+              "shoulder_spacing": [
+                0.5
+              ]
+            }
+          }
+        },
+        "example_context": "Direct syntax only; resolve a bounded local face disk and interior graph edges semantically.",
+        "face_roles": [
+          "faces",
+          "floor",
+          "walls",
+          "shoulders",
+          "junctions",
+          "turns",
+          "runs",
+          "caps",
+          "tapers",
+          "mouths",
+          "profile_N",
+          "floor_collar",
+          "shoulder_collar",
+          "shoulder_transition",
+          "end_blend_rows",
+          "end_blend_core",
+          "end_row_N"
+        ],
+        "limits": {
+          "boundary_mouths": 1,
+          "boundary_vertices": {
+            "max": 256,
+            "minimum": "For a true boundary outlet, source count >= twice authored contour corner count; non-outlet extended profiles use conforming annular shoulder samples.",
+            "parity": "even"
+          },
+          "closed_circuit": {
+            "graph_edges": {
+              "max": 32,
+              "min": 3
+            },
+            "source_rims": {
+              "count": 2,
+              "max_vertices": 256,
+              "min_vertices": 4,
+              "parity": "even"
+            },
+            "stations": {
+              "max": 32
+            }
+          },
+          "end_blend_pole": {
+            "max": 0.75,
+            "min": 0.25
+          },
+          "end_blend_rows": {
+            "max": 4
+          },
+          "end_row_spacing": "increasing fractions with gaps >=0.05 and last <=0.8",
+          "end_slopes": "each [-3,0], magnitude sum <=3",
+          "floor_collar": "0 < floor_collar < every floor_width",
+          "graph_edges": {
+            "max": 32,
+            "min": 1
+          },
+          "minimum_segment_length_width_ratio": 3,
+          "output_faces": 8192,
+          "output_triangles": 32768,
+          "output_vertices": 32768,
+          "selected_faces": {
+            "max": 256,
+            "min": 1
+          },
+          "shoulder_collar": "0 < shoulder_collar <= every width",
+          "shoulder_spacing": {
+            "max": 8
+          },
+          "source_edges": 32768,
+          "source_faces": 4096,
+          "source_triangles": 16384,
+          "source_vertices": 16384,
+          "stations": {
+            "max": 33
+          },
+          "support_fractions": {
+            "max": 0
+          },
+          "wall_knots": {
+            "max": 8,
+            "min": 1
+          }
+        },
+        "native_capability": "flexible_profile_networks_v1",
+        "selection": "A bounded planar tree with an independently resolved convex planar quad disk, or a simple convex cycle inside an independently resolved planar quad annulus, with authored section stations.",
+        "vertex_roles": [
+          "junctions",
+          "turns",
+          "boundary",
+          "end_grid_controls",
+          "floor_collar",
+          "shoulder_collar",
+          "profile_N",
+          "shoulder_row_N",
+          "mouths",
+          "support_N"
+        ]
+      },
+      "detailed_patch_support": false,
+      "examples": {
+        "direct_operation": {
+          "kind": "quad_profile_network_extended",
+          "parameters": {
+            "edges": [
+              1
+            ],
+            "faces": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "params": {
+              "section": {
+                "end_blend": {
+                  "body_slope": 0.0,
+                  "pole": 0.5,
+                  "row_spacing": [],
+                  "tip_slope": 0.0
+                },
+                "refined": {
+                  "cap_pole": null,
+                  "floor_collar": 0.025,
+                  "profile": {
+                    "cap": {
+                      "kind": "taper",
+                      "length": 0.5
+                    },
+                    "depth": -0.25,
+                    "floor_width": 0.125,
+                    "max_displacement": 0.3,
+                    "stations": [],
+                    "support": [],
+                    "width": 0.25
+                  },
+                  "shoulder_collar": 0.05
+                },
+                "wall_profile": [
+                  {
+                    "depth": -0.125,
+                    "offset": 0.0625
+                  }
+                ]
+              },
+              "shoulder_spacing": [
+                0.5
+              ]
+            }
+          }
+        }
+      },
+      "inspection_envelope": {
+        "command": "character_surface",
+        "expected_revision": "current revision",
+        "request": "inspection_request"
+      },
+      "operation": "quad_profile_network_extended",
+      "preflight_supported": true,
+      "program_usage": "A program_edit belongs inside an edit action with a count-checked target; program_action is a complete action. Null means no same-named form.",
+      "schema_version": 1,
+      "schemas": {
+        "commit_receipt": {
+          "$defs": {
+            "EdgeId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "EntityRef": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/VertexId"
+                    },
+                    "kind": {
+                      "const": "vertex",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/EdgeId"
+                    },
+                    "kind": {
+                      "const": "edge",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/FaceId"
+                    },
+                    "kind": {
+                      "const": "face",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "FaceId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "GoalResult": {
+              "additionalProperties": false,
+              "properties": {
+                "index": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "measured": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "passed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "index",
+                "passed",
+                "measured",
+                "message"
+              ],
+              "type": "object"
+            },
+            "GuardReport": {
+              "additionalProperties": false,
+              "properties": {
+                "passed": {
+                  "type": "boolean"
+                },
+                "results": {
+                  "items": {
+                    "$ref": "#/$defs/GoalResult"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "passed",
+                "results"
+              ],
+              "type": "object"
+            },
+            "Provenance": {
+              "additionalProperties": false,
+              "properties": {
+                "backend": {
+                  "type": "string"
+                },
+                "created": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                },
+                "face_ancestry": {
+                  "additionalProperties": false,
+                  "patternProperties": {
+                    "^\\d+$": {
+                      "items": {
+                        "$ref": "#/$defs/FaceId"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "operation_index": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "operation_version": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "output_roles": {
+                  "additionalProperties": {
+                    "$ref": "#/$defs/Selection"
+                  },
+                  "type": "object"
+                },
+                "program_step": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "removed": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "operation_index",
+                "operation_version",
+                "backend",
+                "created",
+                "removed",
+                "output_roles",
+                "face_ancestry"
+              ],
+              "type": "object"
+            },
+            "Selection": {
+              "additionalProperties": false,
+              "properties": {
+                "entities": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "entities"
+              ],
+              "type": "object"
+            },
+            "VertexId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "backend": {
+              "type": "string"
+            },
+            "goals": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GuardReport"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "outputs": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Selection"
+              },
+              "type": "object"
+            },
+            "provenance": {
+              "items": {
+                "$ref": "#/$defs/Provenance"
+              },
+              "type": "array"
+            },
+            "replayed": {
+              "type": "boolean"
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "revision": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "request_id",
+            "revision",
+            "backend",
+            "replayed",
+            "outputs",
+            "provenance"
+          ],
+          "title": "CommitReceipt",
+          "type": "object"
+        },
+        "inspection_report": null,
+        "inspection_request": null,
+        "operation": {
+          "$defs": {
+            "Cap": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "square",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "chamfer",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "Finite semicircle template. Angular coefficients are nearest multiples\nof 1/1024; normalized point error is at most sqrt(2)/2048.",
+                  "properties": {
+                    "kind": {
+                      "const": "rounded",
+                      "type": "string"
+                    },
+                    "segments": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "segments"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "taper",
+                      "type": "string"
+                    },
+                    "length": {
+                      "format": "double",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "length"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "CurvedParams": {
+              "additionalProperties": false,
+              "properties": {
+                "end_blend": {
+                  "$ref": "#/$defs/EndBlend"
+                },
+                "refined": {
+                  "$ref": "#/$defs/RefinedParams"
+                },
+                "wall_profile": {
+                  "items": {
+                    "$ref": "#/$defs/WallKnot"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "refined",
+                "wall_profile",
+                "end_blend"
+              ],
+              "type": "object"
+            },
+            "EdgeId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "EndBlend": {
+              "additionalProperties": false,
+              "description": "Inset row fractions are measured from the retained cap boundary toward its\ncenter. These are cap-floor rows, not new longitudinal contour stations.",
+              "properties": {
+                "body_slope": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "pole": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "row_spacing": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "tip_slope": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "row_spacing",
+                "tip_slope",
+                "body_slope",
+                "pole"
+              ],
+              "type": "object"
+            },
+            "ExtendedParams": {
+              "additionalProperties": false,
+              "description": "Expanded, explicitly versioned section policy. Physical wall knots are\nnormalized to the default section, then scaled at each authored station.",
+              "properties": {
+                "section": {
+                  "$ref": "#/$defs/CurvedParams"
+                },
+                "shoulder_spacing": {
+                  "description": "Fractions across the physical shoulder collar, from the wall outward.",
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "section",
+                "shoulder_spacing"
+              ],
+              "type": "object"
+            },
+            "FaceId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "QuadProfileNetworkParams": {
+              "additionalProperties": false,
+              "properties": {
+                "cap": {
+                  "$ref": "#/$defs/Cap"
+                },
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "max_displacement": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "stations": {
+                  "items": {
+                    "$ref": "#/$defs/Station"
+                  },
+                  "type": "array"
+                },
+                "support": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "width": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "width",
+                "floor_width",
+                "depth",
+                "support",
+                "max_displacement",
+                "stations",
+                "cap"
+              ],
+              "type": "object"
+            },
+            "RefinedParams": {
+              "additionalProperties": false,
+              "description": "Explicit contour collars and optional taper pole placement. Legacy profiles\nkeep their original topology and deterministic fallback behavior.",
+              "properties": {
+                "cap_pole": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "floor_collar": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "profile": {
+                  "$ref": "#/$defs/QuadProfileNetworkParams"
+                },
+                "shoulder_collar": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "profile",
+                "floor_collar",
+                "shoulder_collar"
+              ],
+              "type": "object"
+            },
+            "Station": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "vertex": {
+                  "$ref": "#/$defs/VertexId"
+                },
+                "width": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "vertex",
+                "width",
+                "floor_width",
+                "depth"
+              ],
+              "type": "object"
+            },
+            "VertexId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "WallKnot": {
+              "additionalProperties": false,
+              "description": "Physical cross-section controls for a bounded single straight rib or channel.",
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "offset": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "offset",
+                "depth"
+              ],
+              "type": "object"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "quad_profile_network_extended",
+              "type": "string"
+            },
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "edges": {
+                  "items": {
+                    "$ref": "#/$defs/EdgeId"
+                  },
+                  "type": "array"
+                },
+                "faces": {
+                  "items": {
+                    "$ref": "#/$defs/FaceId"
+                  },
+                  "type": "array"
+                },
+                "params": {
+                  "$ref": "#/$defs/ExtendedParams"
+                }
+              },
+              "required": [
+                "faces",
+                "edges",
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        "program_action": null,
+        "program_edit": {
+          "$defs": {
+            "BoundsMode": {
+              "enum": [
+                "intersects",
+                "contained"
+              ],
+              "type": "string"
+            },
+            "Cap": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "square",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "chamfer",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "Finite semicircle template. Angular coefficients are nearest multiples\nof 1/1024; normalized point error is at most sqrt(2)/2048.",
+                  "properties": {
+                    "kind": {
+                      "const": "rounded",
+                      "type": "string"
+                    },
+                    "segments": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "segments"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "taper",
+                      "type": "string"
+                    },
+                    "length": {
+                      "$ref": "#/$defs/Scalar"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "length"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "EdgeId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "EndBlend": {
+              "additionalProperties": false,
+              "description": "Inset row fractions are measured from the retained cap boundary toward its\ncenter. These are cap-floor rows, not new longitudinal contour stations.",
+              "properties": {
+                "body_slope": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "pole": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "row_spacing": {
+                  "items": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "type": "array"
+                },
+                "tip_slope": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "row_spacing",
+                "tip_slope",
+                "body_slope",
+                "pole"
+              ],
+              "type": "object"
+            },
+            "EntityKind": {
+              "enum": [
+                "vertex",
+                "edge",
+                "face"
+              ],
+              "type": "string"
+            },
+            "FaceId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ParameterRef": {
+              "additionalProperties": false,
+              "properties": {
+                "offset": {
+                  "default": 0.0,
+                  "format": "double",
+                  "type": "number"
+                },
+                "parameter": {
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "parameter"
+              ],
+              "type": "object"
+            },
+            "Params2": {
+              "additionalProperties": false,
+              "properties": {
+                "cap": {
+                  "$ref": "#/$defs/Cap"
+                },
+                "depth": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "floor_width": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "max_displacement": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "stations": {
+                  "items": {
+                    "$ref": "#/$defs/Station"
+                  },
+                  "type": "array"
+                },
+                "support": {
+                  "items": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "type": "array"
+                },
+                "width": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "width",
+                "floor_width",
+                "depth",
+                "support",
+                "max_displacement",
+                "stations",
+                "cap"
+              ],
+              "type": "object"
+            },
+            "Params3": {
+              "additionalProperties": false,
+              "properties": {
+                "cap_pole": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Scalar"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "floor_collar": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "profile": {
+                  "$ref": "#/$defs/Params2"
+                },
+                "shoulder_collar": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "profile",
+                "floor_collar",
+                "shoulder_collar"
+              ],
+              "type": "object"
+            },
+            "Params4": {
+              "additionalProperties": false,
+              "properties": {
+                "end_blend": {
+                  "$ref": "#/$defs/EndBlend"
+                },
+                "refined": {
+                  "$ref": "#/$defs/Params3"
+                },
+                "wall_profile": {
+                  "items": {
+                    "$ref": "#/$defs/WallKnot"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "refined",
+                "wall_profile",
+                "end_blend"
+              ],
+              "type": "object"
+            },
+            "Params5": {
+              "additionalProperties": false,
+              "properties": {
+                "section": {
+                  "$ref": "#/$defs/Params4"
+                },
+                "shoulder_spacing": {
+                  "items": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "section",
+                "shoulder_spacing"
+              ],
+              "type": "object"
+            },
+            "Query": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "description": "Inclusive spatial bounds over represented f32 vertex coordinates.",
+                  "properties": {
+                    "kind": {
+                      "const": "vertex_bounds",
+                      "type": "string"
+                    },
+                    "max": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "min": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "min",
+                    "max"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "edge": {
+                      "$ref": "#/$defs/EdgeId"
+                    },
+                    "kind": {
+                      "const": "edge_loop",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "edge"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "edge": {
+                      "$ref": "#/$defs/EdgeId"
+                    },
+                    "kind": {
+                      "const": "edge_ring",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "edge"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "edge_bounds",
+                      "type": "string"
+                    },
+                    "max": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "min": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "mode": {
+                      "$ref": "#/$defs/BoundsMode"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "min",
+                    "max",
+                    "mode"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "direction": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "kind": {
+                      "const": "normal",
+                      "type": "string"
+                    },
+                    "min_dot": {
+                      "format": "double",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "direction",
+                    "min_dot"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "material",
+                      "type": "string"
+                    },
+                    "material": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "material"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "connected_faces",
+                      "type": "string"
+                    },
+                    "material_barrier": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "seeds": {
+                      "items": {
+                        "$ref": "#/$defs/FaceId"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "seeds"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "boundary_loops",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "include_boundary": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "kind": {
+                      "const": "sharp_edges",
+                      "type": "string"
+                    },
+                    "minimum_angle_degrees": {
+                      "format": "double",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "minimum_angle_degrees"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "Tests each polygon's axis-aligned bounds, not exact polygon/box clipping.",
+                  "properties": {
+                    "kind": {
+                      "const": "face_bounds",
+                      "type": "string"
+                    },
+                    "max": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "min": {
+                      "items": {
+                        "format": "double",
+                        "type": "number"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "mode": {
+                      "$ref": "#/$defs/BoundsMode"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "min",
+                    "max",
+                    "mode"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "Scalar": {
+              "anyOf": [
+                {
+                  "format": "double",
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/ParameterRef"
+                }
+              ],
+              "description": "A literal or a bounded affine reference; no scripting or arbitrary expressions."
+            },
+            "Source": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "named",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "boundary_edges",
+                      "type": "string"
+                    },
+                    "target": {
+                      "$ref": "#/$defs/Target"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "target"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "hops": {
+                      "format": "uint8",
+                      "maximum": 255,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "kind": {
+                      "const": "adjacent_faces",
+                      "type": "string"
+                    },
+                    "target": {
+                      "$ref": "#/$defs/Target"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "target",
+                    "hops"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "edges",
+                      "type": "string"
+                    },
+                    "target": {
+                      "$ref": "#/$defs/Target"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "target"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "vertices",
+                      "type": "string"
+                    },
+                    "target": {
+                      "$ref": "#/$defs/Target"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "target"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "union",
+                      "type": "string"
+                    },
+                    "targets": {
+                      "items": {
+                        "$ref": "#/$defs/Target"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "targets"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "intersection",
+                      "type": "string"
+                    },
+                    "targets": {
+                      "items": {
+                        "$ref": "#/$defs/Target"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "targets"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "exclude": {
+                      "$ref": "#/$defs/Target"
+                    },
+                    "kind": {
+                      "const": "difference",
+                      "type": "string"
+                    },
+                    "target": {
+                      "$ref": "#/$defs/Target"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "target",
+                    "exclude"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "component",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "output",
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string"
+                    },
+                    "step": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "step",
+                    "role"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "query",
+                      "type": "string"
+                    },
+                    "query": {
+                      "$ref": "#/$defs/Query"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "query"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "All edges on the selected logical polygons, deduplicated by stable ID.",
+                  "properties": {
+                    "kind": {
+                      "const": "face_edges",
+                      "type": "string"
+                    },
+                    "query": {
+                      "$ref": "#/$defs/Query"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "query"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "All vertices on the selected logical polygons, deduplicated by stable ID.",
+                  "properties": {
+                    "kind": {
+                      "const": "face_vertices",
+                      "type": "string"
+                    },
+                    "query": {
+                      "$ref": "#/$defs/Query"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "query"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "Station": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "floor_width": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "vertex": {
+                  "$ref": "#/$defs/Target"
+                },
+                "width": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "vertex",
+                "width",
+                "floor_width",
+                "depth"
+              ],
+              "type": "object"
+            },
+            "Target": {
+              "additionalProperties": false,
+              "properties": {
+                "entity_kind": {
+                  "$ref": "#/$defs/EntityKind"
+                },
+                "max_count": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "min_count": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "source": {
+                  "$ref": "#/$defs/Source"
+                }
+              },
+              "required": [
+                "source",
+                "entity_kind",
+                "min_count",
+                "max_count"
+              ],
+              "type": "object"
+            },
+            "WallKnot": {
+              "additionalProperties": false,
+              "description": "Physical cross-section controls for a bounded single straight rib or channel.",
+              "properties": {
+                "depth": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "offset": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "offset",
+                "depth"
+              ],
+              "type": "object"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "graph": {
+              "$ref": "#/$defs/Target"
+            },
+            "kind": {
+              "const": "quad_profile_network_extended",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/$defs/Params5"
+            }
+          },
+          "required": [
+            "kind",
+            "graph",
+            "params"
+          ],
+          "type": "object"
+        },
+        "selection_operation": {
+          "$defs": {
+            "Cap": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "square",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "chamfer",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "description": "Finite semicircle template. Angular coefficients are nearest multiples\nof 1/1024; normalized point error is at most sqrt(2)/2048.",
+                  "properties": {
+                    "kind": {
+                      "const": "rounded",
+                      "type": "string"
+                    },
+                    "segments": {
+                      "format": "uint32",
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "segments"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "taper",
+                      "type": "string"
+                    },
+                    "length": {
+                      "format": "double",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "length"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "EndBlend": {
+              "additionalProperties": false,
+              "description": "Inset row fractions are measured from the retained cap boundary toward its\ncenter. These are cap-floor rows, not new longitudinal contour stations.",
+              "properties": {
+                "body_slope": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "pole": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "row_spacing": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "tip_slope": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "row_spacing",
+                "tip_slope",
+                "body_slope",
+                "pole"
+              ],
+              "type": "object"
+            },
+            "Params4": {
+              "additionalProperties": false,
+              "properties": {
+                "cap": {
+                  "$ref": "#/$defs/Cap"
+                },
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "max_displacement": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "stations": {
+                  "items": {
+                    "$ref": "#/$defs/Station"
+                  },
+                  "type": "array"
+                },
+                "support": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "width": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "width",
+                "floor_width",
+                "depth",
+                "support",
+                "max_displacement",
+                "stations",
+                "cap"
+              ],
+              "type": "object"
+            },
+            "Params5": {
+              "additionalProperties": false,
+              "properties": {
+                "cap_pole": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "floor_collar": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "profile": {
+                  "$ref": "#/$defs/Params4"
+                },
+                "shoulder_collar": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "profile",
+                "floor_collar",
+                "shoulder_collar"
+              ],
+              "type": "object"
+            },
+            "Params6": {
+              "additionalProperties": false,
+              "properties": {
+                "end_blend": {
+                  "$ref": "#/$defs/EndBlend"
+                },
+                "refined": {
+                  "$ref": "#/$defs/Params5"
+                },
+                "wall_profile": {
+                  "items": {
+                    "$ref": "#/$defs/WallKnot"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "refined",
+                "wall_profile",
+                "end_blend"
+              ],
+              "type": "object"
+            },
+            "Params7": {
+              "additionalProperties": false,
+              "properties": {
+                "section": {
+                  "$ref": "#/$defs/Params6"
+                },
+                "shoulder_spacing": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "section",
+                "shoulder_spacing"
+              ],
+              "type": "object"
+            },
+            "Station": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "vertex": {
+                  "type": "string"
+                },
+                "width": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "vertex",
+                "width",
+                "floor_width",
+                "depth"
+              ],
+              "type": "object"
+            },
+            "WallKnot": {
+              "additionalProperties": false,
+              "description": "Physical cross-section controls for a bounded single straight rib or channel.",
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "offset": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "offset",
+                "depth"
+              ],
+              "type": "object"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "graph": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "quad_profile_network_extended",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/$defs/Params7"
+            }
+          },
+          "required": [
+            "kind",
+            "graph",
+            "params"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "directional_quad_shell": {
+    "ok": true,
+    "result": {
+      "contract": {
+        "attribute_policy": "Skins copy exact source corner UV0/optional UV1/RGBA, material/shading; reversed back winding. Exact source construction diagonal retained as stored quad diagonal; all output faces are logical quads. Rims use physical source-edge-length/thickness UV0, matching optional UV1, endpoint colors, owner material and flat shading. Both skin seam/crease policies survive; rim edges are seams. Front vertex IDs survive; generated face provenance records owner. Unrelated components preserved.",
+        "constraints": [
+          "Thickness is positive finite f64 paired-vertex separation along the normalized authored direction. It is not uniform normal-plane thickness; ideal normal-plane separation is thickness times the dot of the triangle normal and normalized direction.",
+          "Both skins translate the already detailed source; inward, outward and centered placement are explicit. Direction scale has no effect. No per-vertex weights, normal fitting, implicit repairs or thickness clamping.",
+          "Existing quad-shell component, source/output budgets, field transfer, source diagonals, f32 feature-relative precision, fold, hemisphere, contact and closed-topology audits remain unchanged. Source triangles tangent or opposed to the direction reject before publication.",
+          "Thickness and direction retain f64 through Scalar programs. Use front/back/rim/faces and corresponding vertices.front/back outputs; numeric IDs are revision scoped."
+        ],
+        "edge_roles": [],
+        "example": {
+          "kind": "directional_quad_shell",
+          "parameters": {
+            "faces": [
+              1
+            ],
+            "params": {
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "placement": "centered",
+              "thickness": 0.0625
+            }
+          }
+        },
+        "example_context": "Illustrative IDs only; docs/examples/modeling-composition.jsonl is a runnable count-checked editable program. Source budgets and conservative internal triangle audit bounds inherited from variable_shell; CPU planning/validation, configured recipe executor, no GPU fallback.",
+        "face_roles": [
+          "front",
+          "back",
+          "rim",
+          "faces",
+          "source.<index>.front",
+          "source.<index>.back",
+          "source.<index>.rim",
+          "source.<index>.faces"
+        ],
+        "limits": {
+          "corners_per_face": 4,
+          "feature_relative_coordinate_bound": 100000000.0,
+          "feature_relative_rounding_error": 2e-06,
+          "feature_relative_thickness_residual": 8e-06,
+          "final_triangle_relative_altitude_error": 0.0001,
+          "minimum_orientation_cosine": 1e-08,
+          "output_face_edge_incidences": 98304,
+          "output_faces": 32768,
+          "output_vertices": 32768,
+          "selected_faces": {
+            "max": 1024,
+            "min": 1
+          },
+          "source_edges": 32768,
+          "source_faces": 4096,
+          "source_triangles": 16384,
+          "source_vertices": 16384
+        },
+        "native_capability": "modeling_composition_v1",
+        "selection": "One complete connected open quad sheet and a finite nonzero authored direction with positive dot against every deterministic source triangle normal.",
+        "vertex_roles": [
+          "front",
+          "back"
+        ]
+      },
+      "detailed_patch_support": false,
+      "examples": {
+        "direct_operation": {
+          "kind": "directional_quad_shell",
+          "parameters": {
+            "faces": [
+              1
+            ],
+            "params": {
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "placement": "centered",
+              "thickness": 0.0625
+            }
+          }
+        }
+      },
+      "inspection_envelope": {
+        "command": "character_surface",
+        "expected_revision": "current revision",
+        "request": "inspection_request"
+      },
+      "operation": "directional_quad_shell",
+      "preflight_supported": true,
+      "program_usage": "A program_edit belongs inside an edit action with a count-checked target; program_action is a complete action. Null means no same-named form.",
+      "schema_version": 1,
+      "schemas": {
+        "commit_receipt": {
+          "$defs": {
+            "EdgeId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "EntityRef": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/VertexId"
+                    },
+                    "kind": {
+                      "const": "vertex",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/EdgeId"
+                    },
+                    "kind": {
+                      "const": "edge",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/FaceId"
+                    },
+                    "kind": {
+                      "const": "face",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "FaceId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "GoalResult": {
+              "additionalProperties": false,
+              "properties": {
+                "index": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "measured": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "passed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "index",
+                "passed",
+                "measured",
+                "message"
+              ],
+              "type": "object"
+            },
+            "GuardReport": {
+              "additionalProperties": false,
+              "properties": {
+                "passed": {
+                  "type": "boolean"
+                },
+                "results": {
+                  "items": {
+                    "$ref": "#/$defs/GoalResult"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "passed",
+                "results"
+              ],
+              "type": "object"
+            },
+            "Provenance": {
+              "additionalProperties": false,
+              "properties": {
+                "backend": {
+                  "type": "string"
+                },
+                "created": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                },
+                "face_ancestry": {
+                  "additionalProperties": false,
+                  "patternProperties": {
+                    "^\\d+$": {
+                      "items": {
+                        "$ref": "#/$defs/FaceId"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "operation_index": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "operation_version": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "output_roles": {
+                  "additionalProperties": {
+                    "$ref": "#/$defs/Selection"
+                  },
+                  "type": "object"
+                },
+                "program_step": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "removed": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "operation_index",
+                "operation_version",
+                "backend",
+                "created",
+                "removed",
+                "output_roles",
+                "face_ancestry"
+              ],
+              "type": "object"
+            },
+            "Selection": {
+              "additionalProperties": false,
+              "properties": {
+                "entities": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "entities"
+              ],
+              "type": "object"
+            },
+            "VertexId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "backend": {
+              "type": "string"
+            },
+            "goals": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GuardReport"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "outputs": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Selection"
+              },
+              "type": "object"
+            },
+            "provenance": {
+              "items": {
+                "$ref": "#/$defs/Provenance"
+              },
+              "type": "array"
+            },
+            "replayed": {
+              "type": "boolean"
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "revision": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "request_id",
+            "revision",
+            "backend",
+            "replayed",
+            "outputs",
+            "provenance"
+          ],
+          "title": "CommitReceipt",
+          "type": "object"
+        },
+        "inspection_report": null,
+        "inspection_request": null,
+        "operation": {
+          "$defs": {
+            "DirectionalQuadShellParams": {
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "description": "Finite nonzero authored direction; normalized in f64 before construction.",
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "placement": {
+                  "$ref": "#/$defs/ShellPlacement"
+                },
+                "thickness": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "thickness",
+                "placement",
+                "direction"
+              ],
+              "type": "object"
+            },
+            "FaceId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ShellPlacement": {
+              "enum": [
+                "inward",
+                "outward",
+                "centered"
+              ],
+              "type": "string"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "directional_quad_shell",
+              "type": "string"
+            },
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "faces": {
+                  "items": {
+                    "$ref": "#/$defs/FaceId"
+                  },
+                  "type": "array"
+                },
+                "params": {
+                  "$ref": "#/$defs/DirectionalQuadShellParams"
+                }
+              },
+              "required": [
+                "faces",
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        "program_action": null,
+        "program_edit": {
+          "$defs": {
+            "ParameterRef": {
+              "additionalProperties": false,
+              "properties": {
+                "offset": {
+                  "default": 0.0,
+                  "format": "double",
+                  "type": "number"
+                },
+                "parameter": {
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "parameter"
+              ],
+              "type": "object"
+            },
+            "Params9": {
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "items": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "placement": {
+                  "$ref": "#/$defs/ShellPlacement"
+                },
+                "thickness": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "thickness",
+                "placement",
+                "direction"
+              ],
+              "type": "object"
+            },
+            "Scalar": {
+              "anyOf": [
+                {
+                  "format": "double",
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/ParameterRef"
+                }
+              ],
+              "description": "A literal or a bounded affine reference; no scripting or arbitrary expressions."
+            },
+            "ShellPlacement": {
+              "enum": [
+                "inward",
+                "outward",
+                "centered"
+              ],
+              "type": "string"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "directional_quad_shell",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/$defs/Params9"
+            }
+          },
+          "required": [
+            "kind",
+            "params"
+          ],
+          "type": "object"
+        },
+        "selection_operation": {
+          "$defs": {
+            "DirectionalQuadShellParams": {
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "description": "Finite nonzero authored direction; normalized in f64 before construction.",
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "placement": {
+                  "$ref": "#/$defs/ShellPlacement"
+                },
+                "thickness": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "thickness",
+                "placement",
+                "direction"
+              ],
+              "type": "object"
+            },
+            "ShellPlacement": {
+              "enum": [
+                "inward",
+                "outward",
+                "centered"
+              ],
+              "type": "string"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "directional_quad_shell",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/$defs/DirectionalQuadShellParams"
+            }
+          },
+          "required": [
+            "kind",
+            "params"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  },
+  "surface_profile_paths": {
+    "ok": true,
+    "result": {
+      "contract": {
+        "attribute_policy": "Uniform source material/shading and coherent UV0, optional UV1 and corner colors are sampled from represented source triangles. Retired marked interior edges and discontinuities reject. Original perimeter fields and unselected entities remain preserved.",
+        "constraints": [
+          "Authored node positions project along normalized direction onto the represented source; their longitudinal coordinate along that direction is ignored. Node indices are local recipe controls, never generated entity IDs. One open chain, or one simple closed concave or convex circuit with at most one open branch sharing exactly one circuit node at an endpoint of the branch; degrees are at most three. Explicit shared node indices join topology; coincident independent points do not imply a join.",
+          "The source perimeter has at most 256 vertices and must alternate retained corner stations with represented edge midpoints (within the model precision bound), in one even cycle. An even perimeter alone is insufficient.",
+          "Zero-radius degree-two nodes use bounded miter turns. Positive radii use finite circular fillets with turn_segments arc segments and turn_segments+1 samples; adjacent fillets, offset contours, other runs, and the source boundary must remain separated. This is sampled geometry, not an analytic arc.",
+          "Node width, floor_width and depth stations override the common section. Radius samples inherit that node station, and straight runs interpolate between expanded graph samples. Widths, radius and section offsets measure the projected chart, not source geodesic distance. Depth follows interpolated source normals.",
+          "Projection must preserve oriented source triangles without overlaps or folds; source inclination is bounded by max_normal_angle_degrees. max_source_deviation audits represented zero-depth reconstruction along direction, excluding intentional profile depth.",
+          "Original source perimeter and unselected geometry remain fixed. The disk interior, including the area inside a closed circuit, is remeshed; original interior IDs are retired. Generated faces remain quads with represented triangulation and existing fold/precision bounds.",
+          "All authored coordinates and dimensional controls retain f64 through direct, selection, Scalar programs and native persistence. Programs resolve and count-check source face targets again on regeneration. Unsupported topology, invalid geometry, discontinuous fields, or resource/precision failures reject atomically.",
+          "Positive radius requires a degree-two nonstraight node with sampled turn angle at most pi-0.35 radians; endpoints and branch junctions use radius zero. Widths obey 0 < floor_collar < floor_width < width, and 0 < shoulder_collar <= width for every node. Section depths are nonzero, same-sign and bounded by max_displacement; wall knots use increasing physical offsets and monotone depth fractions strictly between floor and zero.",
+          "For two paths, the closed circuit is first and the open branch second. Every authored node is used; indices within each path are distinct, edges do not repeat, and the sole shared circuit/branch node is a branch endpoint.",
+          "At every expanded graph node, angular sectors between incident arms are at least 0.35 radians. Degree-three junction sectors are each at most pi+1e-7; miter reach is at most eight local half-widths. A branch at a straight circuit node with perpendicular extension is supported; arbitrary angular joins are not guaranteed.",
+          "Wall knot offset/(default width-floor_width) and depth/default depth define fractions applied to every local station gap and depth. Floor and shoulder collar widths remain constant physical distances across stations.",
+          "Face profile_N wall-strip roles use N=0..wall_profile.len(); vertex/edge profile_N contour-ring roles use N=0..wall_profile.len()+1. Vertex turns contains positive-radius expanded graph samples; junctions contains degree-three graph nodes. path_samples contains all expanded graph stations, while centerline additionally includes longitudinal run midpoint vertices."
+        ],
+        "edge_roles": [
+          "boundary",
+          "profile_N",
+          "centerline",
+          "floor_collar",
+          "shoulder_collar"
+        ],
+        "example": {
+          "kind": "surface_profile_paths",
+          "parameters": {
+            "faces": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "params": {
+              "direction": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "max_normal_angle_degrees": 45.0,
+              "max_source_deviation": 0.125,
+              "nodes": [
+                {
+                  "position": [
+                    -1.25,
+                    0.375,
+                    0.0
+                  ],
+                  "radius": 0.0
+                },
+                {
+                  "position": [
+                    1.25,
+                    0.375,
+                    0.0
+                  ],
+                  "radius": 0.0
+                }
+              ],
+              "paths": [
+                {
+                  "closed": false,
+                  "nodes": [
+                    0,
+                    1
+                  ]
+                }
+              ],
+              "section": {
+                "depth": -0.125,
+                "floor_collar": 0.03125,
+                "floor_width": 0.125,
+                "max_displacement": 0.25,
+                "shoulder_collar": 0.0625,
+                "wall_profile": [
+                  {
+                    "depth": -0.0625,
+                    "offset": 0.0625
+                  }
+                ],
+                "width": 0.25
+              },
+              "turn_segments": 2
+            }
+          }
+        },
+        "example_context": "Direct syntax only; resolve source faces semantically on a valid gently curved quad disk.",
+        "face_roles": [
+          "faces",
+          "floor",
+          "walls",
+          "shoulders",
+          "runs",
+          "caps",
+          "junctions",
+          "turns",
+          "floor_collar",
+          "shoulder_collar",
+          "shoulder_transition",
+          "profile_N"
+        ],
+        "limits": {
+          "boundary_vertices": {
+            "max": 256,
+            "parity": "even",
+            "stations": "alternating retained corners and represented midpoints"
+          },
+          "degree": 3,
+          "expanded_graph_nodes": 128,
+          "junction_maximum_sector_radians": "pi+1e-7",
+          "max_normal_angle_degrees": "finite 0 < angle <= 60",
+          "max_source_deviation": "positive finite",
+          "maximum_miter_half_widths": 8,
+          "minimum_sector_radians": 0.35,
+          "nodes": {
+            "max": 32,
+            "min": 2
+          },
+          "output_faces": 8192,
+          "output_triangles": 32768,
+          "output_vertices": 32768,
+          "paths": {
+            "max": 2,
+            "min": 1
+          },
+          "selected_faces": {
+            "max": 256,
+            "min": 1
+          },
+          "source_edges": 32768,
+          "source_faces": 4096,
+          "source_triangles": 16384,
+          "source_vertices": 16384,
+          "turn_segments": {
+            "max": 8,
+            "min": 2
+          },
+          "wall_knots": {
+            "max": 8,
+            "min": 1
+          }
+        },
+        "native_capability": "surface_profile_paths_v1",
+        "selection": "1..256 count-checked source quads forming one single-valued disk, with authored projected world-space paths independent of source edges.",
+        "vertex_roles": [
+          "boundary",
+          "profile_N",
+          "path_samples",
+          "centerline",
+          "turns",
+          "junctions",
+          "floor_collar",
+          "shoulder_collar"
+        ]
+      },
+      "detailed_patch_support": false,
+      "examples": {
+        "direct_operation": {
+          "kind": "surface_profile_paths",
+          "parameters": {
+            "faces": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "params": {
+              "direction": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "max_normal_angle_degrees": 45.0,
+              "max_source_deviation": 0.125,
+              "nodes": [
+                {
+                  "position": [
+                    -1.25,
+                    0.375,
+                    0.0
+                  ],
+                  "radius": 0.0
+                },
+                {
+                  "position": [
+                    1.25,
+                    0.375,
+                    0.0
+                  ],
+                  "radius": 0.0
+                }
+              ],
+              "paths": [
+                {
+                  "closed": false,
+                  "nodes": [
+                    0,
+                    1
+                  ]
+                }
+              ],
+              "section": {
+                "depth": -0.125,
+                "floor_collar": 0.03125,
+                "floor_width": 0.125,
+                "max_displacement": 0.25,
+                "shoulder_collar": 0.0625,
+                "wall_profile": [
+                  {
+                    "depth": -0.0625,
+                    "offset": 0.0625
+                  }
+                ],
+                "width": 0.25
+              },
+              "turn_segments": 2
+            }
+          }
+        }
+      },
+      "inspection_envelope": {
+        "command": "character_surface",
+        "expected_revision": "current revision",
+        "request": "inspection_request"
+      },
+      "operation": "surface_profile_paths",
+      "preflight_supported": true,
+      "program_usage": "A program_edit belongs inside an edit action with a count-checked target; program_action is a complete action. Null means no same-named form.",
+      "schema_version": 1,
+      "schemas": {
+        "commit_receipt": {
+          "$defs": {
+            "EdgeId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "EntityRef": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/VertexId"
+                    },
+                    "kind": {
+                      "const": "vertex",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/EdgeId"
+                    },
+                    "kind": {
+                      "const": "edge",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/FaceId"
+                    },
+                    "kind": {
+                      "const": "face",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "FaceId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "GoalResult": {
+              "additionalProperties": false,
+              "properties": {
+                "index": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "measured": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "passed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "index",
+                "passed",
+                "measured",
+                "message"
+              ],
+              "type": "object"
+            },
+            "GuardReport": {
+              "additionalProperties": false,
+              "properties": {
+                "passed": {
+                  "type": "boolean"
+                },
+                "results": {
+                  "items": {
+                    "$ref": "#/$defs/GoalResult"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "passed",
+                "results"
+              ],
+              "type": "object"
+            },
+            "Provenance": {
+              "additionalProperties": false,
+              "properties": {
+                "backend": {
+                  "type": "string"
+                },
+                "created": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                },
+                "face_ancestry": {
+                  "additionalProperties": false,
+                  "patternProperties": {
+                    "^\\d+$": {
+                      "items": {
+                        "$ref": "#/$defs/FaceId"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "operation_index": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "operation_version": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "output_roles": {
+                  "additionalProperties": {
+                    "$ref": "#/$defs/Selection"
+                  },
+                  "type": "object"
+                },
+                "program_step": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "removed": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "operation_index",
+                "operation_version",
+                "backend",
+                "created",
+                "removed",
+                "output_roles",
+                "face_ancestry"
+              ],
+              "type": "object"
+            },
+            "Selection": {
+              "additionalProperties": false,
+              "properties": {
+                "entities": {
+                  "items": {
+                    "$ref": "#/$defs/EntityRef"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "entities"
+              ],
+              "type": "object"
+            },
+            "VertexId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "backend": {
+              "type": "string"
+            },
+            "goals": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/GuardReport"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "outputs": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Selection"
+              },
+              "type": "object"
+            },
+            "provenance": {
+              "items": {
+                "$ref": "#/$defs/Provenance"
+              },
+              "type": "array"
+            },
+            "replayed": {
+              "type": "boolean"
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "revision": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "request_id",
+            "revision",
+            "backend",
+            "replayed",
+            "outputs",
+            "provenance"
+          ],
+          "title": "CommitReceipt",
+          "type": "object"
+        },
+        "inspection_report": null,
+        "inspection_request": null,
+        "operation": {
+          "$defs": {
+            "AuthoredSurfaceProfileNode": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "position": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "radius": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "width": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "position",
+                "radius"
+              ],
+              "type": "object"
+            },
+            "AuthoredSurfaceProfileParams": {
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "max_normal_angle_degrees": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "max_source_deviation": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "nodes": {
+                  "items": {
+                    "$ref": "#/$defs/AuthoredSurfaceProfileNode"
+                  },
+                  "type": "array"
+                },
+                "paths": {
+                  "items": {
+                    "$ref": "#/$defs/Path"
+                  },
+                  "type": "array"
+                },
+                "section": {
+                  "$ref": "#/$defs/AuthoredSurfaceProfileSection"
+                },
+                "turn_segments": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "nodes",
+                "paths",
+                "section",
+                "turn_segments",
+                "direction",
+                "max_normal_angle_degrees",
+                "max_source_deviation"
+              ],
+              "type": "object"
+            },
+            "AuthoredSurfaceProfileSection": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_collar": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "max_displacement": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "shoulder_collar": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "wall_profile": {
+                  "items": {
+                    "$ref": "#/$defs/WallKnot"
+                  },
+                  "type": "array"
+                },
+                "width": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "width",
+                "floor_width",
+                "depth",
+                "wall_profile",
+                "floor_collar",
+                "shoulder_collar",
+                "max_displacement"
+              ],
+              "type": "object"
+            },
+            "FaceId": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "Path": {
+              "additionalProperties": false,
+              "properties": {
+                "closed": {
+                  "type": "boolean"
+                },
+                "nodes": {
+                  "items": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "nodes",
+                "closed"
+              ],
+              "type": "object"
+            },
+            "WallKnot": {
+              "additionalProperties": false,
+              "description": "Physical cross-section controls for a bounded single straight rib or channel.",
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "offset": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "offset",
+                "depth"
+              ],
+              "type": "object"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "surface_profile_paths",
+              "type": "string"
+            },
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "faces": {
+                  "items": {
+                    "$ref": "#/$defs/FaceId"
+                  },
+                  "type": "array"
+                },
+                "params": {
+                  "$ref": "#/$defs/AuthoredSurfaceProfileParams"
+                }
+              },
+              "required": [
+                "faces",
+                "params"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "kind",
+            "parameters"
+          ],
+          "type": "object"
+        },
+        "program_action": null,
+        "program_edit": {
+          "$defs": {
+            "AuthoredSurfaceProfileNode": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Scalar"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "floor_width": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Scalar"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "position": {
+                  "items": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "radius": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "width": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Scalar"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "position",
+                "radius"
+              ],
+              "type": "object"
+            },
+            "AuthoredSurfaceProfileParams": {
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "items": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "max_normal_angle_degrees": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "max_source_deviation": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "nodes": {
+                  "items": {
+                    "$ref": "#/$defs/AuthoredSurfaceProfileNode"
+                  },
+                  "type": "array"
+                },
+                "paths": {
+                  "items": {
+                    "$ref": "#/$defs/Path"
+                  },
+                  "type": "array"
+                },
+                "section": {
+                  "$ref": "#/$defs/AuthoredSurfaceProfileSection"
+                },
+                "turn_segments": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "nodes",
+                "paths",
+                "section",
+                "turn_segments",
+                "direction",
+                "max_normal_angle_degrees",
+                "max_source_deviation"
+              ],
+              "type": "object"
+            },
+            "AuthoredSurfaceProfileSection": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "floor_collar": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "floor_width": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "max_displacement": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "shoulder_collar": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "wall_profile": {
+                  "items": {
+                    "$ref": "#/$defs/WallKnot"
+                  },
+                  "type": "array"
+                },
+                "width": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "width",
+                "floor_width",
+                "depth",
+                "wall_profile",
+                "floor_collar",
+                "shoulder_collar",
+                "max_displacement"
+              ],
+              "type": "object"
+            },
+            "ParameterRef": {
+              "additionalProperties": false,
+              "properties": {
+                "offset": {
+                  "default": 0.0,
+                  "format": "double",
+                  "type": "number"
+                },
+                "parameter": {
+                  "type": "string"
+                },
+                "scale": {
+                  "default": 1.0,
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "parameter"
+              ],
+              "type": "object"
+            },
+            "Path": {
+              "additionalProperties": false,
+              "properties": {
+                "closed": {
+                  "type": "boolean"
+                },
+                "nodes": {
+                  "items": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "nodes",
+                "closed"
+              ],
+              "type": "object"
+            },
+            "Scalar": {
+              "anyOf": [
+                {
+                  "format": "double",
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/ParameterRef"
+                }
+              ],
+              "description": "A literal or a bounded affine reference; no scripting or arbitrary expressions."
+            },
+            "WallKnot": {
+              "additionalProperties": false,
+              "description": "Physical cross-section controls for a bounded single straight rib or channel.",
+              "properties": {
+                "depth": {
+                  "$ref": "#/$defs/Scalar"
+                },
+                "offset": {
+                  "$ref": "#/$defs/Scalar"
+                }
+              },
+              "required": [
+                "offset",
+                "depth"
+              ],
+              "type": "object"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "surface_profile_paths",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/$defs/AuthoredSurfaceProfileParams"
+            }
+          },
+          "required": [
+            "kind",
+            "params"
+          ],
+          "type": "object"
+        },
+        "selection_operation": {
+          "$defs": {
+            "AuthoredSurfaceProfileNode": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "position": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "radius": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "width": {
+                  "format": "double",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "position",
+                "radius"
+              ],
+              "type": "object"
+            },
+            "AuthoredSurfaceProfileParams": {
+              "additionalProperties": false,
+              "properties": {
+                "direction": {
+                  "items": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "max_normal_angle_degrees": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "max_source_deviation": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "nodes": {
+                  "items": {
+                    "$ref": "#/$defs/AuthoredSurfaceProfileNode"
+                  },
+                  "type": "array"
+                },
+                "paths": {
+                  "items": {
+                    "$ref": "#/$defs/Path"
+                  },
+                  "type": "array"
+                },
+                "section": {
+                  "$ref": "#/$defs/AuthoredSurfaceProfileSection"
+                },
+                "turn_segments": {
+                  "format": "uint32",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "nodes",
+                "paths",
+                "section",
+                "turn_segments",
+                "direction",
+                "max_normal_angle_degrees",
+                "max_source_deviation"
+              ],
+              "type": "object"
+            },
+            "AuthoredSurfaceProfileSection": {
+              "additionalProperties": false,
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_collar": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "floor_width": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "max_displacement": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "shoulder_collar": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "wall_profile": {
+                  "items": {
+                    "$ref": "#/$defs/WallKnot"
+                  },
+                  "type": "array"
+                },
+                "width": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "width",
+                "floor_width",
+                "depth",
+                "wall_profile",
+                "floor_collar",
+                "shoulder_collar",
+                "max_displacement"
+              ],
+              "type": "object"
+            },
+            "Path": {
+              "additionalProperties": false,
+              "properties": {
+                "closed": {
+                  "type": "boolean"
+                },
+                "nodes": {
+                  "items": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "nodes",
+                "closed"
+              ],
+              "type": "object"
+            },
+            "WallKnot": {
+              "additionalProperties": false,
+              "description": "Physical cross-section controls for a bounded single straight rib or channel.",
+              "properties": {
+                "depth": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "offset": {
+                  "format": "double",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "offset",
+                "depth"
+              ],
+              "type": "object"
+            }
+          },
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "surface_profile_paths",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/$defs/AuthoredSurfaceProfileParams"
+            }
+          },
+          "required": [
+            "kind",
+            "params"
+          ],
+          "type": "object"
+        }
+      }
+    }
+  }
+}

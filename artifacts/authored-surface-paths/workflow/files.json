@@ -1,0 +1,977 @@
+{
+  "status": "verified",
+  "files": [
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/authored_path_oracles.py",
+      "retained_path": "reference-run/driver-sources/authored_path_oracles.py",
+      "original_bytes": 10649,
+      "retained_bytes": 10649,
+      "original_sha256": "05d5d0dacd4c93131ce184598cc1e1cc8724699d286451b7b262e0cbbb36fac3",
+      "retained_sha256": "05d5d0dacd4c93131ce184598cc1e1cc8724699d286451b7b262e0cbbb36fac3",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/check.py",
+      "retained_path": "reference-run/driver-sources/check.py",
+      "original_bytes": 12193,
+      "retained_bytes": 12193,
+      "original_sha256": "084ea421835d11a8850699570c5be67eb99cb4cc00bbe7a919918455d4cc162c",
+      "retained_sha256": "084ea421835d11a8850699570c5be67eb99cb4cc00bbe7a919918455d4cc162c",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/curved_profile_metrics.py",
+      "retained_path": "reference-run/driver-sources/curved_profile_metrics.py",
+      "original_bytes": 4203,
+      "retained_bytes": 4203,
+      "original_sha256": "1b2134544362e18424c2cde4bba8ccbebacc0c11cadb38ff3c32c9d2c856997c",
+      "retained_sha256": "1b2134544362e18424c2cde4bba8ccbebacc0c11cadb38ff3c32c9d2c856997c",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/profile_transition_metrics.py",
+      "retained_path": "reference-run/driver-sources/profile_transition_metrics.py",
+      "original_bytes": 8686,
+      "retained_bytes": 8686,
+      "original_sha256": "d1ed9c8fcbe1830a486a3b56c1c4ceba9bcb660c0c35879c1834b5f4f45d9441",
+      "retained_sha256": "d1ed9c8fcbe1830a486a3b56c1c4ceba9bcb660c0c35879c1834b5f4f45d9441",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/verify_authored_surface_paths.py",
+      "retained_path": "reference-run/driver-sources/verify_authored_surface_paths.py",
+      "original_bytes": 28090,
+      "retained_bytes": 28090,
+      "original_sha256": "e0bde35a3b9c815a3f92c53777c7195b522a7285c2857afe78215989356cfc13",
+      "retained_sha256": "e0bde35a3b9c815a3f92c53777c7195b522a7285c2857afe78215989356cfc13",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/verify_connected_bevels.py",
+      "retained_path": "reference-run/driver-sources/verify_connected_bevels.py",
+      "original_bytes": 13924,
+      "retained_bytes": 13924,
+      "original_sha256": "9ff40f416006f70146ed7c93c18cec1882be6961f0ed5153d9e6058c887506b6",
+      "retained_sha256": "9ff40f416006f70146ed7c93c18cec1882be6961f0ed5153d9e6058c887506b6",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/verify_curved_modeling.py",
+      "retained_path": "reference-run/driver-sources/verify_curved_modeling.py",
+      "original_bytes": 10733,
+      "retained_bytes": 10733,
+      "original_sha256": "cb2afe8d5aa582b34723c532999336ae46d0ca23b929428fc9232e7a84cc105b",
+      "retained_sha256": "cb2afe8d5aa582b34723c532999336ae46d0ca23b929428fc9232e7a84cc105b",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/verify_extended_profiles.py",
+      "retained_path": "reference-run/driver-sources/verify_extended_profiles.py",
+      "original_bytes": 22911,
+      "retained_bytes": 22911,
+      "original_sha256": "5989c7410bcea4c9c86d897cd9a34a728f2d1a6a3796ac654c70ceee981a0f28",
+      "retained_sha256": "5989c7410bcea4c9c86d897cd9a34a728f2d1a6a3796ac654c70ceee981a0f28",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/verify_modeling_composition.py",
+      "retained_path": "reference-run/driver-sources/verify_modeling_composition.py",
+      "original_bytes": 14143,
+      "retained_bytes": 14143,
+      "original_sha256": "040621ec211c63c9cbf47bc0a04f44493f8a28932545cc7232a6ffcd700fb836",
+      "retained_sha256": "040621ec211c63c9cbf47bc0a04f44493f8a28932545cc7232a6ffcd700fb836",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/verify_quad_bevel_routes.py",
+      "retained_path": "reference-run/driver-sources/verify_quad_bevel_routes.py",
+      "original_bytes": 11511,
+      "retained_bytes": 11511,
+      "original_sha256": "864c7c0242fb35d0226885d5cd9a13bbdf7e3e831de87049b6734b947bca9057",
+      "retained_sha256": "864c7c0242fb35d0226885d5cd9a13bbdf7e3e831de87049b6734b947bca9057",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/verify_quad_profile_graph.py",
+      "retained_path": "reference-run/driver-sources/verify_quad_profile_graph.py",
+      "original_bytes": 15898,
+      "retained_bytes": 15898,
+      "original_sha256": "a7a2dc7296fef3317a5a13602b11c371e7f30c3d3c0f0bed51dc70588bae9389",
+      "retained_sha256": "a7a2dc7296fef3317a5a13602b11c371e7f30c3d3c0f0bed51dc70588bae9389",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/verify_surface_profile_quality.py",
+      "retained_path": "reference-run/driver-sources/verify_surface_profile_quality.py",
+      "original_bytes": 12582,
+      "retained_bytes": 12582,
+      "original_sha256": "e68820a2f2d6d1866ecd1b7959e4d8f295bd60d35dce58d426b921b940e5b668",
+      "retained_sha256": "e68820a2f2d6d1866ecd1b7959e4d8f295bd60d35dce58d426b921b940e5b668",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/driver-sources/verify_surface_profiles.py",
+      "retained_path": "reference-run/driver-sources/verify_surface_profiles.py",
+      "original_bytes": 20950,
+      "retained_bytes": 20950,
+      "original_sha256": "819e61fc78d15d3129a88a2992cd8abb889d923cb5f2de78979f701914a662db",
+      "retained_sha256": "819e61fc78d15d3129a88a2992cd8abb889d923cb5f2de78979f701914a662db",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/executed-driver.py",
+      "retained_path": "reference-run/executed-driver.py",
+      "original_bytes": 28090,
+      "retained_bytes": 28090,
+      "original_sha256": "e0bde35a3b9c815a3f92c53777c7195b522a7285c2857afe78215989356cfc13",
+      "retained_sha256": "e0bde35a3b9c815a3f92c53777c7195b522a7285c2857afe78215989356cfc13",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/program.jsonl",
+      "retained_path": "reference-run/program.jsonl",
+      "original_bytes": 9758,
+      "retained_bytes": 9758,
+      "original_sha256": "9c5d5cda5dd1ca0b4869b51ab1ab4a10400f1c861e69fa70de0a523fdf331f84",
+      "retained_sha256": "9c5d5cda5dd1ca0b4869b51ab1ab4a10400f1c861e69fa70de0a523fdf331f84",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/base/mesh.json",
+      "retained_path": "reference-run/reference/base/mesh.json.gz",
+      "original_bytes": 488391,
+      "retained_bytes": 20730,
+      "original_sha256": "4ecf6ef0655af243d1af0f8d661504c8fe7ffafb35ae04bcd08ab87aa0a019ad",
+      "retained_sha256": "4d9b7b2a4ee632b6b3c3ba903a53a0a6dfc5d38350c7d588a1b3cd11ee622ca9",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/base/model.glb",
+      "retained_path": "reference-run/reference/base/model.glb",
+      "original_bytes": 148856,
+      "retained_bytes": 148856,
+      "original_sha256": "bfc505655b4ce8167b31721bcf3c16cc58678a59250df12e82f932468d72da29",
+      "retained_sha256": "bfc505655b4ce8167b31721bcf3c16cc58678a59250df12e82f932468d72da29",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/base/protocol.json",
+      "retained_path": "reference-run/reference/base/protocol.json.gz",
+      "original_bytes": 4902626,
+      "retained_bytes": 276512,
+      "original_sha256": "3269dc8c2c7aa86b3fdf7421c4e96575a2470597bfd04e840eeddbe745447e52",
+      "retained_sha256": "2f6ce24eff03d4f5a548fc58690d92835e5e0282cf701c5e692bc32c3dcd0a85",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/base/stderr.log",
+      "retained_path": "reference-run/reference/base/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/base/viewer.html",
+      "retained_path": "reference-run/reference/base/viewer.html",
+      "original_bytes": 190765,
+      "retained_bytes": 190765,
+      "original_sha256": "e6f8cd9ddf77ebb1f2a027a76dd1c40cc30f9d632c772b61e5a251c8b22bb19d",
+      "retained_sha256": "e6f8cd9ddf77ebb1f2a027a76dd1c40cc30f9d632c772b61e5a251c8b22bb19d",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/border/mesh.json",
+      "retained_path": "reference-run/reference/border/mesh.json.gz",
+      "original_bytes": 916860,
+      "retained_bytes": 53299,
+      "original_sha256": "827f6da7a6d2156c7f8135ae93d829a54d8c0f7a9c66b21c4d21fb2de79c1e78",
+      "retained_sha256": "ff01862c589e0c9ee36c6b756e954555af97ac55bd0a90c03ded779a39062869",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/border/model.glb",
+      "retained_path": "reference-run/reference/border/model.glb",
+      "original_bytes": 264072,
+      "retained_bytes": 264072,
+      "original_sha256": "49c10d55ec7062730c265d14cd6882a51b336594a2d2ac90a68b3ecb10ce4eea",
+      "retained_sha256": "49c10d55ec7062730c265d14cd6882a51b336594a2d2ac90a68b3ecb10ce4eea",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/border/protocol.json",
+      "retained_path": "reference-run/reference/border/protocol.json.gz",
+      "original_bytes": 14495383,
+      "retained_bytes": 477329,
+      "original_sha256": "bbd3fe18253752c38170db57099cf5f25d68f67e42fe26db65748d890330de3c",
+      "retained_sha256": "47b6179e7b6d6e66780a0e5f955da1a87434439c25a949a92314cf539050f35f",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/border/stderr.log",
+      "retained_path": "reference-run/reference/border/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/border/viewer.html",
+      "retained_path": "reference-run/reference/border/viewer.html",
+      "original_bytes": 391234,
+      "retained_bytes": 391234,
+      "original_sha256": "241a0d951494cdb384a0c366b712048617f59cf0de80139cb3b3a9b45dcbe63d",
+      "retained_sha256": "241a0d951494cdb384a0c366b712048617f59cf0de80139cb3b3a9b45dcbe63d",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/after-rejection.native.json",
+      "retained_path": "reference-run/reference/cage/after-rejection.native.json.gz",
+      "original_bytes": 33789282,
+      "retained_bytes": 910264,
+      "original_sha256": "799c193b2cb110803cd14c9dd39736fa52e252352fa9abd725a4c6a1f095f190",
+      "retained_sha256": "c9ff04256e7f1454ed1343fb3906f455e261777bf5d2e1e39436779386bc5224",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/authoring.native-derived.glb",
+      "retained_path": "reference-run/reference/cage/authoring.native-derived.glb",
+      "original_bytes": 2207144,
+      "retained_bytes": 2207144,
+      "original_sha256": "fb4642191c26c6d801b07569c95f6309a97844c5cd0b158df870c293c077c26d",
+      "retained_sha256": "fb4642191c26c6d801b07569c95f6309a97844c5cd0b158df870c293c077c26d",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/authoring.native-derived.mesh.json",
+      "retained_path": "reference-run/reference/cage/authoring.native-derived.mesh.json.gz",
+      "original_bytes": 7963922,
+      "retained_bytes": 378250,
+      "original_sha256": "9ee43d92b85529e06f824b5e05bf2869ef5458eccc020b24a5f0132ff1cb10c5",
+      "retained_sha256": "0c2c23cd7169f584944fabec29278db664c2177da097035bec02f4a92cbfee56",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/authoring.native.json",
+      "retained_path": "reference-run/reference/cage/authoring.native.json.gz",
+      "original_bytes": 16298974,
+      "retained_bytes": 444033,
+      "original_sha256": "1d1ce27bb9d2089e1438ea3935857a25c50248d9ff2958b2c3fe0e19a569602c",
+      "retained_sha256": "b0ebb6c4c537cf3c4b284ad5567252b8066dd77d485831c3944e160500e9f5c8",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/changed-authoring.native-derived.glb",
+      "retained_path": "reference-run/reference/cage/changed-authoring.native-derived.glb",
+      "original_bytes": 2207144,
+      "retained_bytes": 2207144,
+      "original_sha256": "22456bc836b1c9d9e6d743407327910c3192fd87f3d937b6dd09eac4f9fb9961",
+      "retained_sha256": "22456bc836b1c9d9e6d743407327910c3192fd87f3d937b6dd09eac4f9fb9961",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/changed-authoring.native-derived.mesh.json",
+      "retained_path": "reference-run/reference/cage/changed-authoring.native-derived.mesh.json.gz",
+      "original_bytes": 7979911,
+      "retained_bytes": 380430,
+      "original_sha256": "7ae0aafd5e02e01f43b6596667b48002c9d7c11916ca999a078f5c4f004a87f6",
+      "retained_sha256": "f0965be205130528122b843d2253d819627db54b1fbf930e35ed9cd816c887a6",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/changed-authoring.native.json",
+      "retained_path": "reference-run/reference/cage/changed-authoring.native.json.gz",
+      "original_bytes": 33789282,
+      "retained_bytes": 910269,
+      "original_sha256": "aa87d74ee8d7f69ee7546388191d4762bacb0a71b1ac44f5d2f5a90ddea181f9",
+      "retained_sha256": "db70ad02151abd7a7388608b819b1355cca3d44fe4a91bf297c4fd12eb1c3c83",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/mesh.json",
+      "retained_path": "reference-run/reference/cage/mesh.json.gz",
+      "original_bytes": 914487,
+      "retained_bytes": 53961,
+      "original_sha256": "2c38b68ac0bd37dcf1efb2c0e3a69938e6831df5b89c3693b81b54c366f618dc",
+      "retained_sha256": "f0ea01eb52eaf245d708acbcfdfedb0485cecf0f63e8c3803e8a2bac40270f00",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/model.glb",
+      "retained_path": "reference-run/reference/cage/model.glb",
+      "original_bytes": 261784,
+      "retained_bytes": 261784,
+      "original_sha256": "0aa986c26b9cd5dfb3a133968314f2f5ef41890d44bcbab251aba169957e5ba2",
+      "retained_sha256": "0aa986c26b9cd5dfb3a133968314f2f5ef41890d44bcbab251aba169957e5ba2",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/protocol.json",
+      "retained_path": "reference-run/reference/cage/protocol.json.gz",
+      "original_bytes": 130276024,
+      "retained_bytes": 4434458,
+      "original_sha256": "642bd2110df023892af9969f0437674d60183e40b82969abe7f3fb12f3074f3c",
+      "retained_sha256": "20b2a425f0c81a0212c749e3504af54caf27d91032d99e02153db3350d7487d0",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/stderr.log",
+      "retained_path": "reference-run/reference/cage/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/cage/viewer.html",
+      "retained_path": "reference-run/reference/cage/viewer.html",
+      "original_bytes": 397732,
+      "retained_bytes": 397732,
+      "original_sha256": "7c8e7d0474bf55782cabbdf4f573010a61e4584b9ecf8437ed53ae93d3aca7c6",
+      "retained_sha256": "7c8e7d0474bf55782cabbdf4f573010a61e4584b9ecf8437ed53ae93d3aca7c6",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/quality/finite-subdivision.glb",
+      "retained_path": "reference-run/reference/quality/finite-subdivision.glb",
+      "original_bytes": 1042856,
+      "retained_bytes": 1042856,
+      "original_sha256": "254defda411f9b253773335495b0aa62d426cb51eaff1d5e9ed62d4bc1404d4d",
+      "retained_sha256": "254defda411f9b253773335495b0aa62d426cb51eaff1d5e9ed62d4bc1404d4d",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/quality/finite-subdivision.mesh.json",
+      "retained_path": "reference-run/reference/quality/finite-subdivision.mesh.json.gz",
+      "original_bytes": 3685375,
+      "retained_bytes": 210534,
+      "original_sha256": "a1fc48fa7e966f5f1a30d82ef468943af085f66c4e262e9203b19839a7e121ee",
+      "retained_sha256": "dc022c75e8be126b3d594f4f19c0e0d5b89e2d3c041783d3619f60c8470c25d9",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/quality/protocol.json",
+      "retained_path": "reference-run/reference/quality/protocol.json.gz",
+      "original_bytes": 14905504,
+      "retained_bytes": 569745,
+      "original_sha256": "261bfbd631ddbdc9c508e04eba2dabe5eaa5457e1c11360568de3433e8f5578f",
+      "retained_sha256": "d36572b96e0959d6c4f0aa5d043b6142328b70ed1dede2a1243dba8901702690",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/quality/stderr.log",
+      "retained_path": "reference-run/reference/quality/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/quality/viewer.html",
+      "retained_path": "reference-run/reference/quality/viewer.html",
+      "original_bytes": 1632693,
+      "retained_bytes": 1632693,
+      "original_sha256": "54daf958214e28dcbe2ba7220f07840922b5e6740e5a10f7877231ca67fc2b16",
+      "retained_sha256": "54daf958214e28dcbe2ba7220f07840922b5e6740e5a10f7877231ca67fc2b16",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/report.json",
+      "retained_path": "reference-run/reference/report.json",
+      "original_bytes": 31208,
+      "retained_bytes": 31208,
+      "original_sha256": "a9e40d6023014eace9f7e894b19bf24286cfa32c3c1169277ddee9787824c4aa",
+      "retained_sha256": "a9e40d6023014eace9f7e894b19bf24286cfa32c3c1169277ddee9787824c4aa",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/shell/mesh.json",
+      "retained_path": "reference-run/reference/shell/mesh.json.gz",
+      "original_bytes": 1917679,
+      "retained_bytes": 97920,
+      "original_sha256": "4000f80e66ff9fe8e19fd0c976edc7a971e1353e0e3dc83f36964c7a78a4e226",
+      "retained_sha256": "db2604237259cb31573d9d853ba9f34ffdde71ce56057fe2e5e072101f95e605",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/shell/model.glb",
+      "retained_path": "reference-run/reference/shell/model.glb",
+      "original_bytes": 552864,
+      "retained_bytes": 552864,
+      "original_sha256": "a0a08b8275e7c8f1ab9fe49c924fbf73e5981796e6f5d94b1bdeb0a5cdae8739",
+      "retained_sha256": "a0a08b8275e7c8f1ab9fe49c924fbf73e5981796e6f5d94b1bdeb0a5cdae8739",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/shell/protocol.json",
+      "retained_path": "reference-run/reference/shell/protocol.json.gz",
+      "original_bytes": 23814804,
+      "retained_bytes": 770858,
+      "original_sha256": "ab96a6247d0061930d6ea0cf9ebccf764875dfb0f58e19764ee43e57ba7d2def",
+      "retained_sha256": "cd297317fd9facd30eaeb16bc89290d250f3a6339da56e69ba90232851c6bad1",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/shell/stderr.log",
+      "retained_path": "reference-run/reference/shell/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/shell/viewer.html",
+      "retained_path": "reference-run/reference/shell/viewer.html",
+      "original_bytes": 819176,
+      "retained_bytes": 819176,
+      "original_sha256": "83908ac9396d72534453e4741df77762c3d61a34794a988b5d1b746aeffba0f5",
+      "retained_sha256": "83908ac9396d72534453e4741df77762c3d61a34794a988b5d1b746aeffba0f5",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/smooth/mesh.json",
+      "retained_path": "reference-run/reference/smooth/mesh.json.gz",
+      "original_bytes": 7962662,
+      "retained_bytes": 377654,
+      "original_sha256": "029499b2817a1106e5c18582d3ecfe7dc5cdf7a5dd832f60ea0d4ce38408c39e",
+      "retained_sha256": "ddbf138c46d607bb25ea766c32a937f69d0423839fa838c5062a1920877e3a9c",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/smooth/model.glb",
+      "retained_path": "reference-run/reference/smooth/model.glb",
+      "original_bytes": 2207144,
+      "retained_bytes": 2207144,
+      "original_sha256": "fb4642191c26c6d801b07569c95f6309a97844c5cd0b158df870c293c077c26d",
+      "retained_sha256": "fb4642191c26c6d801b07569c95f6309a97844c5cd0b158df870c293c077c26d",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/smooth/protocol.json",
+      "retained_path": "reference-run/reference/smooth/protocol.json.gz",
+      "original_bytes": 54395602,
+      "retained_bytes": 1913490,
+      "original_sha256": "cfe2785b054414d3d2fe527199ff4447520dac2d1384f91b7d03be7601b243b0",
+      "retained_sha256": "4d3f1fac3bec37b09e89670e8858f3940e96a4dabd93982bda0f867106fcef34",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/smooth/stderr.log",
+      "retained_path": "reference-run/reference/smooth/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/reference/smooth/viewer.html",
+      "retained_path": "reference-run/reference/smooth/viewer.html",
+      "original_bytes": 3469750,
+      "retained_bytes": 3469750,
+      "original_sha256": "97b9ef554c0299e6762035f507573b15185ee5a8ed82796451e1cb181c696ac5",
+      "retained_sha256": "97b9ef554c0299e6762035f507573b15185ee5a8ed82796451e1cb181c696ac5",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-reference-final-1/summary.json",
+      "retained_path": "reference-run/summary.json",
+      "original_bytes": 38078,
+      "retained_bytes": 38078,
+      "original_sha256": "c9febeca4f7719476825b8412bf11b632cf88d7d9a9e93965795db395affa931",
+      "retained_sha256": "c9febeca4f7719476825b8412bf11b632cf88d7d9a9e93965795db395affa931",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/authored_path_oracles.py",
+      "retained_path": "gpu-run/driver-sources/authored_path_oracles.py",
+      "original_bytes": 10649,
+      "retained_bytes": 10649,
+      "original_sha256": "05d5d0dacd4c93131ce184598cc1e1cc8724699d286451b7b262e0cbbb36fac3",
+      "retained_sha256": "05d5d0dacd4c93131ce184598cc1e1cc8724699d286451b7b262e0cbbb36fac3",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/check.py",
+      "retained_path": "gpu-run/driver-sources/check.py",
+      "original_bytes": 12193,
+      "retained_bytes": 12193,
+      "original_sha256": "084ea421835d11a8850699570c5be67eb99cb4cc00bbe7a919918455d4cc162c",
+      "retained_sha256": "084ea421835d11a8850699570c5be67eb99cb4cc00bbe7a919918455d4cc162c",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/curved_profile_metrics.py",
+      "retained_path": "gpu-run/driver-sources/curved_profile_metrics.py",
+      "original_bytes": 4203,
+      "retained_bytes": 4203,
+      "original_sha256": "1b2134544362e18424c2cde4bba8ccbebacc0c11cadb38ff3c32c9d2c856997c",
+      "retained_sha256": "1b2134544362e18424c2cde4bba8ccbebacc0c11cadb38ff3c32c9d2c856997c",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/profile_transition_metrics.py",
+      "retained_path": "gpu-run/driver-sources/profile_transition_metrics.py",
+      "original_bytes": 8686,
+      "retained_bytes": 8686,
+      "original_sha256": "d1ed9c8fcbe1830a486a3b56c1c4ceba9bcb660c0c35879c1834b5f4f45d9441",
+      "retained_sha256": "d1ed9c8fcbe1830a486a3b56c1c4ceba9bcb660c0c35879c1834b5f4f45d9441",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/verify_authored_surface_paths.py",
+      "retained_path": "gpu-run/driver-sources/verify_authored_surface_paths.py",
+      "original_bytes": 28090,
+      "retained_bytes": 28090,
+      "original_sha256": "e0bde35a3b9c815a3f92c53777c7195b522a7285c2857afe78215989356cfc13",
+      "retained_sha256": "e0bde35a3b9c815a3f92c53777c7195b522a7285c2857afe78215989356cfc13",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/verify_connected_bevels.py",
+      "retained_path": "gpu-run/driver-sources/verify_connected_bevels.py",
+      "original_bytes": 13924,
+      "retained_bytes": 13924,
+      "original_sha256": "9ff40f416006f70146ed7c93c18cec1882be6961f0ed5153d9e6058c887506b6",
+      "retained_sha256": "9ff40f416006f70146ed7c93c18cec1882be6961f0ed5153d9e6058c887506b6",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/verify_curved_modeling.py",
+      "retained_path": "gpu-run/driver-sources/verify_curved_modeling.py",
+      "original_bytes": 10733,
+      "retained_bytes": 10733,
+      "original_sha256": "cb2afe8d5aa582b34723c532999336ae46d0ca23b929428fc9232e7a84cc105b",
+      "retained_sha256": "cb2afe8d5aa582b34723c532999336ae46d0ca23b929428fc9232e7a84cc105b",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/verify_extended_profiles.py",
+      "retained_path": "gpu-run/driver-sources/verify_extended_profiles.py",
+      "original_bytes": 22911,
+      "retained_bytes": 22911,
+      "original_sha256": "5989c7410bcea4c9c86d897cd9a34a728f2d1a6a3796ac654c70ceee981a0f28",
+      "retained_sha256": "5989c7410bcea4c9c86d897cd9a34a728f2d1a6a3796ac654c70ceee981a0f28",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/verify_modeling_composition.py",
+      "retained_path": "gpu-run/driver-sources/verify_modeling_composition.py",
+      "original_bytes": 14143,
+      "retained_bytes": 14143,
+      "original_sha256": "040621ec211c63c9cbf47bc0a04f44493f8a28932545cc7232a6ffcd700fb836",
+      "retained_sha256": "040621ec211c63c9cbf47bc0a04f44493f8a28932545cc7232a6ffcd700fb836",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/verify_quad_bevel_routes.py",
+      "retained_path": "gpu-run/driver-sources/verify_quad_bevel_routes.py",
+      "original_bytes": 11511,
+      "retained_bytes": 11511,
+      "original_sha256": "864c7c0242fb35d0226885d5cd9a13bbdf7e3e831de87049b6734b947bca9057",
+      "retained_sha256": "864c7c0242fb35d0226885d5cd9a13bbdf7e3e831de87049b6734b947bca9057",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/verify_quad_profile_graph.py",
+      "retained_path": "gpu-run/driver-sources/verify_quad_profile_graph.py",
+      "original_bytes": 15898,
+      "retained_bytes": 15898,
+      "original_sha256": "a7a2dc7296fef3317a5a13602b11c371e7f30c3d3c0f0bed51dc70588bae9389",
+      "retained_sha256": "a7a2dc7296fef3317a5a13602b11c371e7f30c3d3c0f0bed51dc70588bae9389",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/verify_surface_profile_quality.py",
+      "retained_path": "gpu-run/driver-sources/verify_surface_profile_quality.py",
+      "original_bytes": 12582,
+      "retained_bytes": 12582,
+      "original_sha256": "e68820a2f2d6d1866ecd1b7959e4d8f295bd60d35dce58d426b921b940e5b668",
+      "retained_sha256": "e68820a2f2d6d1866ecd1b7959e4d8f295bd60d35dce58d426b921b940e5b668",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/driver-sources/verify_surface_profiles.py",
+      "retained_path": "gpu-run/driver-sources/verify_surface_profiles.py",
+      "original_bytes": 20950,
+      "retained_bytes": 20950,
+      "original_sha256": "819e61fc78d15d3129a88a2992cd8abb889d923cb5f2de78979f701914a662db",
+      "retained_sha256": "819e61fc78d15d3129a88a2992cd8abb889d923cb5f2de78979f701914a662db",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/executed-driver.py",
+      "retained_path": "gpu-run/executed-driver.py",
+      "original_bytes": 28090,
+      "retained_bytes": 28090,
+      "original_sha256": "e0bde35a3b9c815a3f92c53777c7195b522a7285c2857afe78215989356cfc13",
+      "retained_sha256": "e0bde35a3b9c815a3f92c53777c7195b522a7285c2857afe78215989356cfc13",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/base/mesh.json",
+      "retained_path": "gpu-run/gpu/base/mesh.json.gz",
+      "original_bytes": 488391,
+      "retained_bytes": 20730,
+      "original_sha256": "4ecf6ef0655af243d1af0f8d661504c8fe7ffafb35ae04bcd08ab87aa0a019ad",
+      "retained_sha256": "4d9b7b2a4ee632b6b3c3ba903a53a0a6dfc5d38350c7d588a1b3cd11ee622ca9",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/base/model.glb",
+      "retained_path": "gpu-run/gpu/base/model.glb",
+      "original_bytes": 148856,
+      "retained_bytes": 148856,
+      "original_sha256": "bfc505655b4ce8167b31721bcf3c16cc58678a59250df12e82f932468d72da29",
+      "retained_sha256": "bfc505655b4ce8167b31721bcf3c16cc58678a59250df12e82f932468d72da29",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/base/protocol.json",
+      "retained_path": "gpu-run/gpu/base/protocol.json.gz",
+      "original_bytes": 4904503,
+      "retained_bytes": 277562,
+      "original_sha256": "3e70f3d616f0c05d71f664df0d97b5f3830e6745bd657d2761fbca501ead6419",
+      "retained_sha256": "7c6e26497cab90be9f32b6cc03157726b6456617a699fb0195ec9a29d7a3d846",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/base/stderr.log",
+      "retained_path": "gpu-run/gpu/base/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/base/viewer.html",
+      "retained_path": "gpu-run/gpu/base/viewer.html",
+      "original_bytes": 190805,
+      "retained_bytes": 190805,
+      "original_sha256": "b5874ddf87297764d25317c7658b8ef4c7b9d175e9dac7eccc0021ec83ed3b47",
+      "retained_sha256": "b5874ddf87297764d25317c7658b8ef4c7b9d175e9dac7eccc0021ec83ed3b47",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/border/mesh.json",
+      "retained_path": "gpu-run/gpu/border/mesh.json.gz",
+      "original_bytes": 916860,
+      "retained_bytes": 53299,
+      "original_sha256": "827f6da7a6d2156c7f8135ae93d829a54d8c0f7a9c66b21c4d21fb2de79c1e78",
+      "retained_sha256": "ff01862c589e0c9ee36c6b756e954555af97ac55bd0a90c03ded779a39062869",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/border/model.glb",
+      "retained_path": "gpu-run/gpu/border/model.glb",
+      "original_bytes": 264072,
+      "retained_bytes": 264072,
+      "original_sha256": "49c10d55ec7062730c265d14cd6882a51b336594a2d2ac90a68b3ecb10ce4eea",
+      "retained_sha256": "49c10d55ec7062730c265d14cd6882a51b336594a2d2ac90a68b3ecb10ce4eea",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/border/protocol.json",
+      "retained_path": "gpu-run/gpu/border/protocol.json.gz",
+      "original_bytes": 14497340,
+      "retained_bytes": 478245,
+      "original_sha256": "1ec3154e8542faf2c2202888f5841fa1cf18e2cdee09b2dc06fb326392643355",
+      "retained_sha256": "4405c4e075f690f58029a99b6e2bb340d31b90b9be18f390d37e49793937a3fd",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/border/stderr.log",
+      "retained_path": "gpu-run/gpu/border/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/border/viewer.html",
+      "retained_path": "gpu-run/gpu/border/viewer.html",
+      "original_bytes": 391274,
+      "retained_bytes": 391274,
+      "original_sha256": "af18ded38edf5ed5c0d2970ebf4604181acf41c33b96c77d00068b4f9aa116d3",
+      "retained_sha256": "af18ded38edf5ed5c0d2970ebf4604181acf41c33b96c77d00068b4f9aa116d3",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/after-rejection.native.json",
+      "retained_path": "gpu-run/gpu/cage/after-rejection.native.json.gz",
+      "original_bytes": 33793122,
+      "retained_bytes": 911751,
+      "original_sha256": "d2fde4932776c63beae0dc862f0410222b5492a3ee8e8a04a26e8dae436224a0",
+      "retained_sha256": "aa454fc1eb8a2b00a745a66eb71c7ddbdadd1d662c77a374fb9835d722d63f39",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/authoring.native-derived.glb",
+      "retained_path": "gpu-run/gpu/cage/authoring.native-derived.glb",
+      "original_bytes": 2207144,
+      "retained_bytes": 2207144,
+      "original_sha256": "fb4642191c26c6d801b07569c95f6309a97844c5cd0b158df870c293c077c26d",
+      "retained_sha256": "fb4642191c26c6d801b07569c95f6309a97844c5cd0b158df870c293c077c26d",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/authoring.native-derived.mesh.json",
+      "retained_path": "gpu-run/gpu/cage/authoring.native-derived.mesh.json.gz",
+      "original_bytes": 7963922,
+      "retained_bytes": 378250,
+      "original_sha256": "9ee43d92b85529e06f824b5e05bf2869ef5458eccc020b24a5f0132ff1cb10c5",
+      "retained_sha256": "0c2c23cd7169f584944fabec29278db664c2177da097035bec02f4a92cbfee56",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/authoring.native.json",
+      "retained_path": "gpu-run/gpu/cage/authoring.native.json.gz",
+      "original_bytes": 16300894,
+      "retained_bytes": 444957,
+      "original_sha256": "8477b7723547e4e5d4cd2804bf7b9091e94541d95b46aaf3b8ee9e4c0942acd4",
+      "retained_sha256": "22da4cd37db703b1883b72886bc2c3ce939968cf00090b65a240200bac1e8c43",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/changed-authoring.native-derived.glb",
+      "retained_path": "gpu-run/gpu/cage/changed-authoring.native-derived.glb",
+      "original_bytes": 2207144,
+      "retained_bytes": 2207144,
+      "original_sha256": "22456bc836b1c9d9e6d743407327910c3192fd87f3d937b6dd09eac4f9fb9961",
+      "retained_sha256": "22456bc836b1c9d9e6d743407327910c3192fd87f3d937b6dd09eac4f9fb9961",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/changed-authoring.native-derived.mesh.json",
+      "retained_path": "gpu-run/gpu/cage/changed-authoring.native-derived.mesh.json.gz",
+      "original_bytes": 7979911,
+      "retained_bytes": 380430,
+      "original_sha256": "7ae0aafd5e02e01f43b6596667b48002c9d7c11916ca999a078f5c4f004a87f6",
+      "retained_sha256": "f0965be205130528122b843d2253d819627db54b1fbf930e35ed9cd816c887a6",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/changed-authoring.native.json",
+      "retained_path": "gpu-run/gpu/cage/changed-authoring.native.json.gz",
+      "original_bytes": 33793122,
+      "retained_bytes": 911752,
+      "original_sha256": "e786f518eb4628f5cc78fdbc9aeb5084f15bd3595cd00a869a3c8edb5893b2fa",
+      "retained_sha256": "fd6ec4126ee2ab2c7fa7505707cc5dc8b64cffc8b8ee7a28498fe911868f1e1d",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/mesh.json",
+      "retained_path": "gpu-run/gpu/cage/mesh.json.gz",
+      "original_bytes": 914487,
+      "retained_bytes": 53961,
+      "original_sha256": "2c38b68ac0bd37dcf1efb2c0e3a69938e6831df5b89c3693b81b54c366f618dc",
+      "retained_sha256": "f0ea01eb52eaf245d708acbcfdfedb0485cecf0f63e8c3803e8a2bac40270f00",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/model.glb",
+      "retained_path": "gpu-run/gpu/cage/model.glb",
+      "original_bytes": 261784,
+      "retained_bytes": 261784,
+      "original_sha256": "0aa986c26b9cd5dfb3a133968314f2f5ef41890d44bcbab251aba169957e5ba2",
+      "retained_sha256": "0aa986c26b9cd5dfb3a133968314f2f5ef41890d44bcbab251aba169957e5ba2",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/protocol.json",
+      "retained_path": "gpu-run/gpu/cage/protocol.json.gz",
+      "original_bytes": 130282917,
+      "retained_bytes": 4439510,
+      "original_sha256": "3c2bd89f5b389c38e8801023cbb83aea8eb04e873480e06b703389a2b5b72a4e",
+      "retained_sha256": "52035e7fd08c3a6bb1ce6002f861259047f25c2b17e18d254bf0fce52627d501",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/stderr.log",
+      "retained_path": "gpu-run/gpu/cage/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/cage/viewer.html",
+      "retained_path": "gpu-run/gpu/cage/viewer.html",
+      "original_bytes": 397772,
+      "retained_bytes": 397772,
+      "original_sha256": "7427d629ea4ab0882d229c5a257675b8ca7402a9179b1311bb3c24bb9ebc0d50",
+      "retained_sha256": "7427d629ea4ab0882d229c5a257675b8ca7402a9179b1311bb3c24bb9ebc0d50",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/quality/finite-subdivision.glb",
+      "retained_path": "gpu-run/gpu/quality/finite-subdivision.glb",
+      "original_bytes": 1042856,
+      "retained_bytes": 1042856,
+      "original_sha256": "254defda411f9b253773335495b0aa62d426cb51eaff1d5e9ed62d4bc1404d4d",
+      "retained_sha256": "254defda411f9b253773335495b0aa62d426cb51eaff1d5e9ed62d4bc1404d4d",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/quality/finite-subdivision.mesh.json",
+      "retained_path": "gpu-run/gpu/quality/finite-subdivision.mesh.json.gz",
+      "original_bytes": 3685375,
+      "retained_bytes": 210534,
+      "original_sha256": "a1fc48fa7e966f5f1a30d82ef468943af085f66c4e262e9203b19839a7e121ee",
+      "retained_sha256": "dc022c75e8be126b3d594f4f19c0e0d5b89e2d3c041783d3619f60c8470c25d9",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/quality/protocol.json",
+      "retained_path": "gpu-run/gpu/quality/protocol.json.gz",
+      "original_bytes": 14906661,
+      "retained_bytes": 571240,
+      "original_sha256": "85eb7dc10d49ebb7fb0a28ecedcb2c52de0d0724dfe5313fc93cae13c3f5414d",
+      "retained_sha256": "6ea3701da8ab9265bb5f54f4884b6602182c94fdd684aa514a3b55a950aedf92",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/quality/stderr.log",
+      "retained_path": "gpu-run/gpu/quality/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/quality/viewer.html",
+      "retained_path": "gpu-run/gpu/quality/viewer.html",
+      "original_bytes": 1632733,
+      "retained_bytes": 1632733,
+      "original_sha256": "6528c4aafdf474100f9db307c309dc0f5e8a402a02088a4af8d04995aed783e6",
+      "retained_sha256": "6528c4aafdf474100f9db307c309dc0f5e8a402a02088a4af8d04995aed783e6",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/report.json",
+      "retained_path": "gpu-run/gpu/report.json",
+      "original_bytes": 31582,
+      "retained_bytes": 31582,
+      "original_sha256": "87f2eed0ff3af45e403dc825f18aac9de2f2a9aec95869a0728966681502645a",
+      "retained_sha256": "87f2eed0ff3af45e403dc825f18aac9de2f2a9aec95869a0728966681502645a",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/shell/mesh.json",
+      "retained_path": "gpu-run/gpu/shell/mesh.json.gz",
+      "original_bytes": 1917679,
+      "retained_bytes": 97920,
+      "original_sha256": "4000f80e66ff9fe8e19fd0c976edc7a971e1353e0e3dc83f36964c7a78a4e226",
+      "retained_sha256": "db2604237259cb31573d9d853ba9f34ffdde71ce56057fe2e5e072101f95e605",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/shell/model.glb",
+      "retained_path": "gpu-run/gpu/shell/model.glb",
+      "original_bytes": 552864,
+      "retained_bytes": 552864,
+      "original_sha256": "a0a08b8275e7c8f1ab9fe49c924fbf73e5981796e6f5d94b1bdeb0a5cdae8739",
+      "retained_sha256": "a0a08b8275e7c8f1ab9fe49c924fbf73e5981796e6f5d94b1bdeb0a5cdae8739",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/shell/protocol.json",
+      "retained_path": "gpu-run/gpu/shell/protocol.json.gz",
+      "original_bytes": 23816921,
+      "retained_bytes": 773297,
+      "original_sha256": "c739799f0bf7fe93769258ede4b80a2edf2ac34a1f18cdd06c1510b008e68b3a",
+      "retained_sha256": "5d36ef585f5475127c76579df848cf95b11d0c0c73b7bf7f52c8e4e6daca681f",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/shell/stderr.log",
+      "retained_path": "gpu-run/gpu/shell/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/shell/viewer.html",
+      "retained_path": "gpu-run/gpu/shell/viewer.html",
+      "original_bytes": 819216,
+      "retained_bytes": 819216,
+      "original_sha256": "b675539a19dd62590b8e5ec8eb7300ad2c1d63ba31aeeb482d8a52b12a15094b",
+      "retained_sha256": "b675539a19dd62590b8e5ec8eb7300ad2c1d63ba31aeeb482d8a52b12a15094b",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/smooth/mesh.json",
+      "retained_path": "gpu-run/gpu/smooth/mesh.json.gz",
+      "original_bytes": 7962662,
+      "retained_bytes": 377654,
+      "original_sha256": "029499b2817a1106e5c18582d3ecfe7dc5cdf7a5dd832f60ea0d4ce38408c39e",
+      "retained_sha256": "ddbf138c46d607bb25ea766c32a937f69d0423839fa838c5062a1920877e3a9c",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/smooth/model.glb",
+      "retained_path": "gpu-run/gpu/smooth/model.glb",
+      "original_bytes": 2207144,
+      "retained_bytes": 2207144,
+      "original_sha256": "fb4642191c26c6d801b07569c95f6309a97844c5cd0b158df870c293c077c26d",
+      "retained_sha256": "fb4642191c26c6d801b07569c95f6309a97844c5cd0b158df870c293c077c26d",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/smooth/protocol.json",
+      "retained_path": "gpu-run/gpu/smooth/protocol.json.gz",
+      "original_bytes": 54397879,
+      "retained_bytes": 1915113,
+      "original_sha256": "47dd4d377377e9daac0d48ef426631c51ba230afd5490f1c33f9e6820ad55f2c",
+      "retained_sha256": "533c5a378f23f720c9163490ec390ce13c2bd0a3a79f2caed40d2fdfbc60f564",
+      "lossless_gzip": true
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/smooth/stderr.log",
+      "retained_path": "gpu-run/gpu/smooth/stderr.log",
+      "original_bytes": 0,
+      "retained_bytes": 0,
+      "original_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "retained_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/gpu/smooth/viewer.html",
+      "retained_path": "gpu-run/gpu/smooth/viewer.html",
+      "original_bytes": 3469790,
+      "retained_bytes": 3469790,
+      "original_sha256": "1644f61b0b722bdadf157b3611f168c91248d8bebfbb2da47d226072798831e5",
+      "retained_sha256": "1644f61b0b722bdadf157b3611f168c91248d8bebfbb2da47d226072798831e5",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/program.jsonl",
+      "retained_path": "gpu-run/program.jsonl",
+      "original_bytes": 9758,
+      "retained_bytes": 9758,
+      "original_sha256": "9c5d5cda5dd1ca0b4869b51ab1ab4a10400f1c861e69fa70de0a523fdf331f84",
+      "retained_sha256": "9c5d5cda5dd1ca0b4869b51ab1ab4a10400f1c861e69fa70de0a523fdf331f84",
+      "lossless_gzip": false
+    },
+    {
+      "original_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/authored-path-gpu-final-1/summary.json",
+      "retained_path": "gpu-run/summary.json",
+      "original_bytes": 38494,
+      "retained_bytes": 38494,
+      "original_sha256": "acb2a8fe1d4cbf1a4126d09830859bc56e3183e00efe56de307c411ed047a473",
+      "retained_sha256": "acb2a8fe1d4cbf1a4126d09830859bc56e3183e00efe56de307c411ed047a473",
+      "lossless_gzip": false
+    }
+  ]
+}

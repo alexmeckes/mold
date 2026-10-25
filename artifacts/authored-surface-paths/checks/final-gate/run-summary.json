@@ -1,0 +1,3567 @@
+{
+  "status": "pass",
+  "workspace_rust": {
+    "passed": 1744,
+    "failed": 0,
+    "ignored": 1,
+    "measured": 0,
+    "filtered_out": 0,
+    "suites": 390,
+    "suite_results": [
+      {
+        "suite": "Running unittests src/main.rs (target/release/deps/mesh_cli-999e19b7c6725d10)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/agent_workflow.rs (target/release/deps/agent_workflow-8a9bb3b7448d4cd6)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/anatomy_modeling.rs (target/release/deps/anatomy_modeling-905a90a6e476d2c4)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/angled_workflow.rs (target/release/deps/angled_workflow-b05a420605f688cc)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/append_profile.rs (target/release/deps/append_profile-a72f3550f812a790)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/armor_panel.rs (target/release/deps/armor_panel-f08e7cf0303afb66)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/boolean_workflow.rs (target/release/deps/boolean_workflow-69b7ccc1b22fcee0)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/boundary_shape_primitives.rs (target/release/deps/boundary_shape_primitives-58a7ac82981d5a33)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/character_modeling.rs (target/release/deps/character_modeling-5dbdef633abeab55)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/cli.rs (target/release/deps/cli-eb1d203baa908991)",
+        "status": "ok",
+        "passed": 24,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/composable_workflow.rs (target/release/deps/composable_workflow-cb4d2ab81a28f3e4)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/concave_offsets.rs (target/release/deps/concave_offsets-95c7c8fc68b8dee3)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/edge_frame_primitives.rs (target/release/deps/edge_frame_primitives-6c044e3e5475b9c3)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/edited_opening_rim.rs (target/release/deps/edited_opening_rim-66ba9597f2f086cf)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/elbow_modeling_primitives.rs (target/release/deps/elbow_modeling_primitives-351582f3ceb1e98a)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/facial_modeling.rs (target/release/deps/facial_modeling-cd61a159f3a5d206)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/fitted_panel_gpu.rs (target/release/deps/fitted_panel_gpu-6cfc696fa89c18aa)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/game_assets.rs (target/release/deps/game_assets-46874625d8e06cce)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/integrated_pockets.rs (target/release/deps/integrated_pockets-a77602bf8bb8ca92)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/local_modeling.rs (target/release/deps/local_modeling-2dd0c0f6fb462dc8)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/local_modeling_workflow.rs (target/release/deps/local_modeling_workflow-d78889599d771afe)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/loft_workflow.rs (target/release/deps/loft_workflow-66f60aa618bace41)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/loop_connections.rs (target/release/deps/loop_connections-de845d21c9c5612e)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/mechanical_workflow.rs (target/release/deps/mechanical_workflow-921cd04aef563350)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/mesh_edit_primitives.rs (target/release/deps/mesh_edit_primitives-5c75e560f5fc79b1)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/mesh_edit_workflow.rs (target/release/deps/mesh_edit_workflow-38c271d882ed2975)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/mesh_shaping.rs (target/release/deps/mesh_shaping-8197e253abb53061)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/modeling_primitives_workflow.rs (target/release/deps/modeling_primitives_workflow-fd09627bb7bb54e6)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/organic_character.rs (target/release/deps/organic_character-f0d2f2530f47268f)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/panel_seat_gpu.rs (target/release/deps/panel_seat_gpu-6db3726eab899e7c)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/profile_consumers.rs (target/release/deps/profile_consumers-8818bd732aaa1206)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/profile_workflow.rs (target/release/deps/profile_workflow-da34d68c0899364d)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/program.rs (target/release/deps/program-6408c8bbd95b1a6d)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/program_gpu.rs (target/release/deps/program_gpu-2449fabb69f23e04)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_workflow.rs (target/release/deps/quad_workflow-a2f572a4d46ec073)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/repetition_subdivision_workflow.rs (target/release/deps/repetition_subdivision_workflow-be6bfe072cb6cecb)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/revolve_workflow.rs (target/release/deps/revolve_workflow-6b1aad6e31f02e5f)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/shoulder_modeling_primitives.rs (target/release/deps/shoulder_modeling_primitives-57a9ba21199478c7)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_constrained_form.rs (target/release/deps/subdivision_constrained_form-26f4d0c0c136c169)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_form_controls.rs (target/release/deps/subdivision_form_controls-a90a86aa489a01af)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_patch_fair.rs (target/release/deps/subdivision_patch_fair-d6c200493f7cc54c)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_surface_control.rs (target/release/deps/subdivision_surface_control-1e4db5672ceac38a)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_topology.rs (target/release/deps/subdivision_topology-3ca0d09c5513daae)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_detailing_api.rs (target/release/deps/surface_detailing_api-481c8112db993833)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/sweep_workflow.rs (target/release/deps/sweep_workflow-f6c5e4275fcbe2fc)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/topology_editing.rs (target/release/deps/topology_editing-502dbac1e2224b40)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/uv_authoring_api.rs (target/release/deps/uv_authoring_api-1ffc1d87a016aa97)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/wrist_topology_primitives.rs (target/release/deps/wrist_topology_primitives-2fc7fb206483fc3e)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running unittests src/lib.rs (target/release/deps/mesh_core-fe746585be567ab7)",
+        "status": "ok",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/changed_region_review.rs (target/release/deps/changed_region_review-2997045f8f06af1b)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/validation_review.rs (target/release/deps/validation_review-6bb5d1ebe104776c)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running unittests src/lib.rs (target/release/deps/mesh_document-ad31267971609b92)",
+        "status": "ok",
+        "passed": 194,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/anatomy_modeling.rs (target/release/deps/anatomy_modeling-6d76ae2856f56824)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/anatomy_programs.rs (target/release/deps/anatomy_programs-0b817b33256fdb8e)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/angled_modeling.rs (target/release/deps/angled_modeling-8b9ce2ed2cc68c8e)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/append_profile.rs (target/release/deps/append_profile-456679d09ef460b9)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/boundary_shape_primitives.rs (target/release/deps/boundary_shape_primitives-03bf5a94fb2ed60d)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/character_modeling.rs (target/release/deps/character_modeling-55f690afac4fde73)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/closed_path_features.rs (target/release/deps/closed_path_features-e2944569861d1402)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/components_review.rs (target/release/deps/components_review-2012035edc4f539b)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/composable.rs (target/release/deps/composable-2113d8d51ba0d63a)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/concave_offsets.rs (target/release/deps/concave_offsets-51b222b86e7bef34)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/connected_bevel.rs (target/release/deps/connected_bevel-df4d3809ab81dd97)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/curved_region_extrude.rs (target/release/deps/curved_region_extrude-d6485ff58b1c2a04)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/curved_uv.rs (target/release/deps/curved_uv-6ecad5ca20f9c1eb)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/dissolve.rs (target/release/deps/dissolve-c32b8e6608964345)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/edge_flange.rs (target/release/deps/edge_flange-0fd03db9723a5958)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/edge_frame_primitives.rs (target/release/deps/edge_frame_primitives-e5abdaf4ad644be5)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/edited_opening_rim.rs (target/release/deps/edited_opening_rim-e26e02dbfbc2d0e3)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/elbow_modeling_primitives.rs (target/release/deps/elbow_modeling_primitives-ad2fc6f7bccee0a3)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/extrude_normal_region.rs (target/release/deps/extrude_normal_region-19afdf7cd4439edc)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/extrusion_primitives.rs (target/release/deps/extrusion_primitives-8fffe8e08c6d7d3f)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/face_conversion.rs (target/release/deps/face_conversion-96c692476654b435)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/face_subdivide.rs (target/release/deps/face_subdivide-420c69867442d7f8)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/facial_bands.rs (target/release/deps/facial_bands-42f0e6ae43aa0490)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/facial_deformation.rs (target/release/deps/facial_deformation-02a380b205a46214)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/facial_fill.rs (target/release/deps/facial_fill-ed12917a5fbf1900)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/feature_patterns.rs (target/release/deps/feature_patterns-4679b6942f25b586)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/finishing_attributes.rs (target/release/deps/finishing_attributes-679c3087603e8d3f)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/fit_edge_chain.rs (target/release/deps/fit_edge_chain-3383c2329ddf3f7b)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/fit_loop_curve.rs (target/release/deps/fit_loop_curve-63b14bacb1c0e443)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/fit_patch_boundary.rs (target/release/deps/fit_patch_boundary-81043124adb45df3)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/fitted_panel.rs (target/release/deps/fitted_panel-b9c911819080d18f)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/game_assets.rs (target/release/deps/game_assets-682f6db184a8f317)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/game_curves.rs (target/release/deps/game_curves-7715d1e298d90f7f)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/guarded_transactions.rs (target/release/deps/guarded_transactions-0457747541c69c50)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/individual_faces.rs (target/release/deps/individual_faces-de7d19543a40bf01)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/inset_curved_region.rs (target/release/deps/inset_curved_region-45c751e7ef40ff16)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/integrated_pockets.rs (target/release/deps/integrated_pockets-1ad460b91eefb583)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/knife_path.rs (target/release/deps/knife_path-97b5de37a05b3eff)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/live_components.rs (target/release/deps/live_components-6de8d497a291b398)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/loop_connections.rs (target/release/deps/loop_connections-4e6abdeb4c4421e5)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/mechanical_modeling.rs (target/release/deps/mechanical_modeling-24fd2b5cf4653559)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/mesh_edge_vertex.rs (target/release/deps/mesh_edge_vertex-7483cfbc968a88d3)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/mesh_shaping.rs (target/release/deps/mesh_shaping-bf7280e2554422e4)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/modeling_composition_profiles.rs (target/release/deps/modeling_composition_profiles-e9cee33c02ad4e3f)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/modeling_composition_shell.rs (target/release/deps/modeling_composition_shell-4b5df6dc88c0232d)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/modeling_primitives.rs (target/release/deps/modeling_primitives-56e9f08c4d6459c1)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/opening_rim.rs (target/release/deps/opening_rim-f775d7aaba8bd398)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/organic_character.rs (target/release/deps/organic_character-4380274a0ac6a024)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/panel_seat.rs (target/release/deps/panel_seat-3ef6966b2f0109d8)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/partial_quad_strip_remove.rs (target/release/deps/partial_quad_strip_remove-8ba94e9907a8f3db)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/path_features.rs (target/release/deps/path_features-4e41b508b9fe6b88)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/pocket_finishing.rs (target/release/deps/pocket_finishing-088835f8215aac0b)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/program_review.rs (target/release/deps/program_review-d7d22789967c05d7)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_modeling.rs (target/release/deps/quad_modeling-91c2021884e25623)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_pole_relocate.rs (target/release/deps/quad_pole_relocate-4add39028a9f7363)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_pole_route.rs (target/release/deps/quad_pole_route-bdbeb5d0455caad3)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_region_inset.rs (target/release/deps/quad_region_inset-06e0063b65812096)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_support_rows.rs (target/release/deps/quad_support_rows-61af269e0ded24c9)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/raised_profile.rs (target/release/deps/raised_profile-ddd1e3a7087b5d02)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/revolve.rs (target/release/deps/revolve-665edfc682bf3e0d)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/rip.rs (target/release/deps/rip-4b7e9c1350623b9f)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/rounded_bevel.rs (target/release/deps/rounded_bevel-2519e1d722e5e22a)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/semantic_targets.rs (target/release/deps/semantic_targets-1f1fabcb1abd2e07)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/shaped_opening_rim.rs (target/release/deps/shaped_opening_rim-ca9f5d9188ef2c50)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/shell_finishing.rs (target/release/deps/shell_finishing-61e1176622fe27c8)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/shoulder_modeling_primitives.rs (target/release/deps/shoulder_modeling_primitives-32a0f89c6619c9cc)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/solid_tools.rs (target/release/deps/solid_tools-218f2586e73766fd)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/solved_partial_quad_strip_remove.rs (target/release/deps/solved_partial_quad_strip_remove-63c4a340faf4a039)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_crease_fair.rs (target/release/deps/subdivision_crease_fair-8847d10cd0deee77)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_patch_fair.rs (target/release/deps/subdivision_patch_fair-f1e3835f37fffed4)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_topology.rs (target/release/deps/subdivision_topology-243c5484fe5afc55)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_attach.rs (target/release/deps/surface_attach-48243ebb5a2c2480)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/sweep_constructors.rs (target/release/deps/sweep_constructors-469fe42a9a43eb76)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/transactions.rs (target/release/deps/transactions-90fdbcd9fbafc8f6)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/variable_shell_targets.rs (target/release/deps/variable_shell_targets-b618194e64366339)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/vertex_bevel.rs (target/release/deps/vertex_bevel-f43dfd9e48a80a6f)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/vertex_slide.rs (target/release/deps/vertex_slide-9eddf213035f5be5)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/wrist_topology_primitives.rs (target/release/deps/wrist_topology_primitives-c3a6c5a1824db7d0)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running unittests src/lib.rs (target/release/deps/mesh_gpu-a142f8b51219146a)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 1,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/angled_modeling.rs (target/release/deps/angled_modeling-c20261faffe54d3b)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/append_profile.rs (target/release/deps/append_profile-97600eda72b04f47)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/authored_surface_profiles.rs (target/release/deps/authored_surface_profiles-6c3e297f162a7e20)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/bevel_network.rs (target/release/deps/bevel_network-e140b3e25e24cb17)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/bevel_profile.rs (target/release/deps/bevel_profile-bba76a05fafd66cf)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/blended_profile_networks.rs (target/release/deps/blended_profile_networks-6ff4f5715ff2df42)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/boolean.rs (target/release/deps/boolean-d0238aadd2d2eab6)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/branch_review.rs (target/release/deps/branch_review-24f42d55ac458f5c)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/branches.rs (target/release/deps/branches-f411b2c921b0b49c)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/closed_path_features.rs (target/release/deps/closed_path_features-e496a4c6edabec6b)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/concave_offsets.rs (target/release/deps/concave_offsets-3d775c33656c53ed)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/connected_bevel.rs (target/release/deps/connected_bevel-6be9b423060a0365)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/connected_curved_bevels.rs (target/release/deps/connected_curved_bevels-7f6602dace026798)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/constructors.rs (target/release/deps/constructors-b86eb3e0357e2863)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/controlled_curved_bevel.rs (target/release/deps/controlled_curved_bevel-de14a44fc2cf6ac1)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/curved_hard_surface.rs (target/release/deps/curved_hard_surface-ed04374d54dc0560)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/curved_modeling.rs (target/release/deps/curved_modeling-d6ebf3709447fe1b)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/curved_profile_sections.rs (target/release/deps/curved_profile_sections-cde47c8b05713820)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/directional_quad_shell.rs (target/release/deps/directional_quad_shell-9cb6816d6974e8d0)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/dissolve.rs (target/release/deps/dissolve-979c29958b112a86)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/edge_flange.rs (target/release/deps/edge_flange-444fd3bda38e9be4)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/edited_opening_rim.rs (target/release/deps/edited_opening_rim-3d77dd35f2301481)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/enclosure.rs (target/release/deps/enclosure-2c721f1c28685c11)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/extended_profile_networks.rs (target/release/deps/extended_profile_networks-b9cc0b83a87d4785)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/extrusion_primitives.rs (target/release/deps/extrusion_primitives-1d9e212463be6065)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/face_conversion.rs (target/release/deps/face_conversion-f3dd84e6ec907578)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/face_subdivide.rs (target/release/deps/face_subdivide-7a665067cb6cc442)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/feature_patterns.rs (target/release/deps/feature_patterns-a3dcaddccbcbe362)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/finishing_attributes.rs (target/release/deps/finishing_attributes-f1df6ddfd3f2abcd)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/flexible_quad_connections.rs (target/release/deps/flexible_quad_connections-4665c1e96f255653)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/game_assets.rs (target/release/deps/game_assets-02d6da45c8b94a78)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/gpu_split.rs (target/release/deps/gpu_split-af2a1ea35e39126d)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/individual_faces.rs (target/release/deps/individual_faces-fa282211c5d4a666)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/knife_path.rs (target/release/deps/knife_path-468cc421c7a23d0e)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/layouts.rs (target/release/deps/layouts-90ade1185cc4b298)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/local_quad_detail.rs (target/release/deps/local_quad_detail-3a6230f9abeef01c)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/loft.rs (target/release/deps/loft-195372af7d63ff0a)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/mechanical_modeling.rs (target/release/deps/mechanical_modeling-69de9a6a28429d31)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/mesh_edge_vertex.rs (target/release/deps/mesh_edge_vertex-76b782feaf9737ce)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/modeling.rs (target/release/deps/modeling-ded4332a0bcc12f4)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/modeling_primitives.rs (target/release/deps/modeling_primitives-9d2ac28cefd2aa0d)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/modular_game_assets.rs (target/release/deps/modular_game_assets-a8975626dbd612f3)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/opening_rim.rs (target/release/deps/opening_rim-476474f2f541d250)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/path_features.rs (target/release/deps/path_features-92ea8fca88c07ea0)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/pocket_finishing.rs (target/release/deps/pocket_finishing-082ae44a9c87ae78)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/prismatic_bevel.rs (target/release/deps/prismatic_bevel-d82f02211ff9f83d)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/profile_extrude.rs (target/release/deps/profile_extrude-9174803bd4a1e155)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/profile_transition_controls.rs (target/release/deps/profile_transition_controls-7c8bb0f4ef783c02)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_bevel_routes.rs (target/release/deps/quad_bevel_routes-edc95b0cf1c138e5)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_detail_junctions.rs (target/release/deps/quad_detail_junctions-4e894608485bea77)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_edit.rs (target/release/deps/quad_edit-fcf872de64806d19)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_profile_graph.rs (target/release/deps/quad_profile_graph-44a85cdc6169a2ab)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_profile_network.rs (target/release/deps/quad_profile_network-3744d56a8da40c37)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_shading.rs (target/release/deps/quad_shading-ad41b3c32f7f02eb)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_shape_control.rs (target/release/deps/quad_shape_control-1b69bf7160c9d078)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/raised_profile.rs (target/release/deps/raised_profile-597953719a281fc9)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/repetition_subdivision.rs (target/release/deps/repetition_subdivision-3897e66b4b398e85)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/reuse.rs (target/release/deps/reuse-d0ddeddc2b71c00b)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/revolve.rs (target/release/deps/revolve-1f0ab125da16a231)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/rip.rs (target/release/deps/rip-677e19b9139b70a2)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/shaped_opening_rim.rs (target/release/deps/shaped_opening_rim-78b85ee0c731b177)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_constrained_form.rs (target/release/deps/subdivision_constrained_form-1d6c5f9abdf545a9)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_form_controls.rs (target/release/deps/subdivision_form_controls-f4b3aeaec36c20e1)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_surface_control.rs (target/release/deps/subdivision_surface_control-55663b28ca34f7b3)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_attach.rs (target/release/deps/surface_attach-1a1d47823f1c887e)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_profile_networks.rs (target/release/deps/surface_profile_networks-b32ee518c962f33f)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_score.rs (target/release/deps/surface_score-d7102166b85ccfc5)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/sweep.rs (target/release/deps/sweep-cca139b4874b122f)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/vertex_bevel.rs (target/release/deps/vertex_bevel-54aa3e64cdc6dded)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/vertex_slide.rs (target/release/deps/vertex_slide-6f511a4ebd004f74)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/winner.rs (target/release/deps/winner-9ba3bfa2310005b5)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running unittests src/lib.rs (target/release/deps/mesh_model-c8fe72d660c30748)",
+        "status": "ok",
+        "passed": 24,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/adaptive_quad_bridge.rs (target/release/deps/adaptive_quad_bridge-8850969466ca9b80)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/angled_modeling.rs (target/release/deps/angled_modeling-35a6199c2d69a248)",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/angled_profile_bevel.rs (target/release/deps/angled_profile_bevel-da2248b5bdf9bc41)",
+        "status": "ok",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/append_profile.rs (target/release/deps/append_profile-979ef324f4b8012e)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/arap_deform.rs (target/release/deps/arap_deform-ad45f07475631d18)",
+        "status": "ok",
+        "passed": 17,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/articulated.rs (target/release/deps/articulated-8c19f981de41d785)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/assembly.rs (target/release/deps/assembly-a48faec719e1940a)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/assembly_export.rs (target/release/deps/assembly_export-5ab13a0117616696)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/attached_curve_extrude.rs (target/release/deps/attached_curve_extrude-90accb65a0df1a7f)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/attached_loft.rs (target/release/deps/attached_loft-35d80582b2699412)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/attribute_transfer.rs (target/release/deps/attribute_transfer-572963814702fe11)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/attributed_delete.rs (target/release/deps/attributed_delete-0ad43d34ecffb56a)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/attributed_planar_regions.rs (target/release/deps/attributed_planar_regions-781c41422ac5acf2)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/authored_surface_paths_contract.rs (target/release/deps/authored_surface_paths_contract-b2b3966883269bcf)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/authored_surface_profiles.rs (target/release/deps/authored_surface_profiles-ec68ed1443d4650f)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/bevel.rs (target/release/deps/bevel-61fa89ab71aba4a0)",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/bevel_profile.rs (target/release/deps/bevel_profile-0a50b2f6cc5bd44e)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/blended_end_review.rs (target/release/deps/blended_end_review-29fdba30e3ea6854)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/boolean.rs (target/release/deps/boolean-46753e13efd1849d)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/branch_surface.rs (target/release/deps/branch_surface-7c963210f6edd424)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/character_detail.rs (target/release/deps/character_detail-3d987105e550ed72)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/character_remesh.rs (target/release/deps/character_remesh-ef339607c40d1686)",
+        "status": "ok",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/character_retopology.rs (target/release/deps/character_retopology-a72c8708509b011f)",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/character_shape.rs (target/release/deps/character_shape-91de64648290bb9e)",
+        "status": "ok",
+        "passed": 18,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/character_skin.rs (target/release/deps/character_skin-77033771dc59a390)",
+        "status": "ok",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/character_topology.rs (target/release/deps/character_topology-25e8fc39f7c871d8)",
+        "status": "ok",
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/character_weights.rs (target/release/deps/character_weights-d0f38989e41a5600)",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/closed_path_features.rs (target/release/deps/closed_path_features-b00d3c4733129719)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/collision.rs (target/release/deps/collision-1c2243336c2b1071)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/composable.rs (target/release/deps/composable-964b0520787d53f6)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/concave_offsets.rs (target/release/deps/concave_offsets-67d2684adca1767c)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/connected_bevel.rs (target/release/deps/connected_bevel-0680d2e6d9ed739b)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/connected_bevel_junctions.rs (target/release/deps/connected_bevel_junctions-c4e67b1da778b5dd)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/connected_quad_bevel.rs (target/release/deps/connected_quad_bevel-18545bd9ed73ef8d)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/constructors.rs (target/release/deps/constructors-513b5ade56108155)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/controlled_quad_bevel.rs (target/release/deps/controlled_quad_bevel-9131007dd9af4a93)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/curve_repeat.rs (target/release/deps/curve_repeat-419117d3e8b21147)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/curve_sculpt.rs (target/release/deps/curve_sculpt-f51e6b3234af4e46)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/curved_deform.rs (target/release/deps/curved_deform-e145c6dbbad4ffc6)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/curved_profile_review.rs (target/release/deps/curved_profile_review-d3989448cad11193)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/curved_region_extrude.rs (target/release/deps/curved_region_extrude-64f15d50eb8ecbc3)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/curved_uv.rs (target/release/deps/curved_uv-d0897215fb7c7b56)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/custom_profile_bevel.rs (target/release/deps/custom_profile_bevel-2dafc0f3537664d5)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/directional_quad_shell.rs (target/release/deps/directional_quad_shell-f3df1c40cfcb3d57)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/dissolve.rs (target/release/deps/dissolve-748b9f1ca78e623b)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/edge_flange.rs (target/release/deps/edge_flange-eb6cd3995b7fac80)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/edge_offset.rs (target/release/deps/edge_offset-cf95cee093db9b57)",
+        "status": "ok",
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/edited_opening_rim.rs (target/release/deps/edited_opening_rim-dd27311b65ea1eb7)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/extended_end_review.rs (target/release/deps/extended_end_review-df833a37ae0c144b)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/extrude_normal_region.rs (target/release/deps/extrude_normal_region-644f1e81019eb0dc)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/extrusion_primitives.rs (target/release/deps/extrusion_primitives-26a3100bab638ecf)",
+        "status": "ok",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/face_conversion.rs (target/release/deps/face_conversion-89ae87c02a1d8c64)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/face_subdivide.rs (target/release/deps/face_subdivide-f5fc99c8f53f5f0a)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/feature_patterns.rs (target/release/deps/feature_patterns-3f15514c4c24d63a)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/finishing_attributes.rs (target/release/deps/finishing_attributes-d54ea9e3e04c85f5)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/fit_edge_chain.rs (target/release/deps/fit_edge_chain-b388cf6b2296b629)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/fit_loop_curve.rs (target/release/deps/fit_loop_curve-e7582d7cf8a42f2a)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/fit_patch_boundary.rs (target/release/deps/fit_patch_boundary-2246ac38f4e5b12c)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/fitted_panel.rs (target/release/deps/fitted_panel-03817d5e714f435b)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/game_assets.rs (target/release/deps/game_assets-4d9c143ab2cb5fa0)",
+        "status": "ok",
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/game_curves_quad.rs (target/release/deps/game_curves_quad-3aebfded1eedc145)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/guided_irregular_quad_fill.rs (target/release/deps/guided_irregular_quad_fill-f1ffc5ea49470b8b)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/guided_quad_fill.rs (target/release/deps/guided_quad_fill-fafa4dd5b27630b6)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/hole_bridge.rs (target/release/deps/hole_bridge-7749ca4836beea5c)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/individual_faces.rs (target/release/deps/individual_faces-dee0e6c8e284d3ea)",
+        "status": "ok",
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/inset_curved_region.rs (target/release/deps/inset_curved_region-2ed12237e6f295c2)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/inset_surface_region.rs (target/release/deps/inset_surface_region-90f4bdf4ab4c1e9e)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/integrated_panel.rs (target/release/deps/integrated_panel-6aef738d5c368274)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/internal_edge_offset.rs (target/release/deps/internal_edge_offset-8bb671a098a9157a)",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/irregular_quad_fill.rs (target/release/deps/irregular_quad_fill-64b155298b4c172b)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/knife_path.rs (target/release/deps/knife_path-93b656436d50878d)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/local_bevel.rs (target/release/deps/local_bevel-4f4508e9aa9ea666)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/loft.rs (target/release/deps/loft-740792fb04de89a0)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/loop_connection_primitives.rs (target/release/deps/loop_connection_primitives-cc5c348fec7234a2)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/loop_shaping.rs (target/release/deps/loop_shaping-ae144666569dda57)",
+        "status": "ok",
+        "passed": 14,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/mechanical_modeling.rs (target/release/deps/mechanical_modeling-20fd35f9235d9fef)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/mesh_edge_vertex.rs (target/release/deps/mesh_edge_vertex-2a29c176aa70a8ac)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/model.rs (target/release/deps/model-575ad591408d389f)",
+        "status": "ok",
+        "passed": 13,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/modeling_primitives.rs (target/release/deps/modeling_primitives-25a383d9eb15bb01)",
+        "status": "ok",
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/multi_sweep.rs (target/release/deps/multi_sweep-3786f459fa435cb9)",
+        "status": "ok",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/nonplanar_quad_fill.rs (target/release/deps/nonplanar_quad_fill-ae379e3379266c49)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/obj.rs (target/release/deps/obj-bd998bdb9f65cb87)",
+        "status": "ok",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/open_edge_offset.rs (target/release/deps/open_edge_offset-466001c4a0aef23a)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/opening_rim.rs (target/release/deps/opening_rim-9f70cd4b6de72e79)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/panel_seat.rs (target/release/deps/panel_seat-bc2b23ed5256e2f9)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/partial_quad_strip_insert.rs (target/release/deps/partial_quad_strip_insert-048ce7da13338c87)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/partial_quad_strip_remove.rs (target/release/deps/partial_quad_strip_remove-db4b943f55993a72)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/path_features.rs (target/release/deps/path_features-324555a3a953d61b)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/pocket_finishing.rs (target/release/deps/pocket_finishing-fb9e18aa3e803a10)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/prismatic_bevel.rs (target/release/deps/prismatic_bevel-016d0509f5a168e7)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/prismatic_fillet.rs (target/release/deps/prismatic_fillet-0a697b7c09fedd20)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/profile_circuit.rs (target/release/deps/profile_circuit-20d1cd13931f4006)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/profile_pocket.rs (target/release/deps/profile_pocket-09f5121f40177b21)",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/profile_review.rs (target/release/deps/profile_review-82f96f1582c1e411)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/profile_transition_review.rs (target/release/deps/profile_transition_review-54bf05b2b7fb21d9)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/profiles.rs (target/release/deps/profiles-b3e776fc148372c1)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_bevel_route.rs (target/release/deps/quad_bevel_route-89873677b308ab04)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_bevel_route_endings.rs (target/release/deps/quad_bevel_route_endings-0979056e026ee58a)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_chain_bevel.rs (target/release/deps/quad_chain_bevel-9979649186e76956)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_chain_stations.rs (target/release/deps/quad_chain_stations-f4f48b027f2f114b)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_corner_bevel.rs (target/release/deps/quad_corner_bevel-350276783a05da19)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_detail_graph.rs (target/release/deps/quad_detail_graph-5fd55d97c4de6024)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_edit.rs (target/release/deps/quad_edit-bc469dfed9fd21f7)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_inset_band.rs (target/release/deps/quad_inset_band-0c0e21a983006c95)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_junction.rs (target/release/deps/quad_junction-6f50dd483e8a1f6f)",
+        "status": "ok",
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_loop_transitions.rs (target/release/deps/quad_loop_transitions-86246b669debbbf9)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_patch_replace.rs (target/release/deps/quad_patch_replace-d160703a1c21dfc0)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_pole_route.rs (target/release/deps/quad_pole_route-b2f97e0b6628518a)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_profile_graph.rs (target/release/deps/quad_profile_graph-4cdaca7211b8b4a2)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_profile_graph_review.rs (target/release/deps/quad_profile_graph_review-15aeb242670fa5f6)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_profile_network.rs (target/release/deps/quad_profile_network-5a83558375a2cd1a)",
+        "status": "ok",
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_profile_network_blended.rs (target/release/deps/quad_profile_network_blended-198109a268268094)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_profile_network_curved.rs (target/release/deps/quad_profile_network_curved-f654ac15f87e9513)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_profile_network_extended.rs (target/release/deps/quad_profile_network_extended-f6f59a3e1b6472f5)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_profile_network_refined.rs (target/release/deps/quad_profile_network_refined-50ae31eb7668307f)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_profile_network_review.rs (target/release/deps/quad_profile_network_review-5c27178ab5e9a1b1)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_region_inset.rs (target/release/deps/quad_region_inset-c1f45c329234754b)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_review.rs (target/release/deps/quad_review-2e8c06a8744edd70)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_shading.rs (target/release/deps/quad_shading-dbfdc94bb8ea55a8)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_shell.rs (target/release/deps/quad_shell-6ea881df245f312b)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_strip_remove.rs (target/release/deps/quad_strip_remove-417dc656a540518a)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/quad_support_rows.rs (target/release/deps/quad_support_rows-a9823c5a49329328)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/queries.rs (target/release/deps/queries-b6f84da4b89b3eaf)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/raised_profile.rs (target/release/deps/raised_profile-61468c422d5ccfa2)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/region_modeling.rs (target/release/deps/region_modeling-b992085fe6ba09cf)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/repetition_subdivision.rs (target/release/deps/repetition_subdivision-adc53a71f64d4f0c)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/revolve.rs (target/release/deps/revolve-3ce16b8bd36934c7)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/revolve_review.rs (target/release/deps/revolve_review-20943641cc47ae75)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/rip.rs (target/release/deps/rip-8433f63f366fd788)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/rounded_bevel.rs (target/release/deps/rounded_bevel-7c6d587ea167f4b0)",
+        "status": "ok",
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/rounded_bevel_review.rs (target/release/deps/rounded_bevel_review-547b03a87754b967)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/rounded_vertex_bevel.rs (target/release/deps/rounded_vertex_bevel-37f4ef88e53504aa)",
+        "status": "ok",
+        "passed": 11,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/semi_sharp.rs (target/release/deps/semi_sharp-58f1f9cbeee149ed)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/shaped_opening_rim.rs (target/release/deps/shaped_opening_rim-9b62a97524c7f482)",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/shell_finish.rs (target/release/deps/shell_finish-35a92d7303ac013f)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/shrink_fatten.rs (target/release/deps/shrink_fatten-8036b0527ca1cf52)",
+        "status": "ok",
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/solved_partial_quad_strip_remove.rs (target/release/deps/solved_partial_quad_strip_remove-eb6b864a37001159)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/spatial.rs (target/release/deps/spatial-646a20963aba189a)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/spherize.rs (target/release/deps/spherize-075cdbe8c69ab1ab)",
+        "status": "ok",
+        "passed": 12,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/spin_extrude.rs (target/release/deps/spin_extrude-99cf5cfdf38d766c)",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_constraint.rs (target/release/deps/subdivision_constraint-782e6496c31eb20a)",
+        "status": "ok",
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_crease_fair.rs (target/release/deps/subdivision_crease_fair-bcc3654aecbbee99)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_curve_spacing.rs (target/release/deps/subdivision_curve_spacing-8d0d495ac0dcb274)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_directional.rs (target/release/deps/subdivision_directional-2b5836419cd04d20)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_fit.rs (target/release/deps/subdivision_fit-3efe8f2fad130a70)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_form.rs (target/release/deps/subdivision_form-d1f89cb10003be79)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_patch_fair.rs (target/release/deps/subdivision_patch_fair-6d03110e85f0ea9f)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_precision.rs (target/release/deps/subdivision_precision-9cbe0913452a6671)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/subdivision_surface.rs (target/release/deps/subdivision_surface-6c39c4ef5e38ae6b)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_attach.rs (target/release/deps/surface_attach-66b2930e6ef05b1c)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_detail.rs (target/release/deps/surface_detail-d8eed1b519821198)",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_finishing.rs (target/release/deps/surface_finishing-f790b7b98281bfaf)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_matched_blends.rs (target/release/deps/surface_matched_blends-d15642f35091ab1d)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_offset_band.rs (target/release/deps/surface_offset_band-1d92c9a8cbfb1490)",
+        "status": "ok",
+        "passed": 5,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_profile_network.rs (target/release/deps/surface_profile_network-6c88c82300c8c5fa)",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_region.rs (target/release/deps/surface_region-afd25467f67f3b98)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_support_loop.rs (target/release/deps/surface_support_loop-3115b588bced2382)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_trace.rs (target/release/deps/surface_trace-3164ce5df04811ca)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_wireframe.rs (target/release/deps/surface_wireframe-e8037afcd2307e7f)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/sweep.rs (target/release/deps/sweep-2e198cfd402c5114)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/sweep_review.rs (target/release/deps/sweep_review-668a5fcea8560838)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/tangent_export.rs (target/release/deps/tangent_export-0e2fe60be77317ad)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/tapered_profile_bevel.rs (target/release/deps/tapered_profile_bevel-1b40a5987a36956c)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/terminated_quad_bevel.rs (target/release/deps/terminated_quad_bevel-9e61bf092fbd13a2)",
+        "status": "ok",
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/uv_authoring.rs (target/release/deps/uv_authoring-2fec3c71a2ff888b)",
+        "status": "ok",
+        "passed": 9,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/variable_profile_bevel.rs (target/release/deps/variable_profile_bevel-c86c2105e0e2a844)",
+        "status": "ok",
+        "passed": 6,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/variable_shell.rs (target/release/deps/variable_shell-1c6f48f42d7f0fc1)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/vertex_bevel.rs (target/release/deps/vertex_bevel-182e092cbb490fda)",
+        "status": "ok",
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/vertex_slide.rs (target/release/deps/vertex_slide-aa4e64dda132a02d)",
+        "status": "ok",
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/wireframe.rs (target/release/deps/wireframe-3e743245ad16dd47)",
+        "status": "ok",
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running unittests src/lib.rs (target/release/deps/mesh_prototype-aef526def694595c)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running unittests src/main.rs (target/release/deps/mesh_prototype-75efd989de8699d9)",
+        "status": "ok",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running unittests src/bin/mesh-scaling.rs (target/release/deps/mesh_scaling-06f9ce059a25ef24)",
+        "status": "ok",
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running unittests src/bin/mesh-surface.rs (target/release/deps/mesh_surface-92c263ba7640d44b)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running unittests src/bin/mesh-winner.rs (target/release/deps/mesh_winner-df248be647684a5d)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/incidence_review.rs (target/release/deps/incidence_review-4d4f9e15b44da3d0)",
+        "status": "ok",
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/review_regressions.rs (target/release/deps/review_regressions-a046061fc38b51d7)",
+        "status": "ok",
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/storage_review.rs (target/release/deps/storage_review-1032782b7dc87d9c)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/surface_review.rs (target/release/deps/surface_review-49acdac9b9df75c6)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running tests/winner_review.rs (target/release/deps/winner_review-34b3f38468c5a36c)",
+        "status": "ok",
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Running unittests src/lib.rs (target/release/deps/mesh_reference-0ddfa2acf289be13)",
+        "status": "ok",
+        "passed": 16,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Doc-tests mesh_core",
+        "status": "ok",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Doc-tests mesh_document",
+        "status": "ok",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Doc-tests mesh_gpu",
+        "status": "ok",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Doc-tests mesh_model",
+        "status": "ok",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Doc-tests mesh_prototype",
+        "status": "ok",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      },
+      {
+        "suite": "Doc-tests mesh_reference",
+        "status": "ok",
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered_out": 0
+      }
+    ]
+  },
+  "gate_python_unittest": {
+    "passed": 66,
+    "executor": "CPU Python unittest; internal smoke labels are mocked runner tests"
+  },
+  "separate_final_python_unittest": {
+    "passed": 67,
+    "summary": "../final-python/summary.json",
+    "executor": "CPU Python unittest"
+  },
+  "reference_smoke": {
+    "status": "pass",
+    "backend": "explicit-reference",
+    "adapter": null,
+    "requests": 22,
+    "discovery": true,
+    "idempotent_replay": true,
+    "stale_revision_rejection": true,
+    "preview_discard": true,
+    "undo_redo_native": true
+  },
+  "gpu_smoke": {
+    "status": "pass",
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    },
+    "requests": 22,
+    "discovery": true,
+    "idempotent_replay": true,
+    "stale_revision_rejection": true,
+    "preview_discard": true,
+    "undo_redo_native": true
+  },
+  "gpu_reference_mesh_exact": true,
+  "release_cli_sha256": "653b35830a7854406a5c7f86460ef59b874cc19d85d98db5eb3d0cad820c9a72",
+  "crate_and_runner_source_manifest_unchanged": true,
+  "source_manifest_scope": "Crate Rust/JSON/WGSL/HTML/TOML plus workspace Cargo/toolchain/config files and scripts/check.py; separate Python input hashes are in final-python/summary.json",
+  "ignored_tests": [
+    "test profiling::tests::copy_before_compute_timestamp_diagnostic ... ignored, manual Metal timestamp copy-before-compute diagnostic"
+  ]
+}

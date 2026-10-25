@@ -1,0 +1,24 @@
+{
+  "status": "passed",
+  "method": "Markdown local file/image targets; URL schemes and anchor-only links excluded; fragment existence not claimed",
+  "files": 15,
+  "targets": 480,
+  "missing": [],
+  "input_sha256": {
+    "README.md": "1a5c0509063f1d89a0dd9bd8d5a255a4d54f37c63436d7a2516f00c2431fdb72",
+    "docs/README.md": "a146eba4c7152f0fd0308de518ef7979f3f8d5f0d5c3cd277744fa66161524ad",
+    "docs/agent-guide.md": "5500c54305790aeb841d2f4bf4216556b31710da25b607a5233836fe043bc4a1",
+    "docs/authored-surface-paths.md": "91f54d33b4074586a2d762fd3bc0897e8241b606d5ba8c062111b95e4b7edfb7",
+    "docs/verification-history.md": "63229ae2dd2f19c6aff09fa4eabf741b89d396b0ad311cee21e145fcb127da9b",
+    "artifacts/authored-surface-paths/checks/README.md": "7772424fadb00b359b98adf226d8363aea2db9f2583068587b60b4436c52a07c",
+    "artifacts/authored-surface-paths/checks/build-manifests/README.md": "d237774eec2e80159268e1283766cbdc956a076c7993fef568934ef4a01878ca",
+    "artifacts/authored-surface-paths/checks/command-schema/README.md": "2b5893411b33dcd72201b4eacf5cb5577a85d6c4889b9ce8ef297f9771175730",
+    "artifacts/authored-surface-paths/checks/discovery-review/README.md": "182b5b1743637bb958defaadefec6b4b381bf65f192e7ffac4d8631407926753",
+    "artifacts/authored-surface-paths/checks/final-gate/README.md": "46ba0ad0d775397948f0a200a7c359afb934dc6b3611a94b1edee4b2de786062",
+    "artifacts/authored-surface-paths/checks/final-python/README.md": "97d6a9da556f835c397752e58bf9f2bc8e41762bdbe5094dd981266870ea771d",
+    "artifacts/authored-surface-paths/checks/focused/README.md": "9104138d9067597cfbeb2878c22bc0febf224e78008b2e99c6a9b954e117b1bd",
+    "artifacts/authored-surface-paths/review/README.md": "a2e08b3c72e9f301a0c75cd8e285937ec13f183ca252525b03afe12c34cc202c",
+    "artifacts/authored-surface-paths/verification.md": "63a5bb3cb39a5de743cde66d78419aa12630e38b2fc851da6db2f82b35954f72",
+    "artifacts/authored-surface-paths/workflow/README.md": "28ba2ddbdadc2d9f3f266259ebc22c7129c18baecce2f3ee56e90cfa3ca0544d"
+  }
+}

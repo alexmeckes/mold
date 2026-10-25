@@ -228,6 +228,9 @@ pub enum Edit {
         graph: Target,
         params: Box<crate::program_quad_profile_network_extended::ProgramParams>,
     },
+    SurfaceProfilePaths {
+        params: Box<crate::program_surface_profile_paths::ProgramParams>,
+    },
     SurfaceProfileNetwork {
         graph: Target,
         params: Box<crate::program_surface_profile_network::ProgramParams>,
@@ -1514,6 +1517,9 @@ impl Edit {
                     params: crate::program_quad_profile_network_extended::compile(params, p)?,
                 }
             }
+            Self::SurfaceProfilePaths { params } => SelectionOperation::SurfaceProfilePaths {
+                params: Box::new(crate::program_surface_profile_paths::compile(params, p)?),
+            },
             Self::SurfaceProfileNetwork { params, .. } => {
                 SelectionOperation::SurfaceProfileNetwork {
                     graph: String::new(),
@@ -2729,6 +2735,7 @@ impl Program {
                         crate::program_quad_profile_network_extended::validate_targets(
                             operation, target,
                         )?;
+                        crate::program_surface_profile_paths::validate_targets(operation, target)?;
                         crate::program_surface_profile_network::validate_targets(
                             operation, target,
                         )?;

@@ -1,0 +1,18 @@
+{
+  "command": [
+    "cargo",
+    "test",
+    "--release",
+    "-p",
+    "mesh-document",
+    "--lib",
+    "authored_",
+    "--locked",
+    "--",
+    "--nocapture"
+  ],
+  "cwd": "/Users/alexmeckes/Documents/ChatGPT/geometry",
+  "CARGO_PROFILE_RELEASE_LTO": "off",
+  "executor": "test-reference for modeling; CPU schema/native checks",
+  "utc": "2026-10-25T05:11:00.247525+00:00"
+}

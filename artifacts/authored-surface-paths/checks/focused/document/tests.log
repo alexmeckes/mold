@@ -1,0 +1,23 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 4m 42s
+     Running unittests src/lib.rs (target/release/deps/mesh_document-8c87f3b6f57f88ea)
+
+running 13 tests
+test guards::tests::pins_use_base_identity_and_exact_authored_bound ... ok
+test program_directional_shell::tests::scalar_compilation_preserves_authored_f64_controls ... ok
+test program_surface_profile_paths::tests::authored_path_scalar_compilation_preserves_f64_and_checks_targets ... ok
+test program_constrained_form::tests::scalar_compilation_keeps_authored_controls_in_f64 ... ok
+test program_connected_bevel::tests::every_authored_scalar_is_lossless_f64 ... ok
+test program_quad_connections::tests::every_authored_float_control_accepts_parameters ... ok
+test schema::tests::authored_surface_profile_paths_discovery_exposes_typed_contracts ... ok
+test program_surface_profile_paths::tests::authored_path_malformed_graphs_reject_without_publishing ... ok
+test native::tests::authored_surface_profile_paths_capability_guards_all_api_shapes_and_ledgers ... ok
+test program_surface_profile_paths::tests::authored_path_selection_wrapper_resolves_faces_and_rejects_wrong_kind_atomically ... ok
+test native::tests::authored_surface_profile_paths_capability_guard_retains_undone_branched_requests ... ok
+test program_constrained_form::tests::named_wrappers_preserve_authored_f64_and_resolve_all_samples ... ok
+test program_surface_profile_paths::tests::authored_path_program_preview_replay_native_regeneration_and_atomic_rejection ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 181 filtered out; finished in 1.74s
+

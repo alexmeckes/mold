@@ -1,0 +1,9 @@
+{
+  "status": "pass",
+  "base_manifest": "artifacts/local/authored-path-api-tuning-current-t_93uasz/source-manifest.json",
+  "changed_files": [
+    "crates/mesh-document/src/operation-contracts.json",
+    "crates/mesh-model/tests/authored_surface_profiles.rs"
+  ],
+  "unchanged": "all Rust production source, WGSL, schemas source, Cargo and toolchain inputs; only test additions and contract prose differ"
+}

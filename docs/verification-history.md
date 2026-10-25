@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [authored surface-path milestone](../artifacts/authored-surface-paths/verification.md)
+adds paths independent of source edges, sampled circular turns and station controls,
+concave closed borders, and one shared-topology branch. The curved panel has
+**678 cage → 1,436 shell → 5,744 subdivision quads**. Eight complete CPU/Metal mesh
+pairs and eight GLB pairs agree exactly; all sixteen exports validate without
+errors or warnings. Both native cages restore parameters and derive their finishes
+with zero detected intersections. The final gate passes **1,744 Rust tests**,
+strict Clippy and reference/Metal smoke; the final Python suite passes **67 tests**.
+High-valence interior fill and finite smoothing loss remain explicit: the branch
+junction has a worst sampled normal deviation of **33.3176°** against the cage.
+Native bounds and precision guards are unchanged. Optimization remains paused.
+
 The [surface-following profile milestone](../artifacts/surface-profiles/verification.md)
 adds curved-source runs, bounded T/Y junctions, convex closed borders and controlled
 terminations. The editable shoulder has **909 cage → 1,850 shell → 7,400 subdivision
