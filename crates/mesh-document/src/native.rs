@@ -914,7 +914,35 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "dimensional_junction_modeling_v1",
+        diagnostic: "dimensional profile junctions and blending rows require dimensional_junction_modeling_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_dimensional_junction_modeling,
+                uses_dimensional_junction_modeling,
+                uses_dimensional_junction_modeling,
+            )
+        },
+    },
 ];
+
+fn uses_dimensional_junction_modeling<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                matches!(
+                    object.get("kind").and_then(|v| v.as_str()),
+                    Some("dimensional_profile_junction" | "boundary_blending_rows")
+                ) || object.values().any(visit)
+            }
+            serde_json::Value::Array(array) => array.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed dimensional junction data serializes"))
+}
 
 fn uses_full_profile_junctions<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {

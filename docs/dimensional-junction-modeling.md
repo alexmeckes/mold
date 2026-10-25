@@ -1,0 +1,257 @@
+# Dimensional junction modeling
+
+Optimization remains paused. This milestone separates a bounded junction patch,
+physical section controls, multiple joining rows and existing constrained fairing.
+It does not implement an unassisted full remesher. Construction and acceptance
+must retain the distinction between CPU topology planning, configured recipe
+execution and CPU publication validation.
+
+The operations are `dimensional_profile_junction` and `boundary_blending_rows`.
+Discover each with `describe_operation` before constructing requests. The
+acceptance matrix below is a declared requirement, **not a recorded passing
+result**.
+
+## Bounded modeling contracts
+
+The dimensional junction accepts three or four explicitly authored incoming
+sections for T/Y or X layouts. A supported complete even central quad fan and its
+complete first collar are required; an arbitrary quad disk is insufficient.
+Incoming boundary spans may have unequal counts and must be disjoint, complete
+physical sections. Boundary, center and radial anchors address the current
+source geometry. The original panel's full-section witnesses must include floor,
+floor collar, walls, shoulder collar and shoulder transition. The independent Y
+has actual floor, two walls and two upper shoulders, with no separate collars.
+Selecting a broad context while changing only an outer shoulder does not
+demonstrate full-section shaping. The validator checks ordered, resolvable,
+transverse rows with coherent signed height; physical band classification remains
+an independent witness and caller responsibility.
+
+Select 1..256 distinct quads with a complete even central fan of 6..16 quads and
+its first collar, strictly inside the selected disk. Fans of six, eight and ten
+use alternating redistribution with source-vertex correspondence. Fans of twelve,
+fourteen and sixteen use a generated quartet grid; they have no one-to-one core
+vertex correspondence. The coarse dimensional stage shapes the selected
+interior before core replacement. Its ideal/represented controls and the core
+replacement have their own f64-to-f32 precision audits. There is no separate
+single precision audit of every final composite coordinate.
+
+`max_motion` bounds original coarse controls and corresponding alternating-core
+vertices, including their final represented displacement from the original source.
+Generated quartet vertices instead use the conservative `max_distance` surface
+bound. The final composed represented surface is also checked against the
+original source with `max_distance`. Both distances are positive and at most
+`1e6`; `iterations` is 1..4096 and `tolerance` is in `(0,1]`. Tolerance measures
+normalized corner-area deficit for alternating cores or the represented harmonic
+residual for quartet grids; it does not waive strict convexity, contact or precision
+checks. Exact incoming spans and exterior fields survive both stages.
+The bounded quartet fallback accepts its first core-valid layout before the final
+composed audits. Those audits can still reject it without trying later layouts;
+fallback is not a search for a globally feasible or better-quality junction.
+
+Per-section width, depth, shoulder radius and blend length must generate interior
+guides that affect geometry. Signed depth distinguishes a recess from raised
+relief in the source section frame; preserve the actual source sign rather than
+flipping the original panel to fit the new operation. Fixed incoming positions retain their original
+dimensions; an interior dimensional control does not resize an exact incoming
+mouth. A branch-angle variant therefore authors a different source fixture and
+corresponding independent target before construction. It cannot be simulated by
+moving one generated guide by a tiny amount. Check the discovered contract for
+the final supported fan, face, vertex and precision limits.
+
+`boundary_blending_rows` retains the existing row-control disk bound of 64 quads
+and 81 patch vertices. Each strip has 2..32 station directions and a `spacing`
+matrix indexed by depth then station. Its 1..8 depths contain positive incremental
+physical distances, rather than normalized interpolation fractions. At depth
+zero the operation uses the normalized authored direction. At later depth `d`
+it normalizes the blend of that direction weighted by `slope_falloff^d` and the
+original source continuation direction weighted by `1-slope_falloff^d`.
+Targets accumulate from the preceding target. `slope_falloff` lies in `[0,1]`.
+Unsupported continuation fans, overlapping controls, inverted quads or violated
+motion/distance/boundary-angle bounds must reject atomically.
+
+Use regenerated `vertices.controls` and `vertices.row_I_depth_D` roles as
+count-checked downstream pins. `vertices.row_I` aliases its first depth. Compose
+existing [constrained fairing](constrained-subdivision-modeling.md) on a separately
+resolved supported disk. Its finite bending reduction, constraints and existing
+resource limits still apply. Reaudit physical locks on the final represented
+surface after topology changes; a retired source face is not a persistent sample
+address.
+
+## Frozen fixtures and parameter matrix
+
+The original curved-panel comparison retains the exact original dimensions,
+source, ten physical 17-by-17 grids, both junction targets and all 2,890 samples.
+Neither alignment nor omission of samples is permitted. Changing a candidate
+parameter does not authorize replacing these original-panel targets.
+
+The separately authored oblique Y armor-channel target is defined in
+[`dimensional_junction_oracles.py`](../scripts/dimensional_junction_oracles.py).
+Its baseline has branch angles `[-95,25,145]` degrees, unequal incoming counts
+`[7,9,11]`, length `5`, full width `1.6`, depth `0.35`, shoulder radius `0.25`,
+blend length `2`, and quadratic source curvature `0.01`. Its compact cubic channel
+union on a quadratic sheet is deliberately independent of the kernel's guide
+generation. These height targets are finite physical expectations, not analytic
+continuity guarantees. Fixed source mouths use full width `2`, depth `0.45` and
+shoulder radius `0.2`, measured separately from the interior dimensional targets.
+Their seven mandatory feature samples explicitly include both lips, both
+shoulder-to-wall tangencies, both wall-to-floor corners and the floor center;
+the longer rows add shoulder/floor samples. They have real floor, wall and upper
+shoulder segments, without separate collar bands. The original panel retains its
+own five-band witness requirement. The acceptance manifest predeclares eleven variants:
+
+| Variant family | Declared changes from baseline |
+| --- | --- |
+| Nominal | All original independent Y values |
+| Width | `0.9×`, `1.1×` |
+| Depth | `0.9×`, `1.1×` |
+| Shoulder radius | `0.9×`, `1.1×` |
+| Blend length | `0.9×`, `1.1×` |
+| Second branch angle | `−10°`, `+10°` |
+
+Each variant target is derived solely from its authored source parameters, frozen
+before candidate tuning. All eleven retain positive section dimensions and shoulder radius
+at most `min(width/4, abs(depth))`, matching the actual operation bound. Independent oracle tests require each changed control to
+alter the target by more than `0.001` model units on a fixed physical lattice.
+This checks target sensitivity; actual operation sensitivity needs construction
+evidence. T and X model fixtures also require independently specified expectations;
+they do not substitute for the independent oblique Y workflow.
+
+## Acceptance matrix
+
+| Requirement | Evidence and gate |
+| --- | --- |
+| Original-panel quality | Same ten grids and 2,890 samples; complete height, normal and finite normal-variation metrics; all per-domain deltas and increases retained |
+| Joint junction quality | Both original junction normal RMS targets improve by at least 1%; height RMS/max and variation RMS/max have zero regression budget |
+| Independent Y variants | Authored source/target manifest hashes; every meaningful variant constructed and compared with its own frozen independent target |
+| Full-section shaping | Connected disk and actual floor/wall/shoulder witnesses; all five bands for the original panel; independently measured dimensional effects from all four controls |
+| Exact retention | Incoming ordered positions/edges and exterior positions, topology, UV0/UV1, colors, material, shading, crease and seam fields |
+| Multiple rows | Every depth and station matches its independently reconstructed physical target; spacing and falloff change geometry; full fan/overlap failures are atomic |
+| Composition | Existing constrained-fairing reduction and locked rows, complete finite subdivision, and a valid centered area-normal `quad_shell` with its own subdivision; complete represented paired-thickness audit |
+| Execution | Actual reference and Metal executors named; complete indexed mesh comparison and exports; no inferred GPU pass or silent fallback |
+| Editing and recovery | Meaningful scalar edits, private preview commit/discard, request replay, undo/redo, baseline and edited native reopen and downstream regeneration |
+| Persistence | Existing 64 MiB native bound and 1,024-face shell-source limit; exact scoped references; no native-format or serialization change |
+
+The offline probe initially proposes zero height/variation regression budgets.
+The nominal original-panel acceptance freezes these strict joint gates. They must
+not be loosened to obtain a pass. `--gates` supports explicitly labeled diagnostic
+budgets; such a diagnostic is not the nominal acceptance. No joint quality pass is
+claimed here.
+The prior [full-profile result](full-profile-junctions.md#recorded-result-and-regressions)
+has known variation and height regressions and is retained unchanged.
+
+Freeze a manifest, run the independent tests, or evaluate a complete published
+finite-subdivision mesh in fresh ignored directories:
+
+```sh
+python3 scripts/verify_dimensional_junctions.py --out artifacts/local/dimensional-manifest
+python3 -m unittest discover -s scripts -p test_dimensional_junctions.py
+python3 scripts/verify_dimensional_junctions.py \
+  --candidate artifacts/local/my-junction/quality/model.mesh.json.gz \
+  --out artifacts/local/dimensional-quality
+```
+
+The driver writes full measurements and deltas even when joint metric gates fail.
+It supplies original-panel quality evidence only. It does not establish new API
+construction, backend parity, exports or native recovery.
+
+The separate construction driver accepts an independently authored native source
+and a frozen fixture JSON containing `source_native`, `params`, a count-checked
+program `target`, source `selected_faces`, and ordered full-band
+`incoming_sections`. Optional `finishing_steps` compose independently authored
+multiple rows and constrained fairing. Source IDs in offline witnesses remain
+scoped to that exact source; program dependencies use semantic targets. An angle
+variant supplies a separately constructed native source and its declared `variant`
+name. Do not relabel the original source as an angle edit.
+
+`prepare_dimensional_y_fixture.py` gives the independently authored rings stable
+semantic material regions for the full patch and row subdisk. It also seeds
+nonconstant globally continuous affine UV0, UV1 and RGBA fields, smooth shading,
+and seam/crease witnesses on fixed mouths and the retained exterior perimeter.
+No retired core edge is marked. The fixture records this exact policy and the
+construction driver checks it is populated before testing retention; zero UVs or
+absent optional channels cannot stand in for attribute-transfer evidence.
+
+```sh
+python3 scripts/verify_dimensional_junction_workflow.py \
+  --fixture artifacts/local/my-y-source/fixture.json --mode both \
+  --binary target/release/mesh-cli --out artifacts/local/dimensional-y-workflow
+```
+
+The construction driver checks ±10% physical edits to all four dimensional
+controls, more than `0.001` model units of motion at matched retained source
+controls, exact source retention, preview/replay/undo/redo,
+native reopening, complete subdivision, shelling and subdivision of the shell.
+It measures all eleven declared Y variants when run on baseline and both angle
+source fixtures. CPU/Metal comparisons use complete indexed meshes. The shell
+oracle independently checks the full represented paired-offset vertex multiset.
+The row audit regenerates the junction-only prefix, reconstructs every depth and
+station target from explicit source columns, and checks the final rows after
+fairing against those targets. It does not infer source correspondence from a
+convenient candidate nearest point.
+The standalone [two-depth row example](examples/boundary-blending-rows.jsonl)
+has passed all eight requests on explicit reference and Apple M5 Pro/Metal,
+including a real 10% spacing edit, with equal complete indexed final meshes.
+A separate `0.5→0.75` falloff edit changes the represented vertex set by
+`0.0106802041` model units and also has exact CPU/Metal mesh parity.
+The final nominal reference cage has 305 vertices, 592 edges and 288 quads, with
+one component, 32 boundary edges, complete UV0/UV1/RGBA and no represented-triangle
+intersections. The 21-face two-depth strip preserves all ten controls exactly
+through the separate 30-face constrained fairing. Its finite bending measure
+decreases from `0.1893632554` to `0.1510483494`; the frozen source-facepoint error
+is `0.04023246` within its loose `0.5` feasibility bound. This is not an exact
+subdivision position lock or a broad quality-improvement claim. Independent row
+target error is at most `2.40e-7` model units. All four physical Y grids retain
+all 1,156 samples after one complete open-sheet subdivision. Against its
+independent central target, the nominal height RMS/max errors are
+`0.072946605/0.314443859` model units and normal RMS/max errors are
+`18.97944/55.48434` degrees. Full coverage does not establish fidelity; no
+independent Y fidelity threshold or broad quality pass is established.
+
+Directional Z shelling correctly rejects the exact vertical incoming walls.
+The appropriate existing area-normal `quad_shell` also rejects the nominal cage,
+at the unchanged dimension-relative f32 placement bound: the reported local
+feature bound is `0.03252818` model units. No shell or shell subdivision pass
+is established. These finishing failures remain required failures while the
+independent cage variants, recovery, quality samples and backend comparisons run.
+The frozen +10° branch source is rejected on both explicit reference and Apple
+M5 Pro/Metal at coarse-profile f32 target placement. Both actual runs verify
+that rejection preserves the exact published source mesh and revision; downstream
+construction, recovery, subdivision and quality are unexecuted for that variant.
+The −10° source produces a cage and complete open-subdivision measurements on
+both reference and Metal, with exact complete indexed mesh and GLB byte parity.
+Its area-normal shell rejects on both at the strict placement bound.
+Separate runs can be compared without repeating geometry using
+`scripts/summarize_dimensional_junction_runs.py`; empty rejected-candidate sets
+never establish mesh parity.
+Superseded source/constraint preparation failures remain separate evidence.
+
+The original-panel feasibility probe uses the exact retained source, full original
+five-band incoming spans and signed physical depths. Its corrected selection is
+a genuine 242-face disk with 70 boundary edges and all 45 physical mouth vertices
+on that boundary. Existing shoulder-edge connector paths and the three complete
+cross-section barriers define the disk; the source stays unchanged. Count-checked
+geometric queries regenerate the same selection. It records rejection without
+shortening the spans or reorienting the source; if construction succeeds, the
+strict unchanged-target joint gate remains mandatory:
+
+```sh
+python3 scripts/probe_original_dimensional_junction.py \
+  --binary target/release/mesh-cli --out artifacts/local/dimensional-original-probe
+```
+
+The superseded 170-face probe used the prior operation's arbitrary spans and
+therefore did not demonstrate true physical incoming mouths. The corrected actual
+242-face probe rejects the actual mixed signed section heights relative to a
+straight lip baseline: curved or scalloped backgrounds of this kind are unsupported,
+with exact published mesh and revision preserved. No candidate was published, so
+the unchanged original 2,890-sample quality requirement remains unmet by the new
+operation. The retained prior result independently fails the
+strict joint gates because variation RMS/max and legacy maximum height regress,
+even though its two normal-RMS targets improve. Rejection and prior-result
+measurements must not be presented as a new passing milestone.
+
+Full-history edited
+native files previously exceeded 64 MiB; staged finishing files approached that
+bound. Further meaningful edit history must be measured rather than assumed to
+fit. Keep retained evidence immutable and put new construction evidence in a
+fresh directory under `artifacts/local/`.

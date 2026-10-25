@@ -238,6 +238,7 @@ pub fn bundle() -> Value {
             "export_glb": "Owned glTF 2.0 binary export, split triangle corners, material groups, UV0/UV1, linear RGBA, area-weighted split normals and triangle tangents. Z-up to Y-up root rotation; pivot rebases positions. External URI textures and explicit alpha modes; Audited MikkTSpace tangents for compatible UV0 and geometry; normal mapping rejects undefined or invalid tangent frames. Other materials may use explicitly marked ORTHOGONAL_FALLBACK frames, which are not normal-map compatible. No texture embedding or skinning."
         },
         "semantics": {
+            "dimensional_junction_modeling": "Dimensional T/Y/X junctions and explicit multi-depth physical blending strips; topology and represented geometry bounds apply; dimensional_junction_modeling_v1 native recovery.",
             "boundary_row_controls": "Authored complete joining-row directions and physical spacing with represented audits; topology-preserving bounded disk edits and full_profile_junctions_v1 native recovery.",
             "full_profile_junctions": "Bounded center-pole redistribution within a full-profile disk, connected boundary-row controls, existing local constrained finishing and full_profile_junctions_v1 native recovery.",
             "surface_topology_transitions": "Generated pole replacements, ordered shoulder transitions and tangent-controlled junction patches; count-checked targets and surface_topology_transitions_v1 native recovery.",

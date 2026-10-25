@@ -107,6 +107,7 @@ fn native_capability_order_is_stable() {
             "authored_path_finishing_v1",
             "surface_topology_transitions_v1",
             "full_profile_junctions_v1",
+            "dimensional_junction_modeling_v1",
         ]
     );
 }
@@ -7116,6 +7117,111 @@ fn full_profile_capability_guards_all_api_shapes_and_ledgers() {
             crate::program_boundary_row_control::tests::variant_program()
         } else {
             crate::program_profile_junction::tests::variant_program()
+        };
+        let mut nested = program.clone();
+        nested.steps = vec![program::Step {
+            name: "body".into(),
+            action: program::Action::Body {
+                steps: program.steps.clone(),
+                outputs: Default::default(),
+            },
+        }];
+        for command in [
+            direct,
+            selection,
+            Command::DefineProgram {
+                program: program.clone(),
+            },
+            Command::DefineProgram {
+                program: nested.clone(),
+            },
+        ] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                match location {
+                    0 => state.history[0].commands = vec![command.clone()],
+                    1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    _ => {
+                        state.history.clear();
+                        state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                    }
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} location {location}"
+                );
+            }
+        }
+        for definition in [program, nested] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let program = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = program,
+                    1 => state.history[0].before.program = program,
+                    _ => state.history[0].after.program = program,
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} program location {location}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn dimensional_junction_capability_guards_all_api_shapes_and_ledgers() {
+    let capability = "dimensional_junction_modeling_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&capability.into())
+    );
+    for kind in ["boundary_blending_rows", "dimensional_profile_junction"] {
+        let params = if kind == "boundary_blending_rows" {
+            crate::program_dimensional_junction::tests::params()
+        } else {
+            crate::program_dimensional_junction::tests::junction_params()
+        };
+        let direct_parameters = if kind == "boundary_blending_rows" {
+            serde_json::json!({"faces":[],"pins":[],"params":params})
+        } else {
+            serde_json::json!({"faces":[],"params":params})
+        };
+        let selected = serde_json::json!({"kind":kind,"params":params});
+        let direct = Command::Operation {
+            operation: serde_json::from_value(
+                serde_json::json!({"kind":kind,"parameters":direct_parameters}),
+            )
+            .unwrap(),
+            output_prefix: None,
+        };
+        let selection = Command::ApplyToSelection {
+            name: "first".into(),
+            operation: serde_json::from_value(selected).unwrap(),
+            output_prefix: None,
+        };
+        let program = if kind == "boundary_blending_rows" {
+            crate::program_dimensional_junction::tests::variant_program()
+        } else {
+            crate::program_dimensional_junction::tests::junction_variant_program()
         };
         let mut nested = program.clone();
         nested.steps = vec![program::Step {

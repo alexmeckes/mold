@@ -721,3 +721,27 @@ returned `vertices.controls` as pins when composing existing fairing. Preserve
 f64 authored values through programs. Row controls retain fields and topology;
 warped results require explicit source quad diagonals. Boundary-angle and finite
 surface-distance audits do not establish analytic continuity or a quality gain.
+
+### Dimensional junctions and multiple blending rows
+
+Discover `dimensional_profile_junction` and `boundary_blending_rows`; native usage
+requires `dimensional_junction_modeling_v1`. The [feature guide](dimensional-junction-modeling.md)
+states their supported topology and separates construction from quality acceptance.
+The junction requires a complete even central fan, an interior collar and three
+or four disjoint physical boundary sections. Width, signed depth, shoulder radius
+and blend length affect interior geometry while incoming mouths stay exact.
+These are target controls, not exact final dimensions where branch influences overlap.
+Preserve authored f64 values; the coarse shaping and generated core each undergo
+precision checks, followed by the composed source-to-result distance audit.
+Curved or scalloped sections with mixed signed heights about the straight lip
+baseline reject. A valid junction does not guarantee shell feasibility: retain
+strict placement bounds and inspect downstream rejection diagnostics. The frozen
+workflow currently has unresolved curved-section, angle-edit and shell failures.
+
+Blending-row spacing is incremental physical distance at each depth and station.
+Use `vertices.row_I_depth_D` or `vertices.controls` as count-checked pins for
+downstream fairing. Depth indices start at zero; `vertices.row_I` aliases depth
+zero. Resolve the row subdisk independently: the junction's 256-face bound does
+not enlarge the row operation's 64-face/81-vertex bound. Recheck physical rows and
+fields after composition, and retain the distinction between finite sampled
+quality, valid construction and analytic continuity.

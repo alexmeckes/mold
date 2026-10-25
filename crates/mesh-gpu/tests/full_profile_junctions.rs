@@ -226,3 +226,63 @@ fn actual_gpu_full_profile_junction_preserves_complete_boundary_and_matches_refe
         assert!(actual.game_attributes.colors.contains_key(&id));
     }
 }
+
+#[test]
+fn actual_gpu_multi_depth_blending_rows_preserve_fields_and_physical_spacing() {
+    let ctx = GpuContext::new().unwrap();
+    let gpu = GpuModelExecutor::new(&ctx).unwrap();
+    eprintln!(
+        "multi-depth rows adapter: {:?}; executor: {}",
+        ctx.adapter_info(),
+        gpu.backend_name()
+    );
+    let (source, faces, _, old) = row_fixture();
+    let params = boundary_blending_rows::Params {
+        boundary_anchor: old.boundary_anchor,
+        anchor_tolerance: old.anchor_tolerance,
+        rows: vec![boundary_blending_rows::Row {
+            start_station: old.rows[0].start_station,
+            directions: old.rows[0].directions.clone(),
+            spacing: vec![old.rows[0].spacing.clone(), vec![0.95; 3]],
+            slope_falloff: 0.5,
+        }],
+        max_displacement: 0.2,
+        max_distance: 0.3,
+        max_boundary_angle_radians: old.max_boundary_angle_radians,
+        allow_sheet_boundary: false,
+    };
+    let plan = boundary_blending_rows::build(&source, &faces, &[], &params).unwrap();
+    let expected = evaluate_reference(&plan).unwrap();
+    let output = gpu.evaluate(&ctx, &plan).unwrap().finish(&ctx).unwrap();
+    let actual = output.mesh();
+    assert_eq!(actual, &expected);
+    validate(actual).unwrap();
+    assert_eq!(actual.faces, source.faces);
+    assert_eq!(actual.edges, source.edges);
+    assert_eq!(actual.game_attributes, source.game_attributes);
+    assert_eq!(plan.vertex_roles["controls"].len(), 6);
+    for (&v, point) in &source.vertices {
+        if !plan.vertex_roles["controls"].contains(&v) {
+            assert_eq!(actual.vertices[&v], *point);
+        }
+    }
+    for depth in 0..2 {
+        for station in 0..3 {
+            let control = plan.vertex_roles[&format!("row_0_depth_{depth}")][station];
+            let previous = if depth == 0 {
+                plan.vertex_roles["boundary"][(params.rows[0].start_station + station) % 16]
+            } else {
+                plan.vertex_roles["row_0_depth_0"][station]
+            };
+            let delta: [f64; 3] = std::array::from_fn(|k| {
+                f64::from(actual.vertices[&control][k]) - f64::from(actual.vertices[&previous][k])
+            });
+            assert!(
+                (delta.iter().map(|x| x * x).sum::<f64>().sqrt()
+                    - params.rows[0].spacing[depth][station])
+                    .abs()
+                    < 1e-6
+            );
+        }
+    }
+}

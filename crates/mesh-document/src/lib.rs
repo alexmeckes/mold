@@ -28,6 +28,7 @@ pub mod program_constrained_form;
 pub mod program_controlled_bevel;
 pub mod program_curved_modeling;
 pub mod program_detail;
+pub mod program_dimensional_junction;
 pub mod program_directional_shell;
 pub mod program_facial;
 pub mod program_features;
@@ -326,6 +327,14 @@ pub enum SelectionOperation {
     },
     ProfileJunctionPatch {
         params: Box<mesh_model::profile_junction_patch::Params>,
+    },
+    DimensionalProfileJunction {
+        params: Box<mesh_model::dimensional_profile_junction::Params>,
+    },
+    BoundaryBlendingRows {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_model::boundary_blending_rows::Params>,
     },
     BoundaryRowControl {
         #[serde(default)]
@@ -2231,6 +2240,19 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             faces: faces()?,
             params: params.clone(),
         },
+        SelectionOperation::DimensionalProfileJunction { params } => {
+            Operation::DimensionalProfileJunction {
+                faces: faces()?,
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::BoundaryBlendingRows { pins, params } => {
+            Operation::BoundaryBlendingRows {
+                faces: faces()?,
+                pins: program_character::resolve_vertices(c, pins.as_deref())?,
+                params: params.clone(),
+            }
+        }
         SelectionOperation::BoundaryRowControl { pins, params } => Operation::BoundaryRowControl {
             faces: faces()?,
             pins: program_character::resolve_vertices(c, pins.as_deref())?,

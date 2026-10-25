@@ -1,6 +1,16 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [profile junction cores and joining rows](full-profile-junctions.md):
+Current work: [dimensional junctions and multiple blending rows](dimensional-junction-modeling.md):
+width, signed depth, shoulder radius and blend length shape a bounded selected
+profile disk before its core is regenerated. Physical joining rows span multiple
+depths and compose with constrained fairing. The independent oblique Y workflow
+and unchanged original curved-panel quality gate have separate acceptance results;
+successful construction alone does not establish a surface-quality improvement.
+Acceptance remains partial: the original curved incoming sections are unsupported,
+and strict f32 placement rejects a frozen angle variant and normal-shell finishing.
+Optimization remains paused.
+
+Previous work: [profile junction cores and joining rows](full-profile-junctions.md):
 bounded center-pole redistribution, full incoming-row direction/spacing controls,
 and composition with existing constrained subdivision fairing. The combined
 230-face fixture region covers all profile bands; the topology replacement itself

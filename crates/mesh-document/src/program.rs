@@ -303,6 +303,14 @@ pub enum Edit {
     ProfileJunctionPatch {
         params: Box<mesh_model::profile_junction_patch::Params<Scalar>>,
     },
+    DimensionalProfileJunction {
+        params: Box<mesh_model::dimensional_profile_junction::Params<Scalar>>,
+    },
+    BoundaryBlendingRows {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<mesh_model::boundary_blending_rows::Params<Scalar>>,
+    },
     BoundaryRowControl {
         #[serde(default)]
         pins: Option<Target>,
@@ -1466,7 +1474,8 @@ impl Edit {
     }
     fn pin_target(&self) -> Option<&Target> {
         match self {
-            Self::BoundaryRowControl { pins, .. }
+            Self::BoundaryBlendingRows { pins, .. }
+            | Self::BoundaryRowControl { pins, .. }
             | Self::SpaceLoop { pins, .. }
             | Self::RemeshTriangles { pins, .. }
             | Self::FitPatchBoundary { pins, .. }
@@ -1649,6 +1658,19 @@ impl Edit {
             },
             Self::ProfileJunctionPatch { params } => SelectionOperation::ProfileJunctionPatch {
                 params: Box::new(crate::program_profile_junction::compile(params, p)?),
+            },
+            Self::DimensionalProfileJunction { params } => {
+                SelectionOperation::DimensionalProfileJunction {
+                    params: Box::new(crate::program_dimensional_junction::compile_junction(
+                        params, p,
+                    )?),
+                }
+            }
+            Self::BoundaryBlendingRows { params, .. } => SelectionOperation::BoundaryBlendingRows {
+                pins: None,
+                params: Box::new(crate::program_dimensional_junction::compile_rows(
+                    params, p,
+                )?),
             },
             Self::BoundaryRowControl { params, .. } => SelectionOperation::BoundaryRowControl {
                 pins: None,
@@ -2781,6 +2803,7 @@ impl Program {
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
                         crate::program_boundary_row_control::validate_targets(operation, target)?;
+                        crate::program_dimensional_junction::validate_targets(operation, target)?;
                         crate::program_profile_junction::validate_targets(operation, target)?;
                         crate::program_surface_topology::validate_targets(operation, target)?;
                         if let Edit::ControlledShoulderTransition {
@@ -3914,7 +3937,8 @@ impl Step {
                     let pin_name = format!("space_pins:{}", self.name);
                     c.selections.insert(pin_name.clone(), selected);
                     match &mut compiled {
-                        SelectionOperation::BoundaryRowControl { pins, .. }
+                        SelectionOperation::BoundaryBlendingRows { pins, .. }
+                        | SelectionOperation::BoundaryRowControl { pins, .. }
                         | SelectionOperation::SpaceLoop { pins, .. }
                         | SelectionOperation::SubdivisionDirectionalHandles { pins, .. }
                         | SelectionOperation::SubdivisionJointFit { pins, .. }

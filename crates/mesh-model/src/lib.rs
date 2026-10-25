@@ -21,10 +21,12 @@ pub mod surface_profile_network;
 pub use quad_bevel_route_controls::{
     Ending as BevelQuadRouteEnding, Params as BevelQuadRouteParams,
 };
+pub mod boundary_blending_rows;
 pub mod boundary_row_control;
 pub mod controlled_quad_bevel;
 pub mod controlled_shoulder_transition;
 pub mod curve_sculpt;
+pub mod dimensional_profile_junction;
 pub mod directional_quad_shell;
 mod fit_patch_boundary;
 pub mod generated_pole_patch;
@@ -545,6 +547,15 @@ pub enum Operation {
     ProfileJunctionPatch {
         faces: Vec<FaceId>,
         params: Box<profile_junction_patch::Params>,
+    },
+    DimensionalProfileJunction {
+        faces: Vec<FaceId>,
+        params: Box<dimensional_profile_junction::Params>,
+    },
+    BoundaryBlendingRows {
+        faces: Vec<FaceId>,
+        pins: Vec<VertexId>,
+        params: Box<boundary_blending_rows::Params>,
     },
     BoundaryRowControl {
         faces: Vec<FaceId>,
@@ -2040,6 +2051,16 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::ProfileJunctionPatch { faces, params } => {
             return profile_junction_patch::build(source, faces, params);
         }
+        Operation::DimensionalProfileJunction { faces, params } => {
+            return dimensional_profile_junction::build(source, faces, params);
+        }
+        Operation::BoundaryBlendingRows {
+            faces,
+            pins,
+            params,
+        } => {
+            return boundary_blending_rows::build(source, faces, pins, params);
+        }
         Operation::BoundaryRowControl {
             faces,
             pins,
@@ -2750,6 +2771,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::IrregularQuadFill { .. }
         | Operation::ProfileJunctionPatch { .. }
         | Operation::BoundaryRowControl { .. }
+        | Operation::BoundaryBlendingRows { .. }
+        | Operation::DimensionalProfileJunction { .. }
         | Operation::TangentJunctionPatch { .. }
         | Operation::GeneratedPolePatch { .. }
         | Operation::ControlledShoulderTransition { .. }

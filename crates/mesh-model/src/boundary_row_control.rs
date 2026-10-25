@@ -32,6 +32,41 @@ pub fn build(
     pins: &[VertexId],
     p: &Params,
 ) -> Result<OperationPlan, ModelError> {
+    // Bound the compatibility copy before allocating depth metadata.
+    if p.rows.is_empty() || p.rows.len() > 16 {
+        return Err(invalid(
+            "boundary row requires 1..64 distinct quads, 1..16 rows, finite anchor and positive bounded distances/angle",
+        ));
+    }
+    if p.rows.iter().any(|row| {
+        !(2..=32).contains(&row.directions.len()) || row.spacing.len() != row.directions.len()
+    }) {
+        return Err(invalid(
+            "boundary rows require 2..32 contiguous station directions with matching spacing",
+        ));
+    }
+    let mut plan = build_depths(
+        source,
+        faces,
+        pins,
+        p,
+        &p.rows
+            .iter()
+            .map(|r| (vec![r.spacing.clone()], 1.))
+            .collect::<Vec<_>>(),
+    )?;
+    plan.vertex_roles
+        .retain(|name, _| !name.contains("_depth_"));
+    Ok(plan)
+}
+
+pub(crate) fn build_depths(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    p: &Params,
+    depths: &[(Vec<Vec<f64>>, f64)],
+) -> Result<OperationPlan, ModelError> {
     if faces.is_empty()
         || faces.len() > 64
         || p.rows.is_empty()
@@ -145,7 +180,7 @@ pub fn build(
     let mut targets = BTreeMap::new();
     let mut stations = BTreeSet::new();
     let mut rows = vec![];
-    for row in &p.rows {
+    for (row_index, row) in p.rows.iter().enumerate() {
         if row.directions.len() < 2
             || row.directions.len() > 32
             || row.spacing.len() != row.directions.len()
@@ -215,7 +250,102 @@ pub fn build(
                 ));
             }
         }
-        rows.push(controls);
+        let (spacing_levels, falloff) = &depths[row_index];
+        let depth = spacing_levels.len();
+        let mut previous = (0..row.directions.len())
+            .map(|i| boundary[(row.start_station + i) % boundary.len()])
+            .collect::<Vec<_>>();
+        if depth > 1 {
+            for i in 0..controls.len() - 1 {
+                let expected = [previous[i], previous[i + 1], controls[i + 1], controls[i]];
+                let count = polygons
+                    .iter()
+                    .filter(|quad| {
+                        (0..4).any(|start| {
+                            (0..4).all(|j| quad[(start + j) % 4] == expected[j])
+                                || (0..4).all(|j| quad[(start + 4 - j) % 4] == expected[j])
+                        })
+                    })
+                    .count();
+                if count != 1 {
+                    return Err(unsupported(
+                        "blending rows require complete boundary-to-first-row quad strips",
+                    ));
+                }
+            }
+        }
+        rows.push((row_index, 0, controls.clone()));
+        for (level, spacing_level) in spacing_levels.iter().enumerate().skip(1) {
+            let mut following = vec![None; controls.len()];
+            for i in 0..controls.len() - 1 {
+                let a = controls[i];
+                let b = controls[i + 1];
+                let candidates = polygons
+                    .iter()
+                    .filter_map(|quad| {
+                        let j = quad.iter().position(|v| *v == a)?;
+                        let (na, nb) = if quad[(j + 1) % 4] == b {
+                            (quad[(j + 3) % 4], quad[(j + 2) % 4])
+                        } else if quad[(j + 3) % 4] == b {
+                            (quad[(j + 1) % 4], quad[(j + 2) % 4])
+                        } else {
+                            return None;
+                        };
+                        if na == previous[i] || nb == previous[i + 1] {
+                            None
+                        } else {
+                            Some((na, nb))
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                if candidates.len() != 1 {
+                    return Err(unsupported(
+                        "blending rows require a unique complete quad strip at every depth",
+                    ));
+                }
+                for (index, vertex) in [(i, candidates[0].0), (i + 1, candidates[0].1)] {
+                    if following[index].is_some_and(|v| v != vertex) {
+                        return Err(unsupported("blending row strip continuations disagree"));
+                    }
+                    following[index] = Some(vertex);
+                }
+            }
+            let following = following
+                .into_iter()
+                .map(Option::unwrap)
+                .collect::<Vec<_>>();
+            for (i, &control) in following.iter().enumerate() {
+                if rim.contains(&control)
+                    || pinned.contains(&control)
+                    || targets.contains_key(&control)
+                {
+                    return Err(invalid(
+                        "blending rows must be interior, distinct and unpinned",
+                    ));
+                }
+                let original = sub(source.vertices[&control], source.vertices[&controls[i]]);
+                let original_length = dot(original, original).sqrt();
+                let authored_length = dot(row.directions[i], row.directions[i]).sqrt();
+                let weight = falloff.powi(level as i32);
+                let direction = std::array::from_fn(|k| {
+                    weight * row.directions[i][k] / authored_length
+                        + (1. - weight) * original[k] / original_length
+                });
+                let length = dot(direction, direction).sqrt();
+                if !length.is_finite() || length <= 1e-12 || dot(original, direction) <= 0. {
+                    return Err(unsupported(
+                        "blending row direction must continue into the strip",
+                    ));
+                }
+                let base = targets[&controls[i]];
+                let target =
+                    std::array::from_fn(|k| base[k] + spacing_level[i] * direction[k] / length);
+                targets.insert(control, target);
+            }
+            previous = controls;
+            controls = following;
+            rows.push((row_index, level, controls.clone()));
+        }
     }
     let mut mesh = source.clone();
     let scale = quad_support_rows::feature_scale(source, faces)?;
@@ -294,8 +424,12 @@ pub fn build(
     plan.vertex_roles
         .insert("controls".into(), targets.keys().copied().collect());
     plan.vertex_roles.insert("pinned".into(), pins.to_vec());
-    for (i, row) in rows.into_iter().enumerate() {
-        plan.vertex_roles.insert(format!("row_{i}"), row);
+    for (i, level, row) in rows {
+        if level == 0 {
+            plan.vertex_roles.insert(format!("row_{i}"), row.clone());
+        }
+        plan.vertex_roles
+            .insert(format!("row_{i}_depth_{level}"), row);
     }
     boundary_extrude::install_edge_role(&mut plan, "matched_boundary", &matched);
     boundary_extrude::install_edge_role(&mut plan, "sheet_boundary", &sheet);
@@ -533,6 +667,85 @@ mod tests {
                 .contains("sampled boundary angle")
         );
     }
+    #[test]
+    fn multi_depth_strips_preserve_fields_and_reject_overlap_and_pins() {
+        let (source, faces, p) = fixture();
+        let mut params = boundary_blending_rows::Params {
+            boundary_anchor: p.boundary_anchor,
+            anchor_tolerance: p.anchor_tolerance,
+            rows: vec![boundary_blending_rows::Row {
+                start_station: p.rows[0].start_station,
+                directions: p.rows[0].directions.clone(),
+                spacing: vec![p.rows[0].spacing.clone(), p.rows[0].spacing.clone()],
+                slope_falloff: 0.5,
+            }],
+            max_displacement: 0.4,
+            max_distance: 0.5,
+            max_boundary_angle_radians: 0.5,
+            allow_sheet_boundary: true,
+        };
+        for spacing in [
+            vec![],
+            vec![vec![1.]],
+            vec![vec![f64::NAN; 2]],
+            vec![vec![0.; 2]],
+        ] {
+            let mut invalid = params.clone();
+            invalid.rows[0].spacing = spacing;
+            assert!(boundary_blending_rows::build(&source, &faces, &[], &invalid).is_err());
+        }
+        let plan = boundary_blending_rows::build(&source, &faces, &[], &params).unwrap();
+        assert_eq!(plan.vertex_roles["controls"].len(), 4);
+        assert_eq!(plan.vertex_roles["row_0_depth_1"].len(), 2);
+        assert_eq!(plan.topology.faces, source.faces);
+        assert_eq!(plan.topology.edges, source.edges);
+        assert_eq!(plan.topology.game_attributes, source.game_attributes);
+        for (&v, point) in &source.vertices {
+            if !plan.vertex_roles["controls"].contains(&v) {
+                assert_eq!(plan.topology.vertices[&v], *point);
+            }
+        }
+        for i in 0..2 {
+            let a = plan.topology.vertices[&plan.vertex_roles["row_0_depth_0"][i]];
+            let b = plan.topology.vertices[&plan.vertex_roles["row_0_depth_1"][i]];
+            let d = sub(b, a);
+            assert!((dot(d, d).sqrt() - params.rows[0].spacing[1][i]).abs() < 1e-6);
+        }
+        assert!(
+            boundary_blending_rows::build(
+                &source,
+                &faces,
+                &[plan.vertex_roles["row_0_depth_1"][0]],
+                &params
+            )
+            .is_err()
+        );
+        let mut changed = params.clone();
+        changed.rows[0].spacing[1][0] *= 0.98;
+        let alternate = boundary_blending_rows::build(&source, &faces, &[], &changed).unwrap();
+        assert_ne!(
+            alternate.topology.vertices[&plan.vertex_roles["row_0_depth_1"][0]],
+            plan.topology.vertices[&plan.vertex_roles["row_0_depth_1"][0]]
+        );
+        let mut authored = params.clone();
+        for direction in &mut authored.rows[0].directions {
+            direction[2] += 0.03;
+        }
+        authored.rows[0].slope_falloff = 0.;
+        let flat = boundary_blending_rows::build(&source, &faces, &[], &authored).unwrap();
+        authored.rows[0].slope_falloff = 1.;
+        let continued = boundary_blending_rows::build(&source, &faces, &[], &authored).unwrap();
+        assert_ne!(
+            flat.topology.vertices[&plan.vertex_roles["row_0_depth_1"][0]],
+            continued.topology.vertices[&plan.vertex_roles["row_0_depth_1"][0]]
+        );
+        params.rows.push(params.rows[0].clone());
+        assert!(boundary_blending_rows::build(&source, &faces, &[], &params).is_err());
+        params.rows.pop();
+        params.rows[0].spacing = vec![p.rows[0].spacing.clone(); 4];
+        assert!(boundary_blending_rows::build(&source, &faces, &[], &params).is_err());
+    }
+
     #[test]
     fn strict_serde_retains_authored_f64() {
         let (_, _, mut p) = fixture();
