@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "executor": "root",
+  "files": [
+    "README.md",
+    "docs/README.md",
+    "docs/agent-guide.md",
+    "docs/implementation-plan.md",
+    "docs/verification-history.md",
+    "docs/full-profile-junctions.md",
+    "crates/mesh-model/tests/fixtures/README.md",
+    "artifacts/full-profile-junctions/verification.md",
+    "artifacts/full-profile-junctions/review/README.md"
+  ],
+  "local_link_paths_checked": 512,
+  "missing": [],
+  "scope": "Maintained docs and review entry point; byte-preserved historical guide snapshots excluded. Local paths checked, heading anchors not checked.",
+  "driver_help_exit_code": 0
+}

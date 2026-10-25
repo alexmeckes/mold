@@ -1,0 +1,35 @@
+usage: verify_full_profile_junctions.py [-h]
+                                        (--candidate CANDIDATE | --fair-native-probe | --workflow)
+                                        [--full-construction-proof FULL_CONSTRUCTION_PROOF]
+                                        [--staged]
+                                        [--mode {reference,gpu,both}]
+                                        [--binary BINARY]
+                                        [--fair-weight FAIR_WEIGHT]
+                                        [--rows-dir ROWS_DIR]
+                                        [--core-program CORE_PROGRAM]
+                                        [--baseline BASELINE] --out OUT
+
+Focused immutable-domain quality probe for full-profile junction candidates.
+Consumes published complete finite-subdivision meshes; never writes baseline
+fixtures. Construction/backend/native evidence is separate from this
+independent physical quality gate.
+
+optional arguments:
+  -h, --help            show this help message and exit
+  --candidate CANDIDATE
+  --fair-native-probe
+  --workflow
+  --full-construction-proof FULL_CONSTRUCTION_PROOF
+                        Retained complete-construction baseline and edited
+                        cage proof directory
+  --staged              Keep editable finishing steps over an exact frozen
+                        upstream source cage
+  --mode {reference,gpu,both}
+  --binary BINARY
+  --fair-weight FAIR_WEIGHT
+  --rows-dir ROWS_DIR   Three explicit frozen row probe inputs fans-0..2.json
+  --core-program CORE_PROGRAM
+                        Optional enriched guided program for combined core
+                        plus existing-fair feasibility
+  --baseline BASELINE
+  --out OUT

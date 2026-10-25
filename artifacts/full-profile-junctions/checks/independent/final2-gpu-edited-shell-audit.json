@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "placement": "centered",
+  "direction": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "thickness": 0.0625,
+  "source_vertices": 1068,
+  "shell_vertices": 2136,
+  "exact_represented_vertex_multiset": true,
+  "max_signed_half_thickness_error": 2.9802322387695312e-08,
+  "max_transverse_offset_error": 0.0,
+  "inputs": {
+    "artifacts/local/full-profile-final-workflow-2/gpu/changed_cage.mesh.json": "2e13dfeed442ff79cc28b9da638118f6c7a867878d5303dcd581ecbacfeeff5b",
+    "artifacts/local/full-profile-final-workflow-2/gpu/shell_changed.mesh.json": "e7cb4914837f375031f37d02c39642a03258f57687d091d3c61b28ab6ce962dd"
+  }
+}

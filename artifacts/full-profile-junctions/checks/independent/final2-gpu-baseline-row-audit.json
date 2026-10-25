@@ -1,0 +1,41 @@
+{
+  "status": "passed",
+  "measurement": "represented cage positions, independent f64 vector audit",
+  "native_revision": 3,
+  "whole_rows": 3,
+  "stations": 45,
+  "distinct_controls": 45,
+  "inputs": {
+    "artifacts/local/full-profile-final-workflow-2/gpu/baseline.native.json": "db70444e191b00df4e4bfba07e98b37135283ba8c9c222239f245c229aed1448",
+    "artifacts/local/full-profile-final-workflow-2/gpu/cage.mesh.json": "315f55ff9520d099b65b1951aa4f6a41c0c771902af20ee4618ba937b32c6669"
+  },
+  "rows": [
+    {
+      "row": 0,
+      "stations": 15,
+      "boundary_vertices": 38,
+      "max_physical_spacing_error": 0.0,
+      "max_unit_direction_error": 1.5716250041522723e-16,
+      "max_authored_target_error": 0.0,
+      "controls_distinct": true
+    },
+    {
+      "row": 1,
+      "stations": 15,
+      "boundary_vertices": 36,
+      "max_physical_spacing_error": 0.0,
+      "max_unit_direction_error": 1.1449174941446927e-16,
+      "max_authored_target_error": 0.0,
+      "controls_distinct": true
+    },
+    {
+      "row": 2,
+      "stations": 15,
+      "boundary_vertices": 34,
+      "max_physical_spacing_error": 0.0,
+      "max_unit_direction_error": 1.2432050435751766e-16,
+      "max_authored_target_error": 0.0,
+      "controls_distinct": true
+    }
+  ]
+}

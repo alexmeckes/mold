@@ -300,6 +300,14 @@ pub enum Edit {
         second: Target,
         params: Box<crate::program_quad_connections::Bridge>,
     },
+    ProfileJunctionPatch {
+        params: Box<mesh_model::profile_junction_patch::Params<Scalar>>,
+    },
+    BoundaryRowControl {
+        #[serde(default)]
+        pins: Option<Target>,
+        params: Box<mesh_model::boundary_row_control::Params<Scalar>>,
+    },
     TangentJunctionPatch {
         params: Box<mesh_model::tangent_junction_patch::Params<Scalar>>,
     },
@@ -1458,7 +1466,8 @@ impl Edit {
     }
     fn pin_target(&self) -> Option<&Target> {
         match self {
-            Self::SpaceLoop { pins, .. }
+            Self::BoundaryRowControl { pins, .. }
+            | Self::SpaceLoop { pins, .. }
             | Self::RemeshTriangles { pins, .. }
             | Self::FitPatchBoundary { pins, .. }
             | Self::SubdivisionDirectionalHandles { pins, .. }
@@ -1637,6 +1646,13 @@ impl Edit {
             Self::AdaptiveQuadBridge { params, .. } => SelectionOperation::AdaptiveQuadBridge {
                 second: String::new(),
                 params: Box::new(params.compile(p)?),
+            },
+            Self::ProfileJunctionPatch { params } => SelectionOperation::ProfileJunctionPatch {
+                params: Box::new(crate::program_profile_junction::compile(params, p)?),
+            },
+            Self::BoundaryRowControl { params, .. } => SelectionOperation::BoundaryRowControl {
+                pins: None,
+                params: Box::new(crate::program_boundary_row_control::compile(params, p)?),
             },
             Self::TangentJunctionPatch { params } => SelectionOperation::TangentJunctionPatch {
                 params: Box::new(crate::program_surface_topology::compile_junction(
@@ -2764,6 +2780,8 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        crate::program_boundary_row_control::validate_targets(operation, target)?;
+                        crate::program_profile_junction::validate_targets(operation, target)?;
                         crate::program_surface_topology::validate_targets(operation, target)?;
                         if let Edit::ControlledShoulderTransition {
                             replace_faces: Some(patch),
@@ -3896,7 +3914,8 @@ impl Step {
                     let pin_name = format!("space_pins:{}", self.name);
                     c.selections.insert(pin_name.clone(), selected);
                     match &mut compiled {
-                        SelectionOperation::SpaceLoop { pins, .. }
+                        SelectionOperation::BoundaryRowControl { pins, .. }
+                        | SelectionOperation::SpaceLoop { pins, .. }
                         | SelectionOperation::SubdivisionDirectionalHandles { pins, .. }
                         | SelectionOperation::SubdivisionJointFit { pins, .. }
                         | SelectionOperation::SubdivisionConstrainedFair { pins, .. }

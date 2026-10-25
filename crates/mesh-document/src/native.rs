@@ -902,7 +902,35 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "full_profile_junctions_v1",
+        diagnostic: "full profile junctions and boundary row controls require full_profile_junctions_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_full_profile_junctions,
+                uses_full_profile_junctions,
+                uses_full_profile_junctions,
+            )
+        },
+    },
 ];
+
+fn uses_full_profile_junctions<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some("boundary_row_control" | "profile_junction_patch")
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed full profile junction data serializes"))
+}
 
 fn uses_surface_topology_transitions<T: Serialize>(data: &T) -> bool {
     fn visit(v: &serde_json::Value) -> bool {

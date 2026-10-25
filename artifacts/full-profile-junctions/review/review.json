@@ -1,0 +1,27 @@
+{
+  "reviewer": "root",
+  "date": "2026-10-25",
+  "execution": "Apple M5 Pro / Metal recipe construction with CPU topology planning and publication validation",
+  "source_run": "artifacts/local/full-profile-final-workflow-2",
+  "source_sha256": {
+    "cage.mesh.json": "315f55ff9520d099b65b1951aa4f6a41c0c771902af20ee4618ba937b32c6669",
+    "cage-viewer.html": "83d4b662e9f9e048061794f5f56f7bbe754be804511d925870bc49c1b682b171",
+    "smooth_baseline.mesh.json": "9ab175e7ff9f899fede749aaec14ed8b7a69fe6645601e00695d8aba264a8e9b",
+    "smooth_baseline-viewer.html": "9c0094f5e3581377824acac44070e94c290dc66d2f362b11c6527dbf393e5899"
+  },
+  "views": [
+    "metal-cage-isometric.png",
+    "metal-cage-top.png",
+    "metal-smooth-wire.png",
+    "metal-smooth-shaded.png"
+  ],
+  "observations": [
+    "The curved panel, upper rib, closed channel and shared branch remain visible in the assembled result.",
+    "Long and skewed quads remain around the profiled junction and farther out on the original panel.",
+    "The shaded shell shows remaining local waviness and tight/pinched transitions; this review does not establish globally smooth curvature."
+  ],
+  "limits": [
+    "The quality evaluator measures the separate open finite subdivision, not the closed shell in the shaded viewer.",
+    "These images are qualitative review, not a proof of analytic continuity, general quad remeshing or performance."
+  ]
+}

@@ -14023,5 +14023,164 @@
       }
     },
     "example_context": "Illustrative revision-scoped face IDs and recipe-local stations; requires an existing compatible disk and exterior tangent fields."
+  },
+  "boundary_row_control": {
+    "selection": "One connected oriented explicit-diagonal quad disk, 1..64 distinct faces and at most81 patch vertices; optional separately resolved vertex pins.",
+    "native_capability": "full_profile_junctions_v1",
+    "constraints": [
+      "Position-only authored first-interior row controls retain topology and all boundary vertices. boundary_anchor uniquely matches a boundary vertex within positive anchor_tolerance; stations follow oriented boundary order from that anchor.",
+      "rows contains1..16 contiguous joining spans, each with2..32 directions and matching spacing values. Each stated station has one unique interior edge continuation; those controls must be distinct, unpinned and connected consecutively. Overlap, unsupported corners and shared controls reject. Integer start_station addresses local anchored topology, not a generated ID.",
+      "Finite nonzero directions normalize before placement. Each positive physical spacing is the straight boundary-to-control distance in model units, at most1e6. Directions must point into the existing patch; no tangent-plane projection or automatic smoothing occurs.",
+      "max_displacement and max_distance are positive finite model distances at most1e6. Exact authored and represented movement are bounded; ideal and represented source triangles cannot invert. Final represented local-feature precision and conservative bidirectional triangle-surface distance audits apply.",
+      "max_boundary_angle_radians in (0,pi/2] bounds represented boundary triangle normals against unselected exterior owners. allow_sheet_boundary defaults false; when enabled, free-edge slopes compare against original selected owner triangles. This is finite geometric auditing, not analytic G1 or limit-surface continuity.",
+      "Complete interior vertex fans are required. All other cage positions, topology, edge policies, face fields and vertex fields remain exact. Optional pins must be distinct patch vertices and cannot overlap authored controls.",
+      "Authored geometric values remain f64 through Scalar programs. Primary and pin targets count-check independently on regeneration. Compose existing subdivision_constrained_fair using controls as cage pins and re-audit resulting measurements; this operation adds no fairing solver."
+    ],
+    "attribute_policy": "Topology-preserving: all materials, shading, corner UV0/UV1/colors and edge policies retained exactly; patch boundary and unselected geometry retained exactly. Separately stored character definitions retain their existing rest-content and topology guards.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [
+      "matched_boundary",
+      "sheet_boundary"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "controls",
+      "pinned",
+      "row_N"
+    ],
+    "example": {
+      "kind": "boundary_row_control",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "pins": [],
+        "params": {
+          "boundary_anchor": [
+            0,
+            0,
+            0
+          ],
+          "anchor_tolerance": 0.001,
+          "rows": [
+            {
+              "start_station": 1,
+              "directions": [
+                [
+                  0,
+                  1,
+                  0
+                ],
+                [
+                  0,
+                  1,
+                  0
+                ]
+              ],
+              "spacing": [
+                0.9,
+                0.9
+              ]
+            }
+          ],
+          "max_displacement": 0.2,
+          "max_distance": 0.3,
+          "max_boundary_angle_radians": 0.4,
+          "allow_sheet_boundary": true
+        }
+      }
+    }
+  },
+  "profile_junction_patch": {
+    "selection": "One oriented connected quad disk of 1..256 distinct faces with a complete interior ten-quad star and a bounded interior core.",
+    "native_capability": "full_profile_junctions_v1",
+    "constraints": [
+      "The anchored ten-quad center star receives a budget-neutral generated alternating edge rotation. This is a bounded center-pole redistribution, not general automatic full-profile remeshing. The surrounding selected collar retains topology and geometry.",
+      "boundary_anchor, center_anchor and radial_anchor identify respectively the full disk boundary origin, interior junction center and phase origin around the oriented star. Geometric values remain f64 through Scalar programs. Primary program targets re-resolve and count-check 1..256 faces.",
+      "The central star plus one edge-adjacent collar must fit the existing 64-face replacement budget and lie strictly inside the full selected disk. Existing replacement topology, precision, field, contact and conservative distance checks remain in force. Unsupported placements reject atomically.",
+      "incoming contains exactly three disjoint oriented full-boundary spans, each at least five vertices. boundary_start and boundary_count address anchored local topology. All incoming positions and full boundary positions remain exact. Callers must verify their chosen spans contain the intended physical cross-sections; the operation does not infer profile bands.",
+      "phase is 0 or 1; iterations is 1..4096. A bounded local corner repair uses the source area frame, preserves the core boundary and audits convex corner deficits after representation. tolerance is positive at most1 and measures deficit normalized by the squared shortest core-boundary edge. max_motion and max_distance are positive finite physical distances at most1e6. Ideal and represented motion are bounded; strict replacement validity is always required.",
+      "Optional position_guides contains at most64 finite {anchor,position} entries. Each anchor uniquely identifies a distinct core interior vertex; its authored f64 position is fixed during the corner repair. Unaddressed interior vertices remain free. Guides do not bypass ideal/represented precision, motion, corner, field or surface-distance checks. Automatic placement may reject thin geometry that explicit representable authored positions can express.",
+      "Apply boundary_row_control and existing constrained subdivision fairing to smaller independently count-checked patches. A full profile patch larger than64 faces cannot be sent directly to those existing bounded tools. No quality improvement or analytic continuity is implied by successful construction."
+    ],
+    "attribute_policy": "Core replacement inherits strict uniform material/shading and continuous UV0/UV1/color transfer requirements; marked retired interior edges reject. Full boundary, incoming sections and geometry/fields outside the core remain exact. Unsupported field layouts reject.",
+    "face_roles": [
+      "faces",
+      "patch",
+      "core"
+    ],
+    "edge_roles": [
+      "boundary",
+      "core_boundary",
+      "interior"
+    ],
+    "vertex_roles": [
+      "boundary",
+      "core_boundary",
+      "interior",
+      "junction_center",
+      "poles_3",
+      "poles_5",
+      "incoming_section_N"
+    ],
+    "example": {
+      "kind": "profile_junction_patch",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3
+        ],
+        "params": {
+          "boundary_anchor": [
+            0,
+            0,
+            0
+          ],
+          "center_anchor": [
+            2,
+            2,
+            0
+          ],
+          "radial_anchor": [
+            2,
+            1,
+            0
+          ],
+          "anchor_tolerance": 1e-05,
+          "max_motion": 2,
+          "iterations": 4096,
+          "tolerance": 1e-05,
+          "phase": 0,
+          "max_distance": 1,
+          "incoming": [
+            {
+              "boundary_start": 0,
+              "boundary_count": 5
+            },
+            {
+              "boundary_start": 25,
+              "boundary_count": 5
+            },
+            {
+              "boundary_start": 50,
+              "boundary_count": 5
+            }
+          ],
+          "position_guides": []
+        }
+      }
+    }
   }
 }

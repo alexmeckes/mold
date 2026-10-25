@@ -93,6 +93,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Authored surface paths](authored-surface-paths.md): off-grid profile strips, sampled radius turns, concave borders and shared branch junctions.
 - [Authored path finishing](authored-path-finishing.md): guided interior rows, bounded junction blends, shaped endings and shared boundary outlets.
 - [Surface topology transitions](surface-topology-transitions.md): generated pole patches, ordered shoulder strips and tangent-controlled junction patches.
+- [Full-profile junctions](full-profile-junctions.md): bounded junction-core redistribution, connected joining-row controls and composition with constrained finishing.
 - [Curved profile sections](curved-profile-sections.md): sampled wall cross sections, Hermite taper depth and bounded quad end rows for individual ribs and channels.
 - [Profile transition controls](profile-transition-controls.md): structured physical collars, explicit taper poles and crease-aware finite patch fairing.
 - [Local profiled quad junctions](quad-profile-graphs.md): explicit floors, linear walls, shoulders, square caps and boundary mouths on bounded planar T/Y/X patches.

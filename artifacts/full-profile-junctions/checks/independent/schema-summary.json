@@ -1,0 +1,30 @@
+{
+  "status": "passed",
+  "executor": "explicit-reference",
+  "binary": "artifacts/local/full-profile-final-cli-1/mesh-cli",
+  "binary_sha256": "912e266289bf29a3c1644970a19c7f2ad62ede5e75c8296440a6cda7e09d8324",
+  "responses": 11,
+  "all_ok": true,
+  "operations": [
+    "boundary_row_control",
+    "profile_junction_patch"
+  ],
+  "schemas": [
+    "operation",
+    "selection_operation",
+    "program_edit"
+  ],
+  "row_example": {
+    "requests": 8,
+    "controls": 2,
+    "row_0": 2,
+    "pinned": 1,
+    "vertices": 25,
+    "edges": 40,
+    "faces": 16,
+    "revisions": [
+      1,
+      2
+    ]
+  }
+}

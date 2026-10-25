@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [profile junction and row-control milestone](../artifacts/full-profile-junctions/verification.md)
+adds bounded junction-core replacement and whole joining rows, composed with
+existing constrained fairing. The combined 230-face region covers all five profile
+bands; only 30 core faces change topology. All 2,890 frozen samples remain covered,
+with junction normal RMS reductions of **1.13%** against the legacy target and
+**4.12%** against the analytic target. Normal variation and several height/mean
+errors regress explicitly. Eight complete indexed CPU/Metal mesh pairs and eight
+GLB pairs match; all 16 GLBs validate cleanly. Full-history edited save exceeds
+64 MiB, while verified staged finishing checkpoints fit at up to **63,615,685 bytes**.
+The root workspace gate passes **1,805 Rust tests** and final Python checks pass
+**90 tests**. Optimization remains paused.
+
 The [surface topology transition milestone](../artifacts/surface-topology-transitions/verification.md)
 adds generated pole-splitting patches, controlled shoulder replacements and
 finite tangent-controlled junction patches. The same curved panel has **1,023

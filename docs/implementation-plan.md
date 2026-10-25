@@ -1,6 +1,13 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [all-quad bevel routes](quad-bevel-routes.md): bounded multiple-turn
+Current work: [profile junction cores and joining rows](full-profile-junctions.md):
+bounded center-pole redistribution, full incoming-row direction/spacing controls,
+and composition with existing constrained subdivision fairing. The combined
+230-face fixture region covers all profile bands; the topology replacement itself
+is a 30-face core. Finite quality improvements and regressions, plus the split
+native-persistence scope, are explicit in the feature guide.
+
+Earlier work: [all-quad bevel routes](quad-bevel-routes.md): bounded multiple-turn
 paths and closed loops, local corner support patches and composed progressive endings.
 Previous milestone: [connected curved bevels](connected-curved-bevels.md): longer
 two-arm junctions, conforming interior station cuts and progressive quad terminations.
@@ -45,7 +52,7 @@ The [Blender comparison suite](blender-comparison.md) checks bounded geometry an
 attribute behavior against native BMesh; it does not measure MCP or agent success.
 Optimization remains paused; historical performance targets below are unchanged.
 
-Status reviewed October 24, 2026. This is a roadmap with partial implementations,
+Status reviewed October 25, 2026. This is a roadmap with partial implementations,
 not a claim that every milestone below has passed. The [README](../README.md) is the
 current runnable entry point; [feature guides](README.md) specify supported contracts.
 

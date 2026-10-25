@@ -453,6 +453,7 @@ dependencies = [
  "mesh-model",
  "mesh-reference",
  "pollster",
+ "serde_json",
  "thiserror",
  "wgpu",
 ]

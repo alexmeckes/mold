@@ -1,0 +1,54 @@
+{
+  "status": "passed",
+  "scope": "Independent published-cage row vectors, represented directional-shell offsets, Khronos GLB validation and final CLI discovery/example checks. Full workflow acceptance remains in its own summary.",
+  "authoritative_workflow": "artifacts/local/full-profile-final-workflow-2",
+  "executors": {
+    "reference": "explicit-reference",
+    "gpu": "wgpu recipe construction + CPU logical planning/validation"
+  },
+  "cli": {
+    "sha256": "912e266289bf29a3c1644970a19c7f2ad62ede5e75c8296440a6cda7e09d8324",
+    "requests": 11,
+    "all_ok": true,
+    "operations": [
+      "boundary_row_control",
+      "profile_junction_patch"
+    ],
+    "api_shapes": [
+      "operation",
+      "selection_operation",
+      "program_edit"
+    ]
+  },
+  "row_audits": {
+    "published_cases": 4,
+    "whole_rows_per_case": 3,
+    "stations_per_case": 45,
+    "max_physical_spacing_error": 0.0,
+    "max_unit_direction_error": 1.5716250041522723e-16,
+    "max_authored_target_error": 0.0,
+    "native_mesh_equality": true
+  },
+  "shell_audits": {
+    "published_cases": 4,
+    "source_vertices": 1068,
+    "shell_vertices": 2136,
+    "thickness": 0.0625,
+    "placement": "centered",
+    "direction": [
+      0,
+      0,
+      1
+    ],
+    "exact_represented_offset_multiset": true,
+    "max_signed_half_thickness_rounding_error": 2.9802322387695312e-08,
+    "max_transverse_offset_error": 0.0
+  },
+  "gltf": {
+    "files": 16,
+    "errors": 0,
+    "warnings": 0,
+    "validator": "2.0.0-dev.3.10"
+  },
+  "scope_note": "The workflow distinguishes its 170-face profile context from the 230-face combined operation source scope; whole-row vector audits do not assert that the 170-face context alone contains every physical band."
+}

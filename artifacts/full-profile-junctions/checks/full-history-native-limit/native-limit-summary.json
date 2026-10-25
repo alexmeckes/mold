@@ -1,0 +1,45 @@
+{
+  "status": "edited_full_history_save_rejected",
+  "executor": "explicit-reference",
+  "baseline_native_bytes": 35059821,
+  "native_limit_bytes": 67108864,
+  "complete_construction_reproduces_passing_cage": true,
+  "geometry_parameter_edit_succeeded": true,
+  "failed_save": {
+    "request": {
+      "command": "save",
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/full-profile-full-program-native-probe-1/edited.native.json"
+    },
+    "response": {
+      "diagnostic": {
+        "code": "document_error",
+        "condition": "invalid document: checkpoint exceeds 64 MiB bound"
+      },
+      "error": "invalid document: checkpoint exceeds 64 MiB bound",
+      "ok": false,
+      "revision": 2
+    }
+  },
+  "files": {
+    "baseline.native.json": {
+      "bytes": 35059821,
+      "sha256": "478c3347d3cb23bddc2021b60d2a3996aa6279b49c09f926c9af5edf78bfcfdf"
+    },
+    "cage.mesh.json": {
+      "bytes": 1382920,
+      "sha256": "315f55ff9520d099b65b1951aa4f6a41c0c771902af20ee4618ba937b32c6669"
+    },
+    "changed.mesh.json": {
+      "bytes": 1389273,
+      "sha256": "ddd59c51c20281033a4bc63978afbe36bfed7b96f146f6c32fcd83df9e2b4801"
+    },
+    "program.json": {
+      "bytes": 1205970,
+      "sha256": "9b8c62fe5818507383e132f64bb880bbf27fa8b79a6800a7fa6e9bc985f6e718"
+    },
+    "protocol.json": {
+      "bytes": 34328882,
+      "sha256": "04a2ee7a25130fb185e394ba33549a9058e65068289a64a972c34ec19aa328be"
+    }
+  }
+}

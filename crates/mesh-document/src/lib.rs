@@ -21,6 +21,7 @@ pub mod program_anatomy;
 pub mod program_attached_curve;
 pub mod program_attached_loft;
 pub mod program_boundary;
+pub mod program_boundary_row_control;
 pub mod program_character;
 pub mod program_connected_bevel;
 pub mod program_constrained_form;
@@ -35,6 +36,7 @@ pub mod program_game;
 pub mod program_mesh_edit;
 pub mod program_organic;
 pub mod program_pockets;
+pub mod program_profile_junction;
 pub mod program_quad_bevel_route;
 pub mod program_quad_connections;
 pub mod program_quad_detail_graph;
@@ -321,6 +323,14 @@ pub enum SelectionOperation {
     AdaptiveQuadBridge {
         second: String,
         params: Box<mesh_model::adaptive_quad_bridge::Params>,
+    },
+    ProfileJunctionPatch {
+        params: Box<mesh_model::profile_junction_patch::Params>,
+    },
+    BoundaryRowControl {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<mesh_model::boundary_row_control::Params>,
     },
     TangentJunctionPatch {
         params: Box<mesh_model::tangent_junction_patch::Params>,
@@ -2217,6 +2227,15 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 params: params.clone(),
             }
         }
+        SelectionOperation::ProfileJunctionPatch { params } => Operation::ProfileJunctionPatch {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::BoundaryRowControl { pins, params } => Operation::BoundaryRowControl {
+            faces: faces()?,
+            pins: program_character::resolve_vertices(c, pins.as_deref())?,
+            params: params.clone(),
+        },
         SelectionOperation::TangentJunctionPatch { params } => Operation::TangentJunctionPatch {
             faces: faces()?,
             params: params.clone(),

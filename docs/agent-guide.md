@@ -704,3 +704,20 @@ The junction boundary-angle audit measures represented triangles. The explicit
 `allow_sheet_boundary` mode compares free-edge slope against the original selected
 surface; shared edges still compare against their exterior neighbors. It does not
 promise analytic continuity or automatically improve a chosen quality target.
+
+
+### Profile junction cores and joining rows
+
+Discover `profile_junction_patch` and `boundary_row_control` before constructing
+requests; both require `full_profile_junctions_v1` for native recovery. The
+[feature guide](full-profile-junctions.md) distinguishes the full selected profile
+from the smaller core whose topology changes. A larger full-profile face target
+does not increase the existing limits of row control or constrained fairing.
+
+Joining rows use directions and physical boundary-to-control spacing at every
+station of a connected span. Their station indices address oriented boundary
+order from a geometric anchor. Resolve optional cage pins separately, and use the
+returned `vertices.controls` as pins when composing existing fairing. Preserve
+f64 authored values through programs. Row controls retain fields and topology;
+warped results require explicit source quad diagonals. Boundary-angle and finite
+surface-distance audits do not establish analytic continuity or a quality gain.

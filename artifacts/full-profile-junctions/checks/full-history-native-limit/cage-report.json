@@ -1,0 +1,19 @@
+{
+  "vertices": 1068,
+  "edges": 2090,
+  "faces": 1023,
+  "components": 1,
+  "boundary_edges": 88,
+  "euler": 1,
+  "signed_volume": null,
+  "all_faces_are_quads": true,
+  "attributes": {
+    "material": 3,
+    "all_face_colors_preserved": true,
+    "complete_corner_uvs": true
+  },
+  "intersections": {
+    "executor": "CPU represented-triangle spatial query",
+    "count": 0
+  }
+}

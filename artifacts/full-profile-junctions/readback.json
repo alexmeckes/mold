@@ -1,0 +1,8 @@
+{
+  "status": "passed",
+  "files": 177,
+  "referenced_immutable_inputs": 6,
+  "decompressed_equality": true,
+  "original_bytes": 1494525637,
+  "retained_bytes": 119888657
+}

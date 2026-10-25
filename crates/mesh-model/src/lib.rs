@@ -21,6 +21,7 @@ pub mod surface_profile_network;
 pub use quad_bevel_route_controls::{
     Ending as BevelQuadRouteEnding, Params as BevelQuadRouteParams,
 };
+pub mod boundary_row_control;
 pub mod controlled_quad_bevel;
 pub mod controlled_shoulder_transition;
 pub mod curve_sculpt;
@@ -33,6 +34,7 @@ pub mod inset_surface_region;
 pub mod irregular_quad_fill;
 pub mod partial_quad_strip_insert;
 pub mod partial_quad_strip_remove;
+pub mod profile_junction_patch;
 pub mod profile_quad_row;
 pub mod quad_chain_bevel;
 pub mod quad_chain_stations;
@@ -539,6 +541,15 @@ pub enum Operation {
     IrregularQuadFill {
         edges: Vec<EdgeId>,
         params: Box<irregular_quad_fill::IrregularQuadFillPatch>,
+    },
+    ProfileJunctionPatch {
+        faces: Vec<FaceId>,
+        params: Box<profile_junction_patch::Params>,
+    },
+    BoundaryRowControl {
+        faces: Vec<FaceId>,
+        pins: Vec<VertexId>,
+        params: Box<boundary_row_control::Params>,
     },
     TangentJunctionPatch {
         faces: Vec<FaceId>,
@@ -2026,6 +2037,16 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::IrregularQuadFill { edges, params } => {
             return irregular_quad_fill::build(source, edges, params);
         }
+        Operation::ProfileJunctionPatch { faces, params } => {
+            return profile_junction_patch::build(source, faces, params);
+        }
+        Operation::BoundaryRowControl {
+            faces,
+            pins,
+            params,
+        } => {
+            return boundary_row_control::build(source, faces, pins, params);
+        }
         Operation::TangentJunctionPatch { faces, params } => {
             return tangent_junction_patch::build(source, faces, params);
         }
@@ -2727,6 +2748,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::QuadStripRemove { .. }
         | Operation::SurfaceOffsetBand { .. }
         | Operation::IrregularQuadFill { .. }
+        | Operation::ProfileJunctionPatch { .. }
+        | Operation::BoundaryRowControl { .. }
         | Operation::TangentJunctionPatch { .. }
         | Operation::GeneratedPolePatch { .. }
         | Operation::ControlledShoulderTransition { .. }
