@@ -84,6 +84,7 @@ links when independently allocated IDs overlap.
 | Operation geometry and bounded construction | Operation-specific modules in `src/`; use the [feature index](../../docs/README.md) to find the contract |
 | Connected explicit profile networks | [`quad_profile_network.rs`](src/quad_profile_network.rs); [contract](../../docs/quad-profile-networks.md) |
 | Local profiled quad junctions | [`quad_profile_graph.rs`](src/quad_profile_graph.rs); [contract](../../docs/quad-profile-graphs.md) |
+| Dimensional profile guides, inverse charts and junction cores | [`dimensional_profile_junction.rs`](src/dimensional_profile_junction.rs); [module map below](#dimensional-profile-junctions), [contract](../../docs/dimensional-junction-modeling.md) |
 | Branching sampled quad relief | [`quad_detail_graph.rs`](src/quad_detail_graph.rs); [contract](../../docs/quad-detail-junctions.md) |
 | Quad bevel paths, corners and endings | [`quad_bevel_route.rs`](src/quad_bevel_route.rs), [`quad_bevel_route_controls.rs`](src/quad_bevel_route_controls.rs) |
 | Existing chain/corner geometry shared by bevel operations | [`quad_chain_bevel.rs`](src/quad_chain_bevel.rs), [`quad_corner_bevel.rs`](src/quad_corner_bevel.rs) |
@@ -107,6 +108,35 @@ The [agent guide](../../docs/agent-guide.md#extend-an-operation-across-layers) l
 registration points, and the [feature index](../../docs/README.md) covers current
 modeling families and their distinct topology, precision and attribute contracts.
 Recorded workflow results belong in [verification history](../../docs/verification-history.md).
+
+### Dimensional profile junctions
+
+Start at `dimensional_profile_junction::build`, which composes coarse shaping,
+core reconstruction and source-to-result audits. The private modules separate
+the following responsibilities:
+
+| Change | Module |
+| --- | --- |
+| Source selection, anchors, fixed boundary and coarse placement audits | [`shape.rs`](src/dimensional_profile_junction/shape.rs) |
+| Legacy mapping and physical band/fillet targets | [`sections.rs`](src/dimensional_profile_junction/sections.rs) |
+| Inverse background coordinates and numerical certification | [`normal_chart.rs`](src/dimensional_profile_junction/normal_chart.rs) |
+| Quad-strip station correspondence and dimensional-delta transport | [`normal_sections.rs`](src/dimensional_profile_junction/normal_sections.rs) |
+| Central patch construction | [`core.rs`](src/dimensional_profile_junction/core.rs) |
+| Source fixtures, integration tests and explicit diagnostic entry points | [`tests.rs`](src/dimensional_profile_junction/tests.rs) |
+
+The inverse mapping is opt-in. Preserve default omission, arithmetic order,
+station identity and independent precision/contact/distance guards when editing
+it. The original panel's inverse samples pass, but its coarse world-f32 targets
+still reject; the [retained verification](../../artifacts/inverse-profile-charts/verification.md)
+separates this limit from the passing small-motion API control.
+
+Document adapters live in
+[`program_dimensional_junction.rs`](../mesh-document/src/program_dimensional_junction.rs).
+The Python drivers
+[`probe_original_dimensional_junction.py`](../../scripts/probe_original_dimensional_junction.py)
+and [`verify_curved_dimensional_control.py`](../../scripts/verify_curved_dimensional_control.py)
+exercise the original and synthetic cases separately; use `--help` for their
+explicit modes and fresh output paths.
 
 ## Verify changes
 

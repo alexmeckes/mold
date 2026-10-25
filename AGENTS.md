@@ -6,10 +6,13 @@
 - Keep changes in the correct layer: geometry/plans in `mesh-model`, transactions and
   replay in `mesh-document`, JSONL in `mesh-cli`, recipe execution in `mesh-gpu`.
   Triangle/candidate experiments are separate from polygon modeling.
-- Discover contracts through `describe_operation`/`schema` and the feature guide.
+- Use runtime `describe_operation`/`schema` for request shapes and the feature guide
+  for semantics; use exact retained reports for verification claims.
   Preserve topology/precision/resource bounds, attributes and named output roles.
 - Use named outputs or count-checked program targets instead of generated numeric IDs.
   Treat references as revision-scoped and require lossless u64 handling in clients.
+  Preserve authored f64 arithmetic, source coordinates and frozen target domains;
+  do not round targets or loosen guards to turn a rejection into a pass.
 - Use focused checks for changed behavior; see [CONTRIBUTING.md](CONTRIBUTING.md).
   `python3 scripts/check.py quick` records a reference integration smoke; `reference`
   adds CPU tests and `gpu` adds the workspace/GPU suite. Docs-only changes need

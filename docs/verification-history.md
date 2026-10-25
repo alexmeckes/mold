@@ -1,5 +1,16 @@
 # Recorded verification
 
+The [readability and agent guide pass](../artifacts/readability-agent-guide/README.md)
+shortens the entry documentation and separates chart certification, station routing
+and workflow stages without changing contracts or precision bounds. Verification
+passes **22 focused Rust tests including four manual exports, 110 Python tests**,
+strict workspace Clippy, the reference smoke and updated README examples. All four
+diagnostic exports match retained bytes. The limited synthetic control retains
+exact indexed mesh/GLB equality on reference and actual Apple M5 Pro/Metal; the
+original panel still rejects atomically at coarse world-f32 placement. Its quality
+gate remains unexecuted. The full workspace runtime suite was not rerun.
+Optimization remains paused.
+
 The [inverse profile chart milestone](../artifacts/inverse-profile-charts/README.md)
 adds explicit normal-offset mapping, immutable-reference chart frames and bounded
 station-delta transport. **Acceptance remains partial.** All 45 original mouth

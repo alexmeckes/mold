@@ -1,0 +1,63 @@
+{
+  "status": "pass",
+  "mode": "quick",
+  "output": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/readability-agent-guide-20261025/quick",
+  "checks": [
+    {
+      "name": "format",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--check"
+      ],
+      "exit_code": 0,
+      "seconds": 1.527
+    },
+    {
+      "name": "runner",
+      "command": [
+        "/Applications/Xcode.app/Contents/Developer/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts",
+        "-p",
+        "test_*.py"
+      ],
+      "exit_code": 0,
+      "seconds": 4.011
+    },
+    {
+      "name": "clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "seconds": 37.614
+    },
+    {
+      "name": "build",
+      "command": [
+        "cargo",
+        "build",
+        "--release",
+        "-p",
+        "mesh-cli"
+      ],
+      "exit_code": 0,
+      "seconds": 104.151
+    }
+  ],
+  "release_lto": "off",
+  "optimization": "paused",
+  "binary_sha256": "a4c388c14910c595f30dee39bac3c980e7c7aa4d6e3b8f85a8ab038ee4c35a31",
+  "reference_smoke": "pass"
+}

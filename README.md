@@ -8,34 +8,34 @@ Blender and external geometry kernels are not runtime dependencies.
 **Current focus: core modeling capabilities. Optimization is paused.** The architecture
 is GPU-first, but the modeling path currently plans topology on the CPU, constructs
 geometry through GPU recipes, then reads back and validates before publication.
-Subdivision stencils, Boolean clipping and operand placement also run on the CPU; named-body construction
-steps use the configured executor. There is no silent CPU execution fallback and no established general GPU scaling advantage.
+Subdivision stencils, Boolean clipping and operand placement also run on the CPU;
+named-body construction steps use the configured executor. There is no silent CPU
+execution fallback and no established general GPU scaling advantage.
 
 ## What works
 
-| Task | Guides and supported scope |
+| Need | Start with |
 | --- | --- |
-| Construct surfaces and solids | [Primitives and sweeps](docs/sweep-and-constructors.md), [profiles and holes](docs/profiles-and-holes.md), [loft, repetition and Booleans](docs/solid-modeling.md), [named bodies](docs/composable-solids.md) |
-| Edit topology and shape | [Local topology tools](docs/README.md#topology-and-shaping), [boundary connections and patches](docs/README.md#boundaries-patches-and-shells), [adaptive quad bridges and guided fills](docs/flexible-quad-connections.md), [generated pole patches, shoulder strips and tangent junctions](docs/surface-topology-transitions.md), [profile junction cores and joining rows](docs/full-profile-junctions.md), [dimensional junctions and multiple blending rows](docs/dimensional-junction-modeling.md), [bevels and support loops](docs/README.md#bevels-and-support-loops) |
-| Build mechanical features | [Openings, panels and integrated details](docs/README.md#openings-panels-and-integrated-details), [curved hard surfaces](docs/curved-hard-surface.md), [surface detailing](docs/curved-surface-detailing.md), [local surface insets and quad-chain bevels](docs/curved-modeling.md), [controlled widths, endings and corners](docs/controlled-curved-bevels.md), [connected bevels, station cuts and progressive endings](docs/connected-curved-bevels.md), [all-quad open and closed bevel routes](docs/quad-bevel-routes.md), [branching quad relief graphs](docs/quad-detail-junctions.md), [local profiled T/Y/X junctions and boundary mouths](docs/quad-profile-graphs.md), [connected profile networks](docs/quad-profile-networks.md), [profile collars, taper poles and crease-aware fairing](docs/profile-transition-controls.md), [curved wall sections and smooth endings](docs/curved-profile-sections.md), [connected curved profiles and directional shells](docs/modeling-composition.md), [variable sections, oblique branches and closed profile circuits](docs/extended-profiles.md), [surface-following profile networks](docs/surface-profiles.md), [authored surface paths and connected borders](docs/authored-surface-paths.md), [authored path finishing](docs/authored-path-finishing.md) |
-| Model and deform characters | [Shaping, retopology and detail](docs/README.md#characters), [skinning, morphs and pose inspection](docs/character-skinning.md) |
-| Finish game assets | [UVs, colors, GLB, LODs and collision](docs/game-assets.md), [reusable assemblies](docs/modular-game-assets.md), [rigid joints and clips](docs/articulated-game-assets.md) |
-| Refine subdivision cages | [Catmull–Clark and crease masks](docs/solid-modeling.md), [multiresolution and detail transfer](docs/character-topology.md), [patch replacement and strip removal](docs/subdivision-topology-plan.md), [curved region extrusion, multi-face insets and contour fitting](docs/curved-character-modeling-plan.md), [surface-following regions](docs/surface-following-modeling-plan.md), [local quad contours](docs/local-quad-contour-modeling.md), [local row insertion, termination and pole relocation](docs/local-quad-detail.md), [pole routes, support profiles and finite subdivision fairing](docs/quad-shape-control.md), [subdivision surface handles and fitting](docs/subdivision-surface-control.md), [directional, frame and view controls](docs/subdivision-form-controls.md), [joint fitting, locked fairing, brushes and rim spacing](docs/constrained-subdivision-modeling.md) |
-| Keep construction editable | [Programs and named outputs](docs/parameterized-modeling.md), [live component selections](docs/live-component-selections.md), [transactions, history and native checkpoints](docs/modeling-foundation.md) |
-| Drive reliable agent edits | [Shared targets, preflight, transaction goals, candidate differences and Python client](docs/agent-workflow.md) |
-| Inspect and exchange | [JSONL, queries, OBJ and snapshot viewer](docs/modeling-foundation.md), [complete mesh/shading reads and GLB](docs/game-assets.md) |
+| Construct geometry | [Primitives, profiles, sweeps and solids](docs/README.md#construction-and-solid-operations) |
+| Edit topology or subdivision cages | [Topology and shaping](docs/README.md#topology-and-shaping), [boundaries and shells](docs/README.md#boundaries-patches-and-shells) |
+| Build mechanical features | [Bevels and support loops](docs/README.md#bevels-and-support-loops), [openings and panels](docs/README.md#openings-panels-and-integrated-details) |
+| Model characters or finish assets | [Characters](docs/README.md#characters), [game assets](docs/README.md#game-assets-and-finishing) |
+| Keep edits reproducible | [Programs and named outputs](docs/parameterized-modeling.md), [agent workflow and Python client](docs/agent-workflow.md) |
+| Inspect, recover or export | [Agent guide](docs/agent-guide.md), [JSONL and native checkpoints](docs/modeling-foundation.md), [GLB and shading](docs/game-assets.md) |
 
-Support is bounded by each operation's topology, precision, attribute and resource
-contracts. Ordinary polygons must remain planar; explicit warped quads have bounded
-folds. Boolean inputs must be closed and oriented; sampled surfaces and subdivision
-are not analytic limit surfaces. Character remeshing operates on bounded triangle patches; quad construction
-uses bounded templates or authored topology, with no general automatic quad retopology. Derived assets and
-character diagnostics include CPU-only work.
-See the [documentation index](docs/README.md) for operation guides and exact limits.
-“AI-first” describes the explicit command and recovery interface; agent-success
-comparisons remain unmeasured.
-The [Blender comparison suite](docs/blender-comparison.md) separately checks bounded
-geometry, topology and attribute behavior against native BMesh operators.
+Each operation has bounded topology, precision, attribute and resource contracts.
+Ordinary polygons must be planar; warped quads require explicit bounded folds.
+Booleans require closed oriented inputs. Sampled surfaces are not analytic limit
+surfaces, and bounded quad templates are not general automatic retopology.
+Use the [documentation index](docs/README.md) to find the relevant feature guide,
+then discover the operation's exact contract before constructing requests.
+
+Current work is [dimensional junction modeling](docs/dimensional-junction-modeling.md#explicit-normal-offset-chart-mode).
+**Acceptance is partial:** inverse charts recover the original mouths, but original
+construction still rejects at world-f32 placement; this junction's surface fidelity
+and production closed-solid workflow remain unfinished. The [current implementation
+plan](docs/implementation-plan.md) names the remaining dependencies. Private
+precision experiments are separate from production storage and GPU publication.
 
 ## Start here
 
@@ -44,7 +44,7 @@ with rustfmt and Clippy; use the committed `Cargo.lock`. Run from the repository
 
 ```sh
 cargo build --release -p mesh-cli
-cargo run --release -p mesh-cli -- run --reference < docs/examples/modeling.jsonl
+target/release/mesh-cli run --reference < docs/examples/modeling.jsonl
 ```
 
 `run` consumes one JSON request per line and returns one JSON response per line.
@@ -63,11 +63,18 @@ Open `artifacts/local/my-demo/viewer.html`. The report names the actual backend.
 Add `--reference` for the CPU diagnostic demo. Session exports require existing parent
 directories; `demo --out` creates its directory.
 
-For agent or client work, read the [agent guide](docs/agent-guide.md) first. Discover
-the current surface with `{"command":"capabilities"}`, fetch one operation with
-`{"command":"describe_operation","operation":"extrude"}`, or request the full
-schema bundle with `{"command":"schema"}`. Use `run --reference` for discovery
-without a GPU. The [protocol guide](docs/modeling-foundation.md) covers execution and
+Before an agent edit, follow the [agent guide](docs/agent-guide.md). In a fresh
+`target/release/mesh-cli run --reference` session, send one JSON request per line:
+
+```jsonl
+{"command":"capabilities"}
+{"command":"describe_operation","operation":"extrude"}
+```
+
+`capabilities` identifies the backend and available operations; `describe_operation`
+returns the typed request shapes, limits and output roles for one operation.
+Use `{"command":"schema"}` when the complete schema bundle is needed. The
+[protocol guide](docs/modeling-foundation.md) covers execution and
 transactions; [programs](docs/parameterized-modeling.md) keep construction editable
 through named, count-checked dependencies.
 
@@ -97,8 +104,9 @@ transaction changes need the relevant crate/integration tests; GPU claims requir
 actual adapter. Recorded counts and import checks live in the
 [verification history](docs/verification-history.md), labeled by milestone.
 
-The [architecture](docs/architecture.md), [implementation plan](docs/implementation-plan.md)
-and [research notes](docs/research-notes.md) separate implemented capabilities from
-future targets. The [profiling and reuse report](docs/reuse-profiling-benchmark.md)
-retains the separate prototype's measurements and controls; those results do not
-establish a model-edit latency or GPU scaling advantage. Optimization is paused.
+The [architecture](docs/architecture.md) explains execution boundaries.
+[Research notes](docs/research-notes.md) and [prototype profiling](docs/reuse-profiling-benchmark.md)
+retain separate experiments; they do not establish modeling latency or GPU scaling
+advantages. “AI-first” describes the explicit command and recovery interface;
+agent-success gains remain unmeasured. The [Blender comparison](docs/blender-comparison.md)
+checks bounded behavior against native BMesh operators.

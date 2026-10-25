@@ -1,0 +1,131 @@
+{
+  "status": "passed",
+  "binary_sha256": "a4c388c14910c595f30dee39bac3c980e7c7aa4d6e3b8f85a8ab038ee4c35a31",
+  "original_expected_exit_status": 1,
+  "original": {
+    "request_count": 15,
+    "request_sequence_and_payload_equal": false,
+    "retained_alias_exception": {
+      "request_index": 7,
+      "field": "commands[0].program",
+      "retained_value": "same final program object as request12; historical shallow-alias witness",
+      "actual_value": "junction_fair program as originally sent",
+      "note": "Only this retained field differs; separate current-CLI pre-edit execution verifies actual request parity."
+    },
+    "all_other_retained_request_fields_equal": true,
+    "normalization": [
+      "path directory removed; basename retained",
+      "commit token session prefix removed; revision suffix retained"
+    ],
+    "exact_mesh_response_indices": [
+      5,
+      10,
+      14
+    ],
+    "report_equal_excluding_binary_sha256": true,
+    "executor": {
+      "backend": "explicit-reference",
+      "adapter": null
+    },
+    "current_protocol_sha256": "316936cee4b889bdf35c809685d844f8376959fc045df7ef1b3b44f87b000aa2",
+    "retained_protocol_sha256": "0fbe1caacdc75a267ac9eec727f188d4838785e3fe9fd92f1b1c501f495abce5"
+  },
+  "synthetic": {
+    "reference": {
+      "request_count": 28,
+      "request_sequence_and_payload_equal": true,
+      "retained_alias_exception": null,
+      "all_other_retained_request_fields_equal": true,
+      "normalization": [
+        "path directory removed; basename retained",
+        "commit token session prefix removed; revision suffix retained"
+      ],
+      "exact_mesh_response_indices": [
+        4,
+        7,
+        10,
+        15,
+        18,
+        21,
+        27
+      ],
+      "report_equal_excluding_binary_sha256": true,
+      "executor": {
+        "backend": "explicit-reference",
+        "adapter": null
+      },
+      "current_protocol_sha256": "c61cfceab806c03eaf6c3e39e633c669f1a4b7c282b0c5638d1466185af93669",
+      "retained_protocol_sha256": "9c7dcc2a4232053de9fe850c8e8eac5ee4950cd8da0ec0dac69fdacb224b0336",
+      "complete_indexed_mesh_equal_to_retained": true,
+      "glb_bytes_equal_to_retained": true,
+      "candidate_mesh_sha256": "1f5ab048476b44c479853d3a17d60abcd457a971b1219b8fa0d71c8c18adf442",
+      "candidate_glb_sha256": "2232026ed247390cb154376bdf77c061305ef70725e8c973fbed71321310da2e"
+    },
+    "metal": {
+      "request_count": 28,
+      "request_sequence_and_payload_equal": true,
+      "retained_alias_exception": null,
+      "all_other_retained_request_fields_equal": true,
+      "normalization": [
+        "path directory removed; basename retained",
+        "commit token session prefix removed; revision suffix retained"
+      ],
+      "exact_mesh_response_indices": [
+        4,
+        7,
+        10,
+        15,
+        18,
+        21,
+        27
+      ],
+      "report_equal_excluding_binary_sha256": true,
+      "executor": {
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        }
+      },
+      "current_protocol_sha256": "8a62db7eb863dc0cff464e9a35102fbe0d96b67b02ff9ca115d1d3f36332a3d9",
+      "retained_protocol_sha256": "87b82e8e82c116f2880db2062a7295e4672f7d77995ad96365be59051cf329dc",
+      "complete_indexed_mesh_equal_to_retained": true,
+      "glb_bytes_equal_to_retained": true,
+      "candidate_mesh_sha256": "1f5ab048476b44c479853d3a17d60abcd457a971b1219b8fa0d71c8c18adf442",
+      "candidate_glb_sha256": "2232026ed247390cb154376bdf77c061305ef70725e8c973fbed71321310da2e"
+    }
+  },
+  "synthetic_summary_equal_excluding_binary_sha256": true,
+  "limitations": [
+    "Original normal-offset panel retains atomic f32 placement rejection; no candidate or quality pass.",
+    "Synthetic blend_length1024 is a small-motion integration/recovery control, not original-panel or independent-Y fidelity acceptance.",
+    "Reference execution and actual Metal recipe execution remain separate; no performance claim."
+  ],
+  "original_pre_edit_current_cli": {
+    "expected_exit_status": 1,
+    "request_count": 15,
+    "actual_request_sequence_and_payload_equal": true,
+    "full_report_exactly_equal": true,
+    "exact_mesh_response_indices": [
+      5,
+      10,
+      14
+    ],
+    "pre_edit_script_sha256": "d2e9adb1eb3365300ef3742ecaf6c4be5c17f64103e5642df94909bbc70d8d17",
+    "pre_edit_protocol_sha256": "768e0ed755dd010e3efa49d84d29cf734d880091ac0272461d669cda82c77003"
+  },
+  "driver_sources": [
+    {
+      "path": "scripts/probe_original_dimensional_junction.py",
+      "sha256": "fc074b350f647f60246e509de7802d43f1a3e21baed11d3ae2225885bc68c427"
+    },
+    {
+      "path": "scripts/verify_curved_dimensional_control.py",
+      "sha256": "23e7c6c2298ef8d4c25f747589791b7d12076f7a273bb21ac838a13dcea61cb2"
+    }
+  ],
+  "all_three_executable_snapshots_match_recorded_binary": true
+}

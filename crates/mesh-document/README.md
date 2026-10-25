@@ -85,6 +85,7 @@ Feature guides describe each operation's required capability. See the
 | Document state, commands, selections, preview/commit and replay | [`src/lib.rs`](src/lib.rs) |
 | Program definitions, dependency validation and execution | [`src/program.rs`](src/program.rs) |
 | Feature-specific Scalar compilation and secondary target binding | `src/program_*.rs`; e.g. [`program_quad_bevel_route.rs`](src/program_quad_bevel_route.rs) |
+| Dimensional junction Scalar compilation and immutable background settings | [`program_dimensional_junction.rs`](src/program_dimensional_junction.rs), [`tests`](src/program_dimensional_junction/tests.rs) |
 | Live connected-component resolution | [`src/components.rs`](src/components.rs) |
 | Checkpoint validation and capability migrations | [`src/native.rs`](src/native.rs), [`native/tests.rs`](src/native/tests.rs) |
 | Schema discovery and semantic contracts | [`src/schema.rs`](src/schema.rs), [`operation-contracts.json`](src/operation-contracts.json), [`game-contracts.json`](src/game-contracts.json) |

@@ -1,0 +1,40 @@
+{
+  "base_commit": "73bead65b34a4f40c61a179a4949e44a237d1896",
+  "binary_sha256": "a4c388c14910c595f30dee39bac3c980e7c7aa4d6e3b8f85a8ab038ee4c35a31",
+  "sources": {
+    "crates/mesh-model/src/dimensional_profile_junction.rs": "0ca9c5e0ab1ddc9a51dd7e069710e37d00fe8378971f344311f806063ba1bd86",
+    "crates/mesh-model/src/dimensional_profile_junction/normal_chart.rs": "1e083626eb66036b54b8842c9f0bdc9b2255813f9af7c7e08c2c0bdccf103838",
+    "crates/mesh-model/src/dimensional_profile_junction/normal_chart/boundary.rs": "2de91caf83b2bb4e2fb580f4166f3f237383f644046c832d6ec48c0774edfe3d",
+    "crates/mesh-model/src/dimensional_profile_junction/normal_chart/tests.rs": "3f48fa7526c8fc74b2023e8c2a44233b14aabccb81bcf7ffce5a355923d90635",
+    "crates/mesh-model/src/dimensional_profile_junction/normal_sections.rs": "780cc8049dd4496fd2f553a93f30872909527e72fa5a3ad5d59335b3b4deb575",
+    "crates/mesh-model/src/dimensional_profile_junction/normal_sections/station_routing.rs": "95b56c20af54f8504043055c4c68b2a4ef8a71b4c8291a6aa60a81d13948a2b6",
+    "crates/mesh-model/src/dimensional_profile_junction/normal_sections/tests.rs": "e0d01b145279aea939c90ae4035b56d132e0d2ded5dd89259ff2036e4929a8ed",
+    "crates/mesh-model/src/dimensional_profile_junction/tests.rs": "899149caf904d3b432679bfa59f9e6b4b5ffe9141f37761945d6c8b0f9a42a0a",
+    "crates/mesh-model/src/dimensional_profile_junction/tests/diagnostics.rs": "abee51eeeb17ff62c204c1629bb0e287ba5aab029900f944e5f2807550220771",
+    "scripts/probe_original_dimensional_junction.py": "fc074b350f647f60246e509de7802d43f1a3e21baed11d3ae2225885bc68c427",
+    "scripts/verify_curved_dimensional_control.py": "23e7c6c2298ef8d4c25f747589791b7d12076f7a273bb21ac838a13dcea61cb2"
+  },
+  "retained_checks": [
+    "quick/summary.json",
+    "quick/runner.log",
+    "quick/clippy.log",
+    "model-tests.log",
+    "after/parity.json",
+    "final-readme-examples.json",
+    "docs-check/result.json",
+    "docs-check/check_docs.py",
+    "after/export_frozen_ideal_coarse_guides.log",
+    "after/export_explicit_background_positive_fixture.log",
+    "after/inspect_frozen_normal_offset_mouths.log",
+    "after/export_normal_offset_precision_diagnostic.log",
+    "quick/reference-smoke/report.json",
+    "quick/build.log",
+    "quick/format.log",
+    "original-refactored/report.json.gz",
+    "synthetic-refactored/summary.json",
+    "synthetic-refactored/reference/report.json.gz",
+    "synthetic-refactored/metal/report.json.gz",
+    "driver-parity.json",
+    "final-doc-links.json"
+  ]
+}

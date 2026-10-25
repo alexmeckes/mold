@@ -1,0 +1,49 @@
+# Verification scripts
+
+Run scripts from the workspace root with the pinned toolchain and committed
+`Cargo.lock`. The engine API is discovered through `describe_operation` and
+`schema`; these scripts are clients and fixture-specific checks, not another API.
+Start with the [agent guide](../docs/agent-guide.md) for an edit and
+[contributing](../CONTRIBUTING.md) for verification policy.
+
+## Choose a check
+
+| Task | Entry point |
+| --- | --- |
+| Format, lint, build and run a reference protocol smoke | `python3 scripts/check.py quick` |
+| Add CPU tests or full workspace/GPU verification | `python3 scripts/check.py reference` or `gpu`; inspect `--dry-run` first to see the commands |
+| Run Python transport, oracle and runner tests | `python3 -m unittest discover -s scripts -p 'test_*.py'` |
+| Exercise guarded agent edits | [agent workflow guide](../docs/agent-workflow.md), [runnable client example](../docs/examples/agent-workflow.py), `verify_agent_workflow.py` |
+| Compare bounded operators against Blender | [comparison guide](../docs/blender-comparison.md), `blender_compare.py` |
+| Find a modeling workflow and its supported inputs | [feature index](../docs/README.md); follow that feature's driver and retained report |
+
+`test_*.py` files are unittest checks. `verify_*.py` drivers exercise particular
+fixtures, and `probe_*.py` tools can intentionally record rejection. Read the
+driver's `--help` and feature guide before running it: flags and acceptance criteria
+are not interchangeable across families. Check the recorded report and individual
+JSONL responses, not only the process exit status.
+
+Use a fresh directory under ignored `artifacts/local/` for disposable output.
+Preserve checked-in `artifacts/` and `benchmarks/`, including script snapshots.
+Those snapshots describe past runs; edit the current scripts here. Old backend
+results, timing measurements and acceptance failures remain historical evidence.
+
+## Inverse profile chart checks
+
+The [dimensional junction guide](../docs/dimensional-junction-modeling.md) and
+[retained verification](../artifacts/inverse-profile-charts/verification.md)
+distinguish these checks. They do not share a single success criterion.
+
+| Script | What it establishes |
+| --- | --- |
+| `probe_original_dimensional_junction.py` | Attempts the exact original panel. `--normal-offset` opts into the inverse chart. The current coarse f32 placement rejection is recorded atomically; quality is evaluated only after successful construction. |
+| `verify_curved_dimensional_control.py` | Tests synthetic publication, recovery and reference/Metal mesh and GLB equality. `--normal-offset --small-motion-control` explicitly selects the limited blend-1024 control. |
+| `diagnose_dimensional_normal_chart.py` | Independently solves all 45 frozen mouth samples numerically; this is not a proof excluding other roots. |
+| `compare_dimensional_normal_chart.py` | Compares kernel and independent results at all 45 exact source samples and verifies the original band coverage. |
+| `audit_dimensional_coarse_targets.py` | Separately measures f32 placement, feature size and triangle orientation from an explicit fixture and ideal target catalog. It does not execute or publish geometry. |
+
+The model's ignored diagnostic tests export mouth coordinates and ideal targets
+when explicitly supplied input/output paths. Find their stable entry points in
+[`dimensional_profile_junction/tests.rs`](../crates/mesh-model/src/dimensional_profile_junction/tests.rs).
+Never bypass a planner guard or substitute the synthetic control for the original
+panel's unchanged quality gate when interpreting these reports.

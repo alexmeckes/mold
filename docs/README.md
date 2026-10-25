@@ -1,15 +1,25 @@
 # Documentation guide
 
-The root [README](../README.md) is the current capability summary and runnable entry
-point. Feature guides below describe implemented, bounded contracts. Architecture
-and milestone documents also contain future targets; historical benchmark reports
-retain the conclusions and test counts from their recorded revisions.
+Start with the root [README](../README.md) to build and run the CLI, or the
+[agent guide](agent-guide.md) to choose a request layer and recover edits.
+Use the task groups below to find a feature, then discover its exact request with
+`describe_operation`. Guides explain bounded semantics; runtime schemas define
+the current typed shapes. [Current implementation status](implementation-plan.md)
+separates incomplete workflows from supported controls. [Verification history](verification-history.md)
+links evidence for recorded revisions; architecture and research documents also
+contain proposals.
+
+For a task in progress, jump to [construction](#construction-and-solid-operations),
+[topology](#topology-and-shaping), [boundaries and shells](#boundaries-patches-and-shells),
+[bevels](#bevels-and-support-loops), [mechanical details](#openings-panels-and-integrated-details),
+[characters](#characters), or [asset finishing](#game-assets-and-finishing).
 
 ## Build and use the engine
 
 - [Agent and client guide](agent-guide.md): choose an API layer, discover one operation, make semantic selections and recover transactions.
 - [Agent workflow](agent-workflow.md): shared count-checked targets, preflight diagnostics, goal-checked previews, candidate overlays and Python client.
 - [Contributing and verification](../CONTRIBUTING.md): setup, checks, evidence, and safe reruns.
+- [Verification scripts](../scripts/README.md): choose a current driver, diagnostic or transport test by scope.
 - [Modeling foundation and JSONL protocol](modeling-foundation.md): execution, transactions, selections, persistence and demo.
 - [Parameterized programs](parameterized-modeling.md): bounded scalars, named dependencies, regeneration and bake.
 - [Live component selections](live-component-selections.md): count-checked semantic seeds expanded against current topology.

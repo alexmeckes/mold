@@ -1,20 +1,32 @@
 # Agent and client guide
 
-Use this guide to find the correct interface and make a bounded edit. Start with
-[capabilities and limits](../README.md#what-works), then read the relevant
-[feature guide](README.md). Optimization is paused.
+Use this guide to choose an interface, make a bounded edit and recover safely.
+Optimization is paused. For a first session, [discover an operation](#discover-before-constructing-requests),
+[run the reference example](#run-a-small-reference-session), then use
+[count-checked semantic selections](#select-semantically-and-check-cardinality).
+Keep [recovery](#revisions-previews-and-recovery) available while building a client.
+The [Python client workflow](agent-workflow.md) provides guarded examples without
+third-party packages.
 
-For new controllers, use the [agent workflow](agent-workflow.md): shared targets,
-actual-planner preflight, final-candidate goal checks, focused differences and the
-standard-library Python client. The six-task suite is a scripted interface baseline;
-it does not establish model task-success or performance gains.
+For implementation, use the [layer map](#choose-the-layer),
+[extension checklist](#extend-an-operation-across-layers) and
+[focused verification](#verify-and-leave-reproducible-outputs).
+The long [task notes](#modeling-task-notes) are a reference: find the relevant
+feature in the [documentation index](README.md), rather than reading every note.
 
-Follow the session path: [discover](#discover-before-constructing-requests),
-[run](#run-a-small-reference-session), [select](#select-semantically-and-check-cardinality),
-then [recover](#revisions-previews-and-recovery). For implementation work, use the
-[layer map](#choose-the-layer), [extension checklist](#extend-an-operation-across-layers)
-and [verification rules](#verify-and-leave-reproducible-outputs). Operation-specific
-pitfalls are grouped under [modeling task notes](#modeling-task-notes).
+## Sources of truth
+
+| Question | Use |
+| --- | --- |
+| Which request shape and limits apply? | `describe_operation` for the chosen operation; `schema` for the full typed bundle. Read the linked feature guide for geometry semantics and rejection conditions. |
+| What is implemented or still blocked? | [Current scope](../README.md#what-works) and [implementation status](implementation-plan.md); feature acceptance sections distinguish working controls from incomplete workflows. |
+| What was actually verified? | The exact reports linked from [verification history](verification-history.md), including their revision, executor and fixture scope. |
+
+Runtime discovery is generated from typed inputs and contract metadata. An example,
+old report or proposed architecture signature is not a replacement for the current
+request schema. Schema-valid input still needs to satisfy the geometry contract.
+If code, discovery and the guide disagree, record the mismatch and resolve it in
+the owning layer; do not weaken a guard or fit a fixture to make an example pass.
 
 ## Choose the layer
 
@@ -141,8 +153,10 @@ above JavaScript's safe-integer range); mesh-map keys are decimal strings.
 - After another edit, undo or redo, old references/previews are stale. Reinspect,
   resolve semantic selections again and prepare against the new revision. Commit
   consumes its token even if the candidate is stale; reprepare rather than reuse it.
-- For a lost response, retry the exact same command list and `request_id` to recover
-  its recorded receipt. Matching requests are deduplicated; changed commands with
+- For an unresolved transport response, drain it before sending another request;
+  the [Python client's `recover()`](../sdk/python/README.md) does this without
+  resending. To recover a recorded mutation receipt by replay, send the exact same
+  command list and `request_id`. Matching requests are deduplicated; changed commands with
   that ID conflict. A replay returns the original receipt without making a new edit,
   even if the document has since moved on. Inspect current state before continuing.
 - On `ok:false`, read `error`, `diagnostic` and the reported `revision`. Correct the
@@ -159,7 +173,11 @@ Workspace JSON parsing enables `serde_json/float_roundtrip` so authored `f64`
 controls retain their bits through native save/load and checksum validation.
 Keep that feature when embedding the Rust document layer; do not round controls
 or disable integrity checks to repair a checkpoint. IDs still require independent
-lossless `u64` handling in clients.
+lossless `u64` handling in clients. Preserve authored arithmetic as well as IDs:
+compute `f64` controls without intermediate `f32` rounding, and keep source
+coordinates, represented diagonals and target domains fixed during a comparison.
+A representability rejection is evidence about the unchanged bound; it is not
+permission to round the target, change its scale or drop a difficult sample.
 
 ## Extend an operation across layers
 
@@ -196,6 +214,10 @@ Keep new logs, checkpoints and exports in a fresh subdirectory of ignored
 exports. Existing recorded drivers refuse to overwrite their evidence; use focused
 integration tests for ordinary reruns. Retained reports are indexed in the
 [verification history](verification-history.md) and describe their original revisions.
+Report the commands actually run, binary/revision, fixture and executor. A passing
+storage or private-candidate diagnostic is not published geometry; a rejected
+construction leaves its downstream quality/export stages unexecuted. Separate
+coverage, target fidelity, topology validity and backend agreement in the result.
 
 ## Modeling task notes
 

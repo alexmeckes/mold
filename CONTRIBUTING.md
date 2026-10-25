@@ -76,7 +76,9 @@ budgets, attribute transfer and output roles. Add independent geometric expectat
 where practical (volumes, bounds, masks, winding), failure/atomicity cases, and actual
 GPU comparisons. Validate parameter regeneration, provenance and native persistence
 when adding document or program features. GPU/CPU agreement alone is not independent
-proof if both use the same planner.
+proof if both use the same planner. Keep authored arithmetic, source coordinates,
+represented diagonals and frozen comparison domains unchanged while diagnosing a
+failure; changing a target or tolerance creates a different experiment.
 
 When adding a native capability, append its name, diagnostic and complete usage guard
 to `CAPABILITY_UPGRADES` in `crates/mesh-document/src/native.rs`. Preserve the ordered
@@ -86,6 +88,9 @@ checkpoint must contain a valid historical capability prefix; keeping a new flag
 while removing its predecessors tests an invalid format instead of migration.
 
 ## Recorded evidence and local outputs
+
+Use the [script guide](scripts/README.md) to choose a current workflow driver,
+independent diagnostic or runner check. Their acceptance scopes differ.
 
 `artifacts/` and `benchmarks/` are intentionally versioned: docs cite their evidence,
 and some CLI tests compile program fixtures from them. Do not blanket-ignore either

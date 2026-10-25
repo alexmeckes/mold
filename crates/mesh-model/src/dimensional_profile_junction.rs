@@ -1,8 +1,15 @@
 //! Dimension-controlled bounded T/Y/X profile junction disks.
 //! The complete selected boundary, including incoming sections, stays exact.
-//! The center fan and its first collar are rebuilt; dimensional shaping reaches
-//! every selected interior band. Incoming mouths and the exterior remain exact.
+//! The center fan and its first collar are rebuilt. Dimensional guides affect
+//! selected interior controls; inverse-normal routes leave unclaimed controls
+//! unchanged before core reconstruction. Incoming mouths and the exterior stay exact.
 //! This is not a general full-profile remesher or a continuity solver.
+//!
+//! `shape` resolves the source layout and audits coarse guide placement. Legacy
+//! guide mapping and physical band targets live in `sections`; `normal_sections`
+//! transports station edits through the inverse map in `normal_chart`. `core`
+//! constructs the central patch. This entry point composes those stages and
+//! checks the complete result against the original source.
 use super::*;
 
 #[derive(
