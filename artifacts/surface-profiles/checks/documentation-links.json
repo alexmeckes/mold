@@ -1,0 +1,7 @@
+{
+  "status": "passed",
+  "markdown_files": 10,
+  "local_links": 450,
+  "failures": [],
+  "scope": "local file targets; fragments not validated"
+}

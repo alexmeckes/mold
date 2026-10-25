@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [surface-following profile milestone](../artifacts/surface-profiles/verification.md)
+adds curved-source runs, bounded T/Y junctions, convex closed borders and controlled
+terminations. The editable shoulder has **909 cage → 1,850 shell → 7,400 subdivision
+quads**. Seven complete CPU/Metal mesh pairs and seven GLB pairs agree exactly;
+all fourteen workflow exports validate without errors or warnings. Reopened cages
+restore parameters and derive baseline/changed finishes with zero detected CPU
+spatial intersections. Worst sampled cap-normal error improves while mean normal
+and height errors regress. The final gate passes **1,724 Rust tests**, strict
+Clippy and reference/Metal smoke; the final Python run passes **60 tests**.
+Native persistence retains the cage plus complete recipe within the unchanged
+64 MiB bound. Optimization remains paused.
+
 The [flexible profile milestone](../artifacts/extended-profiles/verification.md)
 adds bounded oblique Y junctions with variable sections, closed convex circuits,
 true boundary outlets and explicit shoulder rows. The editable panel has

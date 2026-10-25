@@ -431,6 +431,21 @@ mod tests {
         assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
     }
     #[test]
+    fn surface_profiles_discovery_exposes_all_typed_api_shapes() {
+        let d = describe_operation("surface_profile_network").unwrap();
+        assert_eq!(
+            d["contract"]["native_capability"],
+            "surface_profile_networks_v1"
+        );
+        for api in ["operation", "selection_operation", "program_edit"] {
+            assert_eq!(
+                d["schemas"][api]["properties"]["kind"]["const"],
+                "surface_profile_network"
+            );
+        }
+        assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+    }
+    #[test]
     fn modeling_composition_discovery_exposes_typed_contracts() {
         for kind in ["quad_profile_network_blended", "directional_quad_shell"] {
             let d = describe_operation(kind).unwrap();

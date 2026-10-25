@@ -509,6 +509,14 @@ closed convex circuits use a selected annulus and preserve the unselected island
 The source selection and graph selection have separate topology requirements.
 Consult the feature guide for end-control semantics and downstream shell limits.
 
+[Surface-following profiles](surface-profiles.md) use `surface_profile_network`
+and `surface_profile_networks_v1`. Supply the extended profile under
+`params.profile`, an explicit projection `direction`, a
+`max_normal_angle_degrees` bound and `max_source_deviation`. Widths measure the
+projected footprint; depth follows interpolated source normals. Build the curved
+source before detailing, keep graph/station targets count-checked, and use the
+feature guide to distinguish surrounding-surface preservation from profile relief.
+
 [Quad-chain bevels](curved-modeling.md#quad-chain-bevel) accept two-sided quad
 collars through valence-four interior vertices. Width measures physical setback
 along existing transverse source edges; profile coefficients retain authored

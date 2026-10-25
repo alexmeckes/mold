@@ -48,6 +48,7 @@ pub mod program_shoulders;
 pub mod program_subdivision;
 pub mod program_support_rows;
 pub mod program_surface_control;
+pub mod program_surface_profile_network;
 pub mod program_variable_shell;
 pub mod schema;
 pub mod targets;
@@ -245,6 +246,10 @@ pub enum SelectionOperation {
     QuadProfileNetworkExtended {
         graph: String,
         params: program_quad_profile_network_extended::SelectionParams,
+    },
+    SurfaceProfileNetwork {
+        graph: String,
+        params: program_surface_profile_network::SelectionParams,
     },
     QuadProfileNetworkCurved {
         graph: String,
@@ -2056,6 +2061,13 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 faces: faces()?,
                 edges: program_quad_profile_network::resolve_graph(graph, c)?,
                 params: params.resolve(c)?,
+            }
+        }
+        SelectionOperation::SurfaceProfileNetwork { graph, params } => {
+            Operation::SurfaceProfileNetwork {
+                faces: faces()?,
+                edges: program_quad_profile_network::resolve_graph(graph, c)?,
+                params: Box::new(params.resolve(c)?),
             }
         }
         SelectionOperation::QuadProfileNetworkCurved { graph, params } => {

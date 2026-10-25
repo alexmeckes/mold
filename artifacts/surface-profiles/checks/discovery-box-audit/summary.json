@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "executor": "explicit-reference",
+  "complete_discovery_contract_and_schemas_exact": true,
+  "self_contained_schema_references": true,
+  "binary_sha256": {
+    "before": "b7a320be62d88f727fae4010f645f7aff5ff80a9cc66df8863fc56cb541cdad4",
+    "final": "a36c0256b0d526cdae1f5a179b9721f61673cf566e8fca207082ed136328c2f3"
+  }
+}

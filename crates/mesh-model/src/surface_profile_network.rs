@@ -1,0 +1,590 @@
+//! Profile networks constructed in an explicit directional chart of an existing
+//! represented surface. Widths measure chart footprint, depths local normals.
+use super::*;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Params<S = f64> {
+    pub profile: quad_profile_network::ExtendedParams<S>,
+    pub direction: [S; 3],
+    pub max_normal_angle_degrees: S,
+    /// Triangle-overlay directional deviation bound on represented zero-depth
+    /// shoulders. Overlay coverage uses a 1e-7 relative area tolerance.
+    pub max_source_deviation: S,
+}
+
+#[derive(Clone)]
+struct Triangle {
+    face: FaceId,
+    corners: [usize; 3],
+    vertices: [VertexId; 3],
+    q: [[f64; 2]; 3],
+    p: [[f64; 3]; 3],
+}
+fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|i| a[i] - b[i])
+}
+fn area(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+}
+fn weights(q: [f64; 2], t: [[f64; 2]; 3]) -> [f64; 3] {
+    let d = area(t[0], t[1], t[2]);
+    [
+        area(q, t[1], t[2]) / d,
+        area(t[0], q, t[2]) / d,
+        area(t[0], t[1], q) / d,
+    ]
+}
+fn clip(mut poly: Vec<[f64; 2]>, triangle: [[f64; 2]; 3]) -> Vec<[f64; 2]> {
+    for i in 0..3 {
+        let a = triangle[i];
+        let b = triangle[(i + 1) % 3];
+        let old = std::mem::take(&mut poly);
+        if old.is_empty() {
+            break;
+        }
+        for j in 0..old.len() {
+            let p = old[j];
+            let q = old[(j + 1) % old.len()];
+            let ap = area(a, b, p);
+            let aq = area(a, b, q);
+            if ap >= 0. {
+                poly.push(p);
+            }
+            if (ap < 0.) != (aq < 0.) {
+                let t = ap / (ap - aq);
+                poly.push(std::array::from_fn(|k| p[k] + t * (q[k] - p[k])));
+            }
+        }
+    }
+    poly
+}
+fn polygon_area(p: &[[f64; 2]]) -> f64 {
+    if p.len() < 3 {
+        return 0.;
+    }
+    (1..p.len() - 1)
+        .map(|i| area(p[0], p[i], p[i + 1]))
+        .sum::<f64>()
+        * 0.5
+}
+
+pub fn build(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    edges: &[EdgeId],
+    params: &Params,
+) -> Result<OperationPlan, ModelError> {
+    boundary_extrude::source_budget(source)?;
+    validate(source)?;
+    if source.edges.len() > 32768 {
+        return Err(unsupported("surface network source edge budget exceeded"));
+    }
+    if !(1..=256).contains(&faces.len())
+        || faces.iter().collect::<BTreeSet<_>>().len() != faces.len()
+        || edges.is_empty()
+        || edges.len() > 32
+        || !params.direction.iter().all(|x| x.is_finite())
+        || !params.max_normal_angle_degrees.is_finite()
+        || params.max_normal_angle_degrees <= 0.
+        || params.max_normal_angle_degrees > 60.
+        || !params.max_source_deviation.is_finite()
+        || params.max_source_deviation <= 0.
+    {
+        return Err(invalid(
+            "surface network requires bounded distinct selections, nonzero direction, angle in (0,60], and positive source deviation",
+        ));
+    }
+    let length = dot(params.direction, params.direction).sqrt();
+    if !length.is_finite() || length <= 0. {
+        return Err(invalid("surface chart direction must be nonzero finite"));
+    }
+    let n = params.direction.map(|x| x / length);
+    let first = source
+        .edges
+        .get(&edges[0])
+        .ok_or_else(|| invalid("missing surface graph edge"))?;
+    let first_position = source.vertices[&first.vertices[0]].map(f64::from);
+    let d = minus(
+        source.vertices[&first.vertices[1]].map(f64::from),
+        first_position,
+    );
+    let mut lower = first_position;
+    let mut upper = first_position;
+    for id in faces {
+        let face = source
+            .faces
+            .get(id)
+            .ok_or_else(|| invalid("missing surface patch face"))?;
+        for v in &face.vertices {
+            let p = source.vertices[v].map(f64::from);
+            for k in 0..3 {
+                lower[k] = lower[k].min(p[k]);
+                upper[k] = upper[k].max(p[k]);
+            }
+        }
+    }
+    // A centered chart minimizes avoidable f32 coordinate magnitudes. The
+    // lift still uses the original world-space source triangles.
+    let origin = std::array::from_fn(|k| lower[k] + (upper[k] - lower[k]) * 0.5);
+    let tangent: [f64; 3] = std::array::from_fn(|i| d[i] - dot(d, n) * n[i]);
+    let tangent_length = dot(tangent, tangent).sqrt();
+    if tangent_length <= 0. {
+        return Err(unsupported("surface graph edge has zero chart length"));
+    }
+    // Use a direction-only frame. Aligning the chart to an oblique graph edge
+    // would add an unnecessary f32 rotation of every source point before the
+    // existing f64 graph planner chooses its own frame.
+    let axis = [1usize, 2, 0]
+        .into_iter()
+        .min_by(|a, b| n[*a].abs().total_cmp(&n[*b].abs()))
+        .unwrap();
+    let mut reference = [0.; 3];
+    reference[axis] = 1.;
+    let axis_x = cross(reference, n);
+    let axis_length = dot(axis_x, axis_x).sqrt();
+    let x = axis_x.map(|v| v / axis_length);
+    let y = cross(n, x);
+    let project = |p: [f64; 3]| {
+        let d = minus(p, origin);
+        [dot(d, x), dot(d, y)]
+    };
+    let selected = faces.iter().copied().collect::<BTreeSet<_>>();
+    let mut patch_vertices = BTreeSet::new();
+    let mut incidence = BTreeMap::<[VertexId; 2], usize>::new();
+    let mut triangles = Vec::new();
+    let mut normals = BTreeMap::<VertexId, [f64; 3]>::new();
+    let min_dot = params.max_normal_angle_degrees.to_radians().cos();
+    for id in faces {
+        let f = source
+            .faces
+            .get(id)
+            .ok_or_else(|| invalid("missing surface patch face"))?;
+        if f.vertices.len() != 4 || !f.hole_starts.is_empty() {
+            return Err(unsupported("surface patch requires quads without holes"));
+        }
+        patch_vertices.extend(f.vertices.iter().copied());
+        for (a, b) in f.boundary_corner_pairs()? {
+            *incidence
+                .entry(key([f.vertices[a], f.vertices[b]]))
+                .or_default() += 1;
+        }
+        for corners in face_triangles(source, f)? {
+            let vertices = corners.map(|i| f.vertices[i]);
+            let p = vertices.map(|v| source.vertices[&v].map(f64::from));
+            let q = p.map(project);
+            let normal = cross(minus(p[1], p[0]), minus(p[2], p[0]));
+            let norm = dot(normal, normal).sqrt();
+            if norm <= 0. || dot(normal, n) < min_dot * norm || area(q[0], q[1], q[2]) <= 0. {
+                return Err(unsupported(
+                    "surface patch exceeds chart normal angle or reverses projection",
+                ));
+            }
+            for v in vertices {
+                let sum = normals.entry(v).or_insert([0.; 3]);
+                for k in 0..3 {
+                    sum[k] += normal[k];
+                }
+            }
+            triangles.push(Triangle {
+                face: *id,
+                corners,
+                vertices,
+                q,
+                p,
+            });
+        }
+    }
+    let boundary = incidence
+        .iter()
+        .filter(|(_, v)| **v == 1)
+        .flat_map(|(e, _)| *e)
+        .collect::<BTreeSet<_>>();
+    let retiring = patch_vertices
+        .difference(&boundary)
+        .copied()
+        .collect::<BTreeSet<_>>();
+    if source
+        .faces
+        .iter()
+        .any(|(id, f)| !selected.contains(id) && f.vertices.iter().any(|v| retiring.contains(v)))
+        || source
+            .edges
+            .values()
+            .any(|e| incidence.get(&key(e.vertices)) == Some(&2) && (e.seam || e.crease != 0.))
+    {
+        return Err(unsupported(
+            "surface network cannot retire attached vertices or marked edges",
+        ));
+    }
+    for normal in normals.values_mut() {
+        let l = dot(*normal, *normal).sqrt();
+        *normal = normal.map(|v| v / l);
+    }
+    // Positive projected cells alone do not exclude globally overlapping sheets.
+    for i in 0..triangles.len() {
+        for j in 0..i {
+            let a = &triangles[i];
+            let b = &triangles[j];
+            let overlap = polygon_area(&clip(a.q.to_vec(), b.q));
+            let scale = area(a.q[0], a.q[1], a.q[2]).min(area(b.q[0], b.q[1], b.q[2]));
+            if overlap > scale * 1e-12 {
+                return Err(unsupported(
+                    "surface patch is not a single-valued nonoverlapping chart",
+                ));
+            }
+        }
+    }
+    let mut chart = source.clone();
+    chart.faces.retain(|id, _| selected.contains(id));
+    chart.vertices.retain(|v, _| patch_vertices.contains(v));
+    chart
+        .edges
+        .retain(|_, e| incidence.contains_key(&key(e.vertices)));
+    chart
+        .game_attributes
+        .uv1
+        .retain(|id, _| selected.contains(id));
+    chart
+        .game_attributes
+        .colors
+        .retain(|id, _| selected.contains(id));
+    for (v, p) in &mut chart.vertices {
+        let q = project(source.vertices[v].map(f64::from));
+        *p = [q[0] as f32, q[1] as f32, 0.];
+        if (f64::from(p[0]) - q[0])
+            .abs()
+            .max((f64::from(p[1]) - q[1]).abs())
+            > tangent_length * 2e-6
+        {
+            return Err(unsupported("surface chart exceeds represented precision"));
+        }
+    }
+    for f in chart.faces.values_mut() {
+        f.quad_diagonal = None;
+    }
+    let flat = quad_profile_network::build_extended(&chart, faces, edges, &params.profile)?;
+    if flat
+        .vertex_roles
+        .get("mouths")
+        .is_some_and(|v| !v.is_empty())
+        && incidence
+            .iter()
+            .filter(|(_, count)| **count == 1)
+            .any(|(edge, _)| {
+                source.faces.iter().any(|(id, f)| {
+                    !selected.contains(id)
+                        && (0..f.vertices.len()).any(|i| {
+                            key([f.vertices[i], f.vertices[(i + 1) % f.vertices.len()]]) == *edge
+                        })
+                })
+            })
+    {
+        return Err(unsupported(
+            "surface outlet requires a true unattached source boundary",
+        ));
+    }
+    let generated = flat
+        .topology
+        .vertices
+        .keys()
+        .filter(|v| !source.vertices.contains_key(v))
+        .copied()
+        .collect::<BTreeSet<_>>();
+    let sample = |q: [f64; 2]| -> Result<(&Triangle, [f64; 3]), ModelError> {
+        triangles
+            .iter()
+            .find_map(|t| {
+                let w = weights(q, t.q);
+                if w.iter().all(|v| *v >= -1e-7) {
+                    Some((t, w))
+                } else {
+                    None
+                }
+            })
+            .ok_or_else(|| {
+                unsupported("generated surface footprint leaves represented source patch")
+            })
+    };
+    let mut lifted = flat.topology.clone();
+    let mut samples = BTreeMap::new();
+    let mut precise = BTreeMap::new();
+    for v in &generated {
+        let p = flat.topology.vertices[v].map(f64::from);
+        let q = [p[0], p[1]];
+        let (t, w) = sample(q)?;
+        let base: [f64; 3] = std::array::from_fn(|k| (0..3).map(|j| t.p[j][k] * w[j]).sum());
+        let normal: [f64; 3] =
+            std::array::from_fn(|k| (0..3).map(|j| normals[&t.vertices[j]][k] * w[j]).sum());
+        let l = dot(normal, normal).sqrt();
+        let target: [f64; 3] = std::array::from_fn(|k| base[k] + p[2] * normal[k] / l);
+        let represented = target.map(|v| v as f32);
+        if (0..3).any(|k| {
+            !represented[k].is_finite()
+                || (f64::from(represented[k]) - target[k]).abs() > tangent_length * 2e-6
+        }) {
+            return Err(unsupported("lifted surface exceeds represented precision"));
+        }
+        lifted.vertices.insert(*v, represented);
+        precise.insert(*v, target);
+        samples.insert(*v, (t, w));
+    }
+    for (v, p) in &mut lifted.vertices {
+        if let Some(original) = source.vertices.get(v) {
+            *p = *original;
+        }
+    }
+    for (id, f) in &mut lifted.faces {
+        f.quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+        for (i, v) in f.vertices.iter().enumerate() {
+            if let Some((t, w)) = samples.get(v) {
+                let parent = &source.faces[&t.face];
+                f.corner_uvs[i] = std::array::from_fn(|k| {
+                    (0..3)
+                        .map(|j| f64::from(parent.corner_uvs[t.corners[j]][k]) * w[j])
+                        .sum::<f64>() as f32
+                });
+                if let Some(values) = source.game_attributes.uv1.get(&t.face) {
+                    lifted.game_attributes.uv1.get_mut(id).unwrap()[i] = std::array::from_fn(|k| {
+                        (0..3)
+                            .map(|j| f64::from(values[t.corners[j]][k]) * w[j])
+                            .sum::<f64>() as f32
+                    });
+                }
+                if let Some(values) = source.game_attributes.colors.get(&t.face) {
+                    lifted.game_attributes.colors.get_mut(id).unwrap()[i] =
+                        std::array::from_fn(|k| {
+                            (0..3)
+                                .map(|j| f64::from(values[t.corners[j]][k]) * w[j])
+                                .sum::<f64>() as f32
+                        });
+                }
+            }
+        }
+    }
+    for id in &flat.output_roles["faces"] {
+        let mut best = None;
+        for diagonal in [QuadDiagonal::ZeroTwo, QuadDiagonal::OneThree] {
+            let mut candidate = lifted.faces[id].clone();
+            candidate.quad_diagonal = Some(diagonal);
+            let Ok(triangles) = face_triangles(&lifted, &candidate) else {
+                continue;
+            };
+            let mut feature = f64::INFINITY;
+            let mut normals = Vec::new();
+            let mut valid = true;
+            for triangle in triangles {
+                let ids = triangle.map(|i| candidate.vertices[i]);
+                let ideal = ids.map(|v| {
+                    precise
+                        .get(&v)
+                        .copied()
+                        .unwrap_or(lifted.vertices[&v].map(f64::from))
+                });
+                let represented = ids.map(|v| lifted.vertices[&v].map(f64::from));
+                let a = cross(minus(ideal[1], ideal[0]), minus(ideal[2], ideal[0]));
+                let b = cross(
+                    minus(represented[1], represented[0]),
+                    minus(represented[2], represented[0]),
+                );
+                normals.push(a);
+                valid &= dot(a, b) > 1e-6 * (dot(a, a) * dot(b, b)).sqrt();
+                for ps in [ideal, represented] {
+                    let normal = cross(minus(ps[1], ps[0]), minus(ps[2], ps[0]));
+                    for k in 0..3 {
+                        let d = minus(ps[(k + 1) % 3], ps[k]);
+                        feature = feature.min((dot(normal, normal) / dot(d, d)).sqrt());
+                    }
+                }
+            }
+            if let [a, b] = normals.as_slice() {
+                valid &= dot(*a, *b) > 1e-6 * (dot(*a, *a) * dot(*b, *b)).sqrt();
+            }
+            if valid && best.as_ref().is_none_or(|(_, score)| feature > *score) {
+                best = Some((diagonal, feature));
+            }
+        }
+        let (diagonal, _) = best.ok_or_else(|| {
+            unsupported("surface lift has no positive well-conditioned quad diagonal")
+        })?;
+        lifted.faces.get_mut(id).unwrap().quad_diagonal = Some(diagonal);
+    }
+    boundary_resample::audit(&lifted, &precise, &flat.output_roles["faces"]).map_err(|error| {
+        let mut feature = f64::INFINITY;
+        let mut feature_face = FaceId(0);
+        for id in &flat.output_roles["faces"] {
+            let face = &lifted.faces[id];
+            if let Ok(triangles) = face_triangles(&lifted, face) {
+                for triangle in triangles {
+                    let positions = triangle.map(|i| {
+                        let vertex = face.vertices[i];
+                        precise
+                            .get(&vertex)
+                            .copied()
+                            .unwrap_or(lifted.vertices[&vertex].map(f64::from))
+                    });
+                    let normal = cross(
+                        minus(positions[1], positions[0]),
+                        minus(positions[2], positions[0]),
+                    );
+                    for k in 0..3 {
+                        let edge = minus(positions[(k + 1) % 3], positions[k]);
+                        let altitude = (dot(normal, normal) / dot(edge, edge)).sqrt();
+                        if altitude < feature {
+                            feature = altitude;
+                            feature_face = *id;
+                        }
+                    }
+                }
+            }
+        }
+        let max_error = precise
+            .iter()
+            .map(|(vertex, position)| {
+                (0..3)
+                    .map(|k| (position[k] - f64::from(lifted.vertices[vertex][k])).abs())
+                    .fold(0., f64::max)
+            })
+            .fold(0., f64::max);
+        unsupported(format!(
+            "surface lift precision audit: {error}; minimum triangle altitude \
+             {feature} on face {}; maximum coordinate error {max_error}",
+            feature_face.0,
+        ))
+    })?;
+    for id in &flat.output_roles["faces"] {
+        let f = &lifted.faces[id];
+        let mut ideal_normals = Vec::new();
+        for corners in face_triangles(&lifted, f)? {
+            let ids = corners.map(|i| f.vertices[i]);
+            let ideal = ids.map(|v| {
+                precise
+                    .get(&v)
+                    .copied()
+                    .unwrap_or(lifted.vertices[&v].map(f64::from))
+            });
+            let represented = ids.map(|v| lifted.vertices[&v].map(f64::from));
+            let a = cross(minus(ideal[1], ideal[0]), minus(ideal[2], ideal[0]));
+            ideal_normals.push(a);
+            let b = cross(
+                minus(represented[1], represented[0]),
+                minus(represented[2], represented[0]),
+            );
+            if dot(a, b) <= 1e-6 * (dot(a, a) * dot(b, b)).sqrt() {
+                return Err(unsupported(
+                    "surface lift reverses or collapses a represented triangle",
+                ));
+            }
+        }
+        if let [a, b] = ideal_normals.as_slice()
+            && dot(*a, *b) <= 1e-6 * (dot(*a, *a) * dot(*b, *b)).sqrt()
+        {
+            return Err(unsupported("surface lift folds an authored quad"));
+        }
+    }
+    audit_shoulders(
+        &flat,
+        &lifted,
+        &triangles,
+        &project,
+        n,
+        params.max_source_deviation,
+    )?;
+    // Merge only the selected replacement, keeping island/exterior fields and IDs exact.
+    let mut merged = source.clone();
+    merged.faces.retain(|id, _| !selected.contains(id));
+    merged
+        .vertices
+        .retain(|v, _| !patch_vertices.contains(v) || lifted.vertices.contains_key(v));
+    merged
+        .edges
+        .retain(|_, e| !incidence.contains_key(&key(e.vertices)));
+    merged
+        .game_attributes
+        .uv1
+        .retain(|id, _| !selected.contains(id));
+    merged
+        .game_attributes
+        .colors
+        .retain(|id, _| !selected.contains(id));
+    merged.vertices.extend(lifted.vertices);
+    merged.faces.extend(lifted.faces);
+    merged.edges.extend(lifted.edges);
+    merged
+        .game_attributes
+        .uv1
+        .extend(lifted.game_attributes.uv1);
+    merged
+        .game_attributes
+        .colors
+        .extend(lifted.game_attributes.colors);
+    merged.next_id = flat.topology.next_id;
+    rebuild_edges(&mut merged)?;
+    if merged.faces.len() > 8192
+        || merged.vertices.len() > 32768
+        || triangulate(&merged)?.mesh.triangles.len() > 32768
+    {
+        return Err(unsupported(
+            "surface network merged output topology budget exceeded",
+        ));
+    }
+    spatial::reject_intersections_with_positions(&merged, &precise)?;
+    let mut plan = detail_plan::finish(source, merged, flat.output_roles, flat.provenance)?;
+    plan.vertex_roles = flat.vertex_roles;
+    plan.edge_roles = flat.edge_roles;
+    Ok(plan)
+}
+
+fn audit_shoulders(
+    flat: &OperationPlan,
+    lifted: &PolyMesh,
+    triangles: &[Triangle],
+    project: &impl Fn([f64; 3]) -> [f64; 2],
+    n: [f64; 3],
+    bound: f64,
+) -> Result<(), ModelError> {
+    for id in &flat.output_roles["shoulders"] {
+        let f = &lifted.faces[id];
+        // Shoulder fields can include nonzero collar transitions; audit the
+        // actual zero-depth cells only, whose complete represented triangle
+        // footprint must remain within the source triangle union.
+        if f.vertices
+            .iter()
+            .any(|v| flat.topology.vertices[v][2] != 0.)
+        {
+            continue;
+        }
+        for corners in face_triangles(lifted, f)? {
+            let ps = corners.map(|i| lifted.vertices[&f.vertices[i]].map(f64::from));
+            let qs = ps.map(project);
+            let output_area = area(qs[0], qs[1], qs[2]) * 0.5;
+            if output_area <= 0. {
+                return Err(unsupported("surface shoulder reverses chart orientation"));
+            }
+            let mut covered = 0.;
+            for t in triangles {
+                let overlay = clip(qs.to_vec(), t.q);
+                covered += polygon_area(&overlay);
+                for q in overlay {
+                    let a = weights(q, qs);
+                    let b = weights(q, t.q);
+                    let gap = (0..3)
+                        .map(|j| a[j] * dot(ps[j], n) - b[j] * dot(t.p[j], n))
+                        .sum::<f64>()
+                        .abs();
+                    if gap > bound {
+                        return Err(unsupported(
+                            "represented shoulder exceeds max_source_deviation",
+                        ));
+                    }
+                }
+            }
+            if (covered - output_area).abs() > output_area * 1e-7 {
+                return Err(unsupported(
+                    "surface shoulder footprint is not covered by source",
+                ));
+            }
+        }
+    }
+    Ok(())
+}

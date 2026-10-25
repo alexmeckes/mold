@@ -13227,5 +13227,191 @@
       "mouths",
       "support_N"
     ]
+  },
+  "surface_profile_network": {
+    "native_capability": "surface_profile_networks_v1",
+    "selection": "A bounded single-valued gently curved quad disk for trees or quad annulus for closed circuits, with separately resolved graph edges and explicit projection direction.",
+    "constraints": [
+      "Projection along normalized direction must produce a nonoverlapping valid extended-network chart; every source triangle must face the direction within max_normal_angle_degrees.",
+      "Widths and shoulder collars measure chart footprint, not geodesic distance. Generated vertices lift onto source triangles and depth follows interpolated source normals. Source rims and unselected entities remain fixed.",
+      "Tree runs, T/Y junctions, closed convex circuits, station controls and controllable ends use the extended profile topology and resource bounds; unsupported projection folds and contacts reject.",
+      "All authored geometric controls retain f64 through Scalar programs and native checkpoints; graph and station targets resolve independently and count-check on each regeneration.",
+      "max_source_deviation bounds zero-depth remeshed shoulder deviation along normalized direction from the represented source surface; it does not bound intentional profile depth. Source normals derive from selected represented triangles, averaged at vertices and normalized after barycentric interpolation.",
+      "A boundary mouth requires every selected patch boundary edge to be unattached to unselected faces; partial-patch mouths adjacent to unselected geometry reject. Ordinary source quads remain planar; explicitly represented warped quads retain the mesh validation fold bounds."
+    ],
+    "limits": {
+      "graph_edges": {
+        "min": 1,
+        "max": 32
+      },
+      "selected_faces": {
+        "min": 1,
+        "max": 256
+      },
+      "stations": {
+        "max": 33
+      },
+      "support_fractions": {
+        "max": 0
+      },
+      "boundary_vertices": {
+        "max": 256,
+        "parity": "even",
+        "minimum": "For a true boundary outlet, source count >= twice authored contour corner count; non-outlet extended profiles use conforming annular shoulder samples."
+      },
+      "source_faces": 4096,
+      "source_vertices": 16384,
+      "source_edges": 32768,
+      "source_triangles": 16384,
+      "output_faces": 8192,
+      "output_vertices": 32768,
+      "output_triangles": 32768,
+      "boundary_mouths": 1,
+      "minimum_segment_length_width_ratio": 3,
+      "floor_collar": "0 < floor_collar < every floor_width",
+      "shoulder_collar": "0 < shoulder_collar <= every width",
+      "wall_knots": {
+        "min": 1,
+        "max": 8
+      },
+      "end_blend_rows": {
+        "max": 4
+      },
+      "end_blend_pole": {
+        "min": 0.25,
+        "max": 0.75
+      },
+      "end_row_spacing": "increasing fractions with gaps >=0.05 and last <=0.8",
+      "end_slopes": "each [-3,0], magnitude sum <=3",
+      "shoulder_spacing": {
+        "max": 8
+      },
+      "closed_circuit": {
+        "graph_edges": {
+          "min": 3,
+          "max": 32
+        },
+        "stations": {
+          "max": 32
+        },
+        "source_rims": {
+          "count": 2,
+          "min_vertices": 4,
+          "max_vertices": 256,
+          "parity": "even"
+        }
+      },
+      "max_normal_angle_degrees": "finite, 0 < angle <= 60",
+      "max_source_deviation": "positive finite deviation along normalized direction over represented zero-depth shoulders"
+    },
+    "attribute_policy": "Selected faces require uniform material/shading and coherent UV0, optional UV1 and corner colors; generated corners sample source triangles. Marked retired interior edges and discontinuities reject. Boundary fields and unselected entities remain preserved.",
+    "face_roles": [
+      "faces",
+      "floor",
+      "walls",
+      "shoulders",
+      "junctions",
+      "turns",
+      "runs",
+      "caps",
+      "tapers",
+      "mouths",
+      "profile_N",
+      "floor_collar",
+      "shoulder_collar",
+      "shoulder_transition",
+      "end_blend_rows",
+      "end_blend_core",
+      "end_row_N"
+    ],
+    "example_context": "Direct syntax only; resolve source faces and graph edges semantically on a valid gently curved quad patch.",
+    "example": {
+      "kind": "surface_profile_network",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "edges": [
+          1
+        ],
+        "params": {
+          "profile": {
+            "section": {
+              "refined": {
+                "profile": {
+                  "width": 0.25,
+                  "floor_width": 0.125,
+                  "depth": -0.25,
+                  "support": [],
+                  "max_displacement": 0.3,
+                  "stations": [],
+                  "cap": {
+                    "kind": "taper",
+                    "length": 0.5
+                  }
+                },
+                "floor_collar": 0.025,
+                "shoulder_collar": 0.05,
+                "cap_pole": null
+              },
+              "wall_profile": [
+                {
+                  "offset": 0.0625,
+                  "depth": -0.125
+                }
+              ],
+              "end_blend": {
+                "row_spacing": [],
+                "tip_slope": 0.0,
+                "body_slope": 0.0,
+                "pole": 0.5
+              }
+            },
+            "shoulder_spacing": [
+              0.5
+            ]
+          },
+          "direction": [
+            0,
+            0,
+            1
+          ],
+          "max_normal_angle_degrees": 45,
+          "max_source_deviation": 0.05
+        }
+      }
+    },
+    "vertex_roles": [
+      "junctions",
+      "turns",
+      "boundary",
+      "end_grid_controls",
+      "floor_collar",
+      "shoulder_collar",
+      "profile_N",
+      "shoulder_row_N",
+      "mouths",
+      "support_N"
+    ],
+    "edge_roles": [
+      "floor_collar",
+      "shoulder_collar",
+      "profile_N",
+      "shoulder_row_N",
+      "inner.profile_N",
+      "outer.profile_N",
+      "inner.floor_collar",
+      "outer.floor_collar",
+      "inner.shoulder_collar",
+      "outer.shoulder_collar",
+      "inner.shoulder_row_N",
+      "outer.shoulder_row_N",
+      "boundary",
+      "mouths",
+      "support_N"
+    ]
   }
 }

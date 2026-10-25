@@ -854,6 +854,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "surface_profile_networks_v1",
+        diagnostic: "surface profile networks require surface_profile_networks_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_surface_profiles,
+                uses_surface_profiles,
+                uses_surface_profiles,
+            )
+        },
+    },
 ];
 
 fn uses_goals<T: Serialize>(data: &T) -> bool {
@@ -2521,6 +2533,20 @@ fn uses_extended_profiles<T: Serialize>(data: &T) -> bool {
         match v {
             serde_json::Value::Object(o) => {
                 o.get("kind").and_then(|v| v.as_str()) == Some("quad_profile_network_extended")
+                    || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed extended profile data serializes"))
+}
+
+fn uses_surface_profiles<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                o.get("kind").and_then(|v| v.as_str()) == Some("surface_profile_network")
                     || o.values().any(visit)
             }
             serde_json::Value::Array(a) => a.iter().any(visit),

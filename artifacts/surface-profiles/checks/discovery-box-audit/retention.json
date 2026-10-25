@@ -1,0 +1,40 @@
+{
+  "source": "artifacts/local/surface-profile-review-20261024/checks/discovery-box-audit",
+  "files": {
+    "before/protocol.json": {
+      "stored": "before/protocol.json.gz",
+      "sha256": "dbabd17db7f86705939e12f527acfbddcd590f10b89566c2d719fb427692aa79",
+      "stored_sha256": "81516db82c725dccc8481bff9f30c24b96ceb4beb38017744ae9b28c5a848241",
+      "bytes": 69354,
+      "stored_bytes": 5713
+    },
+    "before/stderr.log": {
+      "stored": "before/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "stored_bytes": 0
+    },
+    "final/protocol.json": {
+      "stored": "final/protocol.json.gz",
+      "sha256": "dbabd17db7f86705939e12f527acfbddcd590f10b89566c2d719fb427692aa79",
+      "stored_sha256": "81516db82c725dccc8481bff9f30c24b96ceb4beb38017744ae9b28c5a848241",
+      "bytes": 69354,
+      "stored_bytes": 5713
+    },
+    "final/stderr.log": {
+      "stored": "final/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "stored_bytes": 0
+    },
+    "summary.json": {
+      "stored": "summary.json",
+      "sha256": "078ef6d314a1e80790ad8957a24c09783d74b786b8c2e1f74179dcd3df2557da",
+      "stored_sha256": "078ef6d314a1e80790ad8957a24c09783d74b786b8c2e1f74179dcd3df2557da",
+      "bytes": 350,
+      "stored_bytes": 350
+    }
+  }
+}
