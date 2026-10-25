@@ -1,5 +1,21 @@
 # Recorded verification
 
+The [inverse profile chart milestone](../artifacts/inverse-profile-charts/README.md)
+adds explicit normal-offset mapping, immutable-reference chart frames and bounded
+station-delta transport. **Acceptance remains partial.** All 45 original mouth
+inverses and physical bands pass, with independent numerical agreement, but the
+unchanged original panel rejects atomically at coarse world-f32 placement on
+reference and actual Apple M5 Pro/Metal. Its strict 2,890-sample quality gate is
+unexecuted. The explicitly labeled blend-1024 small-motion synthetic control
+passes publication/recovery and exact indexed mesh/GLB parity; the nominal blend-2
+control still rejects. Final verification executes **42 distinct routine Rust
+tests plus 3 explicitly invoked ignored diagnostics (45 distinct executed), and
+110 Python tests**, all host checks on the root CPU. Strict workspace Clippy,
+formatting and quick reference smoke pass. Final-CLI actual Metal control meshes
+and GLBs match the earlier workflow snapshot exactly. The full workspace runtime
+suite was not rerun. [Exact check scope and logs](../artifacts/inverse-profile-charts/verification.md)
+retain executor and binary distinctions. Optimization remains paused.
+
 The [curved junction and precision follow-up](../artifacts/curved-junction-precision/README.md)
 adds explicit background/band contracts and a private coordinate-storage prototype.
 **Acceptance remains partial.** A synthetic planar-reference control passes API

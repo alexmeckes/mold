@@ -586,6 +586,7 @@ fn curved_dimensional_constants_survive_scalar_compile_and_all_api_shapes() {
     let bands = json!({"spans":[[0,1],[1,2],[2,4],[4,5],[5,9],[9,10],[10,12],[12,13],[13,14]]});
     value["background"] = background.clone();
     value["background_normal"] = json!("area_weighted_geometric");
+    value["background_mapping"] = json!("normal_offset");
     for incoming in value["incoming"].as_array_mut().unwrap() {
         incoming["bands"] = bands.clone();
     }
@@ -593,6 +594,7 @@ fn curved_dimensional_constants_survive_scalar_compile_and_all_api_shapes() {
     let compiled = compile_junction(&generic, &program).unwrap();
     assert_eq!(compiled.background, generic.background);
     assert_eq!(compiled.background_normal, generic.background_normal);
+    assert_eq!(compiled.background_mapping, generic.background_mapping);
     for (actual, authored) in compiled.incoming.iter().zip(&generic.incoming) {
         assert_eq!(actual.bands, authored.bands);
     }
@@ -615,6 +617,7 @@ fn curved_dimensional_constants_survive_scalar_compile_and_all_api_shapes() {
     ] {
         assert_eq!(serialized["background"], background);
         assert_eq!(serialized["background_normal"], "area_weighted_geometric");
+        assert_eq!(serialized["background_mapping"], "normal_offset");
         assert_eq!(serialized["incoming"][0]["bands"], bands);
     }
     let mut malformed = value;
@@ -628,7 +631,13 @@ fn curved_dimensional_discovery_includes_reference_bands_and_normal_policy() {
     for api in ["operation", "selection_operation", "program_edit"] {
         let schema = &description["schemas"][api];
         let serialized = serde_json::to_string(schema).unwrap();
-        for field in ["background", "background_normal", "bands", "spans"] {
+        for field in [
+            "background",
+            "background_normal",
+            "background_mapping",
+            "bands",
+            "spans",
+        ] {
             assert!(
                 serialized.contains(&format!("\"{field}\"")),
                 "{api}: {field}"
@@ -636,6 +645,8 @@ fn curved_dimensional_discovery_includes_reference_bands_and_normal_policy() {
         }
         assert!(serialized.contains("hit_triangle"), "{api}");
         assert!(serialized.contains("area_weighted_geometric"), "{api}");
+        assert!(serialized.contains("normal_offset"), "{api}");
+        assert!(serialized.contains("nearest"), "{api}");
     }
     let contract = description["contract"]["constraints"].to_string();
     assert!(contract.contains("curved_dimensional_sections_v1"));

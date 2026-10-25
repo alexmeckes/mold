@@ -20,6 +20,22 @@ impl BackgroundNormalPolicy {
     }
 }
 
+/// Background coordinate interpretation. The default preserves existing replay.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum BackgroundMapping {
+    #[default]
+    Nearest,
+    NormalOffset,
+}
+impl BackgroundMapping {
+    pub fn is_default(&self) -> bool {
+        *self == Self::Nearest
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PhysicalBands {
@@ -49,6 +65,8 @@ pub struct Incoming<S = f64> {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Params<S = f64> {
+    #[serde(default, skip_serializing_if = "BackgroundMapping::is_default")]
+    pub background_mapping: BackgroundMapping,
     #[serde(default, skip_serializing_if = "BackgroundNormalPolicy::is_default")]
     pub background_normal: BackgroundNormalPolicy,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -98,6 +116,14 @@ pub fn build(
     {
         return Err(invalid(
             "dimensional geometric normal policy requires an explicit background",
+        ));
+    }
+    if params.background_mapping == BackgroundMapping::NormalOffset
+        && (params.background.is_none()
+            || params.background_normal != BackgroundNormalPolicy::AreaWeightedGeometric)
+    {
+        return Err(invalid(
+            "normal_offset mapping requires background and area_weighted_geometric normals",
         ));
     }
     let stage = shape::prepare(source, faces, params)?;
@@ -612,6 +638,8 @@ fn floor(x: f64) -> Result<f32, ModelError> {
 }
 
 mod core;
+mod normal_chart;
+mod normal_sections;
 mod sections;
 mod shape;
 use sections::dimension_guides;

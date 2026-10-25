@@ -332,7 +332,7 @@ pub(super) fn channel_sample(t: f64, p: &Incoming) -> [f64; 2] {
 }
 
 /// Recipe-local bands preserve the authored floor and collar width proportions.
-fn band_targets(
+pub(super) fn band_targets(
     row: &[(f64, f64, usize)],
     bands: &PhysicalBands,
     p: &Incoming,

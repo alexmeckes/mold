@@ -420,8 +420,10 @@ explicit convergence, residual, barycentric, distance and multiple-root checks.
 Width would operate on baseline transverse coordinates; depth would remain the
 independent signed normal coordinate. Physical source collar/wall chords and
 station reconstruction residuals would be distinguished from actual folds and
-transported explicitly around the target fillet. This inverse chart and residual
-transport are not implemented. The present normalized branch blending does not
+transported explicitly around the target fillet. The retained nearest-mode result did not implement this inverse chart or residual
+transport. Explicit normal-offset mode below adds bounded inverse coordinates and
+dimensional-delta transport; its original-panel acceptance is measured separately.
+The present normalized branch blending does not
 guarantee target fidelity; the frozen original joint gates remain mandatory.
 
 The [coordinate precision prototype](coordinate-precision-prototype.md) separately
@@ -430,5 +432,92 @@ placement failures. Its numerical results support a deliberate representation
 change; they do not provide production shell publication, native replay or GPU
 execution of precise coordinates. The [retained fidelity reassessment](../artifacts/curved-junction-precision/fidelity/README.md)
 also leaves every previously constructed Y variant below the adopted shape gate.
-This is a partial modeling milestone: the inverse chart, improved junction shape
-fidelity and production solid workflow remain unfinished. Optimization is paused.
+The retained nearest-mode milestone remains partial. Improved junction shape
+fidelity and the production solid workflow still require independent acceptance;
+explicit inverse-chart support below does not by itself clear those gates.
+Optimization is paused.
+
+## Explicit normal-offset chart mode
+
+`background_mapping` defaults to `nearest` and is omitted from legacy JSON.
+The opt-in `normal_offset` mode requires an explicit background and
+`background_normal: "area_weighted_geometric"`, plus the appended native
+capability `dimensional_normal_charts_v1`. It addresses the inverse-coordinate
+problem `p = b(u,v) + h*n(u,v)` on immutable represented background triangles.
+Baseline transverse coordinates define the virtual width; signed normal relief
+defines depth. The chart frame comes only from the immutable reference's total
+oriented triangle-area normal and first oriented boundary edge. The profiled
+source area normal supplies an orientation guard; it does not set chart metrics
+or supply fallback axes. Supported references are unmarked connected oriented
+disks with hole-free polygons, positive projected triangle areas and a convex
+simple projected boundary without backtracking or self-contact. Geometric
+normals must share a strict hemisphere, and a global contraction bound must be
+less than 0.9. The solver admits at most 2,048 represented triangles and 512
+iterations, auditing the finite height envelope, signed distance, barycentric
+coordinates, Jacobian and feature/roundoff-derived reconstruction residual.
+There is no nearest-mapping fallback. Bounded solver convergence, reconstruction residual, authorized
+triangle coordinates, distance and ambiguity remain independent rejection
+conditions. Default nearest-mode replay is unchanged.
+
+The original driver exposes `--normal-offset`, which implies the same exact
+curved background, physical bands and geometric normal policy. All original
+candidate bounds, frozen source, 242-face selection, 45 mouth stations and
+2,890-sample strict quality requirements remain unchanged. Frozen virtual corner
+widths remain the baseline widths because these corner witnesses have zero
+normal relief. This mode is an explicit construction choice; it does not retarget
+the independent quality oracle or establish a passing original workflow.
+
+`scripts/diagnose_dimensional_normal_chart.py` independently solves the 45 frozen
+mouth positions using finite-difference Newton steps per background triangle.
+It records reconstruction, signed relief, baseline widths and collar/wall
+straightness in the frozen witness axes. Its bounded XY seeds and single found
+solutions are numerical diagnostic evidence, not a proof excluding other roots.
+Kernel convergence and root-exclusion certificates must be verified separately.
+
+Normal-offset dimensional guides use bounded topology-qualified correspondence.
+Opposite-edge routes through selected quads carry an exact incoming section and
+station identity and stop before the central fan. Conflicted, unclaimed or central
+controls remain at their source positions. A matched control receives the
+station's dimensional delta (target transverse coordinate minus that mouth
+station's source transverse coordinate, and the analogous signed-relief delta),
+weighted by inward blending. This preserves source longitudinal drift and relief
+residuals rather than collapsing controls onto parallel copies of a mouth.
+The background is queried again after width motion. These are bounded control
+guides, not a general full-band or central junction fidelity solution.
+
+The synthetic API workflow accepts `--normal-offset` to exercise explicit mapping
+and geometric normals with the same exact source native. It records the effective
+fixture independently, checks exact native parameter preservation and the new
+capability, then tests preview/commit, replay, undo/redo, native reopen, boundary
+and exterior fields, background-miss atomicity and actual backend mesh/GLB parity.
+Its original default remains nearest mapping. A passing synthetic normal-offset
+workflow cannot replace the original-panel inverse diagnostics or strict quality.
+
+A separate explicit `--normal-offset --small-motion-control` synthetic workflow
+sets every incoming `blend_length` to 1024 while preserving its source and other
+dimensions. It requires the normal-offset flag and records the limited scope and
+all effective blend lengths. This predeclared small-motion control exercises API
+recovery under the unchanged placement guards; it is not the nominal blend-2
+fixture, original-panel acceptance or a shape-fidelity pass. Normal-offset mode
+alone never changes blend length, and the original probe has no such override.
+The nominal synthetic blend-2 placement rejection remains a separate required
+regression result rather than being relabeled as this control.
+
+The [inverse-chart evidence](../artifacts/inverse-profile-charts/README.md) records
+45 successful original-mouth kernel inverses with passing band validation and
+independent per-sample agreement. This clears the recorded nearest-chart band
+mismatch for the bounded inverse mode. It does not clear the following placement
+stage: the unchanged original 242-face construction rejects atomically on explicit
+reference and actual Apple M5 Pro/Metal at the coarse dimension-relative f32
+placement bound. Its strict original 2,890-sample quality evaluation remains
+unexecuted. The independent 208-control catalog audit finds ten placement failures
+without source-to-result triangle orientation failures; its minimum feature scale
+is unchanged, so increasing that scale or dropping samples is not a remedy.
+
+The separately labeled blend-1024 synthetic normal-offset control passes API
+publication/recovery and exact complete indexed mesh and GLB comparison on both
+executors. A final verification binary reproduces the same candidate meshes and
+GLB bytes as the workflow snapshot. The original blend-2 synthetic control still
+rejects at placement and retains its separate regression test. No normal-offset
+shape-fidelity improvement, original passing candidate or production closed-solid
+workflow is established by the small-motion control.

@@ -748,6 +748,13 @@ unchanged represented reference independently of shading. Its entire authorized
 reference chart must have no seams or nonzero creases and connected vertex fans,
 including reference regions away from the nearest hit. Hit and feature ambiguity
 still reject; do not rewrite reference shading or triangulation to bypass guards.
+An explicit `background_mapping: "normal_offset"` opts into bounded inverse
+normal-offset coordinates and requires the geometric policy, a background and
+`dimensional_normal_charts_v1`. Its width uses baseline transverse coordinates in a frame fixed by the immutable
+reference's total oriented triangle-area normal and first oriented boundary
+edge. The source normal is only an orientation guard; there are no fallback
+axes. Legacy `nearest` mapping is default and omitted. Solver residual, convergence,
+authorized triangle coverage, distance and ambiguity can still reject.
 The reference's projection search distance is separate from candidate motion and
 source-distance bounds. A valid junction does not guarantee shell feasibility:
 retain strict placement bounds and inspect downstream rejection diagnostics.

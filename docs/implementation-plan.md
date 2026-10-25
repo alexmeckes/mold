@@ -6,10 +6,16 @@ profile disk before its core is regenerated. Physical joining rows span multiple
 depths and compose with constrained fairing. The independent oblique Y workflow
 and unchanged original curved-panel quality gate have separate acceptance results;
 successful construction alone does not establish a surface-quality improvement.
-The follow-up adds optional immutable background references, explicit physical
-bands and geometric background normals. A synthetic API/recovery control passes
-on reference and Metal; the original panel still rejects because its authored
-normal-offset coordinates are not recovered by the nearest-projection chart.
+The follow-ups add immutable background references, explicit physical bands,
+geometric normals and an opt-in inverse normal-offset chart. The inverse now
+recovers all 45 original mouth stations and passes their physical-band checks.
+Quad-strip station correspondence transports dimensional deltas while preserving
+source drift and relief residuals; ambiguous and central controls remain fixed.
+The original 242-face panel still rejects before publication: 10 of its 208 coarse
+targets exceed the unchanged world-f32 placement bound. Its minimum feature and
+triangle orientations are preserved in an independent arithmetic audit, so this
+failure is not evidence of a newly collapsed coarse triangle. The original
+2,890-sample quality gate remains unexecuted.
 The [coordinate precision prototype](coordinate-precision-prototype.md) passes
 the frozen shell placement checks with f64 and persistent per-vertex anchors,
 including bounded private shell audits. Production storage and GPU recipes still
@@ -17,17 +23,20 @@ publish world-f32 positions. Acceptance remains partial and optimization is paus
 
 The next dependencies are concrete:
 
-1. Implement a bounded inverse normal-offset chart with residual and ambiguity
-   checks, then retest the unchanged original panel.
-2. Extend the private precise candidate to production-equivalent attribute
+1. Extend the private precise candidate to production-equivalent attribute
    transfer and validation, then define a versioned logical/recipe/native
-   representation boundary. Retain exact original boundaries and authored values.
-3. Replace or constrain the junction influence heuristic using fixed chart-domain
-   correspondence, keeping the independent original and Y fidelity gates intact.
+   representation boundary. Retain exact original boundaries and authored values;
+   arithmetic success with per-vertex residuals is not production integration.
+2. Carry the same original coarse targets through that boundary without relaxing
+   placement bounds, then test core reconstruction, attributes and publication.
+3. Evaluate junction shape with the unchanged original and Y fidelity gates.
+   Bounded station correspondence is implemented; core and full-surface fidelity
+   remain unproven and may require further geometry changes.
 4. Complete production shelling and subdivision, meaningful parameter regeneration,
    native recovery and actual reference/Metal export checks on those same fixtures.
 
-The [follow-up evidence](../artifacts/curved-junction-precision/README.md) separates
+The [inverse-chart evidence](../artifacts/inverse-profile-charts/README.md) and
+[earlier precision evidence](../artifacts/curved-junction-precision/README.md) separate
 completed bounded work from these unfinished modeling requirements; private
 precision candidates are not a replacement for production workflow acceptance.
 

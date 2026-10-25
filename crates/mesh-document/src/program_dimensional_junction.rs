@@ -74,6 +74,7 @@ pub(crate) fn compile_junction(
     Ok(junction::Params {
         background: v.background.clone(),
         background_normal: v.background_normal,
+        background_mapping: v.background_mapping,
         boundary_anchor: point(&v.boundary_anchor, p)?,
         center_anchor: point(&v.center_anchor, p)?,
         radial_anchor: point(&v.radial_anchor, p)?,

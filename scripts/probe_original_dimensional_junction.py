@@ -29,9 +29,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path, default=ROOT/'target/release/mesh-cli')
     parser.add_argument('--gpu', action='store_true')
+    parser.add_argument('--normal-offset', action='store_true', help='Explicit normal-offset inverse chart; implies curved background and geometric normals.')
     parser.add_argument('--curved-background', action='store_true', help='Use exact retained unprofiled reference and nine physical spans; original candidate bounds remain unchanged.')
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
+    args.curved_background = args.curved_background or args.normal_offset
     folder = fresh_output(args.out)
     binary = folder/'mesh-cli'
     shutil.copy2(args.binary.resolve(),binary)
@@ -115,6 +117,8 @@ def main():
             background = read(background_path)
             params['background'] = dict(mesh=background, faces=list(map(int, background['faces'])), max_distance=1.)
             params['background_normal'] = 'area_weighted_geometric'
+            if args.normal_offset:
+                params['background_mapping'] = 'normal_offset'
             spans = [[0,1],[1,2],[2,4],[4,5],[5,9],[9,10],[10,12],[12,13],[13,14]]
             for incoming in params['incoming']:
                 incoming['bands'] = dict(spans=copy.deepcopy(spans))
@@ -125,11 +129,12 @@ def main():
                 shading=dict(collections.Counter(face.get('shading', 'legacy-default-flat') for face in background['faces'].values())),
                 diagonals=dict(collections.Counter(face.get('quad_diagonal', 'implicit') for face in background['faces'].values())),
                 creases=dict(collections.Counter(str(edge.get('crease',0.)) for edge in background['edges'].values())),
-                normal_channel=False, background_normal='area_weighted_geometric', projection_max_distance=1.,
+                normal_channel=False, background_normal='area_weighted_geometric',
+                background_mapping='normal_offset' if args.normal_offset else 'nearest', projection_max_distance=1.,
                 semantics='exact retained snapshot and triangulation; no normal/shading rewrite; new reference search bound distinct from unchanged candidate motion/distance guards')
         save(folder/'attempted-program.json', program)
         report['attempted_program_sha256'] = hashlib.sha256((folder/'attempted-program.json').read_bytes()).hexdigest()
-        report['mode'] = 'curved-background-nine-bands' if args.curved_background else 'legacy-straight-baseline'
+        report['mode'] = 'normal-offset-nine-bands' if args.normal_offset else ('curved-background-nine-bands' if args.curved_background else 'legacy-straight-baseline')
 
         save(folder/'original-incoming-witnesses.json', witnesses)
         retained = ROOT/'artifacts/surface-topology-transitions/workflow'

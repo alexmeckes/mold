@@ -233,7 +233,9 @@ fn interpolate_precise_normal(n: [[f64; 3]; 3], w: [f64; 3]) -> Result<[f64; 3],
     }))
 }
 
-fn area_weighted_geometric_normals(target: &PolyMesh) -> Result<Vec<[[f64; 3]; 3]>, ModelError> {
+pub(crate) fn area_weighted_geometric_normals(
+    target: &PolyMesh,
+) -> Result<Vec<[[f64; 3]; 3]>, ModelError> {
     // This explicit policy requires one continuous unmarked reference chart.
     if target.edges.values().any(|e| e.seam || e.crease != 0.) {
         return Err(unsupported(

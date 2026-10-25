@@ -1,0 +1,32 @@
+{
+  "status": "failed",
+  "stage": "coarse dimensional target f32 representation",
+  "reference_backend": {
+    "backend": "explicit-reference",
+    "adapter": null
+  },
+  "metal_backend": {
+    "backend": "wgpu recipe construction + CPU logical planning/validation",
+    "adapter": {
+      "backend": "Metal",
+      "device_type": "IntegratedGpu",
+      "driver": "",
+      "driver_info": "",
+      "name": "Apple M5 Pro"
+    }
+  },
+  "binary_sha256": "7bb010927bd8bbb036a10504a77a1a0170e4482d3fe5489e34f703b1aae41eac",
+  "same_binary": true,
+  "source_equal": true,
+  "program_equal": true,
+  "rejections": {
+    "reference": "dimensional junction coarse profile target representation: extrusion exceeds dimension-relative f32 placement bound",
+    "metal": "dimensional junction coarse profile target representation: extrusion exceeds dimension-relative f32 placement bound"
+  },
+  "atomic": {
+    "reference": true,
+    "metal": true
+  },
+  "original_quality": "unexecuted: no candidate published; unchanged 2890 samples remain required",
+  "candidate_geometry_parity": "unexecuted: no candidate published"
+}

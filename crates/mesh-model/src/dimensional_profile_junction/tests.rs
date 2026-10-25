@@ -269,6 +269,7 @@ fn source_fixture_with_bands(
     let params = Params {
         background: None,
         background_normal: BackgroundNormalPolicy::default(),
+        background_mapping: BackgroundMapping::default(),
         boundary_anchor: anchor,
         center_anchor: [0., 0., -0.45],
         radial_anchor: source.vertices[&rings[0][0]].map(f64::from),
@@ -381,6 +382,7 @@ fn dimensions_generate_different_interior_guides_without_manual_positions() {
     let params = Params {
         background: None,
         background_normal: BackgroundNormalPolicy::default(),
+        background_mapping: BackgroundMapping::default(),
         boundary_anchor: [5., -0.8, 0.],
         center_anchor: [0., 0., -0.35],
         radial_anchor: [1., 0., -0.35],
@@ -654,4 +656,220 @@ fn export_explicit_background_positive_fixture() {
         .unwrap(),
     )
     .unwrap();
+}
+
+#[test]
+fn normal_offset_mapping_is_explicit_and_preserves_legacy_serialization() {
+    let (source, faces, mut params) = explicit_background_positive_fixture();
+    let legacy = serde_json::to_value(&params).unwrap();
+    assert!(legacy.get("background_mapping").is_none());
+    params.background_mapping = BackgroundMapping::NormalOffset;
+    assert!(
+        build(&source, &faces, &params)
+            .unwrap_err()
+            .to_string()
+            .contains("area_weighted_geometric")
+    );
+    params.background_normal = BackgroundNormalPolicy::AreaWeightedGeometric;
+    params.background = None;
+    assert!(build(&source, &faces, &params).is_err());
+}
+
+#[test]
+fn normal_offset_positive_fixture_uses_baseline_bands_and_fixed_mouths() {
+    let (source, faces, mut params) = explicit_background_positive_fixture();
+    params.background_mapping = BackgroundMapping::NormalOffset;
+    params.background_normal = BackgroundNormalPolicy::AreaWeightedGeometric;
+    // Declared before execution: a bounded small-motion integration control.
+    // This does not change the ordinary-blend fixture or frozen original panel.
+    for incoming in &mut params.incoming {
+        incoming.blend_length = 1024.;
+    }
+    let inspected = shape::inspect_normal_mouths(&source, &faces, &params).unwrap();
+    assert_eq!(inspected["sections"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        inspected["sections"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["samples"].as_array().unwrap().len())
+            .sum::<usize>(),
+        27
+    );
+    let guides = shape::ideal_guides(&source, &faces, &params).unwrap();
+    assert!(
+        guides
+            .targets
+            .iter()
+            .any(|(v, p)| *p != source.vertices[v].map(f64::from)),
+        "new mapping must actually move at least one topologically matched band control"
+    );
+    assert_eq!(
+        guides.targets[&guides.center],
+        source.vertices[&guides.center].map(f64::from),
+        "unclaimed central control remains exact before existing core reconstruction"
+    );
+    let source_feature = quad_support_rows::feature_scale(&source, &faces).unwrap();
+    assert!(source_feature > 0.15);
+    let max_motion = guides
+        .targets
+        .iter()
+        .map(|(v, p)| {
+            let d = std::array::from_fn(|k| p[k] - f64::from(source.vertices[v][k]));
+            dot(d, d).sqrt()
+        })
+        .fold(0., f64::max);
+    assert!(
+        max_motion > 1e-7 && max_motion < 1e-3,
+        "predeclared nonzero small-motion budget: {max_motion}"
+    );
+    assert!(
+        guides
+            .targets
+            .iter()
+            .any(|(v, p)| p.map(|x| x as f32) != source.vertices[v]),
+        "motion must survive representation"
+    );
+    for edit in [0, 1] {
+        let mut changed = params.clone();
+        for incoming in &mut changed.incoming {
+            if edit == 0 {
+                incoming.width *= 1.1;
+            } else {
+                incoming.depth *= 1.1;
+            }
+        }
+        let edited = shape::ideal_guides(&source, &faces, &changed).unwrap();
+        assert!(
+            edited
+                .targets
+                .iter()
+                .any(|(v, p)| p.map(|x| x as f32) != guides.targets[v].map(|x| x as f32)),
+            "width/depth edit must change represented guides"
+        );
+    }
+    let result = build(&source, &faces, &params).unwrap();
+    for v in &result.vertex_roles["boundary"] {
+        assert_eq!(result.topology.vertices[v], source.vertices[v]);
+    }
+    assert_eq!(evaluate_reference(&result).unwrap(), result.topology);
+}
+
+#[test]
+#[ignore = "explicit frozen inverse-mouth diagnostic; requires fresh local output"]
+fn inspect_frozen_normal_offset_mouths() {
+    #[derive(Deserialize)]
+    struct Fixture {
+        source: PolyMesh,
+        faces: Vec<FaceId>,
+        params: Params,
+    }
+    let input = std::path::PathBuf::from(
+        std::env::var_os("MESH_DIMENSIONAL_IDEAL_INPUT").expect("explicit input"),
+    );
+    let output = std::path::PathBuf::from(
+        std::env::var_os("MESH_DIMENSIONAL_IDEAL_OUTPUT").expect("explicit output"),
+    );
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../artifacts/local")
+        .canonicalize()
+        .unwrap();
+    assert!(output.is_absolute());
+    let parent = output.parent().unwrap().canonicalize().unwrap();
+    assert!(parent.starts_with(root));
+    let fixture: Fixture = serde_json::from_slice(&std::fs::read(input).unwrap()).unwrap();
+    let report =
+        shape::inspect_normal_mouths(&fixture.source, &fixture.faces, &fixture.params).unwrap();
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(parent.join(output.file_name().unwrap()))
+        .unwrap();
+    file.write_all(&serde_json::to_vec_pretty(&report).unwrap())
+        .unwrap();
+}
+
+#[test]
+fn normal_offset_ordinary_blend_retains_result_precision_rejection() {
+    let (source, faces, mut params) = explicit_background_positive_fixture();
+    params.background_mapping = BackgroundMapping::NormalOffset;
+    params.background_normal = BackgroundNormalPolicy::AreaWeightedGeometric;
+    let error = build(&source, &faces, &params).unwrap_err().to_string();
+    assert!(
+        error.contains("coarse full-profile precision audit"),
+        "{error}"
+    );
+    assert!(
+        error.contains("dimension-relative f32 placement bound"),
+        "{error}"
+    );
+}
+
+#[test]
+#[ignore = "actual normal-offset synthetic target/precision diagnostic; fresh local output required"]
+fn export_normal_offset_precision_diagnostic() {
+    let output = std::path::PathBuf::from(
+        std::env::var_os("MESH_DIMENSIONAL_IDEAL_OUTPUT").expect("explicit output"),
+    );
+    assert!(output.is_absolute());
+    let parent = output.parent().unwrap().canonicalize().unwrap();
+    let local = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../artifacts/local")
+        .canonicalize()
+        .unwrap();
+    assert!(parent.starts_with(local));
+    let (source, faces, mut params) = explicit_background_positive_fixture();
+    params.background_mapping = BackgroundMapping::NormalOffset;
+    params.background_normal = BackgroundNormalPolicy::AreaWeightedGeometric;
+    let mut rows = Vec::new();
+    for blend in [2., 1024.] {
+        for incoming in &mut params.incoming {
+            incoming.blend_length = blend;
+        }
+        let guides = shape::ideal_guides(&source, &faces, &params).unwrap();
+        let mut represented = source.clone();
+        for (&v, p) in &guides.targets {
+            represented.vertices.insert(v, p.map(|x| x as f32));
+        }
+        let position = |v: VertexId| {
+            guides
+                .targets
+                .get(&v)
+                .copied()
+                .unwrap_or(source.vertices[&v].map(f64::from))
+        };
+        let difference = |a: [f64; 3], b: [f64; 3]| std::array::from_fn(|k| a[k] - b[k]);
+        let mut feature = f64::INFINITY;
+        for id in &faces {
+            let f = &represented.faces[id];
+            for (i, j) in f.boundary_corner_pairs().unwrap() {
+                let d = difference(position(f.vertices[i]), position(f.vertices[j]));
+                feature = feature.min(dot(d, d).sqrt());
+            }
+            for tri in face_triangles(&represented, f).unwrap() {
+                let p = tri.map(|i| position(f.vertices[i]));
+                let n = cross(difference(p[1], p[0]), difference(p[2], p[0]));
+                let area = dot(n, n).sqrt();
+                for i in 0..3 {
+                    let d = difference(p[(i + 1) % 3], p[i]);
+                    feature = feature.min(area / dot(d, d).sqrt());
+                }
+            }
+        }
+        let targets=guides.targets.iter().map(|(&v,&p)| {
+            let errors=p.into_iter().zip(represented.vertices[&v]).map(|(a,b)|(a-f64::from(b)).abs()).collect::<Vec<_>>();
+            let bound=feature*2e-6;
+            let violates=errors.iter().any(|e|*e>bound);
+            serde_json::json!({"vertex":v,"source":source.vertices[&v],"ideal":p,"nearest_f32":represented.vertices[&v],"coordinate_errors":errors,"bound":bound,"violates_placement":violates})
+        }).collect::<Vec<_>>();
+        rows.push(serde_json::json!({"blend_length":blend,"source_feature":quad_support_rows::feature_scale(&source,&faces).unwrap(),"ideal_result_feature":feature,"result_placement_bound":feature*2e-6,"targets":targets,"build_result":match build(&source,&faces,&params){Ok(_)=>"passed".to_string(),Err(e)=>e.to_string()}}));
+    }
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(parent.join(output.file_name().unwrap()))
+        .unwrap();
+    file.write_all(&serde_json::to_vec_pretty(&serde_json::json!({"scope":"synthetic model diagnostic; original panel and production precision unchanged","source":source,"faces":faces,"params":params,"variants":rows})).unwrap()).unwrap();
 }

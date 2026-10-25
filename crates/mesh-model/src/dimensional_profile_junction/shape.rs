@@ -14,11 +14,16 @@ pub(super) struct IdealGuides {
     pub radial: VertexId,
 }
 
-pub(super) fn ideal_guides(
-    source: &PolyMesh,
-    faces: &[FaceId],
-    params: &Params,
-) -> Result<IdealGuides, ModelError> {
+struct Layout {
+    ids: Vec<VertexId>,
+    controls: BTreeSet<VertexId>,
+    center: VertexId,
+    radial: VertexId,
+    sections: Vec<Vec<VertexId>>,
+    normal: [f64; 3],
+}
+
+fn layout(source: &PolyMesh, faces: &[FaceId], params: &Params) -> Result<Layout, ModelError> {
     boundary_extrude::source_budget(source)?;
     let selected = select_faces(source, faces)?;
     if selected.len() != faces.len() {
@@ -117,11 +122,47 @@ pub(super) fn ideal_guides(
         }
         sections.push(section);
     }
+    Ok(Layout {
+        ids,
+        controls,
+        center,
+        radial,
+        sections,
+        normal,
+    })
+}
+
+pub(super) fn ideal_guides(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    params: &Params,
+) -> Result<IdealGuides, ModelError> {
+    let Layout {
+        ids,
+        controls,
+        center,
+        radial,
+        sections,
+        normal,
+    } = layout(source, faces, params)?;
     let mut points = ids
         .iter()
         .map(|v| source.vertices[v].map(f64::from))
         .collect::<Vec<_>>();
-    dimension_guides(source, &sections, params, normal, &mut points, center)?;
+    if params.background_mapping == BackgroundMapping::NormalOffset {
+        super::normal_sections::dimension_guides(
+            source,
+            faces,
+            &ids,
+            &sections,
+            params,
+            normal,
+            &mut points,
+            center,
+        )?;
+    } else {
+        dimension_guides(source, &sections, params, normal, &mut points, center)?;
+    }
     let targets = ids.iter().copied().zip(points).collect::<BTreeMap<_, _>>();
     Ok(IdealGuides {
         targets,
@@ -129,6 +170,21 @@ pub(super) fn ideal_guides(
         center,
         radial,
     })
+}
+
+#[cfg(test)]
+pub(super) fn inspect_normal_mouths(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    params: &Params,
+) -> Result<serde_json::Value, ModelError> {
+    let Layout {
+        center,
+        sections,
+        normal,
+        ..
+    } = layout(source, faces, params)?;
+    super::normal_sections::inspect_mouths(source, &sections, params, normal, center)
 }
 
 pub(super) fn prepare(

@@ -938,7 +938,44 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "dimensional_normal_charts_v1",
+        diagnostic: "normal-offset dimensional background mapping requires dimensional_normal_charts_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_dimensional_normal_charts,
+                uses_dimensional_normal_charts,
+                uses_dimensional_normal_charts,
+            )
+        },
+    },
 ];
+
+fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
+    fn mapped(value: &serde_json::Value) -> bool {
+        value
+            .get("background_mapping")
+            .is_some_and(|v| !v.is_null() && v.as_str() != Some("nearest"))
+    }
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                (object.get("kind").and_then(|v| v.as_str())
+                    == Some("dimensional_profile_junction")
+                    && (object.get("params").is_some_and(mapped)
+                        || object
+                            .get("parameters")
+                            .and_then(|v| v.get("params"))
+                            .is_some_and(mapped)))
+                    || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed dimensional normal chart data serializes"))
+}
 
 fn uses_curved_dimensional_sections<T: Serialize>(data: &T) -> bool {
     fn curved_params(value: &serde_json::Value) -> bool {

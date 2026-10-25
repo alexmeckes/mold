@@ -109,6 +109,7 @@ fn native_capability_order_is_stable() {
             "full_profile_junctions_v1",
             "dimensional_junction_modeling_v1",
             "curved_dimensional_sections_v1",
+            "dimensional_normal_charts_v1",
         ]
     );
 }
@@ -7423,6 +7424,132 @@ fn legacy_dimensional_sections_do_not_require_curved_capability() {
             .is_none()
     );
     // Keep the retained history entry and its deduplication request identical.
+    state.history[0].commands = vec![command.clone()];
+    state.requests.get_mut("box").unwrap().commands = vec![command];
+    Document::from_json(&with_valid_checksum(state)).unwrap();
+}
+
+#[test]
+fn dimensional_normal_charts_capability_guards_all_api_shapes_and_ledgers() {
+    let capability = "dimensional_normal_charts_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&capability.into())
+    );
+    for mode in ["both", "mapping_only"] {
+        let kind = "dimensional_profile_junction";
+        let mut params = crate::program_dimensional_junction::tests::junction_params();
+        params["background_mapping"] = serde_json::json!("normal_offset");
+        if mode == "both" {
+            params["background"] =
+                serde_json::json!({"mesh":PolyMesh::default(),"faces":[],"max_distance":1.});
+            params["background_normal"] = serde_json::json!("area_weighted_geometric");
+            for incoming in params["incoming"].as_array_mut().unwrap() {
+                incoming["bands"] = serde_json::json!({"spans":[[0,1],[1,2],[2,4],[4,5],[5,9],[9,10],[10,12],[12,13],[13,14]]});
+            }
+        }
+        let direct_parameters = serde_json::json!({"faces":[],"params":params});
+        let selected = serde_json::json!({"kind":kind,"params":params});
+        let direct = Command::Operation {
+            operation: serde_json::from_value(
+                serde_json::json!({"kind":kind,"parameters":direct_parameters}),
+            )
+            .unwrap(),
+            output_prefix: None,
+        };
+        let selection = Command::ApplyToSelection {
+            name: "first".into(),
+            operation: serde_json::from_value(selected).unwrap(),
+            output_prefix: None,
+        };
+        let program = crate::program_dimensional_junction::tests::junction_variant_program();
+        let mut program_value = serde_json::to_value(program).unwrap();
+        program_value["steps"][1]["action"]["operation"]["params"] = params.clone();
+        let program: program::Program = serde_json::from_value(program_value).unwrap();
+        let mut nested = program.clone();
+        nested.steps = vec![program::Step {
+            name: "body".into(),
+            action: program::Action::Body {
+                steps: program.steps.clone(),
+                outputs: Default::default(),
+            },
+        }];
+        for command in [
+            direct,
+            selection,
+            Command::DefineProgram {
+                program: program.clone(),
+            },
+            Command::DefineProgram {
+                program: nested.clone(),
+            },
+        ] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                match location {
+                    0 => state.history[0].commands = vec![command.clone()],
+                    1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    _ => {
+                        state.history.clear();
+                        state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                    }
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} location {location}"
+                );
+            }
+        }
+        for definition in [program, nested] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let program = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = program,
+                    1 => state.history[0].before.program = program,
+                    _ => state.history[0].after.program = program,
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} program location {location}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn nearest_dimensional_mapping_omits_field_and_upgrades_without_chart_capability() {
+    let mut state = checkpoint();
+    state.capabilities = capabilities_before("dimensional_normal_charts_v1");
+    let params = crate::program_dimensional_junction::tests::junction_params();
+    let command = Command::Operation {
+        operation: serde_json::from_value(serde_json::json!({"kind":"dimensional_profile_junction","parameters":{"faces":[],"params":params}})).unwrap(),
+        output_prefix: None,
+    };
+    assert!(!uses_dimensional_normal_charts(&command));
+    assert!(
+        serde_json::to_value(&command).unwrap()["operation"]["parameters"]["params"]
+            .get("background_mapping")
+            .is_none()
+    );
     state.history[0].commands = vec![command.clone()];
     state.requests.get_mut("box").unwrap().commands = vec![command];
     Document::from_json(&with_valid_checksum(state)).unwrap();
