@@ -577,3 +577,122 @@ fn dimensional_y_eight_meaningful_edits_and_representative_native_recovery() {
     assert_eq!(doc.revision(), revision);
     Document::from_json(&doc.to_json().unwrap()).unwrap();
 }
+
+#[test]
+fn curved_dimensional_constants_survive_scalar_compile_and_all_api_shapes() {
+    let program = junction_variant_program();
+    let mut value = junction_params();
+    let background = json!({"mesh":PolyMesh::default(),"faces":[],"max_distance":1.25});
+    let bands = json!({"spans":[[0,1],[1,2],[2,4],[4,5],[5,9],[9,10],[10,12],[12,13],[13,14]]});
+    value["background"] = background.clone();
+    value["background_normal"] = json!("area_weighted_geometric");
+    for incoming in value["incoming"].as_array_mut().unwrap() {
+        incoming["bands"] = bands.clone();
+    }
+    let generic: junction::Params<Scalar> = serde_json::from_value(value.clone()).unwrap();
+    let compiled = compile_junction(&generic, &program).unwrap();
+    assert_eq!(compiled.background, generic.background);
+    assert_eq!(compiled.background_normal, generic.background_normal);
+    for (actual, authored) in compiled.incoming.iter().zip(&generic.incoming) {
+        assert_eq!(actual.bands, authored.bands);
+    }
+    let direct: mesh_model::Operation = serde_json::from_value(json!({
+        "kind":"dimensional_profile_junction","parameters":{"faces":[],"params":value}
+    }))
+    .unwrap();
+    let selection: SelectionOperation = serde_json::from_value(json!({
+        "kind":"dimensional_profile_junction","params":value
+    }))
+    .unwrap();
+    let edit: Edit = serde_json::from_value(json!({
+        "kind":"dimensional_profile_junction","params":value
+    }))
+    .unwrap();
+    for serialized in [
+        serde_json::to_value(direct).unwrap()["parameters"]["params"].clone(),
+        serde_json::to_value(selection).unwrap()["params"].clone(),
+        serde_json::to_value(edit).unwrap()["params"].clone(),
+    ] {
+        assert_eq!(serialized["background"], background);
+        assert_eq!(serialized["background_normal"], "area_weighted_geometric");
+        assert_eq!(serialized["incoming"][0]["bands"], bands);
+    }
+    let mut malformed = value;
+    malformed["incoming"][0]["bands"]["spans"] = json!([[0, 1]]);
+    assert!(serde_json::from_value::<junction::Params>(malformed).is_err());
+}
+
+#[test]
+fn curved_dimensional_discovery_includes_reference_bands_and_normal_policy() {
+    let description = crate::schema::describe_operation("dimensional_profile_junction").unwrap();
+    for api in ["operation", "selection_operation", "program_edit"] {
+        let schema = &description["schemas"][api];
+        let serialized = serde_json::to_string(schema).unwrap();
+        for field in ["background", "background_normal", "bands", "spans"] {
+            assert!(
+                serialized.contains(&format!("\"{field}\"")),
+                "{api}: {field}"
+            );
+        }
+        assert!(serialized.contains("hit_triangle"), "{api}");
+        assert!(serialized.contains("area_weighted_geometric"), "{api}");
+    }
+    let contract = description["contract"]["constraints"].to_string();
+    assert!(contract.contains("curved_dimensional_sections_v1"));
+    assert!(contract.contains("spans[2][0]"));
+    assert!(contract.contains("spans[6][1]"));
+}
+
+/// Test-only transport of an exact model fixture, including all mesh attributes.
+#[test]
+#[ignore = "explicit positive fixture export; requires input/output environment paths"]
+fn export_positive_dimensional_source_native() {
+    use std::io::Write;
+    use std::path::PathBuf;
+
+    let input = PathBuf::from(
+        std::env::var_os("MESH_DIMENSIONAL_POSITIVE_INPUT")
+            .expect("set MESH_DIMENSIONAL_POSITIVE_INPUT to fixture JSON"),
+    );
+    let output = PathBuf::from(
+        std::env::var_os("MESH_DIMENSIONAL_POSITIVE_NATIVE")
+            .expect("set MESH_DIMENSIONAL_POSITIVE_NATIVE to a new artifacts/local file"),
+    );
+    assert!(output.is_absolute(), "output path must be absolute");
+    let local = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../artifacts/local")
+        .canonicalize()
+        .expect("artifacts/local must exist");
+    let parent = output
+        .parent()
+        .expect("output needs a parent")
+        .canonicalize()
+        .expect("output parent must already exist");
+    assert!(
+        parent.starts_with(&local),
+        "output parent must resolve beneath artifacts/local"
+    );
+    let output = parent.join(output.file_name().expect("output needs a file name"));
+    let fixture: Value = serde_json::from_slice(&std::fs::read(input).unwrap()).unwrap();
+    let source: PolyMesh = serde_json::from_value(
+        fixture
+            .get("source")
+            .expect("fixture must have a source mesh")
+            .clone(),
+    )
+    .unwrap();
+    let doc = Document::new(source.clone()).unwrap();
+    let serialized = doc.to_json().unwrap();
+    let recovered = Document::from_json(&serialized).unwrap();
+    assert_eq!(
+        recovered.mesh(),
+        &source,
+        "native source/fields must be exact"
+    );
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(output)
+        .expect("native output must not already exist");
+    file.write_all(serialized.as_bytes()).unwrap();
+}

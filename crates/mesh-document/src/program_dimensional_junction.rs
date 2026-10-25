@@ -72,6 +72,8 @@ pub(crate) fn compile_junction(
         ));
     }
     Ok(junction::Params {
+        background: v.background.clone(),
+        background_normal: v.background_normal,
         boundary_anchor: point(&v.boundary_anchor, p)?,
         center_anchor: point(&v.center_anchor, p)?,
         radial_anchor: point(&v.radial_anchor, p)?,
@@ -86,6 +88,7 @@ pub(crate) fn compile_junction(
             .iter()
             .map(|s| {
                 Ok(junction::Incoming {
+                    bands: s.bands.clone(),
                     boundary_start: s.boundary_start,
                     boundary_count: s.boundary_count,
                     width: s.width.evaluate_f64(p)?,

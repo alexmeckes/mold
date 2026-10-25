@@ -1,0 +1,2761 @@
+{
+  "scope": "read-only reassessment of 20 previously retained quality reports; no new geometry, candidate, reference executor, GPU dispatch or native recovery",
+  "policy_status": "independent-y-fidelity-v1; adopted policy as implemented in current script",
+  "original_audit": {
+    "source": "artifacts/local/dimensional-fidelity-policy-vw7ebc3x/retained-policy-audit.json",
+    "sha256": "a6e8ad1b5ec56f23d71d2b0308389b071db3337e3aa2cb7457040f06374646e5",
+    "note": "preserved proposed-policy labels unchanged"
+  },
+  "reports": [
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/angle-minus/gpu/quality_baseline.json",
+      "source_sha256": "45362b9260cdc4c88db94fc0ecd55fb9c62663963eb4665c9493db1811b38ba6",
+      "source_bytes": 4023,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "branch_minus_10_degrees",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.06981957104179713,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3099677498228054,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 19.183441649685115,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.48668883868976,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04700840688578093,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.1226359920307652,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.954869769336776,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.809237208216448,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.028847173897416156,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.07739626071453551,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 7.2728130441260594,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 35.364473436496255,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.049081160173655845,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2517093570698325,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.664563376125951,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 60.908654663350895,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/angle-minus/reference/quality_baseline.json",
+      "source_sha256": "45362b9260cdc4c88db94fc0ecd55fb9c62663963eb4665c9493db1811b38ba6",
+      "source_bytes": 4023,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "branch_minus_10_degrees",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.06981957104179713,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3099677498228054,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 19.183441649685115,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.48668883868976,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04700840688578093,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.1226359920307652,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.954869769336776,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.809237208216448,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.028847173897416156,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.07739626071453551,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 7.2728130441260594,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 35.364473436496255,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.049081160173655845,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2517093570698325,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.664563376125951,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 60.908654663350895,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_baseline.json",
+      "source_sha256": "6b52f7b822570086734960b09052528fa36cd6233297b320fa2c7260bec39332",
+      "source_bytes": 4013,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "baseline",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07294660505706242,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3144438587130209,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 18.979438992695275,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.48434089996985,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04436439729840155,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.11357478445809432,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.788178188861835,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.34132317534677,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.030326320678739666,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.16096726123641852,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 7.411647914712484,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 54.472383559047024,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04795478334495288,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2547608097878864,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.687490852205649,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 61.600907274617065,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_blend_length_minus.json",
+      "source_sha256": "0d31cbb9c27276fb809d23ba65c1be115be4db0310edfbd6bed5283384626b31",
+      "source_bytes": 4020,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "blend_minus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.069657640485901,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3144438587130209,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 18.4350834255551,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.61403531731683,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04516040398105471,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.1195476260719304,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.81717425925875,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.555502750883143,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.02861644185694373,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.16063162488520033,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 7.3826331911209415,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 54.45245914038221,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.046495885708240446,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.25281247506922916,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.665932045690022,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 61.59618156328811,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_blend_length_plus.json",
+      "source_sha256": "335e4ab19bf04152570c770263ce07c5db6e5f1ec904479ebdcb87a6f0f0425b",
+      "source_bytes": 4011,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "blend_plus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.0757314558425629,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3144438587130209,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 19.427469958455223,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.3837874395455,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04344042552295977,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.1082930907818857,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.72364521597315,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.1011929844738,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.0328980301510517,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.162576707771379,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 7.43684167107268,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 54.547358481414335,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.050202465440442975,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2577254874691388,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.710945014057314,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 61.56624264788761,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_depth_minus.json",
+      "source_sha256": "e166a59cd45f5e9673cbaa9e9f28a446438b9b1f5f1a779d98f90355051693dd",
+      "source_bytes": 4024,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "depth_minus_10_percent",
+        "limits": {
+          "height_error_rms": 0.01575,
+          "height_error_max": 0.04725,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07585529647581826,
+                "limit": 0.01575,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.30018185602493985,
+                "limit": 0.04725,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 17.54958032976083,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 52.578521483894825,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.044416443894851464,
+                "limit": 0.01575,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.08577733744184274,
+                "limit": 0.04725,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.559311825558533,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 18.880598300208334,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.051513613666085735,
+                "limit": 0.01575,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.17341924124239577,
+                "limit": 0.04725,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 6.984993215739755,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 52.37213872991437,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.06612997583064094,
+                "limit": 0.01575,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2606370497267531,
+                "limit": 0.04725,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.335807419902626,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 60.088337175071025,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_depth_plus.json",
+      "source_sha256": "204530c52cbeb593753abcd86b8791e8fb8141a88647eb09385e7e39b7c2d32b",
+      "source_bytes": 4026,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "depth_plus_10_percent",
+        "limits": {
+          "height_error_rms": 0.019250000000000003,
+          "height_error_max": 0.057749999999999996,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07266714041042374,
+                "limit": 0.019250000000000003,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3287069759412817,
+                "limit": 0.057749999999999996,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 20.32892389359723,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 58.034468341240746,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.054974418603155405,
+                "limit": 0.019250000000000003,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.14164323705853812,
+                "limit": 0.057749999999999996,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.055469223840765,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.808593594487526,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.01635559631011515,
+                "limit": 0.019250000000000003,
+                "passed": true
+              },
+              "height_error_max": {
+                "value": 0.14851538275261225,
+                "limit": 0.057749999999999996,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 7.830401664379111,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 56.20095834628482,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.03280246664969706,
+                "limit": 0.019250000000000003,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.24889737794395,
+                "limit": 0.057749999999999996,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 10.025865936686415,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 62.73755211782625,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_shoulder_radius_minus.json",
+      "source_sha256": "f3eff3ceee6be56310ac1aa7d74b492c059d478d208890cd61ef590e542b9769",
+      "source_bytes": 4030,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "radius_minus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07436202050150169,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3238223287824754,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 18.884141455382785,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 56.283819133399625,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.043316846731481555,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.10956030136122052,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.615441970817457,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 18.879943775128297,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.0315629971193414,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.13675921449144182,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 6.031756473955168,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 51.700515918038185,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.046433311279920855,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2362917200493546,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.357913002439323,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 62.58876826981793,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_shoulder_radius_plus.json",
+      "source_sha256": "079d07a2fe92843879ea8fa63ae4560447feb207c8ad9d8ef6038b651ba3cbe4",
+      "source_bytes": 4023,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "radius_plus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07199695333055976,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.30505903557764025,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 19.109962331162016,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 54.52146232157106,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04573118869991842,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.11752465482560434,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.973497951424646,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.794007929304378,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.02990103744706703,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.18004281647360823,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.72058015033144,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 54.525754933082446,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04982382153537171,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.26837620188029765,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 10.885739979831433,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 59.84087216354541,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_width_minus.json",
+      "source_sha256": "47db5130d1626a0059b23956b9ca4e56acfd266f7ca47c7a3be64232d04d883a",
+      "source_bytes": 4036,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "width_minus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.09284882426251397,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.298018845116123,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 21.8842871583214,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.69080204712967,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04915318183455872,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.12379007273815171,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 11.631253148261006,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 45.604332587271244,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04756799358485272,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2994167966614793,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 14.110113737129064,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 59.2016808620332,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07078804392920482,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.365815528775949,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 16.18359115227135,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 61.318048235820875,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_width_plus.json",
+      "source_sha256": "a8a779f252c1b7f03f69715ebf7703d7fddd96696dcfcdb29824940145b3c6af",
+      "source_bytes": 4040,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "width_plus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.0548412510970816,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2909972147482718,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 14.411891389901276,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.04812686479792,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.041041843936510884,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.10300268105265531,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.198392732103684,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 17.93463516114426,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.033486744436605646,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.04813776039678619,
+                "limit": 0.0525,
+                "passed": true
+              },
+              "normal_error_rms_degrees": {
+                "value": 2.7776827034086984,
+                "limit": 5.0,
+                "passed": true
+              },
+              "normal_error_max_degrees": {
+                "value": 9.875198998223905,
+                "limit": 15.0,
+                "passed": true
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04259013323568681,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.10734679832573632,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 3.2472110441474435,
+                "limit": 5.0,
+                "passed": true
+              },
+              "normal_error_max_degrees": {
+                "value": 35.03230946673501,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_baseline.json",
+      "source_sha256": "6b52f7b822570086734960b09052528fa36cd6233297b320fa2c7260bec39332",
+      "source_bytes": 4013,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "baseline",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07294660505706242,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3144438587130209,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 18.979438992695275,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.48434089996985,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04436439729840155,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.11357478445809432,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.788178188861835,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.34132317534677,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.030326320678739666,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.16096726123641852,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 7.411647914712484,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 54.472383559047024,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04795478334495288,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2547608097878864,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.687490852205649,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 61.600907274617065,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_blend_length_minus.json",
+      "source_sha256": "0d31cbb9c27276fb809d23ba65c1be115be4db0310edfbd6bed5283384626b31",
+      "source_bytes": 4020,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "blend_minus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.069657640485901,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3144438587130209,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 18.4350834255551,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.61403531731683,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04516040398105471,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.1195476260719304,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.81717425925875,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.555502750883143,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.02861644185694373,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.16063162488520033,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 7.3826331911209415,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 54.45245914038221,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.046495885708240446,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.25281247506922916,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.665932045690022,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 61.59618156328811,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_blend_length_plus.json",
+      "source_sha256": "335e4ab19bf04152570c770263ce07c5db6e5f1ec904479ebdcb87a6f0f0425b",
+      "source_bytes": 4011,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "blend_plus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.0757314558425629,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3144438587130209,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 19.427469958455223,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.3837874395455,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04344042552295977,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.1082930907818857,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.72364521597315,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.1011929844738,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.0328980301510517,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.162576707771379,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 7.43684167107268,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 54.547358481414335,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.050202465440442975,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2577254874691388,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.710945014057314,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 61.56624264788761,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_depth_minus.json",
+      "source_sha256": "e166a59cd45f5e9673cbaa9e9f28a446438b9b1f5f1a779d98f90355051693dd",
+      "source_bytes": 4024,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "depth_minus_10_percent",
+        "limits": {
+          "height_error_rms": 0.01575,
+          "height_error_max": 0.04725,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07585529647581826,
+                "limit": 0.01575,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.30018185602493985,
+                "limit": 0.04725,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 17.54958032976083,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 52.578521483894825,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.044416443894851464,
+                "limit": 0.01575,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.08577733744184274,
+                "limit": 0.04725,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.559311825558533,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 18.880598300208334,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.051513613666085735,
+                "limit": 0.01575,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.17341924124239577,
+                "limit": 0.04725,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 6.984993215739755,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 52.37213872991437,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.06612997583064094,
+                "limit": 0.01575,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2606370497267531,
+                "limit": 0.04725,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.335807419902626,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 60.088337175071025,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_depth_plus.json",
+      "source_sha256": "204530c52cbeb593753abcd86b8791e8fb8141a88647eb09385e7e39b7c2d32b",
+      "source_bytes": 4026,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "depth_plus_10_percent",
+        "limits": {
+          "height_error_rms": 0.019250000000000003,
+          "height_error_max": 0.057749999999999996,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07266714041042374,
+                "limit": 0.019250000000000003,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3287069759412817,
+                "limit": 0.057749999999999996,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 20.32892389359723,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 58.034468341240746,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.054974418603155405,
+                "limit": 0.019250000000000003,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.14164323705853812,
+                "limit": 0.057749999999999996,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 9.055469223840765,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.808593594487526,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.01635559631011515,
+                "limit": 0.019250000000000003,
+                "passed": true
+              },
+              "height_error_max": {
+                "value": 0.14851538275261225,
+                "limit": 0.057749999999999996,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 7.830401664379111,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 56.20095834628482,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.03280246664969706,
+                "limit": 0.019250000000000003,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.24889737794395,
+                "limit": 0.057749999999999996,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 10.025865936686415,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 62.73755211782625,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_shoulder_radius_minus.json",
+      "source_sha256": "f3eff3ceee6be56310ac1aa7d74b492c059d478d208890cd61ef590e542b9769",
+      "source_bytes": 4030,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "radius_minus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07436202050150169,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.3238223287824754,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 18.884141455382785,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 56.283819133399625,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.043316846731481555,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.10956030136122052,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.615441970817457,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 18.879943775128297,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.0315629971193414,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.13675921449144182,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 6.031756473955168,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 51.700515918038185,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.046433311279920855,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2362917200493546,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.357913002439323,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 62.58876826981793,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_shoulder_radius_plus.json",
+      "source_sha256": "079d07a2fe92843879ea8fa63ae4560447feb207c8ad9d8ef6038b651ba3cbe4",
+      "source_bytes": 4023,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "radius_plus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07199695333055976,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.30505903557764025,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 19.109962331162016,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 54.52146232157106,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04573118869991842,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.11752465482560434,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.973497951424646,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 19.794007929304378,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.02990103744706703,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.18004281647360823,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.72058015033144,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 54.525754933082446,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04982382153537171,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.26837620188029765,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 10.885739979831433,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 59.84087216354541,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_width_minus.json",
+      "source_sha256": "47db5130d1626a0059b23956b9ca4e56acfd266f7ca47c7a3be64232d04d883a",
+      "source_bytes": 4036,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "width_minus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.09284882426251397,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.298018845116123,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 21.8842871583214,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.69080204712967,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04915318183455872,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.12379007273815171,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 11.631253148261006,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 45.604332587271244,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04756799358485272,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2994167966614793,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 14.110113737129064,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 59.2016808620332,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.07078804392920482,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.365815528775949,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 16.18359115227135,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 61.318048235820875,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_1: height_error_max",
+          "independent_y_incoming_1: normal_error_rms_degrees",
+          "independent_y_incoming_1: normal_error_max_degrees",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_rms_degrees",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_width_plus.json",
+      "source_sha256": "a8a779f252c1b7f03f69715ebf7703d7fddd96696dcfcdb29824940145b3c6af",
+      "source_bytes": 4040,
+      "assessment": {
+        "status": "failed",
+        "policy": "independent-y-fidelity-v1",
+        "variant": "width_plus_10_percent",
+        "limits": {
+          "height_error_rms": 0.017499999999999998,
+          "height_error_max": 0.0525,
+          "normal_error_rms_degrees": 5.0,
+          "normal_error_max_degrees": 15.0
+        },
+        "domains": [
+          {
+            "domain": "independent_y_junction",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.0548412510970816,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.2909972147482718,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 14.411891389901276,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 55.04812686479792,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_0",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.041041843936510884,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.10300268105265531,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 8.198392732103684,
+                "limit": 5.0,
+                "passed": false
+              },
+              "normal_error_max_degrees": {
+                "value": 17.93463516114426,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_1",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.033486744436605646,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.04813776039678619,
+                "limit": 0.0525,
+                "passed": true
+              },
+              "normal_error_rms_degrees": {
+                "value": 2.7776827034086984,
+                "limit": 5.0,
+                "passed": true
+              },
+              "normal_error_max_degrees": {
+                "value": 9.875198998223905,
+                "limit": 15.0,
+                "passed": true
+              }
+            }
+          },
+          {
+            "domain": "independent_y_incoming_2",
+            "checks": {
+              "height_error_rms": {
+                "value": 0.04259013323568681,
+                "limit": 0.017499999999999998,
+                "passed": false
+              },
+              "height_error_max": {
+                "value": 0.10734679832573632,
+                "limit": 0.0525,
+                "passed": false
+              },
+              "normal_error_rms_degrees": {
+                "value": 3.2472110441474435,
+                "limit": 5.0,
+                "passed": true
+              },
+              "normal_error_max_degrees": {
+                "value": 35.03230946673501,
+                "limit": 15.0,
+                "passed": false
+              }
+            }
+          }
+        ],
+        "failures": [
+          "independent_y_junction: height_error_rms",
+          "independent_y_junction: height_error_max",
+          "independent_y_junction: normal_error_rms_degrees",
+          "independent_y_junction: normal_error_max_degrees",
+          "independent_y_incoming_0: height_error_rms",
+          "independent_y_incoming_0: height_error_max",
+          "independent_y_incoming_0: normal_error_rms_degrees",
+          "independent_y_incoming_0: normal_error_max_degrees",
+          "independent_y_incoming_1: height_error_rms",
+          "independent_y_incoming_2: height_error_rms",
+          "independent_y_incoming_2: height_error_max",
+          "independent_y_incoming_2: normal_error_max_degrees"
+        ],
+        "rationale": "height RMS <=5% and maximum <=15% of authored relief; normal RMS <=5 degrees and maximum <=15 degrees per domain"
+      },
+      "matches_original_proposed_status_and_limits": true
+    }
+  ]
+}

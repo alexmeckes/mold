@@ -74,7 +74,11 @@ def check_schema_refs(schema):
 
 
 class Client:
-    def __init__(self, binary, output, reference, response_timeout=60, shutdown_timeout=10):
+    def __init__(self, binary, output, reference, response_timeout=60, shutdown_timeout=10, recording_mode="snapshot"):
+        if recording_mode not in ("snapshot", "jsonl"):
+            raise ValueError("recording_mode must be snapshot or jsonl")
+        self.recording_mode = recording_mode
+        self.protocol_log = (output / "protocol.jsonl").open("w") if recording_mode == "jsonl" else None
         self.output = output
         self.records = []
         self.response_timeout = response_timeout
@@ -105,7 +109,11 @@ class Client:
         self.buffer = bytearray(remainder)
         response = json.loads(line)
         self.records.append(dict(request=request, response=response))
-        save(self.output / "protocol.json", self.records)
+        if self.protocol_log is None:
+            save(self.output / "protocol.json", self.records)
+        else:
+            self.protocol_log.write(json.dumps(self.records[-1]) + "\n")
+            self.protocol_log.flush()
         if response.get("ok") is not ok:
             raise AssertionError(f"Unexpected response to {request['command']}: {response}")
         return response.get("result") if ok else response
@@ -123,6 +131,11 @@ class Client:
                 self.process.wait()
             self.process.stdout.close()
             self.stderr.close()
+            if self.protocol_log is not None:
+                try:
+                    save(self.output / "protocol.json", self.records)
+                finally:
+                    self.protocol_log.close()
 
 
 @contextmanager

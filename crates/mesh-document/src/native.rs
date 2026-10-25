@@ -926,7 +926,53 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "curved_dimensional_sections_v1",
+        diagnostic: "dimensional background references and physical bands require curved_dimensional_sections_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_curved_dimensional_sections,
+                uses_curved_dimensional_sections,
+                uses_curved_dimensional_sections,
+            )
+        },
+    },
 ];
+
+fn uses_curved_dimensional_sections<T: Serialize>(data: &T) -> bool {
+    fn curved_params(value: &serde_json::Value) -> bool {
+        value.get("background").is_some_and(|v| !v.is_null())
+            || value
+                .get("background_normal")
+                .is_some_and(|v| !v.is_null() && v.as_str() != Some("hit_triangle"))
+            || value
+                .get("incoming")
+                .and_then(|v| v.as_array())
+                .is_some_and(|sections| {
+                    sections
+                        .iter()
+                        .any(|section| section.get("bands").is_some_and(|v| !v.is_null()))
+                })
+    }
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                (object.get("kind").and_then(|v| v.as_str())
+                    == Some("dimensional_profile_junction")
+                    && (object.get("params").is_some_and(curved_params)
+                        || object
+                            .get("parameters")
+                            .and_then(|v| v.get("params"))
+                            .is_some_and(curved_params)))
+                    || object.values().any(visit)
+            }
+            serde_json::Value::Array(values) => values.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed curved dimensional section data serializes"))
+}
 
 fn uses_dimensional_junction_modeling<T: Serialize>(data: &T) -> bool {
     fn visit(value: &serde_json::Value) -> bool {

@@ -3,6 +3,7 @@ use super::*;
 
 fn dimensions() -> Incoming {
     Incoming {
+        bands: None,
         boundary_start: 0,
         boundary_count: 9,
         width: 1.6,
@@ -16,10 +17,19 @@ fn source_fixture(branches: usize) -> (PolyMesh, Vec<FaceId>, Params) {
     source_fixture_spokes(branches, 16)
 }
 fn source_fixture_spokes(branches: usize, spokes: usize) -> (PolyMesh, Vec<FaceId>, Params) {
+    source_fixture_with_bands(branches, spokes, false)
+}
+fn source_fixture_with_bands(
+    branches: usize,
+    spokes: usize,
+    banded: bool,
+) -> (PolyMesh, Vec<FaceId>, Params) {
     let tee = branches == 0;
     let branches = if tee { 3 } else { branches };
     let count = 2 * spokes;
-    let mouth_counts = if spokes == 10 {
+    let mouth_counts = if banded {
+        vec![9, 9, 9]
+    } else if spokes == 10 {
         vec![5, 5, 5]
     } else if branches == 3 {
         vec![7, 9, 11]
@@ -63,8 +73,38 @@ fn source_fixture_spokes(branches: usize, spokes: usize) -> (PolyMesh, Vec<FaceI
             stations = vec![0., wall, 0.5, 1. - wall, 1.];
         }
         stations.sort_by(f64::total_cmp);
-        for station in stations {
-            let [x, z] = channel_sample(station, &mouth);
+        let profile = if banded {
+            p.bands = Some(PhysicalBands {
+                spans: [
+                    [0, 1],
+                    [1, 2],
+                    [2, 3],
+                    [3, 3],
+                    [3, 5],
+                    [5, 5],
+                    [5, 6],
+                    [6, 7],
+                    [7, 8],
+                ],
+            });
+            vec![
+                [-1.5, 0.],
+                [-1.25, 0.],
+                [-1., 0.],
+                [-0.6, -0.45],
+                [0., -0.45],
+                [0.6, -0.45],
+                [1., 0.],
+                [1.25, 0.],
+                [1.5, 0.],
+            ]
+        } else {
+            stations
+                .into_iter()
+                .map(|station| channel_sample(station, &mouth))
+                .collect()
+        };
+        for [x, z] in profile {
             let length = if tee { 4. } else { 5. };
             boundary.push([
                 length * a.cos() - x * a.sin(),
@@ -82,7 +122,15 @@ fn source_fixture_spokes(branches: usize, spokes: usize) -> (PolyMesh, Vec<FaceI
         for j in 0..extras {
             let t = (j + 1) as f64 / (extras + 1) as f64;
             let theta = (angles[branch] * (1. - t) + next * t).to_radians();
-            let radius = if tee { 4.25 } else { 4.5 };
+            // The new banded positive control keeps connector radii outside
+            // mouth radii, avoiding artificial thin scalloped radial wedges.
+            let radius = if banded {
+                5.5
+            } else if tee {
+                4.25
+            } else {
+                4.5
+            };
             boundary.push([radius * theta.cos(), radius * theta.sin(), 0.]);
         }
     }
@@ -170,8 +218,10 @@ fn source_fixture_spokes(branches: usize, spokes: usize) -> (PolyMesh, Vec<FaceI
             }
         }
     }
-    for point in source.vertices.values_mut() {
-        point[2] += 0.01 * (point[0] * point[0] + 0.6 * point[1] * point[1]);
+    if !banded {
+        for point in source.vertices.values_mut() {
+            point[2] += 0.01 * (point[0] * point[0] + 0.6 * point[1] * point[1]);
+        }
     }
     for face in source.faces.values_mut() {
         face.quad_diagonal = Some(QuadDiagonal::ZeroTwo);
@@ -217,6 +267,8 @@ fn source_fixture_spokes(branches: usize, spokes: usize) -> (PolyMesh, Vec<FaceI
     }
     let anchor = source.vertices[&rings[7][0]].map(f64::from);
     let params = Params {
+        background: None,
+        background_normal: BackgroundNormalPolicy::default(),
         boundary_anchor: anchor,
         center_anchor: [0., 0., -0.45],
         radial_anchor: source.vertices[&rings[0][0]].map(f64::from),
@@ -327,6 +379,8 @@ fn dimensions_generate_different_interior_guides_without_manual_positions() {
         })
         .collect::<Vec<_>>();
     let params = Params {
+        background: None,
+        background_normal: BackgroundNormalPolicy::default(),
         boundary_anchor: [5., -0.8, 0.],
         center_anchor: [0., 0., -0.35],
         radial_anchor: [1., 0., -0.35],
@@ -473,4 +527,131 @@ fn ten_star_alternating_template_retains_correspondence_and_motion_bound() {
     let mut bad = params;
     bad.max_motion = 1e-9;
     assert!(build(&source, &faces, &bad).is_err());
+}
+
+/// Offline diagnostic only: explicitly provided frozen fixture and a new local
+/// catalog destination. Never executes recipe publication or bypasses its guards.
+#[test]
+#[ignore = "requires explicit immutable fixture and fresh artifacts/local output"]
+fn export_frozen_ideal_coarse_guides() {
+    #[derive(Deserialize)]
+    struct Fixture {
+        source: PolyMesh,
+        faces: Vec<FaceId>,
+        params: Params,
+    }
+    let input = std::env::var("MESH_DIMENSIONAL_IDEAL_INPUT").expect("explicit fixture path");
+    let output = std::path::PathBuf::from(
+        std::env::var("MESH_DIMENSIONAL_IDEAL_OUTPUT").expect("explicit output path"),
+    );
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap()
+        .join("artifacts/local");
+    let parent = output.parent().unwrap().canonicalize().unwrap();
+    assert!(
+        parent.starts_with(root.canonicalize().unwrap()),
+        "output must be under artifacts/local"
+    );
+    assert!(
+        !output.exists(),
+        "never overwrite retained or previous evidence"
+    );
+    let fixture: Fixture = serde_json::from_slice(&std::fs::read(input).unwrap()).unwrap();
+    let guides = shape::ideal_guides(&fixture.source, &fixture.faces, &fixture.params).unwrap();
+    let scale = quad_support_rows::feature_scale(&fixture.source, &fixture.faces).unwrap();
+    let targets = guides.targets.into_iter().map(|(id,ideal)| serde_json::json!({"vertex":id,"ideal":ideal,"scale":scale,"source":fixture.source.vertices[&id]})).collect::<Vec<_>>();
+    std::fs::write(output, serde_json::to_vec_pretty(&serde_json::json!({"kind":"dimensional_coarse_ideal_guides","targets":targets,"scale":scale})).unwrap()).unwrap();
+}
+
+fn explicit_background_positive_fixture() -> (PolyMesh, Vec<FaceId>, Params) {
+    let (source, faces, mut params) = source_fixture_with_bands(3, 16, true);
+    // Independently derived minimum is about0.174: the unchanged2e-6
+    // feature-relative placement guard exceeds half a world-f32 ulp near5.
+    assert!(quad_support_rows::feature_scale(&source, &faces).unwrap() > 0.15);
+    let background = evaluate_reference(
+        &plan(
+            &PolyMesh::default(),
+            &Operation::Primitive(Primitive::Plane { size: [30., 30.] }),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    params.background = Some(character_topology::ReferenceSurface {
+        faces: background.faces.keys().copied().collect(),
+        mesh: background,
+        max_distance: 2.,
+    });
+    (source, faces, params)
+}
+
+#[test]
+fn explicit_background_full_build_preserves_fixed_source_and_rejects_misses() {
+    let (source, faces, mut params) = explicit_background_positive_fixture();
+    let original = source.clone();
+    let result = build(&source, &faces, &params).unwrap();
+    assert_eq!(source, original);
+    for id in &result.vertex_roles["boundary"] {
+        assert_eq!(result.topology.vertices[id], source.vertices[id]);
+    }
+    for (id, face) in &source.faces {
+        if !faces.contains(id) {
+            assert_eq!(&result.topology.faces[id], face);
+            assert_eq!(
+                result.topology.game_attributes.uv1.get(id),
+                source.game_attributes.uv1.get(id)
+            );
+            assert_eq!(
+                result.topology.game_attributes.colors.get(id),
+                source.game_attributes.colors.get(id)
+            );
+        }
+    }
+    assert_eq!(evaluate_reference(&result).unwrap(), result.topology);
+    params.background.as_mut().unwrap().max_distance = 0.001;
+    assert!(build(&source, &faces, &params).is_err());
+    assert_eq!(source, original);
+}
+
+#[test]
+#[ignore = "requires explicit fresh artifacts/local output for backend integration"]
+fn export_explicit_background_positive_fixture() {
+    let output = std::path::PathBuf::from(
+        std::env::var("MESH_DIMENSIONAL_POSITIVE_OUTPUT").expect("explicit output path"),
+    );
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap()
+        .join("artifacts/local")
+        .canonicalize()
+        .unwrap();
+    assert!(
+        output
+            .parent()
+            .unwrap()
+            .canonicalize()
+            .unwrap()
+            .starts_with(root),
+        "output must be under artifacts/local"
+    );
+    let (source, faces, params) = explicit_background_positive_fixture();
+    // A fixture is useful as a positive integration control only after the real
+    // planner and reference executor accept it with every publication guard.
+    let plan = build(&source, &faces, &params).unwrap();
+    assert_eq!(evaluate_reference(&plan).unwrap(), plan.topology);
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(output)
+        .unwrap();
+    file.write_all(
+        &serde_json::to_vec_pretty(
+            &serde_json::json!({"source":source,"faces":faces,"params":params}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
 }

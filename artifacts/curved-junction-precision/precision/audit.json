@@ -1,0 +1,24 @@
+{
+  "executor": "Python standard-library assertions over Rust CPU example reports",
+  "all_assertions_passed": true,
+  "variants": 10,
+  "shell_targets": 6100,
+  "complete_shells_each_representation": 10,
+  "max_anchored_thickness_error": 2.540983805310315e-09,
+  "max_anchored_triangle_relative_altitude_error": 6.323775200086787e-08,
+  "max_cc_f64_vs_anchored_position_difference": 7.926983236483665e-10,
+  "coarse_targets": 225,
+  "coarse_placement_failures": [
+    5,
+    0,
+    5,
+    0
+  ],
+  "baseline_vertex42_exact_kernel_diagnostic_match": true,
+  "limitations": [
+    "numerical shell contacts at1e-12, not exact predicates",
+    "CC ignores creases/attributes and does not audit contacts",
+    "source field payload retained, production attribute transfer not implemented",
+    "no production native/GPU publication; all old precision guards unchanged"
+  ]
+}

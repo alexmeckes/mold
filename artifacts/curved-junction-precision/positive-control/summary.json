@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "scope": "Synthetic curved-section API/recovery control; never original-panel fidelity evidence.",
+  "binary_sha256": "6aa9c2f3ea8b55ebc8f15b5524374e14fb271c42678e450cb002f38f9973cc9d",
+  "fixture_sha256": "fb728278be0e0b39cf19a52641af55e80af3747555de49cd17310c0902d11a26",
+  "native_sha256": "dc63c853fcf08291a7d199cd8537211ea3b9a011defeba7969a5963b16e81f5d",
+  "complete_indexed_mesh_equal": true,
+  "glb_bytes_equal": true
+}

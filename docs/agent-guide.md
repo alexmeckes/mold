@@ -733,10 +733,26 @@ and blend length affect interior geometry while incoming mouths stay exact.
 These are target controls, not exact final dimensions where branch influences overlap.
 Preserve authored f64 values; the coarse shaping and generated core each undergo
 precision checks, followed by the composed source-to-result distance audit.
-Curved or scalloped sections with mixed signed heights about the straight lip
-baseline reject. A valid junction does not guarantee shell feasibility: retain
-strict placement bounds and inspect downstream rejection diagnostics. The frozen
-workflow currently has unresolved curved-section, angle-edit and shell failures.
+With both optional fields omitted, legacy straight-lip semantics still reject
+mixed signed section heights. Curved mode supplies an immutable `background`
+reference and nine contiguous physical `bands.spans` on every incoming section;
+it requires `curved_dimensional_sections_v1`. Width then measures virtual sharp
+wall corners at `spans[2][0]` and `spans[6][1]` before the physical circular
+shoulder fillets. Preserve full bands, signed relief and fixed mouths; these are
+sampled interior target dimensions, not guarantees of exact final sections after
+branch blending or subdivision.
+
+`background_normal` defaults to `hit_triangle`. Explicit
+`area_weighted_geometric` derives oriented triangle-area vertex normals from the
+unchanged represented reference independently of shading. Its entire authorized
+reference chart must have no seams or nonzero creases and connected vertex fans,
+including reference regions away from the nearest hit. Hit and feature ambiguity
+still reject; do not rewrite reference shading or triangulation to bypass guards.
+The reference's projection search distance is separate from candidate motion and
+source-distance bounds. A valid junction does not guarantee shell feasibility:
+retain strict placement bounds and inspect downstream rejection diagnostics.
+The retained frozen workflow has unresolved original-panel, angle-edit and shell
+failures; new API support alone does not clear its quality or finishing gates.
 
 Blending-row spacing is incremental physical distance at each depth and station.
 Use `vertices.row_I_depth_D` or `vertices.controls` as count-checked pins for

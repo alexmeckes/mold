@@ -1,0 +1,8 @@
+
+running 3 tests
+test conform::precise_projection_tests::geometric_normals_resolve_smooth_facets_and_reject_marked_charts ... ok
+test conform::precise_projection_tests::finite_background_edge_preserves_actual_closest_hit_point ... ok
+test conform::precise_projection_tests::ideal_projection_preserves_sub_f32_queries_and_legacy_promotion ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 0.00s
+

@@ -1,0 +1,131 @@
+{
+  "scope": "read-only reassessment of 20 previously retained quality reports; no new geometry, candidate, reference executor, GPU dispatch or native recovery",
+  "policy": "independent-y-fidelity-v1",
+  "reports": 20,
+  "passed": 0,
+  "failed": 20,
+  "limits": "per-domain height RMS <=5% authored depth, height maximum <=15%; normal RMS <=5 degrees, maximum <=15 degrees; complete unchanged four-domain coverage1156 samples",
+  "per_report": [
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/angle-minus/gpu/quality_baseline.json",
+      "variant": "branch_minus_10_degrees",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/angle-minus/reference/quality_baseline.json",
+      "variant": "branch_minus_10_degrees",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_baseline.json",
+      "variant": "baseline",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_blend_length_minus.json",
+      "variant": "blend_minus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_blend_length_plus.json",
+      "variant": "blend_plus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_depth_minus.json",
+      "variant": "depth_minus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_depth_plus.json",
+      "variant": "depth_plus_10_percent",
+      "status": "failed",
+      "failing_checks": 15
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_shoulder_radius_minus.json",
+      "variant": "radius_minus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_shoulder_radius_plus.json",
+      "variant": "radius_plus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_width_minus.json",
+      "variant": "width_minus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-metal/gpu/quality_width_plus.json",
+      "variant": "width_plus_10_percent",
+      "status": "failed",
+      "failing_checks": 12
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_baseline.json",
+      "variant": "baseline",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_blend_length_minus.json",
+      "variant": "blend_minus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_blend_length_plus.json",
+      "variant": "blend_plus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_depth_minus.json",
+      "variant": "depth_minus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_depth_plus.json",
+      "variant": "depth_plus_10_percent",
+      "status": "failed",
+      "failing_checks": 15
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_shoulder_radius_minus.json",
+      "variant": "radius_minus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_shoulder_radius_plus.json",
+      "variant": "radius_plus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_width_minus.json",
+      "variant": "width_minus_10_percent",
+      "status": "failed",
+      "failing_checks": 16
+    },
+    {
+      "source": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/quality_width_plus.json",
+      "variant": "width_plus_10_percent",
+      "status": "failed",
+      "failing_checks": 12
+    }
+  ],
+  "original_proposed_statuses_and_limits_unchanged": true
+}

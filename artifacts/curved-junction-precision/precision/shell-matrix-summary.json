@@ -1,0 +1,1988 @@
+{
+  "executor": "standalone Rust CPU arithmetic; no GPU dispatch or publication",
+  "binary_sha256": "d7353261131384ce9c77c6bbde618aca2280b82b7ab88e1dafcb76ff22adc7de",
+  "variants": [
+    {
+      "variant": "baseline",
+      "retained_input": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/baseline.mesh.json.gz",
+      "input_gzip_sha256": "9326d4b3f067b5d4a3e15a44156a123e14ee7377c25b078c93e5d078284f61e6",
+      "input_mesh_sha256": "3f5fb526d0c617525a38e6c59005a4cf6e5e547c3ee8e5c824750e5b2af5664e",
+      "targets": 610,
+      "scenarios": [
+        {
+          "max_coordinate_errors": [
+            2.3803743509631659e-07,
+            0.0,
+            2.3715439256832838e-07,
+            9.257802857653985e-10
+          ],
+          "placement_failures": [
+            104,
+            0,
+            134,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 0.0
+        },
+        {
+          "max_coordinate_errors": [
+            6.0966852061028476e-05,
+            0.0,
+            2.3715438146609813e-07,
+            9.257519195671193e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            134,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1024.0
+        },
+        {
+          "max_coordinate_errors": [
+            0.031201726174913347,
+            0.0,
+            2.3713801056146622e-07,
+            9.313225746154785e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            134,
+            0
+          ],
+          "source_operand_conditioning_failures": 4,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1000000.0
+        }
+      ],
+      "normal_conditioning_failures": [],
+      "ideal_orientation_failures": 0,
+      "decimal_json_roundtrip_exact": true,
+      "full_candidate": {
+        "anchored": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "max_position_error": 9.257802857653985e-10,
+          "max_thickness_error": 2.333318857572486e-09,
+          "thickness_failures": 0,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 6.323775200086787e-08,
+            "minimum_altitude": 0.003765644214308303
+          }
+        },
+        "ideal": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 0.0,
+            "minimum_altitude": 0.003765644452439193
+          }
+        },
+        "one_pass_uncreased_catmull_clark": {
+          "anchored_decimal_serialization_exact": true,
+          "anchored_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "ideal_decimal_serialization_exact": true,
+          "ideal_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "max_position_difference": 7.505497820470275e-10,
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 7.689611192189031e-09,
+            "minimum_altitude": 0.04140086235043235
+          }
+        },
+        "scope": "private prototype; no production publication/native format/GPU dispatch; CC ignores source crease/shading/attribute interpolation"
+      },
+      "representable_control": {
+        "all_vertex_positions_exactly_equal": true,
+        "contacts": {
+          "coplanar_aabb_pairs_examined": 6,
+          "first_pairs": [],
+          "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+          "nonincident_contact_pairs": 0,
+          "tolerance_model_units": 1e-12
+        },
+        "executor": "existing mesh-model reference recipe executor",
+        "independent_contact_sanity": [
+          {
+            "case": "transverse",
+            "passed": true
+          },
+          {
+            "case": "coplanar_overlap",
+            "passed": true
+          },
+          {
+            "case": "disjoint",
+            "passed": true
+          },
+          {
+            "case": "shared_edge",
+            "passed": true
+          }
+        ],
+        "legacy_faces": 6,
+        "legacy_validate": true,
+        "prototype_faces": 6,
+        "source": "exact 2x2 plane",
+        "topology": {
+          "edges": 12,
+          "euler_characteristic": 2,
+          "faces": 6,
+          "invalid_closed_oriented_edges": 0,
+          "triangles": 12,
+          "vertices": 8
+        }
+      },
+      "original_report": "artifacts/local/coordinate-precision-full-candidates-20261025/baseline.precision.json"
+    },
+    {
+      "variant": "width_minus",
+      "retained_input": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/width_minus.mesh.json.gz",
+      "input_gzip_sha256": "bd1505f0394bdeb24f6d4916894f360e7995d0284be0344f98367d12ba94af26",
+      "input_mesh_sha256": "c5db7def7144758d27cb3803058bd4dc7f64682cbdb9112959c924270c5e0e10",
+      "targets": 610,
+      "scenarios": [
+        {
+          "max_coordinate_errors": [
+            2.3803743509631659e-07,
+            0.0,
+            2.3719677155753516e-07,
+            9.312426940688567e-10
+          ],
+          "placement_failures": [
+            96,
+            0,
+            136,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 0.0
+        },
+        {
+          "max_coordinate_errors": [
+            6.0966852061028476e-05,
+            0.0,
+            2.3719667296973057e-07,
+            9.313225746154785e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            136,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1024.0
+        },
+        {
+          "max_coordinate_errors": [
+            0.03124762373045087,
+            0.0,
+            2.3725442588329315e-07,
+            9.313225746154785e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            136,
+            0
+          ],
+          "source_operand_conditioning_failures": 4,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1000000.0
+        }
+      ],
+      "normal_conditioning_failures": [],
+      "ideal_orientation_failures": 0,
+      "decimal_json_roundtrip_exact": true,
+      "full_candidate": {
+        "anchored": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "max_position_error": 9.312426940688567e-10,
+          "max_thickness_error": 2.0483911303270652e-09,
+          "thickness_failures": 0,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 6.323775200086787e-08,
+            "minimum_altitude": 0.003765644214308303
+          }
+        },
+        "ideal": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 0.0,
+            "minimum_altitude": 0.003765644452439193
+          }
+        },
+        "one_pass_uncreased_catmull_clark": {
+          "anchored_decimal_serialization_exact": true,
+          "anchored_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "ideal_decimal_serialization_exact": true,
+          "ideal_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "max_position_difference": 6.874579794313718e-10,
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 7.545711953203002e-09,
+            "minimum_altitude": 0.041401073776912024
+          }
+        },
+        "scope": "private prototype; no production publication/native format/GPU dispatch; CC ignores source crease/shading/attribute interpolation"
+      },
+      "representable_control": {
+        "all_vertex_positions_exactly_equal": true,
+        "contacts": {
+          "coplanar_aabb_pairs_examined": 6,
+          "first_pairs": [],
+          "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+          "nonincident_contact_pairs": 0,
+          "tolerance_model_units": 1e-12
+        },
+        "executor": "existing mesh-model reference recipe executor",
+        "independent_contact_sanity": [
+          {
+            "case": "transverse",
+            "passed": true
+          },
+          {
+            "case": "coplanar_overlap",
+            "passed": true
+          },
+          {
+            "case": "disjoint",
+            "passed": true
+          },
+          {
+            "case": "shared_edge",
+            "passed": true
+          }
+        ],
+        "legacy_faces": 6,
+        "legacy_validate": true,
+        "prototype_faces": 6,
+        "source": "exact 2x2 plane",
+        "topology": {
+          "edges": 12,
+          "euler_characteristic": 2,
+          "faces": 6,
+          "invalid_closed_oriented_edges": 0,
+          "triangles": 12,
+          "vertices": 8
+        }
+      },
+      "original_report": "artifacts/local/coordinate-precision-full-candidates-20261025/width_minus.precision.json"
+    },
+    {
+      "variant": "width_plus",
+      "retained_input": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/width_plus.mesh.json.gz",
+      "input_gzip_sha256": "6cd21c6dbc8c1adae0716e0af51e2ec614222071b8ae10b7ba29b9f6503c995c",
+      "input_mesh_sha256": "96f599940174a65cfdb6305603c73f211e2d91de132806cf798ac72a2babfc47",
+      "targets": 610,
+      "scenarios": [
+        {
+          "max_coordinate_errors": [
+            2.3803743509631659e-07,
+            0.0,
+            2.3793735337562794e-07,
+            9.300751280250097e-10
+          ],
+          "placement_failures": [
+            88,
+            0,
+            147,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 0.0
+        },
+        {
+          "max_coordinate_errors": [
+            6.0966852061028476e-05,
+            0.0,
+            2.3793745640432462e-07,
+            9.301857062382624e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            147,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1024.0
+        },
+        {
+          "max_coordinate_errors": [
+            0.03124413196928799,
+            0.0,
+            2.3795291781425476e-07,
+            9.313225746154785e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            147,
+            0
+          ],
+          "source_operand_conditioning_failures": 4,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1000000.0
+        }
+      ],
+      "normal_conditioning_failures": [],
+      "ideal_orientation_failures": 0,
+      "decimal_json_roundtrip_exact": true,
+      "full_candidate": {
+        "anchored": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "max_position_error": 9.300751280250097e-10,
+          "max_thickness_error": 2.0483911303270652e-09,
+          "thickness_failures": 0,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 6.323775200086787e-08,
+            "minimum_altitude": 0.003765644214308303
+          }
+        },
+        "ideal": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 0.0,
+            "minimum_altitude": 0.003765644452439193
+          }
+        },
+        "one_pass_uncreased_catmull_clark": {
+          "anchored_decimal_serialization_exact": true,
+          "anchored_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "ideal_decimal_serialization_exact": true,
+          "ideal_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "max_position_difference": 7.25225213216163e-10,
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 7.106322472578459e-09,
+            "minimum_altitude": 0.04140061012847489
+          }
+        },
+        "scope": "private prototype; no production publication/native format/GPU dispatch; CC ignores source crease/shading/attribute interpolation"
+      },
+      "representable_control": {
+        "all_vertex_positions_exactly_equal": true,
+        "contacts": {
+          "coplanar_aabb_pairs_examined": 6,
+          "first_pairs": [],
+          "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+          "nonincident_contact_pairs": 0,
+          "tolerance_model_units": 1e-12
+        },
+        "executor": "existing mesh-model reference recipe executor",
+        "independent_contact_sanity": [
+          {
+            "case": "transverse",
+            "passed": true
+          },
+          {
+            "case": "coplanar_overlap",
+            "passed": true
+          },
+          {
+            "case": "disjoint",
+            "passed": true
+          },
+          {
+            "case": "shared_edge",
+            "passed": true
+          }
+        ],
+        "legacy_faces": 6,
+        "legacy_validate": true,
+        "prototype_faces": 6,
+        "source": "exact 2x2 plane",
+        "topology": {
+          "edges": 12,
+          "euler_characteristic": 2,
+          "faces": 6,
+          "invalid_closed_oriented_edges": 0,
+          "triangles": 12,
+          "vertices": 8
+        }
+      },
+      "original_report": "artifacts/local/coordinate-precision-full-candidates-20261025/width_plus.precision.json"
+    },
+    {
+      "variant": "depth_minus",
+      "retained_input": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/depth_minus.mesh.json.gz",
+      "input_gzip_sha256": "1ad64458f7e5f62b847623f1d29fb609e82a43989d51245f77488e502d893a83",
+      "input_mesh_sha256": "2bfebeb1790bebced9cee0d5c3ddb80ccad7e230f65c8b4486ea34bd24d1c6e0",
+      "targets": 610,
+      "scenarios": [
+        {
+          "max_coordinate_errors": [
+            2.3822758876690386e-07,
+            0.0,
+            2.359038422383719e-07,
+            9.175393778093621e-10
+          ],
+          "placement_failures": [
+            94,
+            0,
+            134,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 0.0
+        },
+        {
+          "max_coordinate_errors": [
+            6.0966852061028476e-05,
+            0.0,
+            2.3590382625116035e-07,
+            9.174527804134414e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            134,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1024.0
+        },
+        {
+          "max_coordinate_errors": [
+            0.031232368666678667,
+            0.0,
+            2.3585744202136993e-07,
+            9.313225746154785e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            134,
+            0
+          ],
+          "source_operand_conditioning_failures": 4,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1000000.0
+        }
+      ],
+      "normal_conditioning_failures": [],
+      "ideal_orientation_failures": 0,
+      "decimal_json_roundtrip_exact": true,
+      "full_candidate": {
+        "anchored": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "max_position_error": 9.175393778093621e-10,
+          "max_thickness_error": 2.540983805310315e-09,
+          "thickness_failures": 0,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 6.323775200086787e-08,
+            "minimum_altitude": 0.003765644214308303
+          }
+        },
+        "ideal": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 0.0,
+            "minimum_altitude": 0.003765644452439193
+          }
+        },
+        "one_pass_uncreased_catmull_clark": {
+          "anchored_decimal_serialization_exact": true,
+          "anchored_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "ideal_decimal_serialization_exact": true,
+          "ideal_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "max_position_difference": 7.833045323479837e-10,
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 8.224724127652215e-09,
+            "minimum_altitude": 0.04140825805957784
+          }
+        },
+        "scope": "private prototype; no production publication/native format/GPU dispatch; CC ignores source crease/shading/attribute interpolation"
+      },
+      "representable_control": {
+        "all_vertex_positions_exactly_equal": true,
+        "contacts": {
+          "coplanar_aabb_pairs_examined": 6,
+          "first_pairs": [],
+          "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+          "nonincident_contact_pairs": 0,
+          "tolerance_model_units": 1e-12
+        },
+        "executor": "existing mesh-model reference recipe executor",
+        "independent_contact_sanity": [
+          {
+            "case": "transverse",
+            "passed": true
+          },
+          {
+            "case": "coplanar_overlap",
+            "passed": true
+          },
+          {
+            "case": "disjoint",
+            "passed": true
+          },
+          {
+            "case": "shared_edge",
+            "passed": true
+          }
+        ],
+        "legacy_faces": 6,
+        "legacy_validate": true,
+        "prototype_faces": 6,
+        "source": "exact 2x2 plane",
+        "topology": {
+          "edges": 12,
+          "euler_characteristic": 2,
+          "faces": 6,
+          "invalid_closed_oriented_edges": 0,
+          "triangles": 12,
+          "vertices": 8
+        }
+      },
+      "original_report": "artifacts/local/coordinate-precision-full-candidates-20261025/depth_minus.precision.json"
+    },
+    {
+      "variant": "depth_plus",
+      "retained_input": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/depth_plus.mesh.json.gz",
+      "input_gzip_sha256": "696c02d4ff5be56631fffa0cf9d6cf845031e48d0e8969f70e16a251a77b7132",
+      "input_mesh_sha256": "e58ae9ef22b856c7af74fc849b3d5b240481073a6432f2d446b5c1a61915c22c",
+      "targets": 610,
+      "scenarios": [
+        {
+          "max_coordinate_errors": [
+            2.3803743509631659e-07,
+            0.0,
+            2.3793735337562794e-07,
+            9.266212519509764e-10
+          ],
+          "placement_failures": [
+            112,
+            0,
+            131,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 0.0
+        },
+        {
+          "max_coordinate_errors": [
+            6.0966852061028476e-05,
+            0.0,
+            2.3793745640432462e-07,
+            9.265477274311706e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            131,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1024.0
+        },
+        {
+          "max_coordinate_errors": [
+            0.031248455052264035,
+            0.0,
+            2.3795291781425476e-07,
+            9.313225746154785e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            131,
+            0
+          ],
+          "source_operand_conditioning_failures": 4,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1000000.0
+        }
+      ],
+      "normal_conditioning_failures": [],
+      "ideal_orientation_failures": 0,
+      "decimal_json_roundtrip_exact": true,
+      "full_candidate": {
+        "anchored": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "max_position_error": 9.266212519509764e-10,
+          "max_thickness_error": 2.333318857572486e-09,
+          "thickness_failures": 0,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 6.323775200086787e-08,
+            "minimum_altitude": 0.003765644214308303
+          }
+        },
+        "ideal": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 0.0,
+            "minimum_altitude": 0.003765644452439193
+          }
+        },
+        "one_pass_uncreased_catmull_clark": {
+          "anchored_decimal_serialization_exact": true,
+          "anchored_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "ideal_decimal_serialization_exact": true,
+          "ideal_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "max_position_difference": 7.272314972439631e-10,
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 8.643590769484697e-09,
+            "minimum_altitude": 0.041393651894343124
+          }
+        },
+        "scope": "private prototype; no production publication/native format/GPU dispatch; CC ignores source crease/shading/attribute interpolation"
+      },
+      "representable_control": {
+        "all_vertex_positions_exactly_equal": true,
+        "contacts": {
+          "coplanar_aabb_pairs_examined": 6,
+          "first_pairs": [],
+          "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+          "nonincident_contact_pairs": 0,
+          "tolerance_model_units": 1e-12
+        },
+        "executor": "existing mesh-model reference recipe executor",
+        "independent_contact_sanity": [
+          {
+            "case": "transverse",
+            "passed": true
+          },
+          {
+            "case": "coplanar_overlap",
+            "passed": true
+          },
+          {
+            "case": "disjoint",
+            "passed": true
+          },
+          {
+            "case": "shared_edge",
+            "passed": true
+          }
+        ],
+        "legacy_faces": 6,
+        "legacy_validate": true,
+        "prototype_faces": 6,
+        "source": "exact 2x2 plane",
+        "topology": {
+          "edges": 12,
+          "euler_characteristic": 2,
+          "faces": 6,
+          "invalid_closed_oriented_edges": 0,
+          "triangles": 12,
+          "vertices": 8
+        }
+      },
+      "original_report": "artifacts/local/coordinate-precision-full-candidates-20261025/depth_plus.precision.json"
+    },
+    {
+      "variant": "shoulder_radius_minus",
+      "retained_input": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/shoulder_radius_minus.mesh.json.gz",
+      "input_gzip_sha256": "9ff8abf0d2877cc1e3ddc39c09859eee90e9f17504c980f8c41cf0fd17aaf5ed",
+      "input_mesh_sha256": "b58105b101508174c3c2d8a82e11ddaa92f8497c947f04ef00418c31d4dc3d28",
+      "targets": 610,
+      "scenarios": [
+        {
+          "max_coordinate_errors": [
+            2.3803743509631659e-07,
+            0.0,
+            2.3793735337562794e-07,
+            9.294506414514458e-10
+          ],
+          "placement_failures": [
+            92,
+            0,
+            155,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 0.0
+        },
+        {
+          "max_coordinate_errors": [
+            6.0966852061028476e-05,
+            0.0,
+            2.3793745640432462e-07,
+            9.295035852119327e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            155,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1024.0
+        },
+        {
+          "max_coordinate_errors": [
+            0.031245775520801544,
+            0.0,
+            2.3795291781425476e-07,
+            9.313225746154785e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            155,
+            0
+          ],
+          "source_operand_conditioning_failures": 4,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1000000.0
+        }
+      ],
+      "normal_conditioning_failures": [],
+      "ideal_orientation_failures": 0,
+      "decimal_json_roundtrip_exact": true,
+      "full_candidate": {
+        "anchored": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "max_position_error": 9.294506414514458e-10,
+          "max_thickness_error": 2.333318857572486e-09,
+          "thickness_failures": 0,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 6.323775200086787e-08,
+            "minimum_altitude": 0.003765644214308303
+          }
+        },
+        "ideal": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 0.0,
+            "minimum_altitude": 0.003765644452439193
+          }
+        },
+        "one_pass_uncreased_catmull_clark": {
+          "anchored_decimal_serialization_exact": true,
+          "anchored_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "ideal_decimal_serialization_exact": true,
+          "ideal_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "max_position_difference": 7.809179969342495e-10,
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 7.929159443241817e-09,
+            "minimum_altitude": 0.041400884640251955
+          }
+        },
+        "scope": "private prototype; no production publication/native format/GPU dispatch; CC ignores source crease/shading/attribute interpolation"
+      },
+      "representable_control": {
+        "all_vertex_positions_exactly_equal": true,
+        "contacts": {
+          "coplanar_aabb_pairs_examined": 6,
+          "first_pairs": [],
+          "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+          "nonincident_contact_pairs": 0,
+          "tolerance_model_units": 1e-12
+        },
+        "executor": "existing mesh-model reference recipe executor",
+        "independent_contact_sanity": [
+          {
+            "case": "transverse",
+            "passed": true
+          },
+          {
+            "case": "coplanar_overlap",
+            "passed": true
+          },
+          {
+            "case": "disjoint",
+            "passed": true
+          },
+          {
+            "case": "shared_edge",
+            "passed": true
+          }
+        ],
+        "legacy_faces": 6,
+        "legacy_validate": true,
+        "prototype_faces": 6,
+        "source": "exact 2x2 plane",
+        "topology": {
+          "edges": 12,
+          "euler_characteristic": 2,
+          "faces": 6,
+          "invalid_closed_oriented_edges": 0,
+          "triangles": 12,
+          "vertices": 8
+        }
+      },
+      "original_report": "artifacts/local/coordinate-precision-full-candidates-20261025/shoulder_radius_minus.precision.json"
+    },
+    {
+      "variant": "shoulder_radius_plus",
+      "retained_input": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/shoulder_radius_plus.mesh.json.gz",
+      "input_gzip_sha256": "3d3b0c332f1ba731ec6eb495c083b7fdcaace471df1676daa5920203953040d0",
+      "input_mesh_sha256": "ed681439d33954dafe117403efd64dad29b18fc3fa5349b3a382e01b0613bf10",
+      "targets": 610,
+      "scenarios": [
+        {
+          "max_coordinate_errors": [
+            2.3803743509631659e-07,
+            0.0,
+            2.3654960301655592e-07,
+            9.276511780953456e-10
+          ],
+          "placement_failures": [
+            94,
+            0,
+            138,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 0.0
+        },
+        {
+          "max_coordinate_errors": [
+            6.097908431001997e-05,
+            0.0,
+            2.3654956748941913e-07,
+            9.276845958083868e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            138,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1024.0
+        },
+        {
+          "max_coordinate_errors": [
+            0.03120302059687674,
+            0.0,
+            2.3655593395233154e-07,
+            9.313225746154785e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            138,
+            0
+          ],
+          "source_operand_conditioning_failures": 4,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1000000.0
+        }
+      ],
+      "normal_conditioning_failures": [],
+      "ideal_orientation_failures": 0,
+      "decimal_json_roundtrip_exact": true,
+      "full_candidate": {
+        "anchored": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "max_position_error": 9.276511780953456e-10,
+          "max_thickness_error": 2.333318857572486e-09,
+          "thickness_failures": 0,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 6.323775200086787e-08,
+            "minimum_altitude": 0.003765644214308303
+          }
+        },
+        "ideal": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 0.0,
+            "minimum_altitude": 0.003765644452439193
+          }
+        },
+        "one_pass_uncreased_catmull_clark": {
+          "anchored_decimal_serialization_exact": true,
+          "anchored_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "ideal_decimal_serialization_exact": true,
+          "ideal_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "max_position_difference": 7.926983236483665e-10,
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 8.485781032998012e-09,
+            "minimum_altitude": 0.04140084338493662
+          }
+        },
+        "scope": "private prototype; no production publication/native format/GPU dispatch; CC ignores source crease/shading/attribute interpolation"
+      },
+      "representable_control": {
+        "all_vertex_positions_exactly_equal": true,
+        "contacts": {
+          "coplanar_aabb_pairs_examined": 6,
+          "first_pairs": [],
+          "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+          "nonincident_contact_pairs": 0,
+          "tolerance_model_units": 1e-12
+        },
+        "executor": "existing mesh-model reference recipe executor",
+        "independent_contact_sanity": [
+          {
+            "case": "transverse",
+            "passed": true
+          },
+          {
+            "case": "coplanar_overlap",
+            "passed": true
+          },
+          {
+            "case": "disjoint",
+            "passed": true
+          },
+          {
+            "case": "shared_edge",
+            "passed": true
+          }
+        ],
+        "legacy_faces": 6,
+        "legacy_validate": true,
+        "prototype_faces": 6,
+        "source": "exact 2x2 plane",
+        "topology": {
+          "edges": 12,
+          "euler_characteristic": 2,
+          "faces": 6,
+          "invalid_closed_oriented_edges": 0,
+          "triangles": 12,
+          "vertices": 8
+        }
+      },
+      "original_report": "artifacts/local/coordinate-precision-full-candidates-20261025/shoulder_radius_plus.precision.json"
+    },
+    {
+      "variant": "blend_length_minus",
+      "retained_input": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/blend_length_minus.mesh.json.gz",
+      "input_gzip_sha256": "70a2399852e40a0e3935025bf187e6b2e2ca77594e97548aacb9e5a1139d2b60",
+      "input_mesh_sha256": "2fd06b7cceba06eba588fa525409713c928b1de7d90af8d594966db8d4a1dcb8",
+      "targets": 610,
+      "scenarios": [
+        {
+          "max_coordinate_errors": [
+            2.3803743509631659e-07,
+            0.0,
+            2.370183365130174e-07,
+            9.300496622843824e-10
+          ],
+          "placement_failures": [
+            92,
+            0,
+            141,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 0.0
+        },
+        {
+          "max_coordinate_errors": [
+            6.1017195776003064e-05,
+            0.0,
+            2.3701841200818308e-07,
+            9.299583325628191e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            141,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1024.0
+        },
+        {
+          "max_coordinate_errors": [
+            0.031241012853570282,
+            0.0,
+            2.3702159523963928e-07,
+            9.313225746154785e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            141,
+            0
+          ],
+          "source_operand_conditioning_failures": 4,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1000000.0
+        }
+      ],
+      "normal_conditioning_failures": [],
+      "ideal_orientation_failures": 0,
+      "decimal_json_roundtrip_exact": true,
+      "full_candidate": {
+        "anchored": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "max_position_error": 9.300496622843824e-10,
+          "max_thickness_error": 2.0513384671461132e-09,
+          "thickness_failures": 0,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 6.323775200086787e-08,
+            "minimum_altitude": 0.003765644214308303
+          }
+        },
+        "ideal": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 0.0,
+            "minimum_altitude": 0.003765644452439193
+          }
+        },
+        "one_pass_uncreased_catmull_clark": {
+          "anchored_decimal_serialization_exact": true,
+          "anchored_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "ideal_decimal_serialization_exact": true,
+          "ideal_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "max_position_difference": 6.87797208076546e-10,
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 7.981679408326675e-09,
+            "minimum_altitude": 0.041400679019682154
+          }
+        },
+        "scope": "private prototype; no production publication/native format/GPU dispatch; CC ignores source crease/shading/attribute interpolation"
+      },
+      "representable_control": {
+        "all_vertex_positions_exactly_equal": true,
+        "contacts": {
+          "coplanar_aabb_pairs_examined": 6,
+          "first_pairs": [],
+          "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+          "nonincident_contact_pairs": 0,
+          "tolerance_model_units": 1e-12
+        },
+        "executor": "existing mesh-model reference recipe executor",
+        "independent_contact_sanity": [
+          {
+            "case": "transverse",
+            "passed": true
+          },
+          {
+            "case": "coplanar_overlap",
+            "passed": true
+          },
+          {
+            "case": "disjoint",
+            "passed": true
+          },
+          {
+            "case": "shared_edge",
+            "passed": true
+          }
+        ],
+        "legacy_faces": 6,
+        "legacy_validate": true,
+        "prototype_faces": 6,
+        "source": "exact 2x2 plane",
+        "topology": {
+          "edges": 12,
+          "euler_characteristic": 2,
+          "faces": 6,
+          "invalid_closed_oriented_edges": 0,
+          "triangles": 12,
+          "vertices": 8
+        }
+      },
+      "original_report": "artifacts/local/coordinate-precision-full-candidates-20261025/blend_length_minus.precision.json"
+    },
+    {
+      "variant": "blend_length_plus",
+      "retained_input": "artifacts/dimensional-junction-modeling/runs/matrix-reference/reference/blend_length_plus.mesh.json.gz",
+      "input_gzip_sha256": "2b8b8c4d0a832472872d2e2d85cc1af8638a2b061de80f457ed2c25962b70341",
+      "input_mesh_sha256": "c04b21726d9ef2fe15d229aac90c3c171076b5d1a803500fb6faca2fd528abd1",
+      "targets": 610,
+      "scenarios": [
+        {
+          "max_coordinate_errors": [
+            2.3803743509631659e-07,
+            0.0,
+            2.3694950446184748e-07,
+            9.223786179290983e-10
+          ],
+          "placement_failures": [
+            96,
+            0,
+            119,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 0.0
+        },
+        {
+          "max_coordinate_errors": [
+            6.102951738284901e-05,
+            0.0,
+            2.3694951778452378e-07,
+            9.223413144354708e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            119,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1024.0
+        },
+        {
+          "max_coordinate_errors": [
+            0.031201726174913347,
+            0.0,
+            2.3690517991781235e-07,
+            9.313225746154785e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            119,
+            0
+          ],
+          "source_operand_conditioning_failures": 4,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1000000.0
+        }
+      ],
+      "normal_conditioning_failures": [],
+      "ideal_orientation_failures": 0,
+      "decimal_json_roundtrip_exact": true,
+      "full_candidate": {
+        "anchored": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "max_position_error": 9.223786179290983e-10,
+          "max_thickness_error": 2.1229889027307713e-09,
+          "thickness_failures": 0,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 6.323775200086787e-08,
+            "minimum_altitude": 0.003765644214308303
+          }
+        },
+        "ideal": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 0.0,
+            "minimum_altitude": 0.003765644452439193
+          }
+        },
+        "one_pass_uncreased_catmull_clark": {
+          "anchored_decimal_serialization_exact": true,
+          "anchored_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "ideal_decimal_serialization_exact": true,
+          "ideal_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "max_position_difference": 7.022447068294468e-10,
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 8.209629634030582e-09,
+            "minimum_altitude": 0.04140100290649951
+          }
+        },
+        "scope": "private prototype; no production publication/native format/GPU dispatch; CC ignores source crease/shading/attribute interpolation"
+      },
+      "representable_control": {
+        "all_vertex_positions_exactly_equal": true,
+        "contacts": {
+          "coplanar_aabb_pairs_examined": 6,
+          "first_pairs": [],
+          "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+          "nonincident_contact_pairs": 0,
+          "tolerance_model_units": 1e-12
+        },
+        "executor": "existing mesh-model reference recipe executor",
+        "independent_contact_sanity": [
+          {
+            "case": "transverse",
+            "passed": true
+          },
+          {
+            "case": "coplanar_overlap",
+            "passed": true
+          },
+          {
+            "case": "disjoint",
+            "passed": true
+          },
+          {
+            "case": "shared_edge",
+            "passed": true
+          }
+        ],
+        "legacy_faces": 6,
+        "legacy_validate": true,
+        "prototype_faces": 6,
+        "source": "exact 2x2 plane",
+        "topology": {
+          "edges": 12,
+          "euler_characteristic": 2,
+          "faces": 6,
+          "invalid_closed_oriented_edges": 0,
+          "triangles": 12,
+          "vertices": 8
+        }
+      },
+      "original_report": "artifacts/local/coordinate-precision-full-candidates-20261025/blend_length_plus.precision.json"
+    },
+    {
+      "variant": "angle_minus",
+      "retained_input": "artifacts/dimensional-junction-modeling/runs/angle-minus/reference/baseline.mesh.json.gz",
+      "input_gzip_sha256": "09c7ffe2cbf99ba126bcd55300dd4450baf36ae3b79db597445c3979eb77e715",
+      "input_mesh_sha256": "6c12693e924dc76990e17840321eb8bd36cd9836c280f0e1e1281efff6fd8761",
+      "targets": 610,
+      "scenarios": [
+        {
+          "max_coordinate_errors": [
+            2.3646565594503954e-07,
+            0.0,
+            2.3634560886165445e-07,
+            9.274347956278461e-10
+          ],
+          "placement_failures": [
+            100,
+            0,
+            136,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 0.0
+        },
+        {
+          "max_coordinate_errors": [
+            6.0937316447962075e-05,
+            0.0,
+            2.3634561330254655e-07,
+            9.274572221329436e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            136,
+            0
+          ],
+          "source_operand_conditioning_failures": 0,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1024.0
+        },
+        {
+          "max_coordinate_errors": [
+            0.031232759822160006,
+            0.0,
+            2.3632310330867767e-07,
+            9.313225746154785e-10
+          ],
+          "placement_failures": [
+            610,
+            0,
+            136,
+            0
+          ],
+          "source_operand_conditioning_failures": 4,
+          "storage_order": [
+            "world_f32",
+            "canonical_f64",
+            "object_origin_f64_offset_f32",
+            "vertex_anchor_f64_offset_f32"
+          ],
+          "translation_all_axes": 1000000.0
+        }
+      ],
+      "normal_conditioning_failures": [],
+      "ideal_orientation_failures": 0,
+      "decimal_json_roundtrip_exact": true,
+      "full_candidate": {
+        "anchored": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "max_position_error": 9.274347956278461e-10,
+          "max_thickness_error": 2.3340830240803356e-09,
+          "thickness_failures": 0,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 3.433915488265093e-08,
+            "minimum_altitude": 0.003765646941122303
+          }
+        },
+        "ideal": {
+          "contacts": {
+            "coplanar_aabb_pairs_examined": 0,
+            "first_pairs": [],
+            "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+            "nonincident_contact_pairs": 0,
+            "tolerance_model_units": 1e-12
+          },
+          "decimal_serialization_exact": true,
+          "topology": {
+            "edges": 1216,
+            "euler_characteristic": 2,
+            "faces": 608,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 1216,
+            "vertices": 610
+          },
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 0.0,
+            "minimum_altitude": 0.003765646842558916
+          }
+        },
+        "one_pass_uncreased_catmull_clark": {
+          "anchored_decimal_serialization_exact": true,
+          "anchored_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "ideal_decimal_serialization_exact": true,
+          "ideal_topology": {
+            "edges": 4864,
+            "euler_characteristic": 2,
+            "faces": 2432,
+            "invalid_closed_oriented_edges": 0,
+            "triangles": 4864,
+            "vertices": 2434
+          },
+          "max_position_difference": 7.245217203966092e-10,
+          "triangles": {
+            "failures": 0,
+            "max_relative_altitude_error": 4.99042557574431e-09,
+            "minimum_altitude": 0.0413221659203405
+          }
+        },
+        "scope": "private prototype; no production publication/native format/GPU dispatch; CC ignores source crease/shading/attribute interpolation"
+      },
+      "representable_control": {
+        "all_vertex_positions_exactly_equal": true,
+        "contacts": {
+          "coplanar_aabb_pairs_examined": 6,
+          "first_pairs": [],
+          "method": "f64 plane/segment and projected coplanar tests; near-tolerance contacts are numerical evidence, not exact predicates",
+          "nonincident_contact_pairs": 0,
+          "tolerance_model_units": 1e-12
+        },
+        "executor": "existing mesh-model reference recipe executor",
+        "independent_contact_sanity": [
+          {
+            "case": "transverse",
+            "passed": true
+          },
+          {
+            "case": "coplanar_overlap",
+            "passed": true
+          },
+          {
+            "case": "disjoint",
+            "passed": true
+          },
+          {
+            "case": "shared_edge",
+            "passed": true
+          }
+        ],
+        "legacy_faces": 6,
+        "legacy_validate": true,
+        "prototype_faces": 6,
+        "source": "exact 2x2 plane",
+        "topology": {
+          "edges": 12,
+          "euler_characteristic": 2,
+          "faces": 6,
+          "invalid_closed_oriented_edges": 0,
+          "triangles": 12,
+          "vertices": 8
+        }
+      },
+      "original_report": "artifacts/local/coordinate-precision-full-candidates-20261025/angle_minus.precision.json"
+    }
+  ],
+  "scope_note": "Original raw report top-level prototype label predates extended candidate audits; full_candidate.scope and this retained summary describe actual bounded numerical checks. Raw reports were not modified. No production/native/GPU publication.",
+  "retention": "Complete per-variant metrics and retained-input hashes; large decompressed input meshes and repeated 610-target raw reports remain ignored, reproducible with the checked-in runner."
+}

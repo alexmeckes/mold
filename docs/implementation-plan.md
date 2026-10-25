@@ -6,9 +6,30 @@ profile disk before its core is regenerated. Physical joining rows span multiple
 depths and compose with constrained fairing. The independent oblique Y workflow
 and unchanged original curved-panel quality gate have separate acceptance results;
 successful construction alone does not establish a surface-quality improvement.
-Acceptance remains partial: the original curved incoming sections are unsupported,
-and strict f32 placement rejects a frozen angle variant and normal-shell finishing.
-Optimization remains paused.
+The follow-up adds optional immutable background references, explicit physical
+bands and geometric background normals. A synthetic API/recovery control passes
+on reference and Metal; the original panel still rejects because its authored
+normal-offset coordinates are not recovered by the nearest-projection chart.
+The [coordinate precision prototype](coordinate-precision-prototype.md) passes
+the frozen shell placement checks with f64 and persistent per-vertex anchors,
+including bounded private shell audits. Production storage and GPU recipes still
+publish world-f32 positions. Acceptance remains partial and optimization is paused.
+
+The next dependencies are concrete:
+
+1. Implement a bounded inverse normal-offset chart with residual and ambiguity
+   checks, then retest the unchanged original panel.
+2. Extend the private precise candidate to production-equivalent attribute
+   transfer and validation, then define a versioned logical/recipe/native
+   representation boundary. Retain exact original boundaries and authored values.
+3. Replace or constrain the junction influence heuristic using fixed chart-domain
+   correspondence, keeping the independent original and Y fidelity gates intact.
+4. Complete production shelling and subdivision, meaningful parameter regeneration,
+   native recovery and actual reference/Metal export checks on those same fixtures.
+
+The [follow-up evidence](../artifacts/curved-junction-precision/README.md) separates
+completed bounded work from these unfinished modeling requirements; private
+precision candidates are not a replacement for production workflow acceptance.
 
 Previous work: [profile junction cores and joining rows](full-profile-junctions.md):
 bounded center-pole redistribution, full incoming-row direction/spacing controls,

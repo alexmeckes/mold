@@ -18,6 +18,7 @@ from check import Client, ROOT, fresh_output, save
 from dimensional_junction_oracles import (acceptance_manifest, measure_oblique_y,
                                          normal_shell_witness, y_incoming_witnesses,
                                          blending_row_targets, frozen_y_target_catalog)
+from dimensional_junction_fidelity import y_fidelity
 from full_profile_junction_oracles import exact_outside_patch
 from verify_authored_path_finishing import capabilities, export_mesh
 from authored_path_oracles import inspect_quad_mesh
@@ -27,7 +28,7 @@ from verify_full_profile_junctions import read
 
 def run_backend(binary, folder, reference, fixture, fixture_path, nominal_only=False):
     folder.mkdir()
-    client = Client(binary, folder, reference, response_timeout=900)
+    client = Client(binary, folder, reference, response_timeout=900, recording_mode="jsonl")
     report = dict(binary_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),required_stage_failures=[])
     meshes = {}
     def revision():
@@ -275,6 +276,9 @@ def run_backend(binary, folder, reference, fixture, fixture_path, nominal_only=F
             if quality is not None:
                 try:
                     quality_report = measure_oblique_y(quality, variant)
+                    quality_report["fidelity"] = y_fidelity(quality_report)
+                    if quality_report["fidelity"]["status"] != "passed":
+                        report["required_stage_failures"].append(dict(variant=label, stage="independent_y_fidelity", failures=quality_report["fidelity"]["failures"]))
                 except (AssertionError,ValueError) as error:
                     quality_report = dict(status='failed',variant=variant,error=str(error),required_samples=1156)
                     report['required_stage_failures'].append(dict(variant=label,stage='physical_quality_sampling',error=str(error)))

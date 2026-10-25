@@ -7,11 +7,18 @@ pub(super) struct Stage {
     pub radial: VertexId,
 }
 
-pub(super) fn prepare(
+pub(super) struct IdealGuides {
+    pub targets: BTreeMap<VertexId, [f64; 3]>,
+    pub controls: BTreeSet<VertexId>,
+    pub center: VertexId,
+    pub radial: VertexId,
+}
+
+pub(super) fn ideal_guides(
     source: &PolyMesh,
     faces: &[FaceId],
     params: &Params,
-) -> Result<Stage, ModelError> {
+) -> Result<IdealGuides, ModelError> {
     boundary_extrude::source_budget(source)?;
     let selected = select_faces(source, faces)?;
     if selected.len() != faces.len() {
@@ -116,6 +123,25 @@ pub(super) fn prepare(
         .collect::<Vec<_>>();
     dimension_guides(source, &sections, params, normal, &mut points, center)?;
     let targets = ids.iter().copied().zip(points).collect::<BTreeMap<_, _>>();
+    Ok(IdealGuides {
+        targets,
+        controls,
+        center,
+        radial,
+    })
+}
+
+pub(super) fn prepare(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    params: &Params,
+) -> Result<Stage, ModelError> {
+    let IdealGuides {
+        targets,
+        controls,
+        center,
+        radial,
+    } = ideal_guides(source, faces, params)?;
     let mut mesh = source.clone();
     let scale = quad_support_rows::feature_scale(source, faces)?;
     for (&v, &target) in &targets {

@@ -23,8 +23,9 @@ floor collar, walls, shoulder collar and shoulder transition. The independent Y
 has actual floor, two walls and two upper shoulders, with no separate collars.
 Selecting a broad context while changing only an outer shoulder does not
 demonstrate full-section shaping. The validator checks ordered, resolvable,
-transverse rows with coherent signed height; physical band classification remains
-an independent witness and caller responsibility.
+transverse rows with coherent signed height. Legacy mode infers its section shape;
+curved mode validates explicitly supplied nine-band station spans. Physical band
+classification remains an independent witness and caller responsibility.
 
 Select 1..256 distinct quads with a complete even central fan of 6..16 quads and
 its first collar, strictly inside the selected disk. Fans of six, eight and ten
@@ -288,3 +289,146 @@ native files previously exceeded 64 MiB; staged finishing files approached that
 bound. Further meaningful edit history must be measured rather than assumed to
 fit. Keep retained evidence immutable and put new construction evidence in a
 fresh directory under `artifacts/local/`.
+
+## Completion acceptance frozen before shape tuning
+
+The completion workflow adds an independent Y fidelity gate to the unchanged
+frozen eleven-variant catalog. Every one of the four physical domains must retain
+all 289 height samples (1,156 total); domains and coordinates cannot be fitted,
+moved or dropped. In each domain, height RMS error must be at most 5% of that
+variant's authored absolute depth and maximum height error at most 15%. Finite
+normal RMS error must be at most 5 degrees and maximum error at most 15 degrees.
+These are physical shape tolerances fixed before completion candidates are tuned:
+relative height limits follow authored relief across depth edits, while angular
+limits bound slope disagreement and isolated severe shape defects. Every domain
+must pass individually; aggregate averages cannot hide a poor central junction.
+
+The policy lives in `scripts/dimensional_junction_fidelity.py`, separately from
+frozen target generation. The workflow retains complete height, normal and
+variation measurements even when fidelity fails. Variation remains diagnostic
+for this Y policy. The original panel independently retains its exact source,
+242-face selection, 45 physical mouth samples, ten frozen domains and 2,890
+samples, including its unchanged strict zero height/variation regression gates.
+The new Y policy cannot substitute for those original-panel requirements.
+
+This policy does not upgrade the retained partial result: its full-coverage
+measurements fail the new fidelity requirement. Closed oriented shell construction,
+complete shell subdivision, exact source/attribute retention, editable dimensional
+changes, native recovery, complete exports and actual reference/Metal comparisons
+remain separate required workflow stages. A rejection is a required failure with
+its downstream stages unexecuted, even when atomicity succeeds.
+
+Both completion drivers use append-only `protocol.jsonl` recording with each
+complete response flushed immediately, then write the complete legacy
+`protocol.json` once during finalization, including ordinary rejected runs.
+This changes test recording only; engine optimization remains paused. An abrupt
+process termination can leave only the flushed append log, which remains useful
+for recovery inspection.
+
+The optional curved-section API supplies `params.background` as an immutable
+`ReferenceSurface` (`mesh`, explicitly authorized `faces`, and `max_distance`).
+Every incoming section then supplies `bands.spans`: nine inclusive contiguous
+station-index pairs, ordered shoulder transition, shoulder collar, wall, floor
+collar, floor, floor collar, wall, shoulder collar, shoulder transition. The
+original fifteen-station mouths use `[[0,1],[1,2],[2,4],[4,5],[5,9],[9,10],
+[10,12],[12,13],[13,14]]`. These witnesses are scoped to the frozen source;
+program targets still use count-checked semantic selections.
+
+In this mode, width spans the virtual sharp wall corners at `spans[2][0]` and
+`spans[6][1]` (original stations 2 and 12), before rounding. Shoulder radius is
+the physical circular fillet tangent to shoulder collar and wall. Insufficient
+straight segment room rejects rather than shrinking the requested radius. Source
+station fractions traverse the remaining straight segments and their respective
+half arcs, with the corner station at the arc midpoint. Transverse shifts query
+the background again; signed relief follows its hit normal. The full incoming
+mouth remains exact. Radius and width describe sampled interior target sections;
+normalized branch blending, finite represented triangles and later subdivision
+can change measured final sections, so construction alone establishes no exact
+analytic dimensional fit. Omitting both optional fields preserves legacy semantics
+and omits them from serialized JSON. Using either field requires the appended
+native capability `curved_dimensional_sections_v1`, including references retained
+only in history or the request ledger.
+
+To probe the new mode against that exact original panel, use a fresh directory:
+
+```sh
+python3 scripts/probe_original_dimensional_junction.py --curved-background \
+  --binary target/release/mesh-cli --out artifacts/local/original-curved-reference
+```
+
+Add `--gpu` and choose another fresh output directory for actual GPU execution.
+The reference's projection search bound is 1 model unit; the original candidate
+motion and source-distance bounds remain 0.25. The driver records the exact
+background snapshot, shading and triangulation metadata and frozen input hashes.
+It never marks the legacy background smooth or rewrites its triangles to resolve
+projection ambiguity. Only a published candidate proceeds to the unchanged
+2,890-sample strict quality evaluation.
+
+`background_normal` defaults to `hit_triangle`, omitted from serialized legacy
+requests. The explicit `area_weighted_geometric` policy computes oriented
+represented-triangle-area vertex normals independently of authored face shading;
+it requires a background and the curved-section capability. The entire authorized reference chart must be unmarked: any seam or nonzero
+crease, including one away from the nearest hit, rejects. Each reference vertex
+must have a connected incident triangle fan. Disconnected normal fans and
+unresolved hit or feature ambiguity reject.
+It keeps the same ambiguity rejection policy and does not add a general projection
+API. The original-panel curved probe explicitly chooses this geometric policy on
+the exact flat-shaded retained snapshot; it adds no authored normal channels and
+changes no source shading, coordinates or represented triangles.
+
+The curved original-panel probe measures nominal width from frozen virtual wall
+corners 2 and 12 on each witness's declared transverse axis. It requests signed
+normal depth `-0.5`, preserving the raised relief in the immutable original
+`border.base.section.depth` authoring recipe. Legacy lip interpolation and height
+at the same XY coordinate are different measurements; neither redefines this
+curved-mode depth. The report retains the legacy measurements alongside requested
+dimensions and authoring provenance. Original quality targets remain unchanged.
+
+The current explicit-background mode has a narrower support bound than arbitrary
+curved normal-offset profiles. Shoulder collars and walls must be nonempty and
+straight in the selected transverse/relief chart within `anchor_tolerance`;
+shoulder transitions and the floor must also be nonempty. Floor collars may be
+empty. A physical radius must fit both adjacent straight segments. Width motion
+uses a background-tangent basis that preserves transverse chart distance, and
+signed relief is accumulated separately, so a width displacement does not itself
+change requested depth. These rules retain the existing precision, topology,
+contact and motion guards.
+
+The actual original-panel explicit-reference and Apple M5 Pro/Metal probes with
+the exact 242-face selection,
+45 mouth stations, immutable background, nine full physical bands, signed depth
+`-0.5` and radius `0.125` reject atomically at `physical radius requires straight
+sampled collar and wall bands`. No original candidate publishes; its unchanged
+2,890-sample joint quality evaluation remains unexecuted. The independently
+reproduced [coordinate diagnostic](../artifacts/curved-junction-precision/curved-coordinate-diagnostic/README.md)
+finds sufficient physical room for every radius trim. Its lower-mouth chart wall
+residuals are approximately `2.15e-5`, above the unchanged `1e-5` anchor bound,
+although the authored physical 3D walls are nearly straight. This diagnostic uses
+the frozen witness axes and is explanatory evidence rather than a duplicate of
+the kernel's derived area frame.
+
+Nearest represented-triangle projection followed by interpolated-normal relief
+is not an inverse of the original authored normal-offset field. If the nearest
+point is `b` and the interpolated normal is `n`, the displacement to the source
+need not equal its scalar projection times `n`. Normal offsets can also change
+world transverse coordinates on a curved background. Thus the chart mismatch
+cannot be corrected by merely increasing the straightness tolerance.
+
+A proposed future design would solve the bounded inverse chart
+`p = b(u,v) + h*n(u,v)` on the authorized immutable background triangles, with
+explicit convergence, residual, barycentric, distance and multiple-root checks.
+Width would operate on baseline transverse coordinates; depth would remain the
+independent signed normal coordinate. Physical source collar/wall chords and
+station reconstruction residuals would be distinguished from actual folds and
+transported explicitly around the target fillet. This inverse chart and residual
+transport are not implemented. The present normalized branch blending does not
+guarantee target fidelity; the frozen original joint gates remain mandatory.
+
+The [coordinate precision prototype](coordinate-precision-prototype.md) separately
+compares complete private f64 and anchored shell candidates against the frozen
+placement failures. Its numerical results support a deliberate representation
+change; they do not provide production shell publication, native replay or GPU
+execution of precise coordinates. The [retained fidelity reassessment](../artifacts/curved-junction-precision/fidelity/README.md)
+also leaves every previously constructed Y variant below the adopted shape gate.
+This is a partial modeling milestone: the inverse chart, improved junction shape
+fidelity and production solid workflow remain unfinished. Optimization is paused.

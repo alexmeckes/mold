@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [curved junction and precision follow-up](../artifacts/curved-junction-precision/README.md)
+adds explicit background/band contracts and a private coordinate-storage prototype.
+**Acceptance remains partial.** A synthetic planar-reference control passes API
+publication, recovery and exact reference/Metal mesh and GLB comparison. The
+unchanged original curved panel rejects atomically on both executors; its strict
+quality gate remains unexecuted. All twenty prior Y reports fail the newly adopted
+fidelity gate. Ten private f64/anchored shell candidates pass bounded numerical
+audits, but production precise storage and shelling remain unfinished. Focused
+verification passes **149 distinct Rust tests and 104 Python tests**, strict
+workspace Clippy, formatting, the reference smoke and a final-binary Metal control.
+The full workspace runtime suite was not rerun. Optimization remains paused.
+
 The [dimensional junction milestone](../artifacts/dimensional-junction-modeling/verification.md)
 adds bounded width/depth/radius/blend controls and multiple physical blending rows,
 with scalar programs, semantic outputs and native recovery. **Acceptance is partial.**

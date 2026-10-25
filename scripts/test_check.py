@@ -12,6 +12,36 @@ import check
 
 
 class RunnerTests(unittest.TestCase):
+    def test_jsonl_records_rejection_before_finalizing_snapshot(self):
+        with tempfile.TemporaryDirectory() as name:
+            output = Path(name)
+            binary = output / "reject-cli"
+            binary.write_text(f"#!{sys.executable}\nimport sys, json\nfor line in sys.stdin:\n print(json.dumps(dict(ok=False, error='rejected')), flush=True)\n")
+            binary.chmod(0o755)
+            client = check.Client(binary, output, True, recording_mode="jsonl")
+            try:
+                with self.assertRaises(AssertionError):
+                    client.call(dict(command="apply"))
+                # A crash reader can consume complete flushed records before close.
+                records = [json.loads(line) for line in (output / "protocol.jsonl").read_text().splitlines()]
+                self.assertEqual(records, client.records)
+                self.assertFalse((output / "protocol.json").exists())
+            finally:
+                client.close()
+            self.assertEqual(json.loads((output / "protocol.json").read_text()), records)
+
+    def test_jsonl_finalizes_when_process_shutdown_fails(self):
+        with tempfile.TemporaryDirectory() as name:
+            output = Path(name)
+            binary = output / "fail-cli"
+            binary.write_text(f"#!{sys.executable}\nimport sys\nsys.stdin.read()\nsys.exit(9)\n")
+            binary.chmod(0o755)
+            client = check.Client(binary, output, True, recording_mode="jsonl")
+            with self.assertRaisesRegex(RuntimeError, "status 9"):
+                client.close()
+            self.assertEqual(json.loads((output / "protocol.json").read_text()), [])
+            self.assertTrue(client.protocol_log.closed)
+
     def test_partial_response_obeys_deadline_and_process_is_reaped(self):
         with tempfile.TemporaryDirectory() as name:
             output = Path(name)

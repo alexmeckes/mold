@@ -62,6 +62,46 @@ pub fn inspect_projection(
     normal_policy: NormalPolicy,
     ambiguity: AmbiguityPolicy,
 ) -> Result<ProjectionReport, ModelError> {
+    inspect_projection_precise(
+        target,
+        &points.iter().map(|p| p.map(f64::from)).collect::<Vec<_>>(),
+        projection,
+        max_distance,
+        normal_policy,
+        ambiguity,
+    )
+}
+
+/// Internal ideal-coordinate query path; the legacy public f32 API promotes its
+/// inputs exactly and retains identical projection and ambiguity policies.
+pub(crate) fn inspect_projection_precise(
+    target: &PolyMesh,
+    points: &[[f64; 3]],
+    projection: &Projection,
+    max_distance: f32,
+    normal_policy: NormalPolicy,
+    ambiguity: AmbiguityPolicy,
+) -> Result<ProjectionReport, ModelError> {
+    inspect_projection_with_geometric_normals(
+        target,
+        points,
+        projection,
+        max_distance,
+        normal_policy,
+        ambiguity,
+        false,
+    )
+}
+
+pub(crate) fn inspect_projection_with_geometric_normals(
+    target: &PolyMesh,
+    points: &[[f64; 3]],
+    projection: &Projection,
+    max_distance: f32,
+    normal_policy: NormalPolicy,
+    ambiguity: AmbiguityPolicy,
+    geometric: bool,
+) -> Result<ProjectionReport, ModelError> {
     validate(target)?;
     if points.is_empty()
         || points.len() > 1024
@@ -79,13 +119,18 @@ pub fn inspect_projection(
         return Err(unsupported("projection target requires1..2048 triangles"));
     }
     let normals = shading::corner_normals(target)?;
+    let geometric_normals = if geometric {
+        Some(area_weighted_geometric_normals(target)?)
+    } else {
+        None
+    };
     let index = spatial::SpatialIndex::new(target)?;
     let mut samples = Vec::new();
     for (point_index, point) in points.iter().enumerate() {
         let hit = match projection {
-            Projection::Nearest => index.nearest(point.map(f64::from))?,
+            Projection::Nearest => index.nearest(*point)?,
             Projection::Directional { direction } => {
-                index.ray_cast(point.map(f64::from), direction.map(f64::from))?
+                index.ray_cast(*point, direction.map(f64::from))?
             }
         };
         let Some(hit) = hit.filter(|h| h.distance <= f64::from(max_distance)) else {
@@ -115,11 +160,15 @@ pub fn inspect_projection(
                             .filter(|_| feature.contains(&v))
                             .map_or(0., |k| weights[k].max(0.) / total)
                     });
-                    let n = match normal_policy {
-                        NormalPolicy::InterpolatedSmooth => interpolate_normal(normals[i], w)?,
-                        NormalPolicy::HitTriangle => {
-                            let p = other.map(|v| t.mesh.positions[v as usize]);
-                            unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))?
+                    let n = if let Some(normals) = &geometric_normals {
+                        interpolate_precise_normal(normals[i], w)?
+                    } else {
+                        match normal_policy {
+                            NormalPolicy::InterpolatedSmooth => interpolate_normal(normals[i], w)?,
+                            NormalPolicy::HitTriangle => {
+                                let p = other.map(|v| t.mesh.positions[v as usize]);
+                                unit(cross(sub(p[1], p[0]), sub(p[2], p[0])))?
+                            }
                         }
                     };
                     candidates.push((t.triangle_faces[i], i, n));
@@ -127,7 +176,11 @@ pub fn inspect_projection(
             }
         }
         candidates.sort_by_key(|c| (c.0, c.1));
-        let smooth = interpolate_normal(normals[hit.triangle], weights)?;
+        let smooth = if let Some(normals) = &geometric_normals {
+            interpolate_precise_normal(normals[hit.triangle], weights)?
+        } else {
+            interpolate_normal(normals[hit.triangle], weights)?
+        };
         let disagreement = candidates
             .iter()
             .flat_map(|a| {
@@ -150,6 +203,7 @@ pub fn inspect_projection(
         }
         let normal = match normal_policy {
             _ if !candidates.is_empty() => candidates[0].2,
+            _ if geometric_normals.is_some() => smooth,
             NormalPolicy::HitTriangle => unit(cross(dsub(xyz[1], xyz[0]), dsub(xyz[2], xyz[0])))?,
             NormalPolicy::InterpolatedSmooth => smooth,
         };
@@ -173,6 +227,71 @@ pub fn inspect_projection(
     }
     Ok(ProjectionReport { samples })
 }
+fn interpolate_precise_normal(n: [[f64; 3]; 3], w: [f64; 3]) -> Result<[f64; 3], ModelError> {
+    unit(std::array::from_fn(|k| {
+        (0..3).map(|j| n[j][k] * w[j]).sum()
+    }))
+}
+
+fn area_weighted_geometric_normals(target: &PolyMesh) -> Result<Vec<[[f64; 3]; 3]>, ModelError> {
+    // This explicit policy requires one continuous unmarked reference chart.
+    if target.edges.values().any(|e| e.seam || e.crease != 0.) {
+        return Err(unsupported(
+            "geometric background normals require an unmarked reference chart",
+        ));
+    }
+    let t = triangulate(target)?;
+    let mut sums = vec![[0.; 3]; t.mesh.positions.len()];
+    let mut incident = vec![Vec::new(); t.mesh.positions.len()];
+    for (i, tri) in t.mesh.triangles.iter().enumerate() {
+        let p = tri.map(|v| t.mesh.positions[v as usize].map(f64::from));
+        let normal = cross(dsub(p[1], p[0]), dsub(p[2], p[0]));
+        for &v in tri {
+            for (k, value) in normal.iter().enumerate() {
+                sums[v as usize][k] += value;
+            }
+            incident[v as usize].push(i);
+        }
+    }
+    for (vertex, faces) in incident.iter().enumerate() {
+        if faces.is_empty() {
+            continue;
+        }
+        let mut reached = BTreeSet::from([faces[0]]);
+        loop {
+            let before = reached.len();
+            for &face in faces {
+                if reached.contains(&face) {
+                    continue;
+                }
+                if reached.iter().any(|&other| {
+                    t.mesh.triangles[face]
+                        .iter()
+                        .filter(|v| **v != vertex as u32 && t.mesh.triangles[other].contains(v))
+                        .count()
+                        > 0
+                }) {
+                    reached.insert(face);
+                }
+            }
+            if reached.len() == before {
+                break;
+            }
+        }
+        if reached.len() != faces.len() {
+            return Err(unsupported(
+                "geometric background normals require connected vertex fans",
+            ));
+        }
+        sums[vertex] = unit(sums[vertex])?;
+    }
+    Ok(t.mesh
+        .triangles
+        .iter()
+        .map(|tri| tri.map(|v| sums[v as usize]))
+        .collect())
+}
+
 fn unit(n: [f64; 3]) -> Result<[f64; 3], ModelError> {
     let length = dot(n, n).sqrt();
     if !length.is_finite() || length <= 0. {
@@ -404,4 +523,129 @@ fn apply_internal(
 
 fn dsub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|k| a[k] - b[k])
+}
+
+#[cfg(test)]
+mod precise_projection_tests {
+    use super::*;
+
+    #[test]
+    fn finite_background_edge_preserves_actual_closest_hit_point() {
+        let mesh = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Plane { size: [4., 4.] }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let query = [[2.125, 0.25, 0.125]];
+        let report = inspect_projection_precise(
+            &mesh,
+            &query,
+            &Projection::Nearest,
+            1.,
+            NormalPolicy::HitTriangle,
+            AmbiguityPolicy::Reject,
+        )
+        .unwrap();
+        let hit = report.samples[0].as_ref().unwrap();
+        assert!((hit.point[0] - 2.).abs() < 1e-12);
+        let relief = dot(dsub(query[0], hit.point), hit.normal);
+        let incorrect = std::array::from_fn::<_, 3, _>(|k| query[0][k] - relief * hit.normal[k]);
+        assert!((incorrect[0] - hit.point[0]).abs() > 0.1);
+    }
+
+    #[test]
+    fn geometric_normals_resolve_smooth_facets_and_reject_marked_charts() {
+        let mut mesh = PolyMesh::default();
+        let ids = [[-1., 0., 0.], [1., 0., 0.], [0., 1., 1.], [0., -1., 1.]]
+            .map(|p| add_vertex(&mut mesh, p).unwrap());
+        add_face(&mut mesh, vec![ids[0], ids[1], ids[2]], vec![[0.; 2]; 3], 0).unwrap();
+        add_face(&mut mesh, vec![ids[1], ids[0], ids[3]], vec![[0.; 2]; 3], 0).unwrap();
+        rebuild_edges(&mut mesh).unwrap();
+        let points = [[0., 0., 0.]];
+        assert!(
+            inspect_projection_precise(
+                &mesh,
+                &points,
+                &Projection::Nearest,
+                1.,
+                NormalPolicy::HitTriangle,
+                AmbiguityPolicy::Reject
+            )
+            .is_err()
+        );
+        let report = inspect_projection_with_geometric_normals(
+            &mesh,
+            &points,
+            &Projection::Nearest,
+            1.,
+            NormalPolicy::HitTriangle,
+            AmbiguityPolicy::Reject,
+            true,
+        )
+        .unwrap();
+        assert!(!report.samples[0].as_ref().unwrap().ambiguous);
+        mesh.edges.values_mut().next().unwrap().seam = true;
+        assert!(
+            inspect_projection_with_geometric_normals(
+                &mesh,
+                &points,
+                &Projection::Nearest,
+                1.,
+                NormalPolicy::HitTriangle,
+                AmbiguityPolicy::Reject,
+                true
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn ideal_projection_preserves_sub_f32_queries_and_legacy_promotion() {
+        let mesh = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Plane { size: [4., 4.] }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let legacy_points = [[0.5f32, 0.25, 0.125]];
+        let promoted = legacy_points.map(|p| p.map(f64::from));
+        let legacy = inspect_projection(
+            &mesh,
+            &legacy_points,
+            &Projection::Nearest,
+            1.,
+            NormalPolicy::HitTriangle,
+            AmbiguityPolicy::Reject,
+        )
+        .unwrap();
+        let precise = inspect_projection_precise(
+            &mesh,
+            &promoted,
+            &Projection::Nearest,
+            1.,
+            NormalPolicy::HitTriangle,
+            AmbiguityPolicy::Reject,
+        )
+        .unwrap();
+        assert_eq!(legacy, precise);
+        let shifted = [[0.5 + 1e-9, 0.25, 0.125]];
+        assert_eq!(shifted[0][0] as f32, legacy_points[0][0]);
+        let actual = inspect_projection_precise(
+            &mesh,
+            &shifted,
+            &Projection::Nearest,
+            1.,
+            NormalPolicy::HitTriangle,
+            AmbiguityPolicy::Reject,
+        )
+        .unwrap();
+        let before = precise.samples[0].as_ref().unwrap().point;
+        let after = actual.samples[0].as_ref().unwrap().point;
+        assert!((after[0] - before[0] - 1e-9).abs() < 1e-13);
+    }
 }
