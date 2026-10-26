@@ -1,0 +1,108 @@
+{
+  "name": "concave-profile",
+  "program": {
+    "version": 1,
+    "parameters": {
+      "height": {
+        "value": 1,
+        "min": 0.5,
+        "max": 2
+      }
+    },
+    "steps": [
+      {
+        "name": "base",
+        "action": {
+          "kind": "profile",
+          "outer": {
+            "kind": "polygon",
+            "points": [
+              [
+                -2,
+                -2
+              ],
+              [
+                2,
+                -2
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                -2,
+                2
+              ]
+            ]
+          },
+          "holes": []
+        }
+      },
+      {
+        "name": "solid",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "extrude_profile",
+            "height": {
+              "parameter": "height"
+            }
+          }
+        }
+      },
+      {
+        "name": "detail",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "face_bounds",
+                "min": [
+                  1.9,
+                  -2,
+                  0
+                ],
+                "max": [
+                  2.1,
+                  0,
+                  2
+                ],
+                "mode": "contained"
+              }
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "inset",
+            "distance": 0.125
+          }
+        }
+      }
+    ]
+  },
+  "changed_parameters": {
+    "height": 1.25
+  }
+}

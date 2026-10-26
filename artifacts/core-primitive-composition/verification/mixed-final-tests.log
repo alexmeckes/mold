@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.78s
+     Running tests/mixed_region_extrude.rs (target/release/deps/mixed_region_extrude-ead0c30a7f6cc062)
+
+running 5 tests
+test invalid_mixed_selection_and_zero_offset_reject_without_source_changes ... ok
+test mixed_curved_caps_preserve_exact_diagonals_fields_and_signed_translation ... ok
+test mixed_normal_caps_use_full_incident_face_vector_areas_once_per_vertex ... ok
+test single_triangle_caps_remain_triangles_and_can_be_edited_again ... ok
+test triangulated_shell_front_supports_both_extrusions_and_continued_cap_editing ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+

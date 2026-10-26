@@ -1,6 +1,6 @@
-# Curved quad-region extrusion
+# Curved triangle/quad-region extrusion
 
-`extrude_curved_region` extends one connected quad disk without flattening or
+`extrude_curved_region` extends one connected triangle/quad disk without flattening or
 merging its cap. Use it for a nose or ear grown from several noncoplanar head
 faces. It preserves cap face IDs, internal vertices and edges, per-face materials,
 shading and corner UV0/UV1/colors. Segmented quad walls join the old boundary to
@@ -24,9 +24,9 @@ At segment fraction t, transverse scales interpolate from one to `scale`, then
 rotate through t times the twist, and translate by t times `offset`. The original
 coordinate along `direction` relative to `pivot` is retained. `offset` needs a
 nonzero axial component. Thus a curved cap retains its relief rather than being
-projected onto a plane. The final cap uses explicit validated quad diagonals.
+projected onto a plane. Quad caps use explicit validated diagonals; triangular caps keep three corners and no diagonal.
 
-The selection must be an edge-connected oriented manifold disk of 1..1024 quads,
+The selection must be an edge-connected oriented manifold disk of 1..1024 triangle/quad faces,
 with one 3..64-vertex boundary, no holes and Euler characteristic one. Explicit
 warped quads are supported within the existing triangulation fold bounds. The
 source is limited to 4096 faces, 16384 vertices and 16384 triangles. Segments are
@@ -54,3 +54,9 @@ values. Unselected faces and their corner fields remain exact.
 
 Native checkpoints require append-only capability `curved_region_extrusion_v1`,
 including when the operation only survives in history or replay receipts.
+
+Triangle/quad mixtures and all-triangle disks are supported, including triangulated
+`variable_shell` skins. The same topology, precision and contact guards apply.
+For normal extrusion, changing the authored face partition can change vertex
+normals: full incident face area is counted once per vertex. Splitting a warped
+quad into triangles is therefore not promised to produce the same normal field.

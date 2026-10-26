@@ -1,0 +1,1082 @@
+{
+  "summary.json": {
+    "retained": "summary.json",
+    "uncompressed_sha256": "d6fd358529c25e582e1817f9243c64acbcd36209dcf09a21651aad54aaea36d5"
+  },
+  "frozen-manifest.json": {
+    "retained": "frozen-manifest.json",
+    "uncompressed_sha256": "fa0ce762fcebf6f32d39c2fa3464c3abef9e60cf67ef86b7ef8ef7d4c0588444"
+  },
+  "gpu/bridge-shell/01-first/stderr.log": {
+    "retained": "gpu/bridge-shell/01-first/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/bridge-shell/01-first/mesh.json": {
+    "retained": "gpu/bridge-shell/01-first/mesh.json",
+    "uncompressed_sha256": "5cb2a0a8db68d542cd824e4aac9592c46ac9f1aa05e191201c0a467f2f683ca9"
+  },
+  "gpu/bridge-shell/01-first/protocol.json": {
+    "retained": "gpu/bridge-shell/01-first/protocol.json.gz",
+    "uncompressed_sha256": "1cda1dbc7a9d1096284d2995d0cd531eb8136a8c87a3e78289e9069acc4fbd42"
+  },
+  "gpu/bridge-shell/03-second/stderr.log": {
+    "retained": "gpu/bridge-shell/03-second/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/bridge-shell/03-second/mesh.json": {
+    "retained": "gpu/bridge-shell/03-second/mesh.json",
+    "uncompressed_sha256": "90dd4d807cf5c9d14eaa91b2a8629c1382b4339866b990352f5cbdb659b3f41b"
+  },
+  "gpu/bridge-shell/03-second/protocol.json": {
+    "retained": "gpu/bridge-shell/03-second/protocol.json.gz",
+    "uncompressed_sha256": "59b6ad0af1cacd73bc70cc24adef437bbd8ce260b27a04c4639c655b461b3035"
+  },
+  "gpu/bridge-shell/06-open_bottom/stderr.log": {
+    "retained": "gpu/bridge-shell/06-open_bottom/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/bridge-shell/06-open_bottom/mesh.json": {
+    "retained": "gpu/bridge-shell/06-open_bottom/mesh.json",
+    "uncompressed_sha256": "7e22ff7961bb8cd3e162d292012bc6b40ec1ce0fafc242878eed38e747d8c47c"
+  },
+  "gpu/bridge-shell/06-open_bottom/protocol.json": {
+    "retained": "gpu/bridge-shell/06-open_bottom/protocol.json.gz",
+    "uncompressed_sha256": "4d5c6643478684699e6b279da1c8fdad812ce070595a996c5e253ff16950e023"
+  },
+  "gpu/bridge-shell/04-joined/stderr.log": {
+    "retained": "gpu/bridge-shell/04-joined/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/bridge-shell/04-joined/mesh.json": {
+    "retained": "gpu/bridge-shell/04-joined/mesh.json",
+    "uncompressed_sha256": "0308290d47117dd68b0caf5bcad26d6b7fd9d93954b5e97d1073dadfea6e35b9"
+  },
+  "gpu/bridge-shell/04-joined/protocol.json": {
+    "retained": "gpu/bridge-shell/04-joined/protocol.json.gz",
+    "uncompressed_sha256": "50edc1670114939d315175129b2e1b15940d645df040dba545d6d501f8a9d437"
+  },
+  "gpu/bridge-shell/07-finish/stderr.log": {
+    "retained": "gpu/bridge-shell/07-finish/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/bridge-shell/07-finish/mesh.json": {
+    "retained": "gpu/bridge-shell/07-finish/mesh.json",
+    "uncompressed_sha256": "b88245650e8a59a4b65d24920d42954fa74b7f2458edbed37f9a13a3e0be876a"
+  },
+  "gpu/bridge-shell/07-finish/editable.native.json": {
+    "retained": "gpu/bridge-shell/07-finish/editable.native.json.gz",
+    "uncompressed_sha256": "66f86520b98c305cbae997ffb63bd879a33971e1602d6ed09ae7631cf3261f6d"
+  },
+  "gpu/bridge-shell/07-finish/viewer.html": {
+    "retained": "gpu/bridge-shell/07-finish/viewer.html",
+    "uncompressed_sha256": "204cf50f56e75fb29c8f34663967cbd0cc6d9cc0842d5cfed0c687a0032ad845"
+  },
+  "gpu/bridge-shell/07-finish/protocol.json": {
+    "retained": "gpu/bridge-shell/07-finish/protocol.json.gz",
+    "uncompressed_sha256": "a384ea2ea07c83cd29c91f67855fb6308ceaf71756876c8ac45d8f2f886953ec"
+  },
+  "gpu/bridge-shell/07-finish/regenerated.mesh.json": {
+    "retained": "gpu/bridge-shell/07-finish/regenerated.mesh.json",
+    "uncompressed_sha256": "04c19c0347344efb4783afe1dce14859ef9204b884784ac0b69d18591832b6d9"
+  },
+  "gpu/bridge-shell/07-finish/model.glb": {
+    "retained": "gpu/bridge-shell/07-finish/model.glb",
+    "uncompressed_sha256": "ceb09657a860efe10a0f9841e914a459d6b361fe23cc26bfdc497e25d2ae95d5"
+  },
+  "gpu/bridge-shell/05-open/stderr.log": {
+    "retained": "gpu/bridge-shell/05-open/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/bridge-shell/05-open/mesh.json": {
+    "retained": "gpu/bridge-shell/05-open/mesh.json",
+    "uncompressed_sha256": "ba59797704acbba71eaf69fa511d68ab9d46aa5ef785907430ef1d00e6e4534a"
+  },
+  "gpu/bridge-shell/05-open/protocol.json": {
+    "retained": "gpu/bridge-shell/05-open/protocol.json.gz",
+    "uncompressed_sha256": "89f1118ee51f87b00670dfe6d840fece8b8151a80c80131df4d0593a02490225"
+  },
+  "gpu/bridge-shell/02-orient/stderr.log": {
+    "retained": "gpu/bridge-shell/02-orient/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/bridge-shell/02-orient/mesh.json": {
+    "retained": "gpu/bridge-shell/02-orient/mesh.json",
+    "uncompressed_sha256": "60b4aeb7079efec3ea29de6ce12da98b0632e87efb489aef402fdc1e224d29ec"
+  },
+  "gpu/bridge-shell/02-orient/protocol.json": {
+    "retained": "gpu/bridge-shell/02-orient/protocol.json.gz",
+    "uncompressed_sha256": "659646b4787a0a61c8276fe14019c1a77f996b585875c51a887be3723f140d1e"
+  },
+  "gpu/concave-profile/01-base/stderr.log": {
+    "retained": "gpu/concave-profile/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/concave-profile/01-base/mesh.json": {
+    "retained": "gpu/concave-profile/01-base/mesh.json",
+    "uncompressed_sha256": "b0b2a5163095db126e253a525e5c558c856fe0223de58967d01c0b6761183c38"
+  },
+  "gpu/concave-profile/01-base/protocol.json": {
+    "retained": "gpu/concave-profile/01-base/protocol.json.gz",
+    "uncompressed_sha256": "c0657a5ac91c3122b5675708b4cac9894aa5f82dd0a621e034e75278bb9a2541"
+  },
+  "gpu/concave-profile/02-solid/stderr.log": {
+    "retained": "gpu/concave-profile/02-solid/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/concave-profile/02-solid/mesh.json": {
+    "retained": "gpu/concave-profile/02-solid/mesh.json",
+    "uncompressed_sha256": "e0394c7a8751c2594068c6bf1f7a7fcf7a026429fd92c68ff643f61d0b32ff4a"
+  },
+  "gpu/concave-profile/02-solid/protocol.json": {
+    "retained": "gpu/concave-profile/02-solid/protocol.json.gz",
+    "uncompressed_sha256": "fecb230414700efac76296b2ab20dd54e9dc44194eb7abe80bec5b4261e00544"
+  },
+  "gpu/concave-profile/03-detail/stderr.log": {
+    "retained": "gpu/concave-profile/03-detail/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/concave-profile/03-detail/mesh.json": {
+    "retained": "gpu/concave-profile/03-detail/mesh.json",
+    "uncompressed_sha256": "d6fe5f8c7a2518f636cf14ba492e369adfa5d54626cca3895125afa4b10b9162"
+  },
+  "gpu/concave-profile/03-detail/editable.native.json": {
+    "retained": "gpu/concave-profile/03-detail/editable.native.json.gz",
+    "uncompressed_sha256": "98c1f8b5fea7b5de4cf308e9da1d5669ad1b283b72f90bada708b0e1498f0c9b"
+  },
+  "gpu/concave-profile/03-detail/viewer.html": {
+    "retained": "gpu/concave-profile/03-detail/viewer.html",
+    "uncompressed_sha256": "dc9abe03efc067745bafa71b59dbbb6f09f2759f5d8aff8f877a766afcf46c7e"
+  },
+  "gpu/concave-profile/03-detail/protocol.json": {
+    "retained": "gpu/concave-profile/03-detail/protocol.json.gz",
+    "uncompressed_sha256": "9c62fa3090d7a0878ee7ea100eb9d0615e013c047e0116af4e32b5475877f64d"
+  },
+  "gpu/concave-profile/03-detail/regenerated.mesh.json": {
+    "retained": "gpu/concave-profile/03-detail/regenerated.mesh.json",
+    "uncompressed_sha256": "bef471d49f51320f27eeab9397ab2bf3a003639a31acfbeb44946b7820400107"
+  },
+  "gpu/concave-profile/03-detail/model.glb": {
+    "retained": "gpu/concave-profile/03-detail/model.glb",
+    "uncompressed_sha256": "7950c8d66174fa464c17da0d84dea4d2bdb59e24d4d8640227a73b23a60a5976"
+  },
+  "gpu/planar-box/02-material/stderr.log": {
+    "retained": "gpu/planar-box/02-material/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-box/02-material/mesh.json": {
+    "retained": "gpu/planar-box/02-material/mesh.json",
+    "uncompressed_sha256": "5d548d1c7f41039771931689dd5a41297d2ddfde7af222652dff6ec605112aff"
+  },
+  "gpu/planar-box/02-material/protocol.json": {
+    "retained": "gpu/planar-box/02-material/protocol.json.gz",
+    "uncompressed_sha256": "f9303426e9451209bede3ea3940ab6f7c2efeb5ccad8f26207e383c99526dc3b"
+  },
+  "gpu/planar-box/06-rise/stderr.log": {
+    "retained": "gpu/planar-box/06-rise/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-box/06-rise/mesh.json": {
+    "retained": "gpu/planar-box/06-rise/mesh.json",
+    "uncompressed_sha256": "464b5caebfe809a065dd776bb4f0d5fdbf0537f813a8ead18f35428848507d9d"
+  },
+  "gpu/planar-box/06-rise/protocol.json": {
+    "retained": "gpu/planar-box/06-rise/protocol.json.gz",
+    "uncompressed_sha256": "7c2c5d4c45e57c4ad4345708d5809a3f35f5b1ea4908e10c290c4a36b292b491"
+  },
+  "gpu/planar-box/07-bevel/stderr.log": {
+    "retained": "gpu/planar-box/07-bevel/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-box/07-bevel/rejected.mesh.json": {
+    "retained": "gpu/planar-box/07-bevel/rejected.mesh.json",
+    "uncompressed_sha256": "44a5de058b83d5013d258d4e86cadaa5722a1f22a457982f073fc5a69ba80378"
+  },
+  "gpu/planar-box/07-bevel/protocol.json": {
+    "retained": "gpu/planar-box/07-bevel/protocol.json.gz",
+    "uncompressed_sha256": "6a796d25f8bcfec1398d6dd3f63543d86919a1207374ca1286958d8e22601d1d"
+  },
+  "gpu/planar-box/01-base/stderr.log": {
+    "retained": "gpu/planar-box/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-box/01-base/mesh.json": {
+    "retained": "gpu/planar-box/01-base/mesh.json",
+    "uncompressed_sha256": "903fa65231c82ac727709e3e780301962ef7f3ad48f9601eff4bc7d77046fcf6"
+  },
+  "gpu/planar-box/01-base/protocol.json": {
+    "retained": "gpu/planar-box/01-base/protocol.json.gz",
+    "uncompressed_sha256": "a1893cadf81290f44ed4d8d4ae2732f297dfd5904fac204a1d54aedb72cea891"
+  },
+  "gpu/planar-box/04-uv1/stderr.log": {
+    "retained": "gpu/planar-box/04-uv1/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-box/04-uv1/mesh.json": {
+    "retained": "gpu/planar-box/04-uv1/mesh.json",
+    "uncompressed_sha256": "faa8b8340a003bee3eb7ca90de5d604ea1fa2554ee307548dc2c4b7e9d2046fb"
+  },
+  "gpu/planar-box/04-uv1/protocol.json": {
+    "retained": "gpu/planar-box/04-uv1/protocol.json.gz",
+    "uncompressed_sha256": "3b582a71b6a6b0febd42473c6273640b3e2aad19ec0ed7db06fe64820ba87d28"
+  },
+  "gpu/planar-box/05-opening/stderr.log": {
+    "retained": "gpu/planar-box/05-opening/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-box/05-opening/mesh.json": {
+    "retained": "gpu/planar-box/05-opening/mesh.json",
+    "uncompressed_sha256": "5bb5a80208854643c9b9054d15e0f3fdc280e09f51f5ac37364936c85407dba2"
+  },
+  "gpu/planar-box/05-opening/protocol.json": {
+    "retained": "gpu/planar-box/05-opening/protocol.json.gz",
+    "uncompressed_sha256": "47144b50891e828e188224cf840ef683299329a539fa1afa86a1caac6222cb20"
+  },
+  "gpu/planar-box/03-colors/stderr.log": {
+    "retained": "gpu/planar-box/03-colors/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-box/03-colors/mesh.json": {
+    "retained": "gpu/planar-box/03-colors/mesh.json",
+    "uncompressed_sha256": "bea9d8aed324aa0e6f0752534ab276630bef077b3d98ef60b065752927fdc15d"
+  },
+  "gpu/planar-box/03-colors/protocol.json": {
+    "retained": "gpu/planar-box/03-colors/protocol.json.gz",
+    "uncompressed_sha256": "59b88571c03385ea1b3ce1694748597e5d0f25b92563d74d5fb1bc00d64d19c2"
+  },
+  "gpu/curved-sheet/08-finish/stderr.log": {
+    "retained": "gpu/curved-sheet/08-finish/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/curved-sheet/08-finish/mesh.json": {
+    "retained": "gpu/curved-sheet/08-finish/mesh.json",
+    "uncompressed_sha256": "2166de4f10ccb2b7a85bfdc9b28bf1b5157876c58ce1162496839bfe81d06161"
+  },
+  "gpu/curved-sheet/08-finish/protocol.json": {
+    "retained": "gpu/curved-sheet/08-finish/protocol.json.gz",
+    "uncompressed_sha256": "b2890c681d87278b04eb3ed4df784ae8737c446594ffb9a4283c80023b267913"
+  },
+  "gpu/curved-sheet/03-bend/stderr.log": {
+    "retained": "gpu/curved-sheet/03-bend/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/curved-sheet/03-bend/mesh.json": {
+    "retained": "gpu/curved-sheet/03-bend/mesh.json",
+    "uncompressed_sha256": "630d16ea5e03edff13f303832ffa68d912931f1bb1098b12067e20df2d363975"
+  },
+  "gpu/curved-sheet/03-bend/protocol.json": {
+    "retained": "gpu/curved-sheet/03-bend/protocol.json.gz",
+    "uncompressed_sha256": "9c0ea94dab151251d4e6139ab891ed46288bbb85eeb50c6e6a91a88ddc51372b"
+  },
+  "gpu/curved-sheet/07-shell/stderr.log": {
+    "retained": "gpu/curved-sheet/07-shell/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/curved-sheet/07-shell/mesh.json": {
+    "retained": "gpu/curved-sheet/07-shell/mesh.json",
+    "uncompressed_sha256": "82b92ca67032a3490eeb10ae724b17c9ff6432cf79cbb3980fcda5adab9298dd"
+  },
+  "gpu/curved-sheet/07-shell/protocol.json": {
+    "retained": "gpu/curved-sheet/07-shell/protocol.json.gz",
+    "uncompressed_sha256": "c01d94ec9a528450e2c77af20808ff874076675e5acd5d1dde78b0cd01d8c746"
+  },
+  "gpu/curved-sheet/05-raise/stderr.log": {
+    "retained": "gpu/curved-sheet/05-raise/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/curved-sheet/05-raise/mesh.json": {
+    "retained": "gpu/curved-sheet/05-raise/mesh.json",
+    "uncompressed_sha256": "a6f3e819fa6a6c1d0fc3dda3145c1268f9b2ef6e7c06679cbb20efc4dd395bbc"
+  },
+  "gpu/curved-sheet/05-raise/protocol.json": {
+    "retained": "gpu/curved-sheet/05-raise/protocol.json.gz",
+    "uncompressed_sha256": "8996f380fc0c6f92a26d3debabbee8133e29053c474d595cdbc4d3e0ed1c4150"
+  },
+  "gpu/curved-sheet/01-base/stderr.log": {
+    "retained": "gpu/curved-sheet/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/curved-sheet/01-base/mesh.json": {
+    "retained": "gpu/curved-sheet/01-base/mesh.json",
+    "uncompressed_sha256": "47abc0721395649d06ae44f3a56acfa471a6585eea3eb18524a707e455b0ec4b"
+  },
+  "gpu/curved-sheet/01-base/protocol.json": {
+    "retained": "gpu/curved-sheet/01-base/protocol.json.gz",
+    "uncompressed_sha256": "78df16e142c026aa008921712b74e3e1985b431693a99a8eace51f38ce4b651c"
+  },
+  "gpu/curved-sheet/02-colors/stderr.log": {
+    "retained": "gpu/curved-sheet/02-colors/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/curved-sheet/02-colors/mesh.json": {
+    "retained": "gpu/curved-sheet/02-colors/mesh.json",
+    "uncompressed_sha256": "6095043a4f14b68d9b18cc4b6b24edadc6ed3f7469b5b01442f4e12dcfb2c6c0"
+  },
+  "gpu/curved-sheet/02-colors/protocol.json": {
+    "retained": "gpu/curved-sheet/02-colors/protocol.json.gz",
+    "uncompressed_sha256": "89addb870a4a8bd0d1b80716d80ecf9c96e0e3bbe25d7fa8991a42152bc05a46"
+  },
+  "gpu/curved-sheet/06-mixed/stderr.log": {
+    "retained": "gpu/curved-sheet/06-mixed/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/curved-sheet/06-mixed/mesh.json": {
+    "retained": "gpu/curved-sheet/06-mixed/mesh.json",
+    "uncompressed_sha256": "f10a70dddaa97746b0645e3809988c619fb17bafdd41e6766e6b999ad5326a02"
+  },
+  "gpu/curved-sheet/06-mixed/protocol.json": {
+    "retained": "gpu/curved-sheet/06-mixed/protocol.json.gz",
+    "uncompressed_sha256": "492b625f8ecccb6b3efaa8f4f0e42cd71f379bbc3013626a805e070ef22001cf"
+  },
+  "gpu/curved-sheet/09-normal_finish/stderr.log": {
+    "retained": "gpu/curved-sheet/09-normal_finish/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/curved-sheet/09-normal_finish/mesh.json": {
+    "retained": "gpu/curved-sheet/09-normal_finish/mesh.json",
+    "uncompressed_sha256": "43666e4b0726291d3cfd9ccf26e5ce2117e834076fbe47a4aa13d534c9e4d053"
+  },
+  "gpu/curved-sheet/09-normal_finish/editable.native.json": {
+    "retained": "gpu/curved-sheet/09-normal_finish/editable.native.json.gz",
+    "uncompressed_sha256": "1bf038d0dd2049078c36cee2ad6a96f3bb6112c86cb02028e4801607a67968e6"
+  },
+  "gpu/curved-sheet/09-normal_finish/viewer.html": {
+    "retained": "gpu/curved-sheet/09-normal_finish/viewer.html",
+    "uncompressed_sha256": "e378131b0c258ceb983b436fe0bdb6632fca56d5242c05e58cdc6af23e9b485b"
+  },
+  "gpu/curved-sheet/09-normal_finish/protocol.json": {
+    "retained": "gpu/curved-sheet/09-normal_finish/protocol.json.gz",
+    "uncompressed_sha256": "1ca968fc8548dad7589c1aa0b06faf037b229b350912d48d4f3cb9e8d3973f31"
+  },
+  "gpu/curved-sheet/09-normal_finish/regenerated.mesh.json": {
+    "retained": "gpu/curved-sheet/09-normal_finish/regenerated.mesh.json",
+    "uncompressed_sha256": "b022c0b6cfc1f3774c4760ac0b2c58ffaee2bee45cc0f3de7b2714f768be63fe"
+  },
+  "gpu/curved-sheet/09-normal_finish/model.glb": {
+    "retained": "gpu/curved-sheet/09-normal_finish/model.glb",
+    "uncompressed_sha256": "861f3354fefffe06704b421f8bc0cca298f599659eaf289bcb8e2ed495a2ccd9"
+  },
+  "gpu/curved-sheet/04-inset/stderr.log": {
+    "retained": "gpu/curved-sheet/04-inset/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/curved-sheet/04-inset/mesh.json": {
+    "retained": "gpu/curved-sheet/04-inset/mesh.json",
+    "uncompressed_sha256": "c849d80bb89a6233981c274497b09f4d0d62761ce0ad6bf6e9a2a24096c39223"
+  },
+  "gpu/curved-sheet/04-inset/protocol.json": {
+    "retained": "gpu/curved-sheet/04-inset/protocol.json.gz",
+    "uncompressed_sha256": "fc74b5b0a7930eb9de22dc5c655384aed81d0fb4a715ff3e900a0a2955a5afa5"
+  },
+  "gpu/concave-region/04-finish/stderr.log": {
+    "retained": "gpu/concave-region/04-finish/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/concave-region/04-finish/mesh.json": {
+    "retained": "gpu/concave-region/04-finish/mesh.json",
+    "uncompressed_sha256": "c780af1318253dff343d5a8c9d4d86292e58f34c024581057479fb4bc96aed14"
+  },
+  "gpu/concave-region/04-finish/editable.native.json": {
+    "retained": "gpu/concave-region/04-finish/editable.native.json.gz",
+    "uncompressed_sha256": "5cf7509f6136170d9d8126c456557b50271f2d13b41d2fa71198de410389763f"
+  },
+  "gpu/concave-region/04-finish/viewer.html": {
+    "retained": "gpu/concave-region/04-finish/viewer.html",
+    "uncompressed_sha256": "ab8cda81c34de297fbc071e88b63d8a3bae971baec68cdb344ba817af7714e25"
+  },
+  "gpu/concave-region/04-finish/protocol.json": {
+    "retained": "gpu/concave-region/04-finish/protocol.json.gz",
+    "uncompressed_sha256": "acff1e921bd0faab13e380dcce4a94b766e4c876f5b170ba0236a24aa45f824f"
+  },
+  "gpu/concave-region/04-finish/regenerated.mesh.json": {
+    "retained": "gpu/concave-region/04-finish/regenerated.mesh.json",
+    "uncompressed_sha256": "ca36651be2eaef7145f8b88d2516ca2645b00a82bb5119cb5dcc0e18db6078d2"
+  },
+  "gpu/concave-region/04-finish/model.glb": {
+    "retained": "gpu/concave-region/04-finish/model.glb",
+    "uncompressed_sha256": "c7baabc1e793904b3b3115b973f2f51fce4fc5f8b93b146801ecc469b7383db9"
+  },
+  "gpu/concave-region/03-concave_inset/stderr.log": {
+    "retained": "gpu/concave-region/03-concave_inset/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/concave-region/03-concave_inset/mesh.json": {
+    "retained": "gpu/concave-region/03-concave_inset/mesh.json",
+    "uncompressed_sha256": "2839cfbdc46f8473fe456096512ffa3106fa627ce73a05d34d419224fa593544"
+  },
+  "gpu/concave-region/03-concave_inset/protocol.json": {
+    "retained": "gpu/concave-region/03-concave_inset/protocol.json.gz",
+    "uncompressed_sha256": "13a2ec8074899c43d704dac23f6d3e43ed646d2a1db16eeccfa9a16d2258f395"
+  },
+  "gpu/concave-region/01-base/stderr.log": {
+    "retained": "gpu/concave-region/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/concave-region/01-base/mesh.json": {
+    "retained": "gpu/concave-region/01-base/mesh.json",
+    "uncompressed_sha256": "b0b2a5163095db126e253a525e5c558c856fe0223de58967d01c0b6761183c38"
+  },
+  "gpu/concave-region/01-base/protocol.json": {
+    "retained": "gpu/concave-region/01-base/protocol.json.gz",
+    "uncompressed_sha256": "358d4ca3a99c21b1d72951ed9a2e5d116b3e4615f218ff2ba3a7460fdf55f307"
+  },
+  "gpu/concave-region/02-solid/stderr.log": {
+    "retained": "gpu/concave-region/02-solid/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/concave-region/02-solid/mesh.json": {
+    "retained": "gpu/concave-region/02-solid/mesh.json",
+    "uncompressed_sha256": "e0394c7a8751c2594068c6bf1f7a7fcf7a026429fd92c68ff643f61d0b32ff4a"
+  },
+  "gpu/concave-region/02-solid/protocol.json": {
+    "retained": "gpu/concave-region/02-solid/protocol.json.gz",
+    "uncompressed_sha256": "7b91c6e35d24a70100ac9c819547c8339b8c870ff89eee1edc73511e725e86f5"
+  },
+  "gpu/planar-beveled/08-finish/stderr.log": {
+    "retained": "gpu/planar-beveled/08-finish/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-beveled/08-finish/mesh.json": {
+    "retained": "gpu/planar-beveled/08-finish/mesh.json",
+    "uncompressed_sha256": "83369e6fd23ae434a08254b8d6dbb2ca830e382989d9ed18f62d722dafe656e8"
+  },
+  "gpu/planar-beveled/08-finish/editable.native.json": {
+    "retained": "gpu/planar-beveled/08-finish/editable.native.json.gz",
+    "uncompressed_sha256": "9e7cc69984a2fe8d2d1cdefabea2f45893f3d538986424fb35df6a4b6f757dc1"
+  },
+  "gpu/planar-beveled/08-finish/viewer.html": {
+    "retained": "gpu/planar-beveled/08-finish/viewer.html",
+    "uncompressed_sha256": "00396cd6a40e9be88733172104da2307a015be9c81820b9d5779deb3009939f7"
+  },
+  "gpu/planar-beveled/08-finish/protocol.json": {
+    "retained": "gpu/planar-beveled/08-finish/protocol.json.gz",
+    "uncompressed_sha256": "09b44b7f8785a2fcc0558fa67b76da29bd3a786bc5579573967678b845f7ed3d"
+  },
+  "gpu/planar-beveled/08-finish/regenerated.mesh.json": {
+    "retained": "gpu/planar-beveled/08-finish/regenerated.mesh.json",
+    "uncompressed_sha256": "e82b1b2401f0866977b76bdd57a8bdb1267e8aeb5200450df7bacfee26e0a62f"
+  },
+  "gpu/planar-beveled/08-finish/model.glb": {
+    "retained": "gpu/planar-beveled/08-finish/model.glb",
+    "uncompressed_sha256": "34344ef07f98f919875a8f244087c723e9d426f86ab3b529fab518e7a75001d0"
+  },
+  "gpu/planar-beveled/03-material/stderr.log": {
+    "retained": "gpu/planar-beveled/03-material/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-beveled/03-material/mesh.json": {
+    "retained": "gpu/planar-beveled/03-material/mesh.json",
+    "uncompressed_sha256": "2ca8b580dea41aea96c61648b9436bf1979d8cc7d44173d167413030139949ff"
+  },
+  "gpu/planar-beveled/03-material/protocol.json": {
+    "retained": "gpu/planar-beveled/03-material/protocol.json.gz",
+    "uncompressed_sha256": "d5855b06a93d466c4c3c643e2646526b9ea67f9672c75d316e9dcf9963ab2fb8"
+  },
+  "gpu/planar-beveled/07-rise/stderr.log": {
+    "retained": "gpu/planar-beveled/07-rise/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-beveled/07-rise/mesh.json": {
+    "retained": "gpu/planar-beveled/07-rise/mesh.json",
+    "uncompressed_sha256": "0811b9a31a12540c257278b81392372f9c08292adefdf7205ad90f48c89b4920"
+  },
+  "gpu/planar-beveled/07-rise/protocol.json": {
+    "retained": "gpu/planar-beveled/07-rise/protocol.json.gz",
+    "uncompressed_sha256": "208222c79d39af3fdd8a737127bd4eb34f3635f2a2b420680b288fb2d6121968"
+  },
+  "gpu/planar-beveled/02-bevel/stderr.log": {
+    "retained": "gpu/planar-beveled/02-bevel/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-beveled/02-bevel/mesh.json": {
+    "retained": "gpu/planar-beveled/02-bevel/mesh.json",
+    "uncompressed_sha256": "be3989e8050630a39796b5d4d64e0bc98739bf1a5ce63fff71390d023bb74fb3"
+  },
+  "gpu/planar-beveled/02-bevel/protocol.json": {
+    "retained": "gpu/planar-beveled/02-bevel/protocol.json.gz",
+    "uncompressed_sha256": "a2330fea7a177245bfbcaa329aaf530198d9f3661641c19f8408c8e946ffbac1"
+  },
+  "gpu/planar-beveled/04-colors/stderr.log": {
+    "retained": "gpu/planar-beveled/04-colors/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-beveled/04-colors/mesh.json": {
+    "retained": "gpu/planar-beveled/04-colors/mesh.json",
+    "uncompressed_sha256": "40c0de9ae01fd3969b1a251d6a8ea17fab6e2b8233cd92c18445fb3a6b7bd047"
+  },
+  "gpu/planar-beveled/04-colors/protocol.json": {
+    "retained": "gpu/planar-beveled/04-colors/protocol.json.gz",
+    "uncompressed_sha256": "58fa2f89a59b37e7773773c48db8596f3ea942de990cf4b119207a3210610eb9"
+  },
+  "gpu/planar-beveled/01-base/stderr.log": {
+    "retained": "gpu/planar-beveled/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-beveled/01-base/mesh.json": {
+    "retained": "gpu/planar-beveled/01-base/mesh.json",
+    "uncompressed_sha256": "903fa65231c82ac727709e3e780301962ef7f3ad48f9601eff4bc7d77046fcf6"
+  },
+  "gpu/planar-beveled/01-base/protocol.json": {
+    "retained": "gpu/planar-beveled/01-base/protocol.json.gz",
+    "uncompressed_sha256": "7d8ad0d0ae4af9d71eed4436b70b456dda3fd6bc531d82e947c3c4a0c508301d"
+  },
+  "gpu/planar-beveled/05-uv1/stderr.log": {
+    "retained": "gpu/planar-beveled/05-uv1/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-beveled/05-uv1/mesh.json": {
+    "retained": "gpu/planar-beveled/05-uv1/mesh.json",
+    "uncompressed_sha256": "5cab4ff09845a0747c81bd4d8daad8fa29cadaae5d81d571c8896d485d60fabe"
+  },
+  "gpu/planar-beveled/05-uv1/protocol.json": {
+    "retained": "gpu/planar-beveled/05-uv1/protocol.json.gz",
+    "uncompressed_sha256": "d3f61121d4dfbf69de0f3d5579678eeb7d538b9af343315a38b18e74d548d394"
+  },
+  "gpu/planar-beveled/06-opening/stderr.log": {
+    "retained": "gpu/planar-beveled/06-opening/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/planar-beveled/06-opening/mesh.json": {
+    "retained": "gpu/planar-beveled/06-opening/mesh.json",
+    "uncompressed_sha256": "859ccde55492491609dba73ac044e45d6968b4e1d468f40025ffe78e08d581ec"
+  },
+  "gpu/planar-beveled/06-opening/protocol.json": {
+    "retained": "gpu/planar-beveled/06-opening/protocol.json.gz",
+    "uncompressed_sha256": "a74ff7bc37b7c4371bb0848998af4eb7a4b41afd58efd1431eb0b2c57f897cc7"
+  },
+  "reference/bridge-shell/01-first/stderr.log": {
+    "retained": "reference/bridge-shell/01-first/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/bridge-shell/01-first/mesh.json": {
+    "retained": "reference/bridge-shell/01-first/mesh.json",
+    "uncompressed_sha256": "5cb2a0a8db68d542cd824e4aac9592c46ac9f1aa05e191201c0a467f2f683ca9"
+  },
+  "reference/bridge-shell/01-first/protocol.json": {
+    "retained": "reference/bridge-shell/01-first/protocol.json.gz",
+    "uncompressed_sha256": "fb6c97de38b638af73368a131da5d15be4ab5782cbe83c1e780c1283e19f81d8"
+  },
+  "reference/bridge-shell/03-second/stderr.log": {
+    "retained": "reference/bridge-shell/03-second/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/bridge-shell/03-second/mesh.json": {
+    "retained": "reference/bridge-shell/03-second/mesh.json",
+    "uncompressed_sha256": "90dd4d807cf5c9d14eaa91b2a8629c1382b4339866b990352f5cbdb659b3f41b"
+  },
+  "reference/bridge-shell/03-second/protocol.json": {
+    "retained": "reference/bridge-shell/03-second/protocol.json.gz",
+    "uncompressed_sha256": "b6589036d4bf805c38f638ded7991cbd6407e61cf8650fda54c7eb3c17296e67"
+  },
+  "reference/bridge-shell/06-open_bottom/stderr.log": {
+    "retained": "reference/bridge-shell/06-open_bottom/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/bridge-shell/06-open_bottom/mesh.json": {
+    "retained": "reference/bridge-shell/06-open_bottom/mesh.json",
+    "uncompressed_sha256": "7e22ff7961bb8cd3e162d292012bc6b40ec1ce0fafc242878eed38e747d8c47c"
+  },
+  "reference/bridge-shell/06-open_bottom/protocol.json": {
+    "retained": "reference/bridge-shell/06-open_bottom/protocol.json.gz",
+    "uncompressed_sha256": "b538030398d39fdcaea0bf2c01fe59e0e274656e63a1e6f40dc20d617c9449f6"
+  },
+  "reference/bridge-shell/04-joined/stderr.log": {
+    "retained": "reference/bridge-shell/04-joined/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/bridge-shell/04-joined/mesh.json": {
+    "retained": "reference/bridge-shell/04-joined/mesh.json",
+    "uncompressed_sha256": "0308290d47117dd68b0caf5bcad26d6b7fd9d93954b5e97d1073dadfea6e35b9"
+  },
+  "reference/bridge-shell/04-joined/protocol.json": {
+    "retained": "reference/bridge-shell/04-joined/protocol.json.gz",
+    "uncompressed_sha256": "63ef05925f08925e20118dad6fc02bf7f7073d7d34852a5499bc55bef7b5a655"
+  },
+  "reference/bridge-shell/07-finish/stderr.log": {
+    "retained": "reference/bridge-shell/07-finish/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/bridge-shell/07-finish/mesh.json": {
+    "retained": "reference/bridge-shell/07-finish/mesh.json",
+    "uncompressed_sha256": "b88245650e8a59a4b65d24920d42954fa74b7f2458edbed37f9a13a3e0be876a"
+  },
+  "reference/bridge-shell/07-finish/editable.native.json": {
+    "retained": "reference/bridge-shell/07-finish/editable.native.json.gz",
+    "uncompressed_sha256": "fc896a800b8043ef31294ab21f3437373d5fdeaa23eefd81c563e9a25112a0ce"
+  },
+  "reference/bridge-shell/07-finish/viewer.html": {
+    "retained": "reference/bridge-shell/07-finish/viewer.html",
+    "uncompressed_sha256": "0406c51652b041fc3357eb6db9eb3014fe3793cc22486f9b0088674a884f7777"
+  },
+  "reference/bridge-shell/07-finish/protocol.json": {
+    "retained": "reference/bridge-shell/07-finish/protocol.json.gz",
+    "uncompressed_sha256": "bf23df035b0bbadbca5817edc69a652623b00396293680ddfb0cdbdf370fd22a"
+  },
+  "reference/bridge-shell/07-finish/regenerated.mesh.json": {
+    "retained": "reference/bridge-shell/07-finish/regenerated.mesh.json",
+    "uncompressed_sha256": "04c19c0347344efb4783afe1dce14859ef9204b884784ac0b69d18591832b6d9"
+  },
+  "reference/bridge-shell/07-finish/model.glb": {
+    "retained": "reference/bridge-shell/07-finish/model.glb",
+    "uncompressed_sha256": "ceb09657a860efe10a0f9841e914a459d6b361fe23cc26bfdc497e25d2ae95d5"
+  },
+  "reference/bridge-shell/05-open/stderr.log": {
+    "retained": "reference/bridge-shell/05-open/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/bridge-shell/05-open/mesh.json": {
+    "retained": "reference/bridge-shell/05-open/mesh.json",
+    "uncompressed_sha256": "ba59797704acbba71eaf69fa511d68ab9d46aa5ef785907430ef1d00e6e4534a"
+  },
+  "reference/bridge-shell/05-open/protocol.json": {
+    "retained": "reference/bridge-shell/05-open/protocol.json.gz",
+    "uncompressed_sha256": "0f7fc4d9938f48150c4ec7100702f177a781308685136cfdbd2ae628e23880af"
+  },
+  "reference/bridge-shell/02-orient/stderr.log": {
+    "retained": "reference/bridge-shell/02-orient/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/bridge-shell/02-orient/mesh.json": {
+    "retained": "reference/bridge-shell/02-orient/mesh.json",
+    "uncompressed_sha256": "60b4aeb7079efec3ea29de6ce12da98b0632e87efb489aef402fdc1e224d29ec"
+  },
+  "reference/bridge-shell/02-orient/protocol.json": {
+    "retained": "reference/bridge-shell/02-orient/protocol.json.gz",
+    "uncompressed_sha256": "1afdb91df6dc15946ea7a16c76742438afbf35aa566c714f4da5d195709bd63a"
+  },
+  "reference/concave-profile/01-base/stderr.log": {
+    "retained": "reference/concave-profile/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/concave-profile/01-base/mesh.json": {
+    "retained": "reference/concave-profile/01-base/mesh.json",
+    "uncompressed_sha256": "b0b2a5163095db126e253a525e5c558c856fe0223de58967d01c0b6761183c38"
+  },
+  "reference/concave-profile/01-base/protocol.json": {
+    "retained": "reference/concave-profile/01-base/protocol.json.gz",
+    "uncompressed_sha256": "7ca6e38883f11325bfb6824ae3cac74f38c6554e975c0b1f0dbe0e18a355927b"
+  },
+  "reference/concave-profile/02-solid/stderr.log": {
+    "retained": "reference/concave-profile/02-solid/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/concave-profile/02-solid/mesh.json": {
+    "retained": "reference/concave-profile/02-solid/mesh.json",
+    "uncompressed_sha256": "e0394c7a8751c2594068c6bf1f7a7fcf7a026429fd92c68ff643f61d0b32ff4a"
+  },
+  "reference/concave-profile/02-solid/protocol.json": {
+    "retained": "reference/concave-profile/02-solid/protocol.json.gz",
+    "uncompressed_sha256": "fd29b5b6b38773e80aeeec1580700ff4ce3ff8831df94fafd4bf59d055ae7e46"
+  },
+  "reference/concave-profile/03-detail/stderr.log": {
+    "retained": "reference/concave-profile/03-detail/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/concave-profile/03-detail/mesh.json": {
+    "retained": "reference/concave-profile/03-detail/mesh.json",
+    "uncompressed_sha256": "d6fe5f8c7a2518f636cf14ba492e369adfa5d54626cca3895125afa4b10b9162"
+  },
+  "reference/concave-profile/03-detail/editable.native.json": {
+    "retained": "reference/concave-profile/03-detail/editable.native.json.gz",
+    "uncompressed_sha256": "de8c9ea0b25a41d0afcd87ad3e45d189c63a8904fa6f14e8f1d460411c964f5f"
+  },
+  "reference/concave-profile/03-detail/viewer.html": {
+    "retained": "reference/concave-profile/03-detail/viewer.html",
+    "uncompressed_sha256": "bc9f1a657a75243c822db0550369c4dea3112943ba6090230621984f860e1f42"
+  },
+  "reference/concave-profile/03-detail/protocol.json": {
+    "retained": "reference/concave-profile/03-detail/protocol.json.gz",
+    "uncompressed_sha256": "473d5cb50f5a6bfafbe729e95e5223104bf67ad94198c7f13edd77a470cb8eaa"
+  },
+  "reference/concave-profile/03-detail/regenerated.mesh.json": {
+    "retained": "reference/concave-profile/03-detail/regenerated.mesh.json",
+    "uncompressed_sha256": "bef471d49f51320f27eeab9397ab2bf3a003639a31acfbeb44946b7820400107"
+  },
+  "reference/concave-profile/03-detail/model.glb": {
+    "retained": "reference/concave-profile/03-detail/model.glb",
+    "uncompressed_sha256": "7950c8d66174fa464c17da0d84dea4d2bdb59e24d4d8640227a73b23a60a5976"
+  },
+  "reference/planar-box/02-material/stderr.log": {
+    "retained": "reference/planar-box/02-material/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-box/02-material/mesh.json": {
+    "retained": "reference/planar-box/02-material/mesh.json",
+    "uncompressed_sha256": "5d548d1c7f41039771931689dd5a41297d2ddfde7af222652dff6ec605112aff"
+  },
+  "reference/planar-box/02-material/protocol.json": {
+    "retained": "reference/planar-box/02-material/protocol.json.gz",
+    "uncompressed_sha256": "4b653cc925f8d0d95383d15cc59a96a89b27518dcdc9aee196aa38dfeb3a1395"
+  },
+  "reference/planar-box/06-rise/stderr.log": {
+    "retained": "reference/planar-box/06-rise/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-box/06-rise/mesh.json": {
+    "retained": "reference/planar-box/06-rise/mesh.json",
+    "uncompressed_sha256": "464b5caebfe809a065dd776bb4f0d5fdbf0537f813a8ead18f35428848507d9d"
+  },
+  "reference/planar-box/06-rise/protocol.json": {
+    "retained": "reference/planar-box/06-rise/protocol.json.gz",
+    "uncompressed_sha256": "efba87356144453ea22107e0007a68295ac15adcd33fd8d0054c4c5ded6893c7"
+  },
+  "reference/planar-box/07-bevel/stderr.log": {
+    "retained": "reference/planar-box/07-bevel/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-box/07-bevel/rejected.mesh.json": {
+    "retained": "reference/planar-box/07-bevel/rejected.mesh.json",
+    "uncompressed_sha256": "44a5de058b83d5013d258d4e86cadaa5722a1f22a457982f073fc5a69ba80378"
+  },
+  "reference/planar-box/07-bevel/protocol.json": {
+    "retained": "reference/planar-box/07-bevel/protocol.json.gz",
+    "uncompressed_sha256": "97b46393f6d32ea23b6b748a24b0ab9783fbd38adbf058dc1630ac733dbf6217"
+  },
+  "reference/planar-box/01-base/stderr.log": {
+    "retained": "reference/planar-box/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-box/01-base/mesh.json": {
+    "retained": "reference/planar-box/01-base/mesh.json",
+    "uncompressed_sha256": "903fa65231c82ac727709e3e780301962ef7f3ad48f9601eff4bc7d77046fcf6"
+  },
+  "reference/planar-box/01-base/protocol.json": {
+    "retained": "reference/planar-box/01-base/protocol.json.gz",
+    "uncompressed_sha256": "c1a61a11420d6945f9094af3c8f8e586f90727761ab33a7f5099c9fcf819310d"
+  },
+  "reference/planar-box/04-uv1/stderr.log": {
+    "retained": "reference/planar-box/04-uv1/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-box/04-uv1/mesh.json": {
+    "retained": "reference/planar-box/04-uv1/mesh.json",
+    "uncompressed_sha256": "faa8b8340a003bee3eb7ca90de5d604ea1fa2554ee307548dc2c4b7e9d2046fb"
+  },
+  "reference/planar-box/04-uv1/protocol.json": {
+    "retained": "reference/planar-box/04-uv1/protocol.json.gz",
+    "uncompressed_sha256": "877811d317a1550c78fc649752dfbda2832c5a9f72dd80a1c834312e8bf93954"
+  },
+  "reference/planar-box/05-opening/stderr.log": {
+    "retained": "reference/planar-box/05-opening/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-box/05-opening/mesh.json": {
+    "retained": "reference/planar-box/05-opening/mesh.json",
+    "uncompressed_sha256": "5bb5a80208854643c9b9054d15e0f3fdc280e09f51f5ac37364936c85407dba2"
+  },
+  "reference/planar-box/05-opening/protocol.json": {
+    "retained": "reference/planar-box/05-opening/protocol.json.gz",
+    "uncompressed_sha256": "36481cff8259db7027da08a92aff562e248f609ff5aa1469201236ec93e61a51"
+  },
+  "reference/planar-box/03-colors/stderr.log": {
+    "retained": "reference/planar-box/03-colors/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-box/03-colors/mesh.json": {
+    "retained": "reference/planar-box/03-colors/mesh.json",
+    "uncompressed_sha256": "bea9d8aed324aa0e6f0752534ab276630bef077b3d98ef60b065752927fdc15d"
+  },
+  "reference/planar-box/03-colors/protocol.json": {
+    "retained": "reference/planar-box/03-colors/protocol.json.gz",
+    "uncompressed_sha256": "e83462089bce32d5d71e3bfde3aa7d1285fd6ddc16a9403a3dd7912d0ff1387a"
+  },
+  "reference/curved-sheet/08-finish/stderr.log": {
+    "retained": "reference/curved-sheet/08-finish/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/curved-sheet/08-finish/mesh.json": {
+    "retained": "reference/curved-sheet/08-finish/mesh.json",
+    "uncompressed_sha256": "2166de4f10ccb2b7a85bfdc9b28bf1b5157876c58ce1162496839bfe81d06161"
+  },
+  "reference/curved-sheet/08-finish/protocol.json": {
+    "retained": "reference/curved-sheet/08-finish/protocol.json.gz",
+    "uncompressed_sha256": "724cb5427e20fc0a16c2b8ec7d083a1b41132e2034ca29b41b07072d1ba65712"
+  },
+  "reference/curved-sheet/03-bend/stderr.log": {
+    "retained": "reference/curved-sheet/03-bend/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/curved-sheet/03-bend/mesh.json": {
+    "retained": "reference/curved-sheet/03-bend/mesh.json",
+    "uncompressed_sha256": "630d16ea5e03edff13f303832ffa68d912931f1bb1098b12067e20df2d363975"
+  },
+  "reference/curved-sheet/03-bend/protocol.json": {
+    "retained": "reference/curved-sheet/03-bend/protocol.json.gz",
+    "uncompressed_sha256": "1f4fe6bf99e5c753441045e71b954c71cda17d7c09367b64d8bd68177215ff98"
+  },
+  "reference/curved-sheet/07-shell/stderr.log": {
+    "retained": "reference/curved-sheet/07-shell/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/curved-sheet/07-shell/mesh.json": {
+    "retained": "reference/curved-sheet/07-shell/mesh.json",
+    "uncompressed_sha256": "82b92ca67032a3490eeb10ae724b17c9ff6432cf79cbb3980fcda5adab9298dd"
+  },
+  "reference/curved-sheet/07-shell/protocol.json": {
+    "retained": "reference/curved-sheet/07-shell/protocol.json.gz",
+    "uncompressed_sha256": "fff4df291ee749b0abb7862e4684ba0b609f22413359e85b84854da62b1aba8c"
+  },
+  "reference/curved-sheet/05-raise/stderr.log": {
+    "retained": "reference/curved-sheet/05-raise/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/curved-sheet/05-raise/mesh.json": {
+    "retained": "reference/curved-sheet/05-raise/mesh.json",
+    "uncompressed_sha256": "a6f3e819fa6a6c1d0fc3dda3145c1268f9b2ef6e7c06679cbb20efc4dd395bbc"
+  },
+  "reference/curved-sheet/05-raise/protocol.json": {
+    "retained": "reference/curved-sheet/05-raise/protocol.json.gz",
+    "uncompressed_sha256": "fe641d246581c4486f72130343c0d1f3c74c69dc90eda2903e3252f3f62b712b"
+  },
+  "reference/curved-sheet/01-base/stderr.log": {
+    "retained": "reference/curved-sheet/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/curved-sheet/01-base/mesh.json": {
+    "retained": "reference/curved-sheet/01-base/mesh.json",
+    "uncompressed_sha256": "47abc0721395649d06ae44f3a56acfa471a6585eea3eb18524a707e455b0ec4b"
+  },
+  "reference/curved-sheet/01-base/protocol.json": {
+    "retained": "reference/curved-sheet/01-base/protocol.json.gz",
+    "uncompressed_sha256": "1b98808c9cca6ffff3d9c22d248c70c182cd11ef6ee249ab065cf755f344de6d"
+  },
+  "reference/curved-sheet/02-colors/stderr.log": {
+    "retained": "reference/curved-sheet/02-colors/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/curved-sheet/02-colors/mesh.json": {
+    "retained": "reference/curved-sheet/02-colors/mesh.json",
+    "uncompressed_sha256": "6095043a4f14b68d9b18cc4b6b24edadc6ed3f7469b5b01442f4e12dcfb2c6c0"
+  },
+  "reference/curved-sheet/02-colors/protocol.json": {
+    "retained": "reference/curved-sheet/02-colors/protocol.json.gz",
+    "uncompressed_sha256": "58a5d16c6d0e8a1d90c8c9a1836262053f15b24c52ddbc4b7ade54e033075a18"
+  },
+  "reference/curved-sheet/06-mixed/stderr.log": {
+    "retained": "reference/curved-sheet/06-mixed/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/curved-sheet/06-mixed/mesh.json": {
+    "retained": "reference/curved-sheet/06-mixed/mesh.json",
+    "uncompressed_sha256": "f10a70dddaa97746b0645e3809988c619fb17bafdd41e6766e6b999ad5326a02"
+  },
+  "reference/curved-sheet/06-mixed/protocol.json": {
+    "retained": "reference/curved-sheet/06-mixed/protocol.json.gz",
+    "uncompressed_sha256": "515719c6a48d4e8ea66f74f5ed7cb4cf50332caa3202a62afbd6efa3c73f01de"
+  },
+  "reference/curved-sheet/09-normal_finish/stderr.log": {
+    "retained": "reference/curved-sheet/09-normal_finish/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/curved-sheet/09-normal_finish/mesh.json": {
+    "retained": "reference/curved-sheet/09-normal_finish/mesh.json",
+    "uncompressed_sha256": "43666e4b0726291d3cfd9ccf26e5ce2117e834076fbe47a4aa13d534c9e4d053"
+  },
+  "reference/curved-sheet/09-normal_finish/editable.native.json": {
+    "retained": "reference/curved-sheet/09-normal_finish/editable.native.json.gz",
+    "uncompressed_sha256": "efbd528160f5d0aa420675463920352e0fbf273a858a96d19dc42776939bcd6d"
+  },
+  "reference/curved-sheet/09-normal_finish/viewer.html": {
+    "retained": "reference/curved-sheet/09-normal_finish/viewer.html",
+    "uncompressed_sha256": "b6351bd40e8f7c065b3deda0f6cb08fcdcdc9fa99050644d5e23c224ba29d46f"
+  },
+  "reference/curved-sheet/09-normal_finish/protocol.json": {
+    "retained": "reference/curved-sheet/09-normal_finish/protocol.json.gz",
+    "uncompressed_sha256": "3a24022a52bafe9b104d0db26f0798f32030eae4cdfeb2bbd59f054dd460cec2"
+  },
+  "reference/curved-sheet/09-normal_finish/regenerated.mesh.json": {
+    "retained": "reference/curved-sheet/09-normal_finish/regenerated.mesh.json",
+    "uncompressed_sha256": "b022c0b6cfc1f3774c4760ac0b2c58ffaee2bee45cc0f3de7b2714f768be63fe"
+  },
+  "reference/curved-sheet/09-normal_finish/model.glb": {
+    "retained": "reference/curved-sheet/09-normal_finish/model.glb",
+    "uncompressed_sha256": "861f3354fefffe06704b421f8bc0cca298f599659eaf289bcb8e2ed495a2ccd9"
+  },
+  "reference/curved-sheet/04-inset/stderr.log": {
+    "retained": "reference/curved-sheet/04-inset/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/curved-sheet/04-inset/mesh.json": {
+    "retained": "reference/curved-sheet/04-inset/mesh.json",
+    "uncompressed_sha256": "c849d80bb89a6233981c274497b09f4d0d62761ce0ad6bf6e9a2a24096c39223"
+  },
+  "reference/curved-sheet/04-inset/protocol.json": {
+    "retained": "reference/curved-sheet/04-inset/protocol.json.gz",
+    "uncompressed_sha256": "1495d035bfbe5e285a9e28d93e6714e06f213ce7c423066af0961946e646711e"
+  },
+  "reference/concave-region/04-finish/stderr.log": {
+    "retained": "reference/concave-region/04-finish/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/concave-region/04-finish/mesh.json": {
+    "retained": "reference/concave-region/04-finish/mesh.json",
+    "uncompressed_sha256": "c780af1318253dff343d5a8c9d4d86292e58f34c024581057479fb4bc96aed14"
+  },
+  "reference/concave-region/04-finish/editable.native.json": {
+    "retained": "reference/concave-region/04-finish/editable.native.json.gz",
+    "uncompressed_sha256": "e35e358b86cd2115237adf1eb09a3087a2eba2e3899bddf2e4d436388f930ecf"
+  },
+  "reference/concave-region/04-finish/viewer.html": {
+    "retained": "reference/concave-region/04-finish/viewer.html",
+    "uncompressed_sha256": "13c089598795c9dfc54571016ed08154e9b6fb499dfe321dd70aa294b4ef7521"
+  },
+  "reference/concave-region/04-finish/protocol.json": {
+    "retained": "reference/concave-region/04-finish/protocol.json.gz",
+    "uncompressed_sha256": "373605bbdfe874dd1a4401911b855d132d15dbb1b76d014fb946c66340a1a6ec"
+  },
+  "reference/concave-region/04-finish/regenerated.mesh.json": {
+    "retained": "reference/concave-region/04-finish/regenerated.mesh.json",
+    "uncompressed_sha256": "ca36651be2eaef7145f8b88d2516ca2645b00a82bb5119cb5dcc0e18db6078d2"
+  },
+  "reference/concave-region/04-finish/model.glb": {
+    "retained": "reference/concave-region/04-finish/model.glb",
+    "uncompressed_sha256": "c7baabc1e793904b3b3115b973f2f51fce4fc5f8b93b146801ecc469b7383db9"
+  },
+  "reference/concave-region/03-concave_inset/stderr.log": {
+    "retained": "reference/concave-region/03-concave_inset/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/concave-region/03-concave_inset/mesh.json": {
+    "retained": "reference/concave-region/03-concave_inset/mesh.json",
+    "uncompressed_sha256": "2839cfbdc46f8473fe456096512ffa3106fa627ce73a05d34d419224fa593544"
+  },
+  "reference/concave-region/03-concave_inset/protocol.json": {
+    "retained": "reference/concave-region/03-concave_inset/protocol.json.gz",
+    "uncompressed_sha256": "e1f17dc9cf3ac9071ce9e39f09b66cc0204bcc9cebcad232019eeea46369c5aa"
+  },
+  "reference/concave-region/01-base/stderr.log": {
+    "retained": "reference/concave-region/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/concave-region/01-base/mesh.json": {
+    "retained": "reference/concave-region/01-base/mesh.json",
+    "uncompressed_sha256": "b0b2a5163095db126e253a525e5c558c856fe0223de58967d01c0b6761183c38"
+  },
+  "reference/concave-region/01-base/protocol.json": {
+    "retained": "reference/concave-region/01-base/protocol.json.gz",
+    "uncompressed_sha256": "3e86ced5419c2f13d2ba582f3157a84fc5d229ddc40b3aa7910eac7d47101c7a"
+  },
+  "reference/concave-region/02-solid/stderr.log": {
+    "retained": "reference/concave-region/02-solid/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/concave-region/02-solid/mesh.json": {
+    "retained": "reference/concave-region/02-solid/mesh.json",
+    "uncompressed_sha256": "e0394c7a8751c2594068c6bf1f7a7fcf7a026429fd92c68ff643f61d0b32ff4a"
+  },
+  "reference/concave-region/02-solid/protocol.json": {
+    "retained": "reference/concave-region/02-solid/protocol.json.gz",
+    "uncompressed_sha256": "c4b8a24f3dbf7807a18b141bec35a969682171b01dd365c558718ce06821da0a"
+  },
+  "reference/planar-beveled/08-finish/stderr.log": {
+    "retained": "reference/planar-beveled/08-finish/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-beveled/08-finish/mesh.json": {
+    "retained": "reference/planar-beveled/08-finish/mesh.json",
+    "uncompressed_sha256": "83369e6fd23ae434a08254b8d6dbb2ca830e382989d9ed18f62d722dafe656e8"
+  },
+  "reference/planar-beveled/08-finish/editable.native.json": {
+    "retained": "reference/planar-beveled/08-finish/editable.native.json.gz",
+    "uncompressed_sha256": "4a73fd2f0eba58b7b6691de12eda8cd6c94f280a3550b96cc9a7b372fd07bc6e"
+  },
+  "reference/planar-beveled/08-finish/viewer.html": {
+    "retained": "reference/planar-beveled/08-finish/viewer.html",
+    "uncompressed_sha256": "6d9f79a2e6f2bed9b8851166e6b6c8e52368f4dfddf8fc6cf1277f76d7b96907"
+  },
+  "reference/planar-beveled/08-finish/protocol.json": {
+    "retained": "reference/planar-beveled/08-finish/protocol.json.gz",
+    "uncompressed_sha256": "e4111279c37dd15e767388e09793beead624915e98609e610a9c811e30429725"
+  },
+  "reference/planar-beveled/08-finish/regenerated.mesh.json": {
+    "retained": "reference/planar-beveled/08-finish/regenerated.mesh.json",
+    "uncompressed_sha256": "e82b1b2401f0866977b76bdd57a8bdb1267e8aeb5200450df7bacfee26e0a62f"
+  },
+  "reference/planar-beveled/08-finish/model.glb": {
+    "retained": "reference/planar-beveled/08-finish/model.glb",
+    "uncompressed_sha256": "34344ef07f98f919875a8f244087c723e9d426f86ab3b529fab518e7a75001d0"
+  },
+  "reference/planar-beveled/03-material/stderr.log": {
+    "retained": "reference/planar-beveled/03-material/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-beveled/03-material/mesh.json": {
+    "retained": "reference/planar-beveled/03-material/mesh.json",
+    "uncompressed_sha256": "2ca8b580dea41aea96c61648b9436bf1979d8cc7d44173d167413030139949ff"
+  },
+  "reference/planar-beveled/03-material/protocol.json": {
+    "retained": "reference/planar-beveled/03-material/protocol.json.gz",
+    "uncompressed_sha256": "db789a2b019b81e488754b2e117a8309a370d7307d53da7b706fa91ecf3f599d"
+  },
+  "reference/planar-beveled/07-rise/stderr.log": {
+    "retained": "reference/planar-beveled/07-rise/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-beveled/07-rise/mesh.json": {
+    "retained": "reference/planar-beveled/07-rise/mesh.json",
+    "uncompressed_sha256": "0811b9a31a12540c257278b81392372f9c08292adefdf7205ad90f48c89b4920"
+  },
+  "reference/planar-beveled/07-rise/protocol.json": {
+    "retained": "reference/planar-beveled/07-rise/protocol.json.gz",
+    "uncompressed_sha256": "53f52e30a0370d3ea7f78efdfbbcec800ac3231d948b8e82eca912c738eea0c3"
+  },
+  "reference/planar-beveled/02-bevel/stderr.log": {
+    "retained": "reference/planar-beveled/02-bevel/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-beveled/02-bevel/mesh.json": {
+    "retained": "reference/planar-beveled/02-bevel/mesh.json",
+    "uncompressed_sha256": "be3989e8050630a39796b5d4d64e0bc98739bf1a5ce63fff71390d023bb74fb3"
+  },
+  "reference/planar-beveled/02-bevel/protocol.json": {
+    "retained": "reference/planar-beveled/02-bevel/protocol.json.gz",
+    "uncompressed_sha256": "fec9098691f2707a44e095ed0712fb0432d0b4feeb521466527505eecdb1509c"
+  },
+  "reference/planar-beveled/04-colors/stderr.log": {
+    "retained": "reference/planar-beveled/04-colors/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-beveled/04-colors/mesh.json": {
+    "retained": "reference/planar-beveled/04-colors/mesh.json",
+    "uncompressed_sha256": "40c0de9ae01fd3969b1a251d6a8ea17fab6e2b8233cd92c18445fb3a6b7bd047"
+  },
+  "reference/planar-beveled/04-colors/protocol.json": {
+    "retained": "reference/planar-beveled/04-colors/protocol.json.gz",
+    "uncompressed_sha256": "0d528a059f32aba08d970cd7c66226bff432d0bf3c14d1ef9ad47e2b393bb811"
+  },
+  "reference/planar-beveled/01-base/stderr.log": {
+    "retained": "reference/planar-beveled/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-beveled/01-base/mesh.json": {
+    "retained": "reference/planar-beveled/01-base/mesh.json",
+    "uncompressed_sha256": "903fa65231c82ac727709e3e780301962ef7f3ad48f9601eff4bc7d77046fcf6"
+  },
+  "reference/planar-beveled/01-base/protocol.json": {
+    "retained": "reference/planar-beveled/01-base/protocol.json.gz",
+    "uncompressed_sha256": "6105e80801184e0d5fb74eb4e4bc5b1afc7f5d613f4d429629fbd27ca0f306ef"
+  },
+  "reference/planar-beveled/05-uv1/stderr.log": {
+    "retained": "reference/planar-beveled/05-uv1/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-beveled/05-uv1/mesh.json": {
+    "retained": "reference/planar-beveled/05-uv1/mesh.json",
+    "uncompressed_sha256": "5cab4ff09845a0747c81bd4d8daad8fa29cadaae5d81d571c8896d485d60fabe"
+  },
+  "reference/planar-beveled/05-uv1/protocol.json": {
+    "retained": "reference/planar-beveled/05-uv1/protocol.json.gz",
+    "uncompressed_sha256": "45be64b4b04d975425dbfed054ea6824d76b0b937d482d928ce92fd84d0d85d7"
+  },
+  "reference/planar-beveled/06-opening/stderr.log": {
+    "retained": "reference/planar-beveled/06-opening/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/planar-beveled/06-opening/mesh.json": {
+    "retained": "reference/planar-beveled/06-opening/mesh.json",
+    "uncompressed_sha256": "859ccde55492491609dba73ac044e45d6968b4e1d468f40025ffe78e08d581ec"
+  },
+  "reference/planar-beveled/06-opening/protocol.json": {
+    "retained": "reference/planar-beveled/06-opening/protocol.json.gz",
+    "uncompressed_sha256": "fbc1515391c3596d0f88c3eb4e9b4305c9ec8ba0da352eb0ada156aed581d604"
+  }
+}

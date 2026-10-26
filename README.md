@@ -30,7 +30,13 @@ surfaces, and bounded quad templates are not general automatic retopology.
 Use the [documentation index](docs/README.md) to find the relevant feature guide,
 then discover the operation's exact contract before constructing requests.
 
-Current work is [dimensional junction modeling](docs/dimensional-junction-modeling.md#explicit-normal-offset-chart-mode).
+Current work is [core primitive composition](docs/core-primitive-composition.md):
+attribute-preserving inset, planar explicit-diagonal cap editing and mixed
+triangle/quad region extrusion. The bounded workflow suite checks continued edits
+and recovery; optimization remains paused.
+
+Earlier [dimensional junction modeling](docs/dimensional-junction-modeling.md#explicit-normal-offset-chart-mode)
+remains partially accepted.
 **Acceptance is partial:** inverse charts recover the original mouths. The legacy
 path still rejects original construction at world-f32 placement; the opt-in
 [precise modeling boundary](docs/precise-modeling.md) adds f64 logical positions,

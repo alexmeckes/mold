@@ -1,0 +1,315 @@
+{
+  "name": "bridge-shell",
+  "program": {
+    "version": 1,
+    "parameters": {
+      "bend": {
+        "value": 0.5,
+        "min": 0.25,
+        "max": 1
+      }
+    },
+    "steps": [
+      {
+        "name": "first",
+        "action": {
+          "kind": "game_surface",
+          "surface": {
+            "kind": "grid",
+            "size": [
+              2,
+              2
+            ],
+            "divisions": [
+              1,
+              1
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "material": 3
+        }
+      },
+      {
+        "name": "orient",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "vertex_bounds",
+                "min": [
+                  -1,
+                  -1,
+                  0
+                ],
+                "max": [
+                  1,
+                  1,
+                  0
+                ]
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 4,
+            "max_count": 4
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                -1,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ]
+            ],
+            "offset": [
+              0,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "second",
+        "action": {
+          "kind": "game_surface",
+          "surface": {
+            "kind": "grid",
+            "size": [
+              2,
+              2
+            ],
+            "divisions": [
+              1,
+              1
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            4
+          ],
+          "material": 5
+        }
+      },
+      {
+        "name": "joined",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "edge_bounds",
+                "min": [
+                  -1,
+                  -1,
+                  0
+                ],
+                "max": [
+                  1,
+                  1,
+                  0
+                ],
+                "mode": "contained"
+              }
+            },
+            "entity_kind": "edge",
+            "min_count": 4,
+            "max_count": 4
+          },
+          "operation": {
+            "kind": "curved_bridge",
+            "second": {
+              "source": {
+                "kind": "query",
+                "query": {
+                  "kind": "edge_bounds",
+                  "min": [
+                    -1,
+                    -1,
+                    4
+                  ],
+                  "max": [
+                    1,
+                    1,
+                    4
+                  ],
+                  "mode": "contained"
+                }
+              },
+              "entity_kind": "edge",
+              "min_count": 4,
+              "max_count": 4
+            },
+            "first_anchor": [
+              -1,
+              -1,
+              0
+            ],
+            "second_anchor": [
+              -1,
+              -1,
+              4
+            ],
+            "anchor_tolerance": 0.01,
+            "controls": [
+              [
+                {
+                  "parameter": "bend"
+                },
+                0,
+                1
+              ],
+              [
+                {
+                  "parameter": "bend"
+                },
+                0,
+                3
+              ]
+            ],
+            "segments": 4,
+            "bulge_scale": 1,
+            "twist_radians": 0
+          }
+        }
+      },
+      {
+        "name": "open",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "normal",
+                "direction": [
+                  0,
+                  0,
+                  1
+                ],
+                "min_dot": 0.999
+              }
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "delete_faces"
+          }
+        }
+      },
+      {
+        "name": "open_bottom",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "normal",
+                "direction": [
+                  0,
+                  0,
+                  -1
+                ],
+                "min_dot": 0.999
+              }
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "delete_faces"
+          }
+        }
+      },
+      {
+        "name": "finish",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "joined",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 16,
+            "max_count": 16
+          },
+          "operation": {
+            "kind": "set_material",
+            "material": 7
+          }
+        }
+      }
+    ]
+  },
+  "changed_parameters": {
+    "bend": 0.75
+  },
+  "negative_extension": [
+    {
+      "name": "shell",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "joined",
+            "role": "faces"
+          },
+          "entity_kind": "face",
+          "min_count": 16,
+          "max_count": 16
+        },
+        "operation": {
+          "kind": "variable_shell",
+          "thickness": 0.0625,
+          "placement": "inward",
+          "weights": []
+        }
+      }
+    },
+    {
+      "name": "finish",
+      "action": {
+        "kind": "edit",
+        "target": {
+          "source": {
+            "kind": "output",
+            "step": "shell",
+            "role": "front"
+          },
+          "entity_kind": "face",
+          "min_count": 32,
+          "max_count": 32
+        },
+        "operation": {
+          "kind": "set_material",
+          "material": 7
+        }
+      }
+    }
+  ]
+}

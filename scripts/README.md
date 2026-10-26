@@ -87,3 +87,8 @@ when explicitly supplied input/output paths. Find their stable entry points in
 [`dimensional_profile_junction/tests.rs`](../crates/mesh-model/src/dimensional_profile_junction/tests.rs).
 Never bypass a planner guard or substitute the synthetic control for the original
 panel's unchanged quality gate when interpreting these reports.
+
+`verify_core_primitive_composition.py --mode both --out FRESH_PATH` checks the frozen
+planar, concave, curved and mixed-face edit chains, native/parameter recovery and
+exact reference/actual-GPU stage meshes and GLB bytes. The bridge shell rejection
+is an explicit negative case. `--baseline` records failures without claiming acceptance.

@@ -1,0 +1,73 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.59s
+     Running tests/attributed_inset.rs (target/release/deps/attributed_inset-0947bc291eb4899c)
+
+running 2 tests
+test oversized_attributed_inset_rejects_without_changing_source ... ok
+test inset_extrude_inset_preserves_independent_optional_channels_and_cap_flags ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/curved_region_extrude.rs (target/release/deps/curved_region_extrude-60cfb41845c1ee13)
+
+running 4 tests
+test tiny_interior_edge_controls_precision_even_with_large_boundary ... ok
+test rejects_disconnected_holes_bad_frame_degenerate_and_precision_inputs ... ok
+test nonplanar_quad_disk_retains_cap_connectivity_attributes_and_exact_authored_transform ... ok
+test nonplanar_closed_head_supports_nose_and_both_ears_with_projected_volume_expectation ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s
+
+     Running tests/extrude_normal_region.rs (target/release/deps/extrude_normal_region-07385482240573da)
+
+running 5 tests
+test bounded_inputs_and_non_disk_regions_reject ... ok
+test unequal_face_areas_weight_shared_normal_by_vector_area ... ok
+test signed_planar_recess_and_taper_have_independent_frustum_volume ... ok
+test frozen_area_normals_taper_and_cap_fields_match_independent_parabolic_patch ... ok
+test curved_head_supports_small_inward_and_outward_offsets_and_rejects_collision ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.03s
+
+     Running tests/mixed_region_extrude.rs (target/release/deps/mixed_region_extrude-ead0c30a7f6cc062)
+
+running 5 tests
+test invalid_mixed_selection_and_zero_offset_reject_without_source_changes ... ok
+test mixed_normal_caps_use_full_incident_face_vector_areas_once_per_vertex ... ok
+test mixed_curved_caps_preserve_exact_diagonals_fields_and_signed_translation ... ok
+test single_triangle_caps_remain_triangles_and_can_be_edited_again ... ok
+test triangulated_shell_front_supports_both_extrusions_and_continued_cap_editing ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/planar_diagonal_composition.rs (target/release/deps/planar_diagonal_composition-5f2b6fec43abd3dc)
+
+running 2 tests
+test warped_explicit_quads_still_reject_ordinary_inset_and_extrude ... ok
+test planar_shell_caps_preserve_authored_diagonals_through_inset_and_extrude ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/quad_shell.rs (target/release/deps/quad_shell-94aa95593e68715c)
+
+running 3 tests
+test rejects_nonquad_disconnected_partial_closed_and_invalid_weights_atomically ... ok
+test warped_and_faceted_quad_sheets_retain_explicit_surface_diagonals ... ok
+test logical_quad_skins_rims_thickness_fields_and_volume ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/variable_shell.rs (target/release/deps/variable_shell-f1e2bf81a01ce3f6)
+
+running 8 tests
+test original_operands_source_bounds_exhaustion_and_normal_cancellation_are_atomic ... ok
+test source_corner_fields_material_shading_edge_policies_and_ancestry_survive ... ok
+test invalid_weights_thickness_selection_and_closed_components_reject_atomically ... ok
+test distant_coordinates_nonmanifold_winding_contacts_and_unrelated_preservation ... ok
+test all_placements_have_independent_positions_thickness_and_volume ... ok
+test linear_weight_field_has_analytic_volume_and_all_sample_distances ... ok
+test faceted_and_explicit_curved_sheets_support_varying_thickness ... ok
+test holed_polygon_preserves_aperture_and_linear_field_volume ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

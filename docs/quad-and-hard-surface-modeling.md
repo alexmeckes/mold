@@ -191,3 +191,7 @@ UV1/colors and a protected boundary), performs a cut, semantic slide and transve
 support cut, then tests parameter regeneration, rollback and native reopen. See
 `mesh-model/tests/quad_edit.rs` and `mesh-document/tests/quad_modeling.rs` for the
 independent stencil, interior height, attributes, topology and migration checks.
+
+Basic `inset` and `extrude` now accept planar explicit-diagonal caps while retaining
+the stored diagonal. Warped quads still reject on those paths; other legacy
+topology-tool restrictions are unchanged. See [core primitive composition](core-primitive-composition.md).

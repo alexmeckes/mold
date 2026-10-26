@@ -2623,6 +2623,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             } | Operation::CurvedLoopCutReprofile { .. }
                 | Operation::CurvedEdgeSlide { .. }
                 | Operation::Extrude { .. }
+                | Operation::Inset { .. }
                 | Operation::Subdivide { .. }
                 | Operation::SubdivideSemiSharp { .. }
                 | Operation::LocalBevel { .. }
@@ -2671,14 +2672,25 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             "operation has no game attribute transfer policy; apply topology edits before authoring colors/UV1",
         ));
     }
-    // Legacy topology tools have planar-polygon contracts. An explicit quad
+    // Inset and translation extrusion retain cap corner ordering and its
+    // authored diagonal. Accept explicit quads only within the existing planar
+    // polygon contract; warped inputs still need the dedicated region tools.
+    for (&id, face) in &source.faces {
+        let retained_cap = match operation {
+            Operation::Extrude { faces, .. } => faces.contains(&id),
+            Operation::Inset { face, .. } => *face == id,
+            _ => false,
+        };
+        if retained_cap && face.quad_diagonal.is_some() {
+            face_projection(source, face)?;
+        }
+    }
+    // Other legacy topology tools have planar-polygon contracts. An explicit quad
     // diagonal is a surface definition, and must not be silently discarded or
     // reinterpreted by an operation that changes its boundary ordering.
     let touched_by_legacy = |id: FaceId, f: &PolyFace| -> bool {
         match operation {
-            Operation::Extrude { faces, .. } => faces.contains(&id),
-            Operation::Inset { face, .. }
-            | Operation::FaceSplit { face, .. }
+            Operation::FaceSplit { face, .. }
             | Operation::ExtrudeProfile { face, .. }
             | Operation::Revolve { face, .. }
             | Operation::Sweep { face, .. } => *face == id,
@@ -3821,6 +3833,13 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                     sf.material,
                 )?;
                 provenance.insert(f, vec![*face]);
+                attribute_transfer::corners(
+                    source,
+                    &mut m,
+                    *face,
+                    f,
+                    &[vec![(i, 1.)], vec![(j, 1.)], vec![(j, 1.)], vec![(i, 1.)]],
+                );
                 rim.push(f);
             }
             provenance.insert(*face, vec![*face]);

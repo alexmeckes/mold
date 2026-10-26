@@ -1,4 +1,4 @@
-//! Bounded quad-disk extrusion along a frozen source vertex-normal field.
+//! Bounded triangle/quad-disk extrusion along a frozen source vertex-normal field.
 use super::*;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -102,7 +102,8 @@ pub(crate) fn build(
         .iter()
         .flat_map(|id| {
             let f = &source.faces[id];
-            (0..4).map(move |i| (f.vertices[i], f.vertices[(i + 1) % 4]))
+            (0..f.vertices.len())
+                .map(move |i| (f.vertices[i], f.vertices[(i + 1) % f.vertices.len()]))
         })
         .map(|(a, b)| {
             let d = sub(source.vertices[&b], source.vertices[&a]);
@@ -204,7 +205,7 @@ pub(crate) fn build(
         provenance.insert(id, vec![id]);
     }
     for id in &r.faces {
-        if mesh.faces[id].quad_diagonal.is_none() {
+        if mesh.faces[id].vertices.len() == 4 && mesh.faces[id].quad_diagonal.is_none() {
             mesh.faces.get_mut(id).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
         }
         face_triangles(&mesh, &mesh.faces[id])?;

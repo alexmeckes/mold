@@ -1,0 +1,441 @@
+{
+  "status": "baseline-recorded",
+  "binary_sha256": "104d1b5bed1569dd6182edbeff7e42500196dee4f1a9f0cb4df4cac43bdf10d1",
+  "driver_sha256": "03a934d5b11fae1cc9cce677effb1be16e6d4e33fcea467fcb4ecd9266457f43",
+  "frozen_fixtures": {
+    "version": 1,
+    "scope": "Frozen authored chain parameters and invariants; no optimization or universal operation/topology claim.",
+    "fixtures": {
+      "bridge-shell": {
+        "sha256": "84822c234453d5d4b73743327f2033872713e666ba3df9559a7e21e3ac990ca8",
+        "counts": [
+          20,
+          36,
+          16
+        ],
+        "closed": false,
+        "boundary_edges": 8,
+        "channels": []
+      },
+      "concave-profile": {
+        "sha256": "ecf66aeba6ef77c6973837cecd5291fc8df3a250c70751207339930882818fc5",
+        "counts": [
+          16,
+          26,
+          12
+        ],
+        "closed": true,
+        "volume": 12,
+        "channels": []
+      },
+      "curved-sheet": {
+        "sha256": "78446351b60f4ff7bd5e3cbbe5cad9e8efd20ac9a404aafe167db900592569c6",
+        "counts": [
+          58,
+          160,
+          104
+        ],
+        "closed": true,
+        "channels": [
+          "colors"
+        ]
+      },
+      "planar-box": {
+        "sha256": "1ae553bc1987e8c79b3bf31169a6a928d626733fdec1b29903b6a2296026d2f1",
+        "counts": [
+          24,
+          44,
+          22
+        ],
+        "closed": true,
+        "channels": [
+          "uv1",
+          "colors"
+        ],
+        "volume_bounds": [
+          36,
+          36.5
+        ]
+      },
+      "concave-region": {
+        "sha256": "ba30c3d6cd1c1c0c08146ce609f690f2ce25ca7c7c1ec0fb015d70e277dc3dff",
+        "counts": [
+          24,
+          42,
+          20
+        ],
+        "closed": true,
+        "volume": 14.515625,
+        "channels": []
+      }
+    }
+  },
+  "exact_stage_mesh_and_glb_equality": false,
+  "reports": {
+    "reference": {
+      "bridge-shell": {
+        "status": "passed",
+        "backend": "explicit-reference",
+        "adapter": null,
+        "stages": {
+          "first": {
+            "counts": [
+              4,
+              4,
+              1
+            ]
+          },
+          "orient": {
+            "counts": [
+              4,
+              4,
+              1
+            ]
+          },
+          "second": {
+            "counts": [
+              8,
+              8,
+              2
+            ]
+          },
+          "joined": {
+            "counts": [
+              20,
+              36,
+              18
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 16.00000000000001,
+            "face_sizes": {
+              "4": 18
+            },
+            "channels": {}
+          },
+          "open": {
+            "counts": [
+              20,
+              36,
+              17
+            ],
+            "boundary_edges": 4,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 10.66666666666667,
+            "face_sizes": {
+              "4": 17
+            },
+            "channels": {}
+          },
+          "open_bottom": {
+            "counts": [
+              20,
+              36,
+              16
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 0,
+            "components": 1,
+            "signed_volume": 10.66666666666667,
+            "face_sizes": {
+              "4": 16
+            },
+            "channels": {}
+          },
+          "finish": {
+            "counts": [
+              20,
+              36,
+              16
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 0,
+            "components": 1,
+            "signed_volume": 10.66666666666667,
+            "face_sizes": {
+              "4": 16
+            },
+            "channels": {}
+          }
+        },
+        "final": {
+          "counts": [
+            20,
+            36,
+            16
+          ],
+          "boundary_edges": 8,
+          "euler_characteristic": 0,
+          "components": 1,
+          "signed_volume": 10.66666666666667,
+          "face_sizes": {
+            "4": 16
+          },
+          "channels": {}
+        },
+        "negative": {
+          "atomic": true,
+          "expected_step": "shell",
+          "diagnostic": {
+            "candidate_count": 0,
+            "candidates": [],
+            "cause": {
+              "code": "unsupported_operation",
+              "condition": "variable shell vertex 84 feature 0.027394129691215727 position [-0.9461349768830486, -0.9730674884415242, 4.016716731312157]: unsupported operation: extrusion exceeds dimension-relative f32 placement bound",
+              "operation": {
+                "kind": "variable_shell",
+                "parameters": {
+                  "faces": [
+                    105,
+                    106,
+                    107,
+                    108,
+                    109,
+                    110,
+                    111,
+                    112,
+                    113,
+                    114,
+                    115,
+                    116,
+                    117,
+                    118,
+                    119,
+                    120
+                  ],
+                  "params": {
+                    "placement": "inward",
+                    "thickness": 0.0625,
+                    "weights": []
+                  }
+                }
+              },
+              "operation_index": 0
+            },
+            "code": "program_failed",
+            "condition": "step_execution_failed",
+            "entity_scope": "unpublished_candidate",
+            "remedy": "revise parameters or the named step; the published document is unchanged",
+            "step": "shell"
+          }
+        },
+        "recovery": {
+          "private_preview_discard": true,
+          "parameter_regeneration": true,
+          "replay": true,
+          "rejection_atomic": true,
+          "undo_redo": true,
+          "native_continuation": true
+        }
+      },
+      "concave-profile": {
+        "status": "passed",
+        "backend": "explicit-reference",
+        "adapter": null,
+        "stages": {
+          "base": {
+            "counts": [
+              6,
+              6,
+              1
+            ],
+            "boundary_edges": 6,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "6": 1
+            },
+            "channels": {}
+          },
+          "solid": {
+            "counts": [
+              12,
+              18,
+              8
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 12.0,
+            "face_sizes": {
+              "6": 2,
+              "4": 6
+            },
+            "channels": {}
+          },
+          "detail": {
+            "counts": [
+              16,
+              26,
+              12
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 11.999999999999998,
+            "face_sizes": {
+              "6": 2,
+              "4": 10
+            },
+            "channels": {}
+          }
+        },
+        "final": {
+          "counts": [
+            16,
+            26,
+            12
+          ],
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "components": 1,
+          "signed_volume": 11.999999999999998,
+          "face_sizes": {
+            "6": 2,
+            "4": 10
+          },
+          "channels": {}
+        },
+        "negative": {
+          "atomic": true,
+          "expected_step": "unsupported_concave_inset",
+          "diagnostic": {
+            "candidate_count": 0,
+            "candidates": [],
+            "cause": {
+              "code": "unsupported_operation",
+              "condition": "inset supports strictly convex faces only",
+              "operation": {
+                "kind": "inset",
+                "parameters": {
+                  "distance": 0.125,
+                  "face": 74
+                }
+              },
+              "operation_index": 0
+            },
+            "code": "program_failed",
+            "condition": "step_execution_failed",
+            "entity_scope": "unpublished_candidate",
+            "remedy": "revise parameters or the named step; the published document is unchanged",
+            "step": "unsupported_concave_inset"
+          }
+        },
+        "recovery": {
+          "private_preview_discard": true,
+          "parameter_regeneration": true,
+          "replay": true,
+          "rejection_atomic": true,
+          "undo_redo": true,
+          "native_continuation": true
+        }
+      },
+      "curved-sheet": {
+        "status": "failed",
+        "error": "Unexpected response to prepare: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'unsupported_operation', 'condition': 'curved region requires a quad patch without face holes', 'operation': {'kind': 'extrude_normal_region', 'parameters': {'faces': [174, 176], 'params': {'distance': 0.125, 'segments': 1, 'taper': 1.0}}}, 'operation_index': 0}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'normal_finish'}, 'error': 'construction program Some(\"normal_finish\"): step_execution_failed', 'ok': False, 'revision': 0}"
+      },
+      "planar-box": {
+        "status": "failed",
+        "error": "Unexpected response to prepare: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'unsupported_operation', 'condition': 'operation has no game attribute transfer policy; apply topology edits before authoring colors/UV1', 'operation': {'kind': 'inset', 'parameters': {'distance': 0.5, 'face': 10}}, 'operation_index': 0}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'opening'}, 'error': 'construction program Some(\"opening\"): step_execution_failed', 'ok': False, 'revision': 0}"
+      },
+      "concave-region": {
+        "status": "passed",
+        "backend": "explicit-reference",
+        "adapter": null,
+        "stages": {
+          "base": {
+            "counts": [
+              6,
+              6,
+              1
+            ],
+            "boundary_edges": 6,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "6": 1
+            },
+            "channels": {}
+          },
+          "solid": {
+            "counts": [
+              12,
+              18,
+              8
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 12.0,
+            "face_sizes": {
+              "6": 2,
+              "4": 6
+            },
+            "channels": {}
+          },
+          "concave_inset": {
+            "counts": [
+              18,
+              30,
+              14
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 12.0,
+            "face_sizes": {
+              "4": 12,
+              "6": 2
+            },
+            "channels": {}
+          },
+          "finish": {
+            "counts": [
+              24,
+              42,
+              20
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 14.515625,
+            "face_sizes": {
+              "4": 18,
+              "6": 2
+            },
+            "channels": {}
+          }
+        },
+        "final": {
+          "counts": [
+            24,
+            42,
+            20
+          ],
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "components": 1,
+          "signed_volume": 14.515625,
+          "face_sizes": {
+            "4": 18,
+            "6": 2
+          },
+          "channels": {}
+        },
+        "negative": null,
+        "recovery": {
+          "private_preview_discard": true,
+          "parameter_regeneration": true,
+          "replay": true,
+          "rejection_atomic": true,
+          "undo_redo": true,
+          "native_continuation": true
+        }
+      }
+    }
+  }
+}

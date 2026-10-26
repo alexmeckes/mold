@@ -1,5 +1,14 @@
 # Recorded verification
 
+The [core primitive composition pass](../artifacts/core-primitive-composition/README.md)
+broadens existing inset and extrusion contracts and checks frozen planar, concave,
+curved and mixed-face edit chains. Its [verification report](../artifacts/core-primitive-composition/verification.md)
+records **70 distinct focused Rust tests** (including actual Metal), **159 Python
+tests**, strict Clippy and reference smoke. Five workflows complete on both CPU
+and Metal with exact stage meshes/GLB; the original attributed-box bevel rejects
+protected seams, and the bridge-shell extension retains its precision rejection.
+Overall workflow acceptance remains partial. Optimization remains paused.
+
 The [orientation fitting pass](../artifacts/orientation-surface-fitting/README.md)
 adds independent finite normal/tangent constraints, named conflict diagnostics and
 private CPU jobs with progress, cancellation and work budgets. Independent curved

@@ -1,6 +1,13 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [dimensional junctions and multiple blending rows](dimensional-junction-modeling.md):
+Current work: [core primitive composition](core-primitive-composition.md).
+Broaden existing everyday tools and verify their composition across planar, concave,
+curved and mixed triangle/quad inputs. The current pass adds attributed basic inset,
+planar explicit-diagonal cap editing and mixed-region extrusion, preserving existing
+guards. Optimization remains paused. The precise-path dependencies below remain
+open; this ordinary-modeling milestone does not complete them.
+
+Previous work: [dimensional junctions and multiple blending rows](dimensional-junction-modeling.md):
 width, signed depth, shoulder radius and blend length shape a bounded selected
 profile disk before its core is regenerated. Physical joining rows span multiple
 depths and compose with constrained fairing. The independent oblique Y workflow

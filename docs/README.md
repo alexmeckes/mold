@@ -1,5 +1,8 @@
 # Documentation guide
 
+Start with [core primitive composition](core-primitive-composition.md) for the current
+everyday edit-chain improvements and their bounded workflow coverage.
+
 Start with the root [README](../README.md) to build and run the CLI, or the
 [agent guide](agent-guide.md) to choose a request layer and recover edits.
 Use the task groups below to find a feature, then discover its exact request with
@@ -146,7 +149,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Boundary-driven patch fitting](fit-patch-boundary.md): polyline targets and pinned ARAP interior deformation.
 
 - [Curved character regions](curved-character-modeling-plan.md): attached curved extrusion, authored multi-face inset rings and landmark-based contour fitting.
-- [Curved region extrusion](curved-region-extrude.md): quad-disk cap transforms in an authored frame, with segmented quad walls.
+- [Curved region extrusion](curved-region-extrude.md): triangle/quad-disk cap transforms in an authored frame, with segmented quad walls.
 - [Multi-face quad insets](quad-region-inset.md): explicit spatial rings retaining source cap connectivity.
 - [Authored contour fitting](fit-loop-curve.md): closed polylines, exact source landmarks, pins and arc-length spacing.
 - [Subdivision-ready topology](subdivision-topology-plan.md): mixed-face quad replacement, curved inset bands and bounded strip removal.

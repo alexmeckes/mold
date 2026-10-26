@@ -1,6 +1,6 @@
-# Surface-normal quad-region extrusion
+# Surface-normal triangle/quad-region extrusion
 
-`extrude_normal_region` grows or recesses one curved quad disk along its source
+`extrude_normal_region` grows or recesses one curved triangle/quad disk along its source
 vertex normals, retaining the cap graph and its corner fields. Use a positive
 `distance` for a raised curved feature, or a negative distance for an inward
 cavity. `taper` is a positive uniform final scale and `segments` is 1..64.
@@ -34,7 +34,7 @@ signed normal distance before f32 representation. Taper also moves points within
 their source-normal direction when the source depth varies. The existing
 [frame-based extrusion](curved-region-extrude.md) retains its independent semantics.
 
-The selection must be one coherently oriented manifold quad disk of 1..1024 faces,
+The selection must be one coherently oriented manifold triangle/quad disk of 1..1024 faces,
 one 3..64-vertex boundary and no holes. Every source triangle must have cosine
 strictly greater than 0.25 against the region's vector-area mean normal and every
 vertex normal of its face. Each represented cap triangle must retain cosine
@@ -72,3 +72,9 @@ Native checkpoints require `extrude_normal_region_v1` even when the operation
 survives only in retained history or replay receipts. Planning and publication
 validation run on the CPU; the configured executor constructs the recipe. The
 example explicitly chooses reference execution.
+
+Triangle/quad mixtures and all-triangle disks are supported, including triangulated
+`variable_shell` skins. The same topology, precision and contact guards apply.
+For normal extrusion, changing the authored face partition can change vertex
+normals: full incident face area is counted once per vertex. Splitting a warped
+quad into triangles is therefore not promised to produce the same normal field.

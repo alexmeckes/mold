@@ -1,0 +1,62 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 16.87s
+     Running tests/bevel.rs (target/release/deps/bevel-3dc6f036c3b46eaa)
+
+running 9 tests
+test orthogonal_bevel_rejects_sheared_endpoint_neighborhood ... ok
+test isolated_short_edge_keeps_original_width_contract ... ok
+test bevel_network_rejects_disconnected_duplicate_protected_and_oversized_requests ... ok
+test simultaneous_bottom_ring_preserves_face_materials_uvs_and_unaffected_edge_metadata ... ok
+test bevel_rejects_unsupported_width_protected_and_high_valence_endpoints_atomically ... ok
+test attribute_operations_are_strict_and_preserve_geometry_and_identity ... ok
+test simultaneous_two_and_three_edge_corners_share_miters_and_corner_patches ... ok
+test complete_box_edge_network_has_eight_explicit_corner_patches ... ok
+test enclosure_cavity_then_real_outer_edge_bevel_has_expected_volume ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/model.rs (target/release/deps/model-925a203f7351d60c)
+
+running 13 tests
+test face_split_retires_parent_and_records_two_fresh_descendants ... ok
+test conservative_collapse_rejects_surviving_triangle_inversion ... ok
+test collapsing_unprotected_edge_cannot_destroy_adjacent_protected_edge ... ok
+test edge_flip_rejects_exterior_diagonal_in_concave_patch ... ok
+test serialized_operation_and_plan_reject_unknown_fields ... ok
+test split_flip_delete_transform_and_collapse_are_checked ... ok
+test translated_concave_faces_and_oversized_inset_remain_checked ... ok
+test unsupported_and_bad_attributes_never_repair_silently ... ok
+test logical_normal_query_is_deterministic_and_rejects_bad_parameters ... ok
+test bridge_equal_boundary_loops_and_connected_region_extrusion ... ok
+test forged_plans_never_fall_back_to_template_geometry ... ok
+test primitives_and_concave_polygon_triangulate_deterministically ... ok
+test complete_box_extrude_inset_loop_and_atomic_rejection ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/profiles.rs (target/release/deps/profiles-c88361e0473f9508)
+
+running 3 tests
+test concave_outer_and_reversed_input_loops_are_normalized ... ok
+test touching_crossing_outside_nested_duplicate_names_and_bad_offsets_reject ... ok
+test mounting_plate_four_holes_preserves_named_boundaries_and_exact_topology ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/quad_review.rs (target/release/deps/quad_review-5b08dfecdd5095fb)
+
+running 2 tests
+test explicit_quad_diagonal_survives_affine_transform_and_changes_the_surface_when_switched ... ok
+test narrow_bevel_at_large_world_offset_must_not_silently_change_requested_width ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/quad_shading.rs (target/release/deps/quad_shading-11e5fed07b5e5471)
+
+running 3 tests
+test nonplanar_quad_requires_declaration_and_preserves_selected_diagonal ... ok
+test smooth_normals_split_on_flat_faces_and_creased_edges ... ok
+test declared_quad_rejects_fold_degeneracy_and_nonquad_metadata ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

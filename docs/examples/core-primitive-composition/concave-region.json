@@ -1,0 +1,120 @@
+{
+  "name": "concave-region",
+  "program": {
+    "version": 1,
+    "parameters": {
+      "height": {
+        "value": 1,
+        "min": 0.5,
+        "max": 2
+      }
+    },
+    "steps": [
+      {
+        "name": "base",
+        "action": {
+          "kind": "profile",
+          "outer": {
+            "kind": "polygon",
+            "points": [
+              [
+                -2,
+                -2
+              ],
+              [
+                2,
+                -2
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                0,
+                0
+              ],
+              [
+                0,
+                2
+              ],
+              [
+                -2,
+                2
+              ]
+            ]
+          },
+          "holes": []
+        }
+      },
+      {
+        "name": "solid",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "extrude_profile",
+            "height": {
+              "parameter": "height"
+            }
+          }
+        }
+      },
+      {
+        "name": "concave_inset",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "solid",
+              "role": "cap"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "inset_region",
+            "distance": 0.125
+          }
+        }
+      },
+      {
+        "name": "finish",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "concave_inset",
+              "role": "cap"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "extrude",
+            "offset": [
+              0,
+              0,
+              0.25
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "changed_parameters": {
+    "height": 1.25
+  }
+}

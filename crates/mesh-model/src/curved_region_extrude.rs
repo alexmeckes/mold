@@ -1,4 +1,4 @@
-//! Segmented curved quad-disk extrusion with an explicit local transform frame.
+//! Segmented curved triangle/quad-disk extrusion with an explicit local transform frame.
 use super::*;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -96,7 +96,8 @@ pub(crate) fn build(
         .iter()
         .flat_map(|id| {
             let f = &source.faces[id];
-            (0..4).map(move |i| (f.vertices[i], f.vertices[(i + 1) % 4]))
+            (0..f.vertices.len())
+                .map(move |i| (f.vertices[i], f.vertices[(i + 1) % f.vertices.len()]))
         })
         .map(|(a, b)| {
             let d = sub(source.vertices[&b], source.vertices[&a]);
@@ -189,7 +190,7 @@ pub(crate) fn build(
         provenance.insert(id, vec![id]);
     }
     for id in &r.faces {
-        if mesh.faces[id].quad_diagonal.is_none() {
+        if mesh.faces[id].vertices.len() == 4 && mesh.faces[id].quad_diagonal.is_none() {
             mesh.faces.get_mut(id).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
         }
         face_triangles(&mesh, &mesh.faces[id])?;
@@ -292,9 +293,9 @@ pub(crate) fn curved_region(
     let mut uv = BTreeMap::new();
     for &id in &faces {
         let f = &m.faces[&id];
-        if f.vertices.len() != 4 || !f.hole_starts.is_empty() {
+        if !matches!(f.vertices.len(), 3 | 4) || !f.hole_starts.is_empty() {
             return Err(unsupported(
-                "curved region requires a quad patch without face holes",
+                "curved region requires a triangle/quad patch without face holes",
             ));
         }
         for t in face_triangles(m, f)? {

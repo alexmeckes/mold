@@ -1,0 +1,12 @@
+Command: cargo test --release -p mesh-gpu --test core_primitive_composition -- --nocapture
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+    Finished `release` profile [optimized] target(s) in 28.29s
+     Running tests/core_primitive_composition.rs (target/release/deps/core_primitive_composition-0eb4346c2ab8b16d)
+
+running 1 test
+actual GPU adapter: AdapterInfo { name: "Apple M5 Pro", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: "", driver: "", driver_info: "", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }
+test actual_gpu_shell_inset_extrude_and_mixed_region_continuations_match_reference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+

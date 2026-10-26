@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "scope": "Frozen authored chain parameters and invariants; no optimization or universal operation/topology claim.",
+  "fixtures": {
+    "bridge-shell": {
+      "sha256": "84822c234453d5d4b73743327f2033872713e666ba3df9559a7e21e3ac990ca8",
+      "counts": [
+        20,
+        36,
+        16
+      ],
+      "closed": false,
+      "boundary_edges": 8,
+      "channels": []
+    },
+    "concave-profile": {
+      "sha256": "ecf66aeba6ef77c6973837cecd5291fc8df3a250c70751207339930882818fc5",
+      "counts": [
+        16,
+        26,
+        12
+      ],
+      "closed": true,
+      "volume": 12,
+      "channels": []
+    },
+    "curved-sheet": {
+      "sha256": "78446351b60f4ff7bd5e3cbbe5cad9e8efd20ac9a404aafe167db900592569c6",
+      "counts": [
+        58,
+        160,
+        104
+      ],
+      "closed": true,
+      "channels": [
+        "colors"
+      ]
+    },
+    "planar-box": {
+      "sha256": "1ae553bc1987e8c79b3bf31169a6a928d626733fdec1b29903b6a2296026d2f1",
+      "counts": [
+        24,
+        44,
+        22
+      ],
+      "closed": true,
+      "channels": [
+        "uv1",
+        "colors"
+      ],
+      "volume_bounds": [
+        36,
+        36.5
+      ]
+    },
+    "concave-region": {
+      "sha256": "ba30c3d6cd1c1c0c08146ce609f690f2ce25ca7c7c1ec0fb015d70e277dc3dff",
+      "counts": [
+        24,
+        42,
+        20
+      ],
+      "closed": true,
+      "volume": 14.515625,
+      "channels": []
+    }
+  }
+}

@@ -1,0 +1,315 @@
+{
+  "name": "curved-sheet",
+  "program": {
+    "version": 1,
+    "parameters": {
+      "height": {
+        "value": 0.25,
+        "min": 0.125,
+        "max": 0.5
+      }
+    },
+    "steps": [
+      {
+        "name": "base",
+        "action": {
+          "kind": "game_surface",
+          "surface": {
+            "kind": "grid",
+            "size": [
+              4,
+              4
+            ],
+            "divisions": [
+              2,
+              2
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "material": 3
+        }
+      },
+      {
+        "name": "colors",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 4,
+            "max_count": 4
+          },
+          "operation": {
+            "kind": "game",
+            "edit": {
+              "kind": "set_colors",
+              "rgba": [
+                0.25,
+                0.5,
+                0.75,
+                1
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "bend",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "vertex_bounds",
+                "min": [
+                  0,
+                  -2,
+                  0
+                ],
+                "max": [
+                  0,
+                  2,
+                  0
+                ]
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 3,
+            "max_count": 3
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              0,
+              0,
+              0.25
+            ]
+          }
+        }
+      },
+      {
+        "name": "inset",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 4,
+            "max_count": 4
+          },
+          "operation": {
+            "kind": "inset_curved_region",
+            "params": {
+              "projection_normal": [
+                0,
+                0,
+                1
+              ],
+              "rings": [
+                {
+                  "chart_width": 0.25,
+                  "depth": 0
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "raise",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "inset",
+              "role": "cap"
+            },
+            "entity_kind": "face",
+            "min_count": 4,
+            "max_count": 4
+          },
+          "operation": {
+            "kind": "extrude_curved_region",
+            "params": {
+              "direction": [
+                0,
+                0,
+                1
+              ],
+              "offset": [
+                0,
+                0,
+                {
+                  "parameter": "height"
+                }
+              ],
+              "pivot": [
+                0,
+                0,
+                0
+              ],
+              "scale": [
+                1,
+                1
+              ],
+              "segments": 1,
+              "tangent": [
+                1,
+                0,
+                0
+              ],
+              "twist_degrees": 0
+            }
+          }
+        }
+      },
+      {
+        "name": "mixed",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "face_bounds",
+                "min": [
+                  -2,
+                  -2,
+                  0
+                ],
+                "max": [
+                  0,
+                  -1.5,
+                  0.3
+                ],
+                "mode": "contained"
+              }
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "triangulate_faces"
+          }
+        }
+      },
+      {
+        "name": "shell",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "face_bounds",
+                "min": [
+                  -3,
+                  -3,
+                  -1
+                ],
+                "max": [
+                  3,
+                  3,
+                  2
+                ],
+                "mode": "contained"
+              }
+            },
+            "entity_kind": "face",
+            "min_count": 21,
+            "max_count": 21
+          },
+          "operation": {
+            "kind": "variable_shell",
+            "thickness": 0.0625,
+            "placement": "inward",
+            "weights": []
+          }
+        }
+      },
+      {
+        "name": "finish",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "shell",
+              "role": "source.7.front"
+            },
+            "entity_kind": "face",
+            "min_count": 2,
+            "max_count": 2
+          },
+          "operation": {
+            "kind": "extrude",
+            "offset": [
+              0,
+              0,
+              0.125
+            ]
+          }
+        }
+      },
+      {
+        "name": "normal_finish",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "finish",
+              "role": "cap"
+            },
+            "entity_kind": "face",
+            "min_count": 2,
+            "max_count": 2
+          },
+          "operation": {
+            "kind": "extrude_normal_region",
+            "params": {
+              "distance": 0.125,
+              "taper": 1,
+              "segments": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  "changed_parameters": {
+    "height": 0.375
+  }
+}
