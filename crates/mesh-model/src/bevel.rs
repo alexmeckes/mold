@@ -42,6 +42,83 @@ fn corner_pairs(f: &PolyFace) -> Vec<(usize, usize)> {
         })
         .collect()
 }
+
+pub(crate) fn seam_neighborhood(source: &PolyMesh, ids: &[EdgeId]) -> bool {
+    let endpoints = ids
+        .iter()
+        .filter_map(|id| source.edges.get(id))
+        .flat_map(|e| e.vertices)
+        .collect::<BTreeSet<_>>();
+    source
+        .edges
+        .values()
+        .any(|e| e.seam && e.vertices.iter().any(|v| endpoints.contains(v)))
+}
+
+/// Restore authored seams on shortened source edges after edge reconstruction.
+/// A descendant lies on a source edge only when both endpoint stencils are
+/// confined to that edge; unrelated corner miters must never inherit its flag.
+/// Generated patches own separate charts when a seam touches the edited
+/// neighborhood, so every edge of those patches is explicitly a chart boundary.
+pub(crate) fn transfer_seams(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    recipes: &BTreeMap<VertexId, PositionRecipe>,
+    provenance: &BTreeMap<FaceId, Vec<FaceId>>,
+) {
+    let generated = provenance
+        .iter()
+        .filter(|(id, parents)| !source.faces.contains_key(id) && parents.len() > 1)
+        .map(|(&id, _)| id)
+        .collect::<BTreeSet<_>>();
+    let affected = source
+        .vertices
+        .keys()
+        .filter(|id| !out.vertices.contains_key(id))
+        .copied()
+        .collect::<BTreeSet<_>>();
+    let seam_neighborhood = source
+        .edges
+        .values()
+        .any(|e| e.seam && e.vertices.iter().any(|v| affected.contains(v)));
+    let patch_edges = if seam_neighborhood {
+        generated
+            .iter()
+            .flat_map(|id| {
+                let face = &out.faces[id];
+                corner_pairs(face)
+                    .into_iter()
+                    .map(|(i, j)| key([face.vertices[i], face.vertices[j]]))
+                    .collect::<Vec<_>>()
+            })
+            .collect::<BTreeSet<_>>()
+    } else {
+        BTreeSet::new()
+    };
+    let on_edge = |v: VertexId, pair: [VertexId; 2]| {
+        if pair.contains(&v) {
+            return true;
+        }
+        recipes.get(&v).is_some_and(|r| {
+            r.matrix == IDENTITY
+                && r.offset == [0.; 3]
+                && !r.terms.is_empty()
+                && r.terms
+                    .iter()
+                    .all(|term| term.weight == 0. || pair.contains(&term.source))
+        })
+    };
+    for edge in out.edges.values_mut() {
+        if patch_edges.contains(&key(edge.vertices))
+            || source
+                .edges
+                .values()
+                .any(|old| old.seam && edge.vertices.iter().all(|&v| on_edge(v, old.vertices)))
+        {
+            edge.seam = true;
+        }
+    }
+}
 pub(crate) fn apply(
     source: &PolyMesh,
     out: &mut PolyMesh,
@@ -50,7 +127,7 @@ pub(crate) fn apply(
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<BevelOutput, ModelError> {
-    let network = apply_edges(source, out, &[id], width, recipes, provenance)?;
+    let network = apply_network(source, out, &[id], width, false, recipes, provenance)?;
     Ok(BevelOutput {
         bevel_face: network.bevel_faces[0],
         modified_faces: network.modified_faces,
@@ -70,6 +147,11 @@ pub(crate) fn apply_edges(
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
 ) -> Result<NetworkOutput, ModelError> {
+    // Fillet construction consumes this trim without the bevel seam/chart
+    // transfer policy. Keep its historical protected-neighborhood contract.
+    if seam_neighborhood(source, ids) {
+        return Err(unsupported("fillet trim contains protected seam edges"));
+    }
     apply_network(source, out, ids, width, false, recipes, provenance)
 }
 #[allow(clippy::too_many_arguments)]
@@ -199,9 +281,9 @@ pub(crate) fn apply_network(
                 "bevel endpoints must have exactly three incident edges and faces",
             ));
         }
-        if edges.iter().any(|e| e.seam || e.crease != 0.) {
+        if edges.iter().any(|e| e.crease != 0.) {
             return Err(unsupported(
-                "bevel neighborhood contains protected seam/crease edges",
+                "bevel neighborhood contains protected crease edges",
             ));
         }
         let mut directions = vec![];

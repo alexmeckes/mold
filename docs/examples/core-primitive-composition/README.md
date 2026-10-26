@@ -43,3 +43,7 @@ incidence and require shared edges to have opposite winding. Fixture acceptance
 makes no optimization, continuous-surface, universal inset or shell-feasibility
 claim. The unchanged bridge shell negative retains its original controls and
 thickness; no rounding or guard relaxation is permitted to turn it into a pass.
+
+The current driver requires the original attributed box to pass. To reproduce the
+earlier partial report with its older binary, use `--expect-protected-seam-rejection`.
+The historical report and frozen fixture expectations are unchanged.

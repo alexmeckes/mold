@@ -1,7 +1,7 @@
 # Documentation guide
 
-Start with [core primitive composition](core-primitive-composition.md) for the current
-everyday edit-chain improvements and their bounded workflow coverage.
+Start with [seam-aware bevel and mixed surface inset](seam-bevel-mixed-inset.md) for
+the current everyday edit-chain improvements and their bounded workflow coverage.
 
 Start with the root [README](../README.md) to build and run the CLI, or the
 [agent guide](agent-guide.md) to choose a request layer and recover edits.

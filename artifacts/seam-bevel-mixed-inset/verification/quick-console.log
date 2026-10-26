@@ -1,0 +1,5 @@
+Evidence: /Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/seam-bevel-mixed-inset-20261026/quick
+[format] cargo fmt --all --check
+[runner] /Applications/Xcode.app/Contents/Developer/usr/bin/python3 -m unittest discover -s scripts -p test_*.py
+[clippy] cargo clippy --workspace --all-targets -- -D warnings
+clippy failed (101); see /Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/seam-bevel-mixed-inset-20261026/quick/clippy.log

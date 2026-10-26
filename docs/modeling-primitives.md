@@ -66,8 +66,8 @@ Example program edit, targeting a prior profile's `faces` role:
 `ChamferNetwork { edges, width }` extends connected edge finishing beyond the existing
 orthogonal `bevel_edges` contract. It accepts 1–256 unique connected convex interior
 edges with trivalent endpoint neighborhoods and ordinary, unholed incident faces.
-Incident direction pairs must have absolute cosine ≤0.98; protected seam/crease
-neighborhoods reject. Width must be positive and less than half the relevant incident
+Incident direction pairs must have absolute cosine ≤0.98; incident nonzero creases
+reject. Source seams use the [seam-aware bevel policy](seam-bevel-mixed-inset.md). Width must be positive and less than half the relevant incident
 edge lengths. It is **travel along incident edges**, not a constant perpendicular
 face offset or a circular fillet radius.
 

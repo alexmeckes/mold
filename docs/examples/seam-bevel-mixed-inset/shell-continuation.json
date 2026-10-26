@@ -1,0 +1,237 @@
+{
+  "name": "shell-continuation",
+  "program": {
+    "version": 1,
+    "parameters": {
+      "width": {
+        "value": 0.125,
+        "min": 0.0625,
+        "max": 0.25
+      }
+    },
+    "steps": [
+      {
+        "name": "base",
+        "action": {
+          "kind": "game_surface",
+          "surface": {
+            "kind": "grid",
+            "size": [
+              4,
+              4
+            ],
+            "divisions": [
+              2,
+              2
+            ]
+          },
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "material": 3
+        }
+      },
+      {
+        "name": "colors",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 4,
+            "max_count": 4
+          },
+          "operation": {
+            "kind": "game",
+            "edit": {
+              "kind": "set_colors",
+              "rgba": [
+                0.25,
+                0.5,
+                0.75,
+                1
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "uv1",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 4,
+            "max_count": 4
+          },
+          "operation": {
+            "kind": "game",
+            "edit": {
+              "kind": "project_uv",
+              "projection": {
+                "kind": "planar",
+                "origin": [
+                  0,
+                  0,
+                  0
+                ],
+                "u": [
+                  1,
+                  0,
+                  0
+                ],
+                "v": [
+                  0,
+                  1,
+                  0
+                ]
+              },
+              "channel": 1
+            }
+          }
+        }
+      },
+      {
+        "name": "ridge",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "query",
+              "query": {
+                "kind": "vertex_bounds",
+                "min": [
+                  0,
+                  -2,
+                  0
+                ],
+                "max": [
+                  0,
+                  2,
+                  0
+                ]
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 3,
+            "max_count": 3
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              0,
+              0,
+              0.25
+            ]
+          }
+        }
+      },
+      {
+        "name": "shell",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 4,
+            "max_count": 4
+          },
+          "operation": {
+            "kind": "variable_shell",
+            "thickness": 0.0625,
+            "placement": "inward",
+            "weights": []
+          }
+        }
+      },
+      {
+        "name": "inset",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "shell",
+              "role": "source.0.front"
+            },
+            "entity_kind": "face",
+            "min_count": 2,
+            "max_count": 2
+          },
+          "operation": {
+            "kind": "inset_surface_region",
+            "params": {
+              "rings": [
+                {
+                  "width": {
+                    "parameter": "width"
+                  },
+                  "depth": 0
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "finish",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "inset",
+              "role": "cap"
+            },
+            "entity_kind": "face",
+            "min_count": 2,
+            "max_count": 2
+          },
+          "operation": {
+            "kind": "extrude_normal_region",
+            "params": {
+              "distance": 0.125,
+              "taper": 1,
+              "segments": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  "changed_parameters": {
+    "width": 0.1875
+  }
+}

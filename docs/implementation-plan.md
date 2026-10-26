@@ -1,6 +1,11 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [core primitive composition](core-primitive-composition.md).
+Current work: [seam-aware bevel and mixed surface inset](seam-bevel-mixed-inset.md).
+Complete the unchanged attributed-box acceptance and continue topology editing on
+triangulated shells. Preserve authored fields and represented diagonals, with
+explicit crease and precision limits. Optimization remains paused.
+
+Previous work: [core primitive composition](core-primitive-composition.md).
 Broaden existing everyday tools and verify their composition across planar, concave,
 curved and mixed triangle/quad inputs. The current pass adds attributed basic inset,
 planar explicit-diagonal cap editing and mixed-region extrusion, preserving existing

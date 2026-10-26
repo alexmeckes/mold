@@ -373,7 +373,8 @@
       "bounded nonorthogonal angles",
       "width is edge setback",
       "explicit-diagonal strips",
-      "protected metadata rejected"
+      "incident nonzero creases rejected; source seams supported with explicit chart transfer",
+      "Source seams incident to selected endpoints enable seam-aware transfer; any incident nonzero crease still rejects. Existing geometry, topology and precision bounds are unchanged. Fillet tools retain their existing seam rejection."
     ],
     "face_roles": [
       "bevel_faces",
@@ -391,7 +392,8 @@
         "width": 0.1
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged."
   },
   "deform": {
     "selection": "all vertices of complete connected components",
@@ -1456,7 +1458,8 @@
   "bevel": {
     "selection": "one convex prismatic edge",
     "constraints": [
-      "positive width fitting supported convex incident faces"
+      "positive width fitting supported convex incident faces",
+      "Source seams incident to selected endpoints enable seam-aware transfer; any incident nonzero crease still rejects. Existing geometry, topology and precision bounds are unchanged. Fillet tools retain their existing seam rejection."
     ],
     "face_roles": [
       "bevel_faces",
@@ -1469,13 +1472,15 @@
         "width": 0.1
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged."
   },
   "bevel_edges": {
     "selection": "connected orthogonal convex trivalent edges",
     "constraints": [
       "positive width less than half affected edge lengths",
-      "protected metadata rejected"
+      "incident nonzero creases rejected; source seams supported with explicit chart transfer",
+      "Source seams incident to selected endpoints enable seam-aware transfer; any incident nonzero crease still rejects. Existing geometry, topology and precision bounds are unchanged. Fillet tools retain their existing seam rejection."
     ],
     "face_roles": [
       "bevel_faces",
@@ -1493,7 +1498,8 @@
         "width": 0.1
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged."
   },
   "revolve": {
     "selection": "one isolated single-boundary profile",
@@ -11531,16 +11537,17 @@
   },
   "inset_surface_region": {
     "native_capability": "curved_modeling_tools_v1",
-    "selection": "2..32 distinct quads forming one consistently oriented disk, with one 4..64-vertex boundary; planar or explicit bounded warped quads, without a global projection-chart requirement",
+    "selection": "2..32 distinct triangle/quad faces forming one consistently oriented disk, with one 4..64-vertex boundary; planar or explicit bounded warped quads, without a global projection-chart requirement",
     "constraints": [
       "1..4 rings with finite f32 positive strictly increasing absolute width and finite f32 signed depth. Each width and absolute depth is at most 20 percent of the shortest selected source edge. All ring controls accept bounded Scalar program expressions.",
       "At each boundary vertex, incoming and outgoing boundary directions are projected into its frozen selected-face-area normal tangent plane. Supporting-line miters in that local plane are bounded to eight widths. Width is this local tangent-plane control, not a global constant-geodesic or projected-chart width.",
       "Miter direction is projected into an incident represented source triangle, normalized, and traced by its miter travel distance across source triangle hinges, with at most 128 crossings. Missing inward traces, boundary exits, distinct competing traces and excessive source folds reject. Adjacent selected source triangles must have normal dot product at least 0.25.",
       "Ring positions are source-triangle trace hits plus signed depth along normalized barycentrically interpolated frozen source vertex normals. Cap boundary uses the final ring. Cap interior vertices retain source position plus final depth along their frozen normals; no interior redistribution solve or complete source-surface preservation.",
       "Cap face connectivity is retained with new identities. Selected interior vertices must not attach outside the disk. Retiring selected interior seams or nonzero creases reject. Source boundary and outside geometry and fields remain exact.",
-      "Conservative pre-retirement source vertices plus generated guides <=16384 and source faces plus generated quads <=4096; source edges <=32768 and source represented triangles <=16384. Generated guides = boundary_count*rings + cap_interior_count <=64; generated quads = boundary_count*rings + selected_faces <=64.",
+      "Conservative pre-retirement source vertices plus generated guides <=16384 and source faces plus generated faces <=4096; source edges <=32768 and source represented triangles <=16384. Generated guides = boundary_count*rings + cap_interior_count <=64; generated faces = boundary_count*rings + selected_faces <=64.",
       "Original f64 placement targets and represented f32 publication receive local winding, triangle-altitude/edge, precision and full spatial contact/intersection audits. Coordinates <=1e8 times the applicable local feature and rounding error <=2e-6 times it; feature includes source edges, width gaps, nonzero depth changes and generated triangle altitudes. No epsilon welding, collision trimming or automatic repair.",
-      "Direct face arrays, named face selections and count-checked face program targets; regenerate semantic targets after upstream changes. See docs/curved-modeling.md."
+      "Direct face arrays, named face selections and count-checked face program targets; regenerate semantic targets after upstream changes. See docs/curved-modeling.md.",
+      "Triangular caps retain three corners and no diagonal. Explicit source quad caps retain the authored diagonal and reject if it fails; no alternate-diagonal retry. New bands and unmarked quad caps keep the historical zero_two then one_three search. This strengthens the earlier explicit-cap diagonal behavior; regenerating an older explicit-diagonal program may change its output or reject, while stored snapshots remain unchanged."
     ],
     "limits": {
       "selected_faces": {
@@ -11567,7 +11574,9 @@
       "triangle_crossings_per_trace": 128,
       "minimum_adjacent_source_triangle_normal_dot": 0.25,
       "dimension_relative_coordinate_bound": 100000000.0,
-      "dimension_relative_rounding_error": 2e-06
+      "dimension_relative_rounding_error": 2e-06,
+      "generated_faces": 64,
+      "source_faces_plus_generated_faces": 4096
     },
     "attribute_policy": "Uniform selected material/shading, all-or-none optional UV1/colors, and exact coherent shared-vertex UV0/UV1/color fields required. Ring fields use traced source-triangle barycentric interpolation; cap interior fields retain their source values. Source boundary/outside fields and surviving edge policies remain exact. New interior edges are unmarked. Every generated face records all selected source faces as ancestry.",
     "face_roles": [

@@ -179,7 +179,7 @@ pub fn build(
 ) -> Result<OperationPlan, ModelError> {
     if !(2..=32).contains(&faces.len()) || !(1..=4).contains(&params.rings.len()) {
         return Err(invalid(
-            "surface inset requires 2..32 source quads and 1..4 rings",
+            "surface inset requires 2..32 source triangle/quad faces and 1..4 rings",
         ));
     }
     if source.vertices.len() > 16384 || source.edges.len() > 32768 || source.faces.len() > 4096 {
@@ -190,18 +190,20 @@ pub fn build(
     if selected.len() != faces.len() {
         return Err(invalid("surface inset faces must be distinct"));
     }
-    let quads = selected
+    let polygons = selected
         .iter()
         .map(|id| {
             let f = &source.faces[id];
-            if f.vertices.len() != 4 || !f.hole_starts.is_empty() {
-                return Err(unsupported("surface inset requires quads without holes"));
+            if !matches!(f.vertices.len(), 3 | 4) || !f.hole_starts.is_empty() {
+                return Err(unsupported(
+                    "surface inset requires triangle/quad faces without holes",
+                ));
             }
             Ok(f.vertices.clone())
         })
         .collect::<Result<Vec<_>, ModelError>>()?;
-    let (boundary, internal) = quad_junction::disk(&quads, None)?;
-    let vertices = quads.iter().flatten().copied().collect::<BTreeSet<_>>();
+    let (boundary, internal) = quad_junction::disk(&polygons, None)?;
+    let vertices = polygons.iter().flatten().copied().collect::<BTreeSet<_>>();
     let boundary_set = boundary.iter().copied().collect::<BTreeSet<_>>();
     let interior = vertices
         .difference(&boundary_set)
@@ -217,7 +219,7 @@ pub fn build(
         || source.faces.len() + count > 4096
     {
         return Err(unsupported(
-            "surface inset exceeds 64 guides/output quads or topology budgets",
+            "surface inset exceeds 64 guides/output faces or topology budgets",
         ));
     }
     if source
@@ -282,7 +284,7 @@ pub fn build(
             }
             let d = sub(
                 source.vertices[&v],
-                source.vertices[&f.vertices[(i + 1) % 4]],
+                source.vertices[&f.vertices[(i + 1) % f.vertices.len()]],
             );
             min_edge = min_edge.min(dot(d, d).sqrt());
         }
@@ -427,16 +429,18 @@ pub fn build(
             colors.insert(id, colors[&v]);
         }
     }
-    let mut new_quads = vec![];
+    let mut new_faces = vec![];
+    let mut cap_diagonals = vec![];
     let mut expected = vec![];
     for pair in rings.windows(2) {
         for i in 0..n {
-            new_quads.push([
+            new_faces.push(vec![
                 pair[0][i],
                 pair[0][(i + 1) % n],
                 pair[1][(i + 1) % n],
                 pair[1][i],
             ]);
+            cap_diagonals.push(None);
             expected.push(unit(std::array::from_fn(|k| {
                 normals[&boundary[i]][k] + normals[&boundary[(i + 1) % n]][k]
             }))?);
@@ -444,7 +448,8 @@ pub fn build(
     }
     for id in &selected {
         let f = &source.faces[id];
-        new_quads.push(std::array::from_fn(|i| cap_map[&f.vertices[i]]));
+        new_faces.push(f.vertices.iter().map(|v| cap_map[v]).collect());
+        cap_diagonals.push(f.quad_diagonal);
         let mut normal = [0.; 3];
         for t in face_triangles(source, f)? {
             let p = t.map(|i| source.vertices[&f.vertices[i]].map(f64::from));
@@ -455,19 +460,28 @@ pub fn build(
         }
         expected.push(unit(normal)?);
     }
-    quad_junction::disk(&new_quads, Some(&boundary))?;
+    quad_junction::disk(&new_faces, Some(&boundary))?;
     let mut added = vec![];
-    for (q, normal) in new_quads.into_iter().zip(expected) {
+    for ((q, normal), cap_diagonal) in new_faces.into_iter().zip(expected).zip(cap_diagonals) {
         let id = add_face(
             &mut mesh,
-            q.to_vec(),
+            q.clone(),
             q.iter().map(|v| uv[v]).collect(),
             parent.material,
         )?;
         mesh.faces.get_mut(&id).unwrap().shading = parent.shading;
         let mut accepted = false;
-        for diagonal in [QuadDiagonal::ZeroTwo, QuadDiagonal::OneThree] {
-            mesh.faces.get_mut(&id).unwrap().quad_diagonal = Some(diagonal);
+        // Authored cap diagonals define the source surface. Only new bands and
+        // ordinary unmarked quad caps retain the historical diagonal search.
+        let diagonals = if q.len() == 3 {
+            vec![None]
+        } else if let Some(diagonal) = cap_diagonal {
+            vec![Some(diagonal)]
+        } else {
+            vec![Some(QuadDiagonal::ZeroTwo), Some(QuadDiagonal::OneThree)]
+        };
+        for diagonal in diagonals {
+            mesh.faces.get_mut(&id).unwrap().quad_diagonal = diagonal;
             let Ok(indices) = face_triangles(&mesh, &mesh.faces[&id]) else {
                 continue;
             };
@@ -500,10 +514,13 @@ pub fn build(
                 }
             }
             if valid {
-                let [a, b] = ideal_normals.as_slice() else {
-                    return Err(unsupported("surface inset quad must have two triangles"));
-                };
-                valid = dot(*a, *b) > 1e-6 * (dot(*a, *a) * dot(*b, *b)).sqrt();
+                match ideal_normals.as_slice() {
+                    [_] if q.len() == 3 => {}
+                    [a, b] if q.len() == 4 => {
+                        valid = dot(*a, *b) > 1e-6 * (dot(*a, *a) * dot(*b, *b)).sqrt();
+                    }
+                    _ => return Err(unsupported("surface inset face triangle count mismatch")),
+                }
             }
             if valid {
                 feature = candidate_feature;

@@ -225,6 +225,8 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--mode', choices=['reference', 'gpu', 'both'], default='both')
     parser.add_argument('--baseline', action='store_true', help='retain failures without claiming acceptance')
+    parser.add_argument('--expect-protected-seam-rejection', action='store_true',
+                        help='reproduce the historical pre-seam-bevel partial acceptance check')
     args = parser.parse_args()
     output = fresh_output(args.out)
     binary = args.binary.resolve()
@@ -243,7 +245,8 @@ def main():
         reports[mode], results[mode] = {}, {}
         for name, fixture in fixtures.items():
             try:
-                report, meshes, glb = run_case(binary, output/mode/name, mode == 'reference', fixture, manifest['fixtures'][name], not args.baseline)
+                report, meshes, glb = run_case(binary, output/mode/name, mode == 'reference', fixture, manifest['fixtures'][name],
+                    args.expect_protected_seam_rejection and not args.baseline)
                 reports[mode][name] = dict(status=report.pop('status', 'passed'), **report)
                 results[mode][name] = (meshes, glb)
             except (AssertionError, RuntimeError, TimeoutError) as error:

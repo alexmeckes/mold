@@ -3579,8 +3579,15 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             roles.insert("modified_faces".into(), output.modified_faces);
         }
         Operation::BevelEdges { edges, width } => {
-            let result =
-                bevel::apply_edges(source, &mut m, edges, *width, &mut recipes, &mut provenance)?;
+            let result = bevel::apply_network(
+                source,
+                &mut m,
+                edges,
+                *width,
+                false,
+                &mut recipes,
+                &mut provenance,
+            )?;
             roles.insert("bevel_faces".into(), result.bevel_faces);
             roles.insert("corner_faces".into(), result.corner_faces);
             roles.insert("modified_faces".into(), result.modified_faces);
@@ -4130,13 +4137,27 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             }
         }
     }
+    let seam_bevel = match operation {
+        Operation::Bevel { edge, .. } => bevel::seam_neighborhood(source, &[*edge]),
+        Operation::BevelEdges { edges, .. } | Operation::ChamferNetwork { edges, .. } => {
+            bevel::seam_neighborhood(source, edges)
+        }
+        _ => false,
+    };
     if matches!(
         operation,
         Operation::Bevel { .. } | Operation::BevelEdges { .. } | Operation::ChamferNetwork { .. }
     ) {
-        attribute_transfer::bevel(source, &mut m, &recipes, &provenance)?;
+        if seam_bevel {
+            attribute_transfer::seam_bevel(source, &mut m, &recipes, &provenance)?;
+        } else {
+            attribute_transfer::bevel(source, &mut m, &recipes, &provenance)?;
+        }
     }
     rebuild_edges(&mut m)?;
+    if seam_bevel {
+        bevel::transfer_seams(source, &mut m, &recipes, &provenance);
+    }
     for edge in m.edges.values_mut() {
         if let Some(&(seam, crease)) = revolve_edge_attributes.get(&key(edge.vertices)) {
             edge.seam = seam;

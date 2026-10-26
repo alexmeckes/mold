@@ -1,5 +1,16 @@
 # Recorded verification
 
+The [seam-aware bevel and mixed surface inset pass](../artifacts/seam-bevel-mixed-inset/README.md)
+completes the unchanged original attributed-box chain and two new mixed/shell
+inset→extrude workflows on CPU and actual Apple M5 Pro/Metal, with exact stage
+meshes and exports. **50 distinct focused Rust tests**, **165 Python tests**,
+strict workspace Clippy and reference smoke pass. The earlier six-case suite
+also passes on reference. Incident bevel creases, fillet seams and the separate
+bridge-shell precision case remain bounded rejections. Explicit inset cap
+diagonal retention is an intentional regeneration behavior change documented
+in the [exact verification scope](../artifacts/seam-bevel-mixed-inset/verification.md).
+The full workspace runtime suite was not rerun. Optimization remains paused.
+
 The [core primitive composition pass](../artifacts/core-primitive-composition/README.md)
 broadens existing inset and extrusion contracts and checks frozen planar, concave,
 curved and mixed-face edit chains. Its [verification report](../artifacts/core-primitive-composition/verification.md)

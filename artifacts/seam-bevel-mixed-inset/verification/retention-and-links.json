@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "retained_hashes": {
+    "artifacts/seam-bevel-mixed-inset/first-attempt/files.json": 65,
+    "artifacts/seam-bevel-mixed-inset/baseline/files.json": 53,
+    "artifacts/seam-bevel-mixed-inset/workflow/files.json": 158,
+    "artifacts/seam-bevel-mixed-inset/core-reference/files.json": 131
+  },
+  "relative_markdown_links_checked": 413,
+  "original_fixture_unchanged": true,
+  "new_fixture_hashes_match": true,
+  "diff_check": "passed",
+  "original_expected_gates_unchanged": true
+}

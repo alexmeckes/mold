@@ -84,7 +84,7 @@ fn bevel_rejects_unsupported_width_protected_and_high_valence_endpoints_atomical
     }
     assert_eq!(m, before);
     let mut protected = m.clone();
-    protected.edges.get_mut(&edge).unwrap().seam = true;
+    protected.edges.get_mut(&edge).unwrap().crease = 1.;
     assert!(plan(&protected, &Operation::Bevel { edge, width: 0.1 }).is_err());
     let top = select_normal(&m, [0., 0., 1.], 0.999).unwrap()[0];
     let inset = apply(

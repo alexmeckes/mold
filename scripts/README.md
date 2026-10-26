@@ -92,3 +92,10 @@ panel's unchanged quality gate when interpreting these reports.
 planar, concave, curved and mixed-face edit chains, native/parameter recovery and
 exact reference/actual-GPU stage meshes and GLB bytes. The bridge shell rejection
 is an explicit negative case. `--baseline` records failures without claiming acceptance.
+
+`verify_seam_bevel_mixed_inset.py --mode both --out FRESH_PATH` checks the unchanged
+original attributed-box acceptance and frozen mixed-sheet/shell inset→extrude
+continuations, with native recovery and exact CPU/Metal meshes and exports.
+The earlier core-composition driver now requires full original-box acceptance by
+default; `--expect-protected-seam-rejection` reproduces its historical partial check
+only with an older binary.

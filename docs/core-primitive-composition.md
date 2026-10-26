@@ -1,5 +1,9 @@
 # Core primitive composition
 
+This guide records the earlier composition milestone. The follow-up
+[seam-aware bevel and mixed surface inset](seam-bevel-mixed-inset.md) addresses its
+attributed-box bevel blocker. Historical reports and fixtures below remain unchanged.
+
 The engine has a broad set of construction and editing tools. This pass broadens
 three existing contracts so their outputs remain useful as inputs to subsequent
 edits. It adds no operation names and makes no performance claim. Optimization
@@ -59,8 +63,10 @@ The verifier checks each stage, count-checked program targets, independent topol
 and volume expectations, fields, private preview/discard, parameter regeneration,
 replay, rejection atomicity, undo/redo and native reopening followed by regeneration.
 Both mode requires actual GPU execution and exact CPU/GPU stage meshes and GLB bytes
-for successful outputs, plus matching rejection signatures. The overall report is
-`partial` while the original attributed-box acceptance remains unfulfilled.
+for successful outputs, plus matching rejection signatures. The earlier retained report is `partial` because the original attributed-box
+acceptance was unfulfilled. The driver now requires full acceptance by default;
+use `--expect-protected-seam-rejection` only to reproduce that historical check
+with an older binary.
 See [retained results](../artifacts/core-primitive-composition/README.md) for the
 specific hardware, binary and limitations; this is a bounded fixture suite, not
 universal composition support.

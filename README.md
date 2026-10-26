@@ -30,10 +30,10 @@ surfaces, and bounded quad templates are not general automatic retopology.
 Use the [documentation index](docs/README.md) to find the relevant feature guide,
 then discover the operation's exact contract before constructing requests.
 
-Current work is [core primitive composition](docs/core-primitive-composition.md):
-attribute-preserving inset, planar explicit-diagonal cap editing and mixed
-triangle/quad region extrusion. The bounded workflow suite checks continued edits
-and recovery; optimization remains paused.
+Current work is [seam-aware beveling and mixed surface inset](docs/seam-bevel-mixed-inset.md):
+editing after UV/color authoring and continuing topology edits on triangulated
+shells. This extends the [core primitive composition](docs/core-primitive-composition.md)
+work; optimization remains paused.
 
 Earlier [dimensional junction modeling](docs/dimensional-junction-modeling.md#explicit-normal-offset-chart-mode)
 remains partially accepted.

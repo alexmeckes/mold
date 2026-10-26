@@ -1,0 +1,14 @@
+Command: cargo test --release -p mesh-document --lib program_curved_modeling::tests
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 48.10s
+     Running unittests src/lib.rs (target/release/deps/mesh_document-8c87f3b6f57f88ea)
+
+running 5 tests
+test program_curved_modeling::tests::geometric_scalars_compile_without_rounding_bevel_controls ... ok
+test program_curved_modeling::tests::curved_target_kind_counts_dependencies_and_late_failures_are_atomic ... ok
+test program_curved_modeling::tests::named_selection_curved_modeling_preview_commit_and_undo ... ok
+test program_curved_modeling::tests::curved_targets_resolve_again_when_upstream_counts_change ... ok
+test program_curved_modeling::tests::curved_modeling_programs_preview_regenerate_replay_history_and_native_continue ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 231 filtered out; finished in 0.22s
+

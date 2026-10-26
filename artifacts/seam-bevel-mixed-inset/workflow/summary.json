@@ -1,0 +1,1189 @@
+{
+  "status": "passed",
+  "binary_sha256": "f2b2e86e6e1f5d6d81925c7ea01e766cd4758fbffa53daa761286e3e26818bc6",
+  "driver_sha256": "9497507e4e653b951e749b1784329d6423122848bc03b6800d9e90fb0f3b77b8",
+  "frozen_fixtures": {
+    "version": 1,
+    "original_planar_box": {
+      "path": "docs/examples/core-primitive-composition/planar-box.json",
+      "sha256": "1ae553bc1987e8c79b3bf31169a6a928d626733fdec1b29903b6a2296026d2f1",
+      "expected": {
+        "sha256": "1ae553bc1987e8c79b3bf31169a6a928d626733fdec1b29903b6a2296026d2f1",
+        "counts": [
+          24,
+          44,
+          22
+        ],
+        "closed": true,
+        "channels": [
+          "uv1",
+          "colors"
+        ],
+        "volume_bounds": [
+          36,
+          36.5
+        ]
+      }
+    },
+    "fixtures": {
+      "mixed-sheet": {
+        "sha256": "7ffa53d2ab786f5fd28cb85a1dc92e518fe88b0f0d2e313af069336ac34a4508",
+        "counts": [
+          25,
+          45,
+          21
+        ],
+        "closed": false,
+        "euler_characteristic": 1,
+        "channels": [
+          "colors",
+          "uv1"
+        ]
+      },
+      "shell-continuation": {
+        "sha256": "aeff079181a9a05319c04bf88d3438b9923bd431cf4a0cafe6b4b62a5e09bc1e",
+        "counts": [
+          26,
+          64,
+          40
+        ],
+        "closed": true,
+        "euler_characteristic": 2,
+        "channels": [
+          "colors",
+          "uv1"
+        ]
+      }
+    }
+  },
+  "exact_stage_mesh_and_glb_equality": true,
+  "original_acceptance_complete": true,
+  "reports": {
+    "reference": {
+      "original-planar-box": {
+        "backend": "explicit-reference",
+        "adapter": null,
+        "stages": {
+          "base": {
+            "counts": [
+              8,
+              12,
+              6
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 32.0,
+            "face_sizes": {
+              "4": 6
+            },
+            "channels": {}
+          },
+          "material": {
+            "counts": [
+              8,
+              12,
+              6
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 32.0,
+            "face_sizes": {
+              "4": 6
+            },
+            "channels": {}
+          },
+          "colors": {
+            "counts": [
+              8,
+              12,
+              6
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 32.0,
+            "face_sizes": {
+              "4": 6
+            },
+            "channels": {
+              "colors": 6
+            }
+          },
+          "uv1": {
+            "counts": [
+              8,
+              12,
+              6
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 32.0,
+            "face_sizes": {
+              "4": 6
+            },
+            "channels": {
+              "colors": 6,
+              "uv1": 6
+            }
+          },
+          "opening": {
+            "counts": [
+              12,
+              20,
+              10
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 32.0,
+            "face_sizes": {
+              "4": 10
+            },
+            "channels": {
+              "colors": 10,
+              "uv1": 10
+            }
+          },
+          "rise": {
+            "counts": [
+              16,
+              28,
+              14
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 36.49999999999999,
+            "face_sizes": {
+              "4": 14
+            },
+            "channels": {
+              "colors": 14,
+              "uv1": 14
+            }
+          },
+          "bevel": {
+            "counts": [
+              20,
+              36,
+              18
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 36.37760416666666,
+            "face_sizes": {
+              "4": 18
+            },
+            "channels": {
+              "colors": 18,
+              "uv1": 18
+            }
+          },
+          "finish": {
+            "counts": [
+              24,
+              44,
+              22
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 36.37760416666666,
+            "face_sizes": {
+              "4": 22
+            },
+            "channels": {
+              "colors": 22,
+              "uv1": 22
+            }
+          }
+        },
+        "final": {
+          "counts": [
+            24,
+            44,
+            22
+          ],
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "components": 1,
+          "signed_volume": 36.37760416666666,
+          "face_sizes": {
+            "4": 22
+          },
+          "channels": {
+            "colors": 22,
+            "uv1": 22
+          }
+        },
+        "negative": null,
+        "recovery": {
+          "private_preview_discard": true,
+          "parameter_regeneration": true,
+          "replay": true,
+          "rejection_atomic": true,
+          "undo_redo": true,
+          "native_continuation": true
+        },
+        "status": "passed",
+        "unchanged_original_program": true
+      },
+      "mixed-sheet": {
+        "status": "passed",
+        "backend": "explicit-reference",
+        "adapter": null,
+        "stages": {
+          "base": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {}
+          },
+          "colors": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4
+            }
+          },
+          "uv1": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4,
+              "uv1": 4
+            }
+          },
+          "ridge": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 1.3333333333333333,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4,
+              "uv1": 4
+            }
+          },
+          "mixed": {
+            "counts": [
+              9,
+              13,
+              5
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 1.3333333333333333,
+            "face_sizes": {
+              "4": 3,
+              "3": 2
+            },
+            "channels": {
+              "colors": 5,
+              "uv1": 5
+            }
+          },
+          "inset": {
+            "counts": [
+              17,
+              29,
+              13
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 1.3333333044623334,
+            "face_sizes": {
+              "4": 11,
+              "3": 2
+            },
+            "channels": {
+              "colors": 13,
+              "uv1": 13
+            },
+            "retention": {
+              "exact_outside_faces": 0,
+              "exact_retained_vertices": 8
+            },
+            "fields": {
+              "linear_source_uv1_max_error": 9.71445146547012e-17,
+              "tolerance": 2e-06,
+              "uniform_rgba_exact": true
+            },
+            "cap_face_sizes": [
+              3,
+              3,
+              4,
+              4,
+              4
+            ]
+          },
+          "finish": {
+            "counts": [
+              25,
+              45,
+              21
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 3.106267067510443,
+            "face_sizes": {
+              "4": 19,
+              "3": 2
+            },
+            "channels": {
+              "colors": 21,
+              "uv1": 21
+            }
+          }
+        },
+        "final": {
+          "counts": [
+            25,
+            45,
+            21
+          ],
+          "boundary_edges": 8,
+          "euler_characteristic": 1,
+          "components": 1,
+          "signed_volume": 3.106267067510443,
+          "face_sizes": {
+            "4": 19,
+            "3": 2
+          },
+          "channels": {
+            "colors": 21,
+            "uv1": 21
+          }
+        },
+        "negative": {
+          "out_of_range_atomic": true,
+          "diagnostic": {
+            "candidate_count": 0,
+            "candidates": [],
+            "cause": null,
+            "code": "program_failed",
+            "condition": "invalid parameter or bounds: width",
+            "entity_scope": "unpublished_candidate",
+            "remedy": "revise parameters or the named step; the published document is unchanged",
+            "step": null
+          }
+        },
+        "recovery": {
+          "private_preview_discard": true,
+          "parameter_regeneration": true,
+          "replay": true,
+          "rejection_atomic": true,
+          "undo_redo": true,
+          "native_continuation": true
+        }
+      },
+      "shell-continuation": {
+        "status": "passed",
+        "backend": "explicit-reference",
+        "adapter": null,
+        "stages": {
+          "base": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {}
+          },
+          "colors": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4
+            }
+          },
+          "uv1": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4,
+              "uv1": 4
+            }
+          },
+          "ridge": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 1.3333333333333333,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4,
+              "uv1": 4
+            }
+          },
+          "shell": {
+            "counts": [
+              18,
+              48,
+              32
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 1.0021699972610958,
+            "face_sizes": {
+              "3": 32
+            },
+            "channels": {
+              "colors": 32,
+              "uv1": 32
+            },
+            "normal_offsets": {
+              "normal_offset_pairs": 9,
+              "thickness": 0.0625,
+              "maximum_position_error": 9.18766174251573e-09,
+              "tolerance": 1.25e-07,
+              "source_front_triangles_verified": 8,
+              "ordinary_convex_quad_policy": "first ear (3,0,1), final (1,2,3)"
+            }
+          },
+          "inset": {
+            "counts": [
+              22,
+              56,
+              36
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 1.002169984138377,
+            "face_sizes": {
+              "4": 4,
+              "3": 32
+            },
+            "channels": {
+              "colors": 36,
+              "uv1": 36
+            },
+            "retention": {
+              "exact_outside_faces": 30,
+              "exact_retained_vertices": 18
+            },
+            "fields": {
+              "linear_source_uv1_max_error": 0.0,
+              "tolerance": 2e-06,
+              "uniform_rgba_exact": true
+            },
+            "cap_face_sizes": [
+              3,
+              3
+            ]
+          },
+          "finish": {
+            "counts": [
+              26,
+              64,
+              40
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 1.3883872274136317,
+            "face_sizes": {
+              "4": 8,
+              "3": 32
+            },
+            "channels": {
+              "colors": 40,
+              "uv1": 40
+            }
+          }
+        },
+        "final": {
+          "counts": [
+            26,
+            64,
+            40
+          ],
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "components": 1,
+          "signed_volume": 1.3883872274136317,
+          "face_sizes": {
+            "4": 8,
+            "3": 32
+          },
+          "channels": {
+            "colors": 40,
+            "uv1": 40
+          }
+        },
+        "negative": {
+          "out_of_range_atomic": true,
+          "diagnostic": {
+            "candidate_count": 0,
+            "candidates": [],
+            "cause": null,
+            "code": "program_failed",
+            "condition": "invalid parameter or bounds: width",
+            "entity_scope": "unpublished_candidate",
+            "remedy": "revise parameters or the named step; the published document is unchanged",
+            "step": null
+          }
+        },
+        "recovery": {
+          "private_preview_discard": true,
+          "parameter_regeneration": true,
+          "replay": true,
+          "rejection_atomic": true,
+          "undo_redo": true,
+          "native_continuation": true
+        }
+      }
+    },
+    "gpu": {
+      "original-planar-box": {
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "stages": {
+          "base": {
+            "counts": [
+              8,
+              12,
+              6
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 32.0,
+            "face_sizes": {
+              "4": 6
+            },
+            "channels": {}
+          },
+          "material": {
+            "counts": [
+              8,
+              12,
+              6
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 32.0,
+            "face_sizes": {
+              "4": 6
+            },
+            "channels": {}
+          },
+          "colors": {
+            "counts": [
+              8,
+              12,
+              6
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 32.0,
+            "face_sizes": {
+              "4": 6
+            },
+            "channels": {
+              "colors": 6
+            }
+          },
+          "uv1": {
+            "counts": [
+              8,
+              12,
+              6
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 32.0,
+            "face_sizes": {
+              "4": 6
+            },
+            "channels": {
+              "colors": 6,
+              "uv1": 6
+            }
+          },
+          "opening": {
+            "counts": [
+              12,
+              20,
+              10
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 32.0,
+            "face_sizes": {
+              "4": 10
+            },
+            "channels": {
+              "colors": 10,
+              "uv1": 10
+            }
+          },
+          "rise": {
+            "counts": [
+              16,
+              28,
+              14
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 36.49999999999999,
+            "face_sizes": {
+              "4": 14
+            },
+            "channels": {
+              "colors": 14,
+              "uv1": 14
+            }
+          },
+          "bevel": {
+            "counts": [
+              20,
+              36,
+              18
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 36.37760416666666,
+            "face_sizes": {
+              "4": 18
+            },
+            "channels": {
+              "colors": 18,
+              "uv1": 18
+            }
+          },
+          "finish": {
+            "counts": [
+              24,
+              44,
+              22
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 36.37760416666666,
+            "face_sizes": {
+              "4": 22
+            },
+            "channels": {
+              "colors": 22,
+              "uv1": 22
+            }
+          }
+        },
+        "final": {
+          "counts": [
+            24,
+            44,
+            22
+          ],
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "components": 1,
+          "signed_volume": 36.37760416666666,
+          "face_sizes": {
+            "4": 22
+          },
+          "channels": {
+            "colors": 22,
+            "uv1": 22
+          }
+        },
+        "negative": null,
+        "recovery": {
+          "private_preview_discard": true,
+          "parameter_regeneration": true,
+          "replay": true,
+          "rejection_atomic": true,
+          "undo_redo": true,
+          "native_continuation": true
+        },
+        "status": "passed",
+        "unchanged_original_program": true
+      },
+      "mixed-sheet": {
+        "status": "passed",
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "stages": {
+          "base": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {}
+          },
+          "colors": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4
+            }
+          },
+          "uv1": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4,
+              "uv1": 4
+            }
+          },
+          "ridge": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 1.3333333333333333,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4,
+              "uv1": 4
+            }
+          },
+          "mixed": {
+            "counts": [
+              9,
+              13,
+              5
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 1.3333333333333333,
+            "face_sizes": {
+              "4": 3,
+              "3": 2
+            },
+            "channels": {
+              "colors": 5,
+              "uv1": 5
+            }
+          },
+          "inset": {
+            "counts": [
+              17,
+              29,
+              13
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 1.3333333044623334,
+            "face_sizes": {
+              "4": 11,
+              "3": 2
+            },
+            "channels": {
+              "colors": 13,
+              "uv1": 13
+            },
+            "retention": {
+              "exact_outside_faces": 0,
+              "exact_retained_vertices": 8
+            },
+            "fields": {
+              "linear_source_uv1_max_error": 9.71445146547012e-17,
+              "tolerance": 2e-06,
+              "uniform_rgba_exact": true
+            },
+            "cap_face_sizes": [
+              3,
+              3,
+              4,
+              4,
+              4
+            ]
+          },
+          "finish": {
+            "counts": [
+              25,
+              45,
+              21
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 3.106267067510443,
+            "face_sizes": {
+              "4": 19,
+              "3": 2
+            },
+            "channels": {
+              "colors": 21,
+              "uv1": 21
+            }
+          }
+        },
+        "final": {
+          "counts": [
+            25,
+            45,
+            21
+          ],
+          "boundary_edges": 8,
+          "euler_characteristic": 1,
+          "components": 1,
+          "signed_volume": 3.106267067510443,
+          "face_sizes": {
+            "4": 19,
+            "3": 2
+          },
+          "channels": {
+            "colors": 21,
+            "uv1": 21
+          }
+        },
+        "negative": {
+          "out_of_range_atomic": true,
+          "diagnostic": {
+            "candidate_count": 0,
+            "candidates": [],
+            "cause": null,
+            "code": "program_failed",
+            "condition": "invalid parameter or bounds: width",
+            "entity_scope": "unpublished_candidate",
+            "remedy": "revise parameters or the named step; the published document is unchanged",
+            "step": null
+          }
+        },
+        "recovery": {
+          "private_preview_discard": true,
+          "parameter_regeneration": true,
+          "replay": true,
+          "rejection_atomic": true,
+          "undo_redo": true,
+          "native_continuation": true
+        }
+      },
+      "shell-continuation": {
+        "status": "passed",
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "stages": {
+          "base": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {}
+          },
+          "colors": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4
+            }
+          },
+          "uv1": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 0.0,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4,
+              "uv1": 4
+            }
+          },
+          "ridge": {
+            "counts": [
+              9,
+              12,
+              4
+            ],
+            "boundary_edges": 8,
+            "euler_characteristic": 1,
+            "components": 1,
+            "signed_volume": 1.3333333333333333,
+            "face_sizes": {
+              "4": 4
+            },
+            "channels": {
+              "colors": 4,
+              "uv1": 4
+            }
+          },
+          "shell": {
+            "counts": [
+              18,
+              48,
+              32
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 1.0021699972610958,
+            "face_sizes": {
+              "3": 32
+            },
+            "channels": {
+              "colors": 32,
+              "uv1": 32
+            },
+            "normal_offsets": {
+              "normal_offset_pairs": 9,
+              "thickness": 0.0625,
+              "maximum_position_error": 9.18766174251573e-09,
+              "tolerance": 1.25e-07,
+              "source_front_triangles_verified": 8,
+              "ordinary_convex_quad_policy": "first ear (3,0,1), final (1,2,3)"
+            }
+          },
+          "inset": {
+            "counts": [
+              22,
+              56,
+              36
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 1.002169984138377,
+            "face_sizes": {
+              "4": 4,
+              "3": 32
+            },
+            "channels": {
+              "colors": 36,
+              "uv1": 36
+            },
+            "retention": {
+              "exact_outside_faces": 30,
+              "exact_retained_vertices": 18
+            },
+            "fields": {
+              "linear_source_uv1_max_error": 0.0,
+              "tolerance": 2e-06,
+              "uniform_rgba_exact": true
+            },
+            "cap_face_sizes": [
+              3,
+              3
+            ]
+          },
+          "finish": {
+            "counts": [
+              26,
+              64,
+              40
+            ],
+            "boundary_edges": 0,
+            "euler_characteristic": 2,
+            "components": 1,
+            "signed_volume": 1.3883872274136317,
+            "face_sizes": {
+              "4": 8,
+              "3": 32
+            },
+            "channels": {
+              "colors": 40,
+              "uv1": 40
+            }
+          }
+        },
+        "final": {
+          "counts": [
+            26,
+            64,
+            40
+          ],
+          "boundary_edges": 0,
+          "euler_characteristic": 2,
+          "components": 1,
+          "signed_volume": 1.3883872274136317,
+          "face_sizes": {
+            "4": 8,
+            "3": 32
+          },
+          "channels": {
+            "colors": 40,
+            "uv1": 40
+          }
+        },
+        "negative": {
+          "out_of_range_atomic": true,
+          "diagnostic": {
+            "candidate_count": 0,
+            "candidates": [],
+            "cause": null,
+            "code": "program_failed",
+            "condition": "invalid parameter or bounds: width",
+            "entity_scope": "unpublished_candidate",
+            "remedy": "revise parameters or the named step; the published document is unchanged",
+            "step": null
+          }
+        },
+        "recovery": {
+          "private_preview_discard": true,
+          "parameter_regeneration": true,
+          "replay": true,
+          "rejection_atomic": true,
+          "undo_redo": true,
+          "native_continuation": true
+        }
+      }
+    }
+  }
+}

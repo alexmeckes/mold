@@ -1,6 +1,6 @@
 # Local surface insets and quad-chain bevels
 
-`inset_surface_region` adds width-driven rings to a curved or concave quad disk.
+`inset_surface_region` adds width-driven rings to a curved or concave triangle/quad disk.
 `bevel_quad_chain` replaces a two-sided quad collar around an unbranched chain or
 loop, including ordinary valence-four cage vertices. Both retain the outer
 attachment to the source mesh, expose named continuation outputs, and reject an
@@ -53,21 +53,26 @@ quad diagonals determine the triangle surface used by the trace.
 Every ring is absolute from the original boundary and surface. Ring widths must
 be finite, positive and strictly increasing; depths must be finite and signed.
 The magnitude of depth and each width cannot exceed 20 percent of the shortest
-selected source quad edge. After tracing, `depth` displaces a ring point along
+selected source face edge. After tracing, `depth` displaces a ring point along
 the normalized barycentric interpolation of source vertex normals. Source vertex
 normals sum the area vectors of incident selected faces, giving every corner of a
 face the same face contribution. Each generated vertex samples source UV0,
 optional UV1 and colors from its trace triangle before depth displacement.
 
-The final cap retains the source quad graph. Its boundary maps to the last ring;
+The final cap retains the source triangle/quad graph. Its boundary maps to the last ring;
 its interior vertices keep their source tangential positions and move only by the
 last ring's depth along their frozen source normals. Interior fields are copied.
-The inset does not redistribute cap interior vertices to make room for rings.
+Triangular caps have no diagonal. Explicit quad caps retain their source diagonal;
+an invalid result rejects without trying the alternate diagonal. Unmarked quad
+caps and new bands retain the historical `zero_two` then `one_three` search.
+Previously, explicit caps also searched diagonals; stored native snapshots remain
+unchanged, but regenerating those older programs may produce a different cap or
+reject. The inset does not redistribute cap interior vertices to make room for rings.
 Narrow or strongly curved caps that cannot accommodate this construction reject.
 New faces can span several source triangles, so zero-depth rings do not promise
 identical coverage of the original piecewise triangle surface.
 
-The selection must be a connected oriented disk of 2..32 distinct quads without
+The selection must be a connected oriented disk of 2..32 distinct triangle/quad faces without
 holes, with a simple 4..64-vertex boundary. Curved, explicitly warped source quads
 are supported within the kernel's quad bounds. Adjacent source triangle normals
 must have dot product at least 0.25, approximately a 75.5-degree fold limit. Source
@@ -77,11 +82,11 @@ every selected face. Shared-vertex UV0, UV1 and color values must agree. Retirin
 an interior seam or nonzero crease rejects.
 
 With boundary count B, ring count R and original interior-vertex count I, there
-are B*R+I generated guides and B*R+F generated quads for F selected faces. Both
+are B*R+I generated guides and B*R+F generated faces for F selected faces. Both
 counts are at most 64, and R is 1..4. The source has at most 16384 vertices,
 32768 edges, 4096 faces and 16384 represented triangles. Conservative bounds
 before retirement require source vertices plus guides <=16384 and source faces
-plus generated quads <=4096. Original outer boundary positions and edge IDs,
+plus generated faces <=4096. Original outer boundary positions and edge IDs,
 outside faces, and retained edge seam/crease policies remain unchanged. New edges
 have no seam or crease marks. Each new face records every selected source face as
 its provenance.

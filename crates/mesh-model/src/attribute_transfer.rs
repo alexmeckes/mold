@@ -48,6 +48,109 @@ pub(crate) fn bevel(
     )
 }
 
+/// Seam-domain network patches own their UV1 chart. Their colors use a
+/// deterministic source chart at each corner: the lowest-ID incident parent
+/// containing the complete affine position stencil. No chart averaging occurs.
+/// Retained faces use their own source charts exactly as in legacy bevels.
+pub(crate) fn seam_bevel(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    recipes: &BTreeMap<VertexId, PositionRecipe>,
+    provenance: &BTreeMap<FaceId, Vec<FaceId>>,
+) -> Result<(), ModelError> {
+    let mut attrs = game::Attributes::default();
+    for (&id, face) in &out.faces {
+        let parents = provenance.get(&id).cloned().unwrap_or_else(|| vec![id]);
+        if parents.len() == 1 {
+            transfer_channel(
+                source,
+                &source.game_attributes.uv1,
+                &mut attrs.uv1,
+                id,
+                face,
+                &parents,
+                recipes,
+            )?;
+            transfer_channel(
+                source,
+                &source.game_attributes.colors,
+                &mut attrs.colors,
+                id,
+                face,
+                &parents,
+                recipes,
+            )?;
+            continue;
+        }
+        let uv1_count = parents
+            .iter()
+            .filter(|p| source.game_attributes.uv1.contains_key(p))
+            .count();
+        let color_count = parents
+            .iter()
+            .filter(|p| source.game_attributes.colors.contains_key(p))
+            .count();
+        if (uv1_count != 0 && uv1_count != parents.len())
+            || (color_count != 0 && color_count != parents.len())
+        {
+            return Err(unsupported(
+                "seam bevel requires all-or-none UV1/colors on generated patch parents",
+            ));
+        }
+        if uv1_count != 0 {
+            attrs.uv1.insert(id, face.corner_uvs.clone());
+        }
+        if color_count != 0 {
+            let mut samples = Vec::with_capacity(face.vertices.len());
+            for v in &face.vertices {
+                let recipe = recipes
+                    .get(v)
+                    .ok_or_else(|| unsupported("missing seam bevel color stencil"))?;
+                if recipe.terms.is_empty()
+                    || recipe
+                        .terms
+                        .iter()
+                        .any(|t| !t.weight.is_finite() || t.weight < 0.)
+                    || (recipe.terms.iter().map(|t| t.weight).sum::<f32>() - 1.).abs() > 1e-5
+                {
+                    return Err(unsupported(
+                        "seam bevel requires finite convex affine color stencils",
+                    ));
+                }
+                let parent = parents
+                    .iter()
+                    .filter(|&&parent| {
+                        recipe
+                            .terms
+                            .iter()
+                            .filter(|t| t.weight != 0.)
+                            .all(|t| source.faces[&parent].vertices.contains(&t.source))
+                    })
+                    .min()
+                    .ok_or_else(|| {
+                        unsupported("seam bevel color stencil leaves every incident source chart")
+                    })?;
+                let sf = &source.faces[parent];
+                let weights = recipe
+                    .terms
+                    .iter()
+                    .filter(|t| t.weight != 0.)
+                    .map(|t| {
+                        (
+                            sf.vertices.iter().position(|&v| v == t.source).unwrap(),
+                            t.weight,
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                samples.push(weighted(&source.game_attributes.colors[parent], &weights));
+            }
+            attrs.colors.insert(id, samples);
+        }
+    }
+    out.game_attributes = attrs;
+    Ok(())
+}
+
 /// New charts are an explicit opt-in; retained faces always use their own stencils.
 pub(crate) fn bevel_with_policy(
     source: &PolyMesh,

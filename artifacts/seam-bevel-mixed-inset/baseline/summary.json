@@ -1,0 +1,77 @@
+{
+  "status": "baseline-recorded",
+  "binary_sha256": "ad3a63754375de2c97683217d7f72a9f2556cc8ef573c5cd9e3a2c0879cf99c0",
+  "driver_sha256": "02e31a427b378b76b8306cc6049a772d4f67fd65920df3cb5e4a7c299a44e476",
+  "frozen_fixtures": {
+    "version": 1,
+    "original_planar_box": {
+      "path": "docs/examples/core-primitive-composition/planar-box.json",
+      "sha256": "1ae553bc1987e8c79b3bf31169a6a928d626733fdec1b29903b6a2296026d2f1",
+      "expected": {
+        "sha256": "1ae553bc1987e8c79b3bf31169a6a928d626733fdec1b29903b6a2296026d2f1",
+        "counts": [
+          24,
+          44,
+          22
+        ],
+        "closed": true,
+        "channels": [
+          "uv1",
+          "colors"
+        ],
+        "volume_bounds": [
+          36,
+          36.5
+        ]
+      }
+    },
+    "fixtures": {
+      "mixed-sheet": {
+        "sha256": "7ffa53d2ab786f5fd28cb85a1dc92e518fe88b0f0d2e313af069336ac34a4508",
+        "counts": [
+          25,
+          45,
+          21
+        ],
+        "closed": false,
+        "euler_characteristic": 1,
+        "channels": [
+          "colors",
+          "uv1"
+        ]
+      },
+      "shell-continuation": {
+        "sha256": "aeff079181a9a05319c04bf88d3438b9923bd431cf4a0cafe6b4b62a5e09bc1e",
+        "counts": [
+          26,
+          64,
+          40
+        ],
+        "closed": true,
+        "euler_characteristic": 2,
+        "channels": [
+          "colors",
+          "uv1"
+        ]
+      }
+    }
+  },
+  "exact_stage_mesh_and_glb_equality": false,
+  "original_acceptance_complete": false,
+  "reports": {
+    "reference": {
+      "original-planar-box": {
+        "status": "failed",
+        "error": "Unexpected response to prepare: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'unsupported_operation', 'condition': 'bevel neighborhood contains protected seam/crease edges', 'operation': {'kind': 'bevel_edges', 'parameters': {'edges': [15, 16, 18, 20], 'width': 0.125}}, 'operation_index': 0}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'bevel'}, 'error': 'construction program Some(\"bevel\"): step_execution_failed', 'ok': False, 'revision': 0}"
+      },
+      "mixed-sheet": {
+        "status": "failed",
+        "error": "Unexpected response to prepare: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'unsupported_operation', 'condition': 'surface inset requires quads without holes', 'operation': {'kind': 'inset_surface_region', 'parameters': {'faces': [11, 12, 13, 26, 27], 'params': {'rings': [{'depth': 0.0, 'width': 0.125}]}}}, 'operation_index': 0}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'inset'}, 'error': 'construction program Some(\"inset\"): step_execution_failed', 'ok': False, 'revision': 0}"
+      },
+      "shell-continuation": {
+        "status": "failed",
+        "error": "([-0.0026019090445113333, -2.0, 0.187554182931728], 0.005203818030036703)"
+      }
+    }
+  }
+}

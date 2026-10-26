@@ -1,0 +1,5 @@
+{"command": "import_obj", "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/mixed-inset-diagonal-audit-20261026/two-quads.obj", "expected_revision": 0}
+{"command": "select_normal", "name": "sheet", "normal": [0, 0, 1], "min_dot": 0.999, "expected_revision": 0, "request_id": "select"}
+{"command": "apply", "expected_revision": 1, "request_id": "diagonal", "commands": [{"command": "apply_to_selection", "name": "$sheet", "operation": {"kind": "set_quad_diagonal", "diagonal": "one_three"}}]}
+{"command": "apply", "expected_revision": 2, "request_id": "inset", "commands": [{"command": "apply_to_selection", "name": "$sheet", "operation": {"kind": "inset_surface_region", "params": {"rings": [{"width": 0.1, "depth": 0}]}}, "output_prefix": "panel"}]}
+{"command": "get_mesh"}
