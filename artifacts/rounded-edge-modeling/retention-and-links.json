@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "retained_hashes": {
+    "artifacts/rounded-edge-modeling/checks/files.json": 9,
+    "artifacts/rounded-edge-modeling/baseline/files.json": 58,
+    "artifacts/rounded-edge-modeling/quick/files.json": 9,
+    "artifacts/rounded-edge-modeling/workflow/files.json": 114
+  },
+  "relative_markdown_links_checked": 418,
+  "frozen_fixture_hashes_match": true,
+  "baseline_and_workflow_manifests_equal": true,
+  "older_retained_evidence_unchanged": true,
+  "diff_check": "passed"
+}

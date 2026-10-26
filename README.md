@@ -30,10 +30,10 @@ surfaces, and bounded quad templates are not general automatic retopology.
 Use the [documentation index](docs/README.md) to find the relevant feature guide,
 then discover the operation's exact contract before constructing requests.
 
-Current work is [seam-aware beveling and mixed surface inset](docs/seam-bevel-mixed-inset.md):
-editing after UV/color authoring and continuing topology edits on triangulated
-shells. This extends the [core primitive composition](docs/core-primitive-composition.md)
-work; optimization remains paused.
+Current work is [rounded-edge modeling](docs/rounded-edge-modeling.md): fillets after
+UV/color authoring, bounded crease consumption and continued panel editing. This
+extends [seam-aware beveling and mixed surface inset](docs/seam-bevel-mixed-inset.md).
+Optimization remains paused.
 
 Earlier [dimensional junction modeling](docs/dimensional-junction-modeling.md#explicit-normal-offset-chart-mode)
 remains partially accepted.

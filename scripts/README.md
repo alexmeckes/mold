@@ -99,3 +99,8 @@ continuations, with native recovery and exact CPU/Metal meshes and exports.
 The earlier core-composition driver now requires full original-box acceptance by
 default; `--expect-protected-seam-rejection` reproduces its historical partial check
 only with an older binary.
+
+`verify_rounded_edge_modeling.py --mode both --out FRESH_PATH` checks frozen attributed
+partial/complete fillet enclosures followed by inset/extrusion, independent rounded
+coordinates and retained charts, parameter/native recovery and exact CPU/Metal
+stage meshes/GLB. `--baseline` records older-engine rejections without acceptance.

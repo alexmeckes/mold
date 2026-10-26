@@ -454,12 +454,18 @@ fn fillet_protected_edges_and_mixed_face_frames_reject_without_changes() {
     let mut m = cube();
     let before = m.clone();
     let edge = *m.edges.keys().next().unwrap();
-    m.edges.get_mut(&edge).unwrap().seam = true;
+    m.edges.get_mut(&edge).unwrap().crease = 0.5;
+    let adjacent = *m
+        .edges
+        .iter()
+        .find(|(id, e)| **id != edge && e.vertices.contains(&m.edges[&edge].vertices[0]))
+        .unwrap()
+        .0;
     assert!(
         plan(
             &m,
             &Operation::FilletEdges {
-                edges: vec![edge],
+                edges: vec![edge, adjacent],
                 radius: 0.25,
                 segments: 4
             }

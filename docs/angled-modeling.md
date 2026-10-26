@@ -98,7 +98,9 @@ not create artificial internal shaft/head caps.
 orthogonal chain or closed cycle. Each selected vertex must have mesh degree three
 and selected degree one or two. It supports 1..256 unique edges and 1..16 segments.
 Incident supporting planes/directions must be orthogonal; affected faces must be
-ordinary unholed polygons with no protected seam/crease neighborhood.
+ordinary unholed polygons. [Rounded-edge modeling](rounded-edge-modeling.md) adds
+seam/optional-channel transfer and bounded crease handling; creased degree-two
+junctions remain unsupported.
 
 Degree-one ends terminate in their existing end plane, whose boundary and UVs are
 updated to follow the arc. Degree-two turns share sampled cylindrical miter curves.

@@ -72,7 +72,7 @@ fn enclosure_cavity_then_real_outer_edge_bevel_has_expected_volume() {
     }
 }
 #[test]
-fn bevel_rejects_unsupported_width_protected_and_high_valence_endpoints_atomically() {
+fn bevel_rejects_unsupported_width_and_high_valence_endpoints_atomically() {
     let m = apply(
         &PolyMesh::default(),
         Operation::Primitive(Primitive::Box { size: [4., 3., 2.] }),
@@ -83,9 +83,6 @@ fn bevel_rejects_unsupported_width_protected_and_high_valence_endpoints_atomical
         assert!(plan(&m, &Operation::Bevel { edge, width }).is_err());
     }
     assert_eq!(m, before);
-    let mut protected = m.clone();
-    protected.edges.get_mut(&edge).unwrap().crease = 1.;
-    assert!(plan(&protected, &Operation::Bevel { edge, width: 0.1 }).is_err());
     let top = select_normal(&m, [0., 0., 1.], 0.999).unwrap()[0];
     let inset = apply(
         &m,
@@ -393,11 +390,17 @@ fn bevel_network_rejects_disconnected_duplicate_protected_and_oversized_requests
     );
     let mut protected = m.clone();
     protected.edges.get_mut(&a).unwrap().crease = 0.2;
+    let adjacent = *m
+        .edges
+        .iter()
+        .find(|(id, e)| **id != a && e.vertices.contains(&m.edges[&a].vertices[0]))
+        .unwrap()
+        .0;
     assert!(
         plan(
             &protected,
             &Operation::BevelEdges {
-                edges: all,
+                edges: vec![a, adjacent],
                 width: 0.1
             }
         )

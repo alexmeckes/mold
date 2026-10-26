@@ -1,9 +1,13 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [seam-aware bevel and mixed surface inset](seam-bevel-mixed-inset.md).
-Complete the unchanged attributed-box acceptance and continue topology editing on
-triangulated shells. Preserve authored fields and represented diagonals, with
-explicit crease and precision limits. Optimization remains paused.
+Current work: [rounded-edge modeling](rounded-edge-modeling.md). Extend partial and
+complete orthogonal fillets to authored seam/UV/color neighborhoods, preserve
+unselected crease descendants and consume selected creases within explicit bounds.
+Verify attributed enclosure → rounding → inset → extrusion and recovery.
+Optimization remains paused.
+
+Previous work: [seam-aware bevel and mixed surface inset](seam-bevel-mixed-inset.md)
+completed the unchanged attributed-box acceptance and mixed/shell continuations.
 
 Previous work: [core primitive composition](core-primitive-composition.md).
 Broaden existing everyday tools and verify their composition across planar, concave,

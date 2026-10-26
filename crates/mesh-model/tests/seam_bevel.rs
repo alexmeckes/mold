@@ -172,12 +172,18 @@ fn seam_support_keeps_crease_and_width_rejections_atomic() {
     }
     assert_eq!(m, before);
     m.edges.get_mut(&edge).unwrap().crease = 0.5;
+    let adjacent = *m
+        .edges
+        .iter()
+        .find(|(id, e)| **id != edge && e.vertices.contains(&m.edges[&edge].vertices[0]))
+        .unwrap()
+        .0;
     let before = m.clone();
     assert!(
         plan(
             &m,
             &Operation::BevelEdges {
-                edges: vec![edge],
+                edges: vec![edge, adjacent],
                 width: 0.25
             }
         )
@@ -300,7 +306,7 @@ fn single_bevel_and_general_chamfer_use_the_seam_policy() {
 }
 
 #[test]
-fn fillet_callers_keep_their_historical_seam_rejection() {
+fn fillet_callers_accept_seams_without_changing_source() {
     let mut source = cube();
     for edge in source.edges.values_mut() {
         edge.seam = true;
@@ -319,8 +325,8 @@ fn fillet_callers_keep_their_historical_seam_rejection() {
             segments: 2,
         },
     ] {
-        let error = plan(&source, &operation).unwrap_err().to_string();
-        assert!(error.contains("protected seam"), "{error}");
+        let output = evaluate_reference(&plan(&source, &operation).unwrap()).unwrap();
+        validate(&output).unwrap();
         assert_eq!(source, before);
     }
 }

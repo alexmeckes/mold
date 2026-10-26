@@ -2656,6 +2656,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::Bevel { .. }
                 | Operation::BevelEdges { .. }
                 | Operation::ChamferNetwork { .. }
+                | Operation::FilletEdges { .. }
+                | Operation::FilletNetwork { .. }
                 | Operation::Boolean { .. }
                 | Operation::BooleanSolid { .. }
                 | Operation::AppendProfile { .. }
@@ -2753,6 +2755,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     let mut m = source.clone();
     let mut recipes = BTreeMap::new();
+    let mut fillet_trim_recipes = BTreeMap::new();
     let mut constructions = BTreeMap::new();
     let mut revolve_edge_attributes = BTreeMap::new();
     let mut named_edge_pairs = BTreeMap::new();
@@ -2921,6 +2924,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 *segments,
                 &mut recipes,
                 &mut provenance,
+                &mut fillet_trim_recipes,
             )?);
         }
         Operation::FaceFeature {
@@ -2957,6 +2961,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 *segments,
                 &mut recipes,
                 &mut provenance,
+                &mut fillet_trim_recipes,
             )?);
         }
         Operation::MechanicalFeature {
@@ -4157,6 +4162,19 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     rebuild_edges(&mut m)?;
     if seam_bevel {
         bevel::transfer_seams(source, &mut m, &recipes, &provenance);
+    }
+    match operation {
+        Operation::Bevel { edge, .. } => {
+            bevel::transfer_creases(source, &mut m, &recipes, &[*edge]);
+        }
+        Operation::BevelEdges { edges, .. } | Operation::ChamferNetwork { edges, .. } => {
+            bevel::transfer_creases(source, &mut m, &recipes, edges);
+        }
+        Operation::FilletEdges { edges, .. } | Operation::FilletNetwork { edges, .. } => {
+            fillet::transfer_seams(source, &mut m, &provenance, &fillet_trim_recipes, edges);
+            bevel::transfer_creases(source, &mut m, &fillet_trim_recipes, edges);
+        }
+        _ => {}
     }
     for edge in m.edges.values_mut() {
         if let Some(&(seam, crease)) = revolve_edge_attributes.get(&key(edge.vertices)) {

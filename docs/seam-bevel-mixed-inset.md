@@ -27,9 +27,9 @@ This policy applies only to the previously rejected seam-bearing neighborhood.
 Successful seamless inputs retain their historical attribute-transfer behavior.
 All existing geometric bounds remain in place: supported convex/trivalent
 neighborhoods, angle and width bounds, precision and full intersection checks.
-Incident nonzero **creases still reject**; crease redistribution is not implemented.
-`fillet_edges` and `fillet_network` keep their prior seam rejection because their
-construction does not use this new transfer policy.
+This milestone originally retained crease and fillet-seam rejection. The later
+[rounded-edge modeling](rounded-edge-modeling.md) pass adds bounded crease handling
+and a separate attribute/seam policy for `fillet_edges` and `fillet_network`.
 
 ## Insetting triangles and quads
 

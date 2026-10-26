@@ -1,0 +1,25 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.54s
+     Running tests/seam_bevel.rs (target/release/deps/seam_bevel-12924928aa97dd52)
+
+running 7 tests
+test seam_patch_rejects_partial_optional_channels_without_mutation ... ok
+test seam_support_keeps_crease_and_width_rejections_atomic ... ok
+test generated_seam_patch_colors_choose_the_incident_chart_without_averaging ... ok
+test isolated_seam_bevel_retains_parent_charts_and_shortened_seams ... ok
+test single_bevel_and_general_chamfer_use_the_seam_policy ... ok
+test connected_seam_bevel_handles_two_and_three_edge_corners ... ok
+test fillet_callers_accept_seams_without_changing_source ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/seam_fillet.rs (target/release/deps/seam_fillet-a4bf041c55e9b25f)
+
+running 4 tests
+test generated_fillet_rejects_partial_optional_channels ... ok
+test partial_fillet_retains_authored_charts_and_end_plane_fields ... ok
+test partial_fillet_preserves_untouched_edges_and_ignores_remote_seams ... ok
+test full_fillet_retains_authored_charts_and_bounded_corner_charts ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+

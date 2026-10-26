@@ -119,6 +119,40 @@ pub(crate) fn transfer_seams(
         }
     }
 }
+/// Preserve authored crease values only on exact source-edge descendants.
+/// Selected source edges are consumed by rounding. The caller supplies trim
+/// recipes even when a later rounded patch replaces position recipes with
+/// constants, so metadata never depends on proximity or final coordinates.
+pub(crate) fn transfer_creases(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    trim_recipes: &BTreeMap<VertexId, PositionRecipe>,
+    selected: &[EdgeId],
+) {
+    for old in source
+        .edges
+        .iter()
+        .filter(|(id, edge)| edge.crease != 0. && !selected.contains(id))
+        .map(|(_, edge)| edge)
+    {
+        for edge in out.edges.values_mut() {
+            if edge.vertices.iter().all(|v| {
+                old.vertices.contains(v)
+                    || trim_recipes.get(v).is_some_and(|recipe| {
+                        recipe.matrix == IDENTITY
+                            && recipe.offset == [0.; 3]
+                            && !recipe.terms.is_empty()
+                            && recipe.terms.iter().all(|term| {
+                                term.weight == 0. || old.vertices.contains(&term.source)
+                            })
+                    })
+            }) {
+                edge.crease = old.crease;
+            }
+        }
+    }
+}
+
 pub(crate) fn apply(
     source: &PolyMesh,
     out: &mut PolyMesh,
@@ -138,21 +172,6 @@ struct EdgePatch {
     second: FaceId,
     a: VertexId,
     b: VertexId,
-}
-pub(crate) fn apply_edges(
-    source: &PolyMesh,
-    out: &mut PolyMesh,
-    ids: &[EdgeId],
-    width: f32,
-    recipes: &mut BTreeMap<VertexId, PositionRecipe>,
-    provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
-) -> Result<NetworkOutput, ModelError> {
-    // Fillet construction consumes this trim without the bevel seam/chart
-    // transfer policy. Keep its historical protected-neighborhood contract.
-    if seam_neighborhood(source, ids) {
-        return Err(unsupported("fillet trim contains protected seam edges"));
-    }
-    apply_network(source, out, ids, width, false, recipes, provenance)
 }
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn apply_network(
@@ -281,9 +300,16 @@ pub(crate) fn apply_network(
                 "bevel endpoints must have exactly three incident edges and faces",
             ));
         }
-        if edges.iter().any(|e| e.crease != 0.) {
+        let selected_degree = edges
+            .iter()
+            .filter(|e| selected_pairs.contains(&key(e.vertices)))
+            .count();
+        // A two-edge corner has no unambiguous crease continuation through
+        // its miter. Isolated ends retain shortened adjacent source edges;
+        // fully selected corners consume every authored incident crease.
+        if selected_degree == 2 && edges.iter().any(|e| e.crease != 0.) {
             return Err(unsupported(
-                "bevel neighborhood contains protected crease edges",
+                "bevel two-edge junction contains protected crease edges",
             ));
         }
         let mut directions = vec![];

@@ -1,0 +1,43 @@
+{
+  "description": "Frozen before rounded-edge engine verification; analytical counts and radius-relative geometry gates. Optimization paused.",
+  "fixtures": {
+    "partial-enclosure": {
+      "sha256": "041c8e1d750c37db8b1be6e4316e03e2cdacdef6dc4746762c87f5a2b9937600",
+      "counts": [
+        32,
+        60,
+        30
+      ],
+      "rounded_counts": [
+        24,
+        44,
+        22
+      ],
+      "closed": true,
+      "euler_characteristic": 2,
+      "segments": 4,
+      "radius": 0.125,
+      "changed_radius": 0.25,
+      "position_tolerance_per_radius": 2e-06
+    },
+    "complete-enclosure": {
+      "sha256": "3ff920fe557ecd026987ae469197737dae44f74d8fe3fae3f47fb5c253b42ca5",
+      "counts": [
+        128,
+        316,
+        190
+      ],
+      "rounded_counts": [
+        120,
+        300,
+        182
+      ],
+      "closed": true,
+      "euler_characteristic": 2,
+      "segments": 4,
+      "radius": 0.125,
+      "changed_radius": 0.25,
+      "position_tolerance_per_radius": 2e-06
+    }
+  }
+}

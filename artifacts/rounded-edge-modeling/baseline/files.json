@@ -1,0 +1,234 @@
+{
+  "frozen-manifest.json": {
+    "retained": "frozen-manifest.json",
+    "uncompressed_sha256": "b9918ec64ed523b0ca2526437612f41af92efed459a39f7593c52e93daa1fd8e"
+  },
+  "gpu/complete-enclosure/01-base/mesh.json": {
+    "retained": "gpu/complete-enclosure/01-base/mesh.json",
+    "uncompressed_sha256": "903fa65231c82ac727709e3e780301962ef7f3ad48f9601eff4bc7d77046fcf6"
+  },
+  "gpu/complete-enclosure/01-base/protocol.json": {
+    "retained": "gpu/complete-enclosure/01-base/protocol.json.gz",
+    "uncompressed_sha256": "90da126465fbe6d7a4b931e82aca2dbf4eedf02d08cbbbd76c76792775d47f4f"
+  },
+  "gpu/complete-enclosure/01-base/stderr.log": {
+    "retained": "gpu/complete-enclosure/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/complete-enclosure/02-material/mesh.json": {
+    "retained": "gpu/complete-enclosure/02-material/mesh.json",
+    "uncompressed_sha256": "5d548d1c7f41039771931689dd5a41297d2ddfde7af222652dff6ec605112aff"
+  },
+  "gpu/complete-enclosure/02-material/protocol.json": {
+    "retained": "gpu/complete-enclosure/02-material/protocol.json.gz",
+    "uncompressed_sha256": "91a398dd2a2bddd65c410eae6090f64691aa552692d3a359ba47f6da2104c23b"
+  },
+  "gpu/complete-enclosure/02-material/stderr.log": {
+    "retained": "gpu/complete-enclosure/02-material/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/complete-enclosure/03-colors/mesh.json": {
+    "retained": "gpu/complete-enclosure/03-colors/mesh.json",
+    "uncompressed_sha256": "bea9d8aed324aa0e6f0752534ab276630bef077b3d98ef60b065752927fdc15d"
+  },
+  "gpu/complete-enclosure/03-colors/protocol.json": {
+    "retained": "gpu/complete-enclosure/03-colors/protocol.json.gz",
+    "uncompressed_sha256": "c91dc7d7a388b87bf5044933f13e585f64536a2a8c9d38719016fa04e5732496"
+  },
+  "gpu/complete-enclosure/03-colors/stderr.log": {
+    "retained": "gpu/complete-enclosure/03-colors/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/complete-enclosure/04-uv1/mesh.json": {
+    "retained": "gpu/complete-enclosure/04-uv1/mesh.json",
+    "uncompressed_sha256": "faa8b8340a003bee3eb7ca90de5d604ea1fa2554ee307548dc2c4b7e9d2046fb"
+  },
+  "gpu/complete-enclosure/04-uv1/protocol.json": {
+    "retained": "gpu/complete-enclosure/04-uv1/protocol.json.gz",
+    "uncompressed_sha256": "8a6d45fd9ce573e5ccd6ff01723f1117ee67dea46227f2573c1a44f4222d6a61"
+  },
+  "gpu/complete-enclosure/04-uv1/stderr.log": {
+    "retained": "gpu/complete-enclosure/04-uv1/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/complete-enclosure/05-rounded/protocol.json": {
+    "retained": "gpu/complete-enclosure/05-rounded/protocol.json.gz",
+    "uncompressed_sha256": "579e44ec44d87bafac3e7d214b5f2966daf8b68be7f25c457b8f1cc164ffaf49"
+  },
+  "gpu/complete-enclosure/05-rounded/stderr.log": {
+    "retained": "gpu/complete-enclosure/05-rounded/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/partial-enclosure/01-base/mesh.json": {
+    "retained": "gpu/partial-enclosure/01-base/mesh.json",
+    "uncompressed_sha256": "903fa65231c82ac727709e3e780301962ef7f3ad48f9601eff4bc7d77046fcf6"
+  },
+  "gpu/partial-enclosure/01-base/protocol.json": {
+    "retained": "gpu/partial-enclosure/01-base/protocol.json.gz",
+    "uncompressed_sha256": "51bbd8dda3e1f50ae1d39e8c39dae42a3f417ad25b2762c74cbea72021b05a2e"
+  },
+  "gpu/partial-enclosure/01-base/stderr.log": {
+    "retained": "gpu/partial-enclosure/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/partial-enclosure/02-material/mesh.json": {
+    "retained": "gpu/partial-enclosure/02-material/mesh.json",
+    "uncompressed_sha256": "5d548d1c7f41039771931689dd5a41297d2ddfde7af222652dff6ec605112aff"
+  },
+  "gpu/partial-enclosure/02-material/protocol.json": {
+    "retained": "gpu/partial-enclosure/02-material/protocol.json.gz",
+    "uncompressed_sha256": "63d1ef80708407cbc2b0593cd33469450576a1bd99117981f8b9f6a13df07f87"
+  },
+  "gpu/partial-enclosure/02-material/stderr.log": {
+    "retained": "gpu/partial-enclosure/02-material/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/partial-enclosure/03-colors/mesh.json": {
+    "retained": "gpu/partial-enclosure/03-colors/mesh.json",
+    "uncompressed_sha256": "bea9d8aed324aa0e6f0752534ab276630bef077b3d98ef60b065752927fdc15d"
+  },
+  "gpu/partial-enclosure/03-colors/protocol.json": {
+    "retained": "gpu/partial-enclosure/03-colors/protocol.json.gz",
+    "uncompressed_sha256": "2425f6b58ebe369245b02562216497f4a130fc8fa92b9b33a53dd0f1cc27acd1"
+  },
+  "gpu/partial-enclosure/03-colors/stderr.log": {
+    "retained": "gpu/partial-enclosure/03-colors/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/partial-enclosure/04-uv1/mesh.json": {
+    "retained": "gpu/partial-enclosure/04-uv1/mesh.json",
+    "uncompressed_sha256": "faa8b8340a003bee3eb7ca90de5d604ea1fa2554ee307548dc2c4b7e9d2046fb"
+  },
+  "gpu/partial-enclosure/04-uv1/protocol.json": {
+    "retained": "gpu/partial-enclosure/04-uv1/protocol.json.gz",
+    "uncompressed_sha256": "041d1780c9bcd933c529a209114a925ae9c86067f1ca05ee52e5d4e3e6d2b5a0"
+  },
+  "gpu/partial-enclosure/04-uv1/stderr.log": {
+    "retained": "gpu/partial-enclosure/04-uv1/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/partial-enclosure/05-rounded/protocol.json": {
+    "retained": "gpu/partial-enclosure/05-rounded/protocol.json.gz",
+    "uncompressed_sha256": "a4bd4a2e2f877112222a292b4f55f33ef551ff156366607473f06ee214a5d642"
+  },
+  "gpu/partial-enclosure/05-rounded/stderr.log": {
+    "retained": "gpu/partial-enclosure/05-rounded/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/complete-enclosure/01-base/mesh.json": {
+    "retained": "reference/complete-enclosure/01-base/mesh.json",
+    "uncompressed_sha256": "903fa65231c82ac727709e3e780301962ef7f3ad48f9601eff4bc7d77046fcf6"
+  },
+  "reference/complete-enclosure/01-base/protocol.json": {
+    "retained": "reference/complete-enclosure/01-base/protocol.json.gz",
+    "uncompressed_sha256": "3de4fe5918c1828b50e09d29c78bb6eaee3f6b5d557aeef3b3e729c1929881ed"
+  },
+  "reference/complete-enclosure/01-base/stderr.log": {
+    "retained": "reference/complete-enclosure/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/complete-enclosure/02-material/mesh.json": {
+    "retained": "reference/complete-enclosure/02-material/mesh.json",
+    "uncompressed_sha256": "5d548d1c7f41039771931689dd5a41297d2ddfde7af222652dff6ec605112aff"
+  },
+  "reference/complete-enclosure/02-material/protocol.json": {
+    "retained": "reference/complete-enclosure/02-material/protocol.json.gz",
+    "uncompressed_sha256": "46d0df0f8b37505f418b28ea48b4da0c8e31143d78091577c19919c2d3d8fadd"
+  },
+  "reference/complete-enclosure/02-material/stderr.log": {
+    "retained": "reference/complete-enclosure/02-material/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/complete-enclosure/03-colors/mesh.json": {
+    "retained": "reference/complete-enclosure/03-colors/mesh.json",
+    "uncompressed_sha256": "bea9d8aed324aa0e6f0752534ab276630bef077b3d98ef60b065752927fdc15d"
+  },
+  "reference/complete-enclosure/03-colors/protocol.json": {
+    "retained": "reference/complete-enclosure/03-colors/protocol.json.gz",
+    "uncompressed_sha256": "6b203b1f0c70b32cd037fa2fad0eabb687fb12bb541a827eefeb9ab9c71d1e8f"
+  },
+  "reference/complete-enclosure/03-colors/stderr.log": {
+    "retained": "reference/complete-enclosure/03-colors/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/complete-enclosure/04-uv1/mesh.json": {
+    "retained": "reference/complete-enclosure/04-uv1/mesh.json",
+    "uncompressed_sha256": "faa8b8340a003bee3eb7ca90de5d604ea1fa2554ee307548dc2c4b7e9d2046fb"
+  },
+  "reference/complete-enclosure/04-uv1/protocol.json": {
+    "retained": "reference/complete-enclosure/04-uv1/protocol.json.gz",
+    "uncompressed_sha256": "e6c60a6db726f8cececed057ad839c0732389fc5163fb33801160d53985bb157"
+  },
+  "reference/complete-enclosure/04-uv1/stderr.log": {
+    "retained": "reference/complete-enclosure/04-uv1/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/complete-enclosure/05-rounded/protocol.json": {
+    "retained": "reference/complete-enclosure/05-rounded/protocol.json.gz",
+    "uncompressed_sha256": "b9096552fe97a60caa84ea33e375eb97018e324b9b24a00da3183bcaacc520e6"
+  },
+  "reference/complete-enclosure/05-rounded/stderr.log": {
+    "retained": "reference/complete-enclosure/05-rounded/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/partial-enclosure/01-base/mesh.json": {
+    "retained": "reference/partial-enclosure/01-base/mesh.json",
+    "uncompressed_sha256": "903fa65231c82ac727709e3e780301962ef7f3ad48f9601eff4bc7d77046fcf6"
+  },
+  "reference/partial-enclosure/01-base/protocol.json": {
+    "retained": "reference/partial-enclosure/01-base/protocol.json.gz",
+    "uncompressed_sha256": "2562213b7c06506ea18fbbfdb8e03130844fb94866cbb6fe91a9ed038ee8ce33"
+  },
+  "reference/partial-enclosure/01-base/stderr.log": {
+    "retained": "reference/partial-enclosure/01-base/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/partial-enclosure/02-material/mesh.json": {
+    "retained": "reference/partial-enclosure/02-material/mesh.json",
+    "uncompressed_sha256": "5d548d1c7f41039771931689dd5a41297d2ddfde7af222652dff6ec605112aff"
+  },
+  "reference/partial-enclosure/02-material/protocol.json": {
+    "retained": "reference/partial-enclosure/02-material/protocol.json.gz",
+    "uncompressed_sha256": "83e36e74159ed46d7423872572f2c0c0f011e5607df722117ba143e0375bdce4"
+  },
+  "reference/partial-enclosure/02-material/stderr.log": {
+    "retained": "reference/partial-enclosure/02-material/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/partial-enclosure/03-colors/mesh.json": {
+    "retained": "reference/partial-enclosure/03-colors/mesh.json",
+    "uncompressed_sha256": "bea9d8aed324aa0e6f0752534ab276630bef077b3d98ef60b065752927fdc15d"
+  },
+  "reference/partial-enclosure/03-colors/protocol.json": {
+    "retained": "reference/partial-enclosure/03-colors/protocol.json.gz",
+    "uncompressed_sha256": "5897e2aff21b622d6114b48f6d2f42bb854633eaee4862a1bcca4cade75a6a8e"
+  },
+  "reference/partial-enclosure/03-colors/stderr.log": {
+    "retained": "reference/partial-enclosure/03-colors/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/partial-enclosure/04-uv1/mesh.json": {
+    "retained": "reference/partial-enclosure/04-uv1/mesh.json",
+    "uncompressed_sha256": "faa8b8340a003bee3eb7ca90de5d604ea1fa2554ee307548dc2c4b7e9d2046fb"
+  },
+  "reference/partial-enclosure/04-uv1/protocol.json": {
+    "retained": "reference/partial-enclosure/04-uv1/protocol.json.gz",
+    "uncompressed_sha256": "f9a0d91016a2be62987a5e3daca5869614236a559f9d16d1ef42a37a3a199488"
+  },
+  "reference/partial-enclosure/04-uv1/stderr.log": {
+    "retained": "reference/partial-enclosure/04-uv1/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/partial-enclosure/05-rounded/protocol.json": {
+    "retained": "reference/partial-enclosure/05-rounded/protocol.json.gz",
+    "uncompressed_sha256": "7048f881154faf1d9b29cf27b0ff753b2814ea2a4ab12af884b4133e9f029b6a"
+  },
+  "reference/partial-enclosure/05-rounded/stderr.log": {
+    "retained": "reference/partial-enclosure/05-rounded/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "summary.json": {
+    "retained": "summary.json",
+    "uncompressed_sha256": "2956e4d7e01c637b8273be6366fc9ec75bf88551f0591cbbe2bd08381b8bc32b"
+  }
+}

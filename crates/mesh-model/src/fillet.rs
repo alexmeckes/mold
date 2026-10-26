@@ -67,6 +67,7 @@ pub(crate) fn apply(
     segments: u32,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+    trim_recipes: &mut BTreeMap<VertexId, PositionRecipe>,
 ) -> Result<BTreeMap<String, Vec<FaceId>>, ModelError> {
     if !(1..=8).contains(&segments) {
         return Err(unsupported(
@@ -148,7 +149,9 @@ pub(crate) fn apply(
         );
     }
     // Reuse the checked simultaneous trim topology and its UV interpolation.
-    let trim = bevel::apply_edges(source, out, edges, radius, recipes, provenance)?;
+    let trim = bevel::apply_network(source, out, edges, radius, false, recipes, provenance)?;
+    trim_recipes.clone_from(recipes);
+    retained_attributes(source, out, recipes, &trim.modified_faces)?;
     for id in trim.bevel_faces.iter().chain(&trim.corner_faces) {
         out.faces.remove(id);
         provenance.remove(id);
@@ -233,6 +236,7 @@ pub(crate) fn apply(
                 first.material,
             )?;
             out.faces.get_mut(&id).unwrap().shading = first.shading;
+            generated_attributes(source, out, id, &faces, &[a, a, b, b])?;
             provenance.insert(id, faces.clone());
             strips.push(id);
         }
@@ -269,14 +273,24 @@ pub(crate) fn apply(
                     if dot(n, std::array::from_fn(|k| p[0][k] - c.center[k])) < 0. {
                         ids.swap(1, 2);
                     }
+                    let fresh_chart = bevel::seam_neighborhood(source, edges)
+                        || c.faces.iter().any(|f| {
+                            source.game_attributes.uv1.contains_key(f)
+                                || source.game_attributes.colors.contains_key(f)
+                        });
                     let uv = ids
                         .iter()
                         .map(|id| {
-                            let p = recipes[id].offset;
-                            [p[0], p[1]]
+                            if !fresh_chart {
+                                let p = recipes[id].offset;
+                                return [p[0], p[1]];
+                            }
+                            let w = weights.iter().find(|&&w| cache[&(v, w)] == *id).unwrap();
+                            [w[0] as f32 / segments as f32, w[1] as f32 / segments as f32]
                         })
                         .collect();
                     let id = add_face(out, ids.to_vec(), uv, source.faces[&c.faces[0]].material)?;
+                    generated_attributes(source, out, id, &c.faces, &[v; 3])?;
                     provenance.insert(id, c.faces.clone());
                     patches.push(id);
                 }
@@ -302,6 +316,7 @@ pub(crate) fn partial(
     segments: u32,
     recipes: &mut BTreeMap<VertexId, PositionRecipe>,
     provenance: &mut BTreeMap<FaceId, Vec<FaceId>>,
+    trim_recipes: &mut BTreeMap<VertexId, PositionRecipe>,
 ) -> Result<BTreeMap<String, Vec<FaceId>>, ModelError> {
     if !(1..=16).contains(&segments) {
         return Err(invalid("partial fillet requires 1..16 segments"));
@@ -309,8 +324,10 @@ pub(crate) fn partial(
     let mut sorted = edges.to_vec();
     sorted.sort();
     // The simultaneous chamfer planner checks connectedness, convexity, degree,
-    // seams, length bounds and orthogonal endpoint neighborhoods before mutation.
-    let trim = bevel::apply_edges(source, out, &sorted, radius, recipes, provenance)?;
+    // length bounds and orthogonal endpoint neighborhoods before mutation.
+    let trim = bevel::apply_network(source, out, &sorted, radius, false, recipes, provenance)?;
+    trim_recipes.clone_from(recipes);
+    retained_attributes(source, out, recipes, &trim.modified_faces)?;
     let mut incident = BTreeMap::<VertexId, Vec<EdgeId>>::new();
     for &e in &sorted {
         for v in source.edges[&e].vertices {
@@ -455,10 +472,20 @@ pub(crate) fn partial(
                 let ef = out.faces.get_mut(&end_face).unwrap();
                 let mut vertices = vec![];
                 let mut uvs = vec![];
+                let old_uv1 = out.game_attributes.uv1.get(&end_face).cloned();
+                let old_colors = out.game_attributes.colors.get(&end_face).cloned();
+                let mut uv1 = vec![];
+                let mut colors = vec![];
                 for i in 0..ef.vertices.len() {
                     let j = (i + 1) % ef.vertices.len();
                     vertices.push(ef.vertices[i]);
                     uvs.push(ef.corner_uvs[i]);
+                    if let Some(values) = &old_uv1 {
+                        uv1.push(values[i]);
+                    }
+                    if let Some(values) = &old_colors {
+                        colors.push(values[i]);
+                    }
                     if key([ef.vertices[i], ef.vertices[j]]) == key([start, end]) {
                         let mut order = arc.clone();
                         if order[0] != ef.vertices[i] {
@@ -483,11 +510,28 @@ pub(crate) fn partial(
                                     as f32
                             });
                             uvs.push(uv);
+                            let weights = [
+                                (corner, (1. - t0 - t1) as f32),
+                                (prev, t0 as f32),
+                                (next, t1 as f32),
+                            ];
+                            if let Some(values) = source.game_attributes.uv1.get(&end_face) {
+                                uv1.push(attribute_transfer::weighted(values, &weights));
+                            }
+                            if let Some(values) = source.game_attributes.colors.get(&end_face) {
+                                colors.push(attribute_transfer::weighted(values, &weights));
+                            }
                         }
                     }
                 }
                 ef.vertices = vertices;
                 ef.corner_uvs = uvs;
+                if old_uv1.is_some() {
+                    out.game_attributes.uv1.insert(end_face, uv1);
+                }
+                if old_colors.is_some() {
+                    out.game_attributes.colors.insert(end_face, colors);
+                }
                 end_faces.insert(end_face);
             }
             arc_cache.insert(v, arc.clone());
@@ -508,6 +552,7 @@ pub(crate) fn partial(
                 f.material,
             )?;
             out.faces.get_mut(&id).unwrap().shading = f.shading;
+            generated_attributes(source, out, id, &parents, &[a, a, b, b])?;
             provenance.insert(id, parents.clone());
             strips.push(id);
         }
@@ -518,4 +563,155 @@ pub(crate) fn partial(
         ("modified_faces".into(), trim.modified_faces),
         ("end_faces".into(), end_faces.into_iter().collect()),
     ]))
+}
+
+// Keep face-varying stencils separate from the rounded position recipes, which
+// deliberately become audited constants during circular construction.
+fn retained_attributes(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    recipes: &BTreeMap<VertexId, PositionRecipe>,
+    faces: &[FaceId],
+) -> Result<(), ModelError> {
+    for &id in faces {
+        let sf = &source.faces[&id];
+        let weights = out.faces[&id]
+            .vertices
+            .iter()
+            .map(|v| {
+                if let Some(i) = sf.vertices.iter().position(|x| x == v) {
+                    return Ok(vec![(i, 1.)]);
+                }
+                let r = recipes
+                    .get(v)
+                    .ok_or_else(|| unsupported("missing fillet attribute stencil"))?;
+                let w = r
+                    .terms
+                    .iter()
+                    .filter(|t| t.weight != 0.)
+                    .map(|t| {
+                        sf.vertices
+                            .iter()
+                            .position(|v| *v == t.source)
+                            .map(|i| (i, t.weight))
+                            .ok_or_else(|| {
+                                unsupported("fillet retained stencil crosses source chart")
+                            })
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                if w.is_empty()
+                    || w.iter().any(|(_, w)| !w.is_finite() || *w < 0.)
+                    || (w.iter().map(|(_, w)| w).sum::<f32>() - 1.).abs() > 1e-5
+                {
+                    return Err(unsupported(
+                        "fillet requires convex retained attribute stencils",
+                    ));
+                }
+                Ok(w)
+            })
+            .collect::<Result<Vec<_>, ModelError>>()?;
+        attribute_transfer::corners(source, out, id, id, &weights);
+    }
+    Ok(())
+}
+
+// Each rounded patch owns its chart. Color ownership is the lowest-ID parent;
+// original edge endpoint colors extend across the circular profile. This does
+// not extrapolate colors with constant or nonlinear geometry recipes.
+fn generated_attributes(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    id: FaceId,
+    parents: &[FaceId],
+    anchors: &[VertexId],
+) -> Result<(), ModelError> {
+    let uv1 = parents
+        .iter()
+        .filter(|p| source.game_attributes.uv1.contains_key(p))
+        .count();
+    let colors = parents
+        .iter()
+        .filter(|p| source.game_attributes.colors.contains_key(p))
+        .count();
+    if (uv1 != 0 && uv1 != parents.len()) || (colors != 0 && colors != parents.len()) {
+        return Err(unsupported(
+            "fillet generated patches require all-or-none UV1/colors on incident parents",
+        ));
+    }
+    if uv1 != 0 {
+        out.game_attributes
+            .uv1
+            .insert(id, out.faces[&id].corner_uvs.clone());
+    }
+    if colors != 0 {
+        let parent = parents.iter().min().unwrap();
+        let face = &source.faces[parent];
+        let values = anchors
+            .iter()
+            .map(|v| {
+                face.vertices
+                    .iter()
+                    .position(|x| x == v)
+                    .map(|i| source.game_attributes.colors[parent][i])
+                    .ok_or_else(|| unsupported("fillet color anchor leaves owning chart"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        out.game_attributes.colors.insert(id, values);
+    }
+    Ok(())
+}
+
+/// Fresh charts meet at explicit seams, including cylinder/sphere interfaces.
+/// Retained authored seams use the preserved trim stencils, independently of
+/// circular constant position recipes.
+pub(crate) fn transfer_seams(
+    source: &PolyMesh,
+    out: &mut PolyMesh,
+    provenance: &BTreeMap<FaceId, Vec<FaceId>>,
+    trim_recipes: &BTreeMap<VertexId, PositionRecipe>,
+    selected: &[EdgeId],
+) {
+    let mut charts = BTreeMap::<[VertexId; 2], Vec<Vec<FaceId>>>::new();
+    for (&id, face) in &out.faces {
+        let chart = provenance.get(&id).cloned().unwrap_or_else(|| vec![id]);
+        for (i, j) in face.boundary_corner_pairs().expect("validated fillet face") {
+            charts
+                .entry(key([face.vertices[i], face.vertices[j]]))
+                .or_default()
+                .push(chart.clone());
+        }
+    }
+    let seam_domain = bevel::seam_neighborhood(source, selected);
+    for edge in out.edges.values_mut() {
+        let incident = &charts[&key(edge.vertices)];
+        let fresh_chart = incident.iter().filter(|p| p.len() > 1).any(|parents| {
+            seam_domain
+                || parents.iter().any(|p| {
+                    source.game_attributes.uv1.contains_key(p)
+                        || source.game_attributes.colors.contains_key(p)
+                })
+        });
+        if fresh_chart && incident.windows(2).any(|p| p[0] != p[1]) {
+            edge.seam = true;
+        }
+        for old in source.edges.values().filter(|e| e.seam) {
+            let on = edge.vertices.iter().all(|v| {
+                if old.vertices.contains(v) {
+                    return true;
+                }
+                trim_recipes.get(v).is_some_and(|r| {
+                    r.matrix == IDENTITY
+                        && r.offset == [0.; 3]
+                        && !r.terms.is_empty()
+                        && r.terms
+                            .iter()
+                            .filter(|t| t.weight != 0.)
+                            .all(|t| old.vertices.contains(&t.source))
+                })
+            });
+            if on {
+                edge.seam = true;
+            }
+        }
+    }
 }

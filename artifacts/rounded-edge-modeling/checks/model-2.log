@@ -1,0 +1,77 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.51s
+     Running tests/angled_modeling.rs (target/release/deps/angled_modeling-4fae41f628b03190)
+
+running 9 tests
+test fillet_protected_edges_and_mixed_face_frames_reject_without_changes ... ok
+test plane_cut_open_tangent_empty_and_invalid_contracts ... ok
+test concave_operands_support_all_modes_and_shell_orientation ... ok
+test intersecting_concave_operands_obey_independent_volume_identities ... ok
+test arbitrary_plane_bisects_with_independent_volume_and_hole_caps ... ok
+test partial_fillets_single_turn_chain_and_cycle_remain_closed ... ok
+test oblique_counterbores_and_bosses_use_the_outward_face_frame ... ok
+test oblique_nondyadic_frame_regression ... ok
+test face_local_features_follow_an_oblique_face_and_reject_bad_frames ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.14s
+
+     Running tests/bevel.rs (target/release/deps/bevel-3dc6f036c3b46eaa)
+
+running 9 tests
+test orthogonal_bevel_rejects_sheared_endpoint_neighborhood ... ok
+test bevel_network_rejects_disconnected_duplicate_protected_and_oversized_requests ... ok
+test simultaneous_bottom_ring_preserves_face_materials_uvs_and_unaffected_edge_metadata ... ok
+test isolated_short_edge_keeps_original_width_contract ... ok
+test bevel_rejects_unsupported_width_and_high_valence_endpoints_atomically ... ok
+test attribute_operations_are_strict_and_preserve_geometry_and_identity ... ok
+test complete_box_edge_network_has_eight_explicit_corner_patches ... ok
+test simultaneous_two_and_three_edge_corners_share_miters_and_corner_patches ... ok
+test enclosure_cavity_then_real_outer_edge_bevel_has_expected_volume ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/mechanical_modeling.rs (target/release/deps/mechanical_modeling-204c579ea0bb0f43)
+
+running 7 tests
+test feature_and_fillet_rejections_do_not_modify_source ... ok
+test region_rejects_disconnected_material_uv_and_protected_boundaries ... ok
+test inset_region_cap_can_extrude_inward_without_changing_rim ... ok
+test split_face_region_merges_internal_partition_and_rejects_unsafe_offsets ... ok
+test holed_and_concave_regions_inset_and_raise_with_independent_volumes ... ok
+test connected_round_fillets_share_spherical_junctions_and_converge ... ok
+test counterbores_countersinks_and_hollow_bosses_match_faceted_volumes ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.48s
+
+     Running tests/rounded_crease.rs (target/release/deps/rounded_crease-c187d6606f3de49e)
+
+running 3 tests
+test ambiguous_two_edge_crease_junctions_and_excessive_width_reject_atomically ... ok
+test rounding_consumes_selected_fractional_crease_and_preserves_all_other_descendants ... ok
+test complete_network_consumes_all_authored_creases ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/seam_bevel.rs (target/release/deps/seam_bevel-12924928aa97dd52)
+
+running 7 tests
+test seam_patch_rejects_partial_optional_channels_without_mutation ... ok
+test seam_support_keeps_crease_and_width_rejections_atomic ... ok
+test generated_seam_patch_colors_choose_the_incident_chart_without_averaging ... ok
+test isolated_seam_bevel_retains_parent_charts_and_shortened_seams ... ok
+test single_bevel_and_general_chamfer_use_the_seam_policy ... ok
+test connected_seam_bevel_handles_two_and_three_edge_corners ... ok
+test fillet_callers_accept_seams_without_changing_source ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/seam_fillet.rs (target/release/deps/seam_fillet-a4bf041c55e9b25f)
+
+running 4 tests
+test generated_fillet_rejects_partial_optional_channels ... ok
+test partial_fillet_retains_authored_charts_and_end_plane_fields ... ok
+test partial_fillet_preserves_untouched_edges_and_ignores_remote_seams ... ok
+test full_fillet_retains_authored_charts_and_bounded_corner_charts ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+

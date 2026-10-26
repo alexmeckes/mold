@@ -1,5 +1,15 @@
 # Recorded verification
 
+The [rounded-edge modeling pass](../artifacts/rounded-edge-modeling/README.md)
+accepts both frozen attributed partial/complete enclosure chains on CPU and actual
+Apple M5 Pro/Metal, including radius regeneration, native recovery and exact stage
+meshes/GLB. **46 distinct focused Rust tests**, **170 Python tests**, format, strict
+workspace Clippy and reference smoke pass. Selected creases are consumed and
+unselected descendants preserved within degree-one/complete-degree-three bounds;
+creased degree-two junctions still reject. The full workspace runtime suite was not
+rerun. [Exact verification scope](../artifacts/rounded-edge-modeling/verification.md).
+Optimization remains paused.
+
 The [seam-aware bevel and mixed surface inset pass](../artifacts/seam-bevel-mixed-inset/README.md)
 completes the unchanged original attributed-box chain and two new mixed/shell
 inset→extrude workflows on CPU and actual Apple M5 Pro/Metal, with exact stage

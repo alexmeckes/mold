@@ -1,0 +1,6 @@
+{
+  "commit": "c4e080bc3b076cf39a7ab490b75cbf505f8579c8",
+  "binary_sha256": "f2b2e86e6e1f5d6d81925c7ea01e766cd4758fbffa53daa761286e3e26818bc6",
+  "toolchain": "[toolchain]\nchannel = \"1.98.1\"\nprofile = \"minimal\"\ncomponents = [\"rustfmt\", \"clippy\"]\n",
+  "optimization": "paused"
+}

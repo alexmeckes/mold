@@ -69,8 +69,9 @@ affine scalar parameters; segment counts, axis and material are explicit constan
 orthogonal trivalent edge network, including shared spherical corner patches. All
 three edges at every affected vertex must be selected. The 1–256 selected edges
 must be unique. Incident faces must be ordinary unholed polygons with orthogonal
-supporting planes. Existing protected edge/face metadata checks from the simultaneous
-bevel planner apply. Radius must be positive and below half every affected edge.
+supporting planes. [Rounded-edge modeling](rounded-edge-modeling.md) supports
+authored seam/UV/color charts and consumes fully selected crease networks; other
+face and geometric checks from the simultaneous bevel planner still apply. Radius must be positive and below half every affected edge.
 
 The implementation reuses checked simultaneous trim topology, then replaces the
 flat chamfer strips and corners with shared circular/spherical samples. `segments`
@@ -80,8 +81,8 @@ Edge strips are quads and corner patches are triangles, so the result is not all
 Roles are `fillet_faces`, `corner_faces`, and `modified_faces`.
 
 Partial junctions, concave joins, nonorthogonal rounded joins, arbitrary valence and
-variable radius are not supported. Apply this operation to the complete box-like
-blank before adding cavities and holes. The acceptance fixtures use that ordering.
+variable radius are not supported. Apply this operation to a complete box-like
+edge network; adding cavities and holes may make the selection unsupported. The acceptance fixtures use that ordering.
 
 ## Boolean reconstruction
 

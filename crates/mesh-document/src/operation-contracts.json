@@ -101,8 +101,8 @@
       "radius > 0 and < half every affected edge",
       "segments 1..8",
       "shared normalized barycentric sphere samples, not uniform angular spacing",
-      "protected seams/creases rejected",
-      "radius-relative f32 precision audit"
+      "radius-relative f32 precision audit",
+      "Source seams and selected creases are supported; all incident edges are selected and their authored crease values are consumed. Geometry, topology and precision bounds remain unchanged."
     ],
     "face_roles": [
       "fillet_faces",
@@ -145,7 +145,8 @@
       },
       "radius_relative_coordinate_bound": 100000000.0,
       "radius_relative_rounding_error": 2e-06
-    }
+    },
+    "attribute_policy": "Retained faces interpolate UV0 and each present optional UV1/color channel within their own source chart using preserved trim stencils, independently of circular position recipes. Generated cylindrical strips retain their explicit strip UV0 charts. Generated spherical patches use normalized barycentric UV0 charts when an incident source seam or parent UV1/colors enters the edit domain; legacy seam-free UV0-only spherical charts remain unchanged. Generated UV1 equals generated UV0 when present. UV1 and colors must independently be present on every parent of each generated patch or on none; partial parent coverage rejects atomically. Generated corner colors copy the original edge endpoint or corner from the lowest-ID parent without averaging charts. Source material and existing generated-patch shading policies remain in force. Fresh chart transitions, including cylinder/sphere interfaces, are explicit seams in the seam/optional-attribute domain; shortened authored seams retain exact source-edge ancestry. Selected crease edges are consumed, shortened unselected crease descendants preserve exact authored values, and unrelated fields and crease values remain exact. Existing UV0-discontinuity seam marking still applies."
   },
   "mechanical_feature": {
     "selection": "whole closed source solid",
@@ -373,8 +374,8 @@
       "bounded nonorthogonal angles",
       "width is edge setback",
       "explicit-diagonal strips",
-      "incident nonzero creases rejected; source seams supported with explicit chart transfer",
-      "Source seams incident to selected endpoints enable seam-aware transfer; any incident nonzero crease still rejects. Existing geometry, topology and precision bounds are unchanged. Fillet tools retain their existing seam rejection."
+      "Source seams incident to selected endpoints enable seam-aware chart transfer.",
+      "Selected source creases are consumed. Unselected shortened source-edge descendants retain their exact authored crease values; untouched crease values remain exact. A selected-degree-two junction with any incident nonzero crease rejects. Isolated selected ends and fully selected trivalent corners support creases within unchanged geometry, topology and precision bounds."
     ],
     "face_roles": [
       "bevel_faces",
@@ -393,7 +394,7 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged."
+    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged. Selected source crease edges are consumed; unselected shortened descendants preserve exact authored crease values through source-edge ancestry. Creased selected-degree-two junctions reject."
   },
   "deform": {
     "selection": "all vertices of complete connected components",
@@ -1459,7 +1460,8 @@
     "selection": "one convex prismatic edge",
     "constraints": [
       "positive width fitting supported convex incident faces",
-      "Source seams incident to selected endpoints enable seam-aware transfer; any incident nonzero crease still rejects. Existing geometry, topology and precision bounds are unchanged. Fillet tools retain their existing seam rejection."
+      "Source seams incident to selected endpoints enable seam-aware chart transfer.",
+      "Selected source creases are consumed. Unselected shortened source-edge descendants retain their exact authored crease values; untouched crease values remain exact. A selected-degree-two junction with any incident nonzero crease rejects. Isolated selected ends and fully selected trivalent corners support creases within unchanged geometry, topology and precision bounds."
     ],
     "face_roles": [
       "bevel_faces",
@@ -1473,14 +1475,14 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged."
+    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged. Selected source crease edges are consumed; unselected shortened descendants preserve exact authored crease values through source-edge ancestry. Creased selected-degree-two junctions reject."
   },
   "bevel_edges": {
     "selection": "connected orthogonal convex trivalent edges",
     "constraints": [
       "positive width less than half affected edge lengths",
-      "incident nonzero creases rejected; source seams supported with explicit chart transfer",
-      "Source seams incident to selected endpoints enable seam-aware transfer; any incident nonzero crease still rejects. Existing geometry, topology and precision bounds are unchanged. Fillet tools retain their existing seam rejection."
+      "Source seams incident to selected endpoints enable seam-aware chart transfer.",
+      "Selected source creases are consumed. Unselected shortened source-edge descendants retain their exact authored crease values; untouched crease values remain exact. A selected-degree-two junction with any incident nonzero crease rejects. Isolated selected ends and fully selected trivalent corners support creases within unchanged geometry, topology and precision bounds."
     ],
     "face_roles": [
       "bevel_faces",
@@ -1499,7 +1501,7 @@
       }
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
-    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged."
+    "attribute_policy": "Retained faces interpolate only their own UV0/UV1/color charts. In a seam-bearing endpoint neighborhood, generated patches keep their existing UV0 and parent-material/shading policy; generated UV1 equals UV0 when present on every parent. Each generated color corner uses the lowest-ID incident parent containing its complete convex affine stencil, without averaging charts. UV1/colors must independently be present on all or no parents. Surviving shortened source seams remain seams; every generated patch perimeter is a seam. Outside faces/fields/edge policies remain exact. Without incident source seams, the historical constant-channel generated-patch policy is unchanged. Selected source crease edges are consumed; unselected shortened descendants preserve exact authored crease values through source-edge ancestry. Creased selected-degree-two junctions reject."
   },
   "revolve": {
     "selection": "one isolated single-boundary profile",
@@ -1913,10 +1915,11 @@
     "selection": "connected convex orthogonal edge chain or cycle",
     "constraints": [
       "1..256 unique edges; selected degree 1 or 2, incident mesh degree 3",
-      "ordinary unholed incident faces; orthogonal incident directions; no protected seam/crease neighborhood",
+      "ordinary unholed incident faces; orthogonal incident directions",
       "positive radius below half incident offset edge lengths; 1..16 circular segments",
       "degree-one planar end treatments; degree-two shared cylindrical miters; no branch/spherical junctions",
-      "radius-relative coordinate bound 1e8; f32 error <= 2e-6 * radius; full output validation"
+      "radius-relative coordinate bound 1e8; f32 error <= 2e-6 * radius; full output validation",
+      "Selected source creases are consumed. Unselected shortened source-edge descendants retain exact authored crease values. Creases are supported at selected-degree-one ends; a selected-degree-two junction with any incident nonzero crease rejects. Complete degree-three rounding requires fillet_network."
     ],
     "face_roles": [
       "fillet_faces",
@@ -1934,7 +1937,8 @@
         "segments": 4
       }
     },
-    "example_context": "Illustrative IDs require a compatible current mesh; planning checks geometry and budgets."
+    "example_context": "Illustrative IDs require a compatible current mesh; planning checks geometry and budgets.",
+    "attribute_policy": "Retained faces interpolate UV0 and each present optional UV1/color channel within their own source chart using preserved trim stencils, independently of circular position recipes. Generated cylindrical strips retain their explicit strip UV0 charts. Generated spherical patches use normalized barycentric UV0 charts when an incident source seam or parent UV1/colors enters the edit domain; legacy seam-free UV0-only spherical charts remain unchanged. Generated UV1 equals generated UV0 when present. UV1 and colors must independently be present on every parent of each generated patch or on none; partial parent coverage rejects atomically. Generated corner colors copy the original edge endpoint or corner from the lowest-ID parent without averaging charts. Source material and existing generated-patch shading policies remain in force. Fresh chart transitions, including cylinder/sphere interfaces, are explicit seams in the seam/optional-attribute domain; shortened authored seams retain exact source-edge ancestry. Selected crease edges are consumed, shortened unselected crease descendants preserve exact authored values, and unrelated fields and crease values remain exact. Existing UV0-discontinuity seam marking still applies."
   },
   "game": {
     "selection": "Typed surface constructor, face selection edit, or two ordered boundary loops.",
