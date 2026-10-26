@@ -1,5 +1,14 @@
 # Recorded verification
 
+The [cottage environment workflow](../artifacts/environment-cottage/README.md)
+composes 43 reusable parts and 156 instances using existing primitives. CPU and
+Apple M5 Pro/Metal agree exactly on source meshes, resolved assemblies and both
+door-pose GLBs. Doorway/fence probes, bounded tree/roof checks, request replay,
+native reopening and 10 focused Python tests pass. The final preview received
+visual review. No Rust algorithms changed and the workspace runtime suite was
+not rerun. [Exact scope](../artifacts/environment-cottage/verification.md).
+Optimization remains paused.
+
 The [profile solid construction pass](../artifacts/profile-solid-construction/README.md)
 adds concave drafted, stepped and hollow bodies. Three frozen cases pass on CPU and
 Apple M5 Pro/Metal. **Acceptance is partial:** combined wall/height/draft regeneration

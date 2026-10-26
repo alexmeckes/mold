@@ -1,0 +1,115 @@
+{
+  "reference/protocol.jsonl": {
+    "sha256": "716ddc4a3033a5f48a6f9a5926ab9555d71ba092f7d6f743cf1cc4dc4fa05838",
+    "bytes": 11751214,
+    "retained": "reference/protocol.jsonl.gz"
+  },
+  "reference/source.mesh.json": {
+    "sha256": "c50ce15ee51ec00de2c390e07f7138639bbc13b75d6f8689c4a5877de76f100d",
+    "bytes": 866817,
+    "retained": "reference/source.mesh.json.gz"
+  },
+  "reference/editable.native.json": {
+    "sha256": "96e549df8d127ba3ddc58dcc3337f4dfbb38a7706a014e66b32dfc13defb8f04",
+    "bytes": 17444295,
+    "retained": "reference/editable.native.json.gz"
+  },
+  "gpu/protocol.jsonl": {
+    "sha256": "e90a8c6ca2fe6c99d64c9efa04905bb48dfe04bd7898bad10e4e411e60f347c4",
+    "bytes": 11756985,
+    "retained": "gpu/protocol.jsonl.gz"
+  },
+  "gpu/source.mesh.json": {
+    "sha256": "c50ce15ee51ec00de2c390e07f7138639bbc13b75d6f8689c4a5877de76f100d",
+    "bytes": 866817,
+    "retained": "gpu/source.mesh.json.gz"
+  },
+  "gpu/editable.native.json": {
+    "sha256": "b456657943d76a138db4104b6e287d1bda1db40df846dbe13a03bd18a00f586a",
+    "bytes": 17449975,
+    "retained": "gpu/editable.native.json.gz"
+  },
+  "scripts/environment_cottage.py": {
+    "sha256": "a220dadd9b34c8c37701600196d2b9f0c223583b6f3abf12f10306e1882d9e6c"
+  },
+  "scripts/environment_tree.py": {
+    "sha256": "2306e6e6bbcfa527a5bef4e74efb24210f9eed27fdb9eb15da8d778d272bef6d"
+  },
+  "scripts/environment_set.py": {
+    "sha256": "35100751f83ddeb053e30f8e053c34f19000a5fa875b9d55d9b5b77c1e8415b5"
+  },
+  "scripts/verify_environment_cottage.py": {
+    "sha256": "dd6910a368710cf680844e22c375c5bad47de318d26aba34c5ffacc4a0f55589"
+  },
+  "scripts/test_environment_cottage.py": {
+    "sha256": "a3904ca1bc2ce82d40d748b8776375da2586cfd9b69f29162813ad29958d8984"
+  },
+  "artifacts/environment-cottage/README.md": {
+    "sha256": "4b31eb417fc7c22e1f94356ec761a5a142de16c6bb50de35633bf6f54ce20fe6",
+    "bytes": 1247
+  },
+  "artifacts/environment-cottage/gpu/closed-viewer.html": {
+    "sha256": "19cb9cd58f0200709bd39709e5116bbc5d86f50de62e4b750aa1e72dc813ddd1",
+    "bytes": 1755772
+  },
+  "artifacts/environment-cottage/gpu/closed.assembly.json": {
+    "sha256": "21d760892bad350dd51615d1f69208b93d34e8da9c0b697de5d6f3117e9c3771",
+    "bytes": 95845
+  },
+  "artifacts/environment-cottage/gpu/closed.glb": {
+    "sha256": "892338be1085158c08990303ca85fe19ee0c7ef07a45bb2ff3dc8991ae02916a",
+    "bytes": 324336
+  },
+  "artifacts/environment-cottage/gpu/open-viewer.html": {
+    "sha256": "48d6562c0943587414f04efff27ac53e8b5377a75d2212d8dd0e6dc83bce04e8",
+    "bytes": 1755788
+  },
+  "artifacts/environment-cottage/gpu/open.assembly.json": {
+    "sha256": "93da0e0e340552c2a3f3206e9a473084c5bd36a7cd85294aa4205028a333dcba",
+    "bytes": 95846
+  },
+  "artifacts/environment-cottage/gpu/open.glb": {
+    "sha256": "f0ac67805f4bcb55812f83b7d6cfb372a24767bbafeb01361e2a4c72c0849227",
+    "bytes": 324340
+  },
+  "artifacts/environment-cottage/gpu/report.json": {
+    "sha256": "d8b458186cf4e41d4dfe6ea9a935308e64aa5e1dbe5c3f7f840658196afb031c",
+    "bytes": 17080
+  },
+  "artifacts/environment-cottage/gpu/stderr.log": {
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  "artifacts/environment-cottage/preview.png": {
+    "sha256": "25e7f23b6c357537652b7aa58eb507c72404cdeafc5732958d9f050f9056b754",
+    "bytes": 40018
+  },
+  "artifacts/environment-cottage/recipe.json": {
+    "sha256": "bb128ff9265c0814f3b974895e0bd34b7578c7c6c7de6ddbd74f57e578a9d276",
+    "bytes": 196146
+  },
+  "artifacts/environment-cottage/reference/report.json": {
+    "sha256": "e7d7692e5e2d7e19636bd7d8045271ae85581f8680548eb5d2acb2f90e741c75",
+    "bytes": 16911
+  },
+  "artifacts/environment-cottage/reference/stderr.log": {
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  "artifacts/environment-cottage/saved-recipe-replay.json": {
+    "sha256": "af74c85c556435480fc16d6b40af4ef9f374addbc3d52ff1e70d6bf1313ace26",
+    "bytes": 20507
+  },
+  "artifacts/environment-cottage/summary.json": {
+    "sha256": "902167e5411e2dca5231903b07b0010424deaaf898fb9b408b17f8d427876f53",
+    "bytes": 40820
+  },
+  "artifacts/environment-cottage/verification.md": {
+    "sha256": "89f11457bd79dfa8cbf29b5a0c321f24901fde3ef4615099d74d0b1dbb86bec3",
+    "bytes": 4431
+  },
+  "artifacts/environment-cottage/viewer.html": {
+    "sha256": "5ed108ca476306f5a7bc0b09f0acd4384451f57be994b7ac70d5b8e5c85c147f",
+    "bytes": 824
+  }
+}

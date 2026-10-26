@@ -30,6 +30,11 @@ surfaces, and bounded quad templates are not general automatic retopology.
 Use the [documentation index](docs/README.md) to find the relevant feature guide,
 then discover the operation's exact contract before constructing requests.
 
+The [cottage environment workflow](docs/environment-cottage.md) composes a house,
+branching stylized tree, fence and ground from existing primitives: 43 reusable
+parts and 156 instances, with closed/open door placements and GLB export. It is
+a bounded asset-composition example, not a terrain or vegetation generator.
+
 Current work is [drafted, stepped and hollow profile solids](docs/profile-solid-construction.md):
 concave housings with named through-holes, physical wall offsets and authored
 shoulders. This builds on [joined planar offsets and trim bands](docs/planar-offset-modeling.md)

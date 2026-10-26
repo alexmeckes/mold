@@ -171,6 +171,8 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 ### Game assets and finishing
 
+- [Cottage environment: house, tree and yard assembled from existing primitives](environment-cottage.md)
+
 - [Game surfaces, joining, UVs, colors, GLB, LODs and collision proxies](game-assets.md)
 - [Modular game assets: quads, cables, finishing, transfer, parts/sockets and compound collision](modular-game-assets.md)
 - [Articulated game assets: regions, prismatic fillets, curved UVs, rigid joints and clips](articulated-game-assets.md)
