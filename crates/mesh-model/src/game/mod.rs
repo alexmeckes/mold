@@ -37,8 +37,16 @@ impl Attributes {
         self.colors.is_empty() && self.uv1.is_empty()
     }
     pub fn validate(&self, m: &PolyMesh) -> Result<(), ModelError> {
+        self.validate_faces(&m.faces)
+    }
+
+    /// Corner fields depend on face identity and cardinality, not coordinate storage.
+    pub(crate) fn validate_faces(
+        &self,
+        faces: &BTreeMap<FaceId, PolyFace>,
+    ) -> Result<(), ModelError> {
         for (id, values) in &self.colors {
-            if m.faces
+            if faces
                 .get(id)
                 .is_none_or(|f| f.vertices.len() != values.len())
                 || values
@@ -52,7 +60,7 @@ impl Attributes {
             }
         }
         for (id, values) in &self.uv1 {
-            if m.faces
+            if faces
                 .get(id)
                 .is_none_or(|f| f.vertices.len() != values.len())
                 || values.iter().flatten().any(|x| !x.is_finite())

@@ -1,0 +1,127 @@
+# Explicit precise modeling boundary
+
+Optimization remains paused. `precise_polygon_mesh_v1` is a separate, opt-in
+modeling path for bounded dimensional junctions and binary-crease subdivision.
+Ordinary `PolyMesh`, existing operations and legacy checkpoints retain their current f32 representation.
+
+## Representation and execution
+
+`PreciseMeshV1` stores logical positions as f64 and retains polygon IDs, explicit
+quad diagonals, materials, shading, UVs, colors, seams and creases. Import widens
+the exact stored binary32 positions; their JSON decimal spelling can change
+without changing their represented value. UVs, colors and crease fields retain
+their typed f32 representation. Compare those fields by stored f32 bits across
+native and API JSON; compare positions by f64 bits, including signed zero. No
+rounded shadow mesh is used to validate or publish a precise candidate.
+
+The CPU plans topology and canonical f64 targets. Each changed output position
+has an immutable source-vertex anchor, f32 residual and f32 offset. The configured
+GPU computes a compensated local addition, returning an f32 sum and f32 roundoff
+component. The host decodes `anchor + (f64(sum) + f64(roundoff))` and validates the
+f64 position before publication. The reference executor uses the same recipe
+arithmetic. This is GPU position construction with CPU topology planning and
+validation; it does not establish fully resident geometry or a scaling advantage.
+
+[WGSL permits arithmetic reassociation](https://www.w3.org/TR/WGSL/#reassociation-and-fusion).
+The compensated shader materializes each intermediate through a runtime integer
+mask that the host sets to zero, preserving the intermediate bits. Dedicated
+Apple M5 Pro/Metal tests exercise nonzero positive and negative roundoff,
+cancellation and translated coordinates. Other backends remain unvalidated;
+publication still checks the actual decoded output and never substitutes a CPU
+result when GPU precision is insufficient.
+
+Validation covers oriented edge incidence, connected vertex fans, corner fields,
+explicit quad folds, exact dyadic contact predicates and bounded rational surface
+distance. Dimensional publication additionally checks target placement, feature
+size, planarity, orientation and motion. Anchors must refer to unchanged source
+vertices; choosing the target itself as a new anchor cannot bypass these checks.
+Generated-core fixed-point residuals, positive-area frames and alternating-core
+corner deficits are checked again after decoding. Unsupported geometry rejects
+rather than relaxing the existing guards.
+
+## API entry and recovery
+
+Use `capabilities` and `schema` for current discovery. Prepare the source and a
+count-checked named face selection through the existing API, then bake any active
+program and remove live components before entering precise mode:
+
+This small import example runs in a fresh reference or GPU session. It tests
+representation entry; a box alone is not a dimensional-junction input.
+
+```jsonl
+{"command":"apply","request_id":"source","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[2,2,2]}}}]}
+{"command":"precise_begin","expected_revision":1}
+{"command":"precise_inspect"}
+{"command":"precise_get_mesh"}
+```
+
+For existing documents, obtain the revision from `inspect` immediately before
+entry. Precise entry creates a separate document identity and revision. Subsequent
+requests use the revision returned by `precise_inspect`.
+
+`precise_apply` and `precise_prepare` accept request IDs, expected revisions and
+command lists. Use `apply_to_target` with a named selection or output role and
+explicit cardinality bounds. `dimensional_profile_junction` and `subdivide` are
+the supported modeling operations. The discovery response describes the supported command
+subset; a legacy command being schema-valid does not make it supported here.
+
+`precise_commit` consumes a preview token; `precise_discard` abandons it. Matching
+request IDs recover recorded receipts without another edit. Changed commands
+with a reused ID conflict. `precise_undo` and `precise_redo` retain allocator
+high-water marks, and stale or foreign previews reject.
+
+`precise_save` and `precise_load` use a separate versioned checkpoint envelope.
+Recovery validates geometry, source identity, history, requests and regenerated
+plans, in addition to checking the checksum. The 64 MiB checkpoint limit remains.
+The precise document also bounds retained transactions to 4,096, commands per
+transaction to 256, and named selections and outputs to 4,096 each.
+
+While precise mode is active, ordinary geometry reads, edits and exports reject.
+Use the explicit precise getters; start another session to work on a legacy
+document. There is no implicit conversion back to world f32.
+
+## Current bounds
+
+This version accepts simple triangles and quads. Dimensional planning currently
+starts from the exact imported f32 source; it rejects a second dimensional edit
+whose source would require rounding. It requires an immutable background,
+`normal_offset` mapping, geometric background normals and explicit physical bands
+on every incoming section. Core selection retains the complete central fan and
+adds adjacent collar faces only when every corner is strictly inside the full
+selected disk. The resulting core must satisfy the existing disk and fixed-boundary
+checks. Regeneration can return to the original source through history and submit
+new authored parameters. Scalar programs, precise shelling and
+game exports are not implemented by this path.
+
+`subdivide` applies one Catmull–Clark pass to complete vertex-connected components
+and accepts precise f64 source coordinates. It preserves binary crease rules,
+boundary and seam masks, face attributes and corner-field interpolation. Fractional
+creases reject. Affine stencils retain the 64-source-vertex cap and source-edge
+conditioning checks; the mesh retains limits of 100,000 vertices and 100,000 faces. Placement must
+satisfy both the source-edge-relative `1e-5` bound and the shared target-feature
+`2e-6` cap. Actual decoded child quads, contact and manifold checks remain mandatory.
+
+The low-level Rust recipe executor validates the supplied geometry and recipe
+error bounds. Operation-specific dimensional guarantees come from plans produced
+by the dimensional planner and their retained publication audit context. A
+synthetic recipe test alone does not establish dimensional workflow acceptance.
+
+Run `scripts/verify_precise_dimensional_panel.py --help` for the frozen original
+panel construction and recovery driver. It retains the 242 selected faces, 45 mouth
+positions, nine physical bands and all 208 canonical coarse targets. Its companion
+`scripts/verify_precise_panel_quality.py` loads the recovered candidate and evaluates
+the unchanged 2,890-sample gate after one subdivision pass, matching the original
+workflow. A second pass is reported separately and cannot replace a failed primary
+gate. Construction alone leaves surface quality pending. Use a fresh output
+directory under `artifacts/local/`; existing retained reports are immutable evidence.
+
+## Recorded original-panel result
+
+The [retained evidence](../artifacts/precise-modeling-boundary/README.md) records
+exact reference/Apple M5 Pro Metal agreement for the original 1,023-face cage and
+its 4,092- and 16,368-face subdivisions. All 45 mouth positions and 208 canonical
+coarse targets remain unchanged in construction. Both subdivision levels cover
+all 2,890 frozen quality samples. The original one-pass gate fails because normal
+variation and worst height error regress; the additional second pass also fails.
+This establishes bounded construction and subdivision, not completed surface
+fidelity or a production closed-solid workflow.

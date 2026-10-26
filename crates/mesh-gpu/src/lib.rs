@@ -4,6 +4,7 @@ use mesh_core::{Mesh, SplitRequest};
 pub mod branches;
 pub mod layouts;
 pub mod modeling;
+mod precise;
 pub mod profiling;
 use std::sync::{
     atomic::{AtomicU64, Ordering},

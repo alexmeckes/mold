@@ -36,6 +36,7 @@ pub mod inset_surface_region;
 pub mod irregular_quad_fill;
 pub mod partial_quad_strip_insert;
 pub mod partial_quad_strip_remove;
+pub mod precise;
 pub mod profile_junction_patch;
 pub mod profile_quad_row;
 pub mod quad_chain_bevel;

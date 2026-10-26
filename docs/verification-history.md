@@ -1,5 +1,20 @@
 # Recorded verification
 
+The [precise modeling boundary](../artifacts/precise-modeling-boundary/README.md)
+adds opt-in f64 storage, compensated GPU recipes, production attributes and
+validation, bounded subdivision and separate document/API/native recovery.
+**Acceptance remains partial.** The original panel now constructs and recovers on
+reference and actual Apple M5 Pro/Metal with all 45 mouths and 208 canonical coarse
+targets unchanged. The cage and both subdivision meshes agree exactly. All 2,890
+quality samples remain covered, but the original one-pass gate fails on normal
+variation and worst height error; the second pass also fails. The nominal blend-2
+control passes meaningful regeneration and recovery. Root verification passes
+**1,883 workspace Rust tests** (six diagnostics ignored), followed by **seven final
+precise-document tests** including one new allocator-history regression, plus
+**136 Python tests**. Strict Clippy, formatting and reference/actual Metal smoke
+pass. [Verification scope and binary distinctions](../artifacts/precise-modeling-boundary/verification.md)
+separate these checks from the failed fidelity gate. Optimization remains paused.
+
 The [readability and agent guide pass](../artifacts/readability-agent-guide/README.md)
 shortens the entry documentation and separates chart certification, station routing
 and workflow stages without changing contracts or precision bounds. Verification

@@ -31,11 +31,15 @@ Use the [documentation index](docs/README.md) to find the relevant feature guide
 then discover the operation's exact contract before constructing requests.
 
 Current work is [dimensional junction modeling](docs/dimensional-junction-modeling.md#explicit-normal-offset-chart-mode).
-**Acceptance is partial:** inverse charts recover the original mouths, but original
-construction still rejects at world-f32 placement; this junction's surface fidelity
-and production closed-solid workflow remain unfinished. The [current implementation
-plan](docs/implementation-plan.md) names the remaining dependencies. Private
-precision experiments are separate from production storage and GPU publication.
+**Acceptance is partial:** inverse charts recover the original mouths. The legacy
+path still rejects original construction at world-f32 placement; the opt-in
+[precise modeling boundary](docs/precise-modeling.md) adds f64 logical positions,
+anchored GPU recipes and separate transactional/native recovery. The unchanged
+original panel now constructs on CPU and Metal with exact mesh agreement. Its
+supported operation set is deliberately narrow. The original surface-quality gate
+now executes and fails on normal variation and worst height error. Surface fidelity
+and the production closed-solid workflow remain unfinished; the [implementation
+plan](docs/implementation-plan.md) separates those remaining dependencies.
 
 ## Start here
 

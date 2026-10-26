@@ -16,6 +16,7 @@ mod agent_api;
 mod capabilities;
 mod character;
 mod inspect;
+mod precise_session;
 mod protocol;
 use protocol::{Request, diagnostic, read_request};
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -75,6 +76,8 @@ impl Executor for Backend {
     }
 }
 struct Session {
+    precise: Option<mesh_document::precise::PreciseDocumentV1>,
+    precise_pending: BTreeMap<String, mesh_document::precise::PrecisePreparedV1>,
     document: Document,
     backend: Backend,
     pending: BTreeMap<String, PreparedTransaction>,
@@ -84,6 +87,8 @@ impl Session {
     fn new(reference: bool) -> Result<Self> {
         Ok(Self {
             document: Document::new(PolyMesh::default())?,
+            precise: None,
+            precise_pending: BTreeMap::new(),
             backend: Backend::new(reference)?,
             pending: BTreeMap::new(),
             next_token: 0,
@@ -105,7 +110,34 @@ impl Session {
         self.guard(expected)
     }
     fn execute(&mut self, request: Request) -> Result<Value> {
+        if self.precise.is_some()
+            && !precise_session::is_precise(&request)
+            && !matches!(
+                &request,
+                Request::Capabilities {}
+                    | Request::Schema {}
+                    | Request::DescribeOperation { .. }
+                    | Request::DescribeCommand { .. }
+            )
+        {
+            return Err("precise document active; use explicit precise_* commands".into());
+        }
+        if precise_session::is_precise(&request) {
+            return precise_session::execute(self, request);
+        }
         Ok(match request {
+            Request::PreciseBegin { .. }
+            | Request::PreciseInspect {}
+            | Request::PreciseGetMesh {}
+            | Request::PreciseResolve { .. }
+            | Request::PreciseApply { .. }
+            | Request::PrecisePrepare { .. }
+            | Request::PreciseCommit { .. }
+            | Request::PreciseDiscard { .. }
+            | Request::PreciseUndo { .. }
+            | Request::PreciseRedo { .. }
+            | Request::PreciseSave { .. }
+            | Request::PreciseLoad { .. } => unreachable!("handled above"),
             Request::ResolveTarget {
                 expected_revision,
                 target,
@@ -243,12 +275,20 @@ impl Session {
             }
             Request::Schema {} => {
                 let mut bundle = mesh_document::schema::bundle();
+                bundle["schemas"]["precise_mesh_v1"] = serde_json::to_value(
+                    schemars::schema_for!(mesh_model::precise::PreciseMeshV1),
+                )?;
+                bundle["schemas"]["precise_content_v1"] = serde_json::to_value(
+                    schemars::schema_for!(mesh_document::precise::PreciseContentV1),
+                )?;
                 bundle["schemas"]["request"] =
                     serde_json::to_value(schemars::schema_for!(Request))?;
                 bundle
             }
-            Request::Capabilities {} => capabilities::describe(&self.document, &self.backend),
-            Request::DescribeOperation { operation } => agent_api::describe_operation(&operation)?,
+            Request::Capabilities {} => precise_session::capabilities(self),
+            Request::DescribeOperation { operation } => {
+                precise_session::describe_operation(self, &operation)?
+            }
             Request::Inspect {} => inspect::document(&self.document)?,
             Request::History {} => {
                 json!({"revision":self.document.revision(),"cursor":self.document.history_cursor(),"entries":self.document.history(),"can_undo":self.document.can_undo(),"can_redo":self.document.can_redo()})
@@ -521,7 +561,7 @@ fn run(reference: bool) -> Result<()> {
         let value = match result {
             Ok(value) => json!({"ok":true,"result":value}),
             Err(e) => {
-                json!({"ok":false,"error":e.to_string(),"diagnostic":diagnostic(e.as_ref()),"revision":session.document.revision()})
+                json!({"ok":false,"error":e.to_string(),"diagnostic":diagnostic(e.as_ref()),"revision":session.precise.as_ref().map_or_else(||session.document.revision(),|d|d.revision())})
             }
         };
         serde_json::to_writer(&mut output, &value)?;

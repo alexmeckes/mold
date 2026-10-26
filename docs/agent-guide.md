@@ -28,6 +28,12 @@ request schema. Schema-valid input still needs to satisfy the geometry contract.
 If code, discovery and the guide disagree, record the mismatch and resolve it in
 the owning layer; do not weaken a guard or fit a fixture to make an example pass.
 
+The [precise modeling path](precise-modeling.md) is a separate opt-in document with
+explicit `precise_*` requests. Its operation and target subset is narrower than
+the ordinary API. Enter it only after preparing the source and named selections;
+ordinary geometry commands reject while it is active. Preserve f64 coordinate
+values and lossless u64 IDs when storing or replaying its JSON.
+
 ## Choose the layer
 
 | Task | Entry point |

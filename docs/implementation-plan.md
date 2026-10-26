@@ -11,34 +11,38 @@ geometric normals and an opt-in inverse normal-offset chart. The inverse now
 recovers all 45 original mouth stations and passes their physical-band checks.
 Quad-strip station correspondence transports dimensional deltas while preserving
 source drift and relief residuals; ambiguous and central controls remain fixed.
-The original 242-face panel still rejects before publication: 10 of its 208 coarse
-targets exceed the unchanged world-f32 placement bound. Its minimum feature and
-triangle orientations are preserved in an independent arithmetic audit, so this
-failure is not evidence of a newly collapsed coarse triangle. The original
-2,890-sample quality gate remains unexecuted.
-The [coordinate precision prototype](coordinate-precision-prototype.md) passes
-the frozen shell placement checks with f64 and persistent per-vertex anchors,
-including bounded private shell audits. Production storage and GPU recipes still
-publish world-f32 positions. Acceptance remains partial and optimization is paused.
+The legacy original 242-face panel still rejects at world-f32 placement. The
+opt-in [precise modeling boundary](precise-modeling.md) now constructs that same
+panel on reference and actual Metal with exact complete-mesh agreement. All 208
+canonical coarse targets and all 45 fixed mouth positions remain unchanged.
+Source-anchored compensated GPU additions resolve the placement issue while
+retaining the original geometric and precision guards. Ordinary `PolyMesh`
+defaults remain unchanged.
 
-The next dependencies are concrete:
+The precise path includes attributes, topology/contact/distance validation,
+versioned document/API/native recovery, and binary-crease Catmull–Clark on complete
+components. The nominal synthetic control passes meaningful parameter regeneration
+and recovery on both executors. Original-panel construction is distinct from
+surface fidelity: the unchanged one-pass 2,890-sample gate now executes but fails.
+Junction normal RMS improves, while normal variation and worst height error regress.
+The additional second pass also fails its reported quality check. Optimization
+remains paused.
 
-1. Extend the private precise candidate to production-equivalent attribute
-   transfer and validation, then define a versioned logical/recipe/native
-   representation boundary. Retain exact original boundaries and authored values;
-   arithmetic success with per-vertex residuals is not production integration.
-2. Carry the same original coarse targets through that boundary without relaxing
-   placement bounds, then test core reconstruction, attributes and publication.
-3. Evaluate junction shape with the unchanged original and Y fidelity gates.
-   Bounded station correspondence is implemented; core and full-surface fidelity
-   remain unproven and may require further geometry changes.
-4. Complete production shelling and subdivision, meaningful parameter regeneration,
-   native recovery and actual reference/Metal export checks on those same fixtures.
+The remaining dependencies are concrete:
 
-The [inverse-chart evidence](../artifacts/inverse-profile-charts/README.md) and
-[earlier precision evidence](../artifacts/curved-junction-precision/README.md) separate
-completed bounded work from these unfinished modeling requirements; private
-precision candidates are not a replacement for production workflow acceptance.
+1. Establish original-panel surface fidelity with the unchanged original and Y
+   gates. A second subdivision pass is an additional measurement and cannot replace
+   the original one-pass comparison.
+2. Extend precise operations to production shelling and game export, retaining
+   attributes, fixed domains, native recovery and actual reference/Metal checks.
+3. Extend parameter regeneration beyond undo-to-original-source edits without
+   rounding an already precise surface into a legacy chart.
+
+The [precise evidence](../artifacts/precise-modeling-boundary/README.md),
+[inverse-chart evidence](../artifacts/inverse-profile-charts/README.md) and
+[earlier precision evidence](../artifacts/curved-junction-precision/README.md)
+separate the opt-in production path from earlier private numerical prototypes
+and historical legacy rejections.
 
 Previous work: [profile junction cores and joining rows](full-profile-junctions.md):
 bounded center-pole redistribution, full incoming-row direction/spacing controls,

@@ -1,0 +1,18 @@
+{
+  "files": [
+    "README.md",
+    "artifacts/precise-modeling-boundary/README.md",
+    "artifacts/precise-modeling-boundary/verification.md",
+    "docs/README.md",
+    "docs/agent-guide.md",
+    "docs/coordinate-precision-prototype.md",
+    "docs/dimensional-junction-modeling.md",
+    "docs/implementation-plan.md",
+    "docs/precise-modeling.md",
+    "docs/verification-history.md",
+    "scripts/README.md"
+  ],
+  "local_file_link_targets_checked": 496,
+  "new_anchor_checked": "artifacts/precise-modeling-boundary/README.md#original-surface-quality",
+  "errors": []
+}

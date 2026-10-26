@@ -1,0 +1,4 @@
+{"command":"apply","request_id":"source","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[2,2,2]}}}]}
+{"command":"precise_begin","expected_revision":1}
+{"command":"precise_inspect"}
+{"command":"precise_get_mesh"}

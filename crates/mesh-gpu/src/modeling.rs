@@ -154,6 +154,33 @@ impl GpuModelExecutor {
     pub fn backend_name(&self) -> &'static str {
         "wgpu recipe construction + CPU logical planning/validation"
     }
+    /// Execute the explicit v1 anchored local recipes on the configured adapter,
+    /// then decode and validate binary64 logical coordinates before publication.
+    pub fn execute_precise(
+        &self,
+        ctx: &GpuContext,
+        plan: &mesh_model::precise::PreciseOperationPlanV1,
+    ) -> Result<mesh_model::precise::PreciseMeshV1, GpuError> {
+        Ok(self.execute_precise_with_stats(ctx, plan)?.0)
+    }
+    pub fn execute_precise_with_stats(
+        &self,
+        ctx: &GpuContext,
+        plan: &mesh_model::precise::PreciseOperationPlanV1,
+    ) -> Result<(mesh_model::precise::PreciseMeshV1, ModelingStats), GpuError> {
+        if self.owner != ctx.id {
+            return Err(invalid("executor belongs to another GPU context"));
+        }
+        mesh_model::precise::validate_plan(plan).map_err(model_error)?;
+        let recipes = plan
+            .positions
+            .iter()
+            .map(|p| (p.residual, p.offset))
+            .collect::<Vec<_>>();
+        let (residuals, stats) = crate::precise::execute_residuals(ctx, &recipes)?;
+        let mesh = mesh_model::precise::publish(plan, &residuals).map_err(model_error)?;
+        Ok((mesh, stats))
+    }
     pub fn execute(&self, ctx: &GpuContext, plan: &OperationPlan) -> Result<PolyMesh, GpuError> {
         Ok(self.evaluate(ctx, plan)?.finish(ctx)?.mesh)
     }

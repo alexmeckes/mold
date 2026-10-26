@@ -653,3 +653,24 @@ use sections::dimension_guides;
 
 #[cfg(test)]
 mod tests;
+
+type PreciseGuides = (BTreeMap<VertexId, [f64; 3]>, VertexId, VertexId);
+/// Immutable original-source guide generation shared by the explicit precise path.
+pub(crate) fn precise_guides(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    params: &Params,
+) -> Result<PreciseGuides, ModelError> {
+    validate_controls(faces, params)?;
+    if params.background_mapping != BackgroundMapping::NormalOffset
+        || params.background.is_none()
+        || params.background_normal != BackgroundNormalPolicy::AreaWeightedGeometric
+        || params.incoming.iter().any(|s| s.bands.is_none())
+    {
+        return Err(unsupported(
+            "precise dimensional v1 requires explicit normal_offset physical bands and geometric background",
+        ));
+    }
+    let guides = shape::ideal_guides(source, faces, params)?;
+    Ok((guides.targets, guides.center, guides.radial))
+}

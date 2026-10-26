@@ -1,0 +1,469 @@
+//! Explicit precise protocol. Legacy meshes are never returned while this is active.
+use super::*;
+use mesh_document::precise::{PreciseDocumentV1, PreciseExecutor};
+impl PreciseExecutor for Backend {
+    fn backend_name(&self) -> &str {
+        Executor::backend_name(self)
+    }
+    fn execute_precise(
+        &mut self,
+        p: &mesh_model::precise::PreciseOperationPlanV1,
+    ) -> std::result::Result<mesh_model::precise::PreciseMeshV1, String> {
+        match self {
+            Backend::Reference => {
+                mesh_model::precise::execute_reference(p).map_err(|e| e.to_string())
+            }
+            Backend::Gpu(g) => g
+                .executor
+                .execute_precise(&g.context, p)
+                .map_err(|e| e.to_string()),
+        }
+    }
+}
+pub(super) fn is_precise(r: &Request) -> bool {
+    matches!(
+        r,
+        Request::PreciseBegin { .. }
+            | Request::PreciseInspect {}
+            | Request::PreciseGetMesh {}
+            | Request::PreciseResolve { .. }
+            | Request::PreciseApply { .. }
+            | Request::PrecisePrepare { .. }
+            | Request::PreciseCommit { .. }
+            | Request::PreciseDiscard { .. }
+            | Request::PreciseUndo { .. }
+            | Request::PreciseRedo { .. }
+            | Request::PreciseSave { .. }
+            | Request::PreciseLoad { .. }
+    )
+}
+fn doc(s: &Session) -> Result<&PreciseDocumentV1> {
+    s.precise
+        .as_ref()
+        .ok_or_else(|| "no precise document; use precise_begin or precise_load".into())
+}
+fn guard(s: &Session, r: u64) -> Result<()> {
+    if doc(s)?.revision() != r {
+        return Err(mesh_document::DocumentError::Stale.into());
+    }
+    Ok(())
+}
+fn inspect(s: &Session) -> Result<Value> {
+    let d = doc(s)?;
+    let m = &d.content().mesh;
+    Ok(
+        json!({"geometry":"precise_polygon_mesh_v1","document_id":d.id(),"revision":d.revision(),"vertices":m.vertices.len(),"edges":m.edges.len(),"faces":m.faces.len(),"selections":d.content().selections,"outputs":d.content().outputs,"can_undo":d.can_undo(),"can_redo":d.can_redo(),"backend":Executor::backend_name(&s.backend)}),
+    )
+}
+pub(super) fn execute(s: &mut Session, r: Request) -> Result<Value> {
+    let prepare = matches!(&r, Request::PrecisePrepare { .. });
+    Ok(match r {
+        Request::PreciseBegin { expected_revision } => {
+            if s.precise.is_some() {
+                return Err("precise document already active".into());
+            }
+            s.guard(expected_revision)?;
+            let d = PreciseDocumentV1::from_legacy(s.document.content())?;
+            s.precise = Some(d);
+            s.pending.clear();
+            inspect(s)?
+        }
+        Request::PreciseInspect {} => inspect(s)?,
+        Request::PreciseGetMesh {} => {
+            json!({"geometry":"precise_polygon_mesh_v1","mesh":doc(s)?.content().mesh,"revision":doc(s)?.revision()})
+        }
+        Request::PreciseResolve { target } => {
+            json!({"selection":doc(s)?.resolve(&target)?,"revision":doc(s)?.revision()})
+        }
+        Request::PreciseApply {
+            request_id,
+            expected_revision,
+            commands,
+        }
+        | Request::PrecisePrepare {
+            request_id,
+            expected_revision,
+            commands,
+        } => {
+            let d = s.precise.as_mut().ok_or("no precise document")?;
+            if expected_revision != d.revision()
+                && d.lookup_receipt(&request_id, &commands)?.is_none()
+            {
+                return Err(mesh_document::DocumentError::Stale.into());
+            }
+            if prepare && s.precise_pending.len() >= MAX_PENDING {
+                return Err("precise pending preview capacity reached".into());
+            }
+            let p = d.prepare(request_id, commands, &mut s.backend)?;
+            if prepare {
+                let token = format!("precise:{}:{}:{}", d.id(), d.revision(), s.next_token);
+                s.next_token = s
+                    .next_token
+                    .checked_add(1)
+                    .ok_or("preview token counter exhausted")?;
+                let v = json!({"token":token,"geometry":"precise_polygon_mesh_v1","base_revision":p.base_revision(),"replayed":p.replayed(),"preview":p.preview()});
+                s.precise_pending.insert(token, p);
+                v
+            } else {
+                let receipt = d.commit(p)?;
+                json!({"receipt":receipt,"current_revision":d.revision()})
+            }
+        }
+        Request::PreciseCommit { token } => {
+            let p = s
+                .precise_pending
+                .remove(&token)
+                .ok_or("unknown precise preview token")?;
+            let d = s.precise.as_mut().ok_or("no precise document")?;
+            json!({"receipt":d.commit(p)?,"current_revision":d.revision()})
+        }
+        Request::PreciseDiscard { token } => {
+            s.precise_pending
+                .remove(&token)
+                .ok_or("unknown precise preview token")?;
+            json!({"discarded":token,"revision":doc(s)?.revision()})
+        }
+        Request::PreciseUndo { expected_revision } => {
+            guard(s, expected_revision)?;
+            s.precise.as_mut().unwrap().undo()?;
+            inspect(s)?
+        }
+        Request::PreciseRedo { expected_revision } => {
+            guard(s, expected_revision)?;
+            s.precise.as_mut().unwrap().redo()?;
+            inspect(s)?
+        }
+        Request::PreciseSave { path } => {
+            doc(s)?.save(&path)?;
+            json!({"saved":path,"revision":doc(s)?.revision(),"geometry":"precise_polygon_mesh_v1"})
+        }
+        Request::PreciseLoad {
+            path,
+            expected_revision,
+        } => {
+            if s.precise.is_some() {
+                guard(s, expected_revision)?;
+            } else {
+                s.guard(expected_revision)?;
+            }
+            let d = PreciseDocumentV1::load(path)?;
+            s.precise = Some(d);
+            s.pending.clear();
+            s.precise_pending.clear();
+            inspect(s)?
+        }
+        _ => return Err("expected explicit precise request".into()),
+    })
+}
+
+fn capability_metadata(active: bool) -> Value {
+    json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide"],"target_sources":["named","output"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_get_mesh","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","set_selection","select_output","select_target:named/output","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide"],"subdivision":true,"shell":false,"export":false,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]})
+}
+pub(super) fn capabilities(s: &Session) -> Value {
+    let metadata = capability_metadata(s.precise.is_some());
+    if let Some(d) = &s.precise {
+        json!({"schema_version":1,"document_id":d.id(),"revision":d.revision(),"geometry":"precise_polygon_mesh_v1","backend":Executor::backend_name(&s.backend),"adapter":s.backend.adapter_info(),"operations":["dimensional_profile_junction","subdivide"],"queries":[],"precise_geometry":metadata})
+    } else {
+        let mut v = crate::capabilities::describe(&s.document, &s.backend);
+        v["precise_geometry"] = metadata;
+        v
+    }
+}
+pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> {
+    if s.precise.is_some() && !matches!(operation, "dimensional_profile_junction" | "subdivide") {
+        return Err("operation unsupported in precise_polygon_mesh_v1".into());
+    }
+    let mut v = agent_api::describe_operation(operation)?;
+    if s.precise.is_none() {
+        return Ok(v);
+    }
+    v["geometry"] = json!("precise_polygon_mesh_v1");
+    if operation == "subdivide" {
+        v["contract"]["native_capability"] = json!("precise_polygon_mesh_v1");
+        v["contract"]["constraints"][3] = json!(
+            "CPU evaluates at most 64-term anchored f64 stencils on validated canonical f64 complete components. Binary crease values remain exactly 0 or 1; boundary masks remain unchanged. Publication must meet both unchanged source-edge-relative error 1e-5 and the additional shared target-feature-relative error 2e-6, with unchanged coordinate/edge conditioning 1e8. Configured compensated f32 local additions return sum/roundoff; host decoding uses immutable f64 anchor + (f64(sum)+f64(roundoff))."
+        );
+        v["contract"]["attribute_policy"] = json!(
+            "Retain parent material/shading, child UV0 corner interpolation and UV1/color transfer; preserve seams and binary creases on child boundary edges. Unsupported partial components or fractional creases reject atomically."
+        );
+        v["contract"]["precise_geometry"] = capability_metadata(true);
+        v["schemas"]["program_edit"] = Value::Null;
+        v["schemas"]["program_action"] = Value::Null;
+        v["program_usage"] = json!("programs unavailable in precise_polygon_mesh_v1");
+        v["usage"] = json!(
+            "precise_apply/prepare with count-checked named/output apply_to_target selecting complete components"
+        );
+        return Ok(v);
+    }
+    // Keep the dimensional operation's topology, authored controls, numbered
+    // limits, output roles and attribute policy; only storage-specific claims differ.
+    v["contract"]["native_capability"] = json!("precise_polygon_mesh_v1");
+    if let Some(constraints) = v["contract"]["constraints"].as_array_mut() {
+        for constraint in constraints.iter_mut() {
+            if let Some(text) = constraint.as_str() {
+                *constraint = json!(
+                    text.replace("curved_dimensional_sections_v1", "precise_polygon_mesh_v1")
+                        .replace("dimensional_normal_charts_v1", "precise_polygon_mesh_v1")
+                );
+            }
+        }
+        constraints[4] = json!(
+            "Dimensional guides shape the unchanged original source using authored f64 arithmetic. Logical positions remain f64; immutable source f64 anchors and executor-computed compensated f32 local-addition sum/roundoff replace world-f32 placement; host decoding is anchor + (f64(sum) + f64(roundoff)). Original topology, attribute, contact, operand-conditioning, source-distance and dimension-relative placement guards remain enforced on decoded publication. Core construction preserves surrounding bands and uses its own geometry audits. max_motion bounds original-coarse shaping and combined alternating-core displacement; new quartet vertices have no original-vertex correspondence and use original-to-final conservative max_distance. Both bounds remain positive finite physical values at most 1e6. Primary targets independently count-check 1..256 faces. Exact f64 controls and source identity survive precise native recovery; construction programs are unavailable."
+        );
+        constraints[5] = json!(
+            "Successful construction does not promise analytic continuity or a quality gain. boundary_blending_rows, constrained fairing, shelling and exports are unsupported in precise mode and reject."
+        );
+    }
+    v["contract"]["example"] = Value::Null;
+    v["contract"]["example_note"] = json!(
+        "The legacy example omits required precise normal-offset background and physical bands. Use docs/precise-modeling.md and scripts/verify_precise_dimensional_panel.py with the unchanged retained source."
+    );
+    v["examples"]["direct_operation"] = Value::Null;
+    v["contract"]["precise_geometry"] = capability_metadata(true);
+    v["schemas"]["program_edit"] = Value::Null;
+    v["schemas"]["program_action"] = Value::Null;
+    v["program_usage"] = json!("programs unavailable in precise_polygon_mesh_v1");
+    v["usage"] = json!(
+        "precise_apply/prepare with count-checked named/output apply_to_target; ordinary apply and programs unavailable"
+    );
+    Ok(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn precise_cube_subdivision_is_discoverable_and_publishes_named_quads() {
+        let mut s = Session::new(true).unwrap();
+        s.document
+            .apply(
+                "cube",
+                vec![Operation::Primitive(Primitive::Box { size: [2.; 3] })],
+                &mut s.backend,
+            )
+            .unwrap();
+        let selection = mesh_document::Selection::faces(s.document.mesh().faces.keys().copied());
+        s.document
+            .apply_commands(
+                "whole",
+                vec![DocumentCommand::SetSelection {
+                    name: "whole".into(),
+                    selection,
+                }],
+                &mut s.backend,
+            )
+            .unwrap();
+        s.execute(Request::PreciseBegin {
+            expected_revision: s.document.revision(),
+        })
+        .unwrap();
+        let before = s.execute(Request::PreciseGetMesh {}).unwrap();
+        let target = mesh_document::program::Target {
+            source: mesh_document::program::Source::Named {
+                name: "whole".into(),
+            },
+            entity_kind: mesh_document::EntityKind::Face,
+            min_count: 6,
+            max_count: 6,
+        };
+        let commands = vec![DocumentCommand::ApplyToTarget {
+            target,
+            operation: SelectionOperation::Subdivide {},
+            output_prefix: Some("level1".into()),
+        }];
+        let preview = s
+            .execute(Request::PrecisePrepare {
+                request_id: "subdivision".into(),
+                expected_revision: 0,
+                commands: commands.clone(),
+            })
+            .unwrap();
+        assert_eq!(s.execute(Request::PreciseGetMesh {}).unwrap(), before);
+        let commit = s
+            .execute(Request::PreciseCommit {
+                token: preview["token"].as_str().unwrap().into(),
+            })
+            .unwrap();
+        assert_eq!(
+            commit["receipt"]["outputs"]["level1.quads"]["entities"]
+                .as_array()
+                .unwrap()
+                .len(),
+            24
+        );
+        let replay = s
+            .execute(Request::PreciseApply {
+                request_id: "subdivision".into(),
+                expected_revision: 0,
+                commands,
+            })
+            .unwrap();
+        assert_eq!(replay["receipt"]["replayed"], true);
+        let cap = s.execute(Request::Capabilities {}).unwrap();
+        assert_eq!(cap["precise_geometry"]["subdivision"], true);
+        let description = s
+            .execute(Request::DescribeOperation {
+                operation: "subdivide".into(),
+            })
+            .unwrap();
+        assert_eq!(
+            description["contract"]["face_roles"],
+            json!(["faces", "quads"])
+        );
+        assert!(
+            description["contract"]["constraints"][3]
+                .as_str()
+                .unwrap()
+                .contains("source-edge-relative error 1e-5")
+        );
+    }
+    #[test]
+    fn precise_mode_never_returns_legacy_mesh_and_rejects_unsupported_edits() {
+        let mut s = Session::new(true).unwrap();
+        s.execute(Request::PreciseBegin {
+            expected_revision: 0,
+        })
+        .unwrap();
+        assert!(s.execute(Request::GetMesh {}).is_err());
+        assert!(s.execute(Request::Inspect {}).is_err());
+        let cap = s.execute(Request::Capabilities {}).unwrap();
+        assert_eq!(
+            cap["operations"],
+            json!(["dimensional_profile_junction", "subdivide"])
+        );
+        assert_eq!(cap["queries"], json!([]));
+        assert!(
+            s.execute(Request::DescribeOperation {
+                operation: "extrude".into()
+            })
+            .is_err()
+        );
+        let m = s.execute(Request::PreciseGetMesh {}).unwrap();
+        assert_eq!(m["geometry"], "precise_polygon_mesh_v1");
+        let command = DocumentCommand::BakeProgram {};
+        assert!(
+            s.execute(Request::PreciseApply {
+                request_id: "unsupported".into(),
+                expected_revision: 0,
+                commands: vec![command]
+            })
+            .is_err()
+        );
+        assert_eq!(
+            s.execute(Request::PreciseInspect {}).unwrap()["revision"],
+            0
+        );
+        let v = s
+            .execute(Request::DescribeCommand {
+                command_name: "precise_prepare".into(),
+            })
+            .unwrap();
+        assert!(v["request_schema"].is_object());
+    }
+    #[test]
+    fn precise_preview_commit_revision_and_stale_token() {
+        let mut s = Session::new(true).unwrap();
+        s.execute(Request::PreciseBegin {
+            expected_revision: 0,
+        })
+        .unwrap();
+        let commands = vec![DocumentCommand::SetSelection {
+            name: "empty".into(),
+            selection: mesh_document::Selection::default(),
+        }];
+        let a = s
+            .execute(Request::PrecisePrepare {
+                request_id: "a".into(),
+                expected_revision: 0,
+                commands: commands.clone(),
+            })
+            .unwrap();
+        let b = s
+            .execute(Request::PrecisePrepare {
+                request_id: "b".into(),
+                expected_revision: 0,
+                commands: commands.clone(),
+            })
+            .unwrap();
+        assert_eq!(
+            s.execute(Request::PreciseInspect {}).unwrap()["revision"],
+            0
+        );
+        s.execute(Request::PreciseCommit {
+            token: a["token"].as_str().unwrap().into(),
+        })
+        .unwrap();
+        assert!(
+            s.execute(Request::PreciseCommit {
+                token: b["token"].as_str().unwrap().into()
+            })
+            .is_err()
+        );
+        let replay = s
+            .execute(Request::PreciseApply {
+                request_id: "a".into(),
+                expected_revision: 0,
+                commands,
+            })
+            .unwrap();
+        assert_eq!(replay["receipt"]["replayed"], true);
+        assert_eq!(replay["current_revision"], 1);
+        let cap = s.execute(Request::Capabilities {}).unwrap();
+        assert_eq!(cap["revision"], 1);
+        assert_eq!(cap["document_id"], s.precise.as_ref().unwrap().id());
+        assert_ne!(cap["document_id"], s.document.id());
+        assert!(cap.get("modeling_primitives").is_none());
+        for unsupported in ["shell", "export", "programs"] {
+            assert_eq!(cap["precise_geometry"][unsupported], false);
+        }
+        assert!(
+            cap["precise_geometry"]["supported_document_commands"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("apply_to_target:dimensional_profile_junction"))
+        );
+        let description = s
+            .execute(Request::DescribeOperation {
+                operation: "dimensional_profile_junction".into(),
+            })
+            .unwrap();
+        assert_eq!(description["geometry"], "precise_polygon_mesh_v1");
+        let legacy = agent_api::describe_operation("dimensional_profile_junction").unwrap();
+        for retained in [
+            "selection",
+            "attribute_policy",
+            "face_roles",
+            "edge_roles",
+            "vertex_roles",
+        ] {
+            assert_eq!(
+                description["contract"][retained],
+                legacy["contract"][retained]
+            );
+        }
+        assert_eq!(
+            description["contract"]["constraints"][0],
+            legacy["contract"]["constraints"][0]
+        );
+        assert_eq!(
+            description["contract"]["constraints"][1],
+            legacy["contract"]["constraints"][1]
+        );
+
+        assert!(description["contract"]["example"].is_null());
+        assert!(description["examples"]["direct_operation"].is_null());
+        assert!(
+            description["contract"]["precise_geometry"]["source_requirement"]
+                .as_str()
+                .unwrap()
+                .contains("normal_offset")
+        );
+        assert!(description["schemas"]["program_edit"].is_null());
+        assert!(
+            description["contract"]["precise_geometry"]["source_requirement"]
+                .as_str()
+                .unwrap()
+                .contains("exactly representable as f32")
+        );
+    }
+}

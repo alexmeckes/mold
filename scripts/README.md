@@ -30,6 +30,17 @@ results, timing measurements and acceptance failures remain historical evidence.
 
 ## Inverse profile chart checks
 
+The opt-in [precise boundary](../docs/precise-modeling.md) has separate construction and quality drivers:
+`verify_precise_dimensional_panel.py` attempts the unchanged original panel and
+reports its frozen quality gate separately from construction;
+`verify_precise_dimensional_control.py` exercises the synthetic nominal blend-2
+operation, recovery and parameter regeneration on both CPU and Metal.
+`verify_precise_panel_quality.py --candidate PATH` reopens the original candidate
+and evaluates the frozen gate after one subdivision pass; it records a second
+pass separately. The construction driver accepts `--executor reference|metal|both`;
+all three require a fresh `--out` directory. A synthetic pass is not original-panel
+acceptance, and an unavailable quality stage stays unexecuted.
+
 The [dimensional junction guide](../docs/dimensional-junction-modeling.md) and
 [retained verification](../artifacts/inverse-profile-charts/verification.md)
 distinguish these checks. They do not share a single success criterion.

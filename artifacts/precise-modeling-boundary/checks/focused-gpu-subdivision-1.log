@@ -1,0 +1,11 @@
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+    Finished `release` profile [optimized] target(s) in 0.56s
+     Running tests/precise_subdivision.rs (target/release/deps/precise_subdivision-84fe65de43691e83)
+
+running 2 tests
+test partial_precise_component_rejects_before_gpu_execution ... ok
+precise subdivision actual adapter: AdapterInfo { name: "Apple M5 Pro", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: "", driver: "", driver_info: "", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }
+test actual_gpu_two_precise_subdivisions_match_reference_and_analytical_cube ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+

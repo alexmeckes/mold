@@ -441,7 +441,7 @@ fn ray_triangle(p: [[f64; 3]; 3], o: [f64; 3], d: [f64; 3]) -> Option<f64> {
     // unrepresentative far result instead of publishing an arbitrary point.
     (t >= 0. && t.is_finite() && t <= 4.0 * f64::from(f32::MAX)).then_some(t)
 }
-fn nearest_triangle(t: [[f64; 3]; 3], p: [f64; 3]) -> ([f64; 3], bool) {
+pub(crate) fn nearest_triangle(t: [[f64; 3]; 3], p: [f64; 3]) -> ([f64; 3], bool) {
     let candidate = nearest_triangle_unchecked(t, p);
     if candidate.iter().all(|v| v.is_finite()) {
         return (candidate, false);
@@ -786,6 +786,84 @@ pub(crate) fn reject_intersections_with_positions(
         .all(zero)
         {
             return Err(invalid("ideal surface contains a degenerate triangle"));
+        }
+    }
+    let mut diagnostics = Vec::new();
+    index.visit_pairs(|a, b| {
+        if let Some(kind) = illegal_integer_pair(
+            &precise[a],
+            &precise[b],
+            &index.triangles[a].vertices,
+            &index.triangles[b].vertices,
+        ) {
+            diagnostics.push(IntersectionDiagnostic {
+                faces: [index.triangles[a].face, index.triangles[b].face],
+                triangles: [a, b],
+                kind,
+            });
+        }
+        diagnostics.len() >= MAX_DIAGNOSTICS
+    })?;
+    diagnostics.sort_by_key(|d| d.triangles);
+    if diagnostics.is_empty() {
+        Ok(())
+    } else {
+        Err(ModelError::Intersection {
+            diagnostics,
+            candidate_next_id: mesh.next_id,
+        })
+    }
+}
+
+/// Exact bounded contact validation of canonical binary64 triangles. Geometry
+/// and triangulation have already been validated without a rounded surrogate.
+pub(crate) fn reject_precise_triangles(
+    mesh: &crate::precise::PreciseMeshV1,
+    inputs: &[crate::precise::PreciseTriangle],
+) -> Result<(), ModelError> {
+    if inputs.len() > MAX_TRIANGLES {
+        return Err(crate::unsupported(
+            "spatial derived-triangle budget exceeds 1000000",
+        ));
+    }
+    let triangles = inputs
+        .iter()
+        .map(|&(face, vertices, p)| Triangle {
+            face,
+            vertices,
+            p,
+            raw: [[0.; 3]; 3],
+            bounds: Bounds::triangle(p),
+        })
+        .collect::<Vec<_>>();
+    let mut order = (0..triangles.len()).collect::<Vec<_>>();
+    let mut nodes = Vec::new();
+    let root = if order.is_empty() {
+        None
+    } else {
+        let n = order.len();
+        Some(build(&triangles, &mut order, &mut nodes, 0, n))
+    };
+    let index = SpatialIndex {
+        triangles,
+        order,
+        nodes,
+        root,
+    };
+    let precise = index
+        .triangles
+        .iter()
+        .map(|t| t.p.map(|p| p.map(dyadic64)))
+        .collect::<Vec<_>>();
+    for triangle in &precise {
+        if icross(
+            &isub(&triangle[1], &triangle[0]),
+            &isub(&triangle[2], &triangle[0]),
+        )
+        .iter()
+        .all(zero)
+        {
+            return Err(invalid("precise surface contains a degenerate triangle"));
         }
     }
     let mut diagnostics = Vec::new();

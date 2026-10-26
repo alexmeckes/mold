@@ -73,6 +73,50 @@ pub(crate) fn audit_distance(
 
 type Point = [R; 3];
 type Triangle = [Point; 3];
+
+/// The same exact surface-distance certificate for explicitly triangulated f64
+/// surfaces. Callers supply triangles from validated precise faces, never an f32
+/// proxy. The legacy triangle, work and subdivision budgets apply unchanged.
+pub(crate) fn audit_precise_triangles(
+    before: &[[[f64; 3]; 3]],
+    after: &[[[f64; 3]; 3]],
+    max_distance: f64,
+) -> Result<(), ModelError> {
+    if !max_distance.is_finite() || max_distance <= 0. || max_distance > 1e6 {
+        return Err(invalid("precise surface max_distance must be in (0,1e6]"));
+    }
+    let convert = |triangles: &[[[f64; 3]; 3]]| -> Result<Vec<Triangle>, ModelError> {
+        if triangles.is_empty() || triangles.len() > 2048 {
+            return Err(unsupported(
+                "precise surface distance requires 1..2048 source/output triangles",
+            ));
+        }
+        triangles.iter().map(|triangle| {
+            if triangle.iter().flatten().any(|x| !x.is_finite()) {
+                return Err(invalid("precise surface distance requires finite coordinates"));
+            }
+            let triangle = triangle.map(|p| p.map(|x| R::from_float(x).unwrap()));
+            let normal = cross_exact(
+                &difference(&triangle[1], &triangle[0]),
+                &difference(&triangle[2], &triangle[0]),
+            );
+            if dot_exact(&normal, &normal) == zero() {
+                return Err(unsupported(
+                    "quad patch replacement distance surface contains an exactly degenerate triangle",
+                ));
+            }
+            Ok(triangle)
+        }).collect()
+    };
+    let before = convert(before)?;
+    let after = convert(after)?;
+    let limit = R::from_float(max_distance).unwrap();
+    let limit_squared = &limit * &limit;
+    let mut work = 0;
+    bound_direction(&before, &after, &limit_squared, &mut work)?;
+    bound_direction(&after, &before, &limit_squared, &mut work)
+}
+
 fn triangles(mesh: &PolyMesh, ids: &[FaceId]) -> Result<Vec<Triangle>, ModelError> {
     let mut result = vec![];
     for id in ids {
@@ -168,7 +212,7 @@ fn bound_direction(
 // The projection of p onto a triangle's plane has the same oriented edge
 // half-space signs as p itself. Only the squared plane distance requires division.
 // Otherwise the closest point lies on a boundary segment. Every decision and
-// squared distance uses exact rationals from the stored f32 geometry.
+// squared distance uses exact rationals from the supplied binary coordinates.
 fn distance_squared(p: &Point, triangle: &Triangle) -> R {
     let [a, b, c] = triangle;
     let n = cross_exact(&difference(b, a), &difference(c, a));
@@ -216,4 +260,48 @@ fn dot_exact(a: &Point, b: &Point) -> R {
 }
 fn cross_exact(a: &Point, b: &Point) -> Point {
     std::array::from_fn(|k| &a[(k + 1) % 3] * &b[(k + 2) % 3] - &a[(k + 2) % 3] * &b[(k + 1) % 3])
+}
+
+#[cfg(test)]
+mod precise_distance_tests {
+    use super::*;
+
+    fn triangle(z: f64) -> [[f64; 3]; 3] {
+        [[0., 0., z], [1., 0., z], [0., 1., z]]
+    }
+
+    #[test]
+    fn precise_distance_resolves_offsets_below_world_f32_spacing() {
+        let offset = 2_f64.powi(-30);
+        assert_eq!(1.0_f32, (1. + offset) as f32);
+        let before = [triangle(1.)];
+        let after = [triangle(1. + offset)];
+        audit_precise_triangles(&before, &after, offset).unwrap();
+        assert!(audit_precise_triangles(&before, &after, offset / 2.).is_err());
+    }
+
+    #[test]
+    fn precise_distance_audits_both_directions() {
+        let before = [triangle(0.)];
+        let after = [triangle(0.), triangle(2.)];
+        assert!(audit_precise_triangles(&before, &after, 1.).is_err());
+        assert!(audit_precise_triangles(&after, &before, 1.).is_err());
+    }
+
+    #[test]
+    fn precise_distance_rejects_invalid_inputs_and_triangle_budget() {
+        let valid = [triangle(0.)];
+        for invalid in [
+            vec![],
+            vec![triangle(f64::NAN)],
+            vec![[[0.; 3]; 3]],
+            vec![triangle(0.); 2049],
+        ] {
+            assert!(audit_precise_triangles(&invalid, &valid, 1.).is_err());
+            assert!(audit_precise_triangles(&valid, &invalid, 1.).is_err());
+        }
+        for limit in [0., -1., f64::NAN, f64::INFINITY, 1e6 + 1.] {
+            assert!(audit_precise_triangles(&valid, &valid, limit).is_err());
+        }
+    }
 }

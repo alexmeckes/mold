@@ -1,0 +1,32 @@
+{
+  "base_commit": "e68dabca7552bce184cc444a0d4da1ba0844d084",
+  "branch": "codex/precise-modeling-boundary",
+  "files": {
+    "crates/mesh-cli/src/main.rs": "fb0cea4d72d3acdd5398b5b35c381d3ab7bafde441a4e74fd812d88060727bf8",
+    "crates/mesh-cli/src/precise_session.rs": "a1d82cac413291858da2de7c4c83095a56ad0fbc106231f5c797c275648a71e4",
+    "crates/mesh-cli/src/protocol.rs": "42f49e417e7f259671ba0cfd3f9e7b276008b23ee9549a07b4f095b02788cc76",
+    "crates/mesh-document/src/lib.rs": "6c80121d3960669ef0203dff036e623fab094ed0d41477a28af5cec7d5f40c2c",
+    "crates/mesh-document/src/precise.rs": "b0e1f92f2dc6f22e95075688e43536c8ecba04f8002733bd1e59f7d17022fb5f",
+    "crates/mesh-gpu/src/lib.rs": "9e2a7af22cf350de8c928cf486f0fb5875840add41a00c9c2ace290debb0ca3d",
+    "crates/mesh-gpu/src/modeling.rs": "15d99dee4bbfa607bd8211c7065cf00d6c0dfb6ccfb833b0053f3bf31125a760",
+    "crates/mesh-gpu/src/precise.rs": "ce557ffd915916bda28dda79753670898ef5957ff5b685f3f811ea5788368b29",
+    "crates/mesh-gpu/src/precise.wgsl": "57e26858297abee898ebda594716f16869f2d294d461a533f1d31fa6b887c2b5",
+    "crates/mesh-gpu/tests/precise_coordinates.rs": "ce01ee722389b6d008cc180bf3baead3917110490b1d6a2b106fa5b1fc6c9a0c",
+    "crates/mesh-gpu/tests/precise_subdivision.rs": "6a45820c71ef9763fe3f0188fb9a95ee8b4f07b01b2a690e4d4a84ed98e48098",
+    "crates/mesh-model/src/dimensional_profile_junction.rs": "6cb561da20160f7996533a2432c5499cdaa91264ae7c6560d92ee6e73b1c09d3",
+    "crates/mesh-model/src/game/mod.rs": "5dbde4340b32cb0c482e11b42eb155ee4a23e8743dd44dab366e61760b8aaba9",
+    "crates/mesh-model/src/lib.rs": "096a64bdea01af0d741fab7f9caa7e9d4f896c7a563b69438a3b74bb50add8ad",
+    "crates/mesh-model/src/precise.rs": "3b51f595ae469f3e4a91b63945ccbb8db0f091f46573e7461f1a78c45f51333e",
+    "crates/mesh-model/src/precise/dimensional.rs": "be0906f594ebe90faa39ae6c3b9d41c1ba497622ba0e4a82702bb53878f090f8",
+    "crates/mesh-model/src/precise/quad.rs": "dbabb3588d2e4d0d4d4b68f1de96e7ea24bd4091dfae5ce57ec3bc1c80de6c86",
+    "crates/mesh-model/src/precise/subdivision.rs": "8114d60050bdb0786276dcf40a1a2450bc77d6b6d8def2c2c0ebdffd94a2c4f8",
+    "crates/mesh-model/src/quad_patch_replace.rs": "08131cdd3d227897a6f66f6cfc2191fee258c8abc53fd0028adf29f7b5e9c81e",
+    "crates/mesh-model/src/spatial.rs": "63c72e2c1d66359947c8066a9332f2e429bc6f589aef8ab8f51c6cec62887229",
+    "scripts/test_verify_precise_dimensional_control.py": "02902053a0af30fe76a1a3c2e9cfc20effb834c19e8f0381abf992e97818d87d",
+    "scripts/test_verify_precise_dimensional_panel.py": "e2f86798f8a5bd7e4aeaeeac3bab9ecc4478e4648ec79ebb4376e75ce695865f",
+    "scripts/test_verify_precise_panel_quality.py": "fda56dd1fe6adb55e02edd1790d9e90c80ba43d8ea198a2a7b964f3885d72de0",
+    "scripts/verify_precise_dimensional_control.py": "3cbbe1dc13a12456e64b18d9c1ddd9b71cfb4d5a167cefd557482cc7c5c362d9",
+    "scripts/verify_precise_dimensional_panel.py": "7501880abc2bdc910c1a1dfe6abe30d6cf6814b7118808d2659dc1c5c8b29702",
+    "scripts/verify_precise_panel_quality.py": "8d020fd2f1b17b2efcbf6e6b571813cdb510b53ea80edf77955c1e67cfb06eb4"
+  }
+}

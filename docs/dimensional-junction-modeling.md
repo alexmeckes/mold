@@ -6,6 +6,12 @@ It does not implement an unassisted full remesher. Construction and acceptance
 must retain the distinction between CPU topology planning, configured recipe
 execution and CPU publication validation.
 
+The contracts below describe the legacy world-f32 path. The separate opt-in
+[precise modeling path](precise-modeling.md) now constructs and subdivides the
+original panel on CPU and Metal, with exact mesh agreement. Its operation subset
+and core-selection rule are explicit; its unchanged surface-quality gate still
+fails. Legacy rejection reports below remain historical evidence for that path.
+
 The operations are `dimensional_profile_junction` and `boundary_blending_rows`.
 Discover each with `describe_operation` before constructing requests. The
 acceptance matrix below is a declared requirement, **not a recorded passing

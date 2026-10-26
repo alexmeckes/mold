@@ -16,6 +16,7 @@ pub mod components;
 pub mod guards;
 pub mod mesh_edit;
 mod native;
+pub mod precise;
 pub mod program;
 pub mod program_anatomy;
 pub mod program_attached_curve;

@@ -53,6 +53,12 @@ CPU-only, but the existing WGSL recipe format cannot retain f64 targets.
 Temporary recentering followed by world-f32 publication has the same nearest-f32
 obstruction as direct rounding.
 
+Those restrictions describe the ordinary modeling path. The later, opt-in
+[precise modeling boundary](precise-modeling.md) introduces separate f64 logical
+geometry, compensated GPU residual recipes and native recovery for dimensional
+junctions. Precise shell publication is still unsupported; the frozen shell
+probe remains separate evidence.
+
 The first full frozen-shell run is retained under ignored
 `artifacts/local/coordinate-precision-matrix-20261025/`. It used the root-built
 release executable with LTO disabled; this is CPU arithmetic evidence. Across ten

@@ -12,6 +12,43 @@ use std::{
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Request {
+    PreciseBegin {
+        expected_revision: u64,
+    },
+    PreciseInspect {},
+    PreciseGetMesh {},
+    PreciseResolve {
+        target: mesh_document::program::Target,
+    },
+    PreciseApply {
+        request_id: String,
+        expected_revision: u64,
+        commands: Vec<DocumentCommand>,
+    },
+    PrecisePrepare {
+        request_id: String,
+        expected_revision: u64,
+        commands: Vec<DocumentCommand>,
+    },
+    PreciseCommit {
+        token: String,
+    },
+    PreciseDiscard {
+        token: String,
+    },
+    PreciseUndo {
+        expected_revision: u64,
+    },
+    PreciseRedo {
+        expected_revision: u64,
+    },
+    PreciseSave {
+        path: PathBuf,
+    },
+    PreciseLoad {
+        path: PathBuf,
+        expected_revision: u64,
+    },
     ResolveTarget {
         expected_revision: u64,
         target: mesh_document::program::Target,

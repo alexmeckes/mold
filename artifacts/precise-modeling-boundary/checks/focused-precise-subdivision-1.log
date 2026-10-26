@@ -1,0 +1,29 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 26.47s
+     Running unittests src/lib.rs (target/release/deps/mesh_model-dce89617f3f3f07b)
+
+running 21 tests
+test precise::dimensional::publication_tests::decoded_corners_retain_strict_positive_area_frame ... ok
+test precise::tests::canonical_exact_contacts_reject_overlapping_disconnected_faces ... ok
+test precise::tests::source_anchor_provenance_cannot_be_replaced_by_target ... ok
+test precise::tests::finite_operands_with_overflowing_two_sum_reject_before_publication ... ok
+test precise::tests::precise_plan_rejects_duplicate_roles_and_dangling_provenance ... ok
+test precise::dimensional::core_selection_tests::collar_never_reaches_frozen_full_profile_boundary ... ok
+test quad_patch_replace::precise_distance_tests::precise_distance_resolves_offsets_below_world_f32_spacing ... ok
+test quad_patch_replace::precise_distance_tests::precise_distance_audits_both_directions ... ok
+test precise::tests::canonical_geometry_survives_below_world_f32_spacing ... ok
+test quad_patch_replace::precise_distance_tests::precise_distance_rejects_invalid_inputs_and_triangle_budget ... ok
+test conform::precise_projection_tests::geometric_normals_resolve_smooth_facets_and_reject_marked_charts ... ok
+test conform::precise_projection_tests::finite_background_edge_preserves_actual_closest_hit_point ... ok
+test conform::precise_projection_tests::ideal_projection_preserves_sub_f32_queries_and_legacy_promotion ... ok
+test precise::dimensional::attribute_transfer_tests::precise_patch_rejects_retiring_internal_seams ... ok
+test precise::dimensional::publication_tests::compensated_pair_retains_small_tail_and_rejects_lost_tail ... ok
+test precise::dimensional::publication_tests::decoded_residual_must_retain_authored_fixed_point_tolerance ... ok
+test precise::subdivision::tests::plane_boundary_stencils_and_nondefault_corner_fields_and_masks ... ok
+test precise::dimensional::attribute_transfer_tests::precise_patch_preserves_affine_fields_material_shading_and_boundary_masks ... ok
+test precise::subdivision::tests::stencil_source_count_and_coordinate_conditioning_remain_bounded ... ok
+test precise::subdivision::tests::partial_components_and_fractional_creases_reject ... ok
+test precise::subdivision::tests::analytical_cube_stencils_and_closed_child_geometry ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 79 filtered out; finished in 0.05s
+
