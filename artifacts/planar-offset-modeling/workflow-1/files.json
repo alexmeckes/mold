@@ -1,0 +1,282 @@
+{
+  "frozen-manifest.json": {
+    "retained": "frozen-manifest.json",
+    "uncompressed_sha256": "893b695512caac33d3f99edf41c21f37f3b6e6ac5a2ff78aeea6cb57d0f7ad08"
+  },
+  "gpu/band/mesh.json": {
+    "retained": "gpu/band/mesh.json",
+    "uncompressed_sha256": "be54463d781f96ae35779239af273b81b215662c475e62223b365cdbe874e898"
+  },
+  "gpu/band/protocol.json": {
+    "retained": "gpu/band/protocol.json.gz",
+    "uncompressed_sha256": "932061e4eb94246637a5b7776c4b0e839729f35019af819abc972d2b7ec519bc"
+  },
+  "gpu/band/stderr.log": {
+    "retained": "gpu/band/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/changed-band/mesh.json": {
+    "retained": "gpu/changed-band/mesh.json",
+    "uncompressed_sha256": "6ad3b35b0057b1ce96a27ebac520e789e189703042f2ab095382f34c4e5030e7"
+  },
+  "gpu/changed-band/protocol.json": {
+    "retained": "gpu/changed-band/protocol.json.gz",
+    "uncompressed_sha256": "f710eab572e26d57382f397f554ae479c09f83cd27222e2d02e524a060b316bb"
+  },
+  "gpu/changed-band/stderr.log": {
+    "retained": "gpu/changed-band/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/joined-0.25/mesh.json": {
+    "retained": "gpu/joined-0.25/mesh.json",
+    "uncompressed_sha256": "df826bd86a75b5f92283b413989a5d673b477cc951c5af76c9c0b93324950b07"
+  },
+  "gpu/joined-0.25/protocol.json": {
+    "retained": "gpu/joined-0.25/protocol.json",
+    "uncompressed_sha256": "58ae07f28b7db93a9737558ef29f3ecd8d0a922a87099284dd9dd8b168684e00"
+  },
+  "gpu/joined-0.25/stderr.log": {
+    "retained": "gpu/joined-0.25/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/joined-0.375/mesh.json": {
+    "retained": "gpu/joined-0.375/mesh.json",
+    "uncompressed_sha256": "4ac0f28ef0069a924f6812fd53c65383069ad1b182dbafad807578afd3d941e2"
+  },
+  "gpu/joined-0.375/protocol.json": {
+    "retained": "gpu/joined-0.375/protocol.json",
+    "uncompressed_sha256": "dd8ab9072280692a2fd485d4b233dbf881b2797e690f9efa305ec3de2d5867f4"
+  },
+  "gpu/joined-0.375/stderr.log": {
+    "retained": "gpu/joined-0.375/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/solid/editable.native.json": {
+    "retained": "gpu/solid/editable.native.json.gz",
+    "uncompressed_sha256": "94bc77e4e84c0788aeca8a034811294e8b4795a85dae8e12c81a88833480744b"
+  },
+  "gpu/solid/mesh.json": {
+    "retained": "gpu/solid/mesh.json",
+    "uncompressed_sha256": "5b388c88a31d33bada4df15e8b679f62c189d6b7689234d9e6d8a5b02a8e1092"
+  },
+  "gpu/solid/model.glb": {
+    "retained": "gpu/solid/model.glb",
+    "uncompressed_sha256": "ad421d20516dfc6085adca07378b69caa7c4842facb93ff0e68705a02a7315b4"
+  },
+  "gpu/solid/protocol.json": {
+    "retained": "gpu/solid/protocol.json.gz",
+    "uncompressed_sha256": "c3fbabb8bf64881576234f89ff2543bd1e8f5712bd19aef4597c8de6436e901b"
+  },
+  "gpu/solid/regenerated.mesh.json": {
+    "retained": "gpu/solid/regenerated.mesh.json",
+    "uncompressed_sha256": "d09e018530d3b95d4f6958c2f30d4a52a77f5cf6926321f56d130b61423c8966"
+  },
+  "gpu/solid/stderr.log": {
+    "retained": "gpu/solid/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/solid/viewer.html": {
+    "retained": "gpu/solid/viewer.html",
+    "uncompressed_sha256": "a0cc0a6272881661f79d04cef754d3eee366d4c62994d590eb44b0370a12af3d"
+  },
+  "gpu/split/mesh.json": {
+    "retained": "gpu/split/mesh.json",
+    "uncompressed_sha256": "3749f69c86b248f61a51f582c8074869173b9bf049f1224f82319aecbdbe3041"
+  },
+  "gpu/split/protocol.json": {
+    "retained": "gpu/split/protocol.json",
+    "uncompressed_sha256": "f41219a20c94295560b1d0d2453f1143df0b794f7247283a86c832385b118392"
+  },
+  "gpu/split/stderr.log": {
+    "retained": "gpu/split/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/square-bevel/mesh.json": {
+    "retained": "gpu/square-bevel/mesh.json",
+    "uncompressed_sha256": "a1d9b752433d2f1ae555133183a1481898895e7cda9395a8eac2c513bc62efe8"
+  },
+  "gpu/square-bevel/protocol.json": {
+    "retained": "gpu/square-bevel/protocol.json",
+    "uncompressed_sha256": "2d04da8bb3c8a71770d180d9939abf2cba7557707628a629a3f8053384243698"
+  },
+  "gpu/square-bevel/stderr.log": {
+    "retained": "gpu/square-bevel/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/square-miter/mesh.json": {
+    "retained": "gpu/square-miter/mesh.json",
+    "uncompressed_sha256": "77b4f747049ff5c8b4d240e9f5cc4e7bc7a93357b1fadf770e18882348ea2034"
+  },
+  "gpu/square-miter/protocol.json": {
+    "retained": "gpu/square-miter/protocol.json",
+    "uncompressed_sha256": "22c750de7b9cc9a9e9c27a6f9f58c82507c9aaefd85fa3f6a25fe9e69ff38ce5"
+  },
+  "gpu/square-miter/stderr.log": {
+    "retained": "gpu/square-miter/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/square-round/mesh.json": {
+    "retained": "gpu/square-round/mesh.json",
+    "uncompressed_sha256": "8c1081e6706751bc8352bbb61ab843af251670b8f7435e1de997a7536b53f9f5"
+  },
+  "gpu/square-round/protocol.json": {
+    "retained": "gpu/square-round/protocol.json",
+    "uncompressed_sha256": "c151d097f18e60fc894c71be2dbf9c81dc1dfc41162f84e62655c9b732a3b332"
+  },
+  "gpu/square-round/stderr.log": {
+    "retained": "gpu/square-round/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "gpu/vanished/mesh.json": {
+    "retained": "gpu/vanished/mesh.json",
+    "uncompressed_sha256": "76d11b99ed878c72155a8f470b11da1827905eba19eeca1c1b2f3d420b8daab9"
+  },
+  "gpu/vanished/protocol.json": {
+    "retained": "gpu/vanished/protocol.json",
+    "uncompressed_sha256": "fd7c7061d9f2c73d9544ecc8b8fbae68c53f006b7213f9920969dbebb103822c"
+  },
+  "gpu/vanished/stderr.log": {
+    "retained": "gpu/vanished/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/band/mesh.json": {
+    "retained": "reference/band/mesh.json",
+    "uncompressed_sha256": "be54463d781f96ae35779239af273b81b215662c475e62223b365cdbe874e898"
+  },
+  "reference/band/protocol.json": {
+    "retained": "reference/band/protocol.json.gz",
+    "uncompressed_sha256": "b25aa870ea55e7d14c48e458b9181c98ce766b96b05c89233b5ff47231a1f471"
+  },
+  "reference/band/stderr.log": {
+    "retained": "reference/band/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/changed-band/mesh.json": {
+    "retained": "reference/changed-band/mesh.json",
+    "uncompressed_sha256": "6ad3b35b0057b1ce96a27ebac520e789e189703042f2ab095382f34c4e5030e7"
+  },
+  "reference/changed-band/protocol.json": {
+    "retained": "reference/changed-band/protocol.json.gz",
+    "uncompressed_sha256": "7b858f31e0256251be3d1d0b736adfc4f741505feb764c1826b4ba4c9673d89d"
+  },
+  "reference/changed-band/stderr.log": {
+    "retained": "reference/changed-band/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/joined-0.25/mesh.json": {
+    "retained": "reference/joined-0.25/mesh.json",
+    "uncompressed_sha256": "df826bd86a75b5f92283b413989a5d673b477cc951c5af76c9c0b93324950b07"
+  },
+  "reference/joined-0.25/protocol.json": {
+    "retained": "reference/joined-0.25/protocol.json",
+    "uncompressed_sha256": "9e6d52ae7c24fb4de7f31431d3776f559a0593fce29b41083d4f517011ec128e"
+  },
+  "reference/joined-0.25/stderr.log": {
+    "retained": "reference/joined-0.25/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/joined-0.375/mesh.json": {
+    "retained": "reference/joined-0.375/mesh.json",
+    "uncompressed_sha256": "4ac0f28ef0069a924f6812fd53c65383069ad1b182dbafad807578afd3d941e2"
+  },
+  "reference/joined-0.375/protocol.json": {
+    "retained": "reference/joined-0.375/protocol.json",
+    "uncompressed_sha256": "0665fc029461590d6bddd02671553552d5e05da7831ab4b88db89f9560592c0c"
+  },
+  "reference/joined-0.375/stderr.log": {
+    "retained": "reference/joined-0.375/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/solid/editable.native.json": {
+    "retained": "reference/solid/editable.native.json.gz",
+    "uncompressed_sha256": "5de824cdc5ad4010b63267e58151b2f506ef1fb694ab7f30d11aee123af67d20"
+  },
+  "reference/solid/mesh.json": {
+    "retained": "reference/solid/mesh.json",
+    "uncompressed_sha256": "5b388c88a31d33bada4df15e8b679f62c189d6b7689234d9e6d8a5b02a8e1092"
+  },
+  "reference/solid/model.glb": {
+    "retained": "reference/solid/model.glb",
+    "uncompressed_sha256": "ad421d20516dfc6085adca07378b69caa7c4842facb93ff0e68705a02a7315b4"
+  },
+  "reference/solid/protocol.json": {
+    "retained": "reference/solid/protocol.json.gz",
+    "uncompressed_sha256": "c440dac88f746ab34bea94bace733950f7b8c1ad1153e3cc9e369d8a3339dd50"
+  },
+  "reference/solid/regenerated.mesh.json": {
+    "retained": "reference/solid/regenerated.mesh.json",
+    "uncompressed_sha256": "d09e018530d3b95d4f6958c2f30d4a52a77f5cf6926321f56d130b61423c8966"
+  },
+  "reference/solid/stderr.log": {
+    "retained": "reference/solid/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/solid/viewer.html": {
+    "retained": "reference/solid/viewer.html",
+    "uncompressed_sha256": "68913057de8126d1ed418769cf0dc16786f125f77d755b52770ef93768b971c0"
+  },
+  "reference/split/mesh.json": {
+    "retained": "reference/split/mesh.json",
+    "uncompressed_sha256": "3749f69c86b248f61a51f582c8074869173b9bf049f1224f82319aecbdbe3041"
+  },
+  "reference/split/protocol.json": {
+    "retained": "reference/split/protocol.json",
+    "uncompressed_sha256": "34da701719880671e801801d43497923e538a8be243cec15f92568a555a46bfd"
+  },
+  "reference/split/stderr.log": {
+    "retained": "reference/split/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/square-bevel/mesh.json": {
+    "retained": "reference/square-bevel/mesh.json",
+    "uncompressed_sha256": "a1d9b752433d2f1ae555133183a1481898895e7cda9395a8eac2c513bc62efe8"
+  },
+  "reference/square-bevel/protocol.json": {
+    "retained": "reference/square-bevel/protocol.json",
+    "uncompressed_sha256": "98a6606b36b1c332e8c5834cff1a0fb9c3c5b8fd592f9743218fbddbd524f90b"
+  },
+  "reference/square-bevel/stderr.log": {
+    "retained": "reference/square-bevel/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/square-miter/mesh.json": {
+    "retained": "reference/square-miter/mesh.json",
+    "uncompressed_sha256": "77b4f747049ff5c8b4d240e9f5cc4e7bc7a93357b1fadf770e18882348ea2034"
+  },
+  "reference/square-miter/protocol.json": {
+    "retained": "reference/square-miter/protocol.json",
+    "uncompressed_sha256": "7380c3c3e499458ffe22818124a158fe9354d6edb625041d620e3fa024ae33f1"
+  },
+  "reference/square-miter/stderr.log": {
+    "retained": "reference/square-miter/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/square-round/mesh.json": {
+    "retained": "reference/square-round/mesh.json",
+    "uncompressed_sha256": "8c1081e6706751bc8352bbb61ab843af251670b8f7435e1de997a7536b53f9f5"
+  },
+  "reference/square-round/protocol.json": {
+    "retained": "reference/square-round/protocol.json",
+    "uncompressed_sha256": "7daf4c5117c2eaf1548af4b2cb62ab4a8f8ae9aa700392b1dbe562ad68910d26"
+  },
+  "reference/square-round/stderr.log": {
+    "retained": "reference/square-round/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/vanished/mesh.json": {
+    "retained": "reference/vanished/mesh.json",
+    "uncompressed_sha256": "76d11b99ed878c72155a8f470b11da1827905eba19eeca1c1b2f3d420b8daab9"
+  },
+  "reference/vanished/protocol.json": {
+    "retained": "reference/vanished/protocol.json",
+    "uncompressed_sha256": "a70606e7e20ea5b5233a9d928eaeb73c9b7e74ea0db3baff448359dd0108ccda"
+  },
+  "reference/vanished/stderr.log": {
+    "retained": "reference/vanished/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "summary.json": {
+    "retained": "summary.json",
+    "uncompressed_sha256": "15c08e7234d33742f6262acef66db87b8ccf9318a397cb9ee5d524446f8519af"
+  }
+}

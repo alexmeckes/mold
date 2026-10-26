@@ -66,6 +66,24 @@ pub(crate) fn apply(
     let mut cap = sf.clone();
     cap.vertices = sf.vertices.iter().map(|v| mapped[v]).collect();
     out.faces.insert(top, cap);
+    // Caps retain the authored channels exactly, using the same independent
+    // ring reversal as the bottom geometry and UV0.
+    if let Some(values) = source.game_attributes.uv1.get(&face) {
+        out.game_attributes.uv1.insert(top, values.clone());
+        let mut bottom_values = values.clone();
+        for range in &ranges {
+            bottom_values[range.clone()].reverse();
+        }
+        out.game_attributes.uv1.insert(face, bottom_values);
+    }
+    if let Some(values) = source.game_attributes.colors.get(&face) {
+        out.game_attributes.colors.insert(top, values.clone());
+        let mut bottom_values = values.clone();
+        for range in &ranges {
+            bottom_values[range.clone()].reverse();
+        }
+        out.game_attributes.colors.insert(face, bottom_values);
+    }
     provenance.insert(face, vec![face]);
     provenance.insert(top, vec![face]);
     let mut outer_walls = vec![];
@@ -86,6 +104,18 @@ pub(crate) fn apply(
                 vec![[0., 0.], [1., 0.], [1., 1.], [0., 1.]],
                 sf.material,
             )?;
+            // Walls sample their two source endpoints, matching the ordinary
+            // extrusion corner policy without replacing authored channels.
+            if let Some(values) = source.game_attributes.uv1.get(&face) {
+                out.game_attributes
+                    .uv1
+                    .insert(id, vec![values[k], values[j], values[j], values[k]]);
+            }
+            if let Some(values) = source.game_attributes.colors.get(&face) {
+                out.game_attributes
+                    .colors
+                    .insert(id, vec![values[k], values[j], values[j], values[k]]);
+            }
             provenance.insert(id, vec![face]);
             walls.push(id);
         }
@@ -103,4 +133,35 @@ pub(crate) fn apply(
     roles.insert("hole_walls".into(), hole_walls.clone());
     roles.insert("allholewalls".into(), hole_walls);
     Ok(roles)
+}
+
+/// Mark UV0 discontinuities only within the newly extruded isolated component.
+/// Run after inherited cap edge flags so a source non-seam cannot hide a new
+/// cap/wall chart boundary. Existing seams and creases are otherwise retained.
+pub(crate) fn mark_chart_seams(
+    mesh: &mut PolyMesh,
+    faces: &BTreeSet<FaceId>,
+) -> Result<(), ModelError> {
+    let mut charts = BTreeMap::new();
+    let mut seams = BTreeSet::new();
+    for id in faces {
+        let face = &mesh.faces[id];
+        for (i, j) in face.boundary_corner_pairs()? {
+            let pair = key([face.vertices[i], face.vertices[j]]);
+            let uv = if face.vertices[i] < face.vertices[j] {
+                [face.corner_uvs[i], face.corner_uvs[j]]
+            } else {
+                [face.corner_uvs[j], face.corner_uvs[i]]
+            };
+            if charts.insert(pair, uv).is_some_and(|old| old != uv) {
+                seams.insert(pair);
+            }
+        }
+    }
+    for edge in mesh.edges.values_mut() {
+        if seams.contains(&key(edge.vertices)) {
+            edge.seam = true;
+        }
+    }
+    Ok(())
 }

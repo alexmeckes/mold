@@ -735,6 +735,12 @@ pub enum Edit {
     ProfileOffsetMiter {
         distance: Scalar,
     },
+    ProfileOffsetJoined {
+        params: crate::program_planar_offset::ProfileOffsetJoinedParams,
+    },
+    ProfileOffsetBand {
+        params: crate::program_planar_offset::ProfileOffsetBandParams,
+    },
     ProfileOffset {
         distance: Scalar,
     },
@@ -2363,6 +2369,12 @@ impl Edit {
             Self::FilletEdges { radius, segments } => SelectionOperation::FilletEdges {
                 radius: radius.evaluate(p)?,
                 segments: *segments,
+            },
+            Self::ProfileOffsetJoined { params } => SelectionOperation::ProfileOffsetJoined {
+                params: params.compile(p)?,
+            },
+            Self::ProfileOffsetBand { params } => SelectionOperation::ProfileOffsetBand {
+                params: params.compile(p)?,
             },
             Self::ProfileOffsetMiter { distance } => SelectionOperation::ProfileOffsetMiter {
                 distance: distance.evaluate(p)?,

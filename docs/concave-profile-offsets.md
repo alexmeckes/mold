@@ -47,3 +47,7 @@ The executable construction program is
 builds an L outline with a named rectangular bore, offsets both boundaries and
 extrudes the resulting profile. Changing `distance` to 1 must fail atomically
 because the bore collapses.
+
+For new join choices and bounded topology changes, see
+[joined planar offsets and trim bands](planar-offset-modeling.md). The
+`profile_offset_miter` identity-preserving contract above remains unchanged.

@@ -1,10 +1,12 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [rounded-edge modeling](rounded-edge-modeling.md). Extend partial and
-complete orthogonal fillets to authored seam/UV/color neighborhoods, preserve
-unselected crease descendants and consume selected creases within explicit bounds.
-Verify attributed enclosure → rounding → inset → extrusion and recovery.
-Optimization remains paused.
+Current work: [joined planar offsets and trim bands](planar-offset-modeling.md).
+Add explicit miter/bevel/round joins, bounded orthogonal topology events and bands,
+then validate the attributed concave armor/slot workflow through extrusion and
+regeneration. Existing profile offset APIs remain unchanged. Optimization is paused.
+
+Previous work: [rounded-edge modeling](rounded-edge-modeling.md) completed attributed
+partial/complete fillet enclosure chains and bounded crease transfer.
 
 Previous work: [seam-aware bevel and mixed surface inset](seam-bevel-mixed-inset.md)
 completed the unchanged attributed-box acceptance and mixed/shell continuations.
@@ -201,7 +203,7 @@ vertical slices; that does not make their full acceptance gates complete.
 [Composable solids](composable-solids.md) now support repeated Booleans on validated
 concave sources with concave or convex named operands. Remaining modeling work includes
 smooth rolling-ball nonorthogonal/concave junctions beyond sampled cylindrical strips
-and generalized radial connected transitions, topology-changing profile offsets,
+and generalized radial connected transitions, general topology-changing offsets beyond the bounded orthogonal miter arrangement,
 additional correspondence policies,
 limit-surface subdivision, and stronger assembly/edit composition. These need their
 own contracts and adversarial fixtures. No new optimization work is scheduled here.

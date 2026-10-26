@@ -37,6 +37,7 @@ pub mod program_form_control;
 pub mod program_game;
 pub mod program_mesh_edit;
 pub mod program_organic;
+pub mod program_planar_offset;
 pub mod program_pockets;
 pub mod program_profile_junction;
 pub mod program_quad_bevel_route;
@@ -764,6 +765,12 @@ pub enum SelectionOperation {
     },
     ProfileOffsetMiter {
         distance: f32,
+    },
+    ProfileOffsetJoined {
+        params: mesh_model::planar_offset::ProfileOffsetJoinedParams,
+    },
+    ProfileOffsetBand {
+        params: mesh_model::planar_offset::ProfileOffsetBandParams,
     },
     ProfileOffset {
         distance: f32,
@@ -3481,6 +3488,30 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 edges: selected,
                 rails,
                 factor: *factor,
+            }
+        }
+        SelectionOperation::ProfileOffsetJoined { params } => {
+            let f = faces()?;
+            if f.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "joined profile offset requires one face".into(),
+                ));
+            }
+            Operation::ProfileOffsetJoined {
+                face: f[0],
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::ProfileOffsetBand { params } => {
+            let f = faces()?;
+            if f.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "profile offset band requires one face".into(),
+                ));
+            }
+            Operation::ProfileOffsetBand {
+                face: f[0],
+                params: params.clone(),
             }
         }
         SelectionOperation::ProfileOffsetMiter { distance } => {

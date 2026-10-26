@@ -1,0 +1,4 @@
+{
+  "mode": "reference",
+  "error": "Unexpected response to describe_operation: {'diagnostic': {'code': 'unknown_operation', 'condition': 'unknown operation \"profile_offset_joined\"; discover valid names with capabilities.operations or schema', 'operation': 'profile_offset_joined', 'remedy': 'discover valid names with capabilities.operations or schema'}, 'error': 'unknown operation \"profile_offset_joined\"; discover valid names with capabilities.operations or schema', 'ok': False, 'revision': 0}"
+}

@@ -1,0 +1,13 @@
+{
+  "status": "baseline-recorded",
+  "acceptance_complete": false,
+  "binary_sha256": "49f2a4ac03d9ad798850ae43ef3e518063220c6da05200e1d539eabef330fb60",
+  "driver_sha256": "79cfd359c8fbbb028d3e7f842b8916dc00e8f1abd936d936660e7e432690e311",
+  "exact_stage_mesh_and_glb_equality": false,
+  "reports": {
+    "reference": {
+      "status": "failed",
+      "error": "Unexpected response to describe_operation: {'diagnostic': {'code': 'unknown_operation', 'condition': 'unknown operation \"profile_offset_joined\"; discover valid names with capabilities.operations or schema', 'operation': 'profile_offset_joined', 'remedy': 'discover valid names with capabilities.operations or schema'}, 'error': 'unknown operation \"profile_offset_joined\"; discover valid names with capabilities.operations or schema', 'ok': False, 'revision': 0}"
+    }
+  }
+}

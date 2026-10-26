@@ -110,6 +110,7 @@ fn native_capability_order_is_stable() {
             "dimensional_junction_modeling_v1",
             "curved_dimensional_sections_v1",
             "dimensional_normal_charts_v1",
+            "planar_profile_offsets_v1",
         ]
     );
 }
@@ -7553,4 +7554,63 @@ fn nearest_dimensional_mapping_omits_field_and_upgrades_without_chart_capability
     state.history[0].commands = vec![command.clone()];
     state.requests.get_mut("box").unwrap().commands = vec![command];
     Document::from_json(&with_valid_checksum(state)).unwrap();
+}
+
+#[test]
+fn planar_offset_capability_covers_current_history_and_abandoned_receipts() {
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before("planar_profile_offsets_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&"planar_profile_offsets_v1".into())
+    );
+    for operation in ["profile_offset_joined", "profile_offset_band"] {
+        let params = if operation == "profile_offset_joined" {
+            serde_json::json!({"distance":0.125,"join":{"kind":"miter","limit":4.0}})
+        } else {
+            serde_json::json!({"inner_distance":-0.125,"outer_distance":0.0,"join":{"kind":"miter","limit":4.0}})
+        };
+        let program = serde_json::from_value(serde_json::json!({
+            "version":1,"parameters":{},"steps":[
+                {"name":"outline","action":{"kind":"profile","outer":{"kind":"polygon","points":[[0,0],[6,0],[6,2],[2,2],[2,6],[0,6]]},"holes":[]}},
+                {"name":"offset","action":{"kind":"edit","target":{"source":{"kind":"output","step":"outline","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":operation,"params":params}}}
+            ]
+        })).unwrap();
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            "offset",
+            vec![Command::DefineProgram { program }],
+            &mut Reference,
+        )
+        .unwrap();
+        let reopened = Document::from_json(&d.to_json().unwrap()).unwrap();
+        assert_eq!(reopened.mesh(), d.mesh());
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [1.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = capabilities_before("planar_profile_offsets_v1");
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap();
+            assert!(
+                error.to_string().contains("planar_profile_offsets_v1"),
+                "{operation} stage {stage}: {error}"
+            );
+        }
+    }
 }

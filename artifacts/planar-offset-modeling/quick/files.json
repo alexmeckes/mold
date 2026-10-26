@@ -1,0 +1,38 @@
+{
+  "build.log": {
+    "retained": "build.log",
+    "uncompressed_sha256": "1ee99775162a33a0df976ff9db725446ddca766fa87b8ef8ca92088c813eeef6"
+  },
+  "clippy.log": {
+    "retained": "clippy.log",
+    "uncompressed_sha256": "1165fbc3f9111b04cafa99e6aec1b2d30c613e8048760945546eccc33281e10b"
+  },
+  "format.log": {
+    "retained": "format.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference-smoke/document.json": {
+    "retained": "reference-smoke/document.json",
+    "uncompressed_sha256": "da95e6e482a556a56e4c7668642594cdfc9b4ab1ec2348ca122c72c90c5a9c36"
+  },
+  "reference-smoke/protocol.json": {
+    "retained": "reference-smoke/protocol.json.gz",
+    "uncompressed_sha256": "5c9c01b6cff9b674cbb8f53cebe3b0ce9387281379745e194767ea007368f47e"
+  },
+  "reference-smoke/report.json": {
+    "retained": "reference-smoke/report.json",
+    "uncompressed_sha256": "a8563a2731359977595966f9bb00a7a37b82440eb1a223c1c1acaa008dca8a80"
+  },
+  "reference-smoke/stderr.log": {
+    "retained": "reference-smoke/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "runner.log": {
+    "retained": "runner.log",
+    "uncompressed_sha256": "273c4ed8f8f13fdb8645473c8404a53fed9bae9b67ae24231aba557e3037c0c5"
+  },
+  "summary.json": {
+    "retained": "summary.json",
+    "uncompressed_sha256": "5eac3384e17dfce095e40600c49d861a1ac7570a58c20090dd2af9d382049ead"
+  }
+}

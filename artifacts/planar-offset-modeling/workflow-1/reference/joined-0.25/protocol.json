@@ -1,0 +1,1484 @@
+[
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "build",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "command": "define_program",
+          "program": {
+            "version": 1,
+            "parameters": {
+              "inner_distance": {
+                "value": -0.25,
+                "min": -0.375,
+                "max": -0.125
+              }
+            },
+            "steps": [
+              {
+                "name": "base",
+                "action": {
+                  "kind": "profile",
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        0,
+                        0
+                      ],
+                      [
+                        8,
+                        0
+                      ],
+                      [
+                        8,
+                        4
+                      ],
+                      [
+                        6,
+                        4
+                      ],
+                      [
+                        6,
+                        6
+                      ],
+                      [
+                        0,
+                        6
+                      ]
+                    ]
+                  },
+                  "holes": [
+                    {
+                      "name": "slot",
+                      "shape": {
+                        "kind": "polygon",
+                        "points": [
+                          [
+                            2,
+                            2
+                          ],
+                          [
+                            2,
+                            3
+                          ],
+                          [
+                            4,
+                            3
+                          ],
+                          [
+                            4,
+                            2
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "name": "material",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "base",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "set_material",
+                    "material": 3
+                  }
+                }
+              },
+              {
+                "name": "colors",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "base",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "set_colors",
+                      "rgba": [
+                        0.25,
+                        0.5,
+                        0.75,
+                        1
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "name": "uv1",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "base",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "game",
+                    "edit": {
+                      "kind": "project_uv",
+                      "projection": {
+                        "kind": "planar",
+                        "origin": [
+                          0,
+                          0,
+                          0
+                        ],
+                        "u": [
+                          1,
+                          0,
+                          0
+                        ],
+                        "v": [
+                          0,
+                          1,
+                          0
+                        ]
+                      },
+                      "channel": 1
+                    }
+                  }
+                }
+              },
+              {
+                "name": "band",
+                "action": {
+                  "kind": "edit",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "base",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 1
+                  },
+                  "operation": {
+                    "kind": "profile_offset_joined",
+                    "params": {
+                      "distance": {
+                        "parameter": "inner_distance"
+                      },
+                      "join": {
+                        "kind": "miter",
+                        "limit": 4
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "response": {
+      "ok": true,
+      "result": {
+        "current_revision": 1,
+        "receipt": {
+          "backend": "explicit-reference",
+          "outputs": {
+            "band.component_0": {
+              "entities": [
+                {
+                  "id": 32,
+                  "kind": "face"
+                }
+              ]
+            },
+            "band.components": {
+              "entities": [
+                {
+                  "id": 32,
+                  "kind": "face"
+                }
+              ]
+            },
+            "band.edges.boundary": {
+              "entities": [
+                {
+                  "id": 33,
+                  "kind": "edge"
+                },
+                {
+                  "id": 34,
+                  "kind": "edge"
+                },
+                {
+                  "id": 35,
+                  "kind": "edge"
+                },
+                {
+                  "id": 36,
+                  "kind": "edge"
+                },
+                {
+                  "id": 37,
+                  "kind": "edge"
+                },
+                {
+                  "id": 38,
+                  "kind": "edge"
+                },
+                {
+                  "id": 39,
+                  "kind": "edge"
+                },
+                {
+                  "id": 40,
+                  "kind": "edge"
+                },
+                {
+                  "id": 41,
+                  "kind": "edge"
+                },
+                {
+                  "id": 42,
+                  "kind": "edge"
+                }
+              ]
+            },
+            "band.faces": {
+              "entities": [
+                {
+                  "id": 32,
+                  "kind": "face"
+                }
+              ]
+            },
+            "band.vertices.created": {
+              "entities": [
+                {
+                  "id": 22,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 23,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 24,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 25,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 26,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 27,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 28,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 29,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 30,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 31,
+                  "kind": "vertex"
+                }
+              ]
+            },
+            "base.edges.boundary": {
+              "entities": []
+            },
+            "base.faces": {
+              "entities": []
+            },
+            "base.vertices.created": {
+              "entities": []
+            },
+            "colors.edges.boundary": {
+              "entities": []
+            },
+            "colors.faces": {
+              "entities": []
+            },
+            "colors.vertices.border": {
+              "entities": []
+            },
+            "colors.vertices.created": {
+              "entities": []
+            },
+            "material.edges.boundary": {
+              "entities": []
+            },
+            "material.vertices.created": {
+              "entities": []
+            },
+            "uv1.edges.boundary": {
+              "entities": []
+            },
+            "uv1.faces": {
+              "entities": []
+            },
+            "uv1.vertices.border": {
+              "entities": []
+            },
+            "uv1.vertices.created": {
+              "entities": []
+            }
+          },
+          "provenance": [
+            {
+              "backend": "explicit-reference",
+              "created": [],
+              "face_ancestry": {},
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {},
+              "program_step": "$base",
+              "removed": []
+            },
+            {
+              "backend": "explicit-reference",
+              "created": [
+                {
+                  "id": 1,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 2,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 3,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 4,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 5,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 6,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 7,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 8,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 9,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 10,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 12,
+                  "kind": "edge"
+                },
+                {
+                  "id": 13,
+                  "kind": "edge"
+                },
+                {
+                  "id": 14,
+                  "kind": "edge"
+                },
+                {
+                  "id": 15,
+                  "kind": "edge"
+                },
+                {
+                  "id": 16,
+                  "kind": "edge"
+                },
+                {
+                  "id": 17,
+                  "kind": "edge"
+                },
+                {
+                  "id": 18,
+                  "kind": "edge"
+                },
+                {
+                  "id": 19,
+                  "kind": "edge"
+                },
+                {
+                  "id": 20,
+                  "kind": "edge"
+                },
+                {
+                  "id": 21,
+                  "kind": "edge"
+                },
+                {
+                  "id": 11,
+                  "kind": "face"
+                }
+              ],
+              "face_ancestry": {
+                "11": []
+              },
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {
+                "base.edges.boundary": {
+                  "entities": [
+                    {
+                      "id": 12,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 13,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 14,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 15,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 16,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 17,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 18,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 19,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 20,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 21,
+                      "kind": "edge"
+                    }
+                  ]
+                },
+                "base.faces": {
+                  "entities": [
+                    {
+                      "id": 11,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "base.vertices.created": {
+                  "entities": [
+                    {
+                      "id": 1,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 2,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 3,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 4,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 5,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 6,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 7,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 8,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 9,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 10,
+                      "kind": "vertex"
+                    }
+                  ]
+                }
+              },
+              "program_step": "base",
+              "removed": []
+            },
+            {
+              "backend": "explicit-reference",
+              "created": [],
+              "face_ancestry": {
+                "11": [
+                  11
+                ]
+              },
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {
+                "material.edges.boundary": {
+                  "entities": [
+                    {
+                      "id": 12,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 13,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 14,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 15,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 16,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 17,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 18,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 19,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 20,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 21,
+                      "kind": "edge"
+                    }
+                  ]
+                },
+                "material.vertices.created": {
+                  "entities": []
+                }
+              },
+              "program_step": "material",
+              "removed": []
+            },
+            {
+              "backend": "explicit-reference",
+              "created": [],
+              "face_ancestry": {
+                "11": [
+                  11
+                ]
+              },
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {
+                "colors.edges.boundary": {
+                  "entities": [
+                    {
+                      "id": 12,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 13,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 14,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 15,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 16,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 17,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 18,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 19,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 20,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 21,
+                      "kind": "edge"
+                    }
+                  ]
+                },
+                "colors.faces": {
+                  "entities": [
+                    {
+                      "id": 11,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "colors.vertices.border": {
+                  "entities": [
+                    {
+                      "id": 1,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 2,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 3,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 4,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 5,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 6,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 7,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 8,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 9,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 10,
+                      "kind": "vertex"
+                    }
+                  ]
+                },
+                "colors.vertices.created": {
+                  "entities": []
+                }
+              },
+              "program_step": "colors",
+              "removed": []
+            },
+            {
+              "backend": "explicit-reference",
+              "created": [],
+              "face_ancestry": {
+                "11": [
+                  11
+                ]
+              },
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {
+                "uv1.edges.boundary": {
+                  "entities": [
+                    {
+                      "id": 12,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 13,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 14,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 15,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 16,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 17,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 18,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 19,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 20,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 21,
+                      "kind": "edge"
+                    }
+                  ]
+                },
+                "uv1.faces": {
+                  "entities": [
+                    {
+                      "id": 11,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "uv1.vertices.border": {
+                  "entities": [
+                    {
+                      "id": 1,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 2,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 3,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 4,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 5,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 6,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 7,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 8,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 9,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 10,
+                      "kind": "vertex"
+                    }
+                  ]
+                },
+                "uv1.vertices.created": {
+                  "entities": []
+                }
+              },
+              "program_step": "uv1",
+              "removed": []
+            },
+            {
+              "backend": "explicit-reference",
+              "created": [
+                {
+                  "id": 22,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 23,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 24,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 25,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 26,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 27,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 28,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 29,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 30,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 31,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 33,
+                  "kind": "edge"
+                },
+                {
+                  "id": 34,
+                  "kind": "edge"
+                },
+                {
+                  "id": 35,
+                  "kind": "edge"
+                },
+                {
+                  "id": 36,
+                  "kind": "edge"
+                },
+                {
+                  "id": 37,
+                  "kind": "edge"
+                },
+                {
+                  "id": 38,
+                  "kind": "edge"
+                },
+                {
+                  "id": 39,
+                  "kind": "edge"
+                },
+                {
+                  "id": 40,
+                  "kind": "edge"
+                },
+                {
+                  "id": 41,
+                  "kind": "edge"
+                },
+                {
+                  "id": 42,
+                  "kind": "edge"
+                },
+                {
+                  "id": 32,
+                  "kind": "face"
+                }
+              ],
+              "face_ancestry": {
+                "32": [
+                  11
+                ]
+              },
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {
+                "band.component_0": {
+                  "entities": [
+                    {
+                      "id": 32,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "band.components": {
+                  "entities": [
+                    {
+                      "id": 32,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "band.edges.boundary": {
+                  "entities": [
+                    {
+                      "id": 33,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 34,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 35,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 36,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 37,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 38,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 39,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 40,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 41,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 42,
+                      "kind": "edge"
+                    }
+                  ]
+                },
+                "band.faces": {
+                  "entities": [
+                    {
+                      "id": 32,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "band.vertices.created": {
+                  "entities": [
+                    {
+                      "id": 22,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 23,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 24,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 25,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 26,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 27,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 28,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 29,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 30,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 31,
+                      "kind": "vertex"
+                    }
+                  ]
+                }
+              },
+              "program_step": "band",
+              "removed": [
+                {
+                  "id": 1,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 2,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 3,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 4,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 5,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 6,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 7,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 8,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 9,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 10,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 12,
+                  "kind": "edge"
+                },
+                {
+                  "id": 13,
+                  "kind": "edge"
+                },
+                {
+                  "id": 14,
+                  "kind": "edge"
+                },
+                {
+                  "id": 15,
+                  "kind": "edge"
+                },
+                {
+                  "id": 16,
+                  "kind": "edge"
+                },
+                {
+                  "id": 17,
+                  "kind": "edge"
+                },
+                {
+                  "id": 18,
+                  "kind": "edge"
+                },
+                {
+                  "id": 19,
+                  "kind": "edge"
+                },
+                {
+                  "id": 20,
+                  "kind": "edge"
+                },
+                {
+                  "id": 21,
+                  "kind": "edge"
+                },
+                {
+                  "id": 11,
+                  "kind": "face"
+                }
+              ]
+            }
+          ],
+          "replayed": false,
+          "request_id": "build",
+          "revision": 1
+        }
+      }
+    }
+  },
+  {
+    "request": {
+      "command": "get_mesh"
+    },
+    "response": {
+      "ok": true,
+      "result": {
+        "mesh": {
+          "edges": {
+            "33": {
+              "crease": 0.0,
+              "seam": true,
+              "vertices": [
+                22,
+                23
+              ]
+            },
+            "34": {
+              "crease": 0.0,
+              "seam": true,
+              "vertices": [
+                22,
+                27
+              ]
+            },
+            "35": {
+              "crease": 0.0,
+              "seam": true,
+              "vertices": [
+                23,
+                24
+              ]
+            },
+            "36": {
+              "crease": 0.0,
+              "seam": true,
+              "vertices": [
+                24,
+                25
+              ]
+            },
+            "37": {
+              "crease": 0.0,
+              "seam": true,
+              "vertices": [
+                25,
+                26
+              ]
+            },
+            "38": {
+              "crease": 0.0,
+              "seam": true,
+              "vertices": [
+                26,
+                27
+              ]
+            },
+            "39": {
+              "crease": 0.0,
+              "seam": true,
+              "vertices": [
+                28,
+                29
+              ]
+            },
+            "40": {
+              "crease": 0.0,
+              "seam": true,
+              "vertices": [
+                28,
+                31
+              ]
+            },
+            "41": {
+              "crease": 0.0,
+              "seam": true,
+              "vertices": [
+                29,
+                30
+              ]
+            },
+            "42": {
+              "crease": 0.0,
+              "seam": true,
+              "vertices": [
+                30,
+                31
+              ]
+            }
+          },
+          "faces": {
+            "32": {
+              "corner_uvs": [
+                [
+                  0.25,
+                  0.25
+                ],
+                [
+                  7.75,
+                  0.25
+                ],
+                [
+                  7.75,
+                  3.75
+                ],
+                [
+                  5.75,
+                  3.75
+                ],
+                [
+                  5.75,
+                  5.75
+                ],
+                [
+                  0.25,
+                  5.75
+                ],
+                [
+                  1.75,
+                  1.75
+                ],
+                [
+                  1.75,
+                  3.25
+                ],
+                [
+                  4.25,
+                  3.25
+                ],
+                [
+                  4.25,
+                  1.75
+                ]
+              ],
+              "hole_names": [
+                "offset_hole_0"
+              ],
+              "hole_starts": [
+                6
+              ],
+              "material": 3,
+              "vertices": [
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                31
+              ]
+            }
+          },
+          "game_attributes": {
+            "colors": {
+              "32": [
+                [
+                  0.25,
+                  0.5,
+                  0.75,
+                  1.0
+                ],
+                [
+                  0.25,
+                  0.5,
+                  0.75,
+                  1.0
+                ],
+                [
+                  0.25,
+                  0.5,
+                  0.75,
+                  1.0
+                ],
+                [
+                  0.25,
+                  0.5,
+                  0.75,
+                  1.0
+                ],
+                [
+                  0.25,
+                  0.5,
+                  0.75,
+                  1.0
+                ],
+                [
+                  0.25,
+                  0.5,
+                  0.75,
+                  1.0
+                ],
+                [
+                  0.25,
+                  0.5,
+                  0.75,
+                  1.0
+                ],
+                [
+                  0.25,
+                  0.5,
+                  0.75,
+                  1.0
+                ],
+                [
+                  0.25,
+                  0.5,
+                  0.75,
+                  1.0
+                ],
+                [
+                  0.25,
+                  0.5,
+                  0.75,
+                  1.0
+                ]
+              ]
+            },
+            "uv1": {
+              "32": [
+                [
+                  0.25,
+                  0.25
+                ],
+                [
+                  7.75,
+                  0.25
+                ],
+                [
+                  7.75,
+                  3.75
+                ],
+                [
+                  5.75,
+                  3.75
+                ],
+                [
+                  5.75,
+                  5.75
+                ],
+                [
+                  0.25,
+                  5.75
+                ],
+                [
+                  1.75,
+                  1.75
+                ],
+                [
+                  1.75,
+                  3.25
+                ],
+                [
+                  4.25,
+                  3.25
+                ],
+                [
+                  4.25,
+                  1.75
+                ]
+              ]
+            }
+          },
+          "next_id": 43,
+          "vertices": {
+            "22": [
+              0.25,
+              0.25,
+              0.0
+            ],
+            "23": [
+              7.75,
+              0.25,
+              0.0
+            ],
+            "24": [
+              7.75,
+              3.75,
+              0.0
+            ],
+            "25": [
+              5.75,
+              3.75,
+              0.0
+            ],
+            "26": [
+              5.75,
+              5.75,
+              0.0
+            ],
+            "27": [
+              0.25,
+              5.75,
+              0.0
+            ],
+            "28": [
+              1.75,
+              1.75,
+              0.0
+            ],
+            "29": [
+              1.75,
+              3.25,
+              0.0
+            ],
+            "30": [
+              4.25,
+              3.25,
+              0.0
+            ],
+            "31": [
+              4.25,
+              1.75,
+              0.0
+            ]
+          }
+        }
+      }
+    }
+  }
+]

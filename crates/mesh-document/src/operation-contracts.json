@@ -1561,7 +1561,8 @@
         "height": 1
       }
     },
-    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection."
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "attribute_policy": "Top cap copies source UV0, UV1 and colors exactly. Bottom cap reverses each boundary ring and every present corner channel independently. Walls retain unit UV0 charts and copy optional UV1/colors from source edge endpoints in [k,j,j,k] order. Material, cap shading, hole names and unrelated components are preserved; existing wall shading policy remains unchanged. Authored source seam/crease flags retain bottom edges and map to corresponding top edges. Attributed extrusion marks UV0 chart discontinuities as seams."
   },
   "set_material": {
     "selection": "faces",
@@ -14455,5 +14456,68 @@
         }
       }
     }
+  },
+  "profile_offset_joined": {
+    "selection": "exactly one isolated ordinary CCW XY profile face",
+    "constraints": [
+      "Exactly one isolated ordinary CCW XY z=0 simple profile; named clockwise holes. Generated replacement geometry; references are revision scoped.",
+      "Authored signed distances are finite with magnitude <=1e6; source coordinate magnitudes must be <=1e8 times each nonzero distance; distances and miter limit remain f64 through program Scalars; positive distance expands material and contracts holes. Miter limit is finite in 1..1000 and rejects excess corner ratio; bevel and round joins with 1..15 segments per corner are explicit.",
+      "General joined paths reject crossing/contact and unsupported topology. Actual split, hole disappearance and complete disappearance are supported by bounded orthogonal miter square-kernel construction only; not general polygon topology repair.",
+      "Output rings have at most 64 corners and 16 holes; source has at most 64 total corners and orthogonal arrangement at most 16384 coordinate-grid entries. f32 conversion error is bounded by 2e-6 times the minimum source edge, nonzero offset/band width, generated edge and nonadjacent generated feature gap. Unrepresentable tiny survivors reject instead of rounding into disappearance. Precision and resource guards reject atomically.",
+      "Source material and shading retained; generated XY planar UV0 charts. Uniform source colors copied exactly; source UV1 receives a generated XY chart. Nonuniform colors and nonzero source creases reject; source seams accepted, output perimeter seams marked. Untouched components retained.",
+      "Named faces/components/component_I roles enumerate deterministic generated components; zero components is successful disappearance. Native recovery requires planar_profile_offsets_v1 including history and request receipts."
+    ],
+    "face_roles": [
+      "faces",
+      "components",
+      "component_I"
+    ],
+    "example": {
+      "kind": "profile_offset_joined",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "distance": 0.1,
+          "join": {
+            "kind": "miter",
+            "limit": 4.0
+          }
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; resolve a current exactly-one-face selection."
+  },
+  "profile_offset_band": {
+    "selection": "exactly one isolated ordinary CCW XY profile face",
+    "constraints": [
+      "Exactly one isolated ordinary CCW XY z=0 simple profile; named clockwise holes. Generated replacement geometry; references are revision scoped.",
+      "Authored signed distances are finite with magnitude <=1e6; source coordinate magnitudes must be <=1e8 times each nonzero distance; distances and miter limit remain f64 through program Scalars; positive distance expands material and contracts holes. Miter limit is finite in 1..1000 and rejects excess corner ratio; bevel and round joins with 1..15 segments per corner are explicit.",
+      "General joined paths reject crossing/contact and unsupported topology. Actual split, hole disappearance and complete disappearance are supported by bounded orthogonal miter square-kernel construction only; not general polygon topology repair.",
+      "Output rings have at most 64 corners and 16 holes; source has at most 64 total corners and orthogonal arrangement at most 16384 coordinate-grid entries. f32 conversion error is bounded by 2e-6 times the minimum source edge, nonzero offset/band width, generated edge and nonadjacent generated feature gap. Unrepresentable tiny survivors reject instead of rounding into disappearance. Precision and resource guards reject atomically.",
+      "Source material and shading retained; generated XY planar UV0 charts. Uniform source colors copied exactly; source UV1 receives a generated XY chart. Nonuniform colors and nonzero source creases reject; source seams accepted, output perimeter seams marked. Untouched components retained.",
+      "Named faces/components/component_I roles enumerate deterministic generated components; zero components is successful disappearance. Native recovery requires planar_profile_offsets_v1 including history and request receipts.",
+      "outer_distance > inner_distance; output is outer offset material minus inner offset material. Bands are independently generated profiles and may subsequently be extruded. Band width must be finite and <=1e6; source coordinate magnitudes must also be <=1e8 times band width."
+    ],
+    "face_roles": [
+      "faces",
+      "components",
+      "component_I",
+      "bands"
+    ],
+    "example": {
+      "kind": "profile_offset_band",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "inner_distance": -0.25,
+          "outer_distance": 0.0,
+          "join": {
+            "kind": "miter",
+            "limit": 4.0
+          }
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; resolve a current exactly-one-face selection."
   }
 }

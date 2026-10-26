@@ -1,5 +1,15 @@
 # Recorded verification
 
+The [planar offset modeling pass](../artifacts/planar-offset-modeling/README.md)
+adds miter, bevel and sampled-round joins, trim bands, bounded topology events and
+attributed profile extrusion. The frozen concave armor/slot workflow passes on CPU
+and Apple M5 Pro/Metal, with exact meshes/GLB, width regeneration and native recovery.
+**135 distinct focused Rust tests**, **174 Python tests**, formatting, strict
+workspace Clippy and reference smoke pass. Topology events remain bounded to the
+orthogonal miter arrangement; the full workspace runtime suite was not rerun.
+[Exact verification scope](../artifacts/planar-offset-modeling/verification.md).
+Optimization remains paused.
+
 The [rounded-edge modeling pass](../artifacts/rounded-edge-modeling/README.md)
 accepts both frozen attributed partial/complete enclosure chains on CPU and actual
 Apple M5 Pro/Metal, including radius regeneration, native recovery and exact stage

@@ -149,10 +149,12 @@ pub mod multi_sweep;
 pub mod opening_rim;
 pub mod panel_seat;
 pub mod path_feature;
+pub mod planar_offset;
 pub mod pocket_finish;
 mod prismatic_bevel;
 pub mod profile_pocket;
 mod profile_tools;
+pub use planar_offset::{ProfileOffsetBandParams, ProfileOffsetJoin, ProfileOffsetJoinedParams};
 pub mod raised_profile;
 mod rounded_bevel;
 pub use profile_tools::offset_profile_loops;
@@ -1084,6 +1086,14 @@ pub enum Operation {
     ProfileOffsetMiter {
         face: FaceId,
         distance: f32,
+    },
+    ProfileOffsetJoined {
+        face: FaceId,
+        params: ProfileOffsetJoinedParams,
+    },
+    ProfileOffsetBand {
+        face: FaceId,
+        params: ProfileOffsetBandParams,
     },
     ProfileOffset {
         face: FaceId,
@@ -2623,6 +2633,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             } | Operation::CurvedLoopCutReprofile { .. }
                 | Operation::CurvedEdgeSlide { .. }
                 | Operation::Extrude { .. }
+                | Operation::ExtrudeProfile { .. }
                 | Operation::Inset { .. }
                 | Operation::Subdivide { .. }
                 | Operation::SubdivideSemiSharp { .. }
@@ -2662,6 +2673,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::BooleanSolid { .. }
                 | Operation::AppendProfile { .. }
                 | Operation::ProfileOffsetMiter { .. }
+                | Operation::ProfileOffsetJoined { .. }
+                | Operation::ProfileOffsetBand { .. }
                 | Operation::Transform { .. }
                 | Operation::SetMaterial { .. }
                 | Operation::SetFaceShading { .. }
@@ -2998,6 +3011,26 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 *distance,
                 matches!(operation, Operation::InsetRegion { .. }),
                 *attribute_policy,
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
+        Operation::ProfileOffsetJoined { face, params } => {
+            roles.extend(planar_offset::joined(
+                source,
+                &mut m,
+                *face,
+                params,
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
+        Operation::ProfileOffsetBand { face, params } => {
+            roles.extend(planar_offset::band(
+                source,
+                &mut m,
+                *face,
+                params,
                 &mut recipes,
                 &mut provenance,
             )?);
@@ -4160,6 +4193,23 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         }
     }
     rebuild_edges(&mut m)?;
+    if matches!(
+        operation,
+        Operation::ProfileOffsetJoined { .. } | Operation::ProfileOffsetBand { .. }
+    ) {
+        let mut perimeter = BTreeSet::new();
+        for id in &roles["faces"] {
+            let face = &m.faces[id];
+            for (a, b) in face.boundary_corner_pairs()? {
+                perimeter.insert(key([face.vertices[a], face.vertices[b]]));
+            }
+        }
+        for edge in m.edges.values_mut() {
+            if perimeter.contains(&key(edge.vertices)) {
+                edge.seam = true;
+            }
+        }
+    }
     if seam_bevel {
         bevel::transfer_seams(source, &mut m, &recipes, &provenance);
     }
@@ -4242,6 +4292,15 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             }
             provenance.entry(f).or_insert(vec![*source_face]);
         }
+    }
+    if let Operation::ExtrudeProfile { face, .. } = operation
+        && (source.game_attributes.uv1.contains_key(face)
+            || source.game_attributes.colors.contains_key(face))
+    {
+        // Infer only this extrusion's chart seams, after inherited cap metadata.
+        // A later edit must never repair or rewrite an unrelated component.
+        let faces = roles.values().flatten().copied().collect();
+        profile_extrude::mark_chart_seams(&mut m, &faces)?;
     }
     let mut face_recipes = vec![];
     for (&id, f) in &m.faces {

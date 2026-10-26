@@ -950,6 +950,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "planar_profile_offsets_v1",
+        diagnostic: "joined profile offsets and bands require planar_profile_offsets_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_planar_offsets,
+                uses_planar_offsets,
+                uses_planar_offsets,
+            )
+        },
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -2777,4 +2789,20 @@ fn uses_authored_path_finishing<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed authored path finishing data serializes"))
+}
+
+fn uses_planar_offsets<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some("profile_offset_joined" | "profile_offset_band")
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed planar offset data serializes"))
 }

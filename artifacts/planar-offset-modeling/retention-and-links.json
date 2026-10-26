@@ -1,0 +1,23 @@
+{
+  "retained_file_hashes_verified": 158,
+  "source_hashes_verified": 29,
+  "markdown_local_file_targets_checked": 413,
+  "missing_local_targets": [],
+  "earlier_retained_artifacts_modified": [],
+  "check_log_sha256": {
+    "build-1.log": "48ac94325d7aba5efca117b95ffbab437b92006fd8df01c88ce583aed84ea269",
+    "document-1.log": "cabf05f1ae70e355cfef0872d82f2443ed0d4634e385aafa341bcb8b16ca84e8",
+    "document-2.log": "3b7c891dce06f3625da8ed3f4be165b405b96c067584ba0cdc29cde69a8e1872",
+    "document-3.log": "9dc032910d0370630f6a37f24302334a6355c28a981413581e9330b4f620b1c6",
+    "gpu-1.log": "ec59a53414d8577246e775fd0b9b8b64f5e88ae9a0e5302bb100d306da24df69",
+    "gpu-2.log": "ecc96ffd24263cbc4b52a923a8a34a4cf3aa8f8782384611ba5c68401e22b9ce",
+    "model-1.log": "2a04c3b6772cf145d603b5b198a0ce9878f9ce249f4467e10bb2e436b7ff60b3",
+    "model-2.log": "d33ee08bd49ceacc64679416b43e812fe291615cc66b46d8719fe9e52e9f8002",
+    "model-3.log": "c2f847d9a2cedc5610af8654c6b2ff9a9b7a72832c2dbd680a9b9b8783e964f8",
+    "model-4.log": "8f47e47766934b2ee4ab1082af1a80503e82c4729826c90f65db55075d4b33c4",
+    "model-5.log": "ae584440e77ba7dc4e71130e3f3c8dc686a7824aa34e7c15fe9aa815d0d3d4b4",
+    "model-6.log": "2be517da9f7565c74313ec7ca7824174b21fa5aa620497fa8018c80ba39c8431",
+    "native-1.log": "93f0e14c1dbb57739ccf1d5e86f724214f6d05c7413197e72537084ee71cf8a6"
+  },
+  "optimization": "paused"
+}

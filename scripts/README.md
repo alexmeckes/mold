@@ -104,3 +104,8 @@ only with an older binary.
 partial/complete fillet enclosures followed by inset/extrusion, independent rounded
 coordinates and retained charts, parameter/native recovery and exact CPU/Metal
 stage meshes/GLB. `--baseline` records older-engine rejections without acceptance.
+
+`verify_planar_offset_modeling.py --mode both --out FRESH_PATH` checks the frozen
+concave armor/slot trim and extrusion workflow, independent areas/volumes/boundaries,
+join samples, split/disappearance controls, native recovery and exact CPU/Metal
+stage meshes/GLB. `--baseline` records unsupported older-engine discovery separately.

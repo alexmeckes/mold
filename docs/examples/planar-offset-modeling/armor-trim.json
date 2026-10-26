@@ -1,0 +1,237 @@
+{
+  "name": "armor-trim",
+  "program": {
+    "version": 1,
+    "parameters": {
+      "inner_distance": {
+        "value": -0.25,
+        "min": -0.375,
+        "max": -0.125
+      }
+    },
+    "steps": [
+      {
+        "name": "base",
+        "action": {
+          "kind": "profile",
+          "outer": {
+            "kind": "polygon",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                8,
+                0
+              ],
+              [
+                8,
+                4
+              ],
+              [
+                6,
+                4
+              ],
+              [
+                6,
+                6
+              ],
+              [
+                0,
+                6
+              ]
+            ]
+          },
+          "holes": [
+            {
+              "name": "slot",
+              "shape": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    2,
+                    2
+                  ],
+                  [
+                    2,
+                    3
+                  ],
+                  [
+                    4,
+                    3
+                  ],
+                  [
+                    4,
+                    2
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "material",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "set_material",
+            "material": 3
+          }
+        }
+      },
+      {
+        "name": "colors",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "game",
+            "edit": {
+              "kind": "set_colors",
+              "rgba": [
+                0.25,
+                0.5,
+                0.75,
+                1
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "uv1",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "game",
+            "edit": {
+              "kind": "project_uv",
+              "projection": {
+                "kind": "planar",
+                "origin": [
+                  0,
+                  0,
+                  0
+                ],
+                "u": [
+                  1,
+                  0,
+                  0
+                ],
+                "v": [
+                  0,
+                  1,
+                  0
+                ]
+              },
+              "channel": 1
+            }
+          }
+        }
+      },
+      {
+        "name": "band",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "profile_offset_band",
+            "params": {
+              "inner_distance": {
+                "parameter": "inner_distance"
+              },
+              "outer_distance": 0,
+              "join": {
+                "kind": "miter",
+                "limit": 4
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "extrude_0",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "band",
+              "role": "component_0"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "extrude_profile",
+            "height": 0.5
+          }
+        }
+      },
+      {
+        "name": "extrude_1",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "band",
+              "role": "component_1"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "extrude_profile",
+            "height": 0.5
+          }
+        }
+      }
+    ]
+  },
+  "changed_parameters": {
+    "inner_distance": -0.375
+  }
+}

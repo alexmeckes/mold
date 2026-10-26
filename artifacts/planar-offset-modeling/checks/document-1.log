@@ -1,0 +1,9 @@
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 1m 06s
+     Running tests/planar_offsets.rs (target/release/deps/planar_offsets-0dfd9b0e29679f84)
+
+running 1 test
+test planar_offset_program_regeneration_roles_failure_and_native_recovery ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
