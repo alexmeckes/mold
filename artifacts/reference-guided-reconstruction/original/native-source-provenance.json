@@ -1,0 +1,8 @@
+{
+  "retained_path": "artifacts/precise-modeling-boundary/original-paired-3/reference/candidate.native.json.gz",
+  "retained_bytes": 1289313,
+  "retained_sha256": "10cdbb916d71be882e3ca7884b4ba4be8418418d499a144661eeec769aa767e6",
+  "runtime_plain_json_sha256": "06684dc4fe004242763a2204fc9d4495f2cb64568360c48185864ccd157f7362",
+  "runtime_plain_json_bytes": 32127279,
+  "scope": "exact checkpoint loaded for recorded wrappers; original native validates retained authored history; source geometry checked bit-exact against declared source snapshot"
+}

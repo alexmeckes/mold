@@ -1,0 +1,10 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 27.73s
+     Running unittests src/lib.rs (target/release/deps/mesh_model-dce89617f3f3f07b)
+
+running 2 tests
+test precise::reconstruction::tests::coupled_spd_step_solves_three_rhs_with_frozen_exterior ... ok
+test precise::reconstruction::tests::coupled_spd_step_rejects_nonfinite_and_overbudget_inputs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 132 filtered out; finished in 0.00s
+

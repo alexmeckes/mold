@@ -79,6 +79,9 @@ pub enum PreciseGeometryCheckV1 {
     BoundaryBlending {
         check: blending::BoundaryCheck,
     },
+    SurfaceFit {
+        check: Box<reconstruction::ReconstructionCheck>,
+    },
     ConstrainedFairing {
         check: Box<fairing::FairingCheck>,
     },
@@ -118,8 +121,10 @@ pub mod blending;
 mod deformation;
 mod dimensional;
 pub mod fairing;
+pub mod influence;
 mod quad;
 pub mod queries;
+pub mod reconstruction;
 mod subdivision;
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|k| a[k] - b[k])
@@ -308,6 +313,23 @@ pub fn validate(mesh: &PreciseMeshV1) -> Result<(), ModelError> {
 pub fn validate_plan(plan: &PreciseOperationPlanV1) -> Result<(), ModelError> {
     validate(&plan.source)?;
     validate(&plan.topology)?;
+    for check in &plan.geometry_checks {
+        if let PreciseGeometryCheckV1::SurfaceFit { check } = check {
+            let radius = f64::from(check.solver.max_displacement);
+            if !reconstruction::source_equal(&check.source, &plan.source)
+                || !plan.audit.as_ref().is_some_and(|a| {
+                    a.source_faces == check.faces
+                        && a.output_faces == check.faces
+                        && a.max_motion == radius
+                        && a.max_distance == radius
+                })
+            {
+                return Err(invalid(
+                    "surface-fit check differs from immutable plan source or publication bounds",
+                ));
+            }
+        }
+    }
     dimensional::geometry_checks(&plan.geometry_checks, &plan.topology)?;
     let scale = dimensional::feature(
         &plan.topology,
@@ -519,6 +541,11 @@ pub fn plan(
             pins,
             params,
         } => blending::build(source, faces, pins, params),
+        Operation::SubdivisionSurfaceFit {
+            faces,
+            pins,
+            params,
+        } => reconstruction::build_with_report(source, faces, pins, params).map(|(plan, _)| plan),
         Operation::SubdivisionConstrainedFair {
             faces,
             pins,

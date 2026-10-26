@@ -1,0 +1,9 @@
+{
+  "error_exact": true,
+  "phase_exact": true,
+  "status": "operation_rejected",
+  "candidate_gate": "unexecuted",
+  "binary_scope": "final coupled solver binary private CPU model diagnostic; preliminary actualCPU/Metal wrappers separately retained",
+  "source_operation_f64_bits_exact": true,
+  "no_new_native_or_gpu_geometry_claim": true
+}

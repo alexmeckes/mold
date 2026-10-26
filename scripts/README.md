@@ -54,6 +54,17 @@ its explicit IDs are diagnostic inputs, not reusable construction dependencies.
 See the [finishing evidence](../artifacts/precise-junction-finishing/README.md) for
 exact binary scope and unresolved quality results.
 
+For broader reference-guided fitting, `prepare_precise_reconstruction.py` authors
+the bounded Y/original domains and independent position/frame controls;
+`prepare_precise_influence.py` maps frozen witnesses to diagnostic sample requests.
+`verify_precise_reconstruction.py` records read-only influence, fitting, atomic
+rejection or publication/recovery, and the unchanged one-pass quality gate when a
+candidate exists. The `precise_reconstruction_probe` Rust example isolates CPU
+planning on an exact source snapshot; it does not establish document recovery or
+GPU execution. See the [reconstruction evidence](../artifacts/reference-guided-reconstruction/README.md)
+for exact controls, binary scopes and unfinished acceptance. Use fresh output
+directories and preserve authored values when changing transport paths.
+
 The [dimensional junction guide](../docs/dimensional-junction-modeling.md) and
 [retained verification](../artifacts/inverse-profile-charts/verification.md)
 distinguish these checks. They do not share a single success criterion.

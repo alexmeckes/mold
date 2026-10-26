@@ -1,7 +1,8 @@
 # Explicit precise modeling boundary
 
 Optimization remains paused. `precise_polygon_mesh_v1` is a separate, opt-in
-modeling path for bounded dimensional junctions, local finishing and binary-crease subdivision.
+modeling path for bounded dimensional junctions, local finishing, reference-guided
+reconstruction and binary-crease subdivision.
 Ordinary `PolyMesh`, existing operations and legacy checkpoints retain their current f32 representation.
 
 ## Representation and execution
@@ -62,11 +63,13 @@ requests use the revision returned by `precise_inspect`.
 `precise_apply` and `precise_prepare` accept request IDs, expected revisions and
 command lists. Use `apply_to_target` with a named selection or output role and
 explicit cardinality bounds. `dimensional_profile_junction`, `subdivide`,
-`boundary_blending_rows` and position-constrained `subdivision_constrained_fair`
-are the supported modeling operations. Spatial `face_bounds`, `edge_bounds` and
+`boundary_blending_rows`, position-constrained `subdivision_constrained_fair` and
+`subdivision_surface_fit` are the supported modeling operations. Spatial `face_bounds`, `edge_bounds` and
 `vertex_bounds` targets evaluate the stored f64 coordinates directly. Bounds are
 inclusive; face and edge queries test axis-aligned bounding boxes, not clipping.
-Other query kinds reject. The discovery response describes the supported command
+Other query kinds reject. Union, intersection and difference compose these targets
+with checked counts and entity kinds at every node, at most 32 operands, 16 levels
+and 256 total target nodes. The discovery response describes the supported command
 subset; a legacy command being schema-valid does not make it supported here.
 
 `precise_commit` consumes a preview token; `precise_discard` abandons it. Matching
@@ -157,6 +160,52 @@ the unchanged 2,890-sample gate after one subdivision pass, matching the origina
 workflow. A second pass is reported separately and cannot replace a failed primary
 gate. Construction alone leaves surface quality pending. Use a fresh output
 directory under `artifacts/local/`; existing retained reports are immutable evidence.
+
+## Reference-guided reconstruction
+
+`subdivision_surface_fit` fits an explicitly selected connected disk of 4–256
+represented quads with at most 324 selected vertices. It is a separate operation;
+the existing 64-face local fairing contract is unchanged. The source is limited
+to 4,096 faces, 16,384 vertices and 16,384 represented triangles. The selected
+boundary, explicit pins and every control shared with exterior faces stay fixed.
+Topology, IDs and attributes are preserved. Interior block boundaries are editable:
+blocks of at most 81 controls share one coupled solve.
+
+The operation accepts at most 256 f64 position targets and 64 f64 frames on finite
+one-pass Catmull–Clark samples. Each frame rotates the frozen source triangle spans
+to an oriented normal, optional orthogonal tangent and optional center. Omitting
+the center keeps the source sample center. This preserves source spans; it does
+not independently rescale the triangle to match a reference surface. Contradictory
+shared frame corners reject. View constraints remain unsupported. Barycentrics
+and solver controls retain their existing f32 types; targets, directions, centers
+and source geometry retain f64.
+
+`bending_weight` is a nonnegative fitting penalty, not a required bending reduction.
+Each block solves a coupled positive-definite system for at most 81 controls.
+The coupled proposal and an optional coordinate fallback each try at most 24 halved
+feasible steps with a nonincreasing combined objective. Nonfinite or nonpositive
+factorization pivots reject. Fold, contact, source orientation and distance guards
+remain active.
+Publication independently rechecks decoded target errors, frame angles, original
+motion bounds and projected convergence. A stalled solve rejects. An already
+converged source can succeed without motion and reports zero iterations. A valid
+fit does not imply that an independent surface-quality gate passes.
+
+`precise_inspect_influence` takes `expected_revision`, a count-checked face `target`,
+optional named `pins` and `samples` containing named, exactly-one-face sample
+selections and f64 targets. It returns exact nonzero combined control weights,
+fixed reasons and current errors. `fully_fixed` samples have a `fixed_error` that
+cannot be reduced within this domain. Editable influence alone is not proof of
+feasibility. Samples may be outside the selected disk for diagnosis. The inspector
+accepts 1–256 selected faces and 1–256 samples.
+
+`precise_inspect_surface_fit` takes `expected_revision`, `target` and the named
+`subdivision_surface_fit` selection `operation`. It performs read-only CPU planning;
+it does not execute GPU recipes or publish a candidate. Both inspector shapes and
+reports are available through `describe_command`; `describe_operation` supplies the
+full fitting contract and both inspections. Use `precise_prepare` and the configured
+executor for publication, followed by the normal precise recovery APIs. Programs
+and ordinary preflight remain unsupported for this operation.
 
 ## Recorded original-panel result
 

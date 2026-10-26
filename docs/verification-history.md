@@ -1,5 +1,19 @@
 # Recorded verification
 
+The [reference-guided reconstruction pass](../artifacts/reference-guided-reconstruction/README.md)
+adds exact finite-sample influence reports, bounded connected f64 position/frame
+fitting and composed precise targets. **Surface acceptance remains incomplete.**
+The original panel rejects conflicting shared-corner frame targets before geometry
+dispatch, with unchanged source and authored controls. The expanded Y model and
+CPU/Metal-configured fitting attempts time out within their 1,800-second execution
+windows without a candidate; its quality gate and new recovery remain unexecuted.
+A timeout supplies no infeasibility conclusion. Focused checks pass **93
+distinct Rust tests**, including seven actual Apple M5 Pro/Metal tests, and **151
+Python tests**. [Exact verification scope](../artifacts/reference-guided-reconstruction/verification.md)
+distinguishes bounded regression success from the original and Y workflow gates,
+and records final versus superseded binaries. The complete workspace runtime
+suite was not rerun. Optimization remains paused.
+
 The [precise junction finishing pass](../artifacts/precise-junction-finishing/README.md)
 adds f64 blending rows, position-constrained fairing, semantic spatial selections
 and read-only diagnostics. **Acceptance remains partial.** The Y fixture passes

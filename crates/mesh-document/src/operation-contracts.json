@@ -14367,5 +14367,74 @@
         }
       }
     }
+  },
+  "subdivision_surface_fit": {
+    "selection": "Precise polygon document only: one connected oriented disk of 4..256 represented quads, at most 324 selected vertices, with at least one unpinned interior control.",
+    "constraints": [
+      "Requires precise_polygon_mesh_v1; ordinary polygon planning and construction programs reject. Source budgets are 4096 faces, 16384 vertices and 16384 represented triangles. Existing subdivision_constrained_fair remains bounded to 64 faces and 81 vertices.",
+      "Fits one finite Catmull-Clark subdivision level with at most 256 position constraints and 64 oriented frame constraints (at most 448 expanded vector rows). Frames preserve the frozen source triangle spans while targeting a normal, optional orthogonal tangent and optional center; an omitted center freezes the source sample position. Views are unsupported. Authored positions, frame vectors and centers retain f64; sample barycentrics and solver controls use the existing f32 types.",
+      "Selected quads require explicit diagonals and a connected disk. Selected interior bending fans and sampled subdivision fans require zero creases; at most 1024 bending rows, each with at most 81 controls. Protected boundary, pins and vertices shared with exterior faces remain bit-exact. Pins must be distinct selected vertices. Interior block interfaces remain editable; sequential blocks contain at most 81 controls and share one coupled global solve.",
+      "Solver regularization is finite in (0,1], iterations 1..256, tolerance in (0,1], max_displacement positive at most 1e6 and at most ten minimum selected edge lengths, and max_error positive finite. bending_weight is finite in [0,1e6]; max_angle_radians is finite in (0,pi]. Each block proposes a coupled solve of at most 81 controls, with a coordinate proposal as a fallback. Each of these at most two proposals tries at most 24 halved feasible steps with nonincreasing combined objective. Stalled or unconverged fitting rejects. Bending need not decrease independently of target fidelity.",
+      "Canonical and decoded geometry must independently satisfy the original displacement, target-error, angle and projected-residual bounds, frozen triangle orientation, quad-fold, contact, distance, fixed-control and attribute guards. Strict authored bounds are never relaxed for GPU reconstruction. A valid fit is not a promise of analytic continuity or of passing an independent surface-quality gate.",
+      "Use precise_inspect_influence for exact finite-subdivision control weights and fixed reasons; a nonzero editable weight does not prove feasibility. precise_inspect_surface_fit performs read-only CPU planning with the same operation contract. Publication uses the configured executor. Sample faces can be resolved through count-checked exactly-one-face selections."
+    ],
+    "attribute_policy": "Topology, IDs, materials, shading, UVs, color, edge metadata and game attributes remain exact. Only eligible interior positions change; boundary, pins and exterior controls retain exact f64 bits.",
+    "face_roles": [
+      "faces",
+      "patch"
+    ],
+    "edge_roles": [],
+    "vertex_roles": [
+      "moved",
+      "pinned",
+      "boundary",
+      "interior"
+    ],
+    "example": {
+      "kind": "subdivision_surface_fit",
+      "parameters": {
+        "faces": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "pins": [],
+        "params": {
+          "constraints": {
+            "positions": [
+              {
+                "sample": {
+                  "face": 1,
+                  "corner": 0,
+                  "triangle": 0,
+                  "barycentric": [
+                    1,
+                    0,
+                    0
+                  ]
+                },
+                "target": [
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ],
+            "frames": [],
+            "views": [],
+            "max_angle_radians": 0.1,
+            "solver": {
+              "regularization": 0.001,
+              "iterations": 256,
+              "tolerance": 0.0001,
+              "max_displacement": 0.1,
+              "max_error": 0.01
+            }
+          },
+          "bending_weight": 0.001
+        }
+      }
+    }
   }
 }

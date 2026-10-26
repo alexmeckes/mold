@@ -26,6 +26,8 @@ pub(super) fn is_precise(r: &Request) -> bool {
         Request::PreciseBegin { .. }
             | Request::PreciseInspect {}
             | Request::PreciseInspectFairing { .. }
+            | Request::PreciseInspectSurfaceFit { .. }
+            | Request::PreciseInspectInfluence { .. }
             | Request::PreciseGetMesh {}
             | Request::PreciseResolve { .. }
             | Request::PreciseApply { .. }
@@ -70,6 +72,23 @@ pub(super) fn execute(s: &mut Session, r: Request) -> Result<Value> {
             inspect(s)?
         }
         Request::PreciseInspect {} => inspect(s)?,
+        Request::PreciseInspectSurfaceFit {
+            expected_revision,
+            target,
+            operation,
+        } => {
+            guard(s, expected_revision)?;
+            json!({"geometry":"precise_polygon_mesh_v1","revision":expected_revision,"executor":"cpu_planning_reference","published":false,"report":doc(s)?.inspect_surface_fit(&target, &operation)?})
+        }
+        Request::PreciseInspectInfluence {
+            expected_revision,
+            target,
+            pins,
+            samples,
+        } => {
+            guard(s, expected_revision)?;
+            json!({"geometry":"precise_polygon_mesh_v1","revision":expected_revision,"executor":"cpu_planning_reference","published":false,"report":doc(s)?.inspect_influence(&target, &pins, &samples)?})
+        }
         Request::PreciseInspectFairing {
             expected_revision,
             target,
@@ -166,12 +185,12 @@ pub(super) fn execute(s: &mut Session, r: Request) -> Result<Value> {
 }
 
 fn capability_metadata(active: bool) -> Value {
-    json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_inspect_fairing","precise_get_mesh","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair"],"subdivision":true,"shell":false,"export":false,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]})
+    json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_influence","precise_get_mesh","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit"],"subdivision":true,"shell":false,"export":false,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]})
 }
 pub(super) fn capabilities(s: &Session) -> Value {
     let metadata = capability_metadata(s.precise.is_some());
     if let Some(d) = &s.precise {
-        json!({"schema_version":1,"document_id":d.id(),"revision":d.revision(),"geometry":"precise_polygon_mesh_v1","backend":Executor::backend_name(&s.backend),"adapter":s.backend.adapter_info(),"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair"],"queries":["face_bounds","edge_bounds","vertex_bounds"],"precise_geometry":metadata})
+        json!({"schema_version":1,"document_id":d.id(),"revision":d.revision(),"geometry":"precise_polygon_mesh_v1","backend":Executor::backend_name(&s.backend),"adapter":s.backend.adapter_info(),"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit"],"queries":["face_bounds","edge_bounds","vertex_bounds"],"precise_geometry":metadata})
     } else {
         let mut v = crate::capabilities::describe(&s.document, &s.backend);
         v["precise_geometry"] = metadata;
@@ -186,12 +205,17 @@ pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> 
                 | "subdivide"
                 | "boundary_blending_rows"
                 | "subdivision_constrained_fair"
+                | "subdivision_surface_fit"
         )
     {
         return Err("operation unsupported in precise_polygon_mesh_v1".into());
     }
     let mut v = agent_api::describe_operation(operation)?;
     if s.precise.is_none() {
+        return Ok(v);
+    }
+    if operation == "subdivision_surface_fit" {
+        v["contract"]["precise_geometry"] = capability_metadata(true);
         return Ok(v);
     }
     v["geometry"] = json!("precise_polygon_mesh_v1");
@@ -291,6 +315,136 @@ pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn precise_reconstruction_inspectors_guard_revision_and_leave_native_state_unchanged() {
+        let mut s = Session::new(true).unwrap();
+        let text = "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 0 1 0\nv 1 1 0\nv 2 1 0\nv 0 2 0\nv 1 2 0\nv 2 2 0\nf 1 2 5 4\nf 2 3 6 5\nf 4 5 8 7\nf 5 6 9 8\n";
+        let mut mesh =
+            mesh_model::obj::import_obj(text, &mesh_model::obj::ImportOptions::default(), 1)
+                .unwrap()
+                .mesh;
+        for f in mesh.faces.values_mut() {
+            f.quad_diagonal = Some(mesh_model::QuadDiagonal::ZeroTwo);
+        }
+        let faces = mesh.faces.keys().copied().collect::<Vec<_>>();
+        s.document = mesh_document::Document::new(mesh).unwrap();
+        s.document
+            .apply_commands(
+                "names",
+                vec![
+                    DocumentCommand::SetSelection {
+                        name: "patch".into(),
+                        selection: mesh_document::Selection::faces(faces.clone()),
+                    },
+                    DocumentCommand::SetSelection {
+                        name: "sample".into(),
+                        selection: mesh_document::Selection::faces([faces[0]]),
+                    },
+                ],
+                &mut s.backend,
+            )
+            .unwrap();
+        s.execute(Request::PreciseBegin {
+            expected_revision: 1,
+        })
+        .unwrap();
+        let target = mesh_document::program::Target {
+            source: mesh_document::program::Source::Named {
+                name: "patch".into(),
+            },
+            entity_kind: mesh_document::EntityKind::Face,
+            min_count: 4,
+            max_count: 4,
+        };
+        let sample = mesh_document::program_constrained_form::Position {
+            sample: mesh_document::program_surface_control::Sample {
+                face: "sample".to_string(),
+                corner: 0,
+                triangle: 0,
+                barycentric: [0., 0., 1.],
+            },
+            target: [0.5, 0.5, 0.],
+        };
+        let operation: SelectionOperation = serde_json::from_value(json!({"kind":"subdivision_surface_fit","pins":null,"params":{"constraints":{"positions":[sample.clone()],"frames":[],"views":[],"max_angle_radians":0.1,"solver":{"regularization":0.01,"iterations":256,"tolerance":0.0001,"max_displacement":0.1,"max_error":0.01}},"bending_weight":0.}})).unwrap();
+        let before = s.precise.as_ref().unwrap().to_json().unwrap();
+        for revision in [1, 0] {
+            let influence = s.execute(Request::PreciseInspectInfluence {
+                expected_revision: revision,
+                target: target.clone(),
+                pins: None,
+                samples: vec![sample.clone()],
+            });
+            let fit = s.execute(Request::PreciseInspectSurfaceFit {
+                expected_revision: revision,
+                target: target.clone(),
+                operation: Box::new(operation.clone()),
+            });
+            if revision == 1 {
+                assert!(influence.is_err());
+                assert!(fit.is_err());
+            } else {
+                let influence = influence.unwrap();
+                let fit = fit.unwrap();
+                assert_eq!(influence["published"], false);
+                assert_eq!(
+                    influence["report"]["samples"][0]["actual_position"],
+                    json!([0.5, 0.5, 0.])
+                );
+                assert_eq!(fit["published"], false);
+                assert_eq!(fit["executor"], "cpu_planning_reference");
+            }
+            assert_eq!(s.precise.as_ref().unwrap().to_json().unwrap(), before);
+        }
+    }
+    #[test]
+    fn precise_reconstruction_discovery_in_both_session_modes() {
+        let mut s = Session::new(true).unwrap();
+        let inactive = capabilities(&s);
+        assert_eq!(
+            inactive["precise_only_operations"]["subdivision_surface_fit"]["preflight_supported"],
+            false
+        );
+        for source in ["union", "intersection", "difference"] {
+            assert!(
+                inactive["precise_geometry"]["target_sources"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|v| v == source)
+            );
+        }
+        let description = describe_operation(&s, "subdivision_surface_fit").unwrap();
+        assert_eq!(description["requires_precise_session"], true);
+        assert_eq!(description["preflight_supported"], false);
+        s.execute(Request::PreciseBegin {
+            expected_revision: 0,
+        })
+        .unwrap();
+        let active = capabilities(&s);
+        assert!(
+            active["operations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v == "subdivision_surface_fit")
+        );
+        for command in ["precise_inspect_surface_fit", "precise_inspect_influence"] {
+            assert!(
+                active["precise_geometry"]["supported_commands"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|v| v == command)
+            );
+        }
+        let description = describe_operation(&s, "subdivision_surface_fit").unwrap();
+        assert_eq!(
+            description["inspection_envelope"]["command"],
+            "precise_inspect_surface_fit"
+        );
+        assert!(description["schemas"]["influence_report"].is_object());
+        assert!(description["schemas"]["program_edit"].is_null());
+    }
     #[test]
     fn precise_finishing_discovery_and_query_counts_are_revision_safe() {
         let mut s = Session::new(true).unwrap();
@@ -450,7 +604,8 @@ mod tests {
                 "dimensional_profile_junction",
                 "subdivide",
                 "boundary_blending_rows",
-                "subdivision_constrained_fair"
+                "subdivision_constrained_fair",
+                "subdivision_surface_fit"
             ])
         );
         assert_eq!(

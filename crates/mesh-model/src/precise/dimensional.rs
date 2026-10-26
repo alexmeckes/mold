@@ -1591,6 +1591,9 @@ pub(super) fn geometry_checks(
     for check in checks {
         match check {
             PreciseGeometryCheckV1::BoundaryBlending { check } => blending::check(mesh, check)?,
+            PreciseGeometryCheckV1::SurfaceFit { check } => {
+                reconstruction::validate_check(check, mesh)?
+            }
             PreciseGeometryCheckV1::ConstrainedFairing { check } => {
                 fairing::validate_check(check, mesh)?
             }

@@ -1,0 +1,3 @@
+Verbatim exception lines retained from terminal tool output; this is an excerpt, not redirected process stderr.
+TimeoutError: No complete CLI response to precise_inspect_surface_fit within 1800 seconds
+subprocess.TimeoutExpired: Command "['/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/reconstruction-coupled-build-20261026/mesh-cli', 'run']" timed out after 10 seconds

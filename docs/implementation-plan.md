@@ -37,6 +37,19 @@ Junction normal RMS improves, while normal variation and worst height error regr
 The additional second pass also fails its reported quality check. Optimization
 remains paused.
 
+The [reference-guided reconstruction pass](../artifacts/reference-guided-reconstruction/README.md)
+adds exact finite-sample influence inspection and coupled f64 position/frame fitting
+on connected 4–256-face disks. This is a distinct operation; local fairing retains
+its 64-face limit. Boundary, explicit pins, exterior geometry and attributes remain
+fixed, while interior block interfaces stay editable. Frame targets retain frozen
+source spans. The broader original reference attempt rejects incompatible targets
+at a shared refined corner; editable influence alone does not establish feasibility.
+The expanded Y attempt exhausted its 1,800-second fitting response windows on both
+configured executors. No candidate was returned, so its quality gate and recovery
+remain unexecuted; the timeout does not establish infeasibility.
+The original 208-target construction catalog remains immutable history, not a claim
+that every interior cage position stays pinned during a subsequently authorized fit.
+
 The remaining dependencies are concrete:
 
 1. Establish original-panel surface fidelity with the unchanged original and Y

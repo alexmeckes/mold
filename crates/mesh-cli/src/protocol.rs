@@ -22,6 +22,18 @@ pub(crate) enum Request {
         operation: Box<mesh_document::SelectionOperation>,
     },
     PreciseGetMesh {},
+    PreciseInspectSurfaceFit {
+        expected_revision: u64,
+        target: mesh_document::program::Target,
+        operation: Box<mesh_document::SelectionOperation>,
+    },
+    PreciseInspectInfluence {
+        expected_revision: u64,
+        target: mesh_document::program::Target,
+        #[serde(default)]
+        pins: Option<String>,
+        samples: Vec<mesh_document::program_constrained_form::Position<String, f64, f32>>,
+    },
     PreciseResolve {
         target: mesh_document::program::Target,
     },

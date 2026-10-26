@@ -128,6 +128,8 @@ impl Session {
         Ok(match request {
             Request::PreciseBegin { .. }
             | Request::PreciseInspectFairing { .. }
+            | Request::PreciseInspectSurfaceFit { .. }
+            | Request::PreciseInspectInfluence { .. }
             | Request::PreciseInspect {}
             | Request::PreciseGetMesh {}
             | Request::PreciseResolve { .. }

@@ -34,8 +34,14 @@ the ordinary API. Enter it only after preparing the source and named selections;
 ordinary geometry commands reject while it is active. Preserve f64 coordinate
 values and lossless u64 IDs when storing or replaying its JSON. Local finishing
 uses `boundary_blending_rows` and position-only `subdivision_constrained_fair`;
-frame/view constraints remain unsupported. Use count-checked f64 spatial bounds
-to name regions and exactly-one-face sample selections before editing. Resolve
+frames and views remain unsupported by that local fairing operation. Broader
+`subdivision_surface_fit` supports position and frame constraints on a 4–256-face
+disk. Inspect fixed/free control support with `precise_inspect_influence` and
+read-only fitting diagnostics with `precise_inspect_surface_fit`. Neither inspector
+publishes geometry or certifies GPU execution. Use count-checked f64 spatial bounds
+to name regions and exactly-one-face sample selections before editing. Bounded
+union/intersection/difference targets support overlapping spatial boxes; counts and
+entity kinds are checked at each nested target. Resolve
 new selections against the current revision after each edit.
 
 ## Choose the layer

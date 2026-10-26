@@ -163,6 +163,39 @@ pub fn describe_operation(operation: &str) -> Result<Value> {
             | "subdivision_curve_brush"
             | "subdivision_contour_spacing"
     ));
+    if operation == "subdivision_surface_fit" {
+        result["geometry"] = json!("precise_polygon_mesh_v1");
+        result["requires_precise_session"] = json!(true);
+        result["preflight_supported"] = json!(false);
+        result["detailed_patch_support"] = json!(false);
+        result["contract"]["native_capability"] = json!("precise_polygon_mesh_v1");
+        let requests = serde_json::to_value(schemars::schema_for!(Request))?;
+        result["schemas"]["inspection_request"] = mesh_document::schema::focused_schema(
+            &requests,
+            "command",
+            "precise_inspect_surface_fit",
+        )
+        .ok_or("missing precise surface fit schema")?;
+        result["schemas"]["inspection_report"] = serde_json::to_value(schemars::schema_for!(
+            mesh_model::precise::reconstruction::Report
+        ))?;
+        result["schemas"]["influence_request"] = mesh_document::schema::focused_schema(
+            &requests,
+            "command",
+            "precise_inspect_influence",
+        )
+        .ok_or("missing precise influence schema")?;
+        result["schemas"]["influence_report"] = serde_json::to_value(schemars::schema_for!(
+            mesh_model::precise::influence::Report
+        ))?;
+        result["schemas"]["program_edit"] = Value::Null;
+        result["schemas"]["program_action"] = Value::Null;
+        result["inspection_envelope"] = json!({"command":"precise_inspect_surface_fit","expected_revision":"current precise revision","executor":"cpu_planning_reference","published":false});
+        result["program_usage"] = json!("programs unavailable in precise_polygon_mesh_v1");
+        result["usage"] = json!(
+            "Begin a precise session, then precise_prepare/precise_apply with count-checked named/output/spatial face targets and independently named sample faces and pins."
+        );
+    }
     Ok(result)
 }
 pub fn describe_command(name: &str) -> Result<Value> {
@@ -170,6 +203,12 @@ pub fn describe_command(name: &str) -> Result<Value> {
     let request = mesh_document::schema::focused_schema(&schema, "command", name)
         .ok_or("unknown command name")?;
     let response = match name {
+        "precise_inspect_influence" => serde_json::to_value(schemars::schema_for!(
+            mesh_model::precise::influence::Report
+        ))?,
+        "precise_inspect_surface_fit" => serde_json::to_value(schemars::schema_for!(
+            mesh_model::precise::reconstruction::Report
+        ))?,
         "resolve_target" => serde_json::to_value(schemars::schema_for!(
             mesh_document::targets::TargetResolution
         ))?,
@@ -185,6 +224,28 @@ pub fn describe_command(name: &str) -> Result<Value> {
         _ => Value::Null,
     };
     Ok(
-        json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"}),
+        json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"precise_inspect_influence"|"precise_inspect_surface_fit"|"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"}),
     )
+}
+
+#[cfg(test)]
+mod precise_reconstruction_discovery_tests {
+    use super::*;
+    #[test]
+    fn precise_fit_discovery_keeps_typed_inspections_and_no_legacy_preflight() {
+        let description = describe_operation("subdivision_surface_fit").unwrap();
+        assert_eq!(description["requires_precise_session"], true);
+        assert_eq!(description["preflight_supported"], false);
+        assert!(description["schemas"]["operation"].is_object());
+        assert!(description["schemas"]["selection_operation"].is_object());
+        assert!(description["schemas"]["program_edit"].is_null());
+        for command in ["precise_inspect_surface_fit", "precise_inspect_influence"] {
+            let response = describe_command(command).unwrap();
+            assert!(response["request_schema"].is_object());
+            assert!(response["result_payload_schema"].is_object());
+            assert_eq!(response["payload_field"], "report");
+        }
+        let influence = describe_command("precise_inspect_influence").unwrap();
+        assert!(influence["result_payload_schema"]["properties"]["samples"].is_object());
+    }
 }

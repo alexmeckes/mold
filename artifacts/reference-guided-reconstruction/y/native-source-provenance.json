@@ -1,0 +1,8 @@
+{
+  "retained_path": "artifacts/precise-junction-finishing/independent-y/source/candidate.precise.native.json.gz",
+  "retained_bytes": 129224,
+  "retained_sha256": "788f8e45cf8c4da68dda2c5e2628ad4adf42cb3df8c6eb1d7b3eec8fa0a067cc",
+  "runtime_plain_json_sha256": "bbed1bea3a163ae9b1871791d98b0c196d9f2a3b50d4041062e5faf58f4c7f4e",
+  "runtime_plain_json_bytes": 1941224,
+  "scope": "exact checkpoint loaded for recorded wrappers; original native validates retained authored history; source geometry checked bit-exact against declared source snapshot"
+}

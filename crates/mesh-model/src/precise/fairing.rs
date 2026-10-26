@@ -3,7 +3,7 @@ use super::*;
 use crate::subdivision_constraint::{FairParams, FairReport, JointFitReport};
 use crate::subdivision_surface as surface;
 type Point = [f64; 3];
-type Weights = BTreeMap<VertexId, f64>;
+pub(super) type Weights = BTreeMap<VertexId, f64>;
 fn add_weights(out: &mut Weights, input: &Weights, w: f64) {
     for (&v, &a) in input {
         *out.entry(v).or_default() += a * w;
@@ -110,7 +110,7 @@ fn vertex_weights(source: &PreciseMeshV1, v: VertexId) -> Result<Weights, ModelE
     }
     Ok(w)
 }
-fn sample_masks(
+pub(super) fn sample_masks(
     source: &PreciseMeshV1,
     s: &crate::subdivision_surface::Sample,
 ) -> Result<Vec<(Weights, f64)>, ModelError> {

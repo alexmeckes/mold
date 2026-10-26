@@ -1,0 +1,19 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 1m 57s
+     Running tests/precise_finishing.rs (target/release/deps/precise_finishing-93e0d68d9a5fdfab)
+
+running 1 test
+test precise_finishing_private_preview_replay_history_and_native_continuation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 29.44s
+
+     Running tests/precise_reconstruction.rs (target/release/deps/precise_reconstruction-e6443b923b9c98e9)
+
+running 2 tests
+test precise_set_targets_enforce_each_count_kind_and_structural_budget_without_mutation ... ok
+test precise_fit_inspection_preview_replay_native_continuation_and_atomic_rejection ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 41.76s
+

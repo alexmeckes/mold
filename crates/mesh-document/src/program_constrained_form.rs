@@ -40,6 +40,13 @@ pub struct ConstrainedFair<T, S, A = S> {
     pub bending_weight: S,
     pub min_bending_reduction: S,
 }
+/// Precise-only fitting uses named sample faces and retains authored f64 targets.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SurfaceFit {
+    pub constraints: JointFit<String, f64, f32>,
+    pub bending_weight: f64,
+}
 fn values64<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f64; N]> {
     Ok(v.iter()
         .map(|x| x.evaluate_f64(p))

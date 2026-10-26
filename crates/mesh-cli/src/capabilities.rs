@@ -83,6 +83,14 @@ fn operation_names() -> Vec<String> {
 }
 
 pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
+    let precise_only_operations = json!({
+        "subdivision_surface_fit": {
+            "requires_precise_session": true,
+            "geometry": "precise_polygon_mesh_v1",
+            "preflight_supported": false,
+            "inspections": ["precise_inspect_surface_fit", "precise_inspect_influence"]
+        }
+    });
     let modeling_primitives = json!({
         "profiles": [
             "rounded_rectangle",
@@ -210,6 +218,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "semantics": "Live edge-connected face component from an output/query seed; resolve and enforce seed/component counts against current topology after edits; no recursive component seeds"
         },
         "operations": operation_names(),
+        "precise_only_operations": precise_only_operations,
         "queries": [
             "vertex_bounds",
             "edge_loop",

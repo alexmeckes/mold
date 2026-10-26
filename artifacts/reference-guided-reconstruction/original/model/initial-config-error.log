@@ -1,0 +1,2 @@
+Recovered verbatim from tool output; original redirected log was overwritten by corrected rerun.
+Error: Error("invalid value: string \"faces\", expected \"kind\" or \"parameters\"", line: 0, column: 0)

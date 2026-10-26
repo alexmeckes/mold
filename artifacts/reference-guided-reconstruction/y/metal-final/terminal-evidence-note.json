@@ -1,0 +1,6 @@
+{
+  "authoritative_terminal_log": "terminal-output-verbatim.log",
+  "origin": "verbatim tool output from completed session 42713",
+  "secondary_excerpt_correction": "terminal-exception-excerpt.log used repr() around command text and is not authoritative for shutdown exception quote formatting; full verbatim log preserves actual output",
+  "raw_report_unchanged": true
+}

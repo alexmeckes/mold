@@ -1,0 +1,12 @@
+{
+  "crates/mesh-model/src/precise/reconstruction.rs": "d9af7a7cd1b0db788e1fb331066f6a32dc201675f5e28c4d8668c1ac511be6f7",
+  "crates/mesh-model/src/precise/influence.rs": "3d421d3dcc50a334979ce774a5f4094893ff13242783470d6281d7bb85117c05",
+  "crates/mesh-model/src/precise.rs": "5afcf5ba915640859eef8114e88b9ee5e9cb215bbb93bb5e6a8da22bf81d3cc1",
+  "crates/mesh-document/src/precise.rs": "ef4d8edce67101a8f8eeea1f12884d173abf1e6eaaafce9aeeeaa4c01e198122",
+  "crates/mesh-cli/src/precise_session.rs": "c76392a433ba0f63b11f5f653712b4e7c0384850e4d06bb48ea5c8bff8f7772b",
+  "crates/mesh-cli/src/agent_api.rs": "d50c2f4b8010d1f7e85485d3c3df7be6b63e8114607374621397e3b048979eee",
+  "crates/mesh-document/src/operation-contracts.json": "bee5870d84216ac73e213e5257e1566fb485e25afc6e99869e6193d4575c3058",
+  "scripts/prepare_precise_reconstruction.py": "dc6d6aeea28bcfe6d7914119bc1e28bc9952439b954038aa5a783c14bbe096ce",
+  "scripts/prepare_precise_influence.py": "65ea1533f260170be736207853f00162939d8d95ae1450069fb04ba37073603a",
+  "scripts/verify_precise_reconstruction.py": "49cdc2e52ab68c907793ad46b2f910920f062923c121358f78b9c06dbec37427"
+}

@@ -1,0 +1,18 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `release` profile [optimized] target(s) in 2m 05s
+     Running unittests src/main.rs (target/release/deps/mesh_cli-999e19b7c6725d10)
+
+running 7 tests
+test precise_session::tests::precise_mode_never_returns_legacy_mesh_and_rejects_unsupported_edits ... ok
+test precise_session::tests::precise_reconstruction_inspectors_guard_revision_and_leave_native_state_unchanged ... ok
+test precise_session::tests::precise_preview_commit_revision_and_stale_token ... ok
+test precise_session::tests::precise_finishing_discovery_and_query_counts_are_revision_safe ... ok
+test precise_session::tests::precise_reconstruction_discovery_in_both_session_modes ... ok
+test agent_api::precise_reconstruction_discovery_tests::precise_fit_discovery_keeps_typed_inspections_and_no_legacy_preflight ... ok
+test precise_session::tests::precise_cube_subdivision_is_discoverable_and_publishes_named_quads ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.14s
+

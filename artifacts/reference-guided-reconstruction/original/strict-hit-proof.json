@@ -1,0 +1,6 @@
+{
+  "samples_identical": true,
+  "samples": 10,
+  "all_barycentrics_valid": true,
+  "target_policy": "read-only influence only; nonzero free weight does not establish solve feasibility; frozen target coordinates retained f64; sample XY may differ through contract-required f32 barycentrics; exact gate evaluator unchanged"
+}

@@ -1,0 +1,78 @@
+[
+  {
+    "name": "document-coupled-tests",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-document",
+      "--test",
+      "precise_reconstruction",
+      "--test",
+      "precise_finishing"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "document-precise-unit",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-document",
+      "--lib",
+      "precise::"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "schema-tests",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-document",
+      "--lib",
+      "schema::"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "cli-precise-tests",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-cli",
+      "--bin",
+      "mesh-cli",
+      "precise_"
+    ],
+    "exit_code": 101
+  },
+  {
+    "name": "gpu-coupled-tests",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-gpu",
+      "--test",
+      "precise_reconstruction",
+      "--test",
+      "precise_finishing",
+      "--test",
+      "precise_coordinates",
+      "--test",
+      "precise_subdivision",
+      "--",
+      "--nocapture"
+    ],
+    "exit_code": 0
+  }
+]

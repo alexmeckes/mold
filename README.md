@@ -36,15 +36,23 @@ path still rejects original construction at world-f32 placement; the opt-in
 [precise modeling boundary](docs/precise-modeling.md) adds f64 logical positions,
 anchored GPU recipes and separate transactional/native recovery. The unchanged
 original panel now constructs on CPU and Metal with exact mesh agreement. Its
-supported operation set is deliberately narrow; local precise blending rows and
-position-constrained fairing compose through the same recovery API. The
-[finishing operation and recovery checks](artifacts/precise-junction-finishing/README.md) pass on the Y
-fixture, but its fidelity gate fails. The original finishing attempt rejects at
-the quad-fold guard; smaller-motion private candidates validate but still fail
-the frozen quality gate. The construction-only original surface-quality gate fails on
-normal variation and worst height error. Surface fidelity
-and the production closed-solid workflow remain unfinished; the [implementation
-plan](docs/implementation-plan.md) separates those remaining dependencies.
+supported operation set is deliberately narrow. Precise blending rows and local
+position-constrained fairing compose through the same recovery API.
+[Reference-guided reconstruction](docs/precise-modeling.md#reference-guided-reconstruction)
+adds exact sample-influence inspection and coupled position/frame fitting on
+connected disks of up to 256 faces, preserving protected controls and attributes.
+
+Surface acceptance remains incomplete. The earlier
+[local finishing checks](artifacts/precise-junction-finishing/README.md) pass operation
+and recovery checks on the Y fixture, but fail its fidelity gate. The original
+local attempt rejects at the fold guard; smaller-motion candidates still fail
+quality. The broader [reference-guided attempt](artifacts/reference-guided-reconstruction/README.md)
+rejects the original panel's conflicting shared-corner frame targets. The expanded
+Y attempt times out during CPU fitting on both configured executors; its candidate
+quality gate remains unexecuted. The evidence separates operation support,
+workflow rejection/timeouts and unchanged quality gates.
+Surface fidelity and the production closed-solid workflow remain unfinished; the
+[implementation plan](docs/implementation-plan.md) tracks those dependencies.
 
 ## Start here
 

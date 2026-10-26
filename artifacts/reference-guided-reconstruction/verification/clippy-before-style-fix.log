@@ -1,0 +1,32 @@
+    Checking mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+error: the loop variable `k` is only used to index `rhs`
+   --> crates/mesh-model/src/precise/reconstruction.rs:454:22
+    |
+454 |             for k in 0..3 {
+    |                      ^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_range_loop
+    = note: `-D clippy::needless-range-loop` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::needless_range_loop)]`
+help: consider using an iterator
+    |
+454 -             for k in 0..3 {
+454 +             for <item> in rhs.iter_mut().take(3) {
+    |
+
+error: the loop variable `k` is only used to index `rhs`
+   --> crates/mesh-model/src/precise/reconstruction.rs:460:22
+    |
+460 |             for k in 0..3 {
+    |                      ^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#needless_range_loop
+help: consider using an iterator
+    |
+460 -             for k in 0..3 {
+460 +             for <item> in rhs.iter_mut().take(3) {
+    |
+
+error: could not compile `mesh-model` (lib) due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `mesh-model` (lib test) due to 2 previous errors

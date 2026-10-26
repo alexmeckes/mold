@@ -400,6 +400,11 @@ pub enum SelectionOperation {
         pins: Option<String>,
         params: Box<program_constrained_form::ConstrainedFair<String, f64, f32>>,
     },
+    SubdivisionSurfaceFit {
+        #[serde(default)]
+        pins: Option<String>,
+        params: Box<program_constrained_form::SurfaceFit>,
+    },
     SubdivisionCurveBrush {
         #[serde(default)]
         pins: Option<String>,
@@ -2344,6 +2349,11 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 faces()?,
                 program_character::resolve_vertices(c, pins.as_deref())?,
             )?,
+        SelectionOperation::SubdivisionSurfaceFit { .. } => {
+            return Err(DocumentError::Invalid(
+                "subdivision_surface_fit requires precise_polygon_mesh_v1".into(),
+            ));
+        }
         SelectionOperation::SubdivisionCurveBrush { pins, params } => params.resolve_operation(
             c,
             faces()?,

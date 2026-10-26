@@ -1,0 +1,8 @@
+{
+  "exit_code": 143,
+  "status": "timed_out",
+  "reason": "owned process terminated by external1800second wall watchdog",
+  "operation_response_observed": false,
+  "geometry_conclusion": "none",
+  "candidate_gate": "unexecuted"
+}

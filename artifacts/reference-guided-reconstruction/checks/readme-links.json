@@ -1,0 +1,6 @@
+{
+  "executor": "host Python CPU",
+  "document": "artifacts/reference-guided-reconstruction/README.md",
+  "checked_links": 3,
+  "errors": []
+}

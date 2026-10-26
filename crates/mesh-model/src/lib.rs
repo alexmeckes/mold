@@ -628,6 +628,13 @@ pub enum Operation {
         pins: Vec<VertexId>,
         params: Box<subdivision_constraint::FairParams>,
     },
+    /// Bounded reference-guided fitting on the opt-in precise polygon path.
+    SubdivisionSurfaceFit {
+        faces: Vec<FaceId>,
+        #[serde(default)]
+        pins: Vec<VertexId>,
+        params: Box<precise::reconstruction::Params>,
+    },
     SubdivisionCurveBrush {
         faces: Vec<FaceId>,
         #[serde(default)]
@@ -2134,6 +2141,11 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             pins,
             params,
         } => return subdivision_constraint::build_constrained_fair(source, faces, pins, params),
+        Operation::SubdivisionSurfaceFit { .. } => {
+            return Err(unsupported(
+                "subdivision_surface_fit requires precise_polygon_mesh_v1",
+            ));
+        }
         Operation::SubdivisionCurveBrush {
             faces,
             pins,
@@ -2786,6 +2798,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::SubdivisionDirectionalHandles { .. }
         | Operation::SubdivisionJointFit { .. }
         | Operation::SubdivisionConstrainedFair { .. }
+        | Operation::SubdivisionSurfaceFit { .. }
         | Operation::SubdivisionCurveBrush { .. }
         | Operation::SubdivisionContourSpacing { .. }
         | Operation::SubdivisionFrameFit { .. }

@@ -1,0 +1,7 @@
+{
+  "selected_faces": 256,
+  "boundary_vertices": 32,
+  "explicit_pins": 32,
+  "pins_exactly_equal_boundary": true,
+  "policy": "exact edge incidence in declared source patch; an edge with one selected owner is boundary"
+}

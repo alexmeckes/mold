@@ -1,0 +1,6 @@
+{
+  "runtime_input_directory": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/reconstruction-original-runtime-config-20261025",
+  "source_mesh_sha256": "debffd78ea0f4ead484a2292780efae53a1617b9a26d40a4665c1755eb0cd4ba",
+  "config_sha256": "e2e2acd1523f1c2d66d399f2e2eecaace8e21167523f24d713f7d463ade524e7",
+  "policy": "authored controls declared before execution; frozen source/targets/gates unchanged"
+}

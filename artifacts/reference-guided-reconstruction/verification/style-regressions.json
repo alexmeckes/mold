@@ -1,0 +1,30 @@
+[
+  {
+    "name": "model-style-regression",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-model",
+      "--lib",
+      "coupled_spd_step"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "metal-style-regression",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-gpu",
+      "--test",
+      "precise_reconstruction",
+      "--",
+      "--nocapture"
+    ],
+    "exit_code": 0
+  }
+]

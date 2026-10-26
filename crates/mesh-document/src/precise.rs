@@ -98,6 +98,10 @@ fn check_content(c: &PreciseContentV1) -> Result<()> {
     Ok(())
 }
 fn target(c: &PreciseContentV1, t: &program::Target) -> Result<Selection> {
+    crate::targets::validate_structure(t)?;
+    target_inner(c, t)
+}
+fn target_inner(c: &PreciseContentV1, t: &program::Target) -> Result<Selection> {
     let queried;
     let s = match &t.source {
         program::Source::Named { name } => c
@@ -114,9 +118,30 @@ fn target(c: &PreciseContentV1, t: &program::Target) -> Result<Selection> {
             } };
             Some(&queried)
         }
+        program::Source::Union { targets } | program::Source::Intersection { targets } => {
+            let mut operands = targets.iter();
+            let mut set = target_inner(c, operands.next().expect("validated operands"))?
+                .entities.into_iter().collect::<BTreeSet<_>>();
+            for operand in operands {
+                let next = target_inner(c, operand)?.entities.into_iter().collect::<BTreeSet<_>>();
+                set = if matches!(t.source, program::Source::Union { .. }) {
+                    set.union(&next).copied().collect()
+                } else {
+                    set.intersection(&next).copied().collect()
+                };
+            }
+            queried = Selection { entities: set.into_iter().collect() };
+            Some(&queried)
+        }
+        program::Source::Difference { target, exclude } => {
+            let selected = target_inner(c, target)?.entities.into_iter().collect::<BTreeSet<_>>();
+            let excluded = target_inner(c, exclude)?.entities.into_iter().collect::<BTreeSet<_>>();
+            queried = Selection { entities: selected.difference(&excluded).copied().collect() };
+            Some(&queried)
+        }
         _ => {
             return Err(invalid(
-                "precise targets support named selections, output roles and spatial bounds queries only",
+                "precise targets support named selections, output roles, spatial bounds queries and bounded set operations only",
             ));
         }
     }
@@ -162,6 +187,54 @@ fn precise_pins(c: &PreciseContentV1, name: &Option<String>) -> Result<Vec<mesh_
         .transpose()
         .map(Option::unwrap_or_default)
 }
+fn sample_face(c: &PreciseContentV1, name: &str) -> Result<mesh_model::FaceId> {
+    match named(c, name)?.entities.as_slice() {
+        [EntityRef::Face(f)] => Ok(*f),
+        _ => Err(invalid("precise sample requires exactly one face")),
+    }
+}
+fn position_constraints(
+    c: &PreciseContentV1,
+    positions: &[program_constrained_form::Position<String, f64, f32>],
+) -> Result<Vec<mesh_model::subdivision_constraint::Position>> {
+    positions
+        .iter()
+        .map(|p| {
+            Ok(mesh_model::subdivision_constraint::Position {
+                sample: p.sample.resolve_with(|name| sample_face(c, name))?,
+                target: p.target,
+            })
+        })
+        .collect()
+}
+fn surface_constraints(
+    c: &PreciseContentV1,
+    p: &program_constrained_form::JointFit<String, f64, f32>,
+) -> Result<mesh_model::subdivision_constraint::JointFitParams> {
+    if !p.views.is_empty() {
+        return Err(invalid(
+            "precise surface fitting does not support view constraints",
+        ));
+    }
+    Ok(mesh_model::subdivision_constraint::JointFitParams {
+        positions: position_constraints(c, &p.positions)?,
+        frames: p
+            .frames
+            .iter()
+            .map(|frame| {
+                Ok(mesh_model::subdivision_form::Frame {
+                    sample: frame.sample.resolve_with(|name| sample_face(c, name))?,
+                    normal: frame.normal,
+                    tangent: frame.tangent,
+                    center: frame.center,
+                })
+            })
+            .collect::<Result<_>>()?,
+        views: vec![],
+        max_angle_radians: p.max_angle_radians,
+        solver: p.solver.resolve(),
+    })
+}
 fn selection_operation(
     c: &PreciseContentV1,
     s: Selection,
@@ -183,6 +256,16 @@ fn selection_operation(
             })
         }
         SelectionOperation::Subdivide {} => Ok(Operation::Subdivide { faces }),
+        SelectionOperation::SubdivisionSurfaceFit { pins, params } => {
+            Ok(Operation::SubdivisionSurfaceFit {
+                faces,
+                pins: precise_pins(c, pins)?,
+                params: Box::new(precise::reconstruction::Params {
+                    constraints: surface_constraints(c, &params.constraints)?,
+                    bending_weight: params.bending_weight,
+                }),
+            })
+        }
         SelectionOperation::BoundaryBlendingRows { pins, params } => {
             Ok(Operation::BoundaryBlendingRows {
                 faces,
@@ -297,6 +380,52 @@ impl PreciseDocumentV1 {
             .map(|(_, report)| report),
             _ => Err(invalid(
                 "precise fairing inspection requires subdivision_constrained_fair",
+            )),
+        }
+    }
+    /// Exact finite-sample support; free influence is not a feasibility guarantee.
+    pub fn inspect_influence(
+        &self,
+        t: &program::Target,
+        pins: &Option<String>,
+        samples: &[program_constrained_form::Position<String, f64, f32>],
+    ) -> Result<precise::influence::Report> {
+        let faces = self
+            .resolve(t)?
+            .entities
+            .into_iter()
+            .map(|e| match e {
+                EntityRef::Face(f) => Ok(f),
+                _ => Err(invalid("influence domain requires faces")),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        model(precise::influence::inspect(
+            &self.state.content.mesh,
+            &faces,
+            &precise_pins(&self.state.content, pins)?,
+            &position_constraints(&self.state.content, samples)?,
+        ))
+    }
+    /// Read-only CPU planning evidence; configured executor publication is separate.
+    pub fn inspect_surface_fit(
+        &self,
+        t: &program::Target,
+        operation: &SelectionOperation,
+    ) -> Result<precise::reconstruction::Report> {
+        match selection_operation(&self.state.content, self.resolve(t)?, operation)? {
+            Operation::SubdivisionSurfaceFit {
+                faces,
+                pins,
+                params,
+            } => model(precise::reconstruction::build_with_report(
+                &self.state.content.mesh,
+                &faces,
+                &pins,
+                &params,
+            ))
+            .map(|(_, report)| report),
+            _ => Err(invalid(
+                "surface fitting inspection requires subdivision_surface_fit",
             )),
         }
     }

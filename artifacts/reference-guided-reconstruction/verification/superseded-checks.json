@@ -1,0 +1,17 @@
+{
+  "document-tests.log": {
+    "status": "cancelled_superseded_solver",
+    "reason": "Replacing inadequate coordinate proposals after moving-frame regression failed convergence; final recovery fixture is independently authored16-face grid."
+  },
+  "gpu-tests.log": {
+    "status": "cancelled_superseded_solver",
+    "reason": "ActualMetal adapter initialized, planner not completed; noGPUgeometrysuccess claimed."
+  },
+  "model-tests-final.log": {
+    "status": "failed",
+    "passed": 43,
+    "failed": 1,
+    "failure": "moving_f64_frame_can_increase_bending_while_converging: did not converge in unchanged256iterationbudget",
+    "next": "coupled block proposal; originalregression retained"
+  }
+}

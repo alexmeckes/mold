@@ -1,0 +1,41 @@
+{
+  "status": "bounded_capability_verified_fixture_fidelity_unfinished",
+  "optimization": "paused",
+  "original": {
+    "preliminary_model": "operation_rejected",
+    "preliminary_cpu_metal_wrappers": "matching_atomic_cpu_planner_rejection_before_geometry_dispatch",
+    "final_private_model": "same_pre_solver_shared_refined_corner_frame_conflict_with_exact_source_and_f64_control_bits",
+    "final_full_wrappers": "unexecuted; preliminary wrapper scope retained explicitly",
+    "candidate_gate": "unexecuted",
+    "required_samples": 2890
+  },
+  "y": {
+    "preliminary_model_and_wrappers": "cancelled_superseded_solver",
+    "final_private_model": "timed_out_at_exact_1800_second_wall_budget",
+    "final_cpu_metal_wrappers": "timed_out_waiting_for_read_only_precise_inspect_surface_fit_response",
+    "response_budget_seconds": 1800,
+    "driver_exit_codes": [
+      1,
+      1
+    ],
+    "secondary_shutdown_wait_timeout_seconds": 10,
+    "fit_inspection_response_observed": false,
+    "prepare_request_sent": false,
+    "reconstruction_publication_response_observed": false,
+    "post_timeout_state_observed": false,
+    "post_timeout_atomicity_claim": false,
+    "geometry_or_infeasibility_conclusion": "none",
+    "candidate_gate": "unexecuted",
+    "required_samples": 1156
+  },
+  "primary_subdivision_passes_required": 1,
+  "source_and_frozen_targets_unchanged": true,
+  "controls_or_bounds_retuned_after_outcomes": false,
+  "broad_fixture_native_and_final_cc1_lifecycle": "unexecuted",
+  "bounded_capability_checks": "root-owned verification.md and verification/; not broad fixture fidelity evidence",
+  "binary_scope": {
+    "preliminary_cli": "615473200045f7160dd9ad3373f6ab305c2ee17271198bec03bf70154d9c4280",
+    "coupled_cli_before_style_only_refactor": "9dfecc15e3b51bf6a1a5ff7e3b25c5b6096fde2b7ce5b82ed3a83316ee3c2012",
+    "final_private_probe": "91a69f6352b0a7cdf4c29e474defb539bcf06e309e4ec167444c6ea073faf49c"
+  }
+}
