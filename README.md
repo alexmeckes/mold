@@ -30,12 +30,18 @@ surfaces, and bounded quad templates are not general automatic retopology.
 Use the [documentation index](docs/README.md) to find the relevant feature guide,
 then discover the operation's exact contract before constructing requests.
 
-The [cottage environment workflow](docs/environment-cottage.md) composes a house,
+The original [cottage environment workflow](docs/environment-cottage.md) composes a house,
 branching stylized tree, fence and ground from existing primitives: 43 reusable
 parts and 156 instances, with closed/open door placements and GLB export. It is
 a bounded asset-composition example, not a terrain or vegetation generator.
+The [coupled building authoring layer](docs/environment-building.md) adds width,
+depth, wall height, roof pitch and window layout controls, a sloped foundation
+with a level floor, and derived entry steps. Its Python recipes emit existing
+native programs. The Rust [assembly clearance API](docs/assembly-clearance.md)
+inspects named instance pairs with explicit contact, containment and uncertain
+distance results; it remains a CPU diagnostic on either construction executor.
 
-Current work is [drafted, stepped and hollow profile solids](docs/profile-solid-construction.md):
+Earlier work on [drafted, stepped and hollow profile solids](docs/profile-solid-construction.md) adds
 concave housings with named through-holes, physical wall offsets and authored
 shoulders. This builds on [joined planar offsets and trim bands](docs/planar-offset-modeling.md)
 and keeps existing extrusion APIs unchanged. Optimization remains paused.

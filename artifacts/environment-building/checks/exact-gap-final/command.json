@@ -1,0 +1,14 @@
+{
+  "command": [
+    "cargo",
+    "test",
+    "--release",
+    "--locked",
+    "-p",
+    "mesh-model",
+    "--test",
+    "assembly_clearance"
+  ],
+  "release_lto": "off",
+  "exit_code": 0
+}

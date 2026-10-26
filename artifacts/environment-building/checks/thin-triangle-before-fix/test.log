@@ -1,0 +1,20 @@
+
+running 1 test
+test ill_conditioned_finite_vertex_projection_cannot_false_pass ... FAILED
+
+failures:
+
+---- ill_conditioned_finite_vertex_projection_cannot_false_pass stdout ----
+
+thread 'ill_conditioned_finite_vertex_projection_cannot_false_pass' (88481767) panicked at crates/mesh-model/tests/assembly_clearance.rs:332:5:
+assertion `left != right` failed: Report { executor: "cpu_diagnostic", all_clear: true, pairs: [PairReport { first: "first", second: "second", minimum_clearance: 1.005, minimum_surface_distance: 1.0307764064044151, distance_approximate: true, comparison_guard: 2.8421709430404007e-6, classification: Separated, clearance_pass: Some(true), witnesses: [Witness { instance: "first", face: FaceId(4), triangle: 0 }, Witness { instance: "second", face: FaceId(4), triangle: 0 }], contact_kind: None, first_inside_second: Some(false), second_inside_first: Some(false), diagnostic: "approximate finite surface distance; threshold within comparison guard remains indeterminate" }], triangle_pairs_tested: 1, containment_triangle_tests: 0 }
+  left: Some(true)
+ right: Some(true)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    ill_conditioned_finite_vertex_projection_cannot_false_pass
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.01s
+

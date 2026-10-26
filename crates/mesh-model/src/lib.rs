@@ -75,6 +75,7 @@ pub use attached_loft::{Parameters as AttachedLoftParameters, Section as Attache
 pub use nonplanar_quad_fill::Parameters as NonplanarQuadFillParameters;
 pub mod articulated;
 pub mod assembly;
+pub mod assembly_clearance;
 pub mod attached_curve_extrude;
 mod attribute_transfer;
 pub mod boundary_extrude;

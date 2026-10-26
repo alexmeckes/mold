@@ -171,6 +171,8 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 ### Game assets and finishing
 
+- [Coupled building controls, sloped foundations and placement checks](environment-building.md)
+
 - [Cottage environment: house, tree and yard assembled from existing primitives](environment-cottage.md)
 
 - [Game surfaces, joining, UVs, colors, GLB, LODs and collision proxies](game-assets.md)
@@ -248,3 +250,5 @@ Absolute paths in historical recordings identify the original machine; live test
 and drivers resolve their checkout or temporary output directories at runtime.
 
 - [Local quad pole relocation](quad-pole-relocate.md): explicit one-step 3/5 pair movement.
+
+Assembly diagnostics: [read-only named instance clearance](assembly-clearance.md).

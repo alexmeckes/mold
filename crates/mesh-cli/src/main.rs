@@ -502,6 +502,11 @@ impl Session {
                 std::fs::write(&path, bytes)?;
                 json!({"path":path,"format":"glb","parts":base.parts.len(),"instances":base.instances.len(),"clips":rig.clips.len()})
             }
+            Request::InspectAssemblyClearance { assembly, params } => {
+                let output = assembly.resolve(&self.document)?;
+                let report = mesh_model::assembly_clearance::inspect(&output, &params)?;
+                json!({"report":report,"document_id":self.document.id(),"revision":self.document.revision()})
+            }
             Request::Assemble { assembly } => {
                 json!({"assembly":assembly.resolve(&self.document)?,"document_id":self.document.id(),"revision":self.document.revision()})
             }

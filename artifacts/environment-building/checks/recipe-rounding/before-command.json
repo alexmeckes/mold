@@ -1,0 +1,21 @@
+{
+  "executor": "actual_gpu",
+  "env": {
+    "CARGO_PROFILE_RELEASE_LTO": "off"
+  },
+  "command": [
+    "cargo",
+    "test",
+    "--release",
+    "--locked",
+    "-p",
+    "mesh-gpu",
+    "--test",
+    "recipe_rounding",
+    "--",
+    "--nocapture"
+  ],
+  "shader_sha256": "2735321b066ef1fcd312c2b864d56e7d4b94eb9d106a73e948ef840b42648b44",
+  "log": "before.log",
+  "exit_code": 101
+}

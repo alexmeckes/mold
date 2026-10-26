@@ -1,0 +1,58 @@
+[
+  {
+    "executor": "cpu",
+    "env": {
+      "CARGO_PROFILE_RELEASE_LTO": "off"
+    },
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "--locked",
+      "-p",
+      "mesh-model",
+      "--test",
+      "assembly_clearance"
+    ],
+    "log": "integration.log",
+    "exit_code": 0
+  },
+  {
+    "executor": "cpu",
+    "env": {
+      "CARGO_PROFILE_RELEASE_LTO": "off"
+    },
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "--locked",
+      "-p",
+      "mesh-model",
+      "--lib",
+      "assembly_clearance::tests"
+    ],
+    "log": "private.log",
+    "exit_code": 0
+  },
+  {
+    "executor": "cpu",
+    "env": {
+      "CARGO_PROFILE_RELEASE_LTO": "off"
+    },
+    "command": [
+      "cargo",
+      "clippy",
+      "--release",
+      "--locked",
+      "-p",
+      "mesh-model",
+      "--lib",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "log": "clippy.log",
+    "exit_code": 0
+  }
+]

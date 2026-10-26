@@ -1,0 +1,11 @@
+{
+  "command": [
+    "target/release/deps/assembly_clearance-31ef5bb86bd65ce4",
+    "ill_conditioned_finite_vertex_projection_cannot_false_pass",
+    "--exact"
+  ],
+  "exit_code": 101,
+  "executor": "cpu_diagnostic",
+  "expected_gap": 1,
+  "threshold": 1.005
+}

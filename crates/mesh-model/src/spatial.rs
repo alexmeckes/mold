@@ -3,6 +3,8 @@
 //! intersection predicates use integer dyadics and rational intersection points.
 use crate::{FaceId, ModelError, PolyMesh, VertexId};
 use num_bigint::BigInt;
+use num_rational::BigRational;
+use num_traits::ToPrimitive;
 use serde::{Deserialize, Serialize};
 pub const MAX_TRIANGLES: usize = 1_000_000;
 pub const MAX_PAIRS: usize = 2_000_000;
@@ -509,6 +511,183 @@ fn dyadic(v: f32) -> BigInt {
         BigInt::from(mantissa | 0x800000) << ((exponent - 1) as usize)
     };
     if bits >> 31 != 0 { -n } else { n }
+}
+pub(crate) fn nondegenerate64(t: [[f64; 3]; 3]) -> bool {
+    let t = t.map(|p| p.map(dyadic64));
+    icross(&isub(&t[1], &t[0]), &isub(&t[2], &t[0]))
+        .iter()
+        .any(|v| !zero(v))
+}
+pub(crate) fn contact64(a: [[f64; 3]; 3], b: [[f64; 3]; 3]) -> Option<IntersectionKind> {
+    contact64_with_vertices(
+        a,
+        b,
+        &[VertexId(0), VertexId(1), VertexId(2)],
+        &[VertexId(3), VertexId(4), VertexId(5)],
+    )
+}
+/// Shared topology permits contact only on its exact represented simplex.
+pub(crate) fn contact64_with_vertices(
+    a: [[f64; 3]; 3],
+    b: [[f64; 3]; 3],
+    a_vertices: &[VertexId; 3],
+    b_vertices: &[VertexId; 3],
+) -> Option<IntersectionKind> {
+    illegal_integer_pair(
+        &a.map(|p| p.map(dyadic64)),
+        &b.map(|p| p.map(dyadic64)),
+        a_vertices,
+        b_vertices,
+    )
+}
+fn idot(a: &IPoint, b: &IPoint) -> BigInt {
+    (0..3).map(|k| &a[k] * &b[k]).sum()
+}
+fn metric64(squared: BigRational) -> Option<f64> {
+    let value = squared.to_f64()?;
+    if !value.is_finite() || value < 0. || (value == 0. && !zero(squared.numer())) {
+        return None;
+    }
+    Some(value.sqrt())
+}
+fn point_segment_squared64(p: &IPoint, a: &IPoint, b: &IPoint) -> BigRational {
+    let e = isub(b, a);
+    let w = isub(p, a);
+    let denominator = idot(&e, &e);
+    let projection = idot(&w, &e);
+    if projection <= BigInt::from(0) || zero(&denominator) {
+        return BigRational::new(idot(&w, &w), BigInt::from(1) << 2148usize);
+    }
+    if projection >= denominator {
+        let w = isub(p, b);
+        return BigRational::new(idot(&w, &w), BigInt::from(1) << 2148usize);
+    }
+    BigRational::new(
+        idot(&w, &w) * &denominator - &projection * &projection,
+        denominator << 2148usize,
+    )
+}
+/// Exact projected-region tests and squared feature metric. Only conversion of
+/// the final squared metric and sqrt are approximate; None rejects underflow or
+/// nonfinite conversion rather than presenting an overestimated boundary gap.
+pub(crate) fn point_triangle_distance64(t: [[f64; 3]; 3], p: [f64; 3]) -> Option<f64> {
+    let t = t.map(|p| p.map(dyadic64));
+    let p = p.map(dyadic64);
+    let normal = icross(&isub(&t[1], &t[0]), &isub(&t[2], &t[0]));
+    let norm2 = idot(&normal, &normal);
+    if zero(&norm2) {
+        return None;
+    }
+    let projected_inside = (0..3).all(|k| {
+        idot(
+            &icross(&isub(&t[(k + 1) % 3], &t[k]), &isub(&p, &t[k])),
+            &normal,
+        ) >= BigInt::from(0)
+    });
+    let squared = if projected_inside {
+        let height = idot(&normal, &isub(&p, &t[0]));
+        BigRational::new(&height * &height, norm2 << 2148usize)
+    } else {
+        (0..3)
+            .map(|k| point_segment_squared64(&p, &t[k], &t[(k + 1) % 3]))
+            .min()?
+    };
+    metric64(squared)
+}
+/// Exact interior edge/edge stationary feature. Infinity with false means that
+/// no interior stationary point exists; true flags scalar metric ambiguity.
+pub(crate) fn segment_distance64(
+    a: [f64; 3],
+    b: [f64; 3],
+    c: [f64; 3],
+    d: [f64; 3],
+) -> (f64, bool) {
+    let a = a.map(dyadic64);
+    let b = b.map(dyadic64);
+    let c = c.map(dyadic64);
+    let d = d.map(dyadic64);
+    let u = isub(&b, &a);
+    let v = isub(&d, &c);
+    let w = isub(&a, &c);
+    let normal = icross(&u, &v);
+    let denominator = idot(&normal, &normal);
+    if zero(&denominator) {
+        return (f64::INFINITY, false);
+    }
+    let s = idot(&icross(&v, &w), &normal);
+    let t = idot(&icross(&u, &w), &normal);
+    if s < BigInt::from(0) || t < BigInt::from(0) || s > denominator || t > denominator {
+        return (f64::INFINITY, false);
+    }
+    let delta = std::array::from_fn(|k| &w[k] * &denominator + &s * &u[k] - &t * &v[k]);
+    let squared = BigRational::new(
+        idot(&delta, &delta),
+        (&denominator * &denominator) << 2148usize,
+    );
+    match metric64(squared) {
+        Some(distance) => (distance, false),
+        None => (f64::INFINITY, true),
+    }
+}
+/// Exact parity rays; None means all bounded directions were ambiguous.
+pub(crate) fn inside64(
+    point: [f64; 3],
+    triangles: &[[[f64; 3]; 3]],
+    work: &mut usize,
+    limit: usize,
+) -> Option<bool> {
+    let p = point.map(dyadic64);
+    let triangles = triangles
+        .iter()
+        .map(|t| t.map(|p| p.map(dyadic64)))
+        .collect::<Vec<_>>();
+    let zero = BigInt::from(0);
+    for k in 1..=16i32 {
+        let d = [BigInt::from(1), BigInt::from(k), BigInt::from(k * k + 1)];
+        let mut crossings = 0;
+        let mut ambiguous = false;
+        for [a, b, c] in &triangles {
+            if *work >= limit {
+                return None;
+            }
+            *work += 1;
+            let e1 = isub(b, a);
+            let e2 = isub(c, a);
+            let s = isub(&p, a);
+            let h = icross(&d, &e2);
+            let dot = |a: &IPoint, b: &IPoint| (0..3).map(|i| &a[i] * &b[i]).sum::<BigInt>();
+            let mut det = dot(&e1, &h);
+            if det == zero {
+                if dot(&s, &icross(&e1, &e2)) == zero {
+                    ambiguous = true;
+                    break;
+                }
+                continue;
+            }
+            let q = icross(&s, &e1);
+            let mut u = dot(&s, &h);
+            let mut v = dot(&d, &q);
+            let mut t = dot(&e2, &q);
+            if det < zero {
+                det = -det;
+                u = -u;
+                v = -v;
+                t = -t;
+            }
+            if t < zero || u < zero || v < zero || &u + &v > det {
+                continue;
+            }
+            if t == zero || u == zero || v == zero || &u + &v == det {
+                ambiguous = true;
+                break;
+            }
+            crossings += 1;
+        }
+        if !ambiguous {
+            return Some(crossings % 2 == 1);
+        }
+    }
+    None
 }
 type IPoint = [BigInt; 3];
 fn isub(a: &IPoint, b: &IPoint) -> IPoint {

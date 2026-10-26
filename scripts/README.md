@@ -17,6 +17,7 @@ Start with the [agent guide](../docs/agent-guide.md) for an edit and
 | Compare bounded operators against Blender | [comparison guide](../docs/blender-comparison.md), `blender_compare.py` |
 | Find a modeling workflow and its supported inputs | [feature index](../docs/README.md); follow that feature's driver and retained report |
 | Build the cottage/tree/yard environment and compare CPU/Metal | `verify_environment_cottage.py --mode both --out artifacts/local/my-cottage`; [workflow](../docs/environment-cottage.md) |
+| Regenerate a coupled building on a slope and inspect placement clearance | `verify_environment_building.py --mode both --out artifacts/local/my-building-controls`; [controls and scope](../docs/environment-building.md) |
 
 `test_*.py` files are unittest checks. `verify_*.py` drivers exercise particular
 fixtures, and `probe_*.py` tools can intentionally record rejection. Read the

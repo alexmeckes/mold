@@ -145,6 +145,9 @@ class Client:
     def inspect_region(self, target, detail_limit=64):
         return self.call({"command": "inspect_region", "expected_revision": self._revision(), "target": target, "detail_limit": detail_limit})
 
+    def inspect_assembly_clearance(self, assembly, params):
+        return self.call({"command": "inspect_assembly_clearance", "assembly": assembly, "params": params})
+
     def preflight(self, request):
         return self.call({"command": "preflight", "expected_revision": self._revision(), "request": request})
 

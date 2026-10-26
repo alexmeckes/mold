@@ -5,6 +5,13 @@ APIs: a timber cottage with real door/window apertures, a hinged door in two
 placements, pitched roof, chimney, fence, stepping stones, rocks, grass and a
 branching tree. Optimization remains paused; no kernel algorithms were changed.
 
+For new work, use the [coupled building workflow](environment-building.md), which
+adds dimensional controls, sloped support and native assembly clearance checks.
+Those checks found contact between this original door and its jamb in the open
+pose; the successor recipe corrects the leaf width and hinge placement. The
+original finite doorway probes did not certify leaf-to-jamb clearance. Its recipe
+and retained evidence remain unchanged for reproducibility.
+
 The scene contains **43 reusable parts, 156 instances and 4,574 rendered
 triangles**. Materials are simple opaque colors. Window panes are blue solid
 inserts, canopy foliage is faceted solid clusters, and the ground is a clipped

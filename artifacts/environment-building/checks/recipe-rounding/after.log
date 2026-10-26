@@ -1,0 +1,10 @@
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+    Finished `release` profile [optimized] target(s) in 5.13s
+     Running tests/recipe_rounding.rs (target/release/deps/recipe_rounding-7055d71dd22e23db)
+
+running 1 test
+actual GPU adapter: AdapterInfo { name: "Apple M5 Pro", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: "", driver: "", driver_info: "", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }
+test ordinary_recipe_rounding_matches_reference_bits ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+

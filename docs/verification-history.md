@@ -1,5 +1,15 @@
 # Recorded verification
 
+The [coupled building workflow](../artifacts/environment-building/README.md)
+adds dimensional building controls, sloped support and read-only named-instance
+clearance inspection. Baseline, resized and sloped cases pass on CPU and actual
+Apple M5 Pro/Metal with exact source meshes, reports and six GLBs. **33 focused
+Rust tests**, **203 Python tests**, strict workspace Clippy and reference smoke
+pass. Review fixed thin-triangle distance overestimation, placed-world self-contact
+and ordinary shader intermediate rounding without changing the frozen controls
+or comparison gates. [Exact scope and retained failed regressions](../artifacts/environment-building/verification.md).
+The full workspace runtime suite was not rerun. Optimization remains paused.
+
 The [cottage environment workflow](../artifacts/environment-cottage/README.md)
 composes 43 reusable parts and 156 instances using existing primitives. CPU and
 Apple M5 Pro/Metal agree exactly on source meshes, resolved assemblies and both

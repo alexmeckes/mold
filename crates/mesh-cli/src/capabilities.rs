@@ -193,6 +193,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
                 "generate_lods",
                 "collision_proxies",
                 "assemble",
+                "inspect_assembly_clearance",
                 "build_collision",
                 "collision_ray_cast",
                 "extract_region",
@@ -212,6 +213,17 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             ],
             "surface_requires_empty_mesh": false,
             "execution": "CPU topology/sampling/attributes; GPU position and UV0 recipe materialization; CPU LOD/collision/export"
+        },
+        "assembly_clearance": {
+            "command": "inspect_assembly_clearance",
+            "executor": "cpu_diagnostic",
+            "read_only": true,
+            "max_pairs": mesh_model::assembly_clearance::MAX_PAIRS,
+            "max_triangles_per_part": mesh_model::assembly_clearance::MAX_TRIANGLES_PER_PART,
+            "max_triangle_pairs": mesh_model::assembly_clearance::MAX_TRIANGLE_PAIRS,
+            "max_containment_work": mesh_model::assembly_clearance::MAX_CONTAINMENT_WORK,
+            "distance_approximate": true,
+            "native_capability_required": false
         },
         "closed_features": {
             "closed_path_feature": "cyclic constant-width miter grooves/ribs with independently editable retained islands; 3..32 samples",

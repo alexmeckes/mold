@@ -1,0 +1,84 @@
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+    Finished `release` profile [optimized] target(s) in 4.48s
+     Running tests/constructors.rs (target/release/deps/constructors-e60e75dc11fd0395)
+
+running 1 test
+test actual_gpu_builds_all_sampled_constructors_with_analytic_volumes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/core_primitive_composition.rs (target/release/deps/core_primitive_composition-4a05b7caecec64b3)
+
+running 1 test
+test actual_gpu_shell_inset_extrude_and_mixed_region_continuations_match_reference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+     Running tests/curved_modeling.rs (target/release/deps/curved_modeling-29049f15a7ea4f7a)
+
+running 2 tests
+test actual_gpu_insets_concave_region_and_strongly_curved_source_with_fields ... ok
+test actual_gpu_bevels_valence_four_quad_chain_and_warped_collar_with_fields ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/extrusion_primitives.rs (target/release/deps/extrusion_primitives-ff01b16017029289)
+
+running 1 test
+test gpu_segmented_extrusions_match_reference_geometry_attributes_and_continuation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/game_assets.rs (target/release/deps/game_assets-1653378601f7deba)
+
+running 1 test
+test game_surface_edit_and_attribute_recipes_match_reference ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/modeling.rs (target/release/deps/modeling-342d355d637a928f)
+
+running 3 tests
+test actual_gpu_intersection_validation_preserves_structured_diagnostics ... ok
+test validated_resident_snapshots_chain_without_four_step_bound_and_reject_bad_plans ... ok
+test real_gpu_polygon_operations_match_independent_reference_and_attributes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/modeling_primitives.rs (target/release/deps/modeling_primitives-af212c518f5a2d41)
+
+running 1 test
+test actual_gpu_new_primitives_and_operations_match_recipe_oracle ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
+
+     Running tests/profile_solids.rs (target/release/deps/profile_solids-1e5bba25b13912f9)
+
+running 1 test
+test drafted_stepped_hollow_and_sleeve_match_reference_on_device ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+
+     Running tests/recipe_rounding.rs (target/release/deps/recipe_rounding-7055d71dd22e23db)
+
+running 1 test
+test ordinary_recipe_rounding_matches_reference_bits ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/repetition_subdivision.rs (target/release/deps/repetition_subdivision-4e006c7b6c84bf92)
+
+running 1 test
+test actual_gpu_mirror_arrays_and_catmull_clark_masks_match_independent_fixtures ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+
+     Running tests/sweep.rs (target/release/deps/sweep-9d4f5eb8cc903694)
+
+running 3 tests
+test distant_long_sweep_does_not_silently_distort_small_cross_section ... ok
+test actual_gpu_sweep_holed_straight_bent_twisted_and_resident_chain ... ok
+test sparse_twist_alias_rejects_and_large_caps_survive_gpu_construction ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.22s
+

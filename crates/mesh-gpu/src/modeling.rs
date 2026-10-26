@@ -450,6 +450,8 @@ impl GpuModelExecutor {
             nc as u32,
             12,
             face_start as u32,
+            // Runtime bit mask for shader f32 materialization. Must remain zero:
+            // it preserves every value bit while forbidding multiply/add contraction.
             0,
             0,
             source_face_offset as u32,

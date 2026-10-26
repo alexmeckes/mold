@@ -1,0 +1,21 @@
+{
+  "baseline": {},
+  "resized": {
+    "width": 7.5,
+    "depth": 5.5,
+    "wall_height": 3.26,
+    "roof_pitch": 0.65,
+    "window_width": 1.4,
+    "window_spacing": 4.6
+  },
+  "sloped": {
+    "width": 7.5,
+    "depth": 5.5,
+    "wall_height": 3.26,
+    "roof_pitch": 0.65,
+    "window_width": 1.4,
+    "window_spacing": 4.6,
+    "ground_dx": 0.08,
+    "ground_dy": 0.04
+  }
+}

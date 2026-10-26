@@ -1,0 +1,38 @@
+[
+  {
+    "path": "reference/protocol.jsonl.gz",
+    "sha256": "aed0e12089a20c9c7e144ff35fd36c0d830e1eef937f2cbef35db8427b20bc4a",
+    "uncompressed_sha256": "91dcd5978c540eb7a9b9e81e3c4e931df14b717d9b8d82f928fa939a8470d562",
+    "uncompressed_bytes": 50304068
+  },
+  {
+    "path": "gpu/protocol.jsonl.gz",
+    "sha256": "9dcdf6e6ba4901340daf48996147c7fe2424e5fd777d074fbb59c56cde442c08",
+    "uncompressed_sha256": "e69f497f22eafba19981533af4a2f4835b9d80174a54278ddee937077cc6da98",
+    "uncompressed_bytes": 50331411
+  },
+  {
+    "path": "gpu/baseline/editable.native.json.gz",
+    "sha256": "8d23bfc7ce7486dfe8b42c91d9b59c3123cb73d4d6b39bea9b75c604721c4e26",
+    "uncompressed_sha256": "b5677b45a4bb568e9f087fb3a23dc3a0af3298d0faa50e1ee47c2d50dcc2ef30",
+    "uncompressed_bytes": 18647114
+  },
+  {
+    "path": "gpu/resized/editable.native.json.gz",
+    "sha256": "5c4e38b3699454116b7893f98047fc0b7e57904ca9d34187405ce67057ce1d92",
+    "uncompressed_sha256": "d680101f3732f4dcf64206d8b7d52234510a51c65b863b67fd98c3ef47a1fc55",
+    "uncompressed_bytes": 38700559
+  },
+  {
+    "path": "gpu/sloped/editable.native.json.gz",
+    "sha256": "d4d7dea620d1fc56e7a0d73d881737caf2c0219a634f412d70e8018c153a78a7",
+    "uncompressed_sha256": "c2cdddf34c90a4ca0874b83e1ad59880fdb4635510da3fa56ea5b2e37d098d39",
+    "uncompressed_bytes": 60099760
+  },
+  {
+    "path": "old-door-final/protocol.jsonl.gz",
+    "sha256": "34d0dccc792b7b124270a270e79de8e6988678729e59ed7e08067dc08b02d169",
+    "uncompressed_sha256": "2f03496e6ae19733d6f476b47d78a4d629485b2ea9437a260d2599dac841dba4",
+    "uncompressed_bytes": 3324183
+  }
+]

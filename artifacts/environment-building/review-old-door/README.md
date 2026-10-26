@@ -1,0 +1,1 @@
+Preliminary discovery evidence before exact distance metrics. Use [the final-binary regression](../old-door-final/report.json) for the accepted reproduction. Original cottage evidence remains unchanged.

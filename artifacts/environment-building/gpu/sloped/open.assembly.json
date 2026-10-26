@@ -1,0 +1,5304 @@
+{
+  "parts": [
+    {
+      "name": "tree_trunk",
+      "selection": "tree_trunk_tri.faces",
+      "pivot": [
+        640,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "tree_west",
+      "selection": "tree_west_tri.faces",
+      "pivot": [
+        656,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "tree_east",
+      "selection": "tree_east_tri.faces",
+      "pivot": [
+        672,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "tree_rear",
+      "selection": "tree_rear_tri.faces",
+      "pivot": [
+        688,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "tree_front",
+      "selection": "tree_front_tri.faces",
+      "pivot": [
+        704,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "tree_root",
+      "selection": "tree_root_tri.faces",
+      "pivot": [
+        720,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "tree_crown_0",
+      "selection": "tree_crown_0_tri.faces",
+      "pivot": [
+        736,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "tree_crown_1",
+      "selection": "tree_crown_1_tri.faces",
+      "pivot": [
+        752,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "tree_crown_2",
+      "selection": "tree_crown_2_tri.faces",
+      "pivot": [
+        768,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "setting_earth_base",
+      "selection": "setting_earth_base_tri.faces",
+      "pivot": [
+        960,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "setting_turf_cap",
+      "selection": "setting_turf_cap_tri.faces",
+      "pivot": [
+        976,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "setting_fence_post",
+      "selection": "setting_fence_post.faces",
+      "pivot": [
+        992,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "setting_fence_rail",
+      "selection": "setting_fence_rail.faces",
+      "pivot": [
+        1008,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "setting_path_stone",
+      "selection": "setting_path_stone.faces",
+      "pivot": [
+        1024,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "setting_large_rock",
+      "selection": "setting_large_rock.faces",
+      "pivot": [
+        1040,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "setting_small_rock",
+      "selection": "setting_small_rock.faces",
+      "pivot": [
+        1056,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "setting_grass_blade",
+      "selection": "setting_grass_blade.faces",
+      "pivot": [
+        1072,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "setting_entry_0",
+      "selection": "setting_entry_0.faces",
+      "pivot": [
+        1088,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "setting_entry_1",
+      "selection": "setting_entry_1.faces",
+      "pivot": [
+        1104,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "setting_entry_2",
+      "selection": "setting_entry_2.faces",
+      "pivot": [
+        1120,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "setting_entry_3",
+      "selection": "setting_entry_3.faces",
+      "pivot": [
+        1136,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "setting_entry_4",
+      "selection": "setting_entry_4.faces",
+      "pivot": [
+        1152,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_foundation",
+      "selection": "cottage_foundation.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_side_wall",
+      "selection": "cottage_side_wall.faces",
+      "pivot": [
+        16,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_back_wall",
+      "selection": "cottage_back_wall.faces",
+      "pivot": [
+        32,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_front_lower",
+      "selection": "cottage_front_lower.faces",
+      "pivot": [
+        48,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_outer_pier",
+      "selection": "cottage_outer_pier.faces",
+      "pivot": [
+        64,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_inner_pier",
+      "selection": "cottage_inner_pier.faces",
+      "pivot": [
+        80,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_front_lintel",
+      "selection": "cottage_front_lintel.faces",
+      "pivot": [
+        96,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_door_leaf",
+      "selection": "cottage_door_leaf.faces",
+      "pivot": [
+        112,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_door_jamb",
+      "selection": "cottage_door_jamb.faces",
+      "pivot": [
+        128,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_door_header",
+      "selection": "cottage_door_header.faces",
+      "pivot": [
+        144,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_window_sill",
+      "selection": "cottage_window_sill.faces",
+      "pivot": [
+        160,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_window_vertical",
+      "selection": "cottage_window_vertical.faces",
+      "pivot": [
+        176,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_window_horizontal",
+      "selection": "cottage_window_horizontal.faces",
+      "pivot": [
+        192,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_window_pane",
+      "selection": "cottage_window_pane.faces",
+      "pivot": [
+        208,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_timber_upright",
+      "selection": "cottage_timber_upright.faces",
+      "pivot": [
+        224,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_timber_tie",
+      "selection": "cottage_timber_tie.faces",
+      "pivot": [
+        240,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_front_lower_tie",
+      "selection": "cottage_front_lower_tie.faces",
+      "pivot": [
+        256,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_gable_half",
+      "selection": "cottage_gable_half.faces",
+      "pivot": [
+        272,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_roof_slope",
+      "selection": "cottage_roof_slope.faces",
+      "pivot": [
+        288,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_ridge_cap",
+      "selection": "cottage_ridge_cap.faces",
+      "pivot": [
+        304,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_tile_course",
+      "selection": "cottage_tile_course.faces",
+      "pivot": [
+        320,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_roof_fascia",
+      "selection": "cottage_roof_fascia.faces",
+      "pivot": [
+        336,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_chimney",
+      "selection": "cottage_chimney.faces",
+      "pivot": [
+        352,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_chimney_cap",
+      "selection": "cottage_chimney_cap.faces",
+      "pivot": [
+        368,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "cottage_chimney_opening",
+      "selection": "cottage_chimney_opening.faces",
+      "pivot": [
+        384,
+        0,
+        0
+      ],
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "tree_trunk_main",
+      "part": "tree_trunk",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            4.5,
+            0.6439999999999999
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_west_main",
+      "part": "tree_west",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            4.5,
+            0.6439999999999999
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_east_main",
+      "part": "tree_east",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            4.5,
+            0.6439999999999999
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_rear_main",
+      "part": "tree_rear",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            4.5,
+            0.6439999999999999
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_front_main",
+      "part": "tree_front",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            4.5,
+            0.6439999999999999
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_root_0",
+      "part": "tree_root",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            4.5,
+            0.6439999999999999
+          ],
+          "rotation": [
+            [
+              0.9950041652780258,
+              -0.09983341664682815,
+              0
+            ],
+            [
+              0.09983341664682815,
+              0.9950041652780258,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_root_1",
+      "part": "tree_root",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            4.5,
+            0.6439999999999999
+          ],
+          "rotation": [
+            [
+              -0.2272020946930871,
+              -0.9738476308781951,
+              0
+            ],
+            [
+              0.9738476308781951,
+              -0.2272020946930871,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_root_2",
+      "part": "tree_root",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            4.5,
+            0.6439999999999999
+          ],
+          "rotation": [
+            [
+              -0.9667981925794611,
+              0.2555411020268312,
+              0
+            ],
+            [
+              -0.2555411020268312,
+              -0.9667981925794611,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_root_3",
+      "part": "tree_root",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            4.5,
+            0.6439999999999999
+          ],
+          "rotation": [
+            [
+              0.0874989834394464,
+              0.9961646088358407,
+              0
+            ],
+            [
+              -0.9961646088358407,
+              0.0874989834394464,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_leaf_cluster_0",
+      "part": "tree_crown_0",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.7,
+            4.58,
+            4.844
+          ],
+          "rotation": [
+            [
+              0.9950041652780258,
+              -0.09983341664682815,
+              0
+            ],
+            [
+              0.09983341664682815,
+              0.9950041652780258,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_leaf_cluster_1",
+      "part": "tree_crown_0",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            4.42,
+            4.63,
+            4.294
+          ],
+          "rotation": [
+            [
+              0.8775825618903728,
+              -0.479425538604203,
+              0
+            ],
+            [
+              0.479425538604203,
+              0.8775825618903728,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_leaf_cluster_2",
+      "part": "tree_crown_0",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            6.9799999999999995,
+            4.52,
+            4.544
+          ],
+          "rotation": [
+            [
+              0.9887710779360422,
+              -0.14943813247359922,
+              0
+            ],
+            [
+              0.14943813247359922,
+              0.9887710779360422,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_leaf_cluster_3",
+      "part": "tree_crown_1",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            6.17,
+            5.54,
+            4.7139999999999995
+          ],
+          "rotation": [
+            [
+              0.7648421872844885,
+              -0.644217687237691,
+              0
+            ],
+            [
+              0.644217687237691,
+              0.7648421872844885,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_leaf_cluster_4",
+      "part": "tree_crown_1",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.02,
+            3.61,
+            4.483999999999999
+          ],
+          "rotation": [
+            [
+              0.955336489125606,
+              -0.29552020666133955,
+              0
+            ],
+            [
+              0.29552020666133955,
+              0.955336489125606,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_leaf_cluster_5",
+      "part": "tree_crown_2",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            3.9,
+            4.529999999999999,
+            4.024
+          ],
+          "rotation": [
+            [
+              0.6967067093471654,
+              -0.7173560908995228,
+              0
+            ],
+            [
+              0.7173560908995228,
+              0.6967067093471654,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_leaf_cluster_6",
+      "part": "tree_crown_2",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            7.63,
+            4.6,
+            4.223999999999999
+          ],
+          "rotation": [
+            [
+              0.9210609940028851,
+              -0.3894183423086505,
+              0
+            ],
+            [
+              0.3894183423086505,
+              0.9210609940028851,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_leaf_cluster_7",
+      "part": "tree_crown_2",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            6.26,
+            3.83,
+            4.973999999999999
+          ],
+          "rotation": [
+            [
+              0.6216099682706644,
+              -0.7833269096274834,
+              0
+            ],
+            [
+              0.7833269096274834,
+              0.6216099682706644,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "tree_leaf_cluster_8",
+      "part": "tree_crown_2",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.25,
+            4.87,
+            5.364
+          ],
+          "rotation": [
+            [
+              0.9800665778412416,
+              -0.19866933079506122,
+              0
+            ],
+            [
+              0.19866933079506122,
+              0.9800665778412416,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_earth_base_0",
+      "part": "setting_earth_base",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_turf_cap_1",
+      "part": "setting_turf_cap",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_2",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1,
+            -4.65,
+            -0.266
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_3",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.6,
+            -4.65,
+            -0.394
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_4",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -4.2,
+            -4.65,
+            -0.522
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_5",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -5.8,
+            -4.65,
+            -0.65
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_6",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.8,
+            -4.65,
+            -0.33000000000000007
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_7",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.8,
+            -4.65,
+            0.1499999999999999
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_8",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.4,
+            -4.65,
+            -0.4580000000000001
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_9",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.4,
+            -4.65,
+            0.02199999999999991
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_10",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -5.0,
+            -4.65,
+            -0.5860000000000001
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_11",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -5.0,
+            -4.65,
+            -0.1060000000000001
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_12",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -5.8,
+            -3.05,
+            -0.586
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_13",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -5.8,
+            -1.45,
+            -0.522
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_14",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -5.8,
+            -3.85,
+            -0.618
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_15",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -5.8,
+            -3.85,
+            -0.138
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_16",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -5.8,
+            -2.25,
+            -0.5539999999999999
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_17",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -5.8,
+            -2.25,
+            -0.07399999999999995
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_18",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1,
+            -4.65,
+            -0.10600000000000002
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_19",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.6,
+            -4.65,
+            0.021999999999999992
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_20",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            4.2,
+            -4.65,
+            0.15
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_21",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            -4.65,
+            0.2779999999999999
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_22",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.8,
+            -4.65,
+            -0.04200000000000001
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_23",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.8,
+            -4.65,
+            0.43799999999999994
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_24",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            3.4,
+            -4.65,
+            0.086
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_25",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            3.4,
+            -4.65,
+            0.566
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_26",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.0,
+            -4.65,
+            0.214
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_27",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.0,
+            -4.65,
+            0.694
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_28",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            -3.05,
+            0.34199999999999997
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_post_29",
+      "part": "setting_fence_post",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            -1.45,
+            0.40599999999999997
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_30",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            -3.85,
+            0.30999999999999994
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_31",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            -3.85,
+            0.7899999999999999
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_32",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            -2.25,
+            0.374
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_fence_rail_33",
+      "part": "setting_fence_rail",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            -2.25,
+            0.854
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_large_rock_39",
+      "part": "setting_large_rock",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -4.7,
+            1.25,
+            -0.366
+          ],
+          "rotation": [
+            [
+              0.9563047559630354,
+              -0.29237170472273677,
+              0
+            ],
+            [
+              0.29237170472273677,
+              0.9563047559630354,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_large_rock_40",
+      "part": "setting_large_rock",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            6.2,
+            2.4,
+            0.552
+          ],
+          "rotation": [
+            [
+              0.9063077870366499,
+              0.42261826174069944,
+              0
+            ],
+            [
+              -0.42261826174069944,
+              0.9063077870366499,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_large_rock_41",
+      "part": "setting_large_rock",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -6.25,
+            -3.9,
+            -0.6960000000000001
+          ],
+          "rotation": [
+            [
+              0.7431448254773942,
+              -0.6691306063588582,
+              0
+            ],
+            [
+              0.6691306063588582,
+              0.7431448254773942,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_small_rock_42",
+      "part": "setting_small_rock",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -4.05,
+            0.9,
+            -0.30800000000000005
+          ],
+          "rotation": [
+            [
+              0.9396926207859084,
+              -0.3420201433256687,
+              0
+            ],
+            [
+              0.3420201433256687,
+              0.9396926207859084,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_small_rock_43",
+      "part": "setting_small_rock",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.55,
+            2.6,
+            0.528
+          ],
+          "rotation": [
+            [
+              0.9659258262890683,
+              0.25881904510252074,
+              0
+            ],
+            [
+              -0.25881904510252074,
+              0.9659258262890683,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_small_rock_44",
+      "part": "setting_small_rock",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            6.5,
+            1.85,
+            0.5740000000000001
+          ],
+          "rotation": [
+            [
+              0.766044443118978,
+              -0.6427876096865393,
+              0
+            ],
+            [
+              0.6427876096865393,
+              0.766044443118978,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_small_rock_45",
+      "part": "setting_small_rock",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -6.65,
+            -3.5,
+            -0.6920000000000001
+          ],
+          "rotation": [
+            [
+              0.3420201433256688,
+              -0.9396926207859083,
+              0
+            ],
+            [
+              0.9396926207859083,
+              0.3420201433256688,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_small_rock_46",
+      "part": "setting_small_rock",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.5,
+            -3.5,
+            0.039999999999999994
+          ],
+          "rotation": [
+            [
+              0.984807753012208,
+              -0.17364817766693033,
+              0
+            ],
+            [
+              0.17364817766693033,
+              0.984807753012208,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_47",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -4.4,
+            -3.7,
+            -0.515
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_48",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -4.25,
+            -3.6700000000000004,
+            -0.5018
+          ],
+          "rotation": [
+            [
+              0.6819983600624985,
+              -0.7313537016191705,
+              0
+            ],
+            [
+              0.7313537016191705,
+              0.6819983600624985,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_49",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -4.510000000000001,
+            -3.62,
+            -0.5206000000000001
+          ],
+          "rotation": [
+            [
+              0.838670567945424,
+              0.5446390350150271,
+              0
+            ],
+            [
+              -0.5446390350150271,
+              0.838670567945424,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_50",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.8,
+            1.4,
+            -0.263
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_51",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.65,
+            1.43,
+            -0.24979999999999997
+          ],
+          "rotation": [
+            [
+              0.6819983600624985,
+              -0.7313537016191705,
+              0
+            ],
+            [
+              0.7313537016191705,
+              0.6819983600624985,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_52",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.9099999999999997,
+            1.48,
+            -0.26859999999999995
+          ],
+          "rotation": [
+            [
+              0.838670567945424,
+              0.5446390350150271,
+              0
+            ],
+            [
+              -0.5446390350150271,
+              0.838670567945424,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_53",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.8,
+            3,
+            0.569
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_54",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.95,
+            3.03,
+            0.5822
+          ],
+          "rotation": [
+            [
+              0.6819983600624985,
+              -0.7313537016191705,
+              0
+            ],
+            [
+              0.7313537016191705,
+              0.6819983600624985,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_55",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.6899999999999995,
+            3.08,
+            0.5634
+          ],
+          "rotation": [
+            [
+              0.838670567945424,
+              0.5446390350150271,
+              0
+            ],
+            [
+              -0.5446390350150271,
+              0.838670567945424,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_56",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            4.9,
+            -2.7,
+            0.269
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_57",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            5.050000000000001,
+            -2.6700000000000004,
+            0.28220000000000006
+          ],
+          "rotation": [
+            [
+              0.6819983600624985,
+              -0.7313537016191705,
+              0
+            ],
+            [
+              0.7313537016191705,
+              0.6819983600624985,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_58",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            4.79,
+            -2.62,
+            0.26339999999999997
+          ],
+          "rotation": [
+            [
+              0.838670567945424,
+              0.5446390350150271,
+              0
+            ],
+            [
+              -0.5446390350150271,
+              0.838670567945424,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_59",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -6.4,
+            -0.3,
+            -0.539
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_60",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -6.25,
+            -0.27,
+            -0.5258
+          ],
+          "rotation": [
+            [
+              0.6819983600624985,
+              -0.7313537016191705,
+              0
+            ],
+            [
+              0.7313537016191705,
+              0.6819983600624985,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_61",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -6.510000000000001,
+            -0.21999999999999997,
+            -0.5446000000000001
+          ],
+          "rotation": [
+            [
+              0.838670567945424,
+              0.5446390350150271,
+              0
+            ],
+            [
+              -0.5446390350150271,
+              0.838670567945424,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_62",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2,
+            -4,
+            -0.015
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_63",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.15,
+            -3.97,
+            -0.0018000000000000377
+          ],
+          "rotation": [
+            [
+              0.6819983600624985,
+              -0.7313537016191705,
+              0
+            ],
+            [
+              0.7313537016191705,
+              0.6819983600624985,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_64",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.89,
+            -3.92,
+            -0.020599999999999993
+          ],
+          "rotation": [
+            [
+              0.838670567945424,
+              0.5446390350150271,
+              0
+            ],
+            [
+              -0.5446390350150271,
+              0.838670567945424,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_65",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2,
+            -3.4,
+            -0.31100000000000005
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_66",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.85,
+            -3.37,
+            -0.29780000000000006
+          ],
+          "rotation": [
+            [
+              0.6819983600624985,
+              -0.7313537016191705,
+              0
+            ],
+            [
+              0.7313537016191705,
+              0.6819983600624985,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_67",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.11,
+            -3.32,
+            -0.3166
+          ],
+          "rotation": [
+            [
+              0.838670567945424,
+              0.5446390350150271,
+              0
+            ],
+            [
+              -0.5446390350150271,
+              0.838670567945424,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_68",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            6.5,
+            0.3,
+            0.517
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_69",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            6.65,
+            0.32999999999999996,
+            0.5302
+          ],
+          "rotation": [
+            [
+              0.6819983600624985,
+              -0.7313537016191705,
+              0
+            ],
+            [
+              0.7313537016191705,
+              0.6819983600624985,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_grass_blade_70",
+      "part": "setting_grass_blade",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            6.39,
+            0.38,
+            0.5114
+          ],
+          "rotation": [
+            [
+              0.838670567945424,
+              0.5446390350150271,
+              0
+            ],
+            [
+              -0.5446390350150271,
+              0.838670567945424,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_entry_0",
+      "part": "setting_entry_0",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            -3.14,
+            -0.23440000000000003
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_entry_1",
+      "part": "setting_entry_1",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            -3.48,
+            -0.248
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_entry_2",
+      "part": "setting_entry_2",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            -3.8200000000000003,
+            -0.26160000000000005
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_entry_3",
+      "part": "setting_entry_3",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            -4.16,
+            -0.2752
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_entry_4",
+      "part": "setting_entry_4",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            -4.5,
+            -0.28880000000000006
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "setting_approach_0",
+      "part": "setting_path_stone",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            -5.45,
+            -0.218
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_foundation_0",
+      "part": "cottage_foundation",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_side_wall_1",
+      "part": "cottage_side_wall",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.63,
+            0,
+            2.295
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_side_wall_2",
+      "part": "cottage_side_wall",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            3.63,
+            0,
+            2.295
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_back_wall_3",
+      "part": "cottage_back_wall",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            2.63,
+            2.295
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_front_lower_4",
+      "part": "cottage_front_lower",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.2,
+            -2.63,
+            1.2024275362318841
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_front_lower_5",
+      "part": "cottage_front_lower",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.2,
+            -2.63,
+            1.2024275362318841
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_outer_pier_6",
+      "part": "cottage_outer_pier",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.375,
+            -2.63,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_inner_pier_7",
+      "part": "cottage_inner_pier",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.125,
+            -2.63,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_outer_pier_8",
+      "part": "cottage_outer_pier",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            3.375,
+            -2.63,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_inner_pier_9",
+      "part": "cottage_inner_pier",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.125,
+            -2.63,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_front_lintel_10",
+      "part": "cottage_front_lintel",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            -2.63,
+            3.452536231884058
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_door",
+      "part": "cottage_door_leaf",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -0.57,
+            -2.67,
+            0.7050000000000001
+          ],
+          "rotation": [
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_door_jamb_12",
+      "part": "cottage_door_jamb",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -0.7,
+            -2.69,
+            1.867536231884058
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_door_jamb_13",
+      "part": "cottage_door_jamb",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0.7,
+            -2.69,
+            1.867536231884058
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_door_header_14",
+      "part": "cottage_door_header",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            -2.69,
+            3.030072463768116
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_sill_15",
+      "part": "cottage_window_sill",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.3,
+            -2.75,
+            1.7298550724637682
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_pane_16",
+      "part": "cottage_window_pane",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.3,
+            -2.62,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_vertical_17",
+      "part": "cottage_window_vertical",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.0,
+            -2.78,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_vertical_18",
+      "part": "cottage_window_vertical",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.3,
+            -2.78,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_vertical_19",
+      "part": "cottage_window_vertical",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.5999999999999999,
+            -2.78,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_horizontal_20",
+      "part": "cottage_window_horizontal",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.3,
+            -2.78,
+            1.7398550724637682
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_horizontal_21",
+      "part": "cottage_window_horizontal",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.3,
+            -2.78,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_horizontal_22",
+      "part": "cottage_window_horizontal",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.3,
+            -2.78,
+            2.980072463768116
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_sill_23",
+      "part": "cottage_window_sill",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.3,
+            -2.75,
+            1.7298550724637682
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_pane_24",
+      "part": "cottage_window_pane",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.3,
+            -2.62,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_vertical_25",
+      "part": "cottage_window_vertical",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.5999999999999999,
+            -2.78,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_vertical_26",
+      "part": "cottage_window_vertical",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.3,
+            -2.78,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_vertical_27",
+      "part": "cottage_window_vertical",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            3.0,
+            -2.78,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_horizontal_28",
+      "part": "cottage_window_horizontal",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.3,
+            -2.78,
+            1.7398550724637682
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_horizontal_29",
+      "part": "cottage_window_horizontal",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.3,
+            -2.78,
+            2.359963768115942
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_window_horizontal_30",
+      "part": "cottage_window_horizontal",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.3,
+            -2.78,
+            2.980072463768116
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_timber_upright_31",
+      "part": "cottage_timber_upright",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.64,
+            -2.77,
+            2.295
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_timber_upright_32",
+      "part": "cottage_timber_upright",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.64,
+            2.77,
+            2.295
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_timber_upright_33",
+      "part": "cottage_timber_upright",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            3.64,
+            -2.77,
+            2.295
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_timber_upright_34",
+      "part": "cottage_timber_upright",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            3.64,
+            2.77,
+            2.295
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_timber_tie_35",
+      "part": "cottage_timber_tie",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            -2.78,
+            3.8649999999999998
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_timber_tie_36",
+      "part": "cottage_timber_tie",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            2.78,
+            3.8649999999999998
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_timber_tie_37",
+      "part": "cottage_timber_tie",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            2.78,
+            0.765
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_front_lower_tie_38",
+      "part": "cottage_front_lower_tie",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.25,
+            -2.78,
+            0.765
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_front_lower_tie_39",
+      "part": "cottage_front_lower_tie",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.25,
+            -2.78,
+            0.765
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_gable_half_40",
+      "part": "cottage_gable_half",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.875,
+            -2.63,
+            5.14375
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              1.0,
+              0
+            ],
+            [
+              -1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_gable_half_41",
+      "part": "cottage_gable_half",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.875,
+            -2.63,
+            5.14375
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_gable_half_42",
+      "part": "cottage_gable_half",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.875,
+            2.63,
+            5.14375
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              1.0,
+              0
+            ],
+            [
+              -1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_gable_half_43",
+      "part": "cottage_gable_half",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.875,
+            2.63,
+            5.14375
+          ],
+          "rotation": [
+            [
+              6.123233995736766e-17,
+              -1.0,
+              0
+            ],
+            [
+              1.0,
+              6.123233995736766e-17,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_roof_slope_44",
+      "part": "cottage_roof_slope",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.05,
+            0,
+            5.029999999999999
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              -0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_roof_slope_45",
+      "part": "cottage_roof_slope",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.05,
+            0,
+            5.029999999999999
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              -0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_ridge_cap_46",
+      "part": "cottage_ridge_cap",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            6.4325
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_47",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -0.6125,
+            0,
+            6.069375
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              -0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_48",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.225,
+            0,
+            5.671250000000001
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              -0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_49",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -1.8375,
+            0,
+            5.273125
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              -0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_50",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.45,
+            0,
+            4.875
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              -0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_51",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.0625,
+            0,
+            4.476875
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              -0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_52",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -3.675,
+            0,
+            4.07875
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              -0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_53",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0.6125,
+            0,
+            6.069375
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              -0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_54",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.225,
+            0,
+            5.671250000000001
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              -0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_55",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.8375,
+            0,
+            5.273125
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              -0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_56",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.45,
+            0,
+            4.875
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              -0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_57",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            3.0625,
+            0,
+            4.476875
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              -0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_tile_course_58",
+      "part": "cottage_tile_course",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            3.675,
+            0,
+            4.07875
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              -0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_roof_fascia_59",
+      "part": "cottage_roof_fascia",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.05,
+            -3.14,
+            4.989999999999999
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              -0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_roof_fascia_60",
+      "part": "cottage_roof_fascia",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -2.05,
+            3.14,
+            4.989999999999999
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              -0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_roof_fascia_61",
+      "part": "cottage_roof_fascia",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.05,
+            -3.14,
+            4.989999999999999
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              -0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_roof_fascia_62",
+      "part": "cottage_roof_fascia",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            2.05,
+            3.14,
+            4.989999999999999
+          ],
+          "rotation": [
+            [
+              0.8384436163006371,
+              0,
+              0.5449883505954142
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              -0.5449883505954142,
+              0,
+              0.8384436163006371
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_chimney_63",
+      "part": "cottage_chimney",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.9375000000000002,
+            1.1,
+            5.770312499999999
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_chimney_cap_64",
+      "part": "cottage_chimney_cap",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.9375000000000002,
+            1.1,
+            6.7425
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "cottage_chimney_opening_65",
+      "part": "cottage_chimney_opening",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            1.9375000000000002,
+            1.1,
+            6.8335
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

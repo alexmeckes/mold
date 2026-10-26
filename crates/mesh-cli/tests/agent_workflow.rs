@@ -140,3 +140,50 @@ fn exercise(reference: bool) -> Value {
 fn agent_workflow_reference_and_actual_gpu_match() {
     assert_eq!(exercise(true), exercise(false));
 }
+
+#[test]
+fn assembly_clearance_discovery_and_read_only_reference() {
+    let mut c = Client::new(true);
+    let desc =
+        c.ok(json!({"command":"describe_command","command_name":"inspect_assembly_clearance"}));
+    assert_eq!(desc["payload_field"], "report");
+    assert!(!desc["result_payload_schema"].is_null());
+    let schema = c.ok(json!({"command":"schema"}));
+    assert!(schema.to_string().contains("assembly_clearance_report"));
+    let caps = c.ok(json!({"command":"capabilities"}));
+    assert!(caps.to_string().contains("inspect_assembly_clearance"));
+    c.ok(json!({"command":"apply","request_id":"box","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[2,2,2]}},"output_prefix":"box"},{"command":"select_target","name":"body","target":{"source":{"kind":"query","query":{"kind":"material","material":0}},"entity_kind":"face","min_count":6,"max_count":6}}]}));
+    let rotation = json!([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    let assembly = json!({"parts":[{"name":"part","selection":"body","pivot":[0,0,0]}],"instances":[{"name":"left","part":"part","placement":{"kind":"frame","frame":{"translation":[0,0,0],"rotation":rotation}}},{"name":"right","part":"part","placement":{"kind":"frame","frame":{"translation":[3,0,0],"rotation":rotation}}}]});
+    let mesh = c.ok(json!({"command":"get_mesh"}));
+    let state = c.ok(json!({"command":"inspect"}));
+    let resolved = c.ok(json!({"command":"assemble","assembly":assembly}));
+    let request = json!({"command":"inspect_assembly_clearance","assembly":assembly,"params":{"pairs":[{"first":"left","second":"right","minimum_clearance":0.5}]}});
+    let result = c.ok(request.clone());
+    assert_eq!(result["revision"], 1);
+    assert_eq!(result["document_id"], resolved["document_id"]);
+    assert_eq!(result["report"]["pairs"][0]["first"], "left");
+    assert_eq!(result["report"]["pairs"][0]["second"], "right");
+    assert_eq!(result["report"]["pairs"][0]["classification"], "separated");
+    assert_eq!(result["report"]["pairs"][0]["clearance_pass"], true);
+    assert_eq!(
+        result["report"]["pairs"][0]["minimum_surface_distance"],
+        1.0
+    );
+    assert_eq!(result["report"]["all_clear"], true);
+    assert_eq!(result["report"]["executor"], "cpu_diagnostic");
+    let mut insufficient = request.clone();
+    insufficient["params"]["pairs"][0]["minimum_clearance"] = json!(1.5);
+    let failed = c.ok(insufficient);
+    assert_eq!(failed["report"]["pairs"][0]["clearance_pass"], false);
+    assert_eq!(failed["report"]["all_clear"], false);
+    let mut invalid = request;
+    invalid["params"]["pairs"][0]["second"] = json!("missing");
+    assert_eq!(c.call(invalid)["ok"], false);
+    assert_eq!(mesh, c.ok(json!({"command":"get_mesh"})));
+    assert_eq!(state, c.ok(json!({"command":"inspect"})));
+    assert_eq!(
+        resolved,
+        c.ok(json!({"command":"assemble","assembly":assembly}))
+    );
+}

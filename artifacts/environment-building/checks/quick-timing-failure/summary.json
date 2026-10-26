@@ -1,0 +1,36 @@
+{
+  "status": "fail",
+  "mode": "quick",
+  "output": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/environment-building-shader-quick",
+  "checks": [
+    {
+      "name": "format",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--check"
+      ],
+      "exit_code": 0,
+      "seconds": 7.032
+    },
+    {
+      "name": "runner",
+      "command": [
+        "/Applications/Xcode.app/Contents/Developer/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts",
+        "-p",
+        "test_*.py"
+      ],
+      "exit_code": 1,
+      "seconds": 8.326
+    }
+  ],
+  "release_lto": "off",
+  "optimization": "paused",
+  "error": "runner failed (1); see /Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/environment-building-shader-quick/runner.log"
+}

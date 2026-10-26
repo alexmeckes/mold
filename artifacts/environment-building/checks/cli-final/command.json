@@ -1,0 +1,14 @@
+{
+  "command": [
+    "cargo",
+    "test",
+    "--release",
+    "--locked",
+    "-p",
+    "mesh-cli",
+    "--test",
+    "agent_workflow"
+  ],
+  "release_lto": "off",
+  "exit_code": 0
+}

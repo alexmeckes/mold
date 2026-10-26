@@ -3,6 +3,13 @@ struct Words { d:array<u32>, }
 @group(0) @binding(0) var<storage,read> source:Words;
 @group(0) @binding(1) var<storage,read> plan:Words;
 @group(0) @binding(2) var<storage,read_write> result:Words;
+// Match the CPU oracle's individual f32 multiply/add operation boundaries.
+// As in precise.wgsl, the runtime integer mask makes rounded value bits
+// observable so Metal cannot contract or reassociate these operations.
+// The host always uploads zero in this reserved header word.
+fn materialize(value:f32)->f32 {
+ return bitcast<f32>(bitcast<u32>(value)|plan.d[5u]);
+}
 fn vertex_index(low:u32,high:u32)->u32 {
  var lo=0u;var hi=plan.d[0];
  loop {if lo>=hi{break;}let mid=lo+(hi-lo)/2u;let p=12u+mid*16u;
@@ -15,12 +22,12 @@ fn vertex_index(low:u32,high:u32)->u32 {
  let v=id.x;if v>=plan.d[0]{return;}let p=12u+v*16u;var weighted:vec3<f32>=vec3<f32>(0.0);
  for(var j=0u;j<plan.d[p+3u];j++){
   let term=plan.d[p+2u]+j*2u;let src=plan.d[term]*5u;let weight=bitcast<f32>(plan.d[term+1u]);
-  for(var k=0u;k<3u;k++){weighted[k]=weighted[k]+bitcast<f32>(source.d[src+2u+k])*weight;}
+  for(var k=0u;k<3u;k++){let product=materialize(bitcast<f32>(source.d[src+2u+k])*weight);weighted[k]=materialize(weighted[k]+product);}
  }
  let out=v*5u;result.d[out]=plan.d[p];result.d[out+1u]=plan.d[p+1u];
  for(var row=0u;row<3u;row++){
-  let m=p+4u+row*3u;let x=bitcast<f32>(plan.d[m])*weighted.x;let y=bitcast<f32>(plan.d[m+1u])*weighted.y;let z=bitcast<f32>(plan.d[m+2u])*weighted.z;
-  let xy=x+y;let xyz=xy+z;let position=xyz+bitcast<f32>(plan.d[p+13u+row]);result.d[out+2u+row]=bitcast<u32>(position);
+  let m=p+4u+row*3u;let x=materialize(bitcast<f32>(plan.d[m])*weighted.x);let y=materialize(bitcast<f32>(plan.d[m+1u])*weighted.y);let z=materialize(bitcast<f32>(plan.d[m+2u])*weighted.z);
+  let xy=materialize(x+y);let xyz=materialize(xy+z);let position=materialize(xyz+bitcast<f32>(plan.d[p+13u+row]));result.d[out+2u+row]=bitcast<u32>(position);
  }
 }
 fn source_corner(face:u32,corner:u32)->u32 {return plan.d[11]+(source.d[plan.d[7]+face*5u+3u]+corner)*3u;}

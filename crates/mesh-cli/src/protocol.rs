@@ -241,6 +241,10 @@ pub(crate) enum Request {
         #[serde(default)]
         options: mesh_model::game::export::Options,
     },
+    InspectAssemblyClearance {
+        assembly: mesh_document::assembly::Spec,
+        params: mesh_model::assembly_clearance::Params,
+    },
     Assemble {
         assembly: mesh_document::assembly::Spec,
     },
