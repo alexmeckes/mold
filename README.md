@@ -41,6 +41,10 @@ position-constrained fairing compose through the same recovery API.
 [Reference-guided reconstruction](docs/precise-modeling.md#reference-guided-reconstruction)
 adds exact sample-influence inspection and coupled position/frame fitting on
 connected disks of up to 256 faces, preserving protected controls and attributes.
+[Independent orientation fitting](docs/precise-modeling.md#independent-orientation-constraints-and-private-jobs)
+adds normal/tangent constraints without freezing triangle dimensions, named conflict
+diagnostics and private jobs with progress, cancellation and deterministic work
+budgets. These jobs run CPU planning and never publish partial geometry.
 
 Surface acceptance remains incomplete. The earlier
 [local finishing checks](artifacts/precise-junction-finishing/README.md) pass operation
@@ -51,6 +55,11 @@ rejects the original panel's conflicting shared-corner frame targets. The expand
 Y attempt times out during CPU fitting on both configured executors; its candidate
 quality gate remains unexecuted. The evidence separates operation support,
 workflow rejection/timeouts and unchanged quality gates.
+The [orientation fitting attempt](artifacts/orientation-surface-fitting/README.md)
+gets both fixtures into fitting without rigid shared-corner conflicts. All four
+CPU/Metal-configured private jobs reach their ten-minute fitting window and cancel
+cleanly with unchanged meshes. Fold and source-orientation guards reject attempted
+steps; no candidate is published and the frozen quality gates remain unexecuted.
 Surface fidelity and the production closed-solid workflow remain unfinished; the
 [implementation plan](docs/implementation-plan.md) tracks those dependencies.
 

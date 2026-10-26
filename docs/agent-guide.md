@@ -42,7 +42,11 @@ publishes geometry or certifies GPU execution. Use count-checked f64 spatial bou
 to name regions and exactly-one-face sample selections before editing. Bounded
 union/intersection/difference targets support overlapping spatial boxes; counts and
 entity kinds are checked at each nested target. Resolve
-new selections against the current revision after each edit.
+new selections against the current revision after each edit. For independent
+normal/tangent fitting, use `params.frame_mode: "orientation"`. Inspect conflicts
+with `precise_inspect_surface_fit_conflicts`; for long attempts use the bounded
+start/poll/cancel diagnostic jobs described in the [precise guide](precise-modeling.md#independent-orientation-constraints-and-private-jobs).
+A completed job is diagnostic only; publication still requires precise prepare/commit.
 
 ## Choose the layer
 

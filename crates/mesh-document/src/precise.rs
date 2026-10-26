@@ -54,6 +54,19 @@ pub struct PreciseDocumentV1 {
     identity: u64,
     state: State,
 }
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct SurfaceFitSampleBinding {
+    pub kind: String,
+    pub index: usize,
+    pub face_selection: String,
+}
+#[derive(Serialize, schemars::JsonSchema)]
+pub struct SurfaceFitConflictReport {
+    #[serde(flatten)]
+    pub diagnostics: precise::reconstruction::diagnostics::ConflictDiagnostics,
+    pub revision: u64,
+    pub sample_bindings: Vec<SurfaceFitSampleBinding>,
+}
 pub struct PrecisePreparedV1 {
     owner: u64,
     revision: u64,
@@ -263,6 +276,7 @@ fn selection_operation(
                 params: Box::new(precise::reconstruction::Params {
                     constraints: surface_constraints(c, &params.constraints)?,
                     bending_weight: params.bending_weight,
+                    frame_mode: params.frame_mode,
                 }),
             })
         }
@@ -405,6 +419,70 @@ impl PreciseDocumentV1 {
             &precise_pins(&self.state.content, pins)?,
             &position_constraints(&self.state.content, samples)?,
         ))
+    }
+    pub fn inspect_surface_fit_conflicts(
+        &self,
+        t: &program::Target,
+        operation: &SelectionOperation,
+    ) -> Result<SurfaceFitConflictReport> {
+        match self.resolve_surface_fit(t, operation)? {
+            Operation::SubdivisionSurfaceFit {
+                faces,
+                pins,
+                params,
+            } => {
+                let diagnostics = model(precise::reconstruction::diagnostics::inspect(
+                    &self.state.content.mesh,
+                    &faces,
+                    &pins,
+                    &params,
+                ))?;
+                let SelectionOperation::SubdivisionSurfaceFit { params, .. } = operation else {
+                    unreachable!()
+                };
+                let sample_bindings = params
+                    .constraints
+                    .positions
+                    .iter()
+                    .enumerate()
+                    .map(|(index, p)| SurfaceFitSampleBinding {
+                        kind: "position".into(),
+                        index,
+                        face_selection: p.sample.face.clone(),
+                    })
+                    .chain(
+                        params
+                            .constraints
+                            .frames
+                            .iter()
+                            .enumerate()
+                            .map(|(index, f)| SurfaceFitSampleBinding {
+                                kind: "frame".into(),
+                                index,
+                                face_selection: f.sample.face.clone(),
+                            }),
+                    )
+                    .collect();
+                Ok(SurfaceFitConflictReport {
+                    diagnostics,
+                    revision: self.revision(),
+                    sample_bindings,
+                })
+            }
+            _ => unreachable!(),
+        }
+    }
+    /// Resolve names against this immutable revision before handing work to a worker.
+    pub fn resolve_surface_fit(
+        &self,
+        t: &program::Target,
+        operation: &SelectionOperation,
+    ) -> Result<Operation> {
+        let op = selection_operation(&self.state.content, self.resolve(t)?, operation)?;
+        if !matches!(op, Operation::SubdivisionSurfaceFit { .. }) {
+            return Err(invalid("surface fitting requires subdivision_surface_fit"));
+        }
+        Ok(op)
     }
     /// Read-only CPU planning evidence; configured executor publication is separate.
     pub fn inspect_surface_fit(

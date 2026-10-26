@@ -1,0 +1,63 @@
+{
+  "status": "pass",
+  "mode": "quick",
+  "output": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/orientation-quick-final-20261026",
+  "checks": [
+    {
+      "name": "format",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--check"
+      ],
+      "exit_code": 0,
+      "seconds": 1.846
+    },
+    {
+      "name": "runner",
+      "command": [
+        "/Applications/Xcode.app/Contents/Developer/usr/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts",
+        "-p",
+        "test_*.py"
+      ],
+      "exit_code": 0,
+      "seconds": 4.196
+    },
+    {
+      "name": "clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "seconds": 43.035
+    },
+    {
+      "name": "build",
+      "command": [
+        "cargo",
+        "build",
+        "--release",
+        "-p",
+        "mesh-cli"
+      ],
+      "exit_code": 0,
+      "seconds": 125.984
+    }
+  ],
+  "release_lto": "off",
+  "optimization": "paused",
+  "binary_sha256": "104d1b5bed1569dd6182edbeff7e42500196dee4f1a9f0cb4df4cac43bdf10d1",
+  "reference_smoke": "pass"
+}

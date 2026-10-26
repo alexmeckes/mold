@@ -1,0 +1,8 @@
+{
+  "executor": "workflow agent Python standard library",
+  "readme_local_links_checked": 16,
+  "missing_links": [],
+  "summary_record_links_checked": 12,
+  "cancelled_nonmutating_attempts": 4,
+  "candidate_recovery_frozen_gates_explicitly_unexecuted": true
+}

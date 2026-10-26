@@ -1,5 +1,20 @@
 # Recorded verification
 
+The [orientation fitting pass](../artifacts/orientation-surface-fitting/README.md)
+adds independent finite normal/tangent constraints, named conflict diagnostics and
+private CPU jobs with progress, cancellation and work budgets. Independent curved
+targets pass publication, native recovery and CC1 continuation; actual Metal
+execution agrees exactly with the CPU reference. **Surface acceptance remains
+incomplete.** Both unchanged larger fixtures enter fitting, then their reference
+and Metal-configured jobs cancel cleanly after the declared wall-time window with
+unchanged meshes. No candidate is published; new recovery and frozen quality gates
+remain unexecuted. Root verification passes **115 distinct focused Rust
+tests**, including two actual Apple M5 Pro/Metal tests, and **152 Python tests**,
+plus formatting, strict workspace Clippy and reference smoke.
+[Exact verification scope](../artifacts/orientation-surface-fitting/verification.md)
+records review corrections, final versus workflow binary hashes, and repeated tests.
+The complete workspace runtime suite was not rerun. Optimization remains paused.
+
 The [reference-guided reconstruction pass](../artifacts/reference-guided-reconstruction/README.md)
 adds exact finite-sample influence reports, bounded connected f64 position/frame
 fitting and composed precise targets. **Surface acceptance remains incomplete.**

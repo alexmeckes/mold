@@ -1,0 +1,82 @@
+[
+  {
+    "name": "document-mode-final",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-document",
+      "--lib",
+      "program_constrained_form::"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "cli-unit-final",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-cli",
+      "--bin",
+      "mesh-cli"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "gpu-orientation-final",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-gpu",
+      "--test",
+      "precise_orientation",
+      "--test",
+      "precise_reconstruction",
+      "--",
+      "--nocapture"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "model-final-v3",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-model",
+      "--lib",
+      "precise::"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "document-final-v3",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-document",
+      "--test",
+      "precise_orientation"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "quick-final",
+    "command": [
+      "python3",
+      "scripts/check.py",
+      "quick",
+      "--out",
+      "artifacts/local/orientation-quick-final-20261026"
+    ],
+    "exit_code": 0
+  }
+]

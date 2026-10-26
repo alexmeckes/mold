@@ -27,6 +27,23 @@ pub(crate) enum Request {
         target: mesh_document::program::Target,
         operation: Box<mesh_document::SelectionOperation>,
     },
+    PreciseInspectSurfaceFitConflicts {
+        expected_revision: u64,
+        target: mesh_document::program::Target,
+        operation: Box<mesh_document::SelectionOperation>,
+    },
+    PreciseStartSurfaceFit {
+        expected_revision: u64,
+        target: mesh_document::program::Target,
+        operation: Box<mesh_document::SelectionOperation>,
+        max_work: u64,
+    },
+    PrecisePollSurfaceFit {
+        job_id: u64,
+    },
+    PreciseCancelSurfaceFit {
+        job_id: u64,
+    },
     PreciseInspectInfluence {
         expected_revision: u64,
         target: mesh_document::program::Target,

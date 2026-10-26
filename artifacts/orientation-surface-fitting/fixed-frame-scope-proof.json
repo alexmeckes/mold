@@ -1,0 +1,494 @@
+{
+  "original": {
+    "retained_influence": "artifacts/reference-guided-reconstruction/original/reference-preliminary/authored-influence.json.gz",
+    "same_faces_and_pins": true,
+    "frames": [
+      {
+        "frame_index": 0,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 1,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 2,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 3,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 4,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 5,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 6,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 7,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 8,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 9,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 10,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 11,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 12,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 13,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 14,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 15,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 16,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 17,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 18,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 19,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 20,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 21,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 22,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 23,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 24,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 25,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 26,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 27,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 28,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 29,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 30,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 31,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 32,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 33,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 34,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 35,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 36,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 37,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 38,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 39,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 40,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 41,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 42,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 43,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 44,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 45,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 46,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 47,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 48,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 49,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 50,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 51,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 52,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 53,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 54,
+        "face_point_fully_fixed": false
+      }
+    ],
+    "fully_fixed_frame_count": 0,
+    "reason": "Every frame third triangle corner is its addressed barycentric[0,0,1] face point. That necessary corner has free influence for every frame, so no frame can have all three corners fully fixed. Current conflict reports still pending; this proof uses retained exact-domain finite influence."
+  },
+  "y": {
+    "retained_influence": "artifacts/reference-guided-reconstruction/y/reference-final/authored-influence.json.gz",
+    "same_faces_and_pins": true,
+    "frames": [
+      {
+        "frame_index": 0,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 1,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 2,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 3,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 4,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 5,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 6,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 7,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 8,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 9,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 10,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 11,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 12,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 13,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 14,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 15,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 16,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 17,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 18,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 19,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 20,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 21,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 22,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 23,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 24,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 25,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 26,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 27,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 28,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 29,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 30,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 31,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 32,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 33,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 34,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 35,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 36,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 37,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 38,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 39,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 40,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 41,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 42,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 43,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 44,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 45,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 46,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 47,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 48,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 49,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 50,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 51,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 52,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 53,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 54,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 55,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 56,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 57,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 58,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 59,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 60,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 61,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 62,
+        "face_point_fully_fixed": false
+      },
+      {
+        "frame_index": 63,
+        "face_point_fully_fixed": false
+      }
+    ],
+    "fully_fixed_frame_count": 0,
+    "reason": "Every frame third triangle corner is its addressed barycentric[0,0,1] face point. That necessary corner has free influence for every frame, so no frame can have all three corners fully fixed. Current conflict reports still pending; this proof uses retained exact-domain finite influence."
+  }
+}

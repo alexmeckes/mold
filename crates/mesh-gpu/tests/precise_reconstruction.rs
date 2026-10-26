@@ -88,6 +88,7 @@ fn actual_gpu_broad_f64_fit_matches_reference_and_preserves_attributes_and_fixed
             },
         },
         bending_weight: 0.001,
+        frame_mode: Default::default(),
     };
     let plan = precise::plan(
         &source,

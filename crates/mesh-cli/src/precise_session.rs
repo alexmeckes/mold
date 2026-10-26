@@ -1,6 +1,59 @@
 //! Explicit precise protocol. Legacy meshes are never returned while this is active.
 use super::*;
 use mesh_document::precise::{PreciseDocumentV1, PreciseExecutor};
+pub(super) struct FitJob {
+    id: u64,
+    document_id: String,
+    revision: u64,
+    target: mesh_document::program::Target,
+    operation: Box<mesh_document::SelectionOperation>,
+    max_work: u64,
+    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    state: std::sync::Arc<std::sync::Mutex<Value>>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+impl Drop for FitJob {
+    fn drop(&mut self) {
+        self.cancelled
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+fn record_fit_progress(
+    state: &mut Value,
+    observation: mesh_model::precise::reconstruction::BuildObservation,
+) {
+    state["work"] = json!(observation.work);
+    if observation.rejection.is_some() {
+        state["last_rejection"] = json!(observation);
+    }
+    state["progress"] = json!(observation);
+}
+fn fit_job_status(s: &Session, id: u64) -> Result<Value> {
+    let j = s
+        .fit_job
+        .as_ref()
+        .filter(|j| j.id == id)
+        .ok_or("unknown surface fit job")?;
+    let stale = s
+        .precise
+        .as_ref()
+        .is_none_or(|d| d.id() != j.document_id || d.revision() != j.revision);
+    let mut state = j
+        .state
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if j.worker.as_ref().is_some_and(|worker| worker.is_finished()) && state["status"] == "running"
+    {
+        state["status"] = json!("failed");
+        state["guard_reason"] = json!("diagnostic worker exited without terminal state");
+    }
+    Ok(
+        json!({"job_id":j.id,"document_id":j.document_id,"revision":j.revision,"stale":stale,"executor":"cpu_planning_reference","published":false,"diagnostics_only":true,"reusable_for_prepare":false,"target":j.target,"operation":j.operation,"max_work":j.max_work,"cancel_requested":j.cancelled.load(std::sync::atomic::Ordering::Relaxed),"state":state.clone()}),
+    )
+}
 impl PreciseExecutor for Backend {
     fn backend_name(&self) -> &str {
         Executor::backend_name(self)
@@ -27,6 +80,10 @@ pub(super) fn is_precise(r: &Request) -> bool {
             | Request::PreciseInspect {}
             | Request::PreciseInspectFairing { .. }
             | Request::PreciseInspectSurfaceFit { .. }
+            | Request::PreciseInspectSurfaceFitConflicts { .. }
+            | Request::PreciseStartSurfaceFit { .. }
+            | Request::PrecisePollSurfaceFit { .. }
+            | Request::PreciseCancelSurfaceFit { .. }
             | Request::PreciseInspectInfluence { .. }
             | Request::PreciseGetMesh {}
             | Request::PreciseResolve { .. }
@@ -79,6 +136,117 @@ pub(super) fn execute(s: &mut Session, r: Request) -> Result<Value> {
         } => {
             guard(s, expected_revision)?;
             json!({"geometry":"precise_polygon_mesh_v1","revision":expected_revision,"executor":"cpu_planning_reference","published":false,"report":doc(s)?.inspect_surface_fit(&target, &operation)?})
+        }
+        Request::PreciseInspectSurfaceFitConflicts {
+            expected_revision,
+            target,
+            operation,
+        } => {
+            guard(s, expected_revision)?;
+            json!({"geometry":"precise_polygon_mesh_v1","document_id":doc(s)?.id(),"revision":expected_revision,"executor":"cpu_planning_reference","published":false,"report":doc(s)?.inspect_surface_fit_conflicts(&target, &operation)?})
+        }
+        Request::PreciseStartSurfaceFit {
+            expected_revision,
+            target,
+            operation,
+            max_work,
+        } => {
+            guard(s, expected_revision)?;
+            if max_work == 0 || max_work > 1_000_000 {
+                return Err("max_work must be 1..=1000000".into());
+            }
+            if s.fit_job.as_ref().is_some_and(|j| {
+                j.worker
+                    .as_ref()
+                    .is_some_and(|worker| !worker.is_finished())
+            }) {
+                return Err("surface fitting diagnostic worker capacity is one; cancel and poll the active job".into());
+            }
+            let next_job = s.next_fit_job.checked_add(1).ok_or("job ID exhausted")?;
+            let d = doc(s)?;
+            let resolved = d.resolve_surface_fit(&target, &operation)?;
+            let source = d.content().mesh.clone();
+            let document_id = d.id().to_string();
+            let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let state =
+                std::sync::Arc::new(std::sync::Mutex::new(json!({"status":"running","work":0})));
+            let state_worker = state.clone();
+            let progress_state = state.clone();
+            #[cfg(test)]
+            let checkpoint_hook = s.fit_checkpoint_hook.clone();
+            let control = mesh_model::precise::reconstruction::BuildControl {
+                cancelled: cancelled.clone(),
+                max_work,
+                progress: Some(std::sync::Arc::new(move |observation| {
+                    #[cfg(test)]
+                    if let Some(hook) = &checkpoint_hook {
+                        hook();
+                    }
+                    if let Ok(mut state) = progress_state.lock() {
+                        record_fit_progress(&mut state, observation);
+                    }
+                })),
+            };
+            let worker = std::thread::Builder::new()
+                .name("precise-fit-diagnostic".into())
+                .spawn(move || {
+                    let result =
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match resolved {
+                            mesh_model::Operation::SubdivisionSurfaceFit {
+                                faces,
+                                pins,
+                                params,
+                            } => mesh_model::precise::reconstruction::controlled_build(
+                                &source, &faces, &pins, &params, &control,
+                            )
+                            .map(|(_, report)| report),
+                            _ => unreachable!(),
+                        }));
+                    if let Ok(mut state) = state_worker.lock() {
+                        match result {
+                            Ok(Ok(report)) => {
+                                state["report"] = json!(report);
+                                state["status"] = json!("completed");
+                            }
+                            Ok(Err(error)) => {
+                                state["status"] = json!(match &error {
+                                    mesh_model::ModelError::Unsupported(message) if message == mesh_model::precise::reconstruction::WORK_BUDGET_EXHAUSTED => "budget_exhausted",
+                                    mesh_model::ModelError::Unsupported(message) if message == mesh_model::precise::reconstruction::BUILD_CANCELLED => "cancelled",
+                                    _ => "rejected",
+                                });
+                                state["guard_reason"] = json!(error.to_string());
+                            }
+                            Err(_) => {
+                                state["status"] = json!("failed");
+                                state["guard_reason"] = json!("diagnostic worker panicked");
+                            }
+                        }
+                    }
+                })?;
+            s.next_fit_job = next_job;
+            s.fit_job = Some(FitJob {
+                id: s.next_fit_job,
+                document_id,
+                revision: expected_revision,
+                target,
+                operation,
+                max_work,
+                cancelled,
+                state,
+                worker: Some(worker),
+            });
+            fit_job_status(s, s.next_fit_job)?
+        }
+        Request::PrecisePollSurfaceFit { job_id } => fit_job_status(s, job_id)?,
+        Request::PreciseCancelSurfaceFit { job_id } => {
+            let job = s
+                .fit_job
+                .as_ref()
+                .filter(|j| j.id == job_id)
+                .ok_or("unknown surface fit job")?;
+            job.cancelled
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+            fit_job_status(s, job_id)?
         }
         Request::PreciseInspectInfluence {
             expected_revision,
@@ -185,7 +353,7 @@ pub(super) fn execute(s: &mut Session, r: Request) -> Result<Value> {
 }
 
 fn capability_metadata(active: bool) -> Value {
-    json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_influence","precise_get_mesh","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit"],"subdivision":true,"shell":false,"export":false,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]})
+    json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_surface_fit_conflicts","precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit","precise_inspect_influence","precise_get_mesh","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit"],"subdivision":true,"shell":false,"export":false,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]})
 }
 pub(super) fn capabilities(s: &Session) -> Value {
     let metadata = capability_metadata(s.precise.is_some());
@@ -316,6 +484,94 @@ pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> 
 mod tests {
     use super::*;
     #[test]
+    fn diagnostic_progress_preserves_only_latest_rejection_across_checkpoints() {
+        use mesh_model::precise::reconstruction::{BuildObservation, BuildPhase};
+        let mut state = json!({"status":"running"});
+        let mut observation = BuildObservation {
+            phase: BuildPhase::LineSearch,
+            iteration: 1,
+            block: 0,
+            attempt: 0,
+            projected_residual: None,
+            objective: None,
+            rejection: Some("fold guard".into()),
+            work: 1,
+        };
+        record_fit_progress(&mut state, observation.clone());
+        let rejection = state["last_rejection"].clone();
+        for work in 2..100 {
+            observation.work = work;
+            observation.rejection = None;
+            record_fit_progress(&mut state, observation.clone());
+            assert_eq!(state["last_rejection"], rejection);
+            assert!(state["progress"]["rejection"].is_null());
+            assert_eq!(state["work"], work);
+            assert_eq!(state.as_object().unwrap().len(), 4);
+        }
+        observation.rejection = Some("distance guard".into());
+        record_fit_progress(&mut state, observation);
+        assert_eq!(state["last_rejection"]["rejection"], "distance guard");
+        assert_eq!(state.as_object().unwrap().len(), 4);
+    }
+    #[test]
+    fn diagnostic_job_cancel_survives_missing_document_and_preserves_history() {
+        let mut s = Session::new(true).unwrap();
+        let before = s.document.revision();
+        let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = cancelled.clone();
+        let state = std::sync::Arc::new(std::sync::Mutex::new(json!({"status":"running"})));
+        let shared = state.clone();
+        let worker = std::thread::spawn(move || {
+            while !flag.load(std::sync::atomic::Ordering::Relaxed) {
+                std::thread::yield_now();
+            }
+            shared.lock().unwrap()["status"] = json!("cancelled");
+        });
+        let operation = serde_json::from_value(json!({"kind":"subdivision_surface_fit","pins":null,"params":{"constraints":{"positions":[],"frames":[],"views":[],"max_angle_radians":0.1,"solver":{"regularization":0.01,"iterations":8,"tolerance":0.0001,"max_displacement":0.1,"max_error":0.01}},"bending_weight":0.0}})).unwrap();
+        s.fit_job = Some(FitJob {
+            id: 1,
+            document_id: "previous".into(),
+            revision: 7,
+            target: mesh_document::program::Target {
+                source: mesh_document::program::Source::Named {
+                    name: "patch".into(),
+                },
+                entity_kind: mesh_document::EntityKind::Face,
+                min_count: 4,
+                max_count: 4,
+            },
+            operation,
+            max_work: 10,
+            cancelled,
+            state,
+            worker: Some(worker),
+        });
+        assert!(
+            s.execute(Request::PreciseCancelSurfaceFit { job_id: 2 })
+                .is_err()
+        );
+        let status = s
+            .execute(Request::PreciseCancelSurfaceFit { job_id: 1 })
+            .unwrap();
+        assert_eq!(status["stale"], true);
+        assert_eq!(status["cancel_requested"], true);
+        assert_eq!(status["published"], false);
+        s.fit_job
+            .as_mut()
+            .unwrap()
+            .worker
+            .take()
+            .unwrap()
+            .join()
+            .unwrap();
+        assert_eq!(
+            s.execute(Request::PrecisePollSurfaceFit { job_id: 1 })
+                .unwrap()["state"]["status"],
+            "cancelled"
+        );
+        assert_eq!(s.document.revision(), before);
+    }
+    #[test]
     fn precise_reconstruction_inspectors_guard_revision_and_leave_native_state_unchanged() {
         let mut s = Session::new(true).unwrap();
         let text = "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 0 1 0\nv 1 1 0\nv 2 1 0\nv 0 2 0\nv 1 2 0\nv 2 2 0\nf 1 2 5 4\nf 2 3 6 5\nf 4 5 8 7\nf 5 6 9 8\n";
@@ -395,6 +651,106 @@ mod tests {
             }
             assert_eq!(s.precise.as_ref().unwrap().to_json().unwrap(), before);
         }
+        let start = |max_work| Request::PreciseStartSurfaceFit {
+            expected_revision: 0,
+            target: target.clone(),
+            operation: Box::new(operation.clone()),
+            max_work,
+        };
+        assert!(s.execute(start(0)).is_err());
+        let started = s.execute(start(1)).unwrap();
+        let id = started["job_id"].as_u64().unwrap();
+        s.fit_job
+            .as_mut()
+            .unwrap()
+            .worker
+            .take()
+            .unwrap()
+            .join()
+            .unwrap();
+        let terminal = s
+            .execute(Request::PrecisePollSurfaceFit { job_id: id })
+            .unwrap();
+        assert_eq!(terminal["state"]["status"], "budget_exhausted");
+        assert_eq!(s.precise.as_ref().unwrap().to_json().unwrap(), before);
+
+        let completed = s.execute(start(1000)).unwrap();
+        let completed_id = completed["job_id"].as_u64().unwrap();
+        assert!(completed_id > id);
+        assert!(
+            s.execute(Request::PrecisePollSurfaceFit { job_id: id })
+                .is_err()
+        );
+        s.fit_job
+            .as_mut()
+            .unwrap()
+            .worker
+            .take()
+            .unwrap()
+            .join()
+            .unwrap();
+        let completed = s
+            .execute(Request::PrecisePollSurfaceFit {
+                job_id: completed_id,
+            })
+            .unwrap();
+        assert_eq!(completed["state"]["status"], "completed");
+        assert!(completed["state"]["report"].is_object());
+        assert_eq!(completed["published"], false);
+        assert_eq!(completed["reusable_for_prepare"], false);
+        assert_eq!(s.precise.as_ref().unwrap().to_json().unwrap(), before);
+
+        // Pause a real planner at its first cooperative checkpoint so capacity,
+        // revision changes and cancellation are deterministic under every scheduler.
+        let (arrived_tx, arrived_rx) = std::sync::mpsc::channel();
+        let (resume_tx, resume_rx) = std::sync::mpsc::channel();
+        let resume_rx = std::sync::Mutex::new(resume_rx);
+        s.fit_checkpoint_hook = Some(std::sync::Arc::new(move || {
+            arrived_tx.send(()).unwrap();
+            resume_rx
+                .lock()
+                .unwrap()
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .unwrap();
+        }));
+        let started = s.execute(start(1000)).unwrap();
+        let id = started["job_id"].as_u64().unwrap();
+        arrived_rx
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .unwrap();
+        assert!(s.execute(start(1000)).is_err());
+        s.execute(Request::PreciseApply {
+            request_id: "change-names-during-fit".into(),
+            expected_revision: 0,
+            commands: vec![DocumentCommand::SetSelection {
+                name: "new-patch".into(),
+                selection: s.precise.as_ref().unwrap().resolve(&target).unwrap(),
+            }],
+        })
+        .unwrap();
+        let after_edit = s.precise.as_ref().unwrap().to_json().unwrap();
+        assert_eq!(
+            s.execute(Request::PrecisePollSurfaceFit { job_id: id })
+                .unwrap()["stale"],
+            true
+        );
+        s.execute(Request::PreciseCancelSurfaceFit { job_id: id })
+            .unwrap();
+        resume_tx.send(()).unwrap();
+        s.fit_job
+            .as_mut()
+            .unwrap()
+            .worker
+            .take()
+            .unwrap()
+            .join()
+            .unwrap();
+        let terminal = s
+            .execute(Request::PrecisePollSurfaceFit { job_id: id })
+            .unwrap();
+        assert_eq!(terminal["state"]["status"], "cancelled");
+        assert_eq!(terminal["published"], false);
+        assert_eq!(s.precise.as_ref().unwrap().to_json().unwrap(), after_edit);
     }
     #[test]
     fn precise_reconstruction_discovery_in_both_session_modes() {

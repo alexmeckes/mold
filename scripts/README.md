@@ -64,6 +64,11 @@ planning on an exact source snapshot; it does not establish document recovery or
 GPU execution. See the [reconstruction evidence](../artifacts/reference-guided-reconstruction/README.md)
 for exact controls, binary scopes and unfinished acceptance. Use fresh output
 directories and preserve authored values when changing transport paths.
+`prepare_precise_orientation.py` copies the retained original/Y controls with only
+the explicit frame mode changed. `verify_precise_orientation.py` requires declared
+work and wall budgets, records conflicts and polled progress, and requests
+cooperative cancellation when its wall window expires. Diagnostic completion does
+not replace publication/recovery or the frozen quality gates.
 
 The [dimensional junction guide](../docs/dimensional-junction-modeling.md) and
 [retained verification](../artifacts/inverse-profile-charts/verification.md)

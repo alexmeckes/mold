@@ -1,14 +1,37 @@
 //! Binary64 constrained finite-subdivision reconstruction. All acceptance checks rerun on decoded coordinates.
+pub mod diagnostics;
 use super::*;
 use crate::subdivision_constraint::{FairReport, JointFitParams, JointFitReport};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
+    #[serde(default, skip_serializing_if = "FrameMode::is_default")]
+    pub frame_mode: FrameMode,
     pub constraints: JointFitParams,
     pub bending_weight: f64,
 }
 pub type Report = FairReport;
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum FrameMode {
+    #[default]
+    RigidSourceSpan,
+    Orientation,
+}
+impl FrameMode {
+    pub fn is_default(&self) -> bool {
+        *self == Self::RigidSourceSpan
+    }
+}
+mod control;
+pub use control::{
+    BUILD_CANCELLED, BuildControl, BuildObservation, BuildPhase, WORK_BUDGET_EXHAUSTED,
+};
+mod orientation_fit;
 use crate::subdivision_surface as surface;
+use orientation_fit::FitSystem;
 type Point = [f64; 3];
 type Weights = BTreeMap<VertexId, f64>;
 const MAX_BLOCK_CONTROLS: usize = 81;
@@ -25,6 +48,8 @@ use super::fairing::sample_masks;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ReconstructionCheck {
+    #[serde(default, skip_serializing_if = "FrameMode::is_default")]
+    pub frame_mode: FrameMode,
     pub source: PreciseMeshV1,
     pub pins: Vec<VertexId>,
     pub solver: surface::Params,
@@ -187,6 +212,7 @@ fn prepare_constraints(
     source: &PreciseMeshV1,
     faces: &[FaceId],
     joint: &JointFitParams,
+    mode: FrameMode,
 ) -> Result<Vec<crate::subdivision_constraint::Position>, ModelError> {
     if !joint.views.is_empty()
         || joint.positions.len() > 256
@@ -205,6 +231,35 @@ fn prepare_constraints(
     for frame in &joint.frames {
         if !faces.contains(&frame.sample.face) {
             return Err(invalid("reconstruction frame must address selected face"));
+        }
+        // Validate the authored address before corner expansion replaces its
+        // barycentric values, including when no center position is requested.
+        sample_masks(source, &frame.sample)?;
+        if mode == FrameMode::Orientation {
+            let normal = unit(frame.normal)?;
+            if let Some(tangent) = frame.tangent
+                && dot(unit(tangent)?, normal).abs() > 1e-10
+            {
+                return Err(invalid(
+                    "reconstruction frame tangent must be orthogonal within 1e-10",
+                ));
+            }
+            for sample in corners(&frame.sample) {
+                sample_masks(source, &sample)?;
+            }
+            if frame
+                .center
+                .is_some_and(|p| p.iter().any(|x| !x.is_finite()))
+            {
+                return Err(invalid("reconstruction frame center must be finite"));
+            }
+            if let Some(target) = frame.center {
+                out.push(crate::subdivision_constraint::Position {
+                    sample: frame.sample.clone(),
+                    target,
+                });
+            }
+            continue;
         }
         let (_, _, _, target) = frame_target(source, frame)?;
         let triangle = evaluate_samples(source, &corners(&frame.sample))?;
@@ -247,19 +302,32 @@ fn frame_errors(
 ) -> Result<(f64, f64, f64, f64), ModelError> {
     let (mut normal, mut tangent, mut center, mut corner) = (0f64, 0f64, 0f64, 0f64);
     for frame in &check.authored.frames {
-        let (n, t, c, targets) = frame_target(&check.source, frame)?;
+        let (n, t, c, targets) = if check.frame_mode == FrameMode::RigidSourceSpan {
+            frame_target(&check.source, frame)?
+        } else {
+            (
+                unit(frame.normal)?,
+                frame.tangent.map(unit).transpose()?.unwrap_or([0.; 3]),
+                frame.center.unwrap_or([0.; 3]),
+                [[0.; 3]; 3],
+            )
+        };
         let p = evaluate_samples(mesh, &corners(&frame.sample))?;
         let (an, at) = crate::subdivision_form::tri_frame([p[0], p[1], p[2]])?;
         normal = normal.max(crate::subdivision_form::angle(an, n));
         if frame.tangent.is_some() {
             tangent = tangent.max(crate::subdivision_form::angle(at, t));
         }
-        center = center.max(norm(sub(
-            evaluate_samples(mesh, std::slice::from_ref(&frame.sample))?[0],
-            c,
-        )));
-        for (a, b) in p.into_iter().zip(targets) {
-            corner = corner.max(norm(sub(a, b)));
+        if check.frame_mode == FrameMode::RigidSourceSpan || frame.center.is_some() {
+            center = center.max(norm(sub(
+                evaluate_samples(mesh, std::slice::from_ref(&frame.sample))?[0],
+                c,
+            )));
+        }
+        if check.frame_mode == FrameMode::RigidSourceSpan {
+            for (a, b) in p.into_iter().zip(targets) {
+                corner = corner.max(norm(sub(a, b)));
+            }
         }
     }
     Ok((normal, tangent, center, corner))
@@ -338,7 +406,7 @@ impl CoordinateSystem<'_> {
                 dot(d, d)
             })
             .sum::<f64>()
-            / self.rows.len() as f64;
+            / self.rows.len().max(1) as f64;
         let bend = self
             .bending_rows
             .iter()
@@ -417,7 +485,7 @@ impl CoordinateSystem<'_> {
             }
         };
         for (row, &target) in self.rows.iter().zip(self.targets) {
-            accumulate(row, target, 1. / self.rows.len() as f64);
+            accumulate(row, target, 1. / self.rows.len().max(1) as f64);
         }
         for row in self.bending_rows {
             accumulate(row, [0.; 3], self.bw);
@@ -487,14 +555,14 @@ impl CoordinateSystem<'_> {
         let mut rhs = self.rest[&v].map(|x| self.reg * x);
         for (row, t) in self.rows.iter().zip(self.targets) {
             let w = row.get(&v).copied().unwrap_or(0.);
-            diagonal += w * w / self.rows.len() as f64;
+            diagonal += w * w / self.rows.len().max(1) as f64;
             for k in 0..3 {
                 let other = row
                     .iter()
                     .filter(|(u, _)| **u != v)
                     .map(|(u, a)| a * p[u][k])
                     .sum::<f64>();
-                rhs[k] += w * (t[k] - other) / self.rows.len() as f64;
+                rhs[k] += w * (t[k] - other) / self.rows.len().max(1) as f64;
             }
         }
         for row in self.bending_rows {
@@ -629,14 +697,21 @@ fn decoded_residual(check: &ReconstructionCheck, mesh: &PreciseMeshV1) -> Result
     source_budget(&check.source)?;
     if !(4..=256).contains(&check.faces.len())
         || check.pins.len() > 324
-        || !(1..=448).contains(&check.constraints.len())
+        || (check.constraints.len() > 448
+            || (check.constraints.is_empty() && check.frame_mode == FrameMode::RigidSourceSpan))
         || check.bending_rows.len() > 1024
     {
         return Err(invalid(
             "persisted reconstruction exceeds bounded domain cardinalities",
         ));
     }
-    if check.constraints != prepare_constraints(&check.source, &check.faces, &check.authored)?
+    if check.constraints
+        != prepare_constraints(
+            &check.source,
+            &check.faces,
+            &check.authored,
+            check.frame_mode,
+        )?
         || check.authored.solver != check.solver
     {
         return Err(invalid(
@@ -663,7 +738,8 @@ fn decoded_residual(check: &ReconstructionCheck, mesh: &PreciseMeshV1) -> Result
         || mesh.vertices.keys().ne(check.source.vertices.keys())
         || !(4..=256).contains(&check.faces.len())
         || check.faces.iter().collect::<BTreeSet<_>>().len() != check.faces.len()
-        || !(1..=448).contains(&check.constraints.len())
+        || (check.constraints.len() > 448
+            || (check.constraints.is_empty() && check.frame_mode == FrameMode::RigidSourceSpan))
         || check.faces.iter().any(|f| !mesh.faces.contains_key(f))
         || check.bending_rows.len() > 1024
         || check.bending_rows.iter().any(|r| {
@@ -843,6 +919,7 @@ fn decoded_residual(check: &ReconstructionCheck, mesh: &PreciseMeshV1) -> Result
         bw,
         radius,
     };
+    let system = FitSystem::new(system, check, origin)?;
     let residual = system.residual(&points, &free);
     if !residual.is_finite() || residual > f64::from(check.solver.tolerance) {
         return Err(unsupported(
@@ -850,6 +927,9 @@ fn decoded_residual(check: &ReconstructionCheck, mesh: &PreciseMeshV1) -> Result
         ));
     }
     let error = |m: &PreciseMeshV1| -> Result<f64, ModelError> {
+        if check.constraints.is_empty() {
+            return Ok(0.);
+        }
         Ok(evaluate_samples(
             m,
             &check
@@ -884,6 +964,14 @@ fn decoded_residual(check: &ReconstructionCheck, mesh: &PreciseMeshV1) -> Result
         f64::from(check.solver.regularization),
         check.bending_weight,
     );
+    let (objective, initial_objective) = if check.frame_mode == FrameMode::Orientation {
+        (
+            system.objective(&points, &free),
+            system.objective(&rest, &free),
+        )
+    } else {
+        (objective, initial_objective)
+    };
     if !objective.is_finite() || !initial_objective.is_finite() || objective > initial_objective {
         return Err(unsupported(
             "decoded precise reconstruction objective did not improve",
@@ -909,6 +997,17 @@ pub fn build_with_report(
     pins: &[VertexId],
     params: &Params,
 ) -> Result<(PreciseOperationPlanV1, FairReport), ModelError> {
+    controlled_build(source, faces, pins, params, &BuildControl::default())
+}
+pub fn controlled_build(
+    source: &PreciseMeshV1,
+    faces: &[FaceId],
+    pins: &[VertexId],
+    params: &Params,
+    control: &BuildControl,
+) -> Result<(PreciseOperationPlanV1, FairReport), ModelError> {
+    let mut tracker = control::Tracker::new(control);
+    tracker.observe(BuildPhase::BeforeInitialization, 0, 0, 0, None, None, None)?;
     source_budget(source)?;
     validate(source)?;
     let joint = &params.constraints;
@@ -1019,7 +1118,7 @@ pub fn build_with_report(
             "precise reconstruction max_displacement exceeds ten minimum patch edges",
         ));
     }
-    let prepared = prepare_constraints(source, faces, joint)?;
+    let prepared = prepare_constraints(source, faces, joint, params.frame_mode)?;
     let mut rows = Vec::new();
     for c in &prepared {
         if !faces.contains(&c.sample.face) || c.target.iter().any(|x| !x.is_finite()) {
@@ -1033,9 +1132,10 @@ pub fn build_with_report(
         }
         rows.push(row);
     }
-    if !rows
-        .iter()
-        .any(|r| free.iter().any(|v| r.get(v).is_some_and(|w| *w != 0.)))
+    if params.frame_mode == FrameMode::RigidSourceSpan
+        && !rows
+            .iter()
+            .any(|r| free.iter().any(|v| r.get(v).is_some_and(|w| *w != 0.)))
     {
         return Err(unsupported(
             "precise reconstruction samples have no free influence",
@@ -1046,6 +1146,7 @@ pub fn build_with_report(
         .map(|r| r.into_iter().map(|(i, w)| (ids[i], w)).collect())
         .collect::<Vec<Weights>>();
     let mut check = ReconstructionCheck {
+        frame_mode: params.frame_mode,
         source: source.clone(),
         pins: pins.to_vec(),
         solver: solver.clone(),
@@ -1102,22 +1203,52 @@ pub fn build_with_report(
         bw,
         radius: (radius - reserve) / scale,
     };
+    let system = FitSystem::new(system, &check, origin)?;
     let mut iterations = 0;
     let mut residual = system.residual(&points, &free);
+    tracker.observe(
+        BuildPhase::AfterInitialization,
+        0,
+        0,
+        0,
+        Some(residual),
+        Some(system.objective(&points, &free)),
+        None,
+    )?;
     for i in 1..=solver.iterations {
+        tracker.observe(
+            BuildPhase::Iteration,
+            i,
+            0,
+            0,
+            Some(residual),
+            Some(system.objective(&points, &free)),
+            None,
+        )?;
         if residual <= f64::from(solver.tolerance) * 0.5 {
             break;
         }
         // Each block holds at most 81 editable controls. Its interface is never
         // pinned: subsequent blocks see and update the same coupled global state.
-        for block in free.chunks(MAX_BLOCK_CONTROLS) {
+        for (block_index, block) in free.chunks(MAX_BLOCK_CONTROLS).enumerate() {
             let before = points.clone();
+            let block_residual = system.residual(&before, &free);
             let before_objective = system.objective(&before, &free);
+            tracker.observe(
+                BuildPhase::Block,
+                i,
+                block_index,
+                0,
+                Some(block_residual),
+                Some(before_objective),
+                None,
+            )?;
             let block_converged =
                 system.residual(&before, block) <= f64::from(solver.tolerance) * 0.5;
-            let try_step = |proposed: &BTreeMap<VertexId, Point>| {
+            let mut try_step = |proposed: &BTreeMap<VertexId, Point>| -> Result<Option<BTreeMap<VertexId,Point>>,ModelError> {
                 let mut step = 1.;
-                for _ in 0..STEP_ATTEMPTS_PER_DIRECTION {
+                for attempt in 0..STEP_ATTEMPTS_PER_DIRECTION {
+                    tracker.observe(BuildPhase::LineSearch,i,block_index,attempt,Some(block_residual),None,None)?;
                     let mut trial = before.clone();
                     for &v in block {
                         trial.insert(
@@ -1131,30 +1262,33 @@ pub fn build_with_report(
                     // A clipped block minimizer can become a no-op without
                     // satisfying the original projected stationarity test. Such
                     // a direction must yield to the safe coordinate fallback.
+                    let mut rejection = "objective did not decrease".to_string();
                     if objective <= before_objective
                         && (objective < before_objective || block_converged)
                     {
                         let positions =
                             world_positions(source, &trial, &rest, &free, origin, scale);
-                        if let Ok(plan) = super::deformation::build_plan(
-                            source, faces, pins, &positions, radius, radius, scale,
-                        ) && orientation(source, &plan.topology, faces).is_ok()
-                        {
-                            return Some(trial);
+                        match super::deformation::build_plan(source, faces, pins, &positions, radius, radius, scale) {
+                            Ok(plan) => match orientation(source, &plan.topology, faces) {
+                                Ok(()) => return Ok(Some(trial)),
+                                Err(error) => rejection = error.to_string(),
+                            },
+                            Err(error) => rejection = error.to_string(),
                         }
                     }
+                    tracker.observe(BuildPhase::LineSearch,i,block_index,attempt,Some(block_residual),Some(objective),Some(rejection))?;
                     step *= 0.5;
                 }
-                None
+                Ok(None)
             };
             let proposed = system.block_target(block, &before)?;
-            let mut accepted = try_step(&proposed);
+            let mut accepted = try_step(&proposed)?;
             if accepted.is_none() {
                 let mut coordinate = before.clone();
                 for &v in block {
                     coordinate.insert(v, system.target(v, &coordinate));
                 }
-                accepted = try_step(&coordinate);
+                accepted = try_step(&coordinate)?;
             }
             points = accepted.ok_or_else(|| {
                 unsupported(
@@ -1171,6 +1305,15 @@ pub fn build_with_report(
     if residual > f64::from(solver.tolerance) * 0.5 {
         return Err(unsupported("precise reconstruction did not converge"));
     }
+    tracker.observe(
+        BuildPhase::FinalValidation,
+        iterations,
+        0,
+        0,
+        Some(residual),
+        Some(system.objective(&points, &free)),
+        None,
+    )?;
     let positions = world_positions(source, &points, &rest, &free, origin, scale);
     if positions
         .iter()
@@ -1199,32 +1342,40 @@ pub fn build_with_report(
             "precise reconstruction decoded iterate exceeds authored max_displacement",
         ));
     }
-    let errors = evaluate_samples(
-        &out,
-        &prepared
-            .iter()
-            .map(|c| c.sample.clone())
-            .collect::<Vec<_>>(),
-    )?
-    .iter()
-    .zip(&prepared)
-    .map(|(p, c)| norm(sub(*p, c.target)))
-    .collect::<Vec<_>>();
-    let rms = (errors.iter().map(|x| x * x).sum::<f64>() / errors.len() as f64).sqrt();
+    let errors = if prepared.is_empty() {
+        vec![]
+    } else {
+        evaluate_samples(
+            &out,
+            &prepared
+                .iter()
+                .map(|c| c.sample.clone())
+                .collect::<Vec<_>>(),
+        )?
+        .iter()
+        .zip(&prepared)
+        .map(|(p, c)| norm(sub(*p, c.target)))
+        .collect::<Vec<_>>()
+    };
+    let rms = (errors.iter().map(|x| x * x).sum::<f64>() / errors.len().max(1) as f64).sqrt();
     let max = errors.iter().copied().fold(0., f64::max);
-    let initial_errors = evaluate_samples(
-        source,
-        &prepared
-            .iter()
-            .map(|c| c.sample.clone())
-            .collect::<Vec<_>>(),
-    )?
-    .iter()
-    .zip(&prepared)
-    .map(|(p, c)| dot(sub(*p, c.target), sub(*p, c.target)))
-    .sum::<f64>()
-        / errors.len() as f64
-        / scale.powi(2);
+    let initial_errors = if prepared.is_empty() {
+        0.
+    } else {
+        evaluate_samples(
+            source,
+            &prepared
+                .iter()
+                .map(|c| c.sample.clone())
+                .collect::<Vec<_>>(),
+        )?
+        .iter()
+        .zip(&prepared)
+        .map(|(p, c)| dot(sub(*p, c.target), sub(*p, c.target)))
+        .sum::<f64>()
+            / errors.len().max(1) as f64
+            / scale.powi(2)
+    };
     let displacement = free
         .iter()
         .map(|v| norm(sub(out.vertices[v], source.vertices[v])))
@@ -1255,6 +1406,19 @@ pub fn build_with_report(
         f64::from(solver.regularization),
         params.bending_weight,
     );
+    let (objective, initial_objective) = if params.frame_mode == FrameMode::Orientation {
+        let decoded_points = out
+            .vertices
+            .iter()
+            .map(|(&v, &p)| (v, sub(p, origin).map(|x| x / scale)))
+            .collect();
+        (
+            system.objective(&decoded_points, &free),
+            system.objective(&rest, &free),
+        )
+    } else {
+        (objective, initial_objective)
+    };
     if !objective.is_finite() || objective > initial_objective {
         return Err(unsupported(
             "precise reconstruction represented objective did not improve",
@@ -1276,6 +1440,15 @@ pub fn build_with_report(
         .collect::<Result<Vec<_>, _>>()?
         .into_iter()
         .fold(0., f64::max);
+    tracker.observe(
+        BuildPhase::Complete,
+        iterations,
+        0,
+        0,
+        Some(decoded_projected_residual),
+        Some(objective),
+        None,
+    )?;
     Ok((
         plan,
         FairReport {
@@ -1331,7 +1504,7 @@ mod tests {
     }
     // Independent authored control grids isolate the fit from subdivision
     // construction and its rounded physical boundary.
-    fn regular_grid(width: usize, height: usize, spacing: f64) -> PreciseMeshV1 {
+    pub(super) fn regular_grid(width: usize, height: usize, spacing: f64) -> PreciseMeshV1 {
         let mut mesh = PreciseMeshV1::default();
         for y in 0..=height {
             for x in 0..=width {
@@ -1390,7 +1563,7 @@ mod tests {
         }
         mesh
     }
-    fn params(mesh: &PreciseMeshV1) -> Params {
+    pub(super) fn params(mesh: &PreciseMeshV1) -> Params {
         let sample = surface::Sample {
             face: *mesh.faces.keys().next().unwrap(),
             corner: 0,
@@ -1399,6 +1572,7 @@ mod tests {
         };
         let target = evaluate_samples(mesh, std::slice::from_ref(&sample)).unwrap()[0];
         Params {
+            frame_mode: FrameMode::default(),
             constraints: JointFitParams {
                 positions: vec![crate::subdivision_constraint::Position { sample, target }],
                 frames: vec![],
@@ -1414,6 +1588,294 @@ mod tests {
             },
             bending_weight: 0.,
         }
+    }
+    #[test]
+    fn orientation_fits_independently_authored_curved_frame_and_retains_source() {
+        let mut mesh = regular_grid(8, 8, 1.);
+        for p in mesh.vertices.values_mut() {
+            p[2] = 0.01 * (p[0] * p[0] + p[1] * p[1]);
+        }
+        let original = mesh.clone();
+        let faces = mesh.faces.keys().copied().collect::<Vec<_>>();
+        let sample = surface::Sample {
+            face: faces[3 * 8 + 3],
+            corner: 0,
+            triangle: 0,
+            barycentric: [0., 0., 1.],
+        };
+        let mut p = params(&mesh);
+        p.frame_mode = FrameMode::Orientation;
+        p.constraints.positions.clear();
+        // For an interior quadratic grid CC1 samples equal k*(x²+y²+1/2).
+        // This target changes curvature; its triangle dimensions differ from source.
+        p.constraints.frames = vec![crate::subdivision_form::Frame {
+            sample: sample.clone(),
+            normal: unit([0.021, 0.021, 1.]).unwrap(),
+            tangent: Some(unit([1., 0., -0.021]).unwrap()),
+            center: Some([-0.5, -0.5, 0.014]),
+        }];
+        p.constraints.max_angle_radians = 0.002;
+        p.constraints.solver.max_error = 0.001;
+        p.constraints.solver.tolerance = 1e-5;
+        p.constraints.solver.regularization = 0.001;
+        let (plan, report) = build_with_report(&mesh, &faces, &[], &p).unwrap();
+        let out = execute_reference(&plan).unwrap();
+        assert!(source_equal(&mesh, &original));
+        assert!(source_equal(&plan.source, &original));
+        assert!(report.fit.normal_max_angle_radians <= 0.002);
+        assert!(report.fit.tangent_max_angle_radians <= 0.002);
+        assert!(report.fit.center_max_error <= 0.001);
+        assert_eq!(report.fit.corner_target_max_error, 0.);
+        assert!(report.fit.solver.projected_residual <= 1e-5);
+        for v in &plan.vertex_roles["boundary"] {
+            assert_eq!(
+                out.vertices[v].map(f64::to_bits),
+                mesh.vertices[v].map(f64::to_bits)
+            );
+        }
+        let check = plan
+            .geometry_checks
+            .iter()
+            .find_map(|c| {
+                if let PreciseGeometryCheckV1::SurfaceFit { check } = c {
+                    Some(check)
+                } else {
+                    None
+                }
+            })
+            .unwrap();
+        assert_eq!(check.authored, p.constraints);
+        // Reconstruct the reporting objective from the persisted source and the
+        // independently executed decoded result, never the pre-encoding iterate.
+        let origin = mesh.vertices.values().next().copied().unwrap();
+        let normalized = |m: &PreciseMeshV1| {
+            m.vertices
+                .iter()
+                .map(|(&v, &p)| (v, sub(p, origin).map(|x| x / check.scale)))
+                .collect::<BTreeMap<_, _>>()
+        };
+        let rest = normalized(&check.source);
+        let decoded = normalized(&out);
+        let rows = check
+            .constraints
+            .iter()
+            .map(|c| {
+                let mut row = Weights::new();
+                for (mask, w) in sample_masks(&check.source, &c.sample).unwrap() {
+                    add_weights(&mut row, &mask, w);
+                }
+                row
+            })
+            .collect::<Vec<_>>();
+        let targets = check
+            .constraints
+            .iter()
+            .map(|c| sub(c.target, origin).map(|x| x / check.scale))
+            .collect::<Vec<_>>();
+        let free = &plan.vertex_roles["interior"];
+        let verification = FitSystem::new(
+            CoordinateSystem {
+                rest: &rest,
+                rows: &rows,
+                targets: &targets,
+                bending_rows: &check.bending_rows,
+                reg: f64::from(check.solver.regularization) / free.len() as f64,
+                bw: check.bending_weight / check.bending_rows.len() as f64,
+                radius: f64::from(check.solver.max_displacement) / check.scale,
+            },
+            check,
+            origin,
+        )
+        .unwrap();
+        assert_eq!(
+            report.fit.solver.objective.to_bits(),
+            verification.objective(&decoded, free).to_bits()
+        );
+        assert_eq!(
+            report.fit.solver.initial_objective.to_bits(),
+            verification.objective(&rest, free).to_bits()
+        );
+        let mut strict = (**check).clone();
+        strict.authored.max_angle_radians = 1e-12;
+        assert!(validate_check(&strict, &out).is_err());
+        let mut damaged = out.clone();
+        for v in &plan.vertex_roles["interior"] {
+            damaged.vertices.get_mut(v).unwrap()[2] += 0.01;
+        }
+        assert!(validate_check(check, &damaged).is_err());
+    }
+    #[test]
+    fn orientation_without_center_has_no_frozen_position_or_span_targets() {
+        let mesh = regular_grid(4, 4, 1.);
+        let faces = mesh.faces.keys().copied().collect::<Vec<_>>();
+        let mut p = params(&mesh);
+        p.frame_mode = FrameMode::Orientation;
+        p.constraints.positions.clear();
+        p.constraints.frames = vec![crate::subdivision_form::Frame {
+            sample: surface::Sample {
+                face: faces[5],
+                corner: 0,
+                triangle: 0,
+                barycentric: [0.2, 0.3, 0.5],
+            },
+            normal: [0., 0., 1.],
+            tangent: None,
+            center: None,
+        }];
+        let (plan, report) = build_with_report(&mesh, &faces, &[], &p).unwrap();
+        assert_eq!(report.fit.solver.iterations, 0);
+        assert_eq!(report.fit.center_max_error, 0.);
+        let check = plan
+            .geometry_checks
+            .iter()
+            .find_map(|c| {
+                if let PreciseGeometryCheckV1::SurfaceFit { check } = c {
+                    Some(check)
+                } else {
+                    None
+                }
+            })
+            .unwrap();
+        assert!(check.constraints.is_empty());
+        validate_check(check, &execute_reference(&plan).unwrap()).unwrap();
+    }
+    #[test]
+    fn controlled_build_is_canonical_and_cancel_budget_never_return_candidates() {
+        use std::sync::{Arc, Mutex, atomic::Ordering};
+        let mesh = fixture(2);
+        let faces = mesh.faces.keys().copied().collect::<Vec<_>>();
+        let p = params(&mesh);
+        let observations = Arc::new(Mutex::new(Vec::new()));
+        let sink = observations.clone();
+        let control = BuildControl {
+            progress: Some(Arc::new(move |o| sink.lock().unwrap().push(o))),
+            ..BuildControl::default()
+        };
+        let a = build_with_report(&mesh, &faces, &[], &p).unwrap();
+        let b = controlled_build(&mesh, &faces, &[], &p, &control).unwrap();
+        assert_eq!(a, b);
+        assert!(matches!(
+            observations.lock().unwrap().last().unwrap().phase,
+            BuildPhase::Complete
+        ));
+        let budget = BuildControl {
+            max_work: 1,
+            ..BuildControl::default()
+        };
+        assert!(controlled_build(&mesh, &faces, &[], &p, &budget).is_err());
+        control.cancelled.store(true, Ordering::Relaxed);
+        assert!(controlled_build(&mesh, &faces, &[], &p, &control).is_err());
+        let value = serde_json::to_value(&p).unwrap();
+        assert!(value.get("frame_mode").is_none());
+    }
+    #[test]
+    fn orientation_couples_literal_position_and_curved_normal_with_strict_conflict_rejection() {
+        let mut mesh = regular_grid(8, 8, 1.);
+        for point in mesh.vertices.values_mut() {
+            point[2] = 0.01 * (point[0] * point[0] + point[1] * point[1]);
+        }
+        let faces = mesh.faces.keys().copied().collect::<Vec<_>>();
+        let sample = surface::Sample {
+            face: faces[3 * 8 + 3],
+            corner: 0,
+            triangle: 0,
+            barycentric: [0., 0., 1.],
+        };
+        let mut p = params(&mesh);
+        p.frame_mode = FrameMode::Orientation;
+        p.constraints.positions = vec![crate::subdivision_constraint::Position {
+            sample: sample.clone(),
+            target: [-0.5, -0.5, 0.014],
+        }];
+        p.constraints.frames = vec![crate::subdivision_form::Frame {
+            sample,
+            normal: unit([0.021, 0.021, 1.]).unwrap(),
+            tangent: None,
+            center: None,
+        }];
+        p.constraints.max_angle_radians = 0.002;
+        p.constraints.solver.max_error = 0.001;
+        p.constraints.solver.tolerance = 1e-5;
+        p.constraints.solver.regularization = 0.001;
+        let (plan, report) = build_with_report(&mesh, &faces, &[], &p).unwrap();
+        assert!(report.fit.position_max_error <= 0.001);
+        assert!(report.fit.normal_max_angle_radians <= 0.002);
+        let out = execute_reference(&plan).unwrap();
+        let actual =
+            evaluate_samples(&out, &[p.constraints.positions[0].sample.clone()]).unwrap()[0];
+        assert!(norm(sub(actual, [-0.5, -0.5, 0.014])) <= 0.001);
+        let mut conflicting = p.constraints.positions[0].clone();
+        conflicting.target[2] += 0.01;
+        p.constraints.positions.push(conflicting);
+        assert!(build_with_report(&mesh, &faces, &[], &p).is_err());
+    }
+    #[test]
+    fn orientation_normal_only_rejects_malformed_original_sample_addresses() {
+        let mesh = regular_grid(4, 4, 1.);
+        let faces = mesh.faces.keys().copied().collect::<Vec<_>>();
+        let sample = surface::Sample {
+            face: faces[5],
+            corner: 0,
+            triangle: 0,
+            barycentric: [0.2, 0.3, 0.5],
+        };
+        let mut p = params(&mesh);
+        p.frame_mode = FrameMode::Orientation;
+        p.constraints.positions.clear();
+        p.constraints.frames = vec![crate::subdivision_form::Frame {
+            sample,
+            normal: [0., 0., 1.],
+            tangent: None,
+            center: None,
+        }];
+        build_with_report(&mesh, &faces, &[], &p).unwrap();
+        for barycentric in [
+            [0.2, 0.3, 0.2],
+            [-0.1, 0.3, 0.8],
+            [1.1, 0., -0.1],
+            [f32::NAN, 0., 1.],
+        ] {
+            let mut malformed = p.clone();
+            malformed.constraints.frames[0].sample.barycentric = barycentric;
+            assert!(build_with_report(&mesh, &faces, &[], &malformed).is_err());
+        }
+        let mut malformed = p.clone();
+        malformed.constraints.frames[0].sample.corner = 4;
+        assert!(build_with_report(&mesh, &faces, &[], &malformed).is_err());
+        let mut malformed = p;
+        malformed.constraints.frames[0].sample.triangle = 2;
+        assert!(build_with_report(&mesh, &faces, &[], &malformed).is_err());
+    }
+    #[test]
+    fn legacy_omitted_mode_params_and_persisted_check_roundtrip_canonically() {
+        let mesh = fixture(2);
+        let faces = mesh.faces.keys().copied().collect::<Vec<_>>();
+        let p = params(&mesh);
+        let bytes = serde_json::to_vec(&p).unwrap();
+        let parsed: Params = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(serde_json::to_vec(&parsed).unwrap(), bytes);
+        let (plan, _) = build_with_report(&mesh, &faces, &[], &p).unwrap();
+        let (replayed, _) = build_with_report(&mesh, &faces, &[], &parsed).unwrap();
+        assert_eq!(
+            serde_json::to_vec(&plan).unwrap(),
+            serde_json::to_vec(&replayed).unwrap()
+        );
+        let check = plan
+            .geometry_checks
+            .iter()
+            .find_map(|c| {
+                if let PreciseGeometryCheckV1::SurfaceFit { check } = c {
+                    Some(check)
+                } else {
+                    None
+                }
+            })
+            .unwrap();
+        let serialized = serde_json::to_value(check).unwrap();
+        assert!(serialized.get("frame_mode").is_none());
+        let decoded: ReconstructionCheck = serde_json::from_value(serialized.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&decoded).unwrap(), serialized);
+        validate_check(&decoded, &execute_reference(&plan).unwrap()).unwrap();
     }
     #[test]
     fn broader_disk_preserves_fixed_fields_and_lossless_metadata() {

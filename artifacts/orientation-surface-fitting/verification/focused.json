@@ -1,0 +1,15 @@
+[
+  {
+    "name": "model-final",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-model",
+      "--lib",
+      "precise::"
+    ],
+    "exit_code": 101
+  }
+]

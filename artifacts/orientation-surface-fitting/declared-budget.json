@@ -1,0 +1,49 @@
+{
+  "declared_before_execution": true,
+  "attempts": [
+    {
+      "fixture": "original",
+      "configured_executor": "reference",
+      "max_work": 128,
+      "wall_seconds": 600,
+      "native_load_and_conflict_response_seconds": 1800,
+      "quick_job_response_seconds": 60,
+      "targets_and_solver_bounds": "exact retained reference-guided-reconstruction; only params.frame_mode=orientation",
+      "status": "unexecuted"
+    },
+    {
+      "fixture": "original",
+      "configured_executor": "metal",
+      "max_work": 128,
+      "wall_seconds": 600,
+      "native_load_and_conflict_response_seconds": 1800,
+      "quick_job_response_seconds": 60,
+      "targets_and_solver_bounds": "exact retained reference-guided-reconstruction; only params.frame_mode=orientation",
+      "status": "unexecuted"
+    },
+    {
+      "fixture": "y",
+      "configured_executor": "reference",
+      "max_work": 128,
+      "wall_seconds": 600,
+      "native_load_and_conflict_response_seconds": 1800,
+      "quick_job_response_seconds": 60,
+      "targets_and_solver_bounds": "exact retained reference-guided-reconstruction; only params.frame_mode=orientation",
+      "status": "unexecuted"
+    },
+    {
+      "fixture": "y",
+      "configured_executor": "metal",
+      "max_work": 128,
+      "wall_seconds": 600,
+      "native_load_and_conflict_response_seconds": 1800,
+      "quick_job_response_seconds": 60,
+      "targets_and_solver_bounds": "exact retained reference-guided-reconstruction; only params.frame_mode=orientation",
+      "status": "unexecuted"
+    }
+  ],
+  "candidate_gate": "unexecuted",
+  "recovery": "unexecuted",
+  "frozen_gate": "unexecuted",
+  "publication_on_diagnostic_success": "run normal prepare with same exact config and configured executor, then recovery and frozen gate; record any timeout honestly"
+}

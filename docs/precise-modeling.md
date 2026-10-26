@@ -207,6 +207,52 @@ full fitting contract and both inspections. Use `precise_prepare` and the config
 executor for publication, followed by the normal precise recovery APIs. Programs
 and ordinary preflight remain unsupported for this operation.
 
+### Independent orientation constraints and private jobs
+
+Set `params.frame_mode` to `orientation` to constrain finite-triangle normals and
+optional tangents without preserving source triangle dimensions. Explicit centers
+and position targets remain independent f64 constraints. An omitted center adds no
+center constraint in this mode. The default `rigid_source_span` mode retains the
+previous frozen-span behavior and is omitted from serialized defaults, preserving
+historical precise checkpoints. Both modes retain the same topology, attributes,
+fixed-control, motion, fold, contact, distance and decoded-error guards. The new
+mode uses a bounded nonlinear solve; convergence and feasibility are not guaranteed.
+Its corner-target error field is zero because no rigid corner targets are authored.
+
+`precise_inspect_surface_fit_conflicts` accepts the same revision, target and
+selection operation as fit inspection. It returns named sample bindings, shared
+control support, rigid-mode shared-corner contract conflicts, necessary pairwise
+error checks and independently fixed errors. Orientation support corners carry
+source positions only for inspecting control support, not synthetic fitting targets.
+A rigid contract conflict is distinct from a mathematical infeasibility proof;
+passing the diagnostics leaves nonlinear feasibility unresolved.
+
+For long fits, start a private CPU diagnostic with `precise_start_surface_fit`,
+passing `expected_revision`, `target`, `operation` and `max_work` (1–1,000,000).
+Use `precise_poll_surface_fit` or `precise_cancel_surface_fit` with its `job_id`.
+There is at most one active worker and one retained job per session. A new job can
+replace a finished job. The captured document identity, revision and authored
+inputs remain immutable; polling reports staleness after document changes, and
+cancellation remains accessible. Jobs are not native-persisted.
+
+Progress reports the phase, iteration, block, attempt, current projected residual,
+objective and rejected-step reason where available in `state.progress`.
+`state.last_rejection` retains the latest rejected-step observation when later
+checkpoints have no rejection; `state.work` tracks the latest checkpoint. Work
+counts deterministic checkpoints, not equal-duration operations. Initialization, individual geometry
+checks, factorizations and final validation are bounded by the operation's resource
+limits but are not interruptible within each phase. Cancellation is cooperative;
+there is no hard wall-time guarantee. Session shutdown cancels and joins its worker.
+Budget exhaustion, cancellation, a solver/geometry rejection and worker failure are
+distinct terminal outcomes. They do not publish partial geometry or certify
+infeasibility. Polling remains responsive while the worker fits.
+
+A completed diagnostic returns a report, not a prepared transaction. Use the
+existing `precise_prepare` and `precise_commit` APIs for configured-executor
+publication; preparation currently repeats planning. CPU diagnostic completion
+alone does not establish GPU execution, recovery or an independent quality gate.
+Runtime `describe_command` supplies the exact job and conflict schemas.
+
 ## Recorded original-panel result
 
 The [retained evidence](../artifacts/precise-modeling-boundary/README.md) records

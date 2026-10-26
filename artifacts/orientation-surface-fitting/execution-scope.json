@@ -1,0 +1,7 @@
+{
+  "concurrency": 4,
+  "scope": "four independent CLI processes; each surface fitting job is CPU planning regardless of configured executor; no performance comparison",
+  "binary": "artifacts/local/orientation-cli-20261026-final/mesh-cli",
+  "binary_sha256": "49b6fd35220bfbc9ae1a4d8d8a567d5524fe13e513f06e8862844b013b83323c",
+  "budget_manifest": "declared-budget.json"
+}

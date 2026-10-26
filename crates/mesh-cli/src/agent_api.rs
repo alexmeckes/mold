@@ -191,6 +191,10 @@ pub fn describe_operation(operation: &str) -> Result<Value> {
         result["schemas"]["program_edit"] = Value::Null;
         result["schemas"]["program_action"] = Value::Null;
         result["inspection_envelope"] = json!({"command":"precise_inspect_surface_fit","expected_revision":"current precise revision","executor":"cpu_planning_reference","published":false});
+        result["diagnostic_jobs"] = json!({"commands":["precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit"],"max_active_workers":1,"max_retained_jobs":1,"max_work_range":[1,1000000],"executor":"cpu_planning_reference","publication":false,"prepare_reuse":false,"native_resume":false,"cancellation":"cooperative between model checkpoints; individual guards are noninterruptible"});
+        result["schemas"]["conflicts_report"] = serde_json::to_value(schemars::schema_for!(
+            mesh_document::precise::SurfaceFitConflictReport
+        ))?;
         result["program_usage"] = json!("programs unavailable in precise_polygon_mesh_v1");
         result["usage"] = json!(
             "Begin a precise session, then precise_prepare/precise_apply with count-checked named/output/spatial face targets and independently named sample faces and pins."
@@ -198,11 +202,68 @@ pub fn describe_operation(operation: &str) -> Result<Value> {
     }
     Ok(result)
 }
+// These schema-only types describe the JSON job envelope assembled by precise_session.
+#[allow(dead_code)]
+#[derive(schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum SurfaceFitJobStatus {
+    Running,
+    Completed,
+    Rejected,
+    BudgetExhausted,
+    Cancelled,
+    Failed,
+}
+#[allow(dead_code)]
+#[derive(schemars::JsonSchema)]
+struct SurfaceFitJobState {
+    status: SurfaceFitJobStatus,
+    work: u64,
+    progress: Option<mesh_model::precise::reconstruction::BuildObservation>,
+    /// Latest rejected-step observation, retained across later checkpoints.
+    last_rejection: Option<mesh_model::precise::reconstruction::BuildObservation>,
+    report: Option<mesh_model::precise::reconstruction::Report>,
+    guard_reason: Option<String>,
+}
+#[allow(dead_code)]
+#[derive(schemars::JsonSchema)]
+struct SurfaceFitJobResponse {
+    #[schemars(range(min = 1))]
+    job_id: u64,
+    document_id: String,
+    revision: u64,
+    stale: bool,
+    executor: String,
+    published: bool,
+    diagnostics_only: bool,
+    reusable_for_prepare: bool,
+    target: Target,
+    operation: Box<SelectionOperation>,
+    #[schemars(range(min = 1, max = 1000000))]
+    max_work: u64,
+    cancel_requested: bool,
+    state: SurfaceFitJobState,
+}
 pub fn describe_command(name: &str) -> Result<Value> {
     let schema = serde_json::to_value(schemars::schema_for!(Request))?;
     let request = mesh_document::schema::focused_schema(&schema, "command", name)
         .ok_or("unknown command name")?;
     let response = match name {
+        "precise_start_surface_fit" | "precise_poll_surface_fit" | "precise_cancel_surface_fit" => {
+            let mut response = serde_json::to_value(schemars::schema_for!(SurfaceFitJobResponse))?;
+            for (field, value) in [
+                ("executor", json!("cpu_planning_reference")),
+                ("published", json!(false)),
+                ("diagnostics_only", json!(true)),
+                ("reusable_for_prepare", json!(false)),
+            ] {
+                response["properties"][field]["const"] = value;
+            }
+            response
+        }
+        "precise_inspect_surface_fit_conflicts" => serde_json::to_value(schemars::schema_for!(
+            mesh_document::precise::SurfaceFitConflictReport
+        ))?,
         "precise_inspect_influence" => serde_json::to_value(schemars::schema_for!(
             mesh_model::precise::influence::Report
         ))?,
@@ -224,13 +285,87 @@ pub fn describe_command(name: &str) -> Result<Value> {
         _ => Value::Null,
     };
     Ok(
-        json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"precise_inspect_influence"|"precise_inspect_surface_fit"|"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"}),
+        json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"precise_inspect_influence"|"precise_inspect_surface_fit"|"precise_inspect_surface_fit_conflicts"|"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"}),
     )
 }
 
 #[cfg(test)]
 mod precise_reconstruction_discovery_tests {
     use super::*;
+    #[test]
+    fn fit_job_schema_resolves_every_local_reference_and_types_observations() {
+        fn check_refs(value: &Value, root: &Value) {
+            match value {
+                Value::Object(map) => {
+                    if let Some(reference) = map.get("$ref").and_then(Value::as_str) {
+                        assert!(
+                            reference.starts_with('#'),
+                            "unexpected external reference {reference}"
+                        );
+                        assert!(
+                            root.pointer(&reference[1..]).is_some(),
+                            "unresolved {reference}"
+                        );
+                    }
+                    for value in map.values() {
+                        check_refs(value, root);
+                    }
+                }
+                Value::Array(values) => {
+                    for value in values {
+                        check_refs(value, root);
+                    }
+                }
+                _ => (),
+            }
+        }
+        for command in [
+            "precise_start_surface_fit",
+            "precise_poll_surface_fit",
+            "precise_cancel_surface_fit",
+        ] {
+            let response = describe_command(command).unwrap();
+            let schema = &response["result_payload_schema"];
+            check_refs(schema, schema);
+            let definitions = schema["$defs"].as_object().unwrap();
+            let observation = definitions
+                .values()
+                .find(|v| {
+                    v["properties"]["projected_residual"].is_object()
+                        && v["properties"]["phase"].is_object()
+                })
+                .unwrap();
+            for field in [
+                "phase",
+                "work",
+                "rejection",
+                "iteration",
+                "block",
+                "attempt",
+            ] {
+                assert!(
+                    observation["properties"][field].is_object(),
+                    "missing observation {field}"
+                );
+            }
+            let state = definitions
+                .values()
+                .find(|v| v["properties"]["last_rejection"].is_object())
+                .unwrap();
+            for field in ["progress", "last_rejection", "report"] {
+                assert!(
+                    state["properties"][field].to_string().contains("$ref"),
+                    "untyped {field}"
+                );
+            }
+            assert!(schema["properties"]["target"].to_string().contains("$ref"));
+            assert!(
+                schema["properties"]["operation"]
+                    .to_string()
+                    .contains("$ref")
+            );
+        }
+    }
     #[test]
     fn precise_fit_discovery_keeps_typed_inspections_and_no_legacy_preflight() {
         let description = describe_operation("subdivision_surface_fit").unwrap();
@@ -239,11 +374,22 @@ mod precise_reconstruction_discovery_tests {
         assert!(description["schemas"]["operation"].is_object());
         assert!(description["schemas"]["selection_operation"].is_object());
         assert!(description["schemas"]["program_edit"].is_null());
-        for command in ["precise_inspect_surface_fit", "precise_inspect_influence"] {
+        for command in [
+            "precise_inspect_surface_fit",
+            "precise_inspect_surface_fit_conflicts",
+            "precise_start_surface_fit",
+            "precise_poll_surface_fit",
+            "precise_cancel_surface_fit",
+            "precise_inspect_influence",
+        ] {
             let response = describe_command(command).unwrap();
             assert!(response["request_schema"].is_object());
             assert!(response["result_payload_schema"].is_object());
-            assert_eq!(response["payload_field"], "report");
+            if command.starts_with("precise_inspect_") {
+                assert_eq!(response["payload_field"], "report");
+            } else {
+                assert!(response["payload_field"].is_null());
+            }
         }
         let influence = describe_command("precise_inspect_influence").unwrap();
         assert!(influence["result_payload_schema"]["properties"]["samples"].is_object());

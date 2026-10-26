@@ -1,0 +1,198 @@
+{
+  "status": "passed",
+  "distinct_focused_rust_tests": 115,
+  "python_tests": 152,
+  "actual_metal_tests": 2,
+  "full_workspace_runtime_suite": "not rerun",
+  "cargo_executor": "root host; Rust1.98.1, CARGO_PROFILE_RELEASE_LTO=off",
+  "gpu_executor": "Apple M5 Pro / Metal; no fallback",
+  "quick": "quick/summary.json",
+  "checks": [
+    {
+      "log": "model-final-v3.log",
+      "passing_tests": 61,
+      "new_distinct_tests": 61,
+      "tests": [
+        "precise::fairing::tests::persisted_bending_rows_decode_lossless_ids_and_reject_duplicate_keys",
+        "precise::dimensional::publication_tests::decoded_corners_retain_strict_positive_area_frame",
+        "precise::dimensional::core_selection_tests::collar_never_reaches_frozen_full_profile_boundary",
+        "precise::influence::tests::boundary_vertex_and_edge_masks_are_analytical",
+        "precise::dimensional::publication_tests::compensated_pair_retains_small_tail_and_rejects_lost_tail",
+        "precise::dimensional::attribute_transfer_tests::precise_patch_rejects_retiring_internal_seams",
+        "precise::dimensional::publication_tests::decoded_residual_must_retain_authored_fixed_point_tolerance",
+        "precise::influence::tests::high_ids_and_sub_f32_target_differences_survive_report_json",
+        "precise::influence::tests::independent_face_center_weights_and_fixed_target_error",
+        "precise::influence::tests::malformed_samples_and_domains_reject_without_mutation",
+        "precise::influence::tests::translated_mixed_sample_matches_reconstruction_evaluation_bit_exactly",
+        "precise::queries::tests::binary64_bounds_distinguish_vertices_below_f32_spacing",
+        "precise::dimensional::attribute_transfer_tests::precise_patch_preserves_affine_fields_material_shading_and_boundary_masks",
+        "precise::queries::tests::face_and_edge_modes_use_inclusive_aabb_semantics",
+        "precise::queries::tests::invalid_bounds_and_unsupported_queries_reject",
+        "precise::influence::tests::free_pinned_and_outside_patch_influence_are_distinguished",
+        "precise::reconstruction::orientation_fit::tests::normalized_cross_and_edge_jacobians_match_independent_central_differences",
+        "precise::reconstruction::diagnostics::tests::normal_only_orientation_keeps_original_sample_validation",
+        "precise::reconstruction::diagnostics::tests::diagnostic_distance_uses_hypot_and_rejects_unrepresentable_finite_target_difference",
+        "precise::blending::tests::rejects_overlaps_bad_rows_and_displacement",
+        "precise::reconstruction::tests::coupled_spd_step_rejects_nonfinite_and_overbudget_inputs",
+        "precise::reconstruction::tests::coupled_spd_step_solves_three_rhs_with_frozen_exterior",
+        "precise::reconstruction::diagnostics::tests::identical_triangle_disjoint_orientation_targets_report_both_indices",
+        "precise::reconstruction::tests::contradictory_shared_frame_spans_reject_even_with_loose_error",
+        "precise::reconstruction::diagnostics::tests::orientation_opposite_normal_without_tangent_is_a_valid_unresolved_request",
+        "precise::blending::tests::exact_noop_rows_keep_empty_recipes_and_source_bits",
+        "precise::reconstruction::diagnostics::tests::rigid_contract_conflict_does_not_claim_infeasibility_of_overlapping_error_balls",
+        "precise::fairing::tests::impossible_authored_target_rejects_without_source_mutation",
+        "precise::reconstruction::tests::orientation_normal_only_rejects_malformed_original_sample_addresses",
+        "precise::reconstruction::tests::controlled_build_is_canonical_and_cancel_budget_never_return_candidates",
+        "precise::reconstruction::tests::orientation_without_center_has_no_frozen_position_or_span_targets",
+        "precise::reconstruction::tests::legacy_omitted_mode_params_and_persisted_check_roundtrip_canonically",
+        "precise::blending::tests::boundary_metadata_survives_and_checks_actual_decoded_geometry",
+        "precise::reconstruction::tests::persisted_cardinality_preflight_rejects_oversized_domains",
+        "precise::reconstruction::tests::zero_weight_controls_cannot_anchor_or_perturb_sample_value",
+        "precise::subdivision::tests::analytical_cube_stencils_and_closed_child_geometry",
+        "precise::subdivision::tests::partial_components_and_fractional_creases_reject",
+        "precise::subdivision::tests::plane_boundary_stencils_and_nondefault_corner_fields_and_masks",
+        "precise::subdivision::tests::stencil_source_count_and_coordinate_conditioning_remain_bounded",
+        "precise::tests::canonical_exact_contacts_reject_overlapping_disconnected_faces",
+        "precise::tests::canonical_geometry_survives_below_world_f32_spacing",
+        "precise::tests::finite_operands_with_overflowing_two_sum_reject_before_publication",
+        "precise::tests::precise_plan_rejects_duplicate_roles_and_dangling_provenance",
+        "precise::tests::source_anchor_provenance_cannot_be_replaced_by_target",
+        "precise::blending::tests::authored_depth_spacing_and_falloff_change_f64_targets",
+        "precise::reconstruction::tests::decoded_authored_error_and_orientation_are_strict",
+        "precise::fairing::tests::active_displacement_ball_has_decodable_feasible_translated_iterate",
+        "precise::fairing::tests::inconsistent_error_metadata_and_forged_motion_audit_reject",
+        "precise::fairing::tests::decoded_constraint_guard_rejects_sub_recipe_budget_error",
+        "precise::fairing::tests::persisted_metadata_fields_and_fixed_signed_zero_are_guarded",
+        "precise::reconstruction::tests::signed_zero_source_and_attribute_forgery_reject",
+        "precise::blending::tests::precise_rows_preserve_fields_pins_and_authored_spacing",
+        "precise::fairing::tests::binary64_targets_and_fixed_fields_survive_decoded_fairing",
+        "precise::reconstruction::tests::precise_frame_spans_and_authored_targets_are_audited",
+        "precise::reconstruction::tests::unreachable_conflicting_and_nonfinite_targets_reject",
+        "precise::reconstruction::tests::independently_authored_frame_matches_literal_rotated_corners",
+        "precise::reconstruction::tests::moving_f64_frame_can_increase_bending_while_converging",
+        "precise::reconstruction::tests::orientation_fits_independently_authored_curved_frame_and_retains_source",
+        "precise::reconstruction::tests::coupled_motion_crosses_eighty_one_control_block_interface",
+        "precise::reconstruction::tests::orientation_couples_literal_position_and_curved_normal_with_strict_conflict_rejection",
+        "precise::reconstruction::tests::broader_disk_preserves_fixed_fields_and_lossless_metadata"
+      ]
+    },
+    {
+      "log": "diagnostics-final.log",
+      "passing_tests": 6,
+      "new_distinct_tests": 1,
+      "tests": [
+        "precise::reconstruction::diagnostics::tests::normal_only_orientation_keeps_original_sample_validation",
+        "precise::reconstruction::diagnostics::tests::diagnostic_distance_uses_hypot_and_rejects_unrepresentable_finite_target_difference",
+        "precise::reconstruction::diagnostics::tests::fixed_orientation_diagnostic_uses_normalized_authored_tangent_without_projection",
+        "precise::reconstruction::diagnostics::tests::orientation_opposite_normal_without_tangent_is_a_valid_unresolved_request",
+        "precise::reconstruction::diagnostics::tests::identical_triangle_disjoint_orientation_targets_report_both_indices",
+        "precise::reconstruction::diagnostics::tests::rigid_contract_conflict_does_not_claim_infeasibility_of_overlapping_error_balls"
+      ]
+    },
+    {
+      "log": "document-integration.log",
+      "passing_tests": 3,
+      "new_distinct_tests": 3,
+      "tests": [
+        "curved_orientation_document_recovery_preserves_fields_and_cc1_authored_center",
+        "precise_set_targets_enforce_each_count_kind_and_structural_budget_without_mutation",
+        "precise_fit_inspection_preview_replay_native_continuation_and_atomic_rejection"
+      ]
+    },
+    {
+      "log": "document-final-v3.log",
+      "passing_tests": 1,
+      "new_distinct_tests": 0,
+      "tests": [
+        "curved_orientation_document_recovery_preserves_fields_and_cc1_authored_center"
+      ]
+    },
+    {
+      "log": "document-unit.log",
+      "passing_tests": 7,
+      "new_distinct_tests": 7,
+      "tests": [
+        "precise::tests::unsupported_commands_and_count_checks_publish_nothing",
+        "precise::tests::allocator_highwater_and_cross_session_previews_are_retained",
+        "precise::tests::preview_atomicity_replay_history_and_recovery",
+        "precise::tests::explicit_resource_limits_reject_atomically_and_duplicate_names_reject",
+        "precise::tests::rechecksummed_native_corruption_is_rejected_without_panics",
+        "precise::tests::rechecksummed_abandoned_branch_cannot_reuse_allocated_ids",
+        "precise::tests::actual_subdivision_preserves_private_source_native_replay_and_highwater"
+      ]
+    },
+    {
+      "log": "schema.log",
+      "passing_tests": 20,
+      "new_distinct_tests": 20,
+      "tests": [
+        "schema::tests::every_operation_has_a_semantic_contract_and_deserializable_example",
+        "schema::tests::curved_profile_sections_discover_all_api_shapes",
+        "schema::tests::quad_detail_graph_discovery_exposes_semantic_nodes_and_scalar_controls",
+        "schema::tests::surface_profiles_discovery_exposes_all_typed_api_shapes",
+        "schema::tests::quad_route_discovery_exposes_all_layers_and_lossless_controls",
+        "schema::tests::game_surface_and_edit_variants_have_contracts",
+        "schema::tests::authored_surface_profile_paths_discovery_exposes_typed_contracts",
+        "schema::tests::quad_profile_network_schema_keeps_semantic_station_and_scalar_cap_definitions",
+        "schema::tests::quad_profile_network_discovery_exposes_local_faces_graph_target_and_scalar_controls",
+        "schema::tests::extended_profiles_discovery_exposes_all_typed_api_shapes",
+        "schema::tests::quad_profile_graph_discovery_exposes_local_faces_graph_target_and_scalar_controls",
+        "schema::tests::profile_graph_full_bundle_preserves_distinct_numeric_and_scalar_parameter_definitions",
+        "schema::tests::unknown_operation_has_discovery_guidance",
+        "schema::tests::authored_path_finishing_preserves_legacy_discovery_and_rejects_unknown_fields",
+        "schema::tests::modeling_composition_discovery_exposes_typed_contracts",
+        "schema::tests::controlled_curved_bevel_discovery_exposes_semantic_controls_and_roles",
+        "schema::tests::transition_controls_discover_direct_named_and_scalar_program_shapes",
+        "schema::tests::curved_modeling_discovery_exposes_all_api_shapes_scalars_and_output_roles",
+        "schema::tests::connected_curved_bevel_discovery_exposes_semantic_controls_and_roles",
+        "schema::tests::focused_operation_schemas_have_only_reachable_resolved_definitions"
+      ]
+    },
+    {
+      "log": "document-mode-final.log",
+      "passing_tests": 4,
+      "new_distinct_tests": 4,
+      "tests": [
+        "program_constrained_form::surface_fit_wire_tests::default_frame_mode_preserves_historical_json",
+        "program_constrained_form::tests::scalar_compilation_keeps_authored_controls_in_f64",
+        "program_constrained_form::tests::named_wrappers_preserve_authored_f64_and_resolve_all_samples",
+        "program_constrained_form::tests::all_four_regenerate_replay_and_reject_bad_sample_atomically"
+      ]
+    },
+    {
+      "log": "cli-unit-final.log",
+      "passing_tests": 16,
+      "new_distinct_tests": 16,
+      "tests": [
+        "protocol::tests::oversized_request_is_drained",
+        "precise_session::tests::diagnostic_progress_preserves_only_latest_rejection_across_checkpoints",
+        "protocol::tests::strict_request_schema",
+        "precise_session::tests::diagnostic_job_cancel_survives_missing_document_and_preserves_history",
+        "inspect::tests::analytic_measurements_and_boundary_loops",
+        "inspect::tests::export_preserves_large_ids_and_escapes_embedded_json",
+        "inspect::shading_export_tests::obj_and_viewer_use_derived_normals_and_declared_diagonal",
+        "capabilities::tests::curved_operations_are_discoverable_in_the_typed_catalog",
+        "precise_session::tests::precise_mode_never_returns_legacy_mesh_and_rejects_unsupported_edits",
+        "precise_session::tests::precise_preview_commit_revision_and_stale_token",
+        "agent_api::precise_reconstruction_discovery_tests::fit_job_schema_resolves_every_local_reference_and_types_observations",
+        "precise_session::tests::precise_finishing_discovery_and_query_counts_are_revision_safe",
+        "precise_session::tests::precise_reconstruction_discovery_in_both_session_modes",
+        "precise_session::tests::precise_reconstruction_inspectors_guard_revision_and_leave_native_state_unchanged",
+        "precise_session::tests::precise_cube_subdivision_is_discoverable_and_publishes_named_quads",
+        "agent_api::precise_reconstruction_discovery_tests::precise_fit_discovery_keeps_typed_inspections_and_no_legacy_preflight"
+      ]
+    },
+    {
+      "log": "gpu-orientation-final.log",
+      "passing_tests": 3,
+      "new_distinct_tests": 3,
+      "tests": [
+        "curved_orientation_strict_motion_bound_rejects_without_changing_source",
+        "actual_metal_curved_orientation_changes_curvature_and_preserves_fixed_controls",
+        "actual_gpu_broad_f64_fit_matches_reference_and_preserves_attributes_and_fixed_bits"
+      ]
+    }
+  ],
+  "workflow_execution": "separate README and summary; bounded CPU diagnostics run concurrently with some root checks; no performance claim",
+  "workflow_outcome": "All four original/Y reference/Metal-configured jobs cancelled after the declared600second fitting window; exact post-run mesh and revision unchanged; no published candidate or new quality/recovery gate."
+}

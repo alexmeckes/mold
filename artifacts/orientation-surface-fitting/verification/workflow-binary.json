@@ -1,0 +1,6 @@
+{
+  "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/orientation-cli-20261026-final/mesh-cli",
+  "sha256": "49b6fd35220bfbc9ae1a4d8d8a567d5524fe13e513f06e8862844b013b83323c",
+  "build_log": "artifacts/local/orientation-build-20261026/cli-build.log",
+  "note": "Contains final solver and decoded-objective report; predates the fixed-support diagnostic tangent correction and final test/formatting changes. See ../verification.md for exact scope."
+}

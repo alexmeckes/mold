@@ -1,0 +1,82 @@
+[
+  {
+    "name": "clippy-v2",
+    "command": [
+      "cargo",
+      "clippy",
+      "--workspace",
+      "--all-targets",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "model-v2",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-model",
+      "--lib",
+      "precise::"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "document-integration",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-document",
+      "--test",
+      "precise_orientation",
+      "--test",
+      "precise_reconstruction"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "document-unit",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-document",
+      "--lib",
+      "precise::"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "schema",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-document",
+      "--lib",
+      "schema::"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "document-mode",
+    "command": [
+      "cargo",
+      "test",
+      "--release",
+      "-p",
+      "mesh-document",
+      "--lib",
+      "program_constrained_form::"
+    ],
+    "exit_code": 101
+  }
+]

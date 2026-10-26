@@ -44,6 +44,11 @@ pub struct ConstrainedFair<T, S, A = S> {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SurfaceFit {
+    #[serde(
+        default,
+        skip_serializing_if = "mesh_model::precise::reconstruction::FrameMode::is_default"
+    )]
+    pub frame_mode: mesh_model::precise::reconstruction::FrameMode,
     pub constraints: JointFit<String, f64, f32>,
     pub bending_weight: f64,
 }
@@ -788,5 +793,24 @@ pub(crate) mod tests {
         params.pairs[0].gap = Scalar::Literal(exact);
         let params = params.clone();
         assert_eq!(params.compile(&program).unwrap().pairs[0].gap, exact);
+    }
+}
+
+#[cfg(test)]
+mod surface_fit_wire_tests {
+    use super::*;
+    #[test]
+    fn default_frame_mode_preserves_historical_json() {
+        // Historical solver controls are f32; compare their canonical wire values.
+        let old = serde_json::json!({"constraints":{"positions":[],"frames":[],"views":[],"max_angle_radians":0.1,"solver":{"regularization":0.01f32,"iterations":8,"tolerance":0.0001f32,"max_displacement":0.1f32,"max_error":0.01f32}},"bending_weight":0.0});
+        let mut params: SurfaceFit = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&params).unwrap(), old);
+        params.frame_mode = mesh_model::precise::reconstruction::FrameMode::Orientation;
+        let encoded = serde_json::to_value(&params).unwrap();
+        assert_eq!(encoded["frame_mode"], "orientation");
+        assert_eq!(
+            serde_json::from_value::<SurfaceFit>(encoded).unwrap(),
+            params
+        );
     }
 }

@@ -1,0 +1,19 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 1m 18s
+     Running tests/precise_orientation.rs (target/release/deps/precise_orientation-d50e515bf2a9d14e)
+
+running 1 test
+test curved_orientation_document_recovery_preserves_fields_and_cc1_authored_center has been running for over 60 seconds
+test curved_orientation_document_recovery_preserves_fields_and_cc1_authored_center ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 121.72s
+
+     Running tests/precise_reconstruction.rs (target/release/deps/precise_reconstruction-e6443b923b9c98e9)
+
+running 2 tests
+test precise_set_targets_enforce_each_count_kind_and_structural_budget_without_mutation ... ok
+test precise_fit_inspection_preview_replay_native_continuation_and_atomic_rejection ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 36.24s
+

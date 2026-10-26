@@ -1,0 +1,10 @@
+{
+  "fixture": "original",
+  "source_sha256": "94e5069fdf30ddecc5d93c1fd4af33c931a625c4f47ce11758a6d56e1d3f7385",
+  "retained_operation_sha256": "d3a546e2c9d56bb8f732018cc2d56fd0349b8574314eda668265b57e39db0a3b",
+  "orientation_operation_sha256": "5a604ae416435d43c0f4f2e189c5df9dfaada5d06525b5b68f1739f0ccce6f4c",
+  "only_change": "params.frame_mode=orientation",
+  "source_f64_and_authored_constraints_and_solver_bounds_exact": true,
+  "frozen_gate_samples": 2890,
+  "frozen_gate": "unchanged; exactly one CC pass; unexecuted until publication"
+}

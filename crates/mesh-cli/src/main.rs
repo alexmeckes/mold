@@ -76,6 +76,10 @@ impl Executor for Backend {
     }
 }
 struct Session {
+    fit_job: Option<precise_session::FitJob>,
+    next_fit_job: u64,
+    #[cfg(test)]
+    fit_checkpoint_hook: Option<std::sync::Arc<dyn Fn() + Send + Sync>>,
     precise: Option<mesh_document::precise::PreciseDocumentV1>,
     precise_pending: BTreeMap<String, mesh_document::precise::PrecisePreparedV1>,
     document: Document,
@@ -88,6 +92,10 @@ impl Session {
         Ok(Self {
             document: Document::new(PolyMesh::default())?,
             precise: None,
+            fit_job: None,
+            next_fit_job: 0,
+            #[cfg(test)]
+            fit_checkpoint_hook: None,
             precise_pending: BTreeMap::new(),
             backend: Backend::new(reference)?,
             pending: BTreeMap::new(),
@@ -129,6 +137,10 @@ impl Session {
             Request::PreciseBegin { .. }
             | Request::PreciseInspectFairing { .. }
             | Request::PreciseInspectSurfaceFit { .. }
+            | Request::PreciseInspectSurfaceFitConflicts { .. }
+            | Request::PreciseStartSurfaceFit { .. }
+            | Request::PrecisePollSurfaceFit { .. }
+            | Request::PreciseCancelSurfaceFit { .. }
             | Request::PreciseInspectInfluence { .. }
             | Request::PreciseInspect {}
             | Request::PreciseGetMesh {}

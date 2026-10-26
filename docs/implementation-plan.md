@@ -50,6 +50,22 @@ remain unexecuted; the timeout does not establish infeasibility.
 The original 208-target construction catalog remains immutable history, not a claim
 that every interior cage position stays pinned during a subsequently authorized fit.
 
+[Independent orientation fitting](precise-modeling.md#independent-orientation-constraints-and-private-jobs)
+now separates finite-triangle normal/tangent constraints from rigid source spans.
+Optional centers and position targets remain explicit f64 constraints; omitted
+orientation centers add no position constraint. Named conflict inspection exposes
+fixed support and necessary pairwise conflicts without claiming nonlinear
+feasibility. Private CPU jobs expose checkpoints, retained rejected-step reasons,
+cancellation and deterministic work budgets. They publish nothing; ordinary
+prepare/commit still repeats planning and validates through the configured executor.
+The [bounded orientation attempts](../artifacts/orientation-surface-fitting/README.md)
+pass conflict inspection and enter fitting on both unchanged fixtures. All four
+CPU/Metal-configured jobs cancel after their ten-minute fitting window with exact
+post-run mesh preservation. Rejected steps hit fold and frozen-source orientation
+guards. No candidate returns, so publication, new recovery and frozen CC1 fidelity
+gates remain unexecuted. This establishes observable bounded attempts, not surface
+acceptance or an infeasibility proof.
+
 The remaining dependencies are concrete:
 
 1. Establish original-panel surface fidelity with the unchanged original and Y

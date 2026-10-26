@@ -88,7 +88,9 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "requires_precise_session": true,
             "geometry": "precise_polygon_mesh_v1",
             "preflight_supported": false,
-            "inspections": ["precise_inspect_surface_fit", "precise_inspect_influence"]
+            "inspections": ["precise_inspect_surface_fit", "precise_inspect_surface_fit_conflicts", "precise_inspect_influence"],
+            "diagnostic_jobs": ["precise_start_surface_fit", "precise_poll_surface_fit", "precise_cancel_surface_fit"],
+            "maximum_active_workers": 1, "maximum_retained_jobs": 1, "diagnostics_only": true
         }
     });
     let modeling_primitives = json!({

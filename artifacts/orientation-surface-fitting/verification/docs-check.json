@@ -1,0 +1,170 @@
+{
+  "status": "passed",
+  "executor": "Python standard library on root host CPU; no Cargo or runtime engine checks",
+  "baseline_revision": "f9d2747be9ef5f14a55f164313e7f51252c9c68f",
+  "checked_documents": [
+    {
+      "document": "README.md",
+      "local_links_checked": 40,
+      "existing_heading_anchor_count": 5,
+      "preserved_existing_anchors": [
+        "geometry--an-ai-first-mesh-kernel-in-rust",
+        "repository-map",
+        "start-here",
+        "verify-a-change",
+        "what-works"
+      ],
+      "added_anchors": [],
+      "removed_anchors": [],
+      "baseline": "HEAD"
+    },
+    {
+      "document": "docs/agent-guide.md",
+      "local_links_checked": 140,
+      "existing_heading_anchor_count": 31,
+      "preserved_existing_anchors": [
+        "agent-and-client-guide",
+        "anatomy-modeling",
+        "authored-surface-paths",
+        "bevels-patches-and-shells",
+        "boundary-connections-and-support-cuts",
+        "boundary-extrusion-and-integrated-details",
+        "character-state-and-derived-data",
+        "choose-the-layer",
+        "curved-character-regions",
+        "dimensional-junctions-and-multiple-blending-rows",
+        "directional-frame-and-view-controls",
+        "discover-before-constructing-requests",
+        "extend-an-operation-across-layers",
+        "facial-modeling-controls",
+        "flexible-quad-connections",
+        "joint-constraints-brushes-and-rim-gaps",
+        "local-quad-contours",
+        "local-topology-and-shaping",
+        "modeling-task-notes",
+        "organic-character-continuation",
+        "profile-junction-cores-and-joining-rows",
+        "quad-shape-control",
+        "revisions-previews-and-recovery",
+        "run-a-small-reference-session",
+        "select-semantically-and-check-cardinality",
+        "sources-of-truth",
+        "subdivision-ready-topology",
+        "subdivision-surface-controls",
+        "surface-following-regions",
+        "surface-topology-transitions",
+        "verify-and-leave-reproducible-outputs"
+      ],
+      "added_anchors": [],
+      "removed_anchors": [],
+      "baseline": "HEAD"
+    },
+    {
+      "document": "docs/implementation-plan.md",
+      "local_links_checked": 53,
+      "existing_heading_anchor_count": 21,
+      "preserved_existing_anchors": [
+        "articulated-game-asset-status",
+        "current-priority-core-modeling",
+        "decisions-to-revisit-after-evidence",
+        "implementation-plan-for-the-rust-mesh-kernel",
+        "m0-establish-contracts-and-experiments",
+        "m1-prove-gpu-topology-mutation-in-rust",
+        "m2-establish-production-storage-and-gpu-transactions",
+        "m3-add-documents-and-a-headless-command-loop",
+        "m4-deliver-a-small-complete-modeling-loop",
+        "m5-establish-geometric-validity-checks",
+        "m6-expand-modeling-coverage",
+        "m7-evaluate-and-package-ai-editing",
+        "m8-implement-owned-mesh-booleans",
+        "m9-scale-the-gpu-execution-system",
+        "mesh-editing-primitives",
+        "modular-game-asset-status",
+        "original-first-implementation-slice-historical-plan",
+        "performance-targets",
+        "prior-experiments-and-release-gates",
+        "release-outcomes",
+        "test-strategy"
+      ],
+      "added_anchors": [],
+      "removed_anchors": [],
+      "baseline": "HEAD"
+    },
+    {
+      "document": "docs/precise-modeling.md",
+      "local_links_checked": 2,
+      "existing_heading_anchor_count": 8,
+      "preserved_existing_anchors": [
+        "api-entry-and-recovery",
+        "current-bounds",
+        "explicit-precise-modeling-boundary",
+        "local-finishing",
+        "precise-finishing-result",
+        "recorded-original-panel-result",
+        "reference-guided-reconstruction",
+        "representation-and-execution"
+      ],
+      "added_anchors": [
+        "independent-orientation-constraints-and-private-jobs"
+      ],
+      "removed_anchors": [],
+      "baseline": "HEAD"
+    },
+    {
+      "document": "docs/verification-history.md",
+      "local_links_checked": 83,
+      "existing_heading_anchor_count": 1,
+      "preserved_existing_anchors": [
+        "recorded-verification"
+      ],
+      "added_anchors": [],
+      "removed_anchors": [],
+      "baseline": "HEAD"
+    },
+    {
+      "document": "scripts/README.md",
+      "local_links_checked": 12,
+      "existing_heading_anchor_count": 3,
+      "preserved_existing_anchors": [
+        "choose-a-check",
+        "inverse-profile-chart-checks",
+        "verification-scripts"
+      ],
+      "added_anchors": [],
+      "removed_anchors": [],
+      "baseline": "HEAD"
+    },
+    {
+      "document": "artifacts/orientation-surface-fitting/README.md",
+      "local_links_checked": 16,
+      "existing_heading_anchor_count": 0,
+      "preserved_existing_anchors": [],
+      "added_anchors": [
+        "execution-and-interpretation",
+        "inputs-and-retained-records",
+        "orientation-only-surface-fitting-bounded-workflow-evidence",
+        "supported-controls-and-remaining-acceptance"
+      ],
+      "removed_anchors": [],
+      "baseline": "new document"
+    },
+    {
+      "document": "artifacts/orientation-surface-fitting/verification.md",
+      "local_links_checked": 6,
+      "existing_heading_anchor_count": 0,
+      "preserved_existing_anchors": [],
+      "added_anchors": [
+        "focused-checks",
+        "orientation-fitting-verification",
+        "review-and-superseded-checks",
+        "workflow-and-binary-scope"
+      ],
+      "removed_anchors": [],
+      "baseline": "new document"
+    }
+  ],
+  "document_count": 8,
+  "local_link_count": 352,
+  "preserved_existing_anchor_count": 69,
+  "errors": []
+}
