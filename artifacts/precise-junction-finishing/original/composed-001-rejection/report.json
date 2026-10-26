@@ -1,0 +1,253 @@
+{
+  "binary_sha256": "28db3487a0983d0c7207723bea6facf834c9c9fc33108d6740d8b5fb64c8d913",
+  "candidate_native_sha256": "82c0ca1e42e3014918efc2c6f516338ee6b4ed2debf5b47de7d477947e40fea3",
+  "authored_stages_sha256": "391bc2e45080ac147d3e1c976033e8454d8a66ea4e4395062eb37c5975c419c4",
+  "alternate_stages_sha256": [],
+  "optimization": "paused",
+  "original_inputs": {
+    "source_sha256": {
+      "artifacts/inverse-profile-charts/source/fixture.json.gz": "8a65456e712a67179b32e4a539ffb7fe4f4181e36b7196cecccd5fc30e1c04cd",
+      "artifacts/inverse-profile-charts/original/attempted-program.json.gz": "2b65c7be63569b6faf70f7460587278c830e884d124e9385e7e469602f60e30d",
+      "artifacts/inverse-profile-charts/original/source.mesh.json.gz": "551aaad2c5ba5b81e7e6279056366560426f9974957d7f6970ecc874948dfbd4",
+      "artifacts/surface-topology-transitions/workflow/authored-surface-paths.jsonl": "9c5d5cda5dd1ca0b4869b51ab1ab4a10400f1c861e69fa70de0a523fdf331f84",
+      "artifacts/surface-topology-transitions/workflow/authored-path-finishing.jsonl": "3f26c3bbfbdd816df5f83d472b0b6aabfdb323208f8c21910c8c079d0d862aaf",
+      "artifacts/surface-topology-transitions/workflow/reference/legacy-cage/model.mesh.json.gz": "f0ea01eb52eaf245d708acbcfdfedb0485cecf0f63e8c3803e8a2bac40270f00",
+      "artifacts/surface-topology-transitions/workflow/reference/source/model.mesh.json.gz": "317638b56778ef3999c3b188bb29ab12311bb7d77e364658e7b82181f6724090",
+      "artifacts/surface-topology-transitions/workflow/reference/quality_transitioned/model.mesh.json.gz": "43e86bd00966cd80570e6430620ee4874f4bedc65f2128bbf27f3113fc12c971"
+    },
+    "coarse_target_proof": {
+      "target_count": 208,
+      "all_vertex_keys_and_ideal_f64_bits_unchanged": true,
+      "coarse_scale_f64_bits_unchanged": true,
+      "coarse_scale": 0.009180701043976489,
+      "canonical_target_bits_sha256": "cc9ed96ecd279680f8a47de95a5500a56eaec07f87257c62246d54903c7c627a",
+      "catalog_transport_sha256": "26386c3b6fd6614ce76f8ce25f76b1d978cf2d0be18afd9ab188e35a71aa1c52"
+    },
+    "authored_parameters_sha256": "dc2a674ff5d072fdadd8b598c943afd77c572f4df8532b9d92eff0ada18b35c3",
+    "frozen_quality_targets_sha256": "ee5d949f15216e50aebba0cdfe98e6653a6a61ae7a986c639cb9c8103da4b40e"
+  },
+  "reference": {
+    "status": "operation_rejected",
+    "stage": "finish_0",
+    "fixture": "original",
+    "primary_subdivision_passes": 1,
+    "executor": {
+      "backend": "explicit-reference",
+      "adapter": null
+    },
+    "precise_capabilities": {
+      "adapter": null,
+      "backend": "explicit-reference",
+      "document_id": "32735aa52d7dc3c13a037896cfcc86f9",
+      "geometry": "precise_polygon_mesh_v1",
+      "operations": [
+        "dimensional_profile_junction",
+        "subdivide",
+        "boundary_blending_rows",
+        "subdivision_constrained_fair"
+      ],
+      "precise_geometry": {
+        "active": true,
+        "capability": "precise_polygon_mesh_v1",
+        "entry_commands": [
+          "precise_begin",
+          "precise_load"
+        ],
+        "export": false,
+        "maximum_checkpoint_bytes": 67108864,
+        "maximum_commands_per_transaction": 256,
+        "maximum_named_outputs": 4096,
+        "maximum_named_selections": 4096,
+        "maximum_retained_transactions": 4096,
+        "operations": [
+          "dimensional_profile_junction",
+          "subdivide",
+          "boundary_blending_rows",
+          "subdivision_constrained_fair"
+        ],
+        "programs": false,
+        "representation": "f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))",
+        "schema_version": 1,
+        "shell": false,
+        "source_requirement": "operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components",
+        "subdivision": true,
+        "supported_commands": [
+          "precise_inspect",
+          "precise_inspect_fairing",
+          "precise_get_mesh",
+          "precise_resolve",
+          "precise_apply",
+          "precise_prepare",
+          "precise_commit",
+          "precise_discard",
+          "precise_undo",
+          "precise_redo",
+          "precise_save",
+          "precise_load",
+          "capabilities",
+          "schema",
+          "describe_operation",
+          "describe_command"
+        ],
+        "supported_document_commands": [
+          "operation:dimensional_profile_junction",
+          "operation:subdivide",
+          "operation:boundary_blending_rows",
+          "operation:subdivision_constrained_fair",
+          "set_selection",
+          "select_output",
+          "select_target:named/output/spatial_bounds",
+          "apply_to_target:dimensional_profile_junction",
+          "apply_to_target:subdivide",
+          "apply_to_target:boundary_blending_rows",
+          "apply_to_target:subdivision_constrained_fair"
+        ],
+        "target_sources": [
+          "named",
+          "output",
+          "query:face_bounds",
+          "query:edge_bounds",
+          "query:vertex_bounds"
+        ],
+        "unsupported_commands": "rejected; no conversion to legacy mesh"
+      },
+      "queries": [
+        "face_bounds",
+        "edge_bounds",
+        "vertex_bounds"
+      ],
+      "revision": 4,
+      "schema_version": 1
+    },
+    "attempts": [],
+    "stages": [],
+    "rejection": {
+      "diagnostic": {
+        "code": "unsupported_operation",
+        "condition": "quad is degenerate, folded, or has an ambiguous near-right-angle fold"
+      },
+      "error": "model: unsupported operation: quad is degenerate, folded, or has an ambiguous near-right-angle fold",
+      "ok": false,
+      "revision": 4
+    }
+  },
+  "metal": {
+    "status": "operation_rejected",
+    "stage": "finish_0",
+    "fixture": "original",
+    "primary_subdivision_passes": 1,
+    "executor": {
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      }
+    },
+    "precise_capabilities": {
+      "adapter": {
+        "backend": "Metal",
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "driver_info": "",
+        "name": "Apple M5 Pro"
+      },
+      "backend": "wgpu recipe construction + CPU logical planning/validation",
+      "document_id": "32735aa52d7dc3c13a037896cfcc86f9",
+      "geometry": "precise_polygon_mesh_v1",
+      "operations": [
+        "dimensional_profile_junction",
+        "subdivide",
+        "boundary_blending_rows",
+        "subdivision_constrained_fair"
+      ],
+      "precise_geometry": {
+        "active": true,
+        "capability": "precise_polygon_mesh_v1",
+        "entry_commands": [
+          "precise_begin",
+          "precise_load"
+        ],
+        "export": false,
+        "maximum_checkpoint_bytes": 67108864,
+        "maximum_commands_per_transaction": 256,
+        "maximum_named_outputs": 4096,
+        "maximum_named_selections": 4096,
+        "maximum_retained_transactions": 4096,
+        "operations": [
+          "dimensional_profile_junction",
+          "subdivide",
+          "boundary_blending_rows",
+          "subdivision_constrained_fair"
+        ],
+        "programs": false,
+        "representation": "f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))",
+        "schema_version": 1,
+        "shell": false,
+        "source_requirement": "operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components",
+        "subdivision": true,
+        "supported_commands": [
+          "precise_inspect",
+          "precise_inspect_fairing",
+          "precise_get_mesh",
+          "precise_resolve",
+          "precise_apply",
+          "precise_prepare",
+          "precise_commit",
+          "precise_discard",
+          "precise_undo",
+          "precise_redo",
+          "precise_save",
+          "precise_load",
+          "capabilities",
+          "schema",
+          "describe_operation",
+          "describe_command"
+        ],
+        "supported_document_commands": [
+          "operation:dimensional_profile_junction",
+          "operation:subdivide",
+          "operation:boundary_blending_rows",
+          "operation:subdivision_constrained_fair",
+          "set_selection",
+          "select_output",
+          "select_target:named/output/spatial_bounds",
+          "apply_to_target:dimensional_profile_junction",
+          "apply_to_target:subdivide",
+          "apply_to_target:boundary_blending_rows",
+          "apply_to_target:subdivision_constrained_fair"
+        ],
+        "target_sources": [
+          "named",
+          "output",
+          "query:face_bounds",
+          "query:edge_bounds",
+          "query:vertex_bounds"
+        ],
+        "unsupported_commands": "rejected; no conversion to legacy mesh"
+      },
+      "queries": [
+        "face_bounds",
+        "edge_bounds",
+        "vertex_bounds"
+      ],
+      "revision": 4,
+      "schema_version": 1
+    },
+    "attempts": [],
+    "stages": [],
+    "rejection": {
+      "diagnostic": {
+        "code": "unsupported_operation",
+        "condition": "quad is degenerate, folded, or has an ambiguous near-right-angle fold"
+      },
+      "error": "model: unsupported operation: quad is degenerate, folded, or has an ambiguous near-right-angle fold",
+      "ok": false,
+      "revision": 4
+    }
+  },
+  "comparisons": {},
+  "status": "operation_rejected"
+}

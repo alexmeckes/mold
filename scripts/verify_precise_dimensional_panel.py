@@ -153,8 +153,18 @@ def original_coarse_proof(native_path):
     scale_bits = struct.pack('<d', catalog['scale'])
     assert all(struct.pack('<d', row['scale']) == scale_bits for row in catalog['targets'])
     entries = read(native_path)['payload']['history']
-    audits = [plan['audit'] for entry in entries for plan in entry.get('plans', [])
-              if plan.get('audit') and plan['audit'].get('coarse_targets')]
+    audits = []
+    for entry in entries:
+        commands = [(index, command) for index, command in enumerate(entry['commands'])
+                    if command['command'] in ('operation', 'apply_to_target')]
+        plans = entry.get('plans', [])
+        provenance = entry['receipt']['provenance']
+        assert len(plans) == len(commands) == len(provenance), 'precise command/plan correspondence mismatch'
+        assert [row['operation_index'] for row in provenance] == [index for index, _ in commands], 'precise operation provenance mismatch'
+        for (_, command), plan in zip(commands, plans):
+            if command['operation']['kind'] == 'dimensional_profile_junction':
+                assert plan.get('audit') and plan['audit'].get('coarse_targets'), 'dimensional construction audit missing'
+                audits.append(plan['audit'])
     assert len(audits) == 1, 'original construction must retain exactly one dimensional target audit'
     actual = audits[0]
     assert exact_payload(actual['coarse_targets'], expected), 'original coarse target keys or f64 ideal bits changed'

@@ -1590,6 +1590,10 @@ pub(super) fn geometry_checks(
     let live = |v: &VertexId| mesh.vertices.contains_key(v);
     for check in checks {
         match check {
+            PreciseGeometryCheckV1::BoundaryBlending { check } => blending::check(mesh, check)?,
+            PreciseGeometryCheckV1::ConstrainedFairing { check } => {
+                fairing::validate_check(check, mesh)?
+            }
             PreciseGeometryCheckV1::FixedPoint {
                 neighbors,
                 scale,

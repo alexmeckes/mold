@@ -9,10 +9,15 @@ pub(crate) fn execute_residuals(
     ctx: &GpuContext,
     recipes: &[([f32; 3], [f32; 3])],
 ) -> Result<(Vec<PreciseResidualPairV1>, ModelingStats), GpuError> {
-    if recipes.is_empty() || recipes.len() > 100_000 {
+    if recipes.len() > 100_000 {
         return Err(GpuError::Capacity(
-            "precise recipes require 1..100000 vertices".into(),
+            "precise recipes require at most 100000 vertices".into(),
         ));
+    }
+    // A validated topology-preserving no-op has no residual arithmetic to run.
+    // Publication still validates all geometry checks; no CPU recipe fallback occurs.
+    if recipes.is_empty() {
+        return Ok((Vec::new(), ModelingStats::default()));
     }
     if recipes
         .iter()

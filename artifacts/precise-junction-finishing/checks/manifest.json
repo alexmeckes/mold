@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "root_executor": "CPU reference and actual Apple M5 Pro / Metal",
+  "optimization": "paused",
+  "rust_toolchain": "1.98.1",
+  "release_lto": "off",
+  "focused_rust_tests": 44,
+  "python_tests": 145,
+  "full_workspace_runtime_suite": "not rerun",
+  "final_cli_sha256": "49bf5c0ec255b7a5087da970f0b3e5c6e890b918733a7a8112c463069fd6fb64",
+  "records": [
+    {
+      "source": "artifacts/local/precise-junction-quick-4/build.log",
+      "path": "quick/build.log",
+      "sha256": "f7a4aacf46e932c59810e918b3b79c13f2a8cef15d3451b6ef32480c3a3f6fbc",
+      "bytes": 155
+    },
+    {
+      "source": "artifacts/local/precise-junction-quick-4/clippy.log",
+      "path": "quick/clippy.log",
+      "sha256": "75e9048c2e35ab58c29a74cb890302392e92d591613ce6c8ea3a186e1cf637bf",
+      "bytes": 559
+    },
+    {
+      "source": "artifacts/local/precise-junction-quick-4/format.log",
+      "path": "quick/format.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "source": "artifacts/local/precise-junction-quick-4/reference-smoke/document.json",
+      "path": "quick/reference-smoke/document.json",
+      "sha256": "88373778df3a052683aa2bef40745e340692855ebeee8b62b6e8a407fa594374",
+      "bytes": 33731
+    },
+    {
+      "source": "artifacts/local/precise-junction-quick-4/reference-smoke/protocol.json",
+      "path": "quick/reference-smoke/protocol.json",
+      "sha256": "d851dc07a043b0f050c29343da5f5c1f7fbf1b4fb374ef5e7f7d9a49cdf5bc33",
+      "bytes": 874718
+    },
+    {
+      "source": "artifacts/local/precise-junction-quick-4/reference-smoke/report.json",
+      "path": "quick/reference-smoke/report.json",
+      "sha256": "a8563a2731359977595966f9bb00a7a37b82440eb1a223c1c1acaa008dca8a80",
+      "bytes": 236
+    },
+    {
+      "source": "artifacts/local/precise-junction-quick-4/reference-smoke/stderr.log",
+      "path": "quick/reference-smoke/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "source": "artifacts/local/precise-junction-quick-4/runner.log",
+      "path": "quick/runner.log",
+      "sha256": "27b32e2ca4385dc8ff507db60fc6cf8d044af0e4ddb97c0bc08d9a772e8c71ca",
+      "bytes": 410
+    },
+    {
+      "source": "artifacts/local/precise-junction-quick-4/summary.json",
+      "path": "quick/summary.json",
+      "sha256": "f676eb19eb29c5611a57ca36b5ac3a81b4a8c6c51de58bd73b412e3da8a7b4cc",
+      "bytes": 1246
+    },
+    {
+      "source": "artifacts/local/precise-junction-final-build-2/cli-tests.log",
+      "path": "focused/cli-tests.log",
+      "sha256": "5a1ff9c579e6ab1d732b908c0b95c0e4b15efe4eb238ccd149a91965decd0a05",
+      "bytes": 742
+    },
+    {
+      "source": "artifacts/local/precise-junction-final-build-2/clippy.log",
+      "path": "focused/clippy.log",
+      "sha256": "f3969868cde8b254a0751bc5e9a755d5d94c3a84a4eef1c3ca9e1680d1186ef8",
+      "bytes": 168
+    },
+    {
+      "source": "artifacts/local/precise-junction-final-build-2/finishing-tests.log",
+      "path": "focused/finishing-tests.log",
+      "sha256": "2a0a64fd59a3f9cc9f0b14baf13fd664c973cc1f0a52e89c944b31320e045b84",
+      "bytes": 1592
+    },
+    {
+      "source": "artifacts/local/precise-junction-final-build-2/format.log",
+      "path": "focused/format.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "source": "artifacts/local/precise-junction-final-build-2/model-document-tests.log",
+      "path": "focused/model-document-tests.log",
+      "sha256": "6bad181b3a8d3de59b52b0d3bea9d2f3d0130f880871f9715163a6ec430ec188",
+      "bytes": 4183
+    },
+    {
+      "source": "artifacts/local/precise-junction-final-build-2/probe-build.log",
+      "path": "focused/probe-build.log",
+      "sha256": "c6712e68ce128201d7aff9cbc6c7420e5a1237528d25e9afa6e15bf53cac94d0",
+      "bytes": 159
+    },
+    {
+      "source": "artifacts/local/precise-junction-final-build-2/python-tests.log",
+      "path": "focused/python-tests.log",
+      "sha256": "e77e453e8f220656f7e861df044e5ee6a3a071001607ba445dac8ee92406392c",
+      "bytes": 410
+    },
+    {
+      "source": "artifacts/local/precise-junction-final-build-2/quick.log",
+      "path": "focused/quick.log",
+      "sha256": "a2108ed6af6b568d3b79d49e0b9b4f80676d6e24373a15a946caf583c339f3d0",
+      "bytes": 525
+    },
+    {
+      "source": "artifacts/local/precise-junction-final-build-2/doc-links-final.json",
+      "path": "focused/doc-links-final.json",
+      "sha256": "119a86184743be87ae8382282058193a4a020223cdb8f78ab54fd288376df764",
+      "bytes": 148
+    }
+  ],
+  "final_source_sha256": {
+    "crates/mesh-cli/src/main.rs": "dcd9ace16a7c8a5a81cef271cc44e437152b9a5437a11b6b30344af8fa00f121",
+    "crates/mesh-cli/src/precise_session.rs": "cbc3a0b0226dfffbb8a58630d00e5207ee72c8e2297a3f15fb904791bc79481e",
+    "crates/mesh-cli/src/protocol.rs": "c6d6b8369856071ea24696bc0164fa2ecb2161e85aaafa59421592afee058445",
+    "crates/mesh-document/src/precise.rs": "a6b8815c53e0d674c81de0ae4d3657d1bc7a82682d4e65b12652df8c057e357d",
+    "crates/mesh-document/tests/precise_finishing.rs": "854d9cae06ab4a9e0cfeeac4e3f64a6e3dbbd2c3f76875e9146e77fde85ec6fa",
+    "crates/mesh-gpu/src/precise.rs": "f98c7073329ad6896a2c14abaf32de8595e4e2143212bbde919d38d8e4eceee7",
+    "crates/mesh-gpu/tests/precise_finishing.rs": "bac65dbe74a737432036e22bdc262a2dd9056df4c67d6e7adab9e0c18e97518b",
+    "crates/mesh-model/examples/precise_finishing_probe.rs": "1e9d92e57bd455f0d98d724250556a4a607433fbbb6b42307abf0625fc575fd2",
+    "crates/mesh-model/src/precise/blending.rs": "9671cbc15dc5b9aea766fa0eae161123bebf04f60beb274209bd3b70f705b5b1",
+    "crates/mesh-model/src/precise/deformation.rs": "de7efb6da627b0731e0118828195385a76ec2c8d3ddbddcc17a5cc948081734d",
+    "crates/mesh-model/src/precise/dimensional.rs": "f22b961a1b1c01796a310041cc745b0e1641b6c17e76a500355e61b5f2d62507",
+    "crates/mesh-model/src/precise/fairing.rs": "da7ec0176df09fb5facf02db644f3e69093a7fac155aa181b7ab7592b0343380",
+    "crates/mesh-model/src/precise/quad.rs": "dbabb3588d2e4d0d4d4b68f1de96e7ea24bd4091dfae5ce57ec3bc1c80de6c86",
+    "crates/mesh-model/src/precise/queries.rs": "4fffaa4325a14dd5e8beba91b4bbe001ff87242f55c1106196c961d3c6115221",
+    "crates/mesh-model/src/precise/subdivision.rs": "8114d60050bdb0786276dcf40a1a2450bc77d6b6d8def2c2c0ebdffd94a2c4f8",
+    "crates/mesh-model/src/precise.rs": "17c923bf8529cc132c72f6bb5bb4a8194c61915f9061ef2b6be3c678283694d5"
+  }
+}

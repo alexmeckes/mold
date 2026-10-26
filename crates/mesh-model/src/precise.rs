@@ -76,6 +76,12 @@ pub struct PreciseOperationPlanV1 {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PreciseGeometryCheckV1 {
+    BoundaryBlending {
+        check: blending::BoundaryCheck,
+    },
+    ConstrainedFairing {
+        check: Box<fairing::FairingCheck>,
+    },
     FixedPoint {
         neighbors: Vec<(VertexId, Vec<VertexId>)>,
         scale: f64,
@@ -108,8 +114,12 @@ pub struct PreciseAuditV1 {
     pub max_motion: f64,
 }
 
+pub mod blending;
+mod deformation;
 mod dimensional;
+pub mod fairing;
 mod quad;
+pub mod queries;
 mod subdivision;
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|k| a[k] - b[k])
@@ -504,8 +514,18 @@ pub fn plan(
             dimensional::build(source, faces, params)
         }
         Operation::Subdivide { faces } => subdivision::build(source, faces),
+        Operation::BoundaryBlendingRows {
+            faces,
+            pins,
+            params,
+        } => blending::build(source, faces, pins, params),
+        Operation::SubdivisionConstrainedFair {
+            faces,
+            pins,
+            params,
+        } => fairing::build_with_report(source, faces, pins, params).map(|(plan, _)| plan),
         _ => Err(unsupported(
-            "precise v1 supports dimensional_profile_junction and binary-crease subdivide only",
+            "precise v1 supports dimensional_profile_junction, binary-crease subdivide, boundary_blending_rows and position-constrained subdivision_constrained_fair",
         )),
     }
 }

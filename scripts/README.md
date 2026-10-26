@@ -41,6 +41,19 @@ pass separately. The construction driver accepts `--executor reference|metal|bot
 all three require a fresh `--out` directory. A synthetic pass is not original-panel
 acceptance, and an unavailable quality stage stays unexecuted.
 
+For precise local finishing, `prepare_precise_panel_finishing.py` and
+`prepare_precise_y_finishing.py` author bounded, count-checked stages;
+`verify_precise_junction_finishing.py` checks composition, recovery and the frozen
+one-pass gates separately on reference and Metal. `localize_precise_panel_quality.py`
+attributes original quality samples to faces, while
+`diagnose_precise_y_finishing.py` checks fixed stencil support against an actual
+unmodified-source subdivision control. `probe_precise_panel_finishing.py` discards
+private candidates and makes no publication or recovery claim. The model-only
+`precise_finishing_probe` example isolates planner phases without document replay;
+its explicit IDs are diagnostic inputs, not reusable construction dependencies.
+See the [finishing evidence](../artifacts/precise-junction-finishing/README.md) for
+exact binary scope and unresolved quality results.
+
 The [dimensional junction guide](../docs/dimensional-junction-modeling.md) and
 [retained verification](../artifacts/inverse-profile-charts/verification.md)
 distinguish these checks. They do not share a single success criterion.

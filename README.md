@@ -36,8 +36,13 @@ path still rejects original construction at world-f32 placement; the opt-in
 [precise modeling boundary](docs/precise-modeling.md) adds f64 logical positions,
 anchored GPU recipes and separate transactional/native recovery. The unchanged
 original panel now constructs on CPU and Metal with exact mesh agreement. Its
-supported operation set is deliberately narrow. The original surface-quality gate
-now executes and fails on normal variation and worst height error. Surface fidelity
+supported operation set is deliberately narrow; local precise blending rows and
+position-constrained fairing compose through the same recovery API. The
+[finishing operation and recovery checks](artifacts/precise-junction-finishing/README.md) pass on the Y
+fixture, but its fidelity gate fails. The original finishing attempt rejects at
+the quad-fold guard; smaller-motion private candidates validate but still fail
+the frozen quality gate. The construction-only original surface-quality gate fails on
+normal variation and worst height error. Surface fidelity
 and the production closed-solid workflow remain unfinished; the [implementation
 plan](docs/implementation-plan.md) separates those remaining dependencies.
 

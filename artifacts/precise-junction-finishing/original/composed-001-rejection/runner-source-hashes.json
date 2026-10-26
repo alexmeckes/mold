@@ -1,0 +1,6 @@
+{
+  "scripts/verify_precise_junction_finishing.py": "b0e4e82dd161499b82912ee92f4f435d2deab6244ec8ae7532bf712b0d27a302",
+  "scripts/prepare_precise_panel_finishing.py": "bdc9a2b481d525697f654a2e4ace143d8b4b23eb557f57ad0bbe783da0e9e4cf",
+  "scripts/verify_precise_dimensional_panel.py": "ee3b26137dc9eede53800938f29c21b8f9052dc6a63956af76ac4e03547e493f",
+  "scripts/localize_precise_panel_quality.py": "43b5d831edf24fc4640856ffb2d5cc57e14cc729e309bba939a499217f82bac0"
+}

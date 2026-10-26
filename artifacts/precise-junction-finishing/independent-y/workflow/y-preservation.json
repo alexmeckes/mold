@@ -1,0 +1,30 @@
+{
+  "reference": [
+    {
+      "stage": "stage_0.mesh",
+      "topology_and_attributes_exact": true,
+      "incoming_vertices_fixed": 27,
+      "exterior_vertices_fixed": 287
+    },
+    {
+      "stage": "stage_1.mesh",
+      "topology_and_attributes_exact": true,
+      "incoming_vertices_fixed": 27,
+      "exterior_vertices_fixed": 287
+    }
+  ],
+  "metal": [
+    {
+      "stage": "stage_0.mesh",
+      "topology_and_attributes_exact": true,
+      "incoming_vertices_fixed": 27,
+      "exterior_vertices_fixed": 287
+    },
+    {
+      "stage": "stage_1.mesh",
+      "topology_and_attributes_exact": true,
+      "incoming_vertices_fixed": 27,
+      "exterior_vertices_fixed": 287
+    }
+  ]
+}

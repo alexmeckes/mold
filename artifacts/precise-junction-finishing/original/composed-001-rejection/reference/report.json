@@ -1,0 +1,105 @@
+{
+  "status": "operation_rejected",
+  "stage": "finish_0",
+  "fixture": "original",
+  "primary_subdivision_passes": 1,
+  "executor": {
+    "backend": "explicit-reference",
+    "adapter": null
+  },
+  "precise_capabilities": {
+    "adapter": null,
+    "backend": "explicit-reference",
+    "document_id": "32735aa52d7dc3c13a037896cfcc86f9",
+    "geometry": "precise_polygon_mesh_v1",
+    "operations": [
+      "dimensional_profile_junction",
+      "subdivide",
+      "boundary_blending_rows",
+      "subdivision_constrained_fair"
+    ],
+    "precise_geometry": {
+      "active": true,
+      "capability": "precise_polygon_mesh_v1",
+      "entry_commands": [
+        "precise_begin",
+        "precise_load"
+      ],
+      "export": false,
+      "maximum_checkpoint_bytes": 67108864,
+      "maximum_commands_per_transaction": 256,
+      "maximum_named_outputs": 4096,
+      "maximum_named_selections": 4096,
+      "maximum_retained_transactions": 4096,
+      "operations": [
+        "dimensional_profile_junction",
+        "subdivide",
+        "boundary_blending_rows",
+        "subdivision_constrained_fair"
+      ],
+      "programs": false,
+      "representation": "f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))",
+      "schema_version": 1,
+      "shell": false,
+      "source_requirement": "operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components",
+      "subdivision": true,
+      "supported_commands": [
+        "precise_inspect",
+        "precise_inspect_fairing",
+        "precise_get_mesh",
+        "precise_resolve",
+        "precise_apply",
+        "precise_prepare",
+        "precise_commit",
+        "precise_discard",
+        "precise_undo",
+        "precise_redo",
+        "precise_save",
+        "precise_load",
+        "capabilities",
+        "schema",
+        "describe_operation",
+        "describe_command"
+      ],
+      "supported_document_commands": [
+        "operation:dimensional_profile_junction",
+        "operation:subdivide",
+        "operation:boundary_blending_rows",
+        "operation:subdivision_constrained_fair",
+        "set_selection",
+        "select_output",
+        "select_target:named/output/spatial_bounds",
+        "apply_to_target:dimensional_profile_junction",
+        "apply_to_target:subdivide",
+        "apply_to_target:boundary_blending_rows",
+        "apply_to_target:subdivision_constrained_fair"
+      ],
+      "target_sources": [
+        "named",
+        "output",
+        "query:face_bounds",
+        "query:edge_bounds",
+        "query:vertex_bounds"
+      ],
+      "unsupported_commands": "rejected; no conversion to legacy mesh"
+    },
+    "queries": [
+      "face_bounds",
+      "edge_bounds",
+      "vertex_bounds"
+    ],
+    "revision": 4,
+    "schema_version": 1
+  },
+  "attempts": [],
+  "stages": [],
+  "rejection": {
+    "diagnostic": {
+      "code": "unsupported_operation",
+      "condition": "quad is degenerate, folded, or has an ambiguous near-right-angle fold"
+    },
+    "error": "model: unsupported operation: quad is degenerate, folded, or has an ambiguous near-right-angle fold",
+    "ok": false,
+    "revision": 4
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "executable_sha256": "8f7a64412fa6d962fe94f8f329b5396ea5b6ab3e064934abc21fd51e6841b6eb",
+  "source_sha256": "1e9d92e57bd455f0d98d724250556a4a607433fbbb6b42307abf0625fc575fd2",
+  "executor": "CPU precise model reference; no document or GPU publication"
+}

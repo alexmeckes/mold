@@ -98,15 +98,25 @@ fn check_content(c: &PreciseContentV1) -> Result<()> {
     Ok(())
 }
 fn target(c: &PreciseContentV1, t: &program::Target) -> Result<Selection> {
+    let queried;
     let s = match &t.source {
         program::Source::Named { name } => c
             .selections
             .get(name.strip_prefix('$').unwrap_or(name))
             .or_else(|| c.outputs.get(name.strip_prefix('$').unwrap_or(name))),
         program::Source::Output { step, role } => c.outputs.get(&format!("{step}.{role}")),
+        program::Source::Query { query } => {
+            let result = model(precise::queries::query(&c.mesh, query))?;
+            queried = Selection { entities: match result.kind {
+                mesh_model::queries::SelectionKind::Faces => result.faces.into_iter().map(EntityRef::Face).collect(),
+                mesh_model::queries::SelectionKind::Edges => result.edges.into_iter().map(EntityRef::Edge).collect(),
+                mesh_model::queries::SelectionKind::Vertices => result.vertices.into_iter().map(EntityRef::Vertex).collect(),
+            } };
+            Some(&queried)
+        }
         _ => {
             return Err(invalid(
-                "precise targets support named selections and output roles only",
+                "precise targets support named selections, output roles and spatial bounds queries only",
             ));
         }
     }
@@ -129,7 +139,34 @@ fn target(c: &PreciseContentV1, t: &program::Target) -> Result<Selection> {
     }
     Ok(s)
 }
-fn selection_operation(s: Selection, op: &SelectionOperation) -> Result<Operation> {
+fn named(c: &PreciseContentV1, name: &str) -> Result<Selection> {
+    let name = name.strip_prefix('$').unwrap_or(name);
+    c.selections
+        .get(name)
+        .or_else(|| c.outputs.get(name))
+        .cloned()
+        .ok_or_else(|| invalid("unknown precise named selection/output"))
+}
+fn precise_pins(c: &PreciseContentV1, name: &Option<String>) -> Result<Vec<mesh_model::VertexId>> {
+    name.as_ref()
+        .map(|name| {
+            named(c, name)?
+                .entities
+                .into_iter()
+                .map(|r| match r {
+                    EntityRef::Vertex(v) => Ok(v),
+                    _ => Err(invalid("precise pins require vertices")),
+                })
+                .collect()
+        })
+        .transpose()
+        .map(Option::unwrap_or_default)
+}
+fn selection_operation(
+    c: &PreciseContentV1,
+    s: Selection,
+    op: &SelectionOperation,
+) -> Result<Operation> {
     let faces = s
         .entities
         .into_iter()
@@ -146,6 +183,51 @@ fn selection_operation(s: Selection, op: &SelectionOperation) -> Result<Operatio
             })
         }
         SelectionOperation::Subdivide {} => Ok(Operation::Subdivide { faces }),
+        SelectionOperation::BoundaryBlendingRows { pins, params } => {
+            Ok(Operation::BoundaryBlendingRows {
+                faces,
+                pins: precise_pins(c, pins)?,
+                params: params.clone(),
+            })
+        }
+        SelectionOperation::SubdivisionConstrainedFair { pins, params } => {
+            let p = &params.constraints;
+            if !p.frames.is_empty() || !p.views.is_empty() {
+                return Err(invalid(
+                    "precise constrained fairing supports position constraints only",
+                ));
+            }
+            let positions = p
+                .positions
+                .iter()
+                .map(|position| {
+                    Ok(mesh_model::subdivision_constraint::Position {
+                        sample: position.sample.resolve_with(|name| {
+                            match named(c, name)?.entities.as_slice() {
+                                [EntityRef::Face(f)] => Ok(*f),
+                                _ => Err(invalid("precise sample requires exactly one face")),
+                            }
+                        })?,
+                        target: position.target,
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            Ok(Operation::SubdivisionConstrainedFair {
+                faces,
+                pins: precise_pins(c, pins)?,
+                params: Box::new(mesh_model::subdivision_constraint::FairParams {
+                    constraints: mesh_model::subdivision_constraint::JointFitParams {
+                        positions,
+                        frames: vec![],
+                        views: vec![],
+                        max_angle_radians: p.max_angle_radians,
+                        solver: p.solver.resolve(),
+                    },
+                    bending_weight: params.bending_weight,
+                    min_bending_reduction: params.min_bending_reduction,
+                }),
+            })
+        }
         _ => Err(invalid("unsupported operation in precise_polygon_mesh_v1")),
     }
 }
@@ -193,6 +275,30 @@ impl PreciseDocumentV1 {
     }
     pub fn resolve(&self, t: &program::Target) -> Result<Selection> {
         target(&self.state.content, t)
+    }
+    /// Read-only CPU planning diagnostics; does not execute on the configured GPU.
+    pub fn inspect_fairing(
+        &self,
+        t: &program::Target,
+        operation: &SelectionOperation,
+    ) -> Result<mesh_model::subdivision_constraint::FairReport> {
+        let op = selection_operation(&self.state.content, self.resolve(t)?, operation)?;
+        match op {
+            Operation::SubdivisionConstrainedFair {
+                faces,
+                pins,
+                params,
+            } => model(precise::fairing::build_with_report(
+                &self.state.content.mesh,
+                &faces,
+                &pins,
+                &params,
+            ))
+            .map(|(_, report)| report),
+            _ => Err(invalid(
+                "precise fairing inspection requires subdivision_constrained_fair",
+            )),
+        }
     }
     pub fn lookup_receipt(&self, id: &str, commands: &[Command]) -> Result<Option<CommitReceipt>> {
         match self.state.requests.get(id) {
@@ -265,7 +371,7 @@ impl PreciseDocumentV1 {
                     operation,
                     output_prefix,
                 } => (
-                    selection_operation(target(&c, t)?, operation)?,
+                    selection_operation(&c, target(&c, t)?, operation)?,
                     output_prefix,
                 ),
                 _ => {

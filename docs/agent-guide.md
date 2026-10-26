@@ -32,7 +32,11 @@ The [precise modeling path](precise-modeling.md) is a separate opt-in document w
 explicit `precise_*` requests. Its operation and target subset is narrower than
 the ordinary API. Enter it only after preparing the source and named selections;
 ordinary geometry commands reject while it is active. Preserve f64 coordinate
-values and lossless u64 IDs when storing or replaying its JSON.
+values and lossless u64 IDs when storing or replaying its JSON. Local finishing
+uses `boundary_blending_rows` and position-only `subdivision_constrained_fair`;
+frame/view constraints remain unsupported. Use count-checked f64 spatial bounds
+to name regions and exactly-one-face sample selections before editing. Resolve
+new selections against the current revision after each edit.
 
 ## Choose the layer
 

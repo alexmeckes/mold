@@ -1,0 +1,200 @@
+{
+  "source_path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-finishing-model-probe-1-20261025/source.mesh.json",
+  "row_operation": {
+    "kind": "boundary_blending_rows",
+    "parameters": {
+      "params": {
+        "boundary_anchor": [
+          -3.7737390995025635,
+          1.1449569463729858,
+          0.6128815412521362
+        ],
+        "anchor_tolerance": 1e-08,
+        "rows": [
+          {
+            "start_station": 17,
+            "directions": [
+              [
+                0.20080939190721336,
+                -0.023826842992739183,
+                -0.015418986090757647
+              ],
+              [
+                0.3528008460998535,
+                -0.07951641082763672,
+                -0.025435268878936768
+              ]
+            ],
+            "spacing": [
+              [
+                0.20280522112856086,
+                0.3625444971024333
+              ],
+              [
+                0.2832637303307648,
+                0.24922778528852313
+              ]
+            ],
+            "slope_falloff": 0.0
+          }
+        ],
+        "max_displacement": 0.001,
+        "max_distance": 0.001,
+        "max_boundary_angle_radians": 1.5,
+        "allow_sheet_boundary": false
+      },
+      "faces": [
+        2500,
+        2501,
+        2502,
+        2503,
+        2536,
+        2537,
+        2538,
+        2539,
+        2551,
+        2552,
+        2584,
+        2585,
+        2586,
+        2587,
+        2620,
+        2621,
+        2622,
+        2623,
+        2635,
+        2636,
+        2669,
+        2670,
+        2671,
+        2704,
+        2705,
+        2706,
+        2719,
+        2720,
+        2754,
+        2789,
+        2803,
+        2804,
+        6334,
+        6340,
+        6343,
+        6344,
+        6345,
+        6346,
+        6347,
+        6348,
+        6349,
+        6350,
+        6351,
+        6352,
+        6353,
+        6354,
+        6355,
+        6356,
+        6357,
+        6358,
+        6359,
+        6360
+      ],
+      "pins": []
+    }
+  },
+  "fair_operation": {
+    "kind": "subdivision_constrained_fair",
+    "parameters": {
+      "pins": [],
+      "params": {
+        "constraints": {
+          "positions": [
+            {
+              "sample": {
+                "face": 2584,
+                "corner": 0,
+                "triangle": 0,
+                "barycentric": [
+                  0,
+                  0,
+                  1
+                ]
+              },
+              "target": [
+                -4.683820486068726,
+                -0.6486674845218658,
+                0.5490043461322784
+              ]
+            }
+          ],
+          "frames": [],
+          "views": [],
+          "max_angle_radians": 0.1,
+          "solver": {
+            "regularization": 0.001,
+            "iterations": 256,
+            "tolerance": 0.0001,
+            "max_displacement": 0.005,
+            "max_error": 0.0001
+          }
+        },
+        "bending_weight": 0.01,
+        "min_bending_reduction": 0.0
+      },
+      "faces": [
+        2500,
+        2501,
+        2502,
+        2503,
+        2536,
+        2537,
+        2538,
+        2539,
+        2551,
+        2552,
+        2584,
+        2585,
+        2586,
+        2587,
+        2620,
+        2621,
+        2622,
+        2623,
+        2635,
+        2636,
+        2669,
+        2670,
+        2671,
+        2704,
+        2705,
+        2706,
+        2719,
+        2720,
+        2754,
+        2789,
+        2803,
+        2804,
+        6334,
+        6340,
+        6343,
+        6344,
+        6345,
+        6346,
+        6347,
+        6348,
+        6349,
+        6350,
+        6351,
+        6352,
+        6353,
+        6354,
+        6355,
+        6356,
+        6357,
+        6358,
+        6359,
+        6360
+      ]
+    }
+  },
+  "fair_pins_from_row_vertex_role": "controls",
+  "scope": "revision-scoped diagnostic ids only; exact frozen cage and authored stage parameters"
+}

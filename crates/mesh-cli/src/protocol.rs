@@ -16,6 +16,11 @@ pub(crate) enum Request {
         expected_revision: u64,
     },
     PreciseInspect {},
+    PreciseInspectFairing {
+        expected_revision: u64,
+        target: mesh_document::program::Target,
+        operation: Box<mesh_document::SelectionOperation>,
+    },
     PreciseGetMesh {},
     PreciseResolve {
         target: mesh_document::program::Target,

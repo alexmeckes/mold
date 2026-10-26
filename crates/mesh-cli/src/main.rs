@@ -127,6 +127,7 @@ impl Session {
         }
         Ok(match request {
             Request::PreciseBegin { .. }
+            | Request::PreciseInspectFairing { .. }
             | Request::PreciseInspect {}
             | Request::PreciseGetMesh {}
             | Request::PreciseResolve { .. }

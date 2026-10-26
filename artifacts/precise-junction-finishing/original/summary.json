@@ -1,0 +1,271 @@
+{
+  "status": "partial",
+  "optimization": "paused",
+  "original_composed_radius_001": "reference and Metal reject folded/degenerate/ambiguousnear-rightangle quad before publication",
+  "precise_rows_prefix": "private CPU preview and model reference accepted; preserved45mouths and860fixedpositions",
+  "original_production_finishing_lifecycle": "unexecuted; .01 rejected; smaller candidates privately prepared and discarded",
+  "original_surface_quality": "failed for every predeclared smaller authored radius",
+  "variants": [
+    {
+      "motion": 0.005,
+      "status": "quality_failed",
+      "failed_gates": 4,
+      "comparison": {
+        "exact_f64_positions_and_f32_attribute_bits": true,
+        "oriented_faces_and_corners": true,
+        "undirected_edges": true,
+        "allocator_ids_excluded": true,
+        "position_bijection_verified": true,
+        "unresolved_duplicate_positions": 0,
+        "vertices": 4181,
+        "faces": 4092,
+        "edges": 8272,
+        "physical_signature_sha256": "5799ba570a7b47144719781aad3c155502d7ab5314b74ffccc35a3d7beb84857",
+        "next_id": [
+          21879,
+          21879
+        ]
+      },
+      "failed_gate_metrics": [
+        {
+          "target_index": 0,
+          "metric": "finite_normal_variation_max_radians_per_unit",
+          "before": 4.434288594583483,
+          "after": 4.623886899617252,
+          "maximum": 4.434288594583483
+        },
+        {
+          "target_index": 1,
+          "metric": "finite_normal_variation_max_radians_per_unit",
+          "before": 4.434288594583483,
+          "after": 4.623886899617252,
+          "maximum": 4.434288594583483
+        },
+        {
+          "target_index": 1,
+          "metric": "height_error_rms",
+          "before": 0.014861862995226998,
+          "after": 0.014988837076674658,
+          "maximum": 0.014861862995226998
+        },
+        {
+          "target_index": 1,
+          "metric": "height_error_max",
+          "before": 0.05107610142931979,
+          "after": 0.05191160581113141,
+          "maximum": 0.05107610142931979
+        }
+      ]
+    },
+    {
+      "motion": 0.0025,
+      "status": "quality_failed",
+      "failed_gates": 5,
+      "comparison": {
+        "exact_f64_positions_and_f32_attribute_bits": true,
+        "oriented_faces_and_corners": true,
+        "undirected_edges": true,
+        "allocator_ids_excluded": true,
+        "position_bijection_verified": true,
+        "unresolved_duplicate_positions": 0,
+        "vertices": 4181,
+        "faces": 4092,
+        "edges": 8272,
+        "physical_signature_sha256": "9cfa59343ba68e9e705abd751a5e5ffd3fb225e873a74461b51c73635f8d4872",
+        "next_id": [
+          21879,
+          37356
+        ]
+      },
+      "failed_gate_metrics": [
+        {
+          "target_index": 0,
+          "metric": "finite_normal_variation_rms_radians_per_unit",
+          "before": 1.3195487080452437,
+          "after": 1.326921348435567,
+          "maximum": 1.3195487080452437
+        },
+        {
+          "target_index": 0,
+          "metric": "finite_normal_variation_max_radians_per_unit",
+          "before": 4.434288594583483,
+          "after": 4.6792172029215084,
+          "maximum": 4.434288594583483
+        },
+        {
+          "target_index": 1,
+          "metric": "finite_normal_variation_rms_radians_per_unit",
+          "before": 1.3195487080452437,
+          "after": 1.326921348435567,
+          "maximum": 1.3195487080452437
+        },
+        {
+          "target_index": 1,
+          "metric": "finite_normal_variation_max_radians_per_unit",
+          "before": 4.434288594583483,
+          "after": 4.6792172029215084,
+          "maximum": 4.434288594583483
+        },
+        {
+          "target_index": 1,
+          "metric": "height_error_max",
+          "before": 0.05107610142931979,
+          "after": 0.051498343679045655,
+          "maximum": 0.05107610142931979
+        }
+      ]
+    },
+    {
+      "motion": 0.001,
+      "status": "quality_failed",
+      "failed_gates": 6,
+      "comparison": {
+        "exact_f64_positions_and_f32_attribute_bits": true,
+        "oriented_faces_and_corners": true,
+        "undirected_edges": true,
+        "allocator_ids_excluded": true,
+        "position_bijection_verified": true,
+        "unresolved_duplicate_positions": 0,
+        "vertices": 4181,
+        "faces": 4092,
+        "edges": 8272,
+        "physical_signature_sha256": "f7344015fee94d72c43f2ab7cd1d9aa63012e527c657113da95d2f2440fe101e",
+        "next_id": [
+          21879,
+          52833
+        ]
+      },
+      "failed_gate_metrics": [
+        {
+          "target_index": 0,
+          "metric": "finite_normal_variation_rms_radians_per_unit",
+          "before": 1.3195487080452437,
+          "after": 1.3330368068048428,
+          "maximum": 1.3195487080452437
+        },
+        {
+          "target_index": 0,
+          "metric": "finite_normal_variation_max_radians_per_unit",
+          "before": 4.434288594583483,
+          "after": 4.713211963054329,
+          "maximum": 4.434288594583483
+        },
+        {
+          "target_index": 0,
+          "metric": "height_error_max",
+          "before": 0.2936500745570303,
+          "after": 0.29371353586661675,
+          "maximum": 0.2936500745570303
+        },
+        {
+          "target_index": 1,
+          "metric": "finite_normal_variation_rms_radians_per_unit",
+          "before": 1.3195487080452437,
+          "after": 1.3330368068048428,
+          "maximum": 1.3195487080452437
+        },
+        {
+          "target_index": 1,
+          "metric": "finite_normal_variation_max_radians_per_unit",
+          "before": 4.434288594583483,
+          "after": 4.713211963054329,
+          "maximum": 4.434288594583483
+        },
+        {
+          "target_index": 1,
+          "metric": "height_error_max",
+          "before": 0.05107610142931979,
+          "after": 0.05124516515426342,
+          "maximum": 0.05107610142931979
+        }
+      ]
+    },
+    {
+      "motion": 0.0001,
+      "status": "quality_failed",
+      "failed_gates": 6,
+      "comparison": {
+        "exact_f64_positions_and_f32_attribute_bits": true,
+        "oriented_faces_and_corners": true,
+        "undirected_edges": true,
+        "allocator_ids_excluded": true,
+        "position_bijection_verified": true,
+        "unresolved_duplicate_positions": 0,
+        "vertices": 4181,
+        "faces": 4092,
+        "edges": 8272,
+        "physical_signature_sha256": "c9afb03751adacd962e7950b1fbc973305c129f62ddeb5140f13958468f5d506",
+        "next_id": [
+          21879,
+          68310
+        ]
+      },
+      "failed_gate_metrics": [
+        {
+          "target_index": 0,
+          "metric": "finite_normal_variation_rms_radians_per_unit",
+          "before": 1.3195487080452437,
+          "after": 1.3367602285604425,
+          "maximum": 1.3195487080452437
+        },
+        {
+          "target_index": 0,
+          "metric": "finite_normal_variation_max_radians_per_unit",
+          "before": 4.434288594583483,
+          "after": 4.733903642673423,
+          "maximum": 4.434288594583483
+        },
+        {
+          "target_index": 0,
+          "metric": "height_error_max",
+          "before": 0.2936500745570303,
+          "after": 0.2938125208843384,
+          "maximum": 0.2936500745570303
+        },
+        {
+          "target_index": 1,
+          "metric": "finite_normal_variation_rms_radians_per_unit",
+          "before": 1.3195487080452437,
+          "after": 1.3367602285604425,
+          "maximum": 1.3195487080452437
+        },
+        {
+          "target_index": 1,
+          "metric": "finite_normal_variation_max_radians_per_unit",
+          "before": 4.434288594583483,
+          "after": 4.733903642673423,
+          "maximum": 4.434288594583483
+        },
+        {
+          "target_index": 1,
+          "metric": "height_error_max",
+          "before": 0.05107610142931979,
+          "after": 0.05109142386473969,
+          "maximum": 0.05107610142931979
+        }
+      ]
+    }
+  ],
+  "scope": "actual28dbCLI private CPU previews and .01 reference/Metal rejection; final model-only CPU corroboration is not document/GPU publication; no native/lifecycle/shell or performance acceptance",
+  "unchanged_controls": "original source/coarse208idealbits/parameters/mouths/pins/2890domains and tolerances retained; only newly authored fairing motion radius changes",
+  "final_model_quality_evidence": {
+    "direct_remeasurement": {
+      "motion": 0.005,
+      "coverage": {
+        "required": 2890,
+        "covered": 2890,
+        "removed_samples": 0
+      },
+      "failed_gates": 4,
+      "private_preview_quality_equal": true,
+      "target_catalog_sha256": "ee5d949f15216e50aebba0cdfe98e6653a6a61ae7a986c639cb9c8103da4b40e"
+    },
+    "identity_and_traversal_attributions": [
+      0.0025,
+      0.001,
+      0.0001
+    ],
+    "zero_unresolved_duplicate_positions": true,
+    "proof": "model/identity-traversal-proofs.json"
+  }
+}

@@ -1,0 +1,1541 @@
+{
+  "policy": "unchanged frozen baseline1156samples; actual unmodified-source precise CC1 control",
+  "conclusion_scope": "only the retained y_fair_patch30face finishing domain; broader240face dimensional reconstruction remains outside this impossibility witness",
+  "fixed_source_vertices": 287,
+  "source_support_policy": "conservative full CC1 mask support, including binary crease/boundary rules",
+  "domains": [
+    {
+      "domain": "independent_y_junction",
+      "worst_height": {
+        "x": 0.75,
+        "y": -0.75,
+        "target_height": 0.009,
+        "actual_height": -0.30544385199144347,
+        "control_height": -0.30544385199144347,
+        "height_error": 0.3144438519914435,
+        "all_hits_have_fixed_support": true,
+        "hits": [
+          {
+            "face": "3204",
+            "triangle": [
+              "1133",
+              "1591",
+              "2162"
+            ],
+            "source_parent": {
+              "source_face": "1191",
+              "source_corner": 1
+            },
+            "source_support": [
+              "1125",
+              "1126",
+              "1127",
+              "1132",
+              "1133",
+              "1134",
+              "1139",
+              "1140",
+              "1141"
+            ],
+            "source_support_fixed": true,
+            "cc1_vertices_equal_control_bits": true
+          }
+        ]
+      },
+      "worst_normal": {
+        "x": -0.75,
+        "y": -0.375,
+        "normal_error_degrees": 55.484342187966874,
+        "all_stencil_hits_have_fixed_support": true,
+        "stencil": [
+          {
+            "x": -0.75,
+            "y": -0.375,
+            "target_height": -0.07250724152217775,
+            "actual_height": -0.3051921471154299,
+            "control_height": -0.3051921471154299,
+            "height_error": 0.23268490559325217,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "3230",
+                "triangle": [
+                  "1144",
+                  "1597",
+                  "2184"
+                ],
+                "source_parent": {
+                  "source_face": "1197",
+                  "source_corner": 3
+                },
+                "source_support": [
+                  "1136",
+                  "1137",
+                  "1138",
+                  "1143",
+                  "1144",
+                  "1145",
+                  "1150",
+                  "1151",
+                  "1152"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -0.65625,
+            "y": -0.375,
+            "target_height": -0.20447609064256925,
+            "actual_height": -0.3048914210346759,
+            "control_height": -0.3048914210346759,
+            "height_error": 0.10041533039210668,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "3230",
+                "triangle": [
+                  "1144",
+                  "1597",
+                  "2184"
+                ],
+                "source_parent": {
+                  "source_face": "1197",
+                  "source_corner": 3
+                },
+                "source_support": [
+                  "1136",
+                  "1137",
+                  "1138",
+                  "1143",
+                  "1144",
+                  "1145",
+                  "1150",
+                  "1151",
+                  "1152"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -0.75,
+            "y": -0.28125,
+            "target_height": -0.13868760955851242,
+            "actual_height": -0.30451432823520436,
+            "control_height": -0.30451432823520436,
+            "height_error": 0.16582671867669194,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "3251",
+                "triangle": [
+                  "1144",
+                  "2184",
+                  "1603"
+                ],
+                "source_parent": {
+                  "source_face": "1203",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "1136",
+                  "1137",
+                  "1138",
+                  "1143",
+                  "1144",
+                  "1145",
+                  "1150",
+                  "1151",
+                  "1152"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -0.65625,
+            "y": -0.28125,
+            "target_height": -0.25158188463005904,
+            "actual_height": -0.30435923006581017,
+            "control_height": -0.30435923006581017,
+            "height_error": 0.05277734543575113,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "3251",
+                "triangle": [
+                  "1144",
+                  "2184",
+                  "1603"
+                ],
+                "source_parent": {
+                  "source_face": "1203",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "1136",
+                  "1137",
+                  "1138",
+                  "1143",
+                  "1144",
+                  "1145",
+                  "1150",
+                  "1151",
+                  "1152"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          }
+        ]
+      },
+      "worst_fixed_height": {
+        "x": 0.75,
+        "y": -0.75,
+        "target_height": 0.009,
+        "actual_height": -0.30544385199144347,
+        "control_height": -0.30544385199144347,
+        "height_error": 0.3144438519914435,
+        "all_hits_have_fixed_support": true,
+        "hits": [
+          {
+            "face": "3204",
+            "triangle": [
+              "1133",
+              "1591",
+              "2162"
+            ],
+            "source_parent": {
+              "source_face": "1191",
+              "source_corner": 1
+            },
+            "source_support": [
+              "1125",
+              "1126",
+              "1127",
+              "1132",
+              "1133",
+              "1134",
+              "1139",
+              "1140",
+              "1141"
+            ],
+            "source_support_fixed": true,
+            "cc1_vertices_equal_control_bits": true
+          }
+        ]
+      },
+      "worst_fixed_normal": {
+        "x": -0.75,
+        "y": -0.375,
+        "normal_error_degrees": 55.484342187966874,
+        "all_stencil_hits_have_fixed_support": true,
+        "stencil": [
+          {
+            "x": -0.75,
+            "y": -0.375,
+            "target_height": -0.07250724152217775,
+            "actual_height": -0.3051921471154299,
+            "control_height": -0.3051921471154299,
+            "height_error": 0.23268490559325217,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "3230",
+                "triangle": [
+                  "1144",
+                  "1597",
+                  "2184"
+                ],
+                "source_parent": {
+                  "source_face": "1197",
+                  "source_corner": 3
+                },
+                "source_support": [
+                  "1136",
+                  "1137",
+                  "1138",
+                  "1143",
+                  "1144",
+                  "1145",
+                  "1150",
+                  "1151",
+                  "1152"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -0.65625,
+            "y": -0.375,
+            "target_height": -0.20447609064256925,
+            "actual_height": -0.3048914210346759,
+            "control_height": -0.3048914210346759,
+            "height_error": 0.10041533039210668,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "3230",
+                "triangle": [
+                  "1144",
+                  "1597",
+                  "2184"
+                ],
+                "source_parent": {
+                  "source_face": "1197",
+                  "source_corner": 3
+                },
+                "source_support": [
+                  "1136",
+                  "1137",
+                  "1138",
+                  "1143",
+                  "1144",
+                  "1145",
+                  "1150",
+                  "1151",
+                  "1152"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -0.75,
+            "y": -0.28125,
+            "target_height": -0.13868760955851242,
+            "actual_height": -0.30451432823520436,
+            "control_height": -0.30451432823520436,
+            "height_error": 0.16582671867669194,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "3251",
+                "triangle": [
+                  "1144",
+                  "2184",
+                  "1603"
+                ],
+                "source_parent": {
+                  "source_face": "1203",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "1136",
+                  "1137",
+                  "1138",
+                  "1143",
+                  "1144",
+                  "1145",
+                  "1150",
+                  "1151",
+                  "1152"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -0.65625,
+            "y": -0.28125,
+            "target_height": -0.25158188463005904,
+            "actual_height": -0.30435923006581017,
+            "control_height": -0.30435923006581017,
+            "height_error": 0.05277734543575113,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "3251",
+                "triangle": [
+                  "1144",
+                  "2184",
+                  "1603"
+                ],
+                "source_parent": {
+                  "source_face": "1203",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "1136",
+                  "1137",
+                  "1138",
+                  "1143",
+                  "1144",
+                  "1145",
+                  "1150",
+                  "1151",
+                  "1152"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          }
+        ]
+      },
+      "fixed_height_samples": 289,
+      "fixed_normal_stencils": 256
+    },
+    {
+      "domain": "independent_y_incoming_0",
+      "worst_height": {
+        "x": -0.7614672282429746,
+        "y": -3.426084094275237,
+        "target_height": -0.273773363276845,
+        "actual_height": -0.16019858510228566,
+        "control_height": -0.15929891654752015,
+        "height_error": 0.11357477817455933,
+        "all_hits_have_fixed_support": false,
+        "hits": [
+          {
+            "face": "2484",
+            "triangle": [
+              "130",
+              "1855",
+              "1411"
+            ],
+            "source_parent": {
+              "source_face": "402",
+              "source_corner": 1
+            },
+            "source_support": [
+              "98",
+              "99",
+              "129",
+              "130",
+              "131",
+              "161",
+              "162",
+              "163",
+              "193"
+            ],
+            "source_support_fixed": false,
+            "cc1_vertices_equal_control_bits": false
+          }
+        ]
+      },
+      "worst_normal": {
+        "x": -0.44896722824297464,
+        "y": -3.488584094275237,
+        "normal_error_degrees": 19.341320137998018,
+        "all_stencil_hits_have_fixed_support": false,
+        "stencil": [
+          {
+            "x": -0.44896722824297464,
+            "y": -3.488584094275237,
+            "target_height": -0.27496297038265716,
+            "actual_height": -0.24886957027161197,
+            "control_height": -0.2486398067220312,
+            "height_error": 0.02609340011104519,
+            "all_hits_have_fixed_support": false,
+            "hits": [
+              {
+                "face": "2488",
+                "triangle": [
+                  "131",
+                  "1858",
+                  "1412"
+                ],
+                "source_parent": {
+                  "source_face": "403",
+                  "source_corner": 1
+                },
+                "source_support": [
+                  "98",
+                  "99",
+                  "100",
+                  "130",
+                  "131",
+                  "132",
+                  "162",
+                  "163",
+                  "164"
+                ],
+                "source_support_fixed": false,
+                "cc1_vertices_equal_control_bits": false
+              }
+            ]
+          },
+          {
+            "x": -0.38646722824297464,
+            "y": -3.488584094275237,
+            "target_height": -0.27548511691796085,
+            "actual_height": -0.2697397279255481,
+            "control_height": -0.269177234022268,
+            "height_error": 0.0057453889924127255,
+            "all_hits_have_fixed_support": false,
+            "hits": [
+              {
+                "face": "2489",
+                "triangle": [
+                  "132",
+                  "1412",
+                  "1858"
+                ],
+                "source_parent": {
+                  "source_face": "403",
+                  "source_corner": 2
+                },
+                "source_support": [
+                  "99",
+                  "100",
+                  "101",
+                  "131",
+                  "132",
+                  "133",
+                  "163",
+                  "164",
+                  "165"
+                ],
+                "source_support_fixed": false,
+                "cc1_vertices_equal_control_bits": false
+              }
+            ]
+          },
+          {
+            "x": -0.44896722824297464,
+            "y": -3.426084094275237,
+            "target_height": -0.27755597095336354,
+            "actual_height": -0.24366391177047683,
+            "control_height": -0.24350964245889808,
+            "height_error": 0.03389205918288671,
+            "all_hits_have_fixed_support": false,
+            "hits": [
+              {
+                "face": "2488",
+                "triangle": [
+                  "131",
+                  "1858",
+                  "1412"
+                ],
+                "source_parent": {
+                  "source_face": "403",
+                  "source_corner": 1
+                },
+                "source_support": [
+                  "98",
+                  "99",
+                  "100",
+                  "130",
+                  "131",
+                  "132",
+                  "162",
+                  "163",
+                  "164"
+                ],
+                "source_support_fixed": false,
+                "cc1_vertices_equal_control_bits": false
+              }
+            ]
+          },
+          {
+            "x": -0.38646722824297464,
+            "y": -3.426084094275237,
+            "target_height": -0.2780781174886673,
+            "actual_height": -0.26493252237395615,
+            "control_height": -0.2647905010161592,
+            "height_error": 0.01314559511471114,
+            "all_hits_have_fixed_support": false,
+            "hits": [
+              {
+                "face": "2488",
+                "triangle": [
+                  "131",
+                  "1858",
+                  "1412"
+                ],
+                "source_parent": {
+                  "source_face": "403",
+                  "source_corner": 1
+                },
+                "source_support": [
+                  "98",
+                  "99",
+                  "100",
+                  "130",
+                  "131",
+                  "132",
+                  "162",
+                  "163",
+                  "164"
+                ],
+                "source_support_fixed": false,
+                "cc1_vertices_equal_control_bits": false
+              }
+            ]
+          }
+        ]
+      },
+      "worst_fixed_height": {
+        "x": -0.7614672282429746,
+        "y": -3.176084094275237,
+        "target_height": -0.2836766155596707,
+        "actual_height": -0.18026312521286927,
+        "control_height": -0.18026312521286927,
+        "height_error": 0.10341349034680145,
+        "all_hits_have_fixed_support": true,
+        "hits": [
+          {
+            "face": "2483",
+            "triangle": [
+              "98",
+              "1793",
+              "1411"
+            ],
+            "source_parent": {
+              "source_face": "402",
+              "source_corner": 0
+            },
+            "source_support": [
+              "66",
+              "67",
+              "97",
+              "98",
+              "99",
+              "129",
+              "130",
+              "131",
+              "161"
+            ],
+            "source_support_fixed": true,
+            "cc1_vertices_equal_control_bits": true
+          }
+        ]
+      },
+      "worst_fixed_normal": {
+        "x": -0.44896722824297464,
+        "y": -3.238584094275237,
+        "normal_error_degrees": 15.429944205951772,
+        "all_stencil_hits_have_fixed_support": true,
+        "stencil": [
+          {
+            "x": -0.44896722824297464,
+            "y": -3.238584094275237,
+            "target_height": -0.28505372266548284,
+            "actual_height": -0.24312619649240755,
+            "control_height": -0.24312619649240755,
+            "height_error": 0.0419275261730753,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2487",
+                "triangle": [
+                  "99",
+                  "1795",
+                  "1412"
+                ],
+                "source_parent": {
+                  "source_face": "403",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "66",
+                  "67",
+                  "68",
+                  "98",
+                  "99",
+                  "100",
+                  "130",
+                  "131",
+                  "132"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -0.38646722824297464,
+            "y": -3.238584094275237,
+            "target_height": -0.2855758692007866,
+            "actual_height": -0.2608901232929698,
+            "control_height": -0.2608901232929698,
+            "height_error": 0.024685745907816803,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2487",
+                "triangle": [
+                  "99",
+                  "1795",
+                  "1412"
+                ],
+                "source_parent": {
+                  "source_face": "403",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "66",
+                  "67",
+                  "68",
+                  "98",
+                  "99",
+                  "100",
+                  "130",
+                  "131",
+                  "132"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -0.44896722824297464,
+            "y": -3.176084094275237,
+            "target_height": -0.2874592232361893,
+            "actual_height": -0.2442392508433321,
+            "control_height": -0.2442392508433321,
+            "height_error": 0.04321997239285719,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2487",
+                "triangle": [
+                  "99",
+                  "1795",
+                  "1412"
+                ],
+                "source_parent": {
+                  "source_face": "403",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "66",
+                  "67",
+                  "68",
+                  "98",
+                  "99",
+                  "100",
+                  "130",
+                  "131",
+                  "132"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -0.38646722824297464,
+            "y": -3.176084094275237,
+            "target_height": -0.287981369771493,
+            "actual_height": -0.2620031776438943,
+            "control_height": -0.2620031776438943,
+            "height_error": 0.02597819212759872,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2487",
+                "triangle": [
+                  "99",
+                  "1795",
+                  "1412"
+                ],
+                "source_parent": {
+                  "source_face": "403",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "66",
+                  "67",
+                  "68",
+                  "98",
+                  "99",
+                  "100",
+                  "130",
+                  "131",
+                  "132"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          }
+        ]
+      },
+      "fixed_height_samples": 228,
+      "fixed_normal_stencils": 198
+    },
+    {
+      "domain": "independent_y_incoming_1",
+      "worst_height": {
+        "x": 2.2189233611099497,
+        "y": 1.7678547852220983,
+        "target_height": -0.1290871652877224,
+        "actual_height": -0.2900544422545154,
+        "control_height": -0.2900544422545154,
+        "height_error": 0.16096727696679297,
+        "all_hits_have_fixed_support": true,
+        "hits": [
+          {
+            "face": "2408",
+            "triangle": [
+              "111",
+              "1392",
+              "1755"
+            ],
+            "source_parent": {
+              "source_face": "383",
+              "source_corner": 1
+            },
+            "source_support": [
+              "78",
+              "79",
+              "80",
+              "110",
+              "111",
+              "112",
+              "142",
+              "143",
+              "144"
+            ],
+            "source_support_fixed": true,
+            "cc1_vertices_equal_control_bits": true
+          }
+        ]
+      },
+      "worst_normal": {
+        "x": 2.2189233611099497,
+        "y": 1.7053547852220983,
+        "normal_error_degrees": 54.472383807443805,
+        "all_stencil_hits_have_fixed_support": true,
+        "stencil": [
+          {
+            "x": 2.2189233611099497,
+            "y": 1.7053547852220983,
+            "target_height": -0.23581111968592727,
+            "actual_height": -0.29609721804909356,
+            "control_height": -0.29609721804909356,
+            "height_error": 0.060286098363166285,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2407",
+                "triangle": [
+                  "79",
+                  "1755",
+                  "1392"
+                ],
+                "source_parent": {
+                  "source_face": "383",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "46",
+                  "47",
+                  "48",
+                  "78",
+                  "79",
+                  "80",
+                  "110",
+                  "111",
+                  "112"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": 2.2814233611099497,
+            "y": 1.7053547852220983,
+            "target_height": -0.2653197584934087,
+            "actual_height": -0.2951801807369707,
+            "control_height": -0.2951801807369707,
+            "height_error": 0.029860422243562,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2405",
+                "triangle": [
+                  "111",
+                  "1755",
+                  "1391"
+                ],
+                "source_parent": {
+                  "source_face": "382",
+                  "source_corner": 2
+                },
+                "source_support": [
+                  "78",
+                  "79",
+                  "80",
+                  "110",
+                  "111",
+                  "112",
+                  "142",
+                  "143",
+                  "144"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": 2.2189233611099497,
+            "y": 1.7678547852220983,
+            "target_height": -0.1290871652877224,
+            "actual_height": -0.2900544422545154,
+            "control_height": -0.2900544422545154,
+            "height_error": 0.16096727696679297,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2408",
+                "triangle": [
+                  "111",
+                  "1392",
+                  "1755"
+                ],
+                "source_parent": {
+                  "source_face": "383",
+                  "source_corner": 1
+                },
+                "source_support": [
+                  "78",
+                  "79",
+                  "80",
+                  "110",
+                  "111",
+                  "112",
+                  "142",
+                  "143",
+                  "144"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": 2.2814233611099497,
+            "y": 1.7678547852220983,
+            "target_height": -0.17953532650102766,
+            "actual_height": -0.2898098719737967,
+            "control_height": -0.2898098719737967,
+            "height_error": 0.11027454547276905,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2408",
+                "triangle": [
+                  "111",
+                  "1392",
+                  "1755"
+                ],
+                "source_parent": {
+                  "source_face": "383",
+                  "source_corner": 1
+                },
+                "source_support": [
+                  "78",
+                  "79",
+                  "80",
+                  "110",
+                  "111",
+                  "112",
+                  "142",
+                  "143",
+                  "144"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          }
+        ]
+      },
+      "worst_fixed_height": {
+        "x": 2.2189233611099497,
+        "y": 1.7678547852220983,
+        "target_height": -0.1290871652877224,
+        "actual_height": -0.2900544422545154,
+        "control_height": -0.2900544422545154,
+        "height_error": 0.16096727696679297,
+        "all_hits_have_fixed_support": true,
+        "hits": [
+          {
+            "face": "2408",
+            "triangle": [
+              "111",
+              "1392",
+              "1755"
+            ],
+            "source_parent": {
+              "source_face": "383",
+              "source_corner": 1
+            },
+            "source_support": [
+              "78",
+              "79",
+              "80",
+              "110",
+              "111",
+              "112",
+              "142",
+              "143",
+              "144"
+            ],
+            "source_support_fixed": true,
+            "cc1_vertices_equal_control_bits": true
+          }
+        ]
+      },
+      "worst_fixed_normal": {
+        "x": 2.2189233611099497,
+        "y": 1.7053547852220983,
+        "normal_error_degrees": 54.472383807443805,
+        "all_stencil_hits_have_fixed_support": true,
+        "stencil": [
+          {
+            "x": 2.2189233611099497,
+            "y": 1.7053547852220983,
+            "target_height": -0.23581111968592727,
+            "actual_height": -0.29609721804909356,
+            "control_height": -0.29609721804909356,
+            "height_error": 0.060286098363166285,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2407",
+                "triangle": [
+                  "79",
+                  "1755",
+                  "1392"
+                ],
+                "source_parent": {
+                  "source_face": "383",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "46",
+                  "47",
+                  "48",
+                  "78",
+                  "79",
+                  "80",
+                  "110",
+                  "111",
+                  "112"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": 2.2814233611099497,
+            "y": 1.7053547852220983,
+            "target_height": -0.2653197584934087,
+            "actual_height": -0.2951801807369707,
+            "control_height": -0.2951801807369707,
+            "height_error": 0.029860422243562,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2405",
+                "triangle": [
+                  "111",
+                  "1755",
+                  "1391"
+                ],
+                "source_parent": {
+                  "source_face": "382",
+                  "source_corner": 2
+                },
+                "source_support": [
+                  "78",
+                  "79",
+                  "80",
+                  "110",
+                  "111",
+                  "112",
+                  "142",
+                  "143",
+                  "144"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": 2.2189233611099497,
+            "y": 1.7678547852220983,
+            "target_height": -0.1290871652877224,
+            "actual_height": -0.2900544422545154,
+            "control_height": -0.2900544422545154,
+            "height_error": 0.16096727696679297,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2408",
+                "triangle": [
+                  "111",
+                  "1392",
+                  "1755"
+                ],
+                "source_parent": {
+                  "source_face": "383",
+                  "source_corner": 1
+                },
+                "source_support": [
+                  "78",
+                  "79",
+                  "80",
+                  "110",
+                  "111",
+                  "112",
+                  "142",
+                  "143",
+                  "144"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": 2.2814233611099497,
+            "y": 1.7678547852220983,
+            "target_height": -0.17953532650102766,
+            "actual_height": -0.2898098719737967,
+            "control_height": -0.2898098719737967,
+            "height_error": 0.11027454547276905,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2408",
+                "triangle": [
+                  "111",
+                  "1392",
+                  "1755"
+                ],
+                "source_parent": {
+                  "source_face": "383",
+                  "source_corner": 1
+                },
+                "source_support": [
+                  "78",
+                  "79",
+                  "80",
+                  "110",
+                  "111",
+                  "112",
+                  "142",
+                  "143",
+                  "144"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          }
+        ]
+      },
+      "fixed_height_samples": 288,
+      "fixed_normal_stencils": 255
+    },
+    {
+      "domain": "independent_y_incoming_2",
+      "worst_height": {
+        "x": -2.9574561328669757,
+        "y": 1.2207293090531377,
+        "target_height": -0.034165405358792644,
+        "actual_height": -0.2889262196694512,
+        "control_height": -0.2889262196694512,
+        "height_error": 0.25476081431065856,
+        "all_hits_have_fixed_support": true,
+        "hits": [
+          {
+            "face": "2579",
+            "triangle": [
+              "122",
+              "1841",
+              "1435"
+            ],
+            "source_parent": {
+              "source_face": "426",
+              "source_corner": 0
+            },
+            "source_support": [
+              "89",
+              "90",
+              "91",
+              "121",
+              "122",
+              "123",
+              "153",
+              "154",
+              "155"
+            ],
+            "source_support_fixed": true,
+            "cc1_vertices_equal_control_bits": true
+          }
+        ]
+      },
+      "worst_normal": {
+        "x": -2.9574561328669757,
+        "y": 1.2207293090531377,
+        "normal_error_degrees": 61.600910020298244,
+        "all_stencil_hits_have_fixed_support": true,
+        "stencil": [
+          {
+            "x": -2.9574561328669757,
+            "y": 1.2207293090531377,
+            "target_height": -0.034165405358792644,
+            "actual_height": -0.2889262196694512,
+            "control_height": -0.2889262196694512,
+            "height_error": 0.25476081431065856,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2579",
+                "triangle": [
+                  "122",
+                  "1841",
+                  "1435"
+                ],
+                "source_parent": {
+                  "source_face": "426",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "89",
+                  "90",
+                  "91",
+                  "121",
+                  "122",
+                  "123",
+                  "153",
+                  "154",
+                  "155"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -2.8949561328669757,
+            "y": 1.2207293090531377,
+            "target_height": -0.11253207734294812,
+            "actual_height": -0.29169179794937367,
+            "control_height": -0.29169179794937367,
+            "height_error": 0.17915972060642554,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2578",
+                "triangle": [
+                  "122",
+                  "1434",
+                  "1841"
+                ],
+                "source_parent": {
+                  "source_face": "425",
+                  "source_corner": 3
+                },
+                "source_support": [
+                  "89",
+                  "90",
+                  "91",
+                  "121",
+                  "122",
+                  "123",
+                  "153",
+                  "154",
+                  "155"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -2.9574561328669757,
+            "y": 1.2832293090531377,
+            "target_height": -0.1391137851001339,
+            "actual_height": -0.2889251278532402,
+            "control_height": -0.2889251278532402,
+            "height_error": 0.1498113427531063,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2578",
+                "triangle": [
+                  "122",
+                  "1434",
+                  "1841"
+                ],
+                "source_parent": {
+                  "source_face": "425",
+                  "source_corner": 3
+                },
+                "source_support": [
+                  "89",
+                  "90",
+                  "91",
+                  "121",
+                  "122",
+                  "123",
+                  "153",
+                  "154",
+                  "155"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -2.8949561328669757,
+            "y": 1.2832293090531377,
+            "target_height": -0.20654880095655054,
+            "actual_height": -0.29176531390817995,
+            "control_height": -0.29176531390817995,
+            "height_error": 0.08521651295162941,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2578",
+                "triangle": [
+                  "122",
+                  "1434",
+                  "1841"
+                ],
+                "source_parent": {
+                  "source_face": "425",
+                  "source_corner": 3
+                },
+                "source_support": [
+                  "89",
+                  "90",
+                  "91",
+                  "121",
+                  "122",
+                  "123",
+                  "153",
+                  "154",
+                  "155"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          }
+        ]
+      },
+      "worst_fixed_height": {
+        "x": -2.9574561328669757,
+        "y": 1.2207293090531377,
+        "target_height": -0.034165405358792644,
+        "actual_height": -0.2889262196694512,
+        "control_height": -0.2889262196694512,
+        "height_error": 0.25476081431065856,
+        "all_hits_have_fixed_support": true,
+        "hits": [
+          {
+            "face": "2579",
+            "triangle": [
+              "122",
+              "1841",
+              "1435"
+            ],
+            "source_parent": {
+              "source_face": "426",
+              "source_corner": 0
+            },
+            "source_support": [
+              "89",
+              "90",
+              "91",
+              "121",
+              "122",
+              "123",
+              "153",
+              "154",
+              "155"
+            ],
+            "source_support_fixed": true,
+            "cc1_vertices_equal_control_bits": true
+          }
+        ]
+      },
+      "worst_fixed_normal": {
+        "x": -2.9574561328669757,
+        "y": 1.2207293090531377,
+        "normal_error_degrees": 61.600910020298244,
+        "all_stencil_hits_have_fixed_support": true,
+        "stencil": [
+          {
+            "x": -2.9574561328669757,
+            "y": 1.2207293090531377,
+            "target_height": -0.034165405358792644,
+            "actual_height": -0.2889262196694512,
+            "control_height": -0.2889262196694512,
+            "height_error": 0.25476081431065856,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2579",
+                "triangle": [
+                  "122",
+                  "1841",
+                  "1435"
+                ],
+                "source_parent": {
+                  "source_face": "426",
+                  "source_corner": 0
+                },
+                "source_support": [
+                  "89",
+                  "90",
+                  "91",
+                  "121",
+                  "122",
+                  "123",
+                  "153",
+                  "154",
+                  "155"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -2.8949561328669757,
+            "y": 1.2207293090531377,
+            "target_height": -0.11253207734294812,
+            "actual_height": -0.29169179794937367,
+            "control_height": -0.29169179794937367,
+            "height_error": 0.17915972060642554,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2578",
+                "triangle": [
+                  "122",
+                  "1434",
+                  "1841"
+                ],
+                "source_parent": {
+                  "source_face": "425",
+                  "source_corner": 3
+                },
+                "source_support": [
+                  "89",
+                  "90",
+                  "91",
+                  "121",
+                  "122",
+                  "123",
+                  "153",
+                  "154",
+                  "155"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -2.9574561328669757,
+            "y": 1.2832293090531377,
+            "target_height": -0.1391137851001339,
+            "actual_height": -0.2889251278532402,
+            "control_height": -0.2889251278532402,
+            "height_error": 0.1498113427531063,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2578",
+                "triangle": [
+                  "122",
+                  "1434",
+                  "1841"
+                ],
+                "source_parent": {
+                  "source_face": "425",
+                  "source_corner": 3
+                },
+                "source_support": [
+                  "89",
+                  "90",
+                  "91",
+                  "121",
+                  "122",
+                  "123",
+                  "153",
+                  "154",
+                  "155"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          },
+          {
+            "x": -2.8949561328669757,
+            "y": 1.2832293090531377,
+            "target_height": -0.20654880095655054,
+            "actual_height": -0.29176531390817995,
+            "control_height": -0.29176531390817995,
+            "height_error": 0.08521651295162941,
+            "all_hits_have_fixed_support": true,
+            "hits": [
+              {
+                "face": "2578",
+                "triangle": [
+                  "122",
+                  "1434",
+                  "1841"
+                ],
+                "source_parent": {
+                  "source_face": "425",
+                  "source_corner": 3
+                },
+                "source_support": [
+                  "89",
+                  "90",
+                  "91",
+                  "121",
+                  "122",
+                  "123",
+                  "153",
+                  "154",
+                  "155"
+                ],
+                "source_support_fixed": true,
+                "cc1_vertices_equal_control_bits": true
+              }
+            ]
+          }
+        ]
+      },
+      "fixed_height_samples": 289,
+      "fixed_normal_stencils": 256
+    }
+  ],
+  "inputs_sha256": {
+    "artifacts/local/precise-y-finishing-source-1/candidate.precise.native.json": "f8b6768f1c3545c5f8e49cf234ccb8cefc6a70b3343d067a220b75855d62edf5",
+    "artifacts/local/precise-y-finishing-final-1/reference/cc1.mesh.json": "1cf6972b476d05a5e29e95e66a7a3787f4439434f75ef8c5d584d8736030ff7d",
+    "artifacts/local/precise-y-fixed-influence-diagnosis-1/unmodified-source-cc1.mesh.json": "7397cb2cbcd86522a7997f18086db444e46a7edf704aecea3599d8ada537fa09",
+    "scripts/diagnose_precise_y_finishing.py": "af584f19eacf0b0e0c7dc1477be763ea09e0397f4f5fdfad5fc2ce9f2b7530f1",
+    "scripts/test_precise_y_finishing_diagnosis.py": "72cb16917d2c9eeb48a753d8fbb38d50a8b35f5b3935b8823ff5671b6da420fa"
+  },
+  "verification": "Python replay of exact prior reference control+CPU/Metal-identical finished snapshot; no geometry rerun or source/control change",
+  "prior_sample_and_error_results_identical": true
+}

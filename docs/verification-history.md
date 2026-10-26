@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [precise junction finishing pass](../artifacts/precise-junction-finishing/README.md)
+adds f64 blending rows, position-constrained fairing, semantic spatial selections
+and read-only diagnostics. **Acceptance remains partial.** The Y fixture passes
+CPU/Metal composition and native continuation with exact mesh agreement, but its
+1,156-sample fidelity gate fails. The original composed attempt rejects at the fold
+guard; smaller-motion private candidates validate but fail the unchanged
+2,890-sample gate. Final verification passes **44 focused Rust tests**, including
+actual Apple M5 Pro/Metal, **145 Python tests**, strict workspace Clippy, formatting
+and the reference smoke. [Exact verification scope](../artifacts/precise-junction-finishing/verification.md)
+distinguishes final regressions from earlier workflow binaries. The complete
+workspace runtime suite was not rerun. Optimization remains paused.
+
 The [precise modeling boundary](../artifacts/precise-modeling-boundary/README.md)
 adds opt-in f64 storage, compensated GPU recipes, production attributes and
 validation, bounded subdivision and separate document/API/native recovery.

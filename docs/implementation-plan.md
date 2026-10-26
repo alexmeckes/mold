@@ -21,7 +21,16 @@ defaults remain unchanged.
 
 The precise path includes attributes, topology/contact/distance validation,
 versioned document/API/native recovery, and binary-crease Catmull–Clark on complete
-components. The nominal synthetic control passes meaningful parameter regeneration
+components. Precise local finishing adds physical blending rows, position-constrained
+fairing, f64 spatial selections and read-only fairing diagnostics. These bounded
+operations do not by themselves establish original-panel or Y fidelity. The
+[finishing attempt](../artifacts/precise-junction-finishing/README.md) passes Y
+operation/recovery checks but fails its frozen fidelity gate. Failing Y samples
+depend on fixed vertices outside the retained local patch; a broader construction
+domain is needed. The first original-panel finishing attempt rejects at the strict
+fold guard; smaller-motion private candidates validate but still fail the frozen
+quality gate. They are not accepted production finishes.
+The nominal synthetic control passes meaningful parameter regeneration
 and recovery on both executors. Original-panel construction is distinct from
 surface fidelity: the unchanged one-pass 2,890-sample gate now executes but fails.
 Junction normal RMS improves, while normal variation and worst height error regress.

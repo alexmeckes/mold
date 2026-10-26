@@ -1,7 +1,7 @@
 # Explicit precise modeling boundary
 
 Optimization remains paused. `precise_polygon_mesh_v1` is a separate, opt-in
-modeling path for bounded dimensional junctions and binary-crease subdivision.
+modeling path for bounded dimensional junctions, local finishing and binary-crease subdivision.
 Ordinary `PolyMesh`, existing operations and legacy checkpoints retain their current f32 representation.
 
 ## Representation and execution
@@ -61,8 +61,12 @@ requests use the revision returned by `precise_inspect`.
 
 `precise_apply` and `precise_prepare` accept request IDs, expected revisions and
 command lists. Use `apply_to_target` with a named selection or output role and
-explicit cardinality bounds. `dimensional_profile_junction` and `subdivide` are
-the supported modeling operations. The discovery response describes the supported command
+explicit cardinality bounds. `dimensional_profile_junction`, `subdivide`,
+`boundary_blending_rows` and position-constrained `subdivision_constrained_fair`
+are the supported modeling operations. Spatial `face_bounds`, `edge_bounds` and
+`vertex_bounds` targets evaluate the stored f64 coordinates directly. Bounds are
+inclusive; face and edge queries test axis-aligned bounding boxes, not clipping.
+Other query kinds reject. The discovery response describes the supported command
 subset; a legacy command being schema-valid does not make it supported here.
 
 `precise_commit` consumes a preview token; `precise_discard` abandons it. Matching
@@ -106,6 +110,45 @@ error bounds. Operation-specific dimensional guarantees come from plans produced
 by the dimensional planner and their retained publication audit context. A
 synthetic recipe test alone does not establish dimensional workflow acceptance.
 
+## Local finishing
+
+`boundary_blending_rows` sets physical spacing and incoming directions over
+complete quad strips, with authored falloff over successive depths. It accepts
+1–64 selected faces, at most 81 selected vertices, 1–16 strips, 2–32 stations per
+strip and 1–8 depths. Boundary positions, explicit pins, exterior positions, topology and all
+attributes remain unchanged. Source triangle orientation and the boundary angle
+bound are checked on canonical targets and again on decoded output. Use the
+`patch`, `controls`, `row_i`, `row_i_depth_j`, `pinned`, `matched_boundary` and
+`sheet_boundary` output roles for subsequent operations.
+Exact no-op rows retain the same publication checks and report zero GPU work;
+there is no CPU recipe fallback.
+
+`subdivision_constrained_fair` currently supports authored f64 position targets
+on finite one-pass Catmull–Clark samples. Nonempty frame or view constraints
+reject explicitly. It operates on a 4–64-face disk with at most 81 vertices and
+1–256 samples; sampled neighborhoods require zero crease weights and selected
+quads require explicit diagonals. Solver controls and barycentric weights retain
+their existing typed f32 schemas. The solver works in an f64 local chart and
+checks decoded target error, projected residual, objective, bending reduction,
+source orientation, motion and conservative surface distance. The distance bound
+is the authored `max_displacement`. Boundary vertices, named pins and exterior
+vertices remain fixed. Named sample selections must resolve to exactly one face.
+`precise_inspect_fairing` takes `expected_revision`, a count-checked face `target`
+and a `subdivision_constrained_fair` selection `operation`. Its report is read-only
+CPU planning evidence, including reconstructed target error, bending and
+convergence; it does not execute or certify the configured GPU.
+
+Both edits retain the existing shared feature-relative placement cap and exact
+contact checks. They use the same precise preview, replay, history and native
+recovery APIs as construction. A successful bounded operation does not imply that
+an independent surface-quality gate passes.
+
+`scripts/localize_precise_panel_quality.py` maps the frozen original samples and
+normal-variation stencils to represented faces without dropping uncovered samples.
+`scripts/verify_precise_junction_finishing.py` composes authored count-checked
+stages and checks lifecycle recovery, one-pass quality and reference/Metal parity.
+Use fresh paths under `artifacts/local/` for all runs.
+
 Run `scripts/verify_precise_dimensional_panel.py --help` for the frozen original
 panel construction and recovery driver. It retains the 242 selected faces, 45 mouth
 positions, nine physical bands and all 208 canonical coarse targets. Its companion
@@ -125,3 +168,23 @@ all 2,890 frozen quality samples. The original one-pass gate fails because norma
 variation and worst height error regress; the additional second pass also fails.
 This establishes bounded construction and subdivision, not completed surface
 fidelity or a production closed-solid workflow.
+
+## Precise finishing result
+
+The [finishing evidence](../artifacts/precise-junction-finishing/README.md) separates
+bounded operation support from the unresolved surface gates. The independent Y
+finishing workflow passes preview, replay, history and native continuation on CPU
+and actual Metal, with exact mesh agreement. Its unchanged 1,156-sample fidelity
+gate fails. A separate unmodified-source subdivision control shows that failing
+samples on every branch depend entirely on vertices outside the retained local
+finishing patch. This limits that particular patch; it does not rule out broader
+dimensional reconstruction.
+
+The authored original-panel finishing transaction rejects at the strict quad-fold
+guard on both executors before publication. Its finishing quality and recovery
+stages therefore remain unexecuted. Smaller-motion authored candidates pass private
+reference validation but still fail the unchanged one-pass quality gate. These
+previews are discarded and do not establish composed native recovery or Metal
+agreement for those variants. The earlier construction-only quality result
+above remains the original baseline. No threshold, source coordinate,
+fixed mouth or subdivision count was changed to turn either failure into a pass.

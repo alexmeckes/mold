@@ -1,0 +1,12 @@
+   Compiling mesh-cli v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-cli)
+    Finished `release` profile [optimized] target(s) in 43.86s
+     Running unittests src/main.rs (target/release/deps/mesh_cli-999e19b7c6725d10)
+
+running 4 tests
+test precise_session::tests::precise_mode_never_returns_legacy_mesh_and_rejects_unsupported_edits ... ok
+test precise_session::tests::precise_preview_commit_revision_and_stale_token ... ok
+test precise_session::tests::precise_finishing_discovery_and_query_counts_are_revision_safe ... ok
+test precise_session::tests::precise_cube_subdivision_is_discoverable_and_publishes_named_quads ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.11s
+

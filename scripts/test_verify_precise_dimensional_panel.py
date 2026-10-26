@@ -61,7 +61,7 @@ class PrecisePanelRunnerTests(unittest.TestCase):
                      coarse_scale=catalog['scale'])
         with tempfile.TemporaryDirectory(prefix='test-precise-native-', dir=ROOT / 'artifacts/local') as directory:
             native = Path(directory) / 'native.json'
-            write = lambda: native.write_text(json.dumps(dict(payload=dict(history=[dict(plans=[dict(audit=audit)])]))))
+            write = lambda: native.write_text(json.dumps(dict(payload=dict(history=[dict(commands=[dict(command='apply_to_target',operation=dict(kind='dimensional_profile_junction'))],plans=[dict(audit=audit)],receipt=dict(provenance=[dict(operation_index=0)]))]))))
             write()
             self.assertEqual(original_coarse_proof(native)['target_count'], 208)
             key = next(iter(audit['coarse_targets']))
@@ -69,6 +69,30 @@ class PrecisePanelRunnerTests(unittest.TestCase):
             write()
             with self.assertRaisesRegex(AssertionError, 'ideal bits changed'):
                 original_coarse_proof(native)
+
+    def test_coarse_proof_tracks_dimensional_command_plan_correspondence(self):
+        catalog = read(RETAINED / 'coarse/catalog.json.gz')
+        audit = dict(coarse_targets={str(row['vertex']): row['ideal'] for row in catalog['targets']}, coarse_scale=catalog['scale'])
+        other = copy.deepcopy(audit)
+        key = next(iter(other['coarse_targets']))
+        other['coarse_targets'][key][0] = math.nextafter(other['coarse_targets'][key][0], math.inf)
+        entry = dict(commands=[dict(command='select_target'),
+            dict(command='apply_to_target', operation=dict(kind='dimensional_profile_junction')),
+            dict(command='apply_to_target', operation=dict(kind='subdivision_constrained_fair'))],
+            plans=[dict(audit=audit),dict(audit=other)],
+            receipt=dict(provenance=[dict(operation_index=1),dict(operation_index=2)]))
+        with tempfile.TemporaryDirectory(prefix='test-precise-native-', dir=ROOT / 'artifacts/local') as directory:
+            native = Path(directory) / 'native.json'
+            write = lambda: native.write_text(json.dumps(dict(payload=dict(history=[entry]))))
+            write()
+            self.assertEqual(original_coarse_proof(native)['target_count'],208)
+            entry['receipt']['provenance'][0]['operation_index']=0
+            write()
+            with self.assertRaisesRegex(AssertionError,'provenance mismatch'): original_coarse_proof(native)
+            entry['receipt']['provenance'][0]['operation_index']=1
+            entry['commands'][2]['operation']['kind']='dimensional_profile_junction'
+            write()
+            with self.assertRaisesRegex(AssertionError,'exactly one dimensional'): original_coarse_proof(native)
 
     def test_subdivision_requires_explicit_precise_capability(self):
         self.assertFalse(supports_precise_subdivision(dict(operations=['subdivide'])))

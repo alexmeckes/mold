@@ -25,6 +25,7 @@ pub(super) fn is_precise(r: &Request) -> bool {
         r,
         Request::PreciseBegin { .. }
             | Request::PreciseInspect {}
+            | Request::PreciseInspectFairing { .. }
             | Request::PreciseGetMesh {}
             | Request::PreciseResolve { .. }
             | Request::PreciseApply { .. }
@@ -69,6 +70,14 @@ pub(super) fn execute(s: &mut Session, r: Request) -> Result<Value> {
             inspect(s)?
         }
         Request::PreciseInspect {} => inspect(s)?,
+        Request::PreciseInspectFairing {
+            expected_revision,
+            target,
+            operation,
+        } => {
+            guard(s, expected_revision)?;
+            json!({"geometry":"precise_polygon_mesh_v1","revision":expected_revision,"executor":"cpu_planning_reference","published":false,"report":doc(s)?.inspect_fairing(&target, &operation)?})
+        }
         Request::PreciseGetMesh {} => {
             json!({"geometry":"precise_polygon_mesh_v1","mesh":doc(s)?.content().mesh,"revision":doc(s)?.revision()})
         }
@@ -157,12 +166,12 @@ pub(super) fn execute(s: &mut Session, r: Request) -> Result<Value> {
 }
 
 fn capability_metadata(active: bool) -> Value {
-    json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide"],"target_sources":["named","output"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_get_mesh","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","set_selection","select_output","select_target:named/output","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide"],"subdivision":true,"shell":false,"export":false,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]})
+    json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_inspect_fairing","precise_get_mesh","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair"],"subdivision":true,"shell":false,"export":false,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]})
 }
 pub(super) fn capabilities(s: &Session) -> Value {
     let metadata = capability_metadata(s.precise.is_some());
     if let Some(d) = &s.precise {
-        json!({"schema_version":1,"document_id":d.id(),"revision":d.revision(),"geometry":"precise_polygon_mesh_v1","backend":Executor::backend_name(&s.backend),"adapter":s.backend.adapter_info(),"operations":["dimensional_profile_junction","subdivide"],"queries":[],"precise_geometry":metadata})
+        json!({"schema_version":1,"document_id":d.id(),"revision":d.revision(),"geometry":"precise_polygon_mesh_v1","backend":Executor::backend_name(&s.backend),"adapter":s.backend.adapter_info(),"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair"],"queries":["face_bounds","edge_bounds","vertex_bounds"],"precise_geometry":metadata})
     } else {
         let mut v = crate::capabilities::describe(&s.document, &s.backend);
         v["precise_geometry"] = metadata;
@@ -170,7 +179,15 @@ pub(super) fn capabilities(s: &Session) -> Value {
     }
 }
 pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> {
-    if s.precise.is_some() && !matches!(operation, "dimensional_profile_junction" | "subdivide") {
+    if s.precise.is_some()
+        && !matches!(
+            operation,
+            "dimensional_profile_junction"
+                | "subdivide"
+                | "boundary_blending_rows"
+                | "subdivision_constrained_fair"
+        )
+    {
         return Err("operation unsupported in precise_polygon_mesh_v1".into());
     }
     let mut v = agent_api::describe_operation(operation)?;
@@ -178,6 +195,48 @@ pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> 
         return Ok(v);
     }
     v["geometry"] = json!("precise_polygon_mesh_v1");
+    v["preflight_supported"] = json!(false);
+    v["detailed_patch_support"] = json!(false);
+    v["inspection_envelope"] = Value::Null;
+    v["schemas"]["inspection_request"] = Value::Null;
+    if matches!(
+        operation,
+        "boundary_blending_rows" | "subdivision_constrained_fair"
+    ) {
+        v["contract"]["native_capability"] = json!("precise_polygon_mesh_v1");
+        v["contract"]["precise_geometry"] = capability_metadata(true);
+        v["contract"]["precise_constraints"] = json!([
+            "Canonical source positions and authored physical targets remain f64. Configured executor performs compensated f32 local addition; decoded geometry must meet target-feature-relative placement error 2e-6 and coordinate/feature conditioning 1e8.",
+            "Topology, attributes, selection boundaries, explicit pins and exterior vertices remain unchanged. Source-relative displacement, conservative surface-distance and persisted operation-specific checks run before publication.",
+            "Constrained fairing accepts position constraints only; nonempty frame/view constraints reject. Solver controls and barycentric weights retain their existing typed f32 schema. Patches remain bounded to 64 faces and 81 vertices."
+        ]);
+        if operation == "subdivision_constrained_fair" {
+            let schema = serde_json::to_value(schemars::schema_for!(Request))?;
+            v["schemas"]["inspection_request"] = mesh_document::schema::focused_schema(
+                &schema,
+                "command",
+                "precise_inspect_fairing",
+            )
+            .ok_or("missing precise inspection schema")?;
+            v["inspection_envelope"] = json!({"command":"precise_inspect_fairing","expected_revision":"current precise revision","executor":"cpu_planning_reference","published":false});
+            v["contract"]["constraints"][2] = json!(
+                "Use precise_inspect_fairing with expected_revision for read-only CPU planning diagnostics. Published operations use the configured executor and independently validate decoded geometry."
+            );
+            v["contract"]["constraints"][5] = json!(
+                "Canonical targets remain f64; compensated local recipes must meet the shared feature-relative 2e-6 placement cap. max_quantization_error measures actual decoded-to-canonical reconstruction error. Decoded projected residual, target error, objective, motion, conservative distance and orientation checks are mandatory."
+            );
+            v["contract"]["constraints"][6] = json!(
+                "Adds finite vertex/edge bending to position constraints. Frame and view constraints are unsupported and reject. Bending must strictly decrease by at least min_bending_reduction."
+            );
+        }
+        v["schemas"]["program_edit"] = Value::Null;
+        v["schemas"]["program_action"] = Value::Null;
+        v["program_usage"] = json!("programs unavailable in precise_polygon_mesh_v1");
+        v["usage"] = json!(
+            "precise_apply/prepare using count-checked named/output face targets; sample faces and pins resolve from precise named selections/output roles"
+        );
+        return Ok(v);
+    }
     if operation == "subdivide" {
         v["contract"]["native_capability"] = json!("precise_polygon_mesh_v1");
         v["contract"]["constraints"][3] = json!(
@@ -211,7 +270,7 @@ pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> 
             "Dimensional guides shape the unchanged original source using authored f64 arithmetic. Logical positions remain f64; immutable source f64 anchors and executor-computed compensated f32 local-addition sum/roundoff replace world-f32 placement; host decoding is anchor + (f64(sum) + f64(roundoff)). Original topology, attribute, contact, operand-conditioning, source-distance and dimension-relative placement guards remain enforced on decoded publication. Core construction preserves surrounding bands and uses its own geometry audits. max_motion bounds original-coarse shaping and combined alternating-core displacement; new quartet vertices have no original-vertex correspondence and use original-to-final conservative max_distance. Both bounds remain positive finite physical values at most 1e6. Primary targets independently count-check 1..256 faces. Exact f64 controls and source identity survive precise native recovery; construction programs are unavailable."
         );
         constraints[5] = json!(
-            "Successful construction does not promise analytic continuity or a quality gain. boundary_blending_rows, constrained fairing, shelling and exports are unsupported in precise mode and reject."
+            "Successful construction does not promise analytic continuity or a quality gain. Precise boundary_blending_rows and position-constrained subdivision_constrained_fair can compose after construction; successful finishing does not promise passage of an independent surface-quality gate. Shelling and exports remain unsupported."
         );
     }
     v["contract"]["example"] = Value::Null;
@@ -232,6 +291,64 @@ pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn precise_finishing_discovery_and_query_counts_are_revision_safe() {
+        let mut s = Session::new(true).unwrap();
+        s.document
+            .apply(
+                "cube",
+                vec![Operation::Primitive(Primitive::Box { size: [2.; 3] })],
+                &mut s.backend,
+            )
+            .unwrap();
+        s.execute(Request::PreciseBegin {
+            expected_revision: 1,
+        })
+        .unwrap();
+        for operation in ["boundary_blending_rows", "subdivision_constrained_fair"] {
+            let description = s
+                .execute(Request::DescribeOperation {
+                    operation: operation.into(),
+                })
+                .unwrap();
+            assert_eq!(description["geometry"], "precise_polygon_mesh_v1");
+            assert!(description["contract"]["precise_constraints"].is_array());
+            assert!(description["schemas"]["program_edit"].is_null());
+        }
+        let target = mesh_document::program::Target {
+            source: mesh_document::program::Source::Query {
+                query: mesh_model::queries::Query::FaceBounds {
+                    min: [-1.; 3],
+                    max: [1.; 3],
+                    mode: mesh_model::queries::BoundsMode::Contained,
+                },
+            },
+            entity_kind: mesh_document::EntityKind::Face,
+            min_count: 6,
+            max_count: 6,
+        };
+        let before = s.execute(Request::PreciseGetMesh {}).unwrap();
+        s.execute(Request::PreciseResolve {
+            target: target.clone(),
+        })
+        .unwrap();
+        let mut wrong = target.clone();
+        wrong.min_count = 7;
+        wrong.max_count = 7;
+        assert!(
+            s.execute(Request::PreciseResolve { target: wrong })
+                .is_err()
+        );
+        assert!(
+            s.execute(Request::PreciseInspectFairing {
+                expected_revision: 1,
+                target,
+                operation: Box::new(SelectionOperation::Subdivide {})
+            })
+            .is_err()
+        );
+        assert_eq!(s.execute(Request::PreciseGetMesh {}).unwrap(), before);
+    }
     #[test]
     fn precise_cube_subdivision_is_discoverable_and_publishes_named_quads() {
         let mut s = Session::new(true).unwrap();
@@ -329,9 +446,17 @@ mod tests {
         let cap = s.execute(Request::Capabilities {}).unwrap();
         assert_eq!(
             cap["operations"],
-            json!(["dimensional_profile_junction", "subdivide"])
+            json!([
+                "dimensional_profile_junction",
+                "subdivide",
+                "boundary_blending_rows",
+                "subdivision_constrained_fair"
+            ])
         );
-        assert_eq!(cap["queries"], json!([]));
+        assert_eq!(
+            cap["queries"],
+            json!(["face_bounds", "edge_bounds", "vertex_bounds"])
+        );
         assert!(
             s.execute(Request::DescribeOperation {
                 operation: "extrude".into()
