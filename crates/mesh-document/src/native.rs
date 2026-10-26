@@ -962,6 +962,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "profile_solid_construction_v1",
+        diagnostic: "profile solid construction requires profile_solid_construction_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_profile_solids,
+                uses_profile_solids,
+                uses_profile_solids,
+            )
+        },
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -2805,4 +2817,20 @@ fn uses_planar_offsets<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed planar offset data serializes"))
+}
+
+fn uses_profile_solids<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some("profile_extrude_draft" | "profile_extrude_stepped" | "profile_hollow")
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed profile solid data serializes"))
 }

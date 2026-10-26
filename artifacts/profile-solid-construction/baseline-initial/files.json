@@ -1,0 +1,22 @@
+{
+  "frozen-manifest.json": {
+    "retained": "frozen-manifest.json",
+    "uncompressed_sha256": "e242c37cae6afc79688ca36de82517fa4111f4339fe0d6b04247bce264f522a2"
+  },
+  "reference/draft/protocol.json": {
+    "retained": "reference/draft/protocol.json.gz",
+    "uncompressed_sha256": "258694e9544758e34e222b30f5a4d15e7616a46ddab9338f4606239f04cda8f6"
+  },
+  "reference/draft/stderr.log": {
+    "retained": "reference/draft/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference-failure.json": {
+    "retained": "reference-failure.json",
+    "uncompressed_sha256": "a77ace00f2aa821e1c758be2f2872445d217c44e8041dd0eb50c2623237cfb25"
+  },
+  "summary.json": {
+    "retained": "summary.json",
+    "uncompressed_sha256": "08de8696024e8b1a8d5a6a08055d320da1903e0f825180ea4ff5b9ab7268fe6d"
+  }
+}

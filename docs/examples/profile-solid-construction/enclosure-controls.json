@@ -1,0 +1,227 @@
+{
+  "name": "equipment-enclosure-controls",
+  "program": {
+    "version": 1,
+    "parameters": {
+      "wall": {
+        "value": 0.5,
+        "min": 0.5,
+        "max": 0.625
+      },
+      "topheight": {
+        "value": 3.5,
+        "min": 3.5,
+        "max": 4
+      },
+      "draft": {
+        "value": 0.375,
+        "min": 0.25,
+        "max": 0.375
+      }
+    },
+    "steps": [
+      {
+        "name": "base",
+        "action": {
+          "kind": "profile",
+          "outer": {
+            "kind": "polygon",
+            "points": [
+              [
+                0,
+                0
+              ],
+              [
+                12,
+                0
+              ],
+              [
+                12,
+                8
+              ],
+              [
+                8,
+                8
+              ],
+              [
+                8,
+                10
+              ],
+              [
+                0,
+                10
+              ]
+            ]
+          },
+          "holes": [
+            {
+              "name": "slot",
+              "shape": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    3,
+                    3
+                  ],
+                  [
+                    3,
+                    5
+                  ],
+                  [
+                    6,
+                    5
+                  ],
+                  [
+                    6,
+                    3
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "name": "material",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "set_material",
+            "material": 3
+          }
+        }
+      },
+      {
+        "name": "colors",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "game",
+            "edit": {
+              "kind": "set_colors",
+              "rgba": [
+                0.25,
+                0.5,
+                0.75,
+                1
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "uv1",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "game",
+            "edit": {
+              "kind": "project_uv",
+              "projection": {
+                "kind": "planar",
+                "origin": [
+                  0,
+                  0,
+                  0
+                ],
+                "u": [
+                  1,
+                  0,
+                  0
+                ],
+                "v": [
+                  0,
+                  1,
+                  0
+                ]
+              },
+              "channel": 1
+            }
+          }
+        }
+      },
+      {
+        "name": "enclosure",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "base",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 1
+          },
+          "operation": {
+            "kind": "profile_hollow",
+            "params": {
+              "wall": {
+                "parameter": "wall"
+              },
+              "floor": 0.5,
+              "stations": [
+                {
+                  "height": 0,
+                  "offset": 0
+                },
+                {
+                  "height": 3,
+                  "offset": {
+                    "parameter": "draft"
+                  }
+                },
+                {
+                  "height": 3,
+                  "offset": 0.625
+                },
+                {
+                  "height": {
+                    "parameter": "topheight"
+                  },
+                  "offset": 0.625
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "changed_parameters": {
+    "wall": 0.625,
+    "topheight": 4,
+    "draft": 0.25
+  }
+}

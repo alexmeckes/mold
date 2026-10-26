@@ -30,11 +30,13 @@ surfaces, and bounded quad templates are not general automatic retopology.
 Use the [documentation index](docs/README.md) to find the relevant feature guide,
 then discover the operation's exact contract before constructing requests.
 
-Current work is [joined planar offsets and trim bands](docs/planar-offset-modeling.md):
-explicit corner joins, bounded topology changes and attributed extrusion for
-concave game-prop outlines with holes. This extends the existing
-[concave miter offset](docs/concave-profile-offsets.md) and
-[rounded-edge modeling](docs/rounded-edge-modeling.md) tools. Optimization remains paused.
+Current work is [drafted, stepped and hollow profile solids](docs/profile-solid-construction.md):
+concave housings with named through-holes, physical wall offsets and authored
+shoulders. This builds on [joined planar offsets and trim bands](docs/planar-offset-modeling.md)
+and keeps existing extrusion APIs unchanged. Optimization remains paused.
+The original enclosure workflow passes on CPU and Metal. A combined wall/height/draft
+edit still misses its frozen volume tolerance because of ordinary f32 representation;
+[acceptance remains partial](artifacts/profile-solid-construction/verification.md).
 
 Earlier [dimensional junction modeling](docs/dimensional-junction-modeling.md#explicit-normal-offset-chart-mode)
 remains partially accepted.

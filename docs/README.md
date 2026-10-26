@@ -178,6 +178,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Finished-asset editing: nonconvex bevels, curved quad support edits and surface attachments](finished-asset-editing.md)
 - [Curved hard surfaces: fractional creases, lattice FFD, conforming, convex bevels and pinned UVs](curved-hard-surface.md)
 - [Curved surface detailing: regions, conform policies, projected cuts and multi-span sweeps](curved-surface-detailing.md)
+- [Drafted, stepped and hollow profile solids](profile-solid-construction.md): concave housings with through-holes, wall offsets and lid seats.
 - [Joined planar offsets and trim bands](planar-offset-modeling.md): corner joins, orthogonal topology events and attributed profile extrusion.
 - [Rounded-edge modeling](rounded-edge-modeling.md): attributed fillets, bounded crease transfer and enclosure continuation.
 - [Angled cuts, concave operands, face-local features and partial fillets](angled-modeling.md)

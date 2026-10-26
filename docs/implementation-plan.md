@@ -1,9 +1,12 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [joined planar offsets and trim bands](planar-offset-modeling.md).
-Add explicit miter/bevel/round joins, bounded orthogonal topology events and bands,
-then validate the attributed concave armor/slot workflow through extrusion and
-regeneration. Existing profile offset APIs remain unchanged. Optimization is paused.
+Current work: [drafted, stepped and hollow profile solids](profile-solid-construction.md).
+A shared correspondence-preserving miter construction supports concave outlines,
+named through-holes, physical wall offsets and horizontal lid seats. Collapsed
+sections and topology changes reject. Existing extrusion APIs remain unchanged.
+Optimization is paused. Original enclosure and individual draft/step workflows pass.
+The combined wall/height/draft edit has a retained f32 volume-fidelity failure;
+[precision acceptance remains open](../artifacts/profile-solid-construction/verification.md).
 
 Previous work: [rounded-edge modeling](rounded-edge-modeling.md) completed attributed
 partial/complete fillet enclosure chains and bounded crease transfer.

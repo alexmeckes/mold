@@ -1,0 +1,484 @@
+{
+  "contract": {
+    "attribute_behavior": "Preserves source material/shading and corresponding-corner colors; caps/floors receive generated planar XY UV0 and optional UV1, walls/rims receive generated unit quad UV0 and optional UV1; cap hole names retained. Protected nonzero source creases reject. Roles without geometry are published empty; top is empty for hollow, floor is empty for floor=0 sleeve, and named hole wall roles exist only for source holes.",
+    "constraints": [
+      "2..16 stations beginning exactly (height=0, offset=0); final height positive",
+      "nondecreasing heights; equal heights require distinct offsets (horizontal shoulders)",
+      "at most 64 total source corners and 16 holes",
+      "absolute heights and offsets <= 1e6; miter ratio <= 1000",
+      "physical signed miter offsets preserve ring topology and correspondence; no collapsing rings",
+      "protected creases reject",
+      "profile_solid_construction_v1 native capability",
+      "first station interval has strictly positive height; horizontal shoulders are allowed only after this interval",
+      "minimum source/generated feature controls coordinate range <=1e8 * feature and f32 conversion error <=2e-6 * feature; f64 controls are preserved through programs",
+      "ordinary source validation, boundary orientation/ownership/contact, offset edge direction and generated triangle altitude guards apply; no topology repair"
+    ],
+    "example": {
+      "kind": "profile_extrude_draft",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "height": 2.0,
+          "top_offset": 0.125
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "face_roles": [
+      "faces",
+      "top",
+      "bottom",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "station_N",
+      "inner_walls",
+      "rim",
+      "floor"
+    ],
+    "selection": "exactly one isolated ordinary CCW XY face at z=0; concave outer ring and CW holes supported"
+  },
+  "detailed_patch_support": false,
+  "examples": {
+    "direct_operation": {
+      "kind": "profile_extrude_draft",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "height": 2.0,
+          "top_offset": 0.125
+        }
+      }
+    }
+  },
+  "inspection_envelope": {
+    "command": "character_surface",
+    "expected_revision": "current revision",
+    "request": "inspection_request"
+  },
+  "operation": "profile_extrude_draft",
+  "preflight_supported": true,
+  "program_usage": "A program_edit belongs inside an edit action with a count-checked target; program_action is a complete action. Null means no same-named form.",
+  "schema_version": 1,
+  "schemas": {
+    "commit_receipt": {
+      "$defs": {
+        "EdgeId": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "EntityRef": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/VertexId"
+                },
+                "kind": {
+                  "const": "vertex",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/EdgeId"
+                },
+                "kind": {
+                  "const": "edge",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/FaceId"
+                },
+                "kind": {
+                  "const": "face",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "FaceId": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "GoalResult": {
+          "additionalProperties": false,
+          "properties": {
+            "index": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "measured": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "message": {
+              "type": "string"
+            },
+            "passed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "index",
+            "passed",
+            "measured",
+            "message"
+          ],
+          "type": "object"
+        },
+        "GuardReport": {
+          "additionalProperties": false,
+          "properties": {
+            "passed": {
+              "type": "boolean"
+            },
+            "results": {
+              "items": {
+                "$ref": "#/$defs/GoalResult"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "passed",
+            "results"
+          ],
+          "type": "object"
+        },
+        "Provenance": {
+          "additionalProperties": false,
+          "properties": {
+            "backend": {
+              "type": "string"
+            },
+            "created": {
+              "items": {
+                "$ref": "#/$defs/EntityRef"
+              },
+              "type": "array"
+            },
+            "face_ancestry": {
+              "additionalProperties": false,
+              "patternProperties": {
+                "^\\d+$": {
+                  "items": {
+                    "$ref": "#/$defs/FaceId"
+                  },
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "operation_index": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "operation_version": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "output_roles": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Selection"
+              },
+              "type": "object"
+            },
+            "program_step": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "removed": {
+              "items": {
+                "$ref": "#/$defs/EntityRef"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "operation_index",
+            "operation_version",
+            "backend",
+            "created",
+            "removed",
+            "output_roles",
+            "face_ancestry"
+          ],
+          "type": "object"
+        },
+        "Selection": {
+          "additionalProperties": false,
+          "properties": {
+            "entities": {
+              "items": {
+                "$ref": "#/$defs/EntityRef"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "entities"
+          ],
+          "type": "object"
+        },
+        "VertexId": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "backend": {
+          "type": "string"
+        },
+        "goals": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GuardReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Selection"
+          },
+          "type": "object"
+        },
+        "provenance": {
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          },
+          "type": "array"
+        },
+        "replayed": {
+          "type": "boolean"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "revision": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "request_id",
+        "revision",
+        "backend",
+        "replayed",
+        "outputs",
+        "provenance"
+      ],
+      "title": "CommitReceipt",
+      "type": "object"
+    },
+    "inspection_report": null,
+    "inspection_request": null,
+    "operation": {
+      "$defs": {
+        "FaceId": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ProfileExtrudeDraftParams": {
+          "additionalProperties": false,
+          "properties": {
+            "height": {
+              "format": "double",
+              "type": "number"
+            },
+            "top_offset": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "height",
+            "top_offset"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "profile_extrude_draft",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "face": {
+              "$ref": "#/$defs/FaceId"
+            },
+            "params": {
+              "$ref": "#/$defs/ProfileExtrudeDraftParams"
+            }
+          },
+          "required": [
+            "face",
+            "params"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "parameters"
+      ],
+      "type": "object"
+    },
+    "program_action": null,
+    "program_edit": {
+      "$defs": {
+        "ParameterRef": {
+          "additionalProperties": false,
+          "properties": {
+            "offset": {
+              "default": 0.0,
+              "format": "double",
+              "type": "number"
+            },
+            "parameter": {
+              "type": "string"
+            },
+            "scale": {
+              "default": 1.0,
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "parameter"
+          ],
+          "type": "object"
+        },
+        "ProfileExtrudeDraftParams": {
+          "additionalProperties": false,
+          "properties": {
+            "height": {
+              "$ref": "#/$defs/Scalar"
+            },
+            "top_offset": {
+              "$ref": "#/$defs/Scalar"
+            }
+          },
+          "required": [
+            "height",
+            "top_offset"
+          ],
+          "type": "object"
+        },
+        "Scalar": {
+          "anyOf": [
+            {
+              "format": "double",
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ParameterRef"
+            }
+          ],
+          "description": "A literal or a bounded affine reference; no scripting or arbitrary expressions."
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "profile_extrude_draft",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/ProfileExtrudeDraftParams"
+        }
+      },
+      "required": [
+        "kind",
+        "params"
+      ],
+      "type": "object"
+    },
+    "selection_operation": {
+      "$defs": {
+        "ProfileExtrudeDraftParams": {
+          "additionalProperties": false,
+          "properties": {
+            "height": {
+              "format": "double",
+              "type": "number"
+            },
+            "top_offset": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "height",
+            "top_offset"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "profile_extrude_draft",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/ProfileExtrudeDraftParams"
+        }
+      },
+      "required": [
+        "kind",
+        "params"
+      ],
+      "type": "object"
+    }
+  }
+}

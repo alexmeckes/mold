@@ -744,6 +744,15 @@ pub enum Edit {
     ProfileOffset {
         distance: Scalar,
     },
+    ProfileExtrudeDraft {
+        params: crate::program_profile_solid::ProfileExtrudeDraftParams,
+    },
+    ProfileExtrudeStepped {
+        params: crate::program_profile_solid::ProfileExtrudeSteppedParams,
+    },
+    ProfileHollow {
+        params: crate::program_profile_solid::ProfileHollowParams,
+    },
     HollowExtrude {
         height: Scalar,
         wall: Scalar,
@@ -2381,6 +2390,15 @@ impl Edit {
             },
             Self::ProfileOffset { distance } => SelectionOperation::ProfileOffset {
                 distance: distance.evaluate(p)?,
+            },
+            Self::ProfileExtrudeDraft { params } => SelectionOperation::ProfileExtrudeDraft {
+                params: params.compile(p)?,
+            },
+            Self::ProfileExtrudeStepped { params } => SelectionOperation::ProfileExtrudeStepped {
+                params: params.compile(p)?,
+            },
+            Self::ProfileHollow { params } => SelectionOperation::ProfileHollow {
+                params: params.compile(p)?,
             },
             Self::HollowExtrude {
                 height,

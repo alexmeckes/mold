@@ -109,3 +109,9 @@ stage meshes/GLB. `--baseline` records older-engine rejections without acceptanc
 concave armor/slot trim and extrusion workflow, independent areas/volumes/boundaries,
 join samples, split/disappearance controls, native recovery and exact CPU/Metal
 stage meshes/GLB. `--baseline` records unsupported older-engine discovery separately.
+
+
+The [profile-solid construction verifier](verify_profile_solid_construction.py)
+checks frozen drafted, stepped and hollow concave enclosures against independent
+section-area integrals, coordinates, fields and recovery. Run with `--mode both`
+for actual GPU/reference mesh and GLB equality and a fresh `--out` directory.

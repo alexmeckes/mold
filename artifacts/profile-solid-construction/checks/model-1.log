@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 28.92s
+     Running tests/profile_solid.rs (target/release/deps/profile_solid-5d8dd9a4f4e8f504)
+
+running 4 tests
+test collapse_duplicate_decreasing_and_precision_loss_reject ... ok
+test concave_holed_draft_has_independent_volume_and_named_holes ... ok
+test same_height_ledge_is_real_and_volume_is_piecewise ... ok
+test hollow_floor_and_through_sleeve_have_analytic_volume ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+

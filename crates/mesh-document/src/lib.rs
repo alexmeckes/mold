@@ -40,6 +40,7 @@ pub mod program_organic;
 pub mod program_planar_offset;
 pub mod program_pockets;
 pub mod program_profile_junction;
+pub mod program_profile_solid;
 pub mod program_quad_bevel_route;
 pub mod program_quad_connections;
 pub mod program_quad_detail_graph;
@@ -774,6 +775,15 @@ pub enum SelectionOperation {
     },
     ProfileOffset {
         distance: f32,
+    },
+    ProfileExtrudeDraft {
+        params: mesh_model::profile_solid::ProfileExtrudeDraftParams,
+    },
+    ProfileExtrudeStepped {
+        params: mesh_model::profile_solid::ProfileExtrudeSteppedParams,
+    },
+    ProfileHollow {
+        params: mesh_model::profile_solid::ProfileHollowParams,
     },
     HollowExtrude {
         height: f32,
@@ -3536,6 +3546,42 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             Operation::ProfileOffset {
                 face: f[0],
                 distance: *distance,
+            }
+        }
+        SelectionOperation::ProfileExtrudeDraft { params } => {
+            let f = faces()?;
+            if f.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "profile solid construction requires one face".into(),
+                ));
+            }
+            Operation::ProfileExtrudeDraft {
+                face: f[0],
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::ProfileExtrudeStepped { params } => {
+            let f = faces()?;
+            if f.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "profile solid construction requires one face".into(),
+                ));
+            }
+            Operation::ProfileExtrudeStepped {
+                face: f[0],
+                params: params.clone(),
+            }
+        }
+        SelectionOperation::ProfileHollow { params } => {
+            let f = faces()?;
+            if f.len() != 1 {
+                return Err(DocumentError::Invalid(
+                    "profile solid construction requires one face".into(),
+                ));
+            }
+            Operation::ProfileHollow {
+                face: f[0],
+                params: params.clone(),
             }
         }
         SelectionOperation::HollowExtrude {

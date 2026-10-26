@@ -150,6 +150,10 @@ pub mod opening_rim;
 pub mod panel_seat;
 pub mod path_feature;
 pub mod planar_offset;
+pub mod profile_solid;
+pub use profile_solid::{
+    ProfileExtrudeDraftParams, ProfileExtrudeSteppedParams, ProfileHollowParams, ProfileStation,
+};
 pub mod pocket_finish;
 mod prismatic_bevel;
 pub mod profile_pocket;
@@ -1086,6 +1090,18 @@ pub enum Operation {
     ProfileOffsetMiter {
         face: FaceId,
         distance: f32,
+    },
+    ProfileExtrudeDraft {
+        face: FaceId,
+        params: ProfileExtrudeDraftParams,
+    },
+    ProfileExtrudeStepped {
+        face: FaceId,
+        params: ProfileExtrudeSteppedParams,
+    },
+    ProfileHollow {
+        face: FaceId,
+        params: ProfileHollowParams,
     },
     ProfileOffsetJoined {
         face: FaceId,
@@ -2673,6 +2689,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::BooleanSolid { .. }
                 | Operation::AppendProfile { .. }
                 | Operation::ProfileOffsetMiter { .. }
+                | Operation::ProfileExtrudeDraft { .. }
+                | Operation::ProfileExtrudeStepped { .. }
+                | Operation::ProfileHollow { .. }
                 | Operation::ProfileOffsetJoined { .. }
                 | Operation::ProfileOffsetBand { .. }
                 | Operation::Transform { .. }
@@ -3011,6 +3030,36 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 *distance,
                 matches!(operation, Operation::InsetRegion { .. }),
                 *attribute_policy,
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
+        Operation::ProfileExtrudeDraft { face, params } => {
+            roles.extend(profile_solid::draft(
+                source,
+                &mut m,
+                *face,
+                params,
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
+        Operation::ProfileExtrudeStepped { face, params } => {
+            roles.extend(profile_solid::stepped(
+                source,
+                &mut m,
+                *face,
+                params,
+                &mut recipes,
+                &mut provenance,
+            )?);
+        }
+        Operation::ProfileHollow { face, params } => {
+            roles.extend(profile_solid::hollow(
+                source,
+                &mut m,
+                *face,
+                params,
                 &mut recipes,
                 &mut provenance,
             )?);
@@ -4195,7 +4244,11 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     rebuild_edges(&mut m)?;
     if matches!(
         operation,
-        Operation::ProfileOffsetJoined { .. } | Operation::ProfileOffsetBand { .. }
+        Operation::ProfileOffsetJoined { .. }
+            | Operation::ProfileOffsetBand { .. }
+            | Operation::ProfileExtrudeDraft { .. }
+            | Operation::ProfileExtrudeStepped { .. }
+            | Operation::ProfileHollow { .. }
     ) {
         let mut perimeter = BTreeSet::new();
         for id in &roles["faces"] {

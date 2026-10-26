@@ -1,0 +1,10 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+    Finished `release` profile [optimized] target(s) in 31.18s
+     Running tests/profile_solids.rs (target/release/deps/profile_solids-1e5bba25b13912f9)
+
+running 1 test
+test drafted_stepped_hollow_and_sleeve_match_reference_on_device ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+

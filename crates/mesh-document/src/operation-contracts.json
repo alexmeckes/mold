@@ -14519,5 +14519,142 @@
       }
     },
     "example_context": "Illustrative IDs only; resolve a current exactly-one-face selection."
+  },
+  "profile_extrude_draft": {
+    "selection": "exactly one isolated ordinary CCW XY face at z=0; concave outer ring and CW holes supported",
+    "constraints": [
+      "2..16 stations beginning exactly (height=0, offset=0); final height positive",
+      "nondecreasing heights; equal heights require distinct offsets (horizontal shoulders)",
+      "at most 64 total source corners and 16 holes",
+      "absolute heights and offsets <= 1e6; miter ratio <= 1000",
+      "physical signed miter offsets preserve ring topology and correspondence; no collapsing rings",
+      "protected creases reject",
+      "profile_solid_construction_v1 native capability",
+      "first station interval has strictly positive height; horizontal shoulders are allowed only after this interval",
+      "minimum source/generated feature controls coordinate range <=1e8 * feature and f32 conversion error <=2e-6 * feature; f64 controls are preserved through programs",
+      "ordinary source validation, boundary orientation/ownership/contact, offset edge direction and generated triangle altitude guards apply; no topology repair"
+    ],
+    "face_roles": [
+      "faces",
+      "top",
+      "bottom",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "station_N",
+      "inner_walls",
+      "rim",
+      "floor"
+    ],
+    "example": {
+      "kind": "profile_extrude_draft",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "height": 2.0,
+          "top_offset": 0.125
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "attribute_behavior": "Preserves source material/shading and corresponding-corner colors; caps/floors receive generated planar XY UV0 and optional UV1, walls/rims receive generated unit quad UV0 and optional UV1; cap hole names retained. Protected nonzero source creases reject. Roles without geometry are published empty; top is empty for hollow, floor is empty for floor=0 sleeve, and named hole wall roles exist only for source holes."
+  },
+  "profile_extrude_stepped": {
+    "selection": "exactly one isolated ordinary CCW XY face at z=0; concave outer ring and CW holes supported",
+    "constraints": [
+      "2..16 stations beginning exactly (height=0, offset=0); final height positive",
+      "nondecreasing heights; equal heights require distinct offsets (horizontal shoulders)",
+      "at most 64 total source corners and 16 holes",
+      "absolute heights and offsets <= 1e6; miter ratio <= 1000",
+      "physical signed miter offsets preserve ring topology and correspondence; no collapsing rings",
+      "protected creases reject",
+      "profile_solid_construction_v1 native capability",
+      "first station interval has strictly positive height; horizontal shoulders are allowed only after this interval",
+      "minimum source/generated feature controls coordinate range <=1e8 * feature and f32 conversion error <=2e-6 * feature; f64 controls are preserved through programs",
+      "ordinary source validation, boundary orientation/ownership/contact, offset edge direction and generated triangle altitude guards apply; no topology repair"
+    ],
+    "face_roles": [
+      "faces",
+      "top",
+      "bottom",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "station_N",
+      "inner_walls",
+      "rim",
+      "floor"
+    ],
+    "example": {
+      "kind": "profile_extrude_stepped",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "stations": [
+            {
+              "height": 0,
+              "offset": 0
+            },
+            {
+              "height": 2,
+              "offset": 0.125
+            }
+          ]
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "attribute_behavior": "Preserves source material/shading and corresponding-corner colors; caps/floors receive generated planar XY UV0 and optional UV1, walls/rims receive generated unit quad UV0 and optional UV1; cap hole names retained. Protected nonzero source creases reject. Roles without geometry are published empty; top is empty for hollow, floor is empty for floor=0 sleeve, and named hole wall roles exist only for source holes."
+  },
+  "profile_hollow": {
+    "selection": "exactly one isolated ordinary CCW XY face at z=0; concave outer ring and CW holes supported",
+    "constraints": [
+      "2..16 stations beginning exactly (height=0, offset=0); final height positive",
+      "nondecreasing heights; equal heights require distinct offsets (horizontal shoulders)",
+      "at most 64 total source corners and 16 holes",
+      "absolute heights and offsets <= 1e6; miter ratio <= 1000",
+      "physical signed miter offsets preserve ring topology and correspondence; no collapsing rings",
+      "protected creases reject",
+      "profile_solid_construction_v1 native capability",
+      "finite 0 < wall <= 1e6; 0 <= floor < final height; positive floor strictly below first positive station height; floor=0 creates a separate closed-material through sleeve for each source boundary; positive floor connects outer and hole walls; through-holes preserved",
+      "first station interval has strictly positive height; horizontal shoulders are allowed only after this interval",
+      "minimum source/generated feature controls coordinate range <=1e8 * feature and f32 conversion error <=2e-6 * feature; f64 controls are preserved through programs",
+      "ordinary source validation, boundary orientation/ownership/contact, offset edge direction and generated triangle altitude guards apply; no topology repair",
+      "each same-height shoulder offset change must have magnitude strictly less than wall"
+    ],
+    "face_roles": [
+      "faces",
+      "top",
+      "bottom",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "station_N",
+      "inner_walls",
+      "rim",
+      "floor"
+    ],
+    "example": {
+      "kind": "profile_hollow",
+      "parameters": {
+        "face": 1,
+        "params": {
+          "wall": 0.125,
+          "floor": 0.25,
+          "stations": [
+            {
+              "height": 0,
+              "offset": 0
+            },
+            {
+              "height": 2,
+              "offset": 0.125
+            }
+          ]
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
+    "attribute_behavior": "Preserves source material/shading and corresponding-corner colors; caps/floors receive generated planar XY UV0 and optional UV1, walls/rims receive generated unit quad UV0 and optional UV1; cap hole names retained. Protected nonzero source creases reject. Roles without geometry are published empty; top is empty for hollow, floor is empty for floor=0 sleeve, and named hole wall roles exist only for source holes."
   }
 }

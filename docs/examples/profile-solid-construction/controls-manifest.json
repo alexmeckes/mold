@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "frozen_before_first_new_engine_execution": true,
+  "original_fixture_sha256": "a15842d741e5b0fa36ace66c6df0576e7d4ca6bdf0684dc2796a3a80c8940b1e",
+  "fixtures": {
+    "enclosure-controls": {
+      "sha256": "36b6b928427b3a9f54557db831dec961013a81e5628cb73455fc7cb0294bdc63"
+    }
+  },
+  "changed_stations": [
+    [
+      0,
+      0
+    ],
+    [
+      3,
+      0.25
+    ],
+    [
+      3,
+      0.625
+    ],
+    [
+      4,
+      0.625
+    ]
+  ],
+  "changed_wall": 0.625,
+  "expected_changed_volume": 171.6875
+}

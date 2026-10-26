@@ -1,0 +1,162 @@
+{
+  "frozen-controls-manifest.json": {
+    "retained": "frozen-controls-manifest.json",
+    "uncompressed_sha256": "3095e770a69558ba073e41f99a45c5617582657f170bb8cbe67fabde4a3e9875"
+  },
+  "frozen-manifest.json": {
+    "retained": "frozen-manifest.json",
+    "uncompressed_sha256": "e242c37cae6afc79688ca36de82517fa4111f4339fe0d6b04247bce264f522a2"
+  },
+  "reference/draft/editable.native.json": {
+    "retained": "reference/draft/editable.native.json.gz",
+    "uncompressed_sha256": "5ade2e240f07c1cd38a293d312d57ccfaadf0cc5c730eef8b926bff98fb248ad"
+  },
+  "reference/draft/mesh.json": {
+    "retained": "reference/draft/mesh.json",
+    "uncompressed_sha256": "fd9e4956777bdd1f5449634d0e403101c89694020b82ec130f718b7bb07a1c04"
+  },
+  "reference/draft/model.glb": {
+    "retained": "reference/draft/model.glb",
+    "uncompressed_sha256": "5dbdc19585c8e329f1fb9289ad5cbf04ed93d4e5d6d79c24741aafd15cb2ee18"
+  },
+  "reference/draft/profile_extrude_draft.discovery.json": {
+    "retained": "reference/draft/profile_extrude_draft.discovery.json",
+    "uncompressed_sha256": "c6b6521cdd8c14aa9af557c475f14aab9ab4668480815fd155b92925ce7726b5"
+  },
+  "reference/draft/profile_extrude_stepped.discovery.json": {
+    "retained": "reference/draft/profile_extrude_stepped.discovery.json",
+    "uncompressed_sha256": "367de0f25f8ac63122813960f0903384bbce45fd3d62ab9018b9326eaa4a5f27"
+  },
+  "reference/draft/profile_hollow.discovery.json": {
+    "retained": "reference/draft/profile_hollow.discovery.json",
+    "uncompressed_sha256": "58f03b47db606c4ce3f313cbdfa110ad72bc20c4c357932b6af44e9c4c6d61c4"
+  },
+  "reference/draft/protocol.json": {
+    "retained": "reference/draft/protocol.json.gz",
+    "uncompressed_sha256": "07c59684abf562a02549680065e1ee4eb198b33f926a8da61c745e3136af280c"
+  },
+  "reference/draft/regenerated.mesh.json": {
+    "retained": "reference/draft/regenerated.mesh.json",
+    "uncompressed_sha256": "464389c5311e965dd6426a5566fe19dba51cd34f8896d949876ff3ff88ffe8b4"
+  },
+  "reference/draft/stderr.log": {
+    "retained": "reference/draft/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/draft/viewer.html": {
+    "retained": "reference/draft/viewer.html",
+    "uncompressed_sha256": "1c50047361d34fb1ddfff93849eca226ca566f8a5b6df95502e1747a763d7633"
+  },
+  "reference/hollow/editable.native.json": {
+    "retained": "reference/hollow/editable.native.json.gz",
+    "uncompressed_sha256": "a9a18ae5ce71ab3fa2f52d00560bd664ad3c808ee85e199c5c372d65c7816f83"
+  },
+  "reference/hollow/mesh.json": {
+    "retained": "reference/hollow/mesh.json",
+    "uncompressed_sha256": "60e366a2535f0f9d1bb0170e7ffd14a4140cbf59d5efe8547ba587f0c67b030d"
+  },
+  "reference/hollow/model.glb": {
+    "retained": "reference/hollow/model.glb",
+    "uncompressed_sha256": "d85bcc43214a87b9c444455b154a2c3c33041e2a82f1b49d86e9407e7b7dea98"
+  },
+  "reference/hollow/profile_extrude_draft.discovery.json": {
+    "retained": "reference/hollow/profile_extrude_draft.discovery.json",
+    "uncompressed_sha256": "c6b6521cdd8c14aa9af557c475f14aab9ab4668480815fd155b92925ce7726b5"
+  },
+  "reference/hollow/profile_extrude_stepped.discovery.json": {
+    "retained": "reference/hollow/profile_extrude_stepped.discovery.json",
+    "uncompressed_sha256": "367de0f25f8ac63122813960f0903384bbce45fd3d62ab9018b9326eaa4a5f27"
+  },
+  "reference/hollow/profile_hollow.discovery.json": {
+    "retained": "reference/hollow/profile_hollow.discovery.json",
+    "uncompressed_sha256": "58f03b47db606c4ce3f313cbdfa110ad72bc20c4c357932b6af44e9c4c6d61c4"
+  },
+  "reference/hollow/protocol.json": {
+    "retained": "reference/hollow/protocol.json.gz",
+    "uncompressed_sha256": "250cc3f16156191fc12f4d798a139976793f1127a6753633a829e9966054f813"
+  },
+  "reference/hollow/regenerated.mesh.json": {
+    "retained": "reference/hollow/regenerated.mesh.json",
+    "uncompressed_sha256": "af45c1705d6447754708118c99b10c5bd103d646b3043c2e91d12a8fe7561f3b"
+  },
+  "reference/hollow/stderr.log": {
+    "retained": "reference/hollow/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/hollow/viewer.html": {
+    "retained": "reference/hollow/viewer.html",
+    "uncompressed_sha256": "915aff8d6e291e101f60cf45ecd462ab55bb5925e555a4ad1a6354937cc17561"
+  },
+  "reference/hollow-controls/editable.native.json": {
+    "retained": "reference/hollow-controls/editable.native.json.gz",
+    "uncompressed_sha256": "c45e12ad8b6ac749b97f2b75db65a60eb02c581b0397206263325c7a82951021"
+  },
+  "reference/hollow-controls/mesh.json": {
+    "retained": "reference/hollow-controls/mesh.json",
+    "uncompressed_sha256": "60e366a2535f0f9d1bb0170e7ffd14a4140cbf59d5efe8547ba587f0c67b030d"
+  },
+  "reference/hollow-controls/profile_extrude_draft.discovery.json": {
+    "retained": "reference/hollow-controls/profile_extrude_draft.discovery.json",
+    "uncompressed_sha256": "c6b6521cdd8c14aa9af557c475f14aab9ab4668480815fd155b92925ce7726b5"
+  },
+  "reference/hollow-controls/profile_extrude_stepped.discovery.json": {
+    "retained": "reference/hollow-controls/profile_extrude_stepped.discovery.json",
+    "uncompressed_sha256": "367de0f25f8ac63122813960f0903384bbce45fd3d62ab9018b9326eaa4a5f27"
+  },
+  "reference/hollow-controls/profile_hollow.discovery.json": {
+    "retained": "reference/hollow-controls/profile_hollow.discovery.json",
+    "uncompressed_sha256": "58f03b47db606c4ce3f313cbdfa110ad72bc20c4c357932b6af44e9c4c6d61c4"
+  },
+  "reference/hollow-controls/protocol.json": {
+    "retained": "reference/hollow-controls/protocol.json.gz",
+    "uncompressed_sha256": "4f7af16efdc209fc8c6ff39a381c4a8948ae5664eabde43db271fda1f38f0610"
+  },
+  "reference/hollow-controls/stderr.log": {
+    "retained": "reference/hollow-controls/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/stepped/editable.native.json": {
+    "retained": "reference/stepped/editable.native.json.gz",
+    "uncompressed_sha256": "1fc3339fd70536337bfd7cab2c9b014f5f24689c9aa6a0a360ddcdf132727491"
+  },
+  "reference/stepped/mesh.json": {
+    "retained": "reference/stepped/mesh.json",
+    "uncompressed_sha256": "2d03e00549286477dd4bc7c4b8522851bfeacbb5b81c1ed3c73bedcca442b8bc"
+  },
+  "reference/stepped/model.glb": {
+    "retained": "reference/stepped/model.glb",
+    "uncompressed_sha256": "3d303d735bcd6e36a0e43e033736c84dd1eecd2091fd4e0572351b9e9613dc85"
+  },
+  "reference/stepped/profile_extrude_draft.discovery.json": {
+    "retained": "reference/stepped/profile_extrude_draft.discovery.json",
+    "uncompressed_sha256": "c6b6521cdd8c14aa9af557c475f14aab9ab4668480815fd155b92925ce7726b5"
+  },
+  "reference/stepped/profile_extrude_stepped.discovery.json": {
+    "retained": "reference/stepped/profile_extrude_stepped.discovery.json",
+    "uncompressed_sha256": "367de0f25f8ac63122813960f0903384bbce45fd3d62ab9018b9326eaa4a5f27"
+  },
+  "reference/stepped/profile_hollow.discovery.json": {
+    "retained": "reference/stepped/profile_hollow.discovery.json",
+    "uncompressed_sha256": "58f03b47db606c4ce3f313cbdfa110ad72bc20c4c357932b6af44e9c4c6d61c4"
+  },
+  "reference/stepped/protocol.json": {
+    "retained": "reference/stepped/protocol.json.gz",
+    "uncompressed_sha256": "3d0e58141594de10367b6ebfe086697f11028b33948f5d3cb48260d202f5f356"
+  },
+  "reference/stepped/regenerated.mesh.json": {
+    "retained": "reference/stepped/regenerated.mesh.json",
+    "uncompressed_sha256": "e7215a441a1c6775c8f596f1d1a3a20e9ff5aa73c2cd25b8141f7af62f22b537"
+  },
+  "reference/stepped/stderr.log": {
+    "retained": "reference/stepped/stderr.log",
+    "uncompressed_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "reference/stepped/viewer.html": {
+    "retained": "reference/stepped/viewer.html",
+    "uncompressed_sha256": "9230a326192721cdbf65db15e5305f56833f3119c840737eb5a6c6ab0e2cf48e"
+  },
+  "reference-failure.json": {
+    "retained": "reference-failure.json",
+    "uncompressed_sha256": "7aad38ff26b465a05061355fb4fc24f7a02190f8b19c52146de38439f03687b5"
+  }
+}

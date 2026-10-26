@@ -1,5 +1,14 @@
 # Recorded verification
 
+The [profile solid construction pass](../artifacts/profile-solid-construction/README.md)
+adds concave drafted, stepped and hollow bodies. Three frozen cases pass on CPU and
+Apple M5 Pro/Metal. **Acceptance is partial:** combined wall/height/draft regeneration
+exceeds its volume gate (4.14335e-6 error versus 2e-6 allowed), despite valid geometry,
+recovery and exact CPU/GPU mesh/GLB agreement. **136 distinct focused Rust tests**,
+**179 Python tests**, formatting, strict Clippy and reference smoke pass.
+[Exact verification scope](../artifacts/profile-solid-construction/verification.md).
+The full workspace runtime suite was not rerun. Optimization remains paused.
+
 The [planar offset modeling pass](../artifacts/planar-offset-modeling/README.md)
 adds miter, bevel and sampled-round joins, trim bands, bounded topology events and
 attributed profile extrusion. The frozen concave armor/slot workflow passes on CPU

@@ -111,6 +111,7 @@ fn native_capability_order_is_stable() {
             "curved_dimensional_sections_v1",
             "dimensional_normal_charts_v1",
             "planar_profile_offsets_v1",
+            "profile_solid_construction_v1",
         ]
     );
 }
@@ -7609,6 +7610,73 @@ fn planar_offset_capability_covers_current_history_and_abandoned_receipts() {
                 .unwrap();
             assert!(
                 error.to_string().contains("planar_profile_offsets_v1"),
+                "{operation} stage {stage}: {error}"
+            );
+        }
+    }
+}
+
+#[test]
+fn profile_solid_capability_covers_current_history_and_abandoned_receipts() {
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before("profile_solid_construction_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&"profile_solid_construction_v1".into())
+    );
+    for operation in [
+        "profile_extrude_draft",
+        "profile_extrude_stepped",
+        "profile_hollow",
+    ] {
+        let params = match operation {
+            "profile_extrude_draft" => serde_json::json!({"height":2.0,"top_offset":0.125}),
+            "profile_extrude_stepped" => {
+                serde_json::json!({"stations":[{"height":0.0,"offset":0.0},{"height":2.0,"offset":0.125}]})
+            }
+            _ => {
+                serde_json::json!({"wall":0.125,"floor":0.25,"stations":[{"height":0.0,"offset":0.0},{"height":2.0,"offset":0.125}]})
+            }
+        };
+        let program = serde_json::from_value(serde_json::json!({
+            "version":1,"parameters":{},"steps":[
+                {"name":"outline","action":{"kind":"profile","outer":{"kind":"polygon","points":[[0,0],[6,0],[6,2],[2,2],[2,6],[0,6]]},"holes":[]}},
+                {"name":"offset","action":{"kind":"edit","target":{"source":{"kind":"output","step":"outline","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":operation,"params":params}}}
+            ]
+        })).unwrap();
+        let mut d = Document::new(PolyMesh::default()).unwrap();
+        d.apply_commands(
+            "offset",
+            vec![Command::DefineProgram { program }],
+            &mut Reference,
+        )
+        .unwrap();
+        let reopened = Document::from_json(&d.to_json().unwrap()).unwrap();
+        assert_eq!(reopened.mesh(), d.mesh());
+        for stage in 0..3 {
+            if stage == 1 {
+                d.undo().unwrap();
+            }
+            if stage == 2 {
+                d.apply(
+                    "branch",
+                    vec![Operation::Primitive(mesh_model::Primitive::Box {
+                        size: [1.; 3],
+                    })],
+                    &mut Reference,
+                )
+                .unwrap();
+            }
+            let mut state: Checkpoint =
+                serde_json::from_value(serde_json::to_value(&d.state).unwrap()).unwrap();
+            state.capabilities = capabilities_before("profile_solid_construction_v1");
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap();
+            assert!(
+                error.to_string().contains("profile_solid_construction_v1"),
                 "{operation} stage {stage}: {error}"
             );
         }

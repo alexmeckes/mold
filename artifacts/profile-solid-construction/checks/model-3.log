@@ -1,0 +1,40 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 33.86s
+     Running tests/attributed_profile_extrude.rs (target/release/deps/attributed_profile_extrude-0aee2ee1a6f9500b)
+
+running 2 tests
+test caps_reverse_each_authored_ring_and_walls_sample_endpoints ... ok
+test sequential_disjoint_extrusions_preserve_first_solid_exactly ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/planar_offset.rs (target/release/deps/planar_offset-dc702073ac8546dd)
+
+running 11 tests
+test huge_finite_distances_never_publish_false_disappearance ... ok
+test clockwise_source_rejects_explicitly ... ok
+test rejects_invalid_parameters_without_mutation ... ok
+test exact_disappearance_distinguishes_unrepresentable_survivor ... ok
+test unrelated_attributed_component_is_exactly_retained ... ok
+test band_area_and_uniform_charts ... ok
+test orthogonal_erosion_splits_and_disappears ... ok
+test holed_band_has_two_disjoint_annular_components ... ok
+test square_join_areas_are_independent ... ok
+test concave_bevel_and_round_retain_reflex_corner_and_have_independent_area ... ok
+test bevel_and_round_holed_bands_form_two_annuli_with_analytic_area ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/profile_solid.rs (target/release/deps/profile_solid-5d8dd9a4f4e8f504)
+
+running 7 tests
+test nonorthogonal_concave_miter_is_physical_and_side_charts_are_unit ... ok
+test collapse_duplicate_decreasing_and_precision_loss_reject ... ok
+test disconnected_component_preserves_every_authored_field ... ok
+test concave_holed_draft_has_independent_volume_and_named_holes ... ok
+test same_height_ledge_is_real_and_volume_is_piecewise ... ok
+test hollow_ledge_near_wall_overlap_uses_authored_f64_gap ... ok
+test hollow_floor_and_through_sleeve_have_analytic_volume ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
