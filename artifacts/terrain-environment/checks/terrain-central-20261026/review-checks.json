@@ -1,0 +1,62 @@
+{
+  "base_commit": "8988ce6dc8d94032139def0db9b33ab9f5384b44",
+  "focused_rust_commands": {
+    "strip-accepted": {
+      "passed": 7,
+      "log": "strip-accepted.log",
+      "sha256": "c9a45adfe0d33e26f7b5f61476ca4b2c988804c6260c0c6d6a73f5ef95380b4b"
+    },
+    "support-accepted": {
+      "passed": 3,
+      "log": "support-accepted.log",
+      "sha256": "5bb8c3203050bc266ed5ed44138b9cd194ae32b1fa7d5d7ea83a039c48e0f7b5"
+    },
+    "heightfield-accepted": {
+      "passed": 4,
+      "log": "heightfield-accepted.log",
+      "sha256": "7388878311c0094f33d235b9c42459b333dbf18028e4b062f42986ae27eab8ea"
+    },
+    "document-accepted": {
+      "passed": 5,
+      "log": "document-accepted.log",
+      "sha256": "40b3f5664aa545b4dd3bd78817bab04d377aea811ebc211cab06eef31280ea2b"
+    },
+    "schema-accepted": {
+      "passed": 21,
+      "log": "schema-accepted.log",
+      "sha256": "73f0e80cb1442e1772694c93ed6bcdcbfdbe748c9004e29dc15523a83496d1d3"
+    },
+    "native-order-corrected": {
+      "passed": 1,
+      "log": "native-order-corrected.log",
+      "sha256": "81a13414cb13cb6b61a79dbe1c2dc74535996747fc886790d74be8854ac590cd"
+    },
+    "native-prefix-accepted": {
+      "passed": 1,
+      "log": "native-prefix-accepted.log",
+      "sha256": "cf94b93fd80b910d820c0e3c46e1811afb9872e48eb5a070385757a6fc19540d"
+    },
+    "gpu-accepted": {
+      "passed": 1,
+      "log": "gpu-accepted.log",
+      "sha256": "ee0f040ced22354962377e1a490e1b388fa85c6e4a2a16c2b7ec0d5481e09994"
+    },
+    "cli-accepted": {
+      "passed": 3,
+      "log": "cli-accepted.log",
+      "sha256": "7251d63d52c7b0d4aaa1b673baee2a7d678ca80d7ba97c972a42b6fb70334ff9"
+    }
+  },
+  "python_tests": 212,
+  "strict_quick_check": "../terrain-quick-accepted-20261026/summary.json",
+  "unchanged_base_helper_sha256": {
+    "scripts/check.py": "e572121dee90c1bf4419bd4abdfba26040173f3b4938d252cfda01ae03af798f",
+    "scripts/verify_environment_cottage.py": "dd6910a368710cf680844e22c375c5bad47de318d26aba34c5ffacc4a0f55589",
+    "scripts/verify_core_primitive_composition.py": "e24d70017d337305e47adf5d463af9aae3198fe2a3c27a0a99418275ef85814c",
+    "scripts/verify_planar_offset_modeling.py": "79cfd359c8fbbb028d3e7f842b8916dc00e8f1abd936d936660e7e432690e311",
+    "scripts/verify_connected_bevels.py": "9ff40f416006f70146ed7c93c18cec1882be6961f0ed5153d9e6058c887506b6"
+  },
+  "helper_hash_capture": "post-build; each helper verified byte-identical to base commit",
+  "optimization": "paused",
+  "full_workspace_tests": "not rerun"
+}

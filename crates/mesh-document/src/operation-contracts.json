@@ -14656,5 +14656,49 @@
     },
     "example_context": "Illustrative IDs only; requires a compatible current mesh and valid selection.",
     "attribute_behavior": "Preserves source material/shading and corresponding-corner colors; caps/floors receive generated planar XY UV0 and optional UV1, walls/rims receive generated unit quad UV0 and optional UV1; cap hole names retained. Protected nonzero source creases reject. Roles without geometry are published empty; top is empty for hollow, floor is empty for floor=0 sleeve, and named hole wall roles exist only for source holes."
+  },
+  "terrain_strip": {
+    "selection": "1..2048 unique upward-facing source faces forming single-valued XY terrain",
+    "constraints": [
+      "terrain_modeling_v1 native capability",
+      "2..64 finite XY path points; positive finite width; optional positive vertical thickness",
+      "miter_limit in 1..16; bounded miter-only corners and nonoverlapping footprint",
+      "selected terrain <=2048 triangles; footprint entirely covered by selected terrain",
+      "clip to represented source triangle boundaries; <=16384 generated top triangles",
+      "appends independent geometry and preserves source coordinates, topology and attributes"
+    ],
+    "face_roles": [
+      "faces",
+      "top",
+      "bottom",
+      "sides"
+    ],
+    "example": {
+      "kind": "terrain_strip",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "path": [
+            [
+              -0.5,
+              0
+            ],
+            [
+              0.5,
+              0
+            ]
+          ],
+          "width": 0.25,
+          "thickness": 0.1,
+          "vertical_offset": 0.15,
+          "miter_limit": 4
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; select a count-checked upward terrain surface.",
+    "native_capability": "terrain_modeling_v1"
   }
 }

@@ -17,6 +17,13 @@ pub enum Surface {
         up: [Scalar; 3],
         capped: bool,
     },
+    Heightfield {
+        size: [Scalar; 2],
+        divisions: [u32; 2],
+        heights: Vec<Scalar>,
+        diagonal: mesh_model::game::HeightfieldDiagonal,
+        base: Option<Scalar>,
+    },
     Grid {
         size: [Scalar; 2],
         divisions: [u32; 2],
@@ -73,6 +80,22 @@ impl Surface {
                 roll: values(roll, p)?,
                 up: values(up, p)?,
                 capped: *capped,
+            },
+            Self::Heightfield {
+                size,
+                divisions,
+                heights,
+                diagonal,
+                base,
+            } => mesh_model::game::Surface::Heightfield {
+                size: values(size, p)?,
+                divisions: *divisions,
+                heights: heights
+                    .iter()
+                    .map(|h| h.evaluate(p))
+                    .collect::<Result<Vec<_>>>()?,
+                diagonal: *diagonal,
+                base: base.as_ref().map(|b| b.evaluate(p)).transpose()?,
             },
             Self::Grid { size, divisions } => mesh_model::game::Surface::Grid {
                 size: values(size, p)?,

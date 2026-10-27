@@ -215,6 +215,10 @@ pub(crate) enum Request {
         normal_policy: mesh_model::conform::NormalPolicy,
         ambiguity: mesh_model::conform::AmbiguityPolicy,
     },
+    InspectSurfaceSupport {
+        target_selection: String,
+        params: mesh_model::surface_support::SurfaceSupportParams,
+    },
     UvDiagnostics {
         selection: String,
         channel: u32,

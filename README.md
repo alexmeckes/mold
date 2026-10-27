@@ -41,6 +41,14 @@ native programs. The Rust [assembly clearance API](docs/assembly-clearance.md)
 inspects named instance pairs with explicit contact, containment and uncertain
 distance results; it remains a CPU diagnostic on either construction executor.
 
+[Terrain modeling](docs/terrain-modeling.md) adds explicit heightfields, strips clipped
+to terrain triangles, and sampled rigid support inspection.
+[Stylized tree controls](docs/tree-controls.md) generate reusable sweep-based parts.
+The [hillside workflow](docs/environment-hillside.md) combines them with a level
+cottage floor, terrain-conforming foundation and derived entry steps.
+These are bounded modeling tools; they do not provide general terrain streaming,
+road networks or botanical growth.
+
 Earlier work on [drafted, stepped and hollow profile solids](docs/profile-solid-construction.md) adds
 concave housings with named through-holes, physical wall offsets and authored
 shoulders. This builds on [joined planar offsets and trim bands](docs/planar-offset-modeling.md)

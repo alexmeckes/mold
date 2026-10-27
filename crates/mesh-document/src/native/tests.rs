@@ -112,6 +112,7 @@ fn native_capability_order_is_stable() {
             "dimensional_normal_charts_v1",
             "planar_profile_offsets_v1",
             "profile_solid_construction_v1",
+            "terrain_modeling_v1",
         ]
     );
 }
@@ -7681,4 +7682,172 @@ fn profile_solid_capability_covers_current_history_and_abandoned_receipts() {
             );
         }
     }
+}
+
+#[test]
+fn terrain_modeling_capability_guards_all_shapes_current_history_and_replay() {
+    let capability = "terrain_modeling_v1";
+    let mut clean = checkpoint();
+    clean.capabilities = capabilities_before(capability);
+    assert!(
+        Document::from_json(&with_valid_checksum(clean))
+            .unwrap()
+            .capabilities()
+            .contains(&capability.into())
+    );
+    let program = crate::program_detail::terrain_tests::program();
+    let mut heightfield_only = program.clone();
+    heightfield_only.steps.truncate(1);
+    let mut strip_only = program.clone();
+    let program::Action::GameSurface { surface, .. } = &mut strip_only.steps[0].action else {
+        unreachable!()
+    };
+    *surface = crate::program_game::Surface::Grid {
+        size: [program::Scalar::Literal(4.), program::Scalar::Literal(4.)],
+        divisions: [1, 1],
+    };
+    let program::Action::Edit { target, .. } = &mut strip_only.steps[1].action else {
+        unreachable!()
+    };
+    target.source = program::Source::Output {
+        step: "terrain".into(),
+        role: "faces".into(),
+    };
+    target.min_count = 1;
+    target.max_count = 1;
+    let mut nested = program.clone();
+    nested.steps = vec![program::Step {
+        name: "body".into(),
+        action: program::Action::Body {
+            steps: program.steps.clone(),
+            outputs: Default::default(),
+        },
+    }];
+    let direct_heightfield = Command::Operation {
+        operation: Operation::Game(mesh_model::game::GameOperation::Create {
+            surface: mesh_model::game::Surface::Heightfield {
+                size: [2.; 2],
+                divisions: [1; 2],
+                heights: vec![0.; 4],
+                diagonal: mesh_model::game::HeightfieldDiagonal::SouthwestNortheast,
+                base: None,
+            },
+            origin: [0.; 3],
+            material: 0,
+        }),
+        output_prefix: None,
+    };
+    let params = mesh_model::terrain_strip::TerrainStripParams {
+        path: vec![[-0.5, 0.], [0.5, 0.]],
+        width: 0.25,
+        thickness: None,
+        vertical_offset: 0.1,
+        miter_limit: 4.,
+    };
+    for command in [
+        direct_heightfield,
+        Command::Operation {
+            operation: Operation::TerrainStrip {
+                faces: vec![],
+                params: params.clone(),
+            },
+            output_prefix: None,
+        },
+        Command::ApplyToSelection {
+            name: "first".into(),
+            operation: SelectionOperation::TerrainStrip { params },
+            output_prefix: None,
+        },
+        Command::DefineProgram {
+            program: program.clone(),
+        },
+        Command::DefineProgram {
+            program: nested.clone(),
+        },
+        Command::DefineProgram {
+            program: heightfield_only.clone(),
+        },
+        Command::DefineProgram {
+            program: strip_only.clone(),
+        },
+    ] {
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains(capability),
+                "command location {location}"
+            );
+        }
+    }
+    for definition in [program, nested, heightfield_only, strip_only] {
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            let program = Some(program::ProgramState {
+                definition: definition.clone(),
+                base: PolyMesh::default(),
+            });
+            match location {
+                0 => state.content.program = program,
+                1 => state.history[0].before.program = program,
+                _ => state.history[0].after.program = program,
+            }
+            assert!(
+                Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string()
+                    .contains(capability),
+                "program location {location}"
+            );
+        }
+    }
+}
+#[test]
+fn terrain_modeling_capability_guard_retains_undone_branched_requests() {
+    let mut doc = Document::new(PolyMesh::default()).unwrap();
+    doc.apply_commands(
+        "terrain",
+        vec![Command::DefineProgram {
+            program: crate::program_detail::terrain_tests::program(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    doc.undo().unwrap();
+    doc.apply(
+        "branch",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    assert!(doc.state.content.program.is_none());
+    assert!(doc.state.history.iter().all(|e| !uses_terrain_modeling(e)));
+    assert!(uses_terrain_modeling(
+        doc.state.requests.get("terrain").unwrap()
+    ));
+    let mut state = doc.state;
+    state.capabilities = capabilities_before("terrain_modeling_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("terrain_modeling_v1")
+    );
 }

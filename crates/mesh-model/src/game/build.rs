@@ -26,17 +26,33 @@ fn face(m: &mut PolyMesh, vs: Vec<VertexId>, mat: u32) -> Result<FaceId, ModelEr
         .collect();
     add_face(m, vs, uv, mat)
 }
+type BuildRoles = (
+    BTreeMap<String, Vec<FaceId>>,
+    BTreeMap<String, Vec<VertexId>>,
+);
 pub(super) fn create(
     m: &mut PolyMesh,
     s: &Surface,
     origin: [f32; 3],
     mat: u32,
-) -> Result<Vec<FaceId>, ModelError> {
+) -> Result<BuildRoles, ModelError> {
     if origin.iter().any(|x| !x.is_finite()) {
         return Err(invalid("nonfinite origin"));
     }
     let start = m.next_id;
+    let mut roles = BTreeMap::new();
+    let mut vertex_roles = BTreeMap::new();
     match s {
+        Surface::Heightfield {
+            size,
+            divisions,
+            heights,
+            diagonal,
+            base,
+        } => {
+            (roles, vertex_roles) =
+                heightfield::append(m, *size, *divisions, heights, *diagonal, *base, mat)?;
+        }
         Surface::BezierSweep {
             control_points,
             segments,
@@ -368,5 +384,9 @@ pub(super) fn create(
             }
         }
     }
-    Ok(m.faces.keys().filter(|f| f.0 >= start).copied().collect())
+    roles.insert(
+        "faces".into(),
+        m.faces.keys().filter(|f| f.0 >= start).copied().collect(),
+    );
+    Ok((roles, vertex_roles))
 }

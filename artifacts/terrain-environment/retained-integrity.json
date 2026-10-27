@@ -1,0 +1,82 @@
+{
+  "workflow/gpu/protocol.jsonl.gz": {
+    "original_sha256": "52703934a2f7cd755c0f174d4cbf3bf8721a5afb4a6899bbe4e9061e8140a0e0",
+    "original_bytes": 68889078,
+    "compressed_bytes": 10042762
+  },
+  "workflow/gpu/baseline/editable.native.json.gz": {
+    "original_sha256": "5dc77846f332c6d05e607d30e878c75c0ac1da7f1c687a5599a243d0c8e09082",
+    "original_bytes": 60954877,
+    "compressed_bytes": 3907451
+  },
+  "workflow/gpu/baseline/source-viewer.html.gz": {
+    "original_sha256": "e904d6b14a1d47dca879566294cfd2e44894388437175a612e41ac9e7ee01f38",
+    "original_bytes": 1561406,
+    "compressed_bytes": 238599
+  },
+  "workflow/gpu/changed/editable.native.json.gz": {
+    "original_sha256": "c91e4c22483b9a4fffe33229d4e4577981fa27ec8350b5e93b2cc08ec9235691",
+    "original_bytes": 61647944,
+    "compressed_bytes": 3962907
+  },
+  "workflow/gpu/changed/source-viewer.html.gz": {
+    "original_sha256": "329ed7b274252f7920a3579e86abdc82f083d20b220a1141c658116c1d2450cb",
+    "original_bytes": 1568954,
+    "compressed_bytes": 238470
+  },
+  "workflow/gpu/changed/checkpoint-client/protocol.jsonl.gz": {
+    "original_sha256": "204588cc34ba59b9c8511c1dedaf68346040577c1ef9a86c6335699790f5da6f",
+    "original_bytes": 14387684,
+    "compressed_bytes": 3044271
+  },
+  "workflow/reference/protocol.jsonl.gz": {
+    "original_sha256": "fed1f3233556c3e06b4954b355a55352148b1600c7a3290e80a6dcb8c0920cae",
+    "original_bytes": 68875947,
+    "compressed_bytes": 10038103
+  },
+  "workflow/reference/baseline/editable.native.json.gz": {
+    "original_sha256": "93a7d4939b6bb1472cec320826b20125e3857331ba538de64c4a221b884d04d5",
+    "original_bytes": 60946237,
+    "compressed_bytes": 3897950
+  },
+  "workflow/reference/baseline/source-viewer.html.gz": {
+    "original_sha256": "a6a3b56f8b47bfbcb863f87fbf90a640f2d6312c5375b9df099fd04740accd44",
+    "original_bytes": 1561366,
+    "compressed_bytes": 238561
+  },
+  "workflow/reference/changed/editable.native.json.gz": {
+    "original_sha256": "0eabb3732525675aaa295c08ab67d61171de3a280de730136639453935177e57",
+    "original_bytes": 61639224,
+    "compressed_bytes": 3951987
+  },
+  "workflow/reference/changed/source-viewer.html.gz": {
+    "original_sha256": "2b000c902b4a78fed1475d9b25a68bc5a6dca909270636d49b5b743533939fb5",
+    "original_bytes": 1568914,
+    "compressed_bytes": 238431
+  },
+  "workflow/reference/changed/checkpoint-client/protocol.jsonl.gz": {
+    "original_sha256": "e17afcc542a3ac1686ec59195edd450674d206e9e6ad2007918e3e9c0859a7dd",
+    "original_bytes": 14378831,
+    "compressed_bytes": 3035457
+  },
+  "failed-extra-triangulation/gpu/protocol.jsonl.gz": {
+    "original_sha256": "8e30bf9dda68e88f1ab99b95894e19b98ca41c591fc7c6d62dfb1c0f1bb16a0c",
+    "original_bytes": 2752602,
+    "compressed_bytes": 406217
+  },
+  "failed-extra-triangulation/reference/protocol.jsonl.gz": {
+    "original_sha256": "47a03f5946d612d5944faa2a9e4cc84597c870de9a789afc7c3641f619046f72",
+    "original_bytes": 2752457,
+    "compressed_bytes": 406155
+  },
+  "failed-history-checkpoint/gpu/protocol.jsonl.gz": {
+    "original_sha256": "aed47e91220d43d406dbe49e53f60b712b055e27dbebaa1c5516a989be8e3484",
+    "original_bytes": 68884473,
+    "compressed_bytes": 11896827
+  },
+  "failed-history-checkpoint/reference/protocol.jsonl.gz": {
+    "original_sha256": "c09913327e873a67fff3d99b5bb75a8f6ed8503cce06dedf94a335fff6b97d74",
+    "original_bytes": 68858428,
+    "compressed_bytes": 11876454
+  }
+}

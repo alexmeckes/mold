@@ -1,0 +1,28 @@
+{
+  "reference": {
+    "passed": true,
+    "id_offset": 16216,
+    "comparison": "All mesh fields, incidence, attributes and coordinates exactly equal after one constant ID translation; no rounding or position-only matching.",
+    "live_mesh_sha256": "15ee80eec5b9a32dafefaf51c64672babed3396bf0c7e9a51873a0b1be507709",
+    "fresh_mesh_sha256": "da38b898e10d54a4baa9ebea8905bbcd85ae8880634c2e235ef08b6cb85d1f7f",
+    "translated_fresh_sha256": "15ee80eec5b9a32dafefaf51c64672babed3396bf0c7e9a51873a0b1be507709",
+    "counts": {
+      "vertices": 2661,
+      "edges": 7354,
+      "faces": 4805
+    }
+  },
+  "gpu": {
+    "passed": true,
+    "id_offset": 16216,
+    "comparison": "All mesh fields, incidence, attributes and coordinates exactly equal after one constant ID translation; no rounding or position-only matching.",
+    "live_mesh_sha256": "15ee80eec5b9a32dafefaf51c64672babed3396bf0c7e9a51873a0b1be507709",
+    "fresh_mesh_sha256": "da38b898e10d54a4baa9ebea8905bbcd85ae8880634c2e235ef08b6cb85d1f7f",
+    "translated_fresh_sha256": "15ee80eec5b9a32dafefaf51c64672babed3396bf0c7e9a51873a0b1be507709",
+    "counts": {
+      "vertices": 2661,
+      "edges": 7354,
+      "faces": 4805
+    }
+  }
+}

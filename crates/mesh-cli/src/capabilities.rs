@@ -199,6 +199,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
                 "extract_region",
                 "project_surface_path",
                 "inspect_projection",
+                "inspect_surface_support",
                 "inspect_surface_attachments",
                 "inspect_fitted_panel",
                 "uv_diagnostics",
@@ -213,6 +214,12 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             ],
             "surface_requires_empty_mesh": false,
             "execution": "CPU topology/sampling/attributes; GPU position and UV0 recipe materialization; CPU LOD/collision/export"
+        },
+        "terrain_modeling": {
+            "heightfield_divisions_per_axis": [1,32],
+            "heightfield": "explicit row-major samples and diagonal; optional horizontal base; configured geometry executor",
+            "terrain_strip": "bounded miter footprint clipped to selected upward single-valued terrain; vertical thickness; configured geometry executor",
+            "surface_support": {"command":"inspect_surface_support","executor":"cpu_diagnostic","read_only":true,"support_points":[3,256],"target_triangles_max":2048,"sampled_scope":true}
         },
         "assembly_clearance": {
             "command": "inspect_assembly_clearance",

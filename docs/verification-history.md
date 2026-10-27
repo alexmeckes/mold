@@ -1,5 +1,15 @@
 # Recorded verification
 
+The [terrain environment workflow](../artifacts/terrain-environment/README.md)
+adds heightfields, terrain-following strips, sampled rigid support and controlled
+stylized trees. Baseline and changed terrain pass with exact CPU/Metal source
+meshes, assemblies and four paired GLB exports. Foundation/path checks, 720
+tree-to-house-shell clearance pairs per case, replay, undo/redo and per-case native
+reopening pass. Accumulated history still exceeds the unchanged 64 MiB checkpoint
+limit; the retained run verifies atomic rejection and fresh per-case checkpoints.
+[Exact scope, reuse and checks](../artifacts/terrain-environment/verification.md).
+Optimization remains paused.
+
 The [coupled building workflow](../artifacts/environment-building/README.md)
 adds dimensional building controls, sloped support and read-only named-instance
 clearance inspection. Baseline, resized and sloped cases pass on CPU and actual

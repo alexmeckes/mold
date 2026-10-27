@@ -18,6 +18,8 @@ pub mod quad_detail_graph;
 pub mod quad_profile_graph;
 pub mod quad_profile_network;
 pub mod surface_profile_network;
+pub mod surface_support;
+pub mod terrain_strip;
 pub use quad_bevel_route_controls::{
     Ending as BevelQuadRouteEnding, Params as BevelQuadRouteParams,
 };
@@ -445,6 +447,10 @@ pub enum Operation {
         faces: Vec<FaceId>,
         edges: Vec<EdgeId>,
         params: quad_profile_network::CurvedParams,
+    },
+    TerrainStrip {
+        faces: Vec<FaceId>,
+        params: terrain_strip::TerrainStripParams,
     },
     SurfaceProfilePaths {
         faces: Vec<FaceId>,
@@ -1989,6 +1995,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             edges,
             params,
         } => return quad_profile_network::build_blended(source, faces, edges, params),
+        Operation::TerrainStrip { faces, params } => {
+            return terrain_strip::plan(source, faces, params);
+        }
         Operation::SurfaceProfilePathsFinished { faces, params } => {
             return authored_surface_profiles::build_finished(source, faces, params);
         }
@@ -2799,6 +2808,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::TerrainStrip { .. }
         | Operation::QuadPatchReplace { .. }
         | Operation::InsetCurvedRegion { .. }
         | Operation::InsetSurfaceRegion { .. }

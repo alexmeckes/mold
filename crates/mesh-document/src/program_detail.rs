@@ -277,3 +277,142 @@ impl PanelSeat {
         })
     }
 }
+
+/// Appended terrain-following strip controls retain authored f64 arithmetic.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TerrainStrip {
+    pub path: Vec<[Scalar; 2]>,
+    pub width: Scalar,
+    pub thickness: Option<Scalar>,
+    pub vertical_offset: Scalar,
+    pub miter_limit: Scalar,
+}
+impl TerrainStrip {
+    pub(crate) fn compile(
+        &self,
+        p: &Program,
+    ) -> Result<mesh_model::terrain_strip::TerrainStripParams> {
+        Ok(mesh_model::terrain_strip::TerrainStripParams {
+            path: self
+                .path
+                .iter()
+                .map(|v| Ok([v[0].evaluate_f64(p)?, v[1].evaluate_f64(p)?]))
+                .collect::<Result<_>>()?,
+            width: self.width.evaluate_f64(p)?,
+            thickness: self
+                .thickness
+                .as_ref()
+                .map(|v| v.evaluate_f64(p))
+                .transpose()?,
+            vertical_offset: self.vertical_offset.evaluate_f64(p)?,
+            miter_limit: self.miter_limit.evaluate_f64(p)?,
+        })
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod terrain_tests {
+    use super::*;
+    use crate::{Command, Document, program::Edit};
+    use mesh_model::PolyMesh;
+    struct Reference;
+    impl crate::Executor for Reference {
+        fn backend_name(&self) -> &str {
+            "test-reference"
+        }
+        fn execute(
+            &mut self,
+            plan: &mesh_model::OperationPlan,
+        ) -> std::result::Result<PolyMesh, String> {
+            mesh_model::evaluate_reference(plan).map_err(|e| e.to_string())
+        }
+    }
+    use serde_json::json;
+    pub(crate) fn program() -> Program {
+        serde_json::from_value(json!({"version":1,"parameters":{"height":{"value":0.5,"min":0.1,"max":1.},"width":{"value":0.4,"min":0.1,"max":1.}},"steps":[
+            {"name":"terrain","action":{"kind":"game_surface","surface":{"kind":"heightfield","size":[4,4],"divisions":[1,1],"heights":[0,{"parameter":"height"},0,{"parameter":"height"}],"diagonal":"southwest_northeast","base":-1},"origin":[0,0,0],"material":2}},
+            {"name":"strip","action":{"kind":"edit","target":{"source":{"kind":"output","step":"terrain","role":"top"},"entity_kind":"face","min_count":2,"max_count":2},"operation":{"kind":"terrain_strip","params":{"path":[[-1.5,0.2],[1.5,0.2]],"width":{"parameter":"width"},"thickness":0.1,"vertical_offset":0.15,"miter_limit":4}}}}
+        ]})).unwrap()
+    }
+    #[test]
+    fn terrain_scalar_program_replay_native_regeneration_and_atomic_rejection() {
+        let command = Command::DefineProgram { program: program() };
+        let mut doc = Document::new(PolyMesh::default()).unwrap();
+        let before = doc.content().clone();
+        let prepared = doc
+            .prepare_commands("terrain", vec![command.clone()], &mut Reference)
+            .unwrap();
+        assert_eq!(doc.content(), &before);
+        doc.commit(prepared).unwrap();
+        assert!(
+            doc.apply_commands("terrain", vec![command], &mut Reference)
+                .unwrap()
+                .replayed
+        );
+        for role in [
+            "terrain.top",
+            "terrain.bottom",
+            "terrain.side",
+            "strip.top",
+            "strip.bottom",
+            "strip.sides",
+        ] {
+            assert!(
+                !doc.resolve_selection(&format!("${role}"))
+                    .unwrap()
+                    .is_empty()
+            );
+        }
+        let initial = doc.content().clone();
+        let mut reopened = Document::from_json(&doc.to_json().unwrap()).unwrap();
+        for d in [&mut doc, &mut reopened] {
+            d.apply_commands(
+                "edit",
+                vec![Command::SetParameters {
+                    values: [("height".into(), 0.75), ("width".into(), 0.6)].into(),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        }
+        assert_eq!(doc.content(), reopened.content());
+        assert_ne!(initial.mesh, doc.content().mesh);
+        let before = doc.content().clone();
+        assert!(
+            doc.apply_commands(
+                "invalid",
+                vec![Command::SetParameters {
+                    values: [("height".into(), 5.)].into()
+                }],
+                &mut Reference
+            )
+            .is_err()
+        );
+        assert_eq!(&before, doc.content());
+    }
+    #[test]
+    fn terrain_strip_compilation_retains_f64_and_rejects_wrong_targets() {
+        let p = program();
+        let crate::program::Action::Edit {
+            mut target,
+            operation: Edit::TerrainStrip { mut params },
+        } = p.steps[1].action.clone()
+        else {
+            panic!()
+        };
+        let value = 0.100000000000123;
+        params.path[0][0] = Scalar::Literal(value);
+        params.width = Scalar::Literal(value);
+        let compiled = params.compile(&p).unwrap();
+        assert_eq!(compiled.width, value);
+        assert_eq!(compiled.path[0][0], value);
+        target.entity_kind = crate::EntityKind::Vertex;
+        let mut invalid = p.clone();
+        invalid.steps[1].action = crate::program::Action::Edit {
+            target,
+            operation: Edit::TerrainStrip { params },
+        };
+        assert!(invalid.validate().is_err());
+    }
+}

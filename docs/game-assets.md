@@ -42,6 +42,7 @@ never detach those vertices silently.
 | Surface | Contract |
 | --- | --- |
 | Grid | Centered XY quad patch, positive size, 1–64 divisions on each axis. |
+| Heightfield | Centered XY triangular terrain, 1–32 divisions per axis, explicit row-major heights and cell diagonal, optional closed horizontal base; see [terrain modeling](terrain-modeling.md). |
 | Segmented box | Centered closed box with shared boundary vertices; positive XYZ size, 1–16 divisions per axis. |
 | Disc | XY triangle fan, positive radius, 3–128 segments. |
 | Ring | XY quad annulus, `0 < inner_radius < outer_radius`, 3–128 segments. |

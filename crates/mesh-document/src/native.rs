@@ -974,6 +974,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "terrain_modeling_v1",
+        diagnostic: "heightfields and terrain strips require terrain_modeling_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_terrain_modeling,
+                uses_terrain_modeling,
+                uses_terrain_modeling,
+            )
+        },
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -2833,4 +2845,20 @@ fn uses_profile_solids<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed profile solid data serializes"))
+}
+
+fn uses_terrain_modeling<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some("heightfield" | "terrain_strip")
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed terrain modeling data serializes"))
 }

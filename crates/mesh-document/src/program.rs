@@ -228,6 +228,9 @@ pub enum Edit {
         graph: Target,
         params: Box<crate::program_quad_profile_network_extended::ProgramParams>,
     },
+    TerrainStrip {
+        params: crate::program_detail::TerrainStrip,
+    },
     SurfaceProfilePaths {
         params: Box<crate::program_surface_profile_paths::ProgramParams>,
     },
@@ -1566,6 +1569,9 @@ impl Edit {
                     params: crate::program_quad_profile_network_extended::compile(params, p)?,
                 }
             }
+            Self::TerrainStrip { params } => SelectionOperation::TerrainStrip {
+                params: params.compile(p)?,
+            },
             Self::SurfaceProfilePaths { params } => SelectionOperation::SurfaceProfilePaths {
                 params: Box::new(crate::program_surface_profile_paths::compile(params, p)?),
             },
@@ -2832,6 +2838,16 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        if matches!(operation, Edit::TerrainStrip { .. })
+                            && (target.entity_kind != EntityKind::Face
+                                || target.min_count < 1
+                                || target.max_count > 2048)
+                        {
+                            return Err(failure(
+                                Some(&step.name),
+                                "terrain strips require count-checked 1..2048 face targets",
+                            ));
+                        }
                         crate::program_boundary_row_control::validate_targets(operation, target)?;
                         crate::program_dimensional_junction::validate_targets(operation, target)?;
                         crate::program_profile_junction::validate_targets(operation, target)?;

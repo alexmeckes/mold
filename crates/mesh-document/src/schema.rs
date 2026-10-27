@@ -183,6 +183,8 @@ pub fn bundle() -> Value {
             "commit_receipt": schemars::schema_for!(crate::CommitReceipt),
             "preflight_report": schemars::schema_for!(mesh_model::diagnostics::PreflightReport),
             "model_diagnostic": schemars::schema_for!(mesh_model::diagnostics::Diagnostic),
+            "surface_support_params": schemars::schema_for!(mesh_model::surface_support::SurfaceSupportParams),
+            "surface_support_report": schemars::schema_for!(mesh_model::surface_support::SurfaceSupportReport),
             "surface_trace_report": schemars::schema_for!(mesh_model::surface_trace::Report),
             "density_remesh_report": schemars::schema_for!(mesh_model::character_remesh::DensityRemeshReport),
             "volume_arap_report": schemars::schema_for!(mesh_model::arap_deform::VolumeReport),
@@ -232,6 +234,7 @@ pub fn bundle() -> Value {
             "pose_assembly": "Separate rig manifest, one link per instance, acyclic rigid hierarchy, hinge radians and slider distances, proper unit axes and bounded joint values. Attached explicit collision follows posed instance frames. No skinning, physics, contact or swept collision certification.",
             "sample_assembly_clip": "Scalar linear or step tracks with strictly increasing nonnegative times; endpoint clamped sampling, untracked joints reset to defaults. Read-only current-revision assembly resolution.",
             "export_articulated_glb": "Reusable meshes, preserved rigid hierarchy, pivot helper nodes and TRS keyframe animation. LINEAR adjacent hinge angles >=pi rejected to preserve scalar interpolation. Collision available through pose API, not embedded physics. Same textures and root axis conversion as assembly GLB.",
+            "inspect_surface_support": "Read-only CPU placement diagnostic on count-checked selected single-valued upward terrain triangles. Explicit 3..256 local support points; authored XY/yaw, upright or geometric-normal aligned rigid frame, nonnegative embedding/max_gap and finite max_distance. Reports every transformed sample, terrain contact and gap; sampled_scope=true. A pass certifies these finite support points only, not continuous footprint, volume clearance or collision safety. Source mesh/history/revision remain unchanged.",
             "inspect_assembly_clearance": "Read-only CPU diagnostic of explicit named instance pairs at the current document revision. Resolves the portable assembly, measures represented triangles and bounded closed-solid containment, and preserves source geometry, history and native capabilities. Authored minimum clearance remains f64; numeric ambiguity is reported conservatively. See assembly-clearance.md for limits and interpretation.",
             "assemble": "Separate portable manifest resolves named document face selections at current revision. Rigid proper frames, local pivots and local sockets, ordered socket snapping, reusable instances. Assembly instances may overlap; no implicit union or document mutation.",
             "export_assembly_glb": "Reusable named meshes, instance and socket nodes, one Z-up to Y-up root conversion. Local part pivots; global options pivot must be zero. External textures remain URI references.",
@@ -245,6 +248,7 @@ pub fn bundle() -> Value {
             "boundary_row_controls": "Authored complete joining-row directions and physical spacing with represented audits; topology-preserving bounded disk edits and full_profile_junctions_v1 native recovery.",
             "full_profile_junctions": "Bounded center-pole redistribution within a full-profile disk, connected boundary-row controls, existing local constrained finishing and full_profile_junctions_v1 native recovery.",
             "surface_topology_transitions": "Generated pole replacements, ordered shoulder transitions and tangent-controlled junction patches; count-checked targets and surface_topology_transitions_v1 native recovery.",
+            "terrain_modeling": "Heightfield game surfaces use explicit row-major heights and fixed cell diagonals, optionally a lower horizontal base. terrain_strip appends a bounded XY miter strip clipped to represented selected terrain triangles, with f64 Scalar program controls. Native recovery requires terrain_modeling_v1.",
             "authored_path_finishing": "surface_profile_paths_finished wraps legacy authored paths with bounded structured interior rows and guides, indexed vertices.interior_station_N controls, junction blending, shaped endings and shared boundary outlets; requires authored_path_finishing_v1 native recovery.",
             "authored_surface_profile_paths": "surface_profile_paths remeshes a bounded single-valued quad disk around authored projected node paths independent of source edges, including sampled radius turns, node section stations, simple concave circuits and one explicit shared-node branch; f64 Scalar controls, count-checked source face targets and surface_profile_paths_v1 native recovery.",
             "curved_profile_sections": "quad_profile_network_curved adds sampled physical wall cross sections and Hermite taper depth with authored quad end-blend rows for a bounded individual straight rib or channel. Requires curved_profile_sections_v1; branches, stations and mouths reject.",
@@ -453,6 +457,27 @@ mod tests {
             );
         }
         assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+    }
+    #[test]
+    fn terrain_discovery_exposes_typed_apis_support_and_heightfield_roles() {
+        let d = describe_operation("terrain_strip").unwrap();
+        assert_eq!(d["contract"]["native_capability"], "terrain_modeling_v1");
+        for api in ["operation", "selection_operation", "program_edit"] {
+            assert_eq!(
+                d["schemas"][api]["properties"]["kind"]["const"],
+                "terrain_strip"
+            );
+        }
+        assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+        let b = bundle();
+        assert!(b["schemas"]["surface_support_params"]["properties"]["points"].is_object());
+        assert!(b["schemas"]["surface_support_report"]["properties"]["sampled_scope"].is_object());
+        assert_eq!(
+            b["game_contracts"]["heightfield"]["face_roles"],
+            json!(["faces", "top", "side", "bottom"])
+        );
+        let _: mesh_model::Operation =
+            serde_json::from_value(d["contract"]["example"].clone()).unwrap();
     }
     #[test]
     fn authored_surface_profile_paths_discovery_exposes_typed_contracts() {

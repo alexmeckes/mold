@@ -2,6 +2,8 @@
 use super::*;
 pub mod assembly_export;
 mod build;
+mod heightfield;
+pub use heightfield::HeightfieldDiagonal;
 mod curves;
 pub mod derived;
 mod edit;
@@ -86,6 +88,13 @@ pub enum Surface {
         roll: [f32; 2],
         up: [f32; 3],
         capped: bool,
+    },
+    Heightfield {
+        size: [f32; 2],
+        divisions: [u32; 2],
+        heights: Vec<f32>,
+        diagonal: HeightfieldDiagonal,
+        base: Option<f32>,
     },
     Grid {
         size: [f32; 2],
@@ -383,6 +392,7 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
     let mut m = source.clone();
     let mut roles = BTreeMap::new();
     let mut ancestry = BTreeMap::new();
+    let mut vertex_roles = BTreeMap::new();
     match op {
         GameOperation::PrismaticFillet {
             edges,
@@ -424,8 +434,7 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
             origin,
             material,
         } => {
-            let created = build::create(&mut m, surface, *origin, *material)?;
-            roles.insert("faces".into(), created);
+            (roles, vertex_roles) = build::create(&mut m, surface, *origin, *material)?;
         }
         GameOperation::Edit { faces, edit } => {
             vertices(&m, faces)?;
@@ -444,6 +453,30 @@ pub fn plan(source: &PolyMesh, op: &GameOperation) -> Result<OperationPlan, Mode
     mark_seams(source, &mut m)?;
     validate(&m)?;
     let mut p = explicit_plan(source, m, roles)?;
+    p.vertex_roles.extend(vertex_roles);
+    if matches!(
+        op,
+        GameOperation::Create {
+            surface: Surface::Heightfield { .. },
+            ..
+        }
+    ) {
+        let mut border = BTreeSet::new();
+        for name in ["south", "north", "west", "east"] {
+            let vertices: BTreeSet<_> = p.vertex_roles[name].iter().copied().collect();
+            let edges: Vec<_> = p
+                .topology
+                .edges
+                .iter()
+                .filter(|(_, e)| e.vertices.iter().all(|v| vertices.contains(v)))
+                .map(|(&id, _)| id)
+                .collect();
+            border.extend(edges.iter().copied());
+            p.edge_roles.insert(name.into(), edges);
+        }
+        p.edge_roles
+            .insert("border".into(), border.into_iter().collect());
+    }
     p.provenance.extend(
         ancestry
             .into_iter()

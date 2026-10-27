@@ -148,6 +148,9 @@ class Client:
     def inspect_assembly_clearance(self, assembly, params):
         return self.call({"command": "inspect_assembly_clearance", "assembly": assembly, "params": params})
 
+    def inspect_surface_support(self, target_selection, params):
+        return self.call({"command": "inspect_surface_support", "target_selection": target_selection, "params": params})
+
     def preflight(self, request):
         return self.call({"command": "preflight", "expected_revision": self._revision(), "request": request})
 

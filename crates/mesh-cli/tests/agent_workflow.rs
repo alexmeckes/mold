@@ -187,3 +187,48 @@ fn assembly_clearance_discovery_and_read_only_reference() {
         c.ok(json!({"command":"assemble","assembly":assembly}))
     );
 }
+
+#[test]
+fn surface_support_discovery_and_read_only_reference() {
+    let mut c = Client::new(true);
+    let desc = c.ok(json!({"command":"describe_command","command_name":"inspect_surface_support"}));
+    assert_eq!(desc["payload_field"], "report");
+    assert!(!desc["result_payload_schema"].is_null());
+    assert!(
+        c.ok(json!({"command":"schema"}))
+            .to_string()
+            .contains("surface_support_report")
+    );
+    let caps = c.ok(json!({"command":"capabilities"}));
+    assert_eq!(
+        caps["terrain_modeling"]["surface_support"]["executor"],
+        "cpu_diagnostic"
+    );
+    assert_eq!(
+        caps["terrain_modeling"]["surface_support"]["read_only"],
+        true
+    );
+    c.ok(json!({"command":"apply","request_id":"terrain","expected_revision":0,"commands":[{"command":"define_program","program":{"version":1,"parameters":{},"steps":[{"name":"terrain","action":{"kind":"game_surface","surface":{"kind":"heightfield","size":[4,4],"divisions":[1,1],"heights":[-1,1,-1,1],"diagonal":"southwest_northeast","base":-2},"origin":[0,0,0],"material":2}}]}}]}));
+    let before = c.ok(json!({"command":"get_mesh"}));
+    let state = c.ok(json!({"command":"inspect"}));
+    let request = json!({"command":"inspect_surface_support","target_selection":"terrain.top","params":{"points":[[-0.5,-0.5,0],[0.5,-0.5,0],[0.5,0.5,0],[-0.5,0.5,0]],"xy":[0,0],"yaw":0,"orientation":"align_surface","embedding":0,"max_gap":0.000001,"max_distance":2}});
+    let aligned = c.ok(request.clone());
+    assert_eq!(aligned["revision"], 1);
+    assert_eq!(aligned["report"]["passed"], true);
+    assert_eq!(aligned["report"]["sampled_scope"], true);
+    assert_eq!(aligned["report"]["contacts"].as_array().unwrap().len(), 4);
+    for contact in aligned["report"]["contacts"].as_array().unwrap() {
+        assert!(contact["gap"].as_f64().unwrap().abs() < 0.000001);
+    }
+    let mut upright = request.clone();
+    upright["params"]["orientation"] = json!("upright");
+    assert_eq!(c.ok(upright)["report"]["passed"], false);
+    let mut outside = request.clone();
+    outside["params"]["xy"] = json!([20, 0]);
+    assert_eq!(c.call(outside)["ok"], false);
+    let mut missing = request;
+    missing["target_selection"] = json!("missing");
+    assert_eq!(c.call(missing)["ok"], false);
+    assert_eq!(before, c.ok(json!({"command":"get_mesh"})));
+    assert_eq!(state, c.ok(json!({"command":"inspect"})));
+}

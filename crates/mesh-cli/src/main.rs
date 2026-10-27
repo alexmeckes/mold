@@ -463,6 +463,15 @@ impl Session {
                 )?;
                 json!({"projection":mesh_model::conform::inspect_projection(&target,&points,&projection,max_distance,normal_policy,ambiguity)?,"document_id":self.document.id(),"revision":self.document.revision()})
             }
+            Request::InspectSurfaceSupport {
+                target_selection,
+                params,
+            } => {
+                let faces = self.document.resolve_faces(&target_selection)?;
+                let report =
+                    mesh_model::surface_support::inspect(self.document.mesh(), &faces, &params)?;
+                json!({"report":report,"document_id":self.document.id(),"revision":self.document.revision()})
+            }
             Request::UvDiagnostics {
                 selection,
                 channel,

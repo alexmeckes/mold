@@ -171,6 +171,9 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 ### Game assets and finishing
 
+- [Heightfields, terrain-following strips and rigid surface support](terrain-modeling.md)
+- [Uneven hillside cottage, conforming paths and three tree variants](environment-hillside.md)
+- [Parameterized stylized trees](tree-controls.md)
 - [Coupled building controls, sloped foundations and placement checks](environment-building.md)
 
 - [Cottage environment: house, tree and yard assembled from existing primitives](environment-cottage.md)

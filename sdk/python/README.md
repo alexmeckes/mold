@@ -28,6 +28,11 @@ candidate differences; `preview.commit()` consumes its token even on stale rejec
 Use `resolve_target`, `inspect_region`, `preflight`, and focused discovery to avoid
 routine whole-mesh downloads. No method automatically retries a mutation.
 
+`inspect_surface_support(target_selection, params)` returns a read-only report for
+placing finite local support samples over selected terrain. Its axes are columns;
+transpose them for assembly rotations. A pass covers the samples only. See the
+[terrain guide](../../docs/terrain-modeling.md) for bounds and placement semantics.
+
 On a response timeout, `pending_request` identifies what was sent. Call `recover()`
 to receive the outstanding response before another request. This sends no new bytes.
 This differs from request-ID replay of an already recorded mutation. After recovery,

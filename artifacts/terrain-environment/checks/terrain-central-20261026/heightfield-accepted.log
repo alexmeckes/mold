@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 1m 01s
+     Running tests/heightfield.rs (target/release/deps/heightfield-b8c1e56a63d50ae8)
+
+running 4 tests
+test invalid_height_count_base_and_sampling_are_rejected_without_source_changes ... ok
+test asymmetric_sampling_retains_row_major_heights_origin_and_uvs ... ok
+test open_sheet_and_attributes_are_preserved_when_appending ... ok
+test diagonals_have_independent_analytic_volumes_and_semantic_roles ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

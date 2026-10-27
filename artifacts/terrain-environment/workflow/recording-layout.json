@@ -1,0 +1,25 @@
+{
+  "scope": "Only redundant pretty-printed protocol arrays omitted from this new artifact copy; exact request/response records retained as gzip JSONL. Original local outputs unchanged.",
+  "omitted_duplicate_arrays": {
+    "gpu/protocol.json": {
+      "bytes": 215895064,
+      "sha256": "a5369886caa691ca0873959720ec4a9e51b7e06e577bb1de6d706844f31c98ee",
+      "retained_equivalent": "gpu/protocol.jsonl.gz"
+    },
+    "gpu/changed/checkpoint-client/protocol.json": {
+      "bytes": 54400596,
+      "sha256": "165bfed3df74f3005ba906018f9538e82b0f9e62e1dcb401c9a57c77e5f895cf",
+      "retained_equivalent": "gpu/changed/checkpoint-client/protocol.jsonl.gz"
+    },
+    "reference/protocol.json": {
+      "bytes": 215881873,
+      "sha256": "f128fdcdb53ebfd2a1e83ec9b501261b6d75ce49a411b251b84f5862e25cbbaa",
+      "retained_equivalent": "reference/protocol.jsonl.gz"
+    },
+    "reference/changed/checkpoint-client/protocol.json": {
+      "bytes": 54391683,
+      "sha256": "8bca05ebe99eeae14cb07315252cd21d8db07d03cf835e6fb0e30c24d1283ad5",
+      "retained_equivalent": "reference/changed/checkpoint-client/protocol.jsonl.gz"
+    }
+  }
+}

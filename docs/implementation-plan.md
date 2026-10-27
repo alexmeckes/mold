@@ -1,6 +1,13 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [drafted, stepped and hollow profile solids](profile-solid-construction.md).
+Current work: [terrain modeling](terrain-modeling.md) and
+[stylized tree controls](tree-controls.md): explicit sampled heightfields,
+triangle-conforming strips and read-only rigid support inspection. The environment
+workflow combines uneven ground, a conforming foundation with a level floor,
+entry steps and three controlled trees. Optimization remains paused. These additions
+do not resolve the earlier surface-quality or precision acceptance gaps below.
+
+Previous work: [drafted, stepped and hollow profile solids](profile-solid-construction.md).
 A shared correspondence-preserving miter construction supports concave outlines,
 named through-holes, physical wall offsets and horizontal lid seats. Collapsed
 sections and topology changes reject. Existing extrusion APIs remain unchanged.

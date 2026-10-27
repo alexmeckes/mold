@@ -96,6 +96,15 @@ queries, game edits and semantic contracts. The backing metadata lives in
 [`game-contracts.json`](../crates/mesh-document/src/game-contracts.json).
 For a game suboperation, inspect the full bundle and its game contract.
 
+For environment modeling, [terrain tools](terrain-modeling.md) provide explicit
+heightfields, triangle-conforming strips and `inspect_surface_support`. Select only
+the upward `top` terrain role, not closed-solid side/bottom faces. A support report
+is a revision-scoped CPU diagnostic over finite local samples; its frame axes are
+columns, whereas assembly frame rotations are row-major matrices. Inspect actual
+contact vertices, then apply one frame to the whole rigid assembly. Keep source
+staging offsets separate from world placement. Tree authoring uses the bounded
+[Python controls recipe](tree-controls.md), which emits native modeling programs.
+
 ## Run a small reference session
 
 This example starts a new document, creates a box, names its upward face and

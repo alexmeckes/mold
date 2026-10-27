@@ -256,6 +256,9 @@ pub enum SelectionOperation {
         graph: String,
         params: program_quad_profile_network_extended::SelectionParams,
     },
+    TerrainStrip {
+        params: mesh_model::terrain_strip::TerrainStripParams,
+    },
     SurfaceProfilePaths {
         params: Box<program_surface_profile_paths::SelectionParams>,
     },
@@ -2126,6 +2129,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 params: params.resolve(c)?,
             }
         }
+        SelectionOperation::TerrainStrip { params } => Operation::TerrainStrip {
+            faces: faces()?,
+            params: params.clone(),
+        },
         SelectionOperation::SurfaceProfilePaths { params } => Operation::SurfaceProfilePaths {
             faces: faces()?,
             params: params.clone(),

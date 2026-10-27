@@ -265,5 +265,34 @@
     "face_roles": [
       "faces"
     ]
+  },
+  "heightfield": {
+    "category": "create",
+    "constraints": "terrain_modeling_v1; XY centered positive finite size; divisions 1..32 each; exactly (nx+1)*(ny+1) finite heights row-major y then x; required southwest_northeast or southeast_northwest cell diagonal; optional finite horizontal base strictly below every height; optional base closes a positively oriented solid; deterministic XY UVs and per-side charts; preserves existing source fields.",
+    "face_roles": [
+      "faces",
+      "top",
+      "side",
+      "bottom"
+    ],
+    "vertex_roles": [
+      "created",
+      "top",
+      "bottom",
+      "border",
+      "north",
+      "south",
+      "east",
+      "west"
+    ],
+    "edge_roles": [
+      "boundary",
+      "border",
+      "north",
+      "south",
+      "east",
+      "west"
+    ],
+    "native_capability": "terrain_modeling_v1"
   }
 }
