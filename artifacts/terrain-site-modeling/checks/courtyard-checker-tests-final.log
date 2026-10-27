@@ -1,0 +1,12 @@
+test_authored_outline_accepts_its_triangulated_surface (test_environment_courtyard.OverlayChecks) ... ok
+test_clipping_has_known_area (test_environment_courtyard.OverlayChecks) ... ok
+test_equal_area_shifted_outline_rejects (test_environment_courtyard.OverlayChecks) ... ok
+test_exact_sloped_surface_plus_offset_passes (test_environment_courtyard.OverlayChecks) ... ok
+test_missing_coverage_rejects (test_environment_courtyard.OverlayChecks) ... ok
+test_overlay_detects_interior_ridge_missed_by_endpoint_checks (test_environment_courtyard.OverlayChecks) ... ok
+test_wrong_vertical_offset_rejects (test_environment_courtyard.OverlayChecks) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.001s
+
+OK

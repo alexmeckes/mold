@@ -118,3 +118,13 @@ The [profile-solid construction verifier](verify_profile_solid_construction.py)
 checks frozen drafted, stepped and hollow concave enclosures against independent
 section-area integrals, coordinates, fields and recovery. Run with `--mode both`
 for actual GPU/reference mesh and GLB equality and a fresh `--out` directory.
+
+## Graded courtyard
+
+[`environment_courtyard.py`](environment_courtyard.py) emits the frozen site-modeling
+program and assembly. [`verify_environment_courtyard.py`](verify_environment_courtyard.py)
+checks grading, footprint solids, rounded variable-width strips and a shared Y
+junction on CPU/Metal, with exact current-state checkpoint recovery.
+Use a fresh output directory; see the [workflow guide](../docs/environment-courtyard.md).
+`test_environment_courtyard.py` calibrates the independent geometry checks against
+missing coverage, wrong height and shifted-outline failures.

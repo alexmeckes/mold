@@ -986,6 +986,23 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "site_modeling_v1",
+        diagnostic: "site geometry requires site_modeling_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_site_modeling,
+                uses_site_modeling,
+                uses_site_modeling,
+            )
+        },
+    },
+    CapabilityUpgrade {
+        name: "current_state_checkpoint_v1",
+        diagnostic: "current-state checkpoint barriers require current_state_checkpoint_v1 capability",
+        in_use: |state| state.history_base_revision.is_some() || !state.retired_requests.is_empty(),
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -1834,7 +1851,60 @@ fn content_uses_profiles(c: &Content) -> bool {
             .is_some_and(|p| mesh_uses_profiles(&p.base) || program_uses_profiles(&p.definition))
 }
 
+/// Explicit saved-copy policy; no live history or request ledger is mutated.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CurrentCheckpointReport {
+    pub document_id: String,
+    pub revision: u64,
+    pub bytes: u64,
+    pub retired_requests: usize,
+    pub discarded_undo_entries: usize,
+    pub discarded_redo_entries: usize,
+    pub history_policy: String,
+    pub historical_replay_retained: bool,
+}
 impl Document {
+    /// Serialize a current-state copy, retaining every consumed request ID as a rejection barrier.
+    pub fn to_current_json(&self) -> Result<String> {
+        self.check()?;
+        let mut retired_requests = self.state.retired_requests.clone();
+        retired_requests.extend(self.state.requests.keys().cloned());
+        let state = Checkpoint {
+            document_id: self.state.document_id.clone(),
+            schema: self.state.schema,
+            capabilities: self.state.capabilities.clone(),
+            revision: self.state.revision,
+            next_id: self.state.next_id,
+            content: self.state.content.clone(),
+            history: vec![],
+            cursor: 0,
+            requests: Default::default(),
+            retired_requests,
+            history_base_revision: Some(self.state.revision),
+        };
+        Self {
+            identity: self.identity,
+            state,
+        }
+        .to_json()
+    }
+    /// Atomically save the explicit current-state copy without changing this document.
+    pub fn save_current(&self, path: impl AsRef<Path>) -> Result<CurrentCheckpointReport> {
+        let text = self.to_current_json()?;
+        let report = CurrentCheckpointReport {
+            document_id: self.id().into(),
+            revision: self.revision(),
+            bytes: text.len() as u64,
+            retired_requests: self.state.retired_requests.len() + self.state.requests.len(),
+            discarded_undo_entries: self.state.cursor,
+            discarded_redo_entries: self.state.history.len() - self.state.cursor,
+            history_policy: "current_state".into(),
+            historical_replay_retained: false,
+        };
+        write_checkpoint(&text, path.as_ref())?;
+        Ok(report)
+    }
     pub fn to_json(&self) -> Result<String> {
         self.check()?;
         let text = serde_json::to_string_pretty(
@@ -1879,38 +1949,41 @@ impl Document {
     }
     /// Write, flush, sync, then rename a same-directory unique temporary file.
     pub fn save(&self, path: impl AsRef<Path>) -> Result<()> {
-        use std::io::Write;
         let text = self.to_json()?;
-        let path = path.as_ref();
-        let parent = path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
-        let name = path
-            .file_name()
-            .ok_or_else(|| DocumentError::Invalid("missing checkpoint filename".into()))?
-            .to_string_lossy();
-        let temp = parent.join(format!(
-            ".{name}.{}.{}.tmp",
-            std::process::id(),
-            NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed)
-        ));
-        let result = (|| -> Result<()> {
-            let mut f = std::fs::OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .open(&temp)?;
-            f.write_all(text.as_bytes())?;
-            f.sync_all()?;
-            std::fs::rename(&temp, path)?;
-            std::fs::File::open(parent)?.sync_all()?;
-            Ok(())
-        })();
-        if result.is_err() {
-            let _ = std::fs::remove_file(temp);
-        }
-        result
+        write_checkpoint(&text, path.as_ref())
     }
+}
+
+fn write_checkpoint(text: &str, path: &Path) -> Result<()> {
+    use std::io::Write;
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let name = path
+        .file_name()
+        .ok_or_else(|| DocumentError::Invalid("missing checkpoint filename".into()))?
+        .to_string_lossy();
+    let temp = parent.join(format!(
+        ".{name}.{}.{}.tmp",
+        std::process::id(),
+        NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let result = (|| -> Result<()> {
+        let mut f = std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&temp)?;
+        f.write_all(text.as_bytes())?;
+        f.sync_all()?;
+        std::fs::rename(&temp, path)?;
+        std::fs::File::open(parent)?.sync_all()?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(temp);
+    }
+    result
 }
 
 #[cfg(test)]
@@ -2861,4 +2934,20 @@ fn uses_terrain_modeling<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed terrain modeling data serializes"))
+}
+
+fn uses_site_modeling<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some("terrain_grade" | "terrain_footprint" | "terrain_network")
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed site geometry serializes"))
 }

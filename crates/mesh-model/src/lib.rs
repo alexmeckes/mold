@@ -19,6 +19,9 @@ pub mod quad_profile_graph;
 pub mod quad_profile_network;
 pub mod surface_profile_network;
 pub mod surface_support;
+pub mod terrain_footprint;
+pub mod terrain_grade;
+pub mod terrain_network;
 pub mod terrain_strip;
 pub use quad_bevel_route_controls::{
     Ending as BevelQuadRouteEnding, Params as BevelQuadRouteParams,
@@ -447,6 +450,18 @@ pub enum Operation {
         faces: Vec<FaceId>,
         edges: Vec<EdgeId>,
         params: quad_profile_network::CurvedParams,
+    },
+    TerrainGrade {
+        faces: Vec<FaceId>,
+        params: terrain_grade::TerrainGradeParams,
+    },
+    TerrainFootprint {
+        faces: Vec<FaceId>,
+        params: terrain_footprint::TerrainFootprintParams,
+    },
+    TerrainNetwork {
+        faces: Vec<FaceId>,
+        params: terrain_network::TerrainNetworkParams,
     },
     TerrainStrip {
         faces: Vec<FaceId>,
@@ -1995,6 +2010,15 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             edges,
             params,
         } => return quad_profile_network::build_blended(source, faces, edges, params),
+        Operation::TerrainGrade { faces, params } => {
+            return terrain_grade::plan(source, faces, params);
+        }
+        Operation::TerrainFootprint { faces, params } => {
+            return terrain_footprint::plan(source, faces, params);
+        }
+        Operation::TerrainNetwork { faces, params } => {
+            return terrain_network::plan(source, faces, params);
+        }
         Operation::TerrainStrip { faces, params } => {
             return terrain_strip::plan(source, faces, params);
         }
@@ -2808,6 +2832,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::TerrainGrade { .. }
+        | Operation::TerrainFootprint { .. }
+        | Operation::TerrainNetwork { .. }
         | Operation::TerrainStrip { .. }
         | Operation::QuadPatchReplace { .. }
         | Operation::InsetCurvedRegion { .. }

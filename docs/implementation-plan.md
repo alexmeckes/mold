@@ -1,6 +1,15 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [terrain modeling](terrain-modeling.md) and
+Current work: [terrain site modeling](terrain-site-modeling.md) and
+[current-state checkpoints](current-state-checkpoints.md). Bounded pad grading,
+irregular footing solids, variable-width sampled circular strips and a shared
+T/Y junction compose in the [accepted courtyard workflow](environment-courtyard.md).
+Both terrain/footprint cases pass on CPU and Metal with exact geometry and exports.
+Current snapshots preserve identity and editable content while retiring saved
+historical replay explicitly. Optimization remains paused; earlier surface-quality
+and precision acceptance gaps remain open.
+
+Previous work: [terrain modeling](terrain-modeling.md) and
 [stylized tree controls](tree-controls.md): explicit sampled heightfields,
 triangle-conforming strips and read-only rigid support inspection. The environment
 workflow combines uneven ground, a conforming foundation with a level floor,

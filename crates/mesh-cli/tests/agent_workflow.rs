@@ -232,3 +232,50 @@ fn surface_support_discovery_and_read_only_reference() {
     assert_eq!(before, c.ok(json!({"command":"get_mesh"})));
     assert_eq!(state, c.ok(json!({"command":"inspect"})));
 }
+
+#[test]
+fn current_checkpoint_preserves_live_history_and_retires_saved_request_ids() {
+    let mut c = Client::new(true);
+    let desc = c.ok(json!({"command":"describe_command","command_name":"save_current"}));
+    assert_eq!(desc["payload_field"], "report");
+    assert!(!desc["result_payload_schema"].is_null());
+    let caps = c.ok(json!({"command":"capabilities"}));
+    assert_eq!(caps["current_state_checkpoint"]["retired_ids_reject"], true);
+    let create = json!({"command":"apply","request_id":"box","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"box","size":[2,2,2]}},"output_prefix":"box"}]});
+    c.ok(create.clone());
+    let paint = json!({"command":"apply","request_id":"paint","expected_revision":1,"commands":[{"command":"apply_to_target","target":top(),"operation":{"kind":"set_material","material":2}}]});
+    c.ok(paint.clone());
+    let before = c.ok(json!({"command":"get_mesh"}))["mesh"].clone();
+    let state = c.ok(json!({"command":"inspect"}));
+    let candidate = c.ok(json!({"command":"prepare","request_id":"pending","expected_revision":2,"commands":[{"command":"apply_to_target","target":top(),"operation":{"kind":"set_material","material":3}}]}));
+    let path = std::env::temp_dir().join(format!("current-checkpoint-{}.json", std::process::id()));
+    let saved = c.ok(json!({"command":"save_current","path":path}));
+    assert_eq!(saved["report"]["history_policy"], "current_state");
+    assert_eq!(saved["report"]["historical_replay_retained"], false);
+    assert_eq!(saved["report"]["retired_requests"], 2);
+    assert_eq!(saved["report"]["discarded_undo_entries"], 2);
+    assert_eq!(saved["report"]["revision"], 2);
+    assert_eq!(state, c.ok(json!({"command":"inspect"})));
+    c.ok(json!({"command":"commit","token":candidate["token"]}));
+    let pending_mesh = c.ok(json!({"command":"get_mesh"}))["mesh"].clone();
+    c.ok(json!({"command":"undo","expected_revision":3}));
+    assert_eq!(before, c.ok(json!({"command":"get_mesh"}))["mesh"]);
+    c.ok(json!({"command":"redo","expected_revision":4}));
+    assert_eq!(pending_mesh, c.ok(json!({"command":"get_mesh"}))["mesh"]);
+    assert_eq!(c.ok(paint.clone())["receipt"]["replayed"], true);
+    c.ok(json!({"command":"load","path":path,"expected_revision":5}));
+    assert_eq!(before, c.ok(json!({"command":"get_mesh"}))["mesh"]);
+    let restored = c.ok(json!({"command":"inspect"}));
+    assert_eq!(restored["document_id"], state["document_id"]);
+    assert_eq!(restored["revision"], 2);
+    assert_eq!(restored["can_undo"], false);
+    assert_eq!(restored["can_redo"], false);
+    assert_eq!(restored["history_base_revision"], 2);
+    assert_eq!(restored["retired_request_count"], 2);
+    assert_eq!(c.call(create)["diagnostic"]["code"], "request_retired");
+    assert_eq!(c.call(paint)["diagnostic"]["code"], "request_retired");
+    assert_eq!(restored, c.ok(json!({"command":"inspect"})));
+    c.ok(json!({"command":"apply","request_id":"new-paint","expected_revision":2,"commands":[{"command":"apply_to_target","target":top(),"operation":{"kind":"set_material","material":4}}]}));
+    assert_eq!(c.ok(json!({"command":"inspect"}))["can_undo"], true);
+    std::fs::remove_file(path).unwrap();
+}

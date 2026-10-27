@@ -183,6 +183,9 @@ pub(crate) enum Request {
     Save {
         path: PathBuf,
     },
+    SaveCurrent {
+        path: PathBuf,
+    },
     Load {
         path: PathBuf,
         expected_revision: u64,
@@ -368,6 +371,9 @@ pub(crate) fn diagnostic(error: &(dyn std::error::Error + 'static)) -> Value {
             }
             DocumentError::RequestConflict => {
                 json!({"code":"request_conflict","condition":"request ID already belongs to different commands"})
+            }
+            DocumentError::RequestRetired => {
+                json!({"code":"request_retired","condition":"request ID was consumed before the current-state checkpoint; its replay receipt is no longer retained","remedy":"inspect the saved state; use a new request ID only for a genuinely new edit"})
             }
             DocumentError::Execution { backend, reason } => {
                 json!({"code":"execution_failure","backend":backend,"condition":reason})

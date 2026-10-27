@@ -142,6 +142,11 @@ checks schema, integrity, IDs and history. Files are bounded to 64 MiB; saving w
 and syncs a same-directory temporary file before rename. The checksum detects
 corruption; it is not an authentication mechanism.
 
+Use [`save_current`](current-state-checkpoints.md) for an explicit current-state
+copy without historical snapshots or replay receipts. The live document stays
+unchanged; consumed request IDs remain rejection barriers in the saved copy.
+The same 64 MiB bound applies.
+
 The `boundary_shape_primitives_v1` native capability covers
 [attached curve extrusion](attached-curve-extrude.md), [open-chain offsets](open-edge-offset.md),
 [custom profile bevels](custom-profile-bevel.md) and [guided quad fill](guided-quad-fill.md).

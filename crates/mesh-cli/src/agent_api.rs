@@ -282,6 +282,9 @@ pub fn describe_command(name: &str) -> Result<Value> {
         "inspect_surface_support" => serde_json::to_value(schemars::schema_for!(
             mesh_model::surface_support::SurfaceSupportReport
         ))?,
+        "save_current" => serde_json::to_value(schemars::schema_for!(
+            mesh_document::CurrentCheckpointReport
+        ))?,
         "inspect_preview" => serde_json::to_value(schemars::schema_for!(
             mesh_document::guards::DifferenceReport
         ))?,
@@ -291,7 +294,7 @@ pub fn describe_command(name: &str) -> Result<Value> {
         _ => Value::Null,
     };
     Ok(
-        json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"inspect_surface_support"|"inspect_assembly_clearance"|"precise_inspect_influence"|"precise_inspect_surface_fit"|"precise_inspect_surface_fit_conflicts"|"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"}),
+        json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"save_current"|"inspect_surface_support"|"inspect_assembly_clearance"|"precise_inspect_influence"|"precise_inspect_surface_fit"|"precise_inspect_surface_fit_conflicts"|"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"}),
     )
 }
 

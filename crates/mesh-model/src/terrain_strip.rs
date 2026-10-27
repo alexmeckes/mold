@@ -11,7 +11,7 @@ pub struct TerrainStripParams {
 }
 // Exact signs on authored f64 coordinates; a conservative floating filter avoids
 // integer work only when rounding cannot affect the determinant sign.
-fn orient(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> i8 {
+pub(crate) fn orient(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> i8 {
     let x = (b[0] - a[0]) * (c[1] - a[1]);
     let y = (b[1] - a[1]) * (c[0] - a[0]);
     let d = x - y;
@@ -42,7 +42,7 @@ fn orient(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> i8 {
         num_bigint::Sign::Plus => 1,
     }
 }
-fn interiors_overlap(a: &[[f64; 2]], b: &[[f64; 2]]) -> bool {
+pub(crate) fn interiors_overlap(a: &[[f64; 2]], b: &[[f64; 2]]) -> bool {
     ![(a, b), (b, a)].into_iter().any(|(p, q)| {
         (0..p.len()).any(|i| {
             q.iter()
@@ -50,17 +50,17 @@ fn interiors_overlap(a: &[[f64; 2]], b: &[[f64; 2]]) -> bool {
         })
     })
 }
-type Rational = num_rational::BigRational;
-type RationalPoint = [Rational; 2];
-fn rational_polygon(p: &[[f64; 2]]) -> Vec<RationalPoint> {
+pub(crate) type Rational = num_rational::BigRational;
+pub(crate) type RationalPoint = [Rational; 2];
+pub(crate) fn rational_polygon(p: &[[f64; 2]]) -> Vec<RationalPoint> {
     p.iter()
         .map(|p| p.map(|x| Rational::from_float(x).expect("finite coordinates")))
         .collect()
 }
-fn rational_cross(a: &RationalPoint, b: &RationalPoint, c: &RationalPoint) -> Rational {
+pub(crate) fn rational_cross(a: &RationalPoint, b: &RationalPoint, c: &RationalPoint) -> Rational {
     (&b[0] - &a[0]) * (&c[1] - &a[1]) - (&b[1] - &a[1]) * (&c[0] - &a[0])
 }
-fn rational_area(p: &[RationalPoint]) -> Rational {
+pub(crate) fn rational_area(p: &[RationalPoint]) -> Rational {
     use num_traits::Zero;
     let mut sum = Rational::zero();
     for i in 0..p.len() {
@@ -70,7 +70,43 @@ fn rational_area(p: &[RationalPoint]) -> Rational {
     }
     sum / Rational::from_integer(2.into())
 }
-fn exact_polygons(
+/// Exact convex clipping on the original authored coordinate domain.
+pub(crate) fn clip_rational(
+    subject: &[RationalPoint],
+    target: &[RationalPoint],
+) -> Vec<RationalPoint> {
+    use num_traits::Zero;
+    let mut p = subject.to_vec();
+    for i in 0..target.len() {
+        let a = &target[i];
+        let b = &target[(i + 1) % target.len()];
+        let old = std::mem::take(&mut p);
+        if old.is_empty() {
+            break;
+        }
+        for j in 0..old.len() {
+            let x = &old[j];
+            let y = &old[(j + 1) % old.len()];
+            let dx = rational_cross(a, b, x);
+            let dy = rational_cross(a, b, y);
+            let inside_x = dx >= Rational::zero();
+            let inside_y = dy >= Rational::zero();
+            if inside_x {
+                p.push(x.clone())
+            }
+            if inside_x != inside_y {
+                let t = &dx / (&dx - &dy);
+                p.push(std::array::from_fn(|k| &x[k] + &t * (&y[k] - &x[k])));
+            }
+        }
+    }
+    p.dedup();
+    if p.len() > 1 && p[0] == p[p.len() - 1] {
+        p.pop();
+    }
+    p
+}
+pub(crate) fn exact_polygons(
     q: &[[f64; 2]],
     ts: &[[[f64; 3]; 3]],
 ) -> Option<Vec<(usize, Vec<RationalPoint>)>> {
@@ -84,34 +120,7 @@ fn exact_polygons(
             continue;
         }
         let target = rational_polygon(&triangle);
-        let mut p = original.clone();
-        for i in 0..3 {
-            let a = &target[i];
-            let b = &target[(i + 1) % 3];
-            let old = std::mem::take(&mut p);
-            if old.is_empty() {
-                break;
-            }
-            for j in 0..old.len() {
-                let x = &old[j];
-                let y = &old[(j + 1) % old.len()];
-                let dx = rational_cross(a, b, x);
-                let dy = rational_cross(a, b, y);
-                let inside_x = dx >= Rational::zero();
-                let inside_y = dy >= Rational::zero();
-                if inside_x {
-                    p.push(x.clone())
-                }
-                if inside_x != inside_y {
-                    let t = &dx / (&dx - &dy);
-                    p.push(std::array::from_fn(|k| &x[k] + &t * (&y[k] - &x[k])));
-                }
-            }
-        }
-        p.dedup();
-        if p.len() > 1 && p[0] == p[p.len() - 1] {
-            p.pop();
-        }
+        let p = clip_rational(&original, &target);
         covered += rational_area(&p);
         polygons.push((index, p));
     }
@@ -181,7 +190,7 @@ pub(crate) fn terrain(
     }
     Ok(out)
 }
-fn rational_height(p: &RationalPoint, t: [[f64; 3]; 3]) -> Rational {
+pub(crate) fn rational_height(p: &RationalPoint, t: [[f64; 3]; 3]) -> Rational {
     let r = rational_polygon(&t.map(|x| [x[0], x[1]]));
     let d = rational_cross(&r[0], &r[1], &r[2]);
     let u = rational_cross(&r[0], p, &r[2]) / &d;
@@ -229,7 +238,7 @@ pub(crate) fn sample(
 }
 /// A topological disk audit precedes side generation, so incidental cracks can
 /// never become additional capped boundary loops or disconnected closed bodies.
-fn audit_top_disk(mesh: &PolyMesh, faces: &[FaceId]) -> Result<(), ModelError> {
+pub(crate) fn audit_top_disk(mesh: &PolyMesh, faces: &[FaceId]) -> Result<(), ModelError> {
     let reject =
         || unsupported("strip top must be one connected oriented disk with one simple boundary");
     if faces.is_empty() {

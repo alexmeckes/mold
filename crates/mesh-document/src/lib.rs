@@ -51,6 +51,7 @@ pub mod program_quad_profile_network_curved;
 pub mod program_quad_profile_network_extended;
 pub mod program_quad_profile_network_refined;
 pub mod program_shoulders;
+pub mod program_site_modeling;
 pub mod program_subdivision;
 pub mod program_support_rows;
 pub mod program_surface_control;
@@ -61,6 +62,7 @@ pub mod program_surface_topology;
 pub mod program_variable_shell;
 pub mod schema;
 pub mod targets;
+pub use native::CurrentCheckpointReport;
 use native::capabilities;
 const SCHEMA: u32 = 1;
 const OPERATION_VERSION: u32 = 1;
@@ -94,6 +96,10 @@ pub enum DocumentError {
     Stale,
     #[error("request ID was already used with different commands")]
     RequestConflict,
+    #[error(
+        "request ID was retired by a current-state checkpoint; historical replay is unavailable; inspect current state before submitting a new mutation"
+    )]
+    RequestRetired,
     #[error("invalid document: {0}")]
     Invalid(String),
     #[error("nothing to undo/redo")]
@@ -255,6 +261,15 @@ pub enum SelectionOperation {
     QuadProfileNetworkExtended {
         graph: String,
         params: program_quad_profile_network_extended::SelectionParams,
+    },
+    TerrainGrade {
+        params: mesh_model::terrain_grade::TerrainGradeParams,
+    },
+    TerrainFootprint {
+        params: mesh_model::terrain_footprint::TerrainFootprintParams,
+    },
+    TerrainNetwork {
+        params: mesh_model::terrain_network::TerrainNetworkParams,
     },
     TerrainStrip {
         params: mesh_model::terrain_strip::TerrainStripParams,
@@ -1084,6 +1099,10 @@ struct Checkpoint {
     history: Vec<Entry>,
     cursor: usize,
     requests: BTreeMap<String, Request>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    retired_requests: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    history_base_revision: Option<u64>,
 }
 #[derive(Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1215,6 +1234,8 @@ impl Document {
                 history: vec![],
                 cursor: 0,
                 requests: BTreeMap::new(),
+                retired_requests: BTreeSet::new(),
+                history_base_revision: None,
             },
         })
     }
@@ -1811,6 +1832,9 @@ impl Document {
             receipt.replayed = true;
             return Ok(receipt);
         }
+        if self.state.retired_requests.contains(&prepared.request_id) {
+            return Err(DocumentError::RequestRetired);
+        }
         if self.state.requests.contains_key(&prepared.request_id) {
             return Err(DocumentError::RequestConflict);
         }
@@ -1910,11 +1934,31 @@ impl Document {
                 "history cursor out of bounds".into(),
             ));
         }
+        if self
+            .state
+            .history_base_revision
+            .is_some_and(|r| r > self.state.revision)
+            || (self.state.history_base_revision.is_none()
+                && !self.state.retired_requests.is_empty())
+            || self
+                .state
+                .retired_requests
+                .iter()
+                .any(|id| !valid_name(id) || self.state.requests.contains_key(id))
+        {
+            return Err(DocumentError::Invalid(
+                "invalid current-state checkpoint request barriers/history base".into(),
+            ));
+        }
         check_content(&self.state.content)?;
         let mut previous = None;
         let mut previous_revision = 0;
         for entry in &self.state.history {
-            if entry.receipt.revision <= previous_revision
+            if self
+                .state
+                .history_base_revision
+                .is_some_and(|r| entry.receipt.revision <= r)
+                || entry.receipt.revision <= previous_revision
                 || entry.operation_version != OPERATION_VERSION
                 || entry.commands.is_empty()
                 || entry.receipt.replayed
@@ -1959,7 +2003,11 @@ impl Document {
             }
         }
         for (id, request) in &self.state.requests {
-            if !valid_name(id)
+            if self
+                .state
+                .history_base_revision
+                .is_some_and(|r| request.receipt.revision <= r)
+                || !valid_name(id)
                 || id != &request.receipt.request_id
                 || request.commands.is_empty()
                 || request.receipt.revision > self.state.revision
@@ -2129,6 +2177,18 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 params: params.resolve(c)?,
             }
         }
+        SelectionOperation::TerrainGrade { params } => Operation::TerrainGrade {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::TerrainFootprint { params } => Operation::TerrainFootprint {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::TerrainNetwork { params } => Operation::TerrainNetwork {
+            faces: faces()?,
+            params: params.clone(),
+        },
         SelectionOperation::TerrainStrip { params } => Operation::TerrainStrip {
             faces: faces()?,
             params: params.clone(),
@@ -3885,6 +3945,9 @@ impl Document {
         request_id: &str,
         commands: &[Command],
     ) -> Result<Option<CommitReceipt>> {
+        if self.state.retired_requests.contains(request_id) {
+            return Err(DocumentError::RequestRetired);
+        }
         match self.state.requests.get(request_id) {
             None => Ok(None),
             Some(old) => {
@@ -3906,6 +3969,12 @@ impl Document {
             .iter()
             .map(|e| e.receipt.clone())
             .collect()
+    }
+    pub fn history_base_revision(&self) -> Option<u64> {
+        self.state.history_base_revision
+    }
+    pub fn retired_request_count(&self) -> usize {
+        self.state.retired_requests.len()
     }
     pub fn history_cursor(&self) -> usize {
         self.state.cursor

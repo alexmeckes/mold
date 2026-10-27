@@ -121,6 +121,14 @@ Previews remain process/document/base-revision scoped. A replayed prepare is mar
 the original accepted request. Committing that replay performs no new edit. Reinspect
 current state before continuing, and use a new request ID for a different intention.
 
+## Save current content explicitly
+
+[`save_current`](current-state-checkpoints.md) saves the current ordinary document
+without historical snapshots or replay receipts in the file. Live history and
+prepared candidates remain valid. After reopening, inspect the saved revision and
+history base. A consumed old request ID returns `request_retired`; inspect current
+content before deciding whether a new request is appropriate.
+
 ## Python client and task baseline
 
 The standard-library [Python client](../sdk/python/mesh_kernel.py) handles lossless

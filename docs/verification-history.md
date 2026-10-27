@@ -1,5 +1,14 @@
 # Recorded verification
 
+The [terrain site modeling workflow](../artifacts/terrain-site-modeling/README.md)
+adds bounded grading, irregular footing solids, variable-width rounded profile
+strips, shared T/Y junctions and explicit current-state checkpoints. Baseline and
+changed courtyard cases pass on CPU and Apple M5 Pro/Metal with exact meshes, IDs,
+assemblies and four paired GLBs. **22 model tests**, **32 document/native/schema tests**,
+the CLI checkpoint test, GPU fixtures, **219 Python tests**, strict Clippy and
+reference smoke pass. [Exact scope and retained evidence](../artifacts/terrain-site-modeling/verification.md).
+The full workspace runtime suite was not rerun. Optimization remains paused.
+
 The [terrain environment workflow](../artifacts/terrain-environment/README.md)
 adds heightfields, terrain-following strips, sampled rigid support and controlled
 stylized trees. Baseline and changed terrain pass with exact CPU/Metal source

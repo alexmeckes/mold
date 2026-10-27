@@ -113,6 +113,8 @@ fn native_capability_order_is_stable() {
             "planar_profile_offsets_v1",
             "profile_solid_construction_v1",
             "terrain_modeling_v1",
+            "site_modeling_v1",
+            "current_state_checkpoint_v1",
         ]
     );
 }
@@ -7850,4 +7852,275 @@ fn terrain_modeling_capability_guard_retains_undone_branched_requests() {
             .to_string()
             .contains("terrain_modeling_v1")
     );
+}
+
+#[test]
+fn current_checkpoint_keeps_exact_content_identity_and_allocator_without_live_mutation() {
+    let mut doc = Document::new(PolyMesh::default()).unwrap();
+    let program = crate::program_detail::terrain_tests::program();
+    let command = Command::DefineProgram { program };
+    doc.apply_commands("site", vec![command.clone()], &mut Reference)
+        .unwrap();
+    doc.apply_commands(
+        "width",
+        vec![Command::SetParameters {
+            values: [("width".into(), 0.6)].into(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    doc.undo().unwrap();
+    let before = doc.to_json().unwrap();
+    let content = doc.content().clone();
+    let text = doc.to_current_json().unwrap();
+    assert_eq!(doc.to_json().unwrap(), before);
+    assert!(doc.can_redo());
+    assert!(
+        doc.lookup_receipt("site", std::slice::from_ref(&command))
+            .unwrap()
+            .unwrap()
+            .replayed
+    );
+    let mut reopened = Document::from_json(&text).unwrap();
+    assert_eq!(reopened.id(), doc.id());
+    assert_eq!(reopened.revision(), doc.revision());
+    assert_eq!(reopened.content(), &content);
+    assert_eq!(reopened.state.next_id, doc.state.next_id);
+    assert_eq!(reopened.capabilities(), doc.capabilities());
+    assert_eq!(reopened.history_base_revision(), Some(doc.revision()));
+    assert_eq!(reopened.retired_request_count(), 2);
+    assert!(!reopened.can_undo() && !reopened.can_redo());
+    for id in ["site", "width"] {
+        assert!(matches!(
+            reopened.apply_commands(id, vec![command.clone()], &mut Reference),
+            Err(DocumentError::RequestRetired)
+        ));
+    }
+    reopened
+        .apply_commands(
+            "new-width",
+            vec![Command::SetParameters {
+                values: [("width".into(), 0.6)].into(),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+    assert_ne!(reopened.content(), &content);
+    let mut full = Document::from_json(&reopened.to_json().unwrap()).unwrap();
+    assert_eq!(full.history_base_revision(), Some(doc.revision()));
+    assert_eq!(full.retired_request_count(), 2);
+    assert!(full.can_undo());
+    assert!(matches!(
+        full.apply_commands("width", vec![command], &mut Reference),
+        Err(DocumentError::RequestRetired)
+    ));
+    full.undo().unwrap();
+    assert_eq!(full.content(), &content);
+    let again = Document::from_json(&full.to_current_json().unwrap()).unwrap();
+    assert_eq!(again.retired_request_count(), 3);
+    assert!(!again.can_redo());
+}
+
+#[test]
+fn current_checkpoint_guards_metadata_and_request_barriers() {
+    let mut doc = Document::new(PolyMesh::default()).unwrap();
+    doc.apply(
+        "used",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    let current = doc.to_current_json().unwrap();
+    let parse = || {
+        serde_json::from_str::<FileEnvelope>(&current)
+            .unwrap()
+            .payload
+    };
+    let mut state = parse();
+    state.capabilities = capabilities_before("current_state_checkpoint_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("current_state_checkpoint_v1")
+    );
+    let mut state = parse();
+    state.history_base_revision = Some(state.revision + 1);
+    assert!(Document::from_json(&with_valid_checksum(state)).is_err());
+    let mut state = parse();
+    state.history_base_revision = None;
+    assert!(Document::from_json(&with_valid_checksum(state)).is_err());
+    let mut state = parse();
+    state.retired_requests.insert(String::new());
+    assert!(Document::from_json(&with_valid_checksum(state)).is_err());
+    let mut state = parse();
+    state.requests = doc.state.requests.clone();
+    assert!(Document::from_json(&with_valid_checksum(state)).is_err());
+}
+
+#[test]
+fn save_current_is_atomic_and_reports_discarded_history_without_changing_live_state() {
+    let mut doc = Document::new(PolyMesh::default()).unwrap();
+    doc.apply(
+        "box",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    doc.undo().unwrap();
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../artifacts/local")
+        .join(format!(
+            "save-current-test-{}-{}",
+            std::process::id(),
+            NEXT_DOCUMENT.fetch_add(1, Ordering::Relaxed)
+        ));
+    std::fs::create_dir_all(&directory).unwrap();
+    let path = directory.join("current.native.json");
+    std::fs::write(&path, "old file").unwrap();
+    let before = doc.to_json().unwrap();
+    let report = doc.save_current(&path).unwrap();
+    assert_eq!(doc.to_json().unwrap(), before);
+    assert_eq!(report.discarded_undo_entries, 0);
+    assert_eq!(report.discarded_redo_entries, 1);
+    assert_eq!(report.retired_requests, 1);
+    assert_eq!(report.bytes, std::fs::metadata(&path).unwrap().len());
+    assert_eq!(report.history_policy, "current_state");
+    assert!(!report.historical_replay_retained);
+    let saved = std::fs::read(&path).unwrap();
+    assert!(doc.save_current(path.join("invalid-child")).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), saved);
+    assert_eq!(doc.to_json().unwrap(), before);
+    assert_eq!(Document::load(&path).unwrap().content(), doc.content());
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn site_modeling_capability_guards_all_typed_shapes_and_retained_ledgers() {
+    let capability = "site_modeling_v1";
+    for kind in ["terrain_grade", "terrain_footprint", "terrain_network"] {
+        let params = crate::program_site_modeling::tests::params(kind);
+        let direct = Command::Operation {
+            operation: serde_json::from_value(
+                serde_json::json!({"kind":kind,"parameters":{"faces":[],"params":params}}),
+            )
+            .unwrap(),
+            output_prefix: None,
+        };
+        let selected = Command::ApplyToSelection {
+            name: "first".into(),
+            operation: serde_json::from_value(serde_json::json!({"kind":kind,"params":params}))
+                .unwrap(),
+            output_prefix: None,
+        };
+        let program = crate::program_site_modeling::tests::program(kind);
+        let mut nested = program.clone();
+        nested.steps = vec![program::Step {
+            name: "body".into(),
+            action: program::Action::Body {
+                steps: program.steps.clone(),
+                outputs: Default::default(),
+            },
+        }];
+        for command in [
+            direct,
+            selected,
+            Command::DefineProgram {
+                program: program.clone(),
+            },
+            Command::DefineProgram {
+                program: nested.clone(),
+            },
+        ] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                match location {
+                    0 => state.history[0].commands = vec![command.clone()],
+                    1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    _ => {
+                        state.history.clear();
+                        state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                    }
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} request location{location}"
+                );
+            }
+        }
+        for definition in [program, nested] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let program = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = program,
+                    1 => state.history[0].before.program = program,
+                    _ => state.history[0].after.program = program,
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} program location{location}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn site_modeling_capability_guard_retains_undone_branched_program_requests() {
+    for kind in ["terrain_grade", "terrain_footprint", "terrain_network"] {
+        let mut doc = Document::new(PolyMesh::default()).unwrap();
+        doc.apply_commands(
+            "site",
+            vec![Command::DefineProgram {
+                program: crate::program_site_modeling::tests::program(kind),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        doc.undo().unwrap();
+        doc.apply(
+            "branch",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        assert!(doc.state.history.iter().all(|e| !uses_site_modeling(e)));
+        assert!(uses_site_modeling(doc.state.requests.get("site").unwrap()));
+        let archived = Document::from_json(&doc.to_current_json().unwrap()).unwrap();
+        assert!(matches!(
+            archived.lookup_receipt("site", &[]),
+            Err(DocumentError::RequestRetired)
+        ));
+        assert_eq!(archived.retired_request_count(), 2);
+        let mut state = doc.state;
+        state.capabilities = capabilities_before("site_modeling_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("site_modeling_v1")
+        );
+    }
 }

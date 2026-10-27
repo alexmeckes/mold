@@ -395,6 +395,10 @@ impl Session {
                 self.document.save(&path)?;
                 json!({"saved":path,"document_id":self.document.id(),"revision":self.document.revision()})
             }
+            Request::SaveCurrent { path } => {
+                let report = self.document.save_current(&path)?;
+                json!({"saved":path,"document_id":self.document.id(),"revision":self.document.revision(),"report":report})
+            }
             Request::Load {
                 path,
                 expected_revision,

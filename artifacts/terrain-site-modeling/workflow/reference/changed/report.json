@@ -1,0 +1,457 @@
+{
+  "checks": {
+    "part_audits": {
+      "approach": {
+        "counts": [
+          278,
+          777,
+          501
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.8899292614150294
+      },
+      "cottage_back_wall": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 3.656446945432688
+      },
+      "cottage_chimney": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.526478566646983
+      },
+      "cottage_chimney_cap": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.10358788622672731
+      },
+      "cottage_chimney_opening": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.005159912070930659
+      },
+      "cottage_door_header": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.07140000105500222
+      },
+      "cottage_door_jamb": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.0697042532622272
+      },
+      "cottage_door_leaf": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.25718385590386733
+      },
+      "cottage_front_lintel": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 1.1519999914169308
+      },
+      "cottage_front_lower": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.513239670067725
+      },
+      "cottage_front_lower_tie": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.07650000194460155
+      },
+      "cottage_gable_half": {
+        "counts": [
+          6,
+          9,
+          5
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.53997802734375
+      },
+      "cottage_inner_pier": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.1386007596507149
+      },
+      "cottage_outer_pier": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.15120056653614922
+      },
+      "cottage_ridge_cap": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.29963134677997
+      },
+      "cottage_roof_fascia": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.13711757431719743
+      },
+      "cottage_roof_slope": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 3.1461547148342106
+      },
+      "cottage_side_wall": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 2.9808089916228937
+      },
+      "cottage_tile_course": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.01532757562315234
+      },
+      "cottage_timber_tie": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.21080042039753058
+      },
+      "cottage_timber_upright": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.07948982221991463
+      },
+      "cottage_window_horizontal": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.014400146734717041
+      },
+      "cottage_window_pane": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.03802383551191726
+      },
+      "cottage_window_sill": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.07727966276049753
+      },
+      "cottage_window_vertical": {
+        "counts": [
+          8,
+          12,
+          6
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.012597885060322346
+      },
+      "courtyard_foundation": {
+        "counts": [
+          1064,
+          3097,
+          2035
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 22.184390174068767
+      },
+      "drainage": {
+        "counts": [
+          702,
+          2009,
+          1309
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 0.6383201263707865
+      },
+      "terrain": {
+        "counts": [
+          926,
+          2708,
+          1784
+        ],
+        "components": 1,
+        "boundary_loops": 0,
+        "boundary_edges": 0,
+        "euler_characteristic": 2,
+        "projected_signed_area": 0.0,
+        "signed_volume": 474.67358588595835
+      }
+    },
+    "parts": 28,
+    "instances": 69,
+    "grading": {
+      "fixed_outside_grid_vertices": 208,
+      "pad_overlay_witnesses": 750,
+      "max_pad_plane_error": 1.1920928910669204e-08,
+      "pad_covered_area": 63.0,
+      "expected_pad_area": 63.0,
+      "max_vertex_displacement": 0.6993189871311187
+    },
+    "foundation": {
+      "footprint_area": 44.36874999999999,
+      "expected_volume": 22.184374999999996,
+      "max_horizontal_skin_error": 1.9073486323684108e-07,
+      "outline": {
+        "boundary_edges": 89,
+        "boundary_vertex_midpoint_witnesses": 267,
+        "max_authored_segment_distance": 7.573624446784192e-06,
+        "max_authored_corner_distance": 6.103701886582636e-06
+      },
+      "scope": "Irregular footing entirely inside horizontal graded pad; separate native ridge tests cover nonflat bottoms"
+    },
+    "networks": {
+      "approach": {
+        "expected_footprint_area": 7.416083864193539,
+        "expected_volume": 0.8899300637032247,
+        "vertical_thickness": 0.12,
+        "paired_columns": 139,
+        "terrain_overlay": {
+          "overlay_corner_witnesses": 1041,
+          "max_height_error": 8.747082347743129e-07,
+          "max_area_coverage_error": 5.921929613350585e-13,
+          "scope": "Represented piecewise-linear approach against represented graded terrain; all overlay corners audited"
+        }
+      },
+      "drainage": {
+        "expected_footprint_area": 7.9790247609593195,
+        "expected_volume": 0.6383219808767455,
+        "vertical_thickness": 0.08,
+        "paired_columns": 351,
+        "profile_witnesses": 31,
+        "max_profile_witness_height_error": 3.4138500697722396e-06,
+        "scope": "Finite authored center/port/leaf profile witnesses; connected closed topology and volume audited separately"
+      }
+    }
+  },
+  "checkpoint": {
+    "bytes": 6955835,
+    "discarded_redo_entries": 0,
+    "discarded_undo_entries": 2,
+    "document_id": "d4353deed2e1d4f73e8c730bc7371804",
+    "historical_replay_retained": false,
+    "history_policy": "current_state",
+    "retired_requests": 2,
+    "revision": 4,
+    "file": {
+      "bytes": 6955835,
+      "sha256": "7308bb0c98ebbc6e34395b5c0fb45ac4257a7236ced407be58394c26130ea115",
+      "path": "editable.native.json.gz",
+      "compressed_bytes": 319192
+    },
+    "scope": "Same save_current policy for both cases; exact mesh/IDs/revision restored, accumulated history intentionally omitted in copy"
+  },
+  "recovery": {
+    "exact_saved_mesh_and_ids": true,
+    "exact_saved_revision": 4,
+    "exact_assembly": true,
+    "retired_request_rejected": true,
+    "retired_request_count": 2,
+    "history_base_revision": 4,
+    "undo_redo_unavailable": true,
+    "history_policy": "current_state; historical requests retained as rejection barriers"
+  },
+  "glb": {
+    "closed": {
+      "bytes": 935760,
+      "meshes": 28,
+      "sha256": "186dabb8fc7dffe88cc7fde692e9d1b7ab2a52805284f4fe9343ff5475496a81"
+    },
+    "open": {
+      "bytes": 935764,
+      "meshes": 28,
+      "sha256": "652a91983719e4438707322c0fba73d4add1e21b73d51da685d270dddb2cd775"
+    }
+  },
+  "private_preview_commit": true,
+  "live_undo_redo_after_save": true,
+  "live_replay_after_save": true
+}

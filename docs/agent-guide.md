@@ -102,7 +102,10 @@ the upward `top` terrain role, not closed-solid side/bottom faces. A support rep
 is a revision-scoped CPU diagnostic over finite local samples; its frame axes are
 columns, whereas assembly frame rotations are row-major matrices. Inspect actual
 contact vertices, then apply one frame to the whole rigid assembly. Keep source
-staging offsets separate from world placement. Tree authoring uses the bounded
+staging offsets separate from world placement. [Site modeling](terrain-site-modeling.md)
+adds bounded grading, arbitrary footprint solids and profiled chain/T/Y networks.
+Use [`save_current`](current-state-checkpoints.md) when you explicitly want a
+current-content snapshot without saved historical replay. Tree authoring uses the bounded
 [Python controls recipe](tree-controls.md), which emits native modeling programs.
 
 ## Run a small reference session

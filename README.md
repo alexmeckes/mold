@@ -46,6 +46,10 @@ to terrain triangles, and sampled rigid support inspection.
 [Stylized tree controls](docs/tree-controls.md) generate reusable sweep-based parts.
 The [hillside workflow](docs/environment-hillside.md) combines them with a level
 cottage floor, terrain-conforming foundation and derived entry steps.
+[Site modeling](docs/terrain-site-modeling.md) adds explicit pad grading, polygonal
+terrain-conforming foundation solids, and variable-width profiled chains with
+sampled circular turns or one shared T/Y junction. [Current-state checkpoints](docs/current-state-checkpoints.md)
+save exact current content with explicit history retirement in the saved copy.
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 

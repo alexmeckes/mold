@@ -172,6 +172,9 @@ or `schema`. These guides document supported inputs and rejection bounds.
 ### Game assets and finishing
 
 - [Heightfields, terrain-following strips and rigid surface support](terrain-modeling.md)
+- [Terrain grading, footprint solids and profiled networks](terrain-site-modeling.md)
+- [Graded hillside courtyard](environment-courtyard.md): edited terrain, irregular footing, curved approach, shared Y channel and current-state recovery.
+- [Current-state checkpoints](current-state-checkpoints.md): exact current content with explicit saved-copy history retirement.
 - [Uneven hillside cottage, conforming paths and three tree variants](environment-hillside.md)
 - [Parameterized stylized trees](tree-controls.md)
 - [Coupled building controls, sloped foundations and placement checks](environment-building.md)

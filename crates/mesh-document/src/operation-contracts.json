@@ -14700,5 +14700,208 @@
     },
     "example_context": "Illustrative IDs only; select a count-checked upward terrain surface.",
     "native_capability": "terrain_modeling_v1"
+  },
+  "terrain_grade": {
+    "selection": "1..2048 unique triangle faces forming a connected oriented single-valued upward terrain disk",
+    "constraints": [
+      "site_modeling_v1 native capability",
+      "Affected neighboring faces with holes reject to preserve logical hole metadata; unrelated holed faces remain unchanged",
+      "Explicit nested convex CCW footprint and outer transition loops, same 3..16 vertex count",
+      "Plane z=plane[0]+plane[1]*x+plane[2]*y; authored f64 controls",
+      "Complete selected terrain coverage; exact clipped replacement pins selected boundary and preserves unrelated geometry and source fields",
+      "max_displacement in (0,1e6] bounds authored and represented vertical grading motion; <=8192 cut regions and cut vertices, <=8192 generated vertices, <=16384 generated faces including neighbor conformance"
+    ],
+    "face_roles": [
+      "faces",
+      "pad",
+      "transition",
+      "outside"
+    ],
+    "example": {
+      "kind": "terrain_grade",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "footprint": [
+            [
+              -0.5,
+              -0.5
+            ],
+            [
+              0.5,
+              -0.5
+            ],
+            [
+              0.5,
+              0.5
+            ],
+            [
+              -0.5,
+              0.5
+            ]
+          ],
+          "transition": [
+            [
+              -1,
+              -1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              -1,
+              1
+            ]
+          ],
+          "plane": [
+            0.1,
+            0,
+            0
+          ],
+          "max_displacement": 1
+        }
+      }
+    },
+    "native_capability": "site_modeling_v1",
+    "example_context": "Illustrative IDs only; resolve count-checked current terrain faces before planning.",
+    "attribute_policy": "Selected triangle corner UV0, UV1 and colors interpolate barycentrically; material and shading inherit the parent face. Split authored seam/crease edges retain their source ancestry. Unselected neighboring faces may be conformed at cuts while preserving source coordinates and interpolated channels."
+  },
+  "terrain_footprint": {
+    "selection": "1..2048 unique triangle faces on a single-valued upward terrain surface",
+    "constraints": [
+      "site_modeling_v1 native capability",
+      "3..32 simple CCW footprint vertices; concave allowed, no holes",
+      "Under skin follows represented terrain; top_plane strictly above terrain throughout clipped polygons",
+      "vertical_offset shifts both skins for source construction clearance; material assigned to new faces",
+      "Authored f64 clipping; appends independent solid and preserves all source attributes",
+      "At most 16384 triangles per top/bottom skin and 32768 total generated faces; represented top must remain strictly above bottom"
+    ],
+    "face_roles": [
+      "faces",
+      "top",
+      "bottom",
+      "sides"
+    ],
+    "example": {
+      "kind": "terrain_footprint",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "footprint": [
+            [
+              -0.5,
+              -0.5
+            ],
+            [
+              0.5,
+              -0.5
+            ],
+            [
+              0.5,
+              0.5
+            ],
+            [
+              -0.5,
+              0.5
+            ]
+          ],
+          "top_plane": [
+            1,
+            0,
+            0
+          ],
+          "vertical_offset": 0.1,
+          "material": 3
+        }
+      }
+    },
+    "native_capability": "site_modeling_v1",
+    "example_context": "Illustrative IDs only; resolve count-checked current terrain faces before planning.",
+    "attribute_policy": "New skins use explicit material and inherit parent terrain shading, barycentrically interpolated UV0, UV1 and colors. Side walls use explicit material, flat shading and unit quad UV0 charts; optional UV1/colors are absent on new side walls. Existing source attributes are unchanged."
+  },
+  "terrain_network": {
+    "selection": "1..2048 unique single-valued upward terrain faces",
+    "constraints": [
+      "site_modeling_v1 native capability",
+      "Connected tree with 2..16 nodes, <=15 edges, maximum degree 3 and at most one T/Y junction",
+      "Per-node positive widths; rounded degree-2 turns require radius greater than half node width, 1..16 segments and angle in (1e-6 radians,150 degrees)",
+      "Cross profile has 3..9 fraction/height knots spanning [-1,1] with center 0; branches require exact symmetric heights and an explicit junction radius greater than half the junction node width",
+      "No overlapping trim ranges, uncovered footprint, layered terrain or unrepresentable clipped slivers; <=96 sampled stations, <=1024 footprint triangles, <=16384 clipped top triangles",
+      "Optional positive vertical thickness; appends geometry preserving source fields"
+    ],
+    "face_roles": [
+      "faces",
+      "top",
+      "arms",
+      "junction",
+      "bottom",
+      "sides"
+    ],
+    "example": {
+      "kind": "terrain_network",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "nodes": [
+            {
+              "point": [
+                -0.5,
+                0
+              ],
+              "width": 0.25,
+              "turn": null
+            },
+            {
+              "point": [
+                0.5,
+                0
+              ],
+              "width": 0.25,
+              "turn": null
+            }
+          ],
+          "edges": [
+            [
+              0,
+              1
+            ]
+          ],
+          "profile": [
+            {
+              "fraction": -1,
+              "height": 0
+            },
+            {
+              "fraction": 0,
+              "height": 0.02
+            },
+            {
+              "fraction": 1,
+              "height": 0
+            }
+          ],
+          "vertical_offset": 0.1,
+          "thickness": 0.05,
+          "junction": null
+        }
+      }
+    },
+    "native_capability": "site_modeling_v1",
+    "example_context": "Illustrative IDs only; resolve count-checked current terrain faces before planning.",
+    "attribute_policy": "Appends independent new material-0 geometry with flat shading, generated world-XY UV0 on top/bottom and unit side charts; no source UV1/colors are copied onto generated faces. All existing source coordinates, topology and attributes are preserved."
   }
 }

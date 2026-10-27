@@ -215,6 +215,20 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "surface_requires_empty_mesh": false,
             "execution": "CPU topology/sampling/attributes; GPU position and UV0 recipe materialization; CPU LOD/collision/export"
         },
+        "current_state_checkpoint": {
+            "command": "save_current", "history_policy": "current_state",
+            "live_document_unchanged": true, "preserves_current_ids_and_revision": true,
+            "historical_replay_retained": false, "retired_ids_reject": true,
+            "checkpoint_bytes": 67108864, "native_capability": "current_state_checkpoint_v1"
+        },
+        "site_modeling": {
+            "operations": ["terrain_grade", "terrain_footprint", "terrain_network"],
+            "native_capability": "site_modeling_v1",
+            "target_triangles_max": 2048,
+            "authored_controls": "f64; ordinary represented mesh positions remain f32",
+            "execution": "CPU exact clipping and topology planning; configured position/UV recipe executor; CPU publication validation",
+            "network_scope": "one open chain or one T/Y junction; sampled circular turns and piecewise linear transverse profile"
+        },
         "terrain_modeling": {
             "heightfield_divisions_per_axis": [1,32],
             "heightfield": "explicit row-major samples and diagonal; optional horizontal base; configured geometry executor",

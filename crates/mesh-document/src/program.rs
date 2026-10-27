@@ -228,6 +228,15 @@ pub enum Edit {
         graph: Target,
         params: Box<crate::program_quad_profile_network_extended::ProgramParams>,
     },
+    TerrainGrade {
+        params: crate::program_site_modeling::TerrainGrade,
+    },
+    TerrainFootprint {
+        params: crate::program_site_modeling::TerrainFootprint,
+    },
+    TerrainNetwork {
+        params: crate::program_site_modeling::TerrainNetwork,
+    },
     TerrainStrip {
         params: crate::program_detail::TerrainStrip,
     },
@@ -1569,6 +1578,15 @@ impl Edit {
                     params: crate::program_quad_profile_network_extended::compile(params, p)?,
                 }
             }
+            Self::TerrainGrade { params } => SelectionOperation::TerrainGrade {
+                params: params.compile(p)?,
+            },
+            Self::TerrainFootprint { params } => SelectionOperation::TerrainFootprint {
+                params: params.compile(p)?,
+            },
+            Self::TerrainNetwork { params } => SelectionOperation::TerrainNetwork {
+                params: params.compile(p)?,
+            },
             Self::TerrainStrip { params } => SelectionOperation::TerrainStrip {
                 params: params.compile(p)?,
             },
@@ -2838,6 +2856,7 @@ impl Program {
                     }
                     Action::Edit { target, operation } => {
                         let mut dependencies = vec![target];
+                        crate::program_site_modeling::validate_targets(operation, target)?;
                         if matches!(operation, Edit::TerrainStrip { .. })
                             && (target.entity_kind != EntityKind::Face
                                 || target.min_count < 1

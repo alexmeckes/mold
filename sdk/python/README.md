@@ -43,3 +43,7 @@ finish. If the process dies, restart and reload explicitly.
 See the [runnable guarded example](../../docs/examples/agent-workflow.py) and
 [protocol guide](../../docs/agent-workflow.md). Run transport checks from the workspace
 root with `python3 -m unittest discover -s scripts -p test_mesh_client.py`.
+
+`client.save_current(path)` writes an explicit current-state snapshot while leaving
+the live session unchanged. The saved copy retires old request IDs and omits their
+replay receipts and undo/redo history; see [checkpoint semantics](../../docs/current-state-checkpoints.md).

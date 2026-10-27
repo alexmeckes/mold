@@ -124,6 +124,10 @@ class Client:
     def inspect(self):
         return self.call({"command": "inspect"})
 
+    def save_current(self, path):
+        """Save current content with explicit history retirement in the saved copy only."""
+        return self.call({"command": "save_current", "path": str(path)})
+
     def _revision(self):
         if self.revision is None:
             self.inspect()
