@@ -1,0 +1,17 @@
+test_authored_twist_and_camber_have_physical_station_dimensions (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+test_changed_frond_tip_and_attachment_reject (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+test_changed_leaf_tip_rejects (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+test_changed_leaf_width_rejects (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+test_disconnected_cards_reject (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+test_frond_arch_and_width_mismatch_reject (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+test_frond_tilted_direction_with_unrotated_authored_up (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+test_frozen_tolerance_and_valid_explicit_leaf (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+test_inrange_wrong_uv_chart_rejects (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+test_nonfinite_or_outofrange_uv_rejects (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+test_rigidly_rotated_leaf_frame (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+test_valid_joined_frond_has_shared_roots_and_two_tips (test_vegetation_leaf_checks.VegetationLeafChecks) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.003s
+
+OK

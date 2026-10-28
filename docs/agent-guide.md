@@ -113,8 +113,11 @@ action. Keep staging offsets distinct from authored site elevations.
 joined wings, and `stair_flights` constructs L/U layouts. Opening indices are authored
 segment indices; discover generated face/edge roles after every regeneration.
 Use [`save_current`](current-state-checkpoints.md) when you explicitly want a
-current-content snapshot without saved historical replay. Tree authoring uses the bounded
-[Python controls recipe](tree-controls.md), which emits native modeling programs.
+current-content snapshot without saved historical replay. The earlier tree authoring
+[Python controls recipe](tree-controls.md) remains available. [Native vegetation
+constructors](vegetation-modeling.md) expose `branch_network`, `leaf_blade`, `frond`
+and `root_flare` as independent Scalar program actions with `vegetation_v1` recovery.
+Leaf/frond outputs are open disks; do not apply closed-volume assumptions to them.
 
 ## Run a small reference session
 

@@ -1,0 +1,7213 @@
+{
+  "program": {
+    "version": 1,
+    "parameters": {},
+    "steps": [
+      {
+        "name": "terrain",
+        "action": {
+          "kind": "game_surface",
+          "surface": {
+            "kind": "heightfield",
+            "size": [
+              20,
+              20
+            ],
+            "divisions": [
+              4,
+              4
+            ],
+            "heights": [
+              -0.6875,
+              -0.609375,
+              -0.53125,
+              -0.453125,
+              -0.375,
+              -0.53125,
+              -0.453125,
+              -0.375,
+              -0.296875,
+              -0.21875,
+              -0.375,
+              -0.296875,
+              -0.21875,
+              -0.140625,
+              -0.0625,
+              -0.21875,
+              -0.140625,
+              -0.0625,
+              0.015625,
+              0.09375,
+              -0.0625,
+              0.015625,
+              0.09375,
+              0.171875,
+              0.25
+            ],
+            "diagonal": "southwest_northeast",
+            "base": -1
+          },
+          "origin": [
+            6,
+            6,
+            0
+          ],
+          "material": 0
+        }
+      },
+      {
+        "name": "foundation",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "terrain",
+              "role": "top"
+            },
+            "entity_kind": "face",
+            "min_count": 32,
+            "max_count": 32
+          },
+          "operation": {
+            "kind": "terrain_footprint",
+            "params": {
+              "footprint": [
+                [
+                  -0.125,
+                  -0.125
+                ],
+                [
+                  12.125,
+                  -0.125
+                ],
+                [
+                  12.125,
+                  6.125
+                ],
+                [
+                  6.125,
+                  6.125
+                ],
+                [
+                  6.125,
+                  10.125
+                ],
+                [
+                  -0.125,
+                  10.125
+                ]
+              ],
+              "top_plane": [
+                0.75,
+                0,
+                0
+              ],
+              "vertical_offset": 16,
+              "material": 1
+            }
+          }
+        }
+      },
+      {
+        "name": "foundation_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "foundation",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -64,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "terrain_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "terrain",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -128,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "lower_walls",
+        "action": {
+          "kind": "wall_path",
+          "params": {
+            "nodes": [
+              [
+                0,
+                0
+              ],
+              [
+                12,
+                0
+              ],
+              [
+                12,
+                6
+              ],
+              [
+                6,
+                6
+              ],
+              [
+                6,
+                10
+              ],
+              [
+                0,
+                10
+              ]
+            ],
+            "segments": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                0
+              ]
+            ],
+            "thickness": 0.25,
+            "base_elevation": 0.75,
+            "top_elevation": 3.5,
+            "openings": [
+              {
+                "segment": 0,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.25
+                },
+                "width": 1.5,
+                "sill": 0,
+                "height": 2.25
+              },
+              {
+                "segment": 0,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.75
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 1,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 4,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 5,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              }
+            ],
+            "material": 2
+          }
+        }
+      },
+      {
+        "name": "lower_walls_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "lower_walls",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -192,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "upper_walls",
+        "action": {
+          "kind": "wall_path",
+          "params": {
+            "nodes": [
+              [
+                0,
+                0
+              ],
+              [
+                12,
+                0
+              ],
+              [
+                12,
+                6
+              ],
+              [
+                6,
+                6
+              ],
+              [
+                6,
+                10
+              ],
+              [
+                0,
+                10
+              ]
+            ],
+            "segments": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                0
+              ]
+            ],
+            "thickness": 0.25,
+            "base_elevation": 3.75,
+            "top_elevation": 6.5625,
+            "openings": [
+              {
+                "segment": 0,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.25
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 0,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.75
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 1,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 4,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 5,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              }
+            ],
+            "material": 2
+          }
+        }
+      },
+      {
+        "name": "upper_walls_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "upper_walls",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -256,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "partition",
+        "action": {
+          "kind": "wall_path",
+          "params": {
+            "nodes": [
+              [
+                7,
+                2
+              ],
+              [
+                9,
+                2
+              ],
+              [
+                11,
+                2
+              ],
+              [
+                9,
+                4.5
+              ]
+            ],
+            "segments": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                1,
+                3
+              ]
+            ],
+            "thickness": 0.125,
+            "base_elevation": 0.75,
+            "top_elevation": 3.5,
+            "openings": [],
+            "material": 2
+          }
+        }
+      },
+      {
+        "name": "partition_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "partition",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -320,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "upper_floor",
+        "action": {
+          "kind": "loft",
+          "sections": [
+            {
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    -0.125,
+                    -0.125
+                  ],
+                  [
+                    12.125,
+                    -0.125
+                  ],
+                  [
+                    12.125,
+                    6.125
+                  ],
+                  [
+                    6.125,
+                    6.125
+                  ],
+                  [
+                    6.125,
+                    10.125
+                  ],
+                  [
+                    -0.125,
+                    10.125
+                  ]
+                ]
+              },
+              "holes": [
+                {
+                  "name": "stairwell",
+                  "shape": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        1,
+                        1
+                      ],
+                      [
+                        1,
+                        3.5
+                      ],
+                      [
+                        5.5,
+                        3.5
+                      ],
+                      [
+                        5.5,
+                        1
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "origin": [
+                0,
+                0,
+                3.5
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    -0.125,
+                    -0.125
+                  ],
+                  [
+                    12.125,
+                    -0.125
+                  ],
+                  [
+                    12.125,
+                    6.125
+                  ],
+                  [
+                    6.125,
+                    6.125
+                  ],
+                  [
+                    6.125,
+                    10.125
+                  ],
+                  [
+                    -0.125,
+                    10.125
+                  ]
+                ]
+              },
+              "holes": [
+                {
+                  "name": "stairwell",
+                  "shape": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        1,
+                        1
+                      ],
+                      [
+                        1,
+                        3.5
+                      ],
+                      [
+                        5.5,
+                        3.5
+                      ],
+                      [
+                        5.5,
+                        1
+                      ]
+                    ]
+                  }
+                }
+              ],
+              "origin": [
+                0,
+                0,
+                3.75
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                1,
+                0
+              ]
+            }
+          ],
+          "material": 3
+        }
+      },
+      {
+        "name": "upper_floor_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "upper_floor",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -384,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "stairs",
+        "action": {
+          "kind": "stair_flights",
+          "params": {
+            "origin": [
+              1,
+              1
+            ],
+            "direction": [
+              1,
+              0
+            ],
+            "start_elevation": 0.75,
+            "end_elevation": 3.75,
+            "width": 1.25,
+            "flight_riser_counts": [
+              10,
+              10
+            ],
+            "tread_depth": 0.25,
+            "bottom_elevation": 0.625,
+            "start_landing": 0.75,
+            "end_landing": 0.75,
+            "turn": "left_half",
+            "material": 3
+          }
+        }
+      },
+      {
+        "name": "stairs_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "stairs",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -448,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "roof",
+        "action": {
+          "kind": "building_roof",
+          "params": {
+            "footprint": {
+              "kind": "joined_wings",
+              "min": [
+                0,
+                0
+              ],
+              "main_length": 12,
+              "main_depth": 6,
+              "wing_width": 6,
+              "wing_length": 10
+            },
+            "style": "gable",
+            "eave_height": 6.5625,
+            "pitch": 0.5,
+            "thickness": 0.25,
+            "overhang": 0.375,
+            "material": 4
+          }
+        }
+      },
+      {
+        "name": "roof_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "roof",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -512,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "gable_left",
+        "action": {
+          "kind": "loft",
+          "sections": [
+            {
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    -0.125,
+                    0
+                  ],
+                  [
+                    6.125,
+                    0
+                  ],
+                  [
+                    3.0,
+                    1.5625
+                  ]
+                ]
+              },
+              "holes": [],
+              "origin": [
+                -0.125,
+                0,
+                6.5
+              ],
+              "axis_u": [
+                0,
+                1,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    -0.125,
+                    0
+                  ],
+                  [
+                    6.125,
+                    0
+                  ],
+                  [
+                    3.0,
+                    1.5625
+                  ]
+                ]
+              },
+              "holes": [],
+              "origin": [
+                0.125,
+                0,
+                6.5
+              ],
+              "axis_u": [
+                0,
+                1,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                1
+              ]
+            }
+          ],
+          "material": 2
+        }
+      },
+      {
+        "name": "gable_left_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "gable_left",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -576,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "gable_right",
+        "action": {
+          "kind": "loft",
+          "sections": [
+            {
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    -0.125,
+                    0
+                  ],
+                  [
+                    6.125,
+                    0
+                  ],
+                  [
+                    3.0,
+                    1.5625
+                  ]
+                ]
+              },
+              "holes": [],
+              "origin": [
+                11.875,
+                0,
+                6.5
+              ],
+              "axis_u": [
+                0,
+                1,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    -0.125,
+                    0
+                  ],
+                  [
+                    6.125,
+                    0
+                  ],
+                  [
+                    3.0,
+                    1.5625
+                  ]
+                ]
+              },
+              "holes": [],
+              "origin": [
+                12.125,
+                0,
+                6.5
+              ],
+              "axis_u": [
+                0,
+                1,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                1
+              ]
+            }
+          ],
+          "material": 2
+        }
+      },
+      {
+        "name": "gable_right_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "gable_right",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -640,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "gable_front",
+        "action": {
+          "kind": "loft",
+          "sections": [
+            {
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    -0.125,
+                    0
+                  ],
+                  [
+                    6.125,
+                    0
+                  ],
+                  [
+                    3.0,
+                    1.5625
+                  ]
+                ]
+              },
+              "holes": [],
+              "origin": [
+                0,
+                -0.125,
+                6.5
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    -0.125,
+                    0
+                  ],
+                  [
+                    6.125,
+                    0
+                  ],
+                  [
+                    3.0,
+                    1.5625
+                  ]
+                ]
+              },
+              "holes": [],
+              "origin": [
+                0,
+                0.125,
+                6.5
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                1
+              ]
+            }
+          ],
+          "material": 2
+        }
+      },
+      {
+        "name": "gable_front_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "gable_front",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -704,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "gable_back",
+        "action": {
+          "kind": "loft",
+          "sections": [
+            {
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    -0.125,
+                    0
+                  ],
+                  [
+                    6.125,
+                    0
+                  ],
+                  [
+                    3.0,
+                    1.5625
+                  ]
+                ]
+              },
+              "holes": [],
+              "origin": [
+                0,
+                9.875,
+                6.5
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "outer": {
+                "kind": "polygon",
+                "points": [
+                  [
+                    -0.125,
+                    0
+                  ],
+                  [
+                    6.125,
+                    0
+                  ],
+                  [
+                    3.0,
+                    1.5625
+                  ]
+                ]
+              },
+              "holes": [],
+              "origin": [
+                0,
+                10.125,
+                6.5
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                1
+              ]
+            }
+          ],
+          "material": 2
+        }
+      },
+      {
+        "name": "gable_back_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "gable_back",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -768,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "tree",
+        "action": {
+          "kind": "branch_network",
+          "params": {
+            "junction": [
+              0,
+              0,
+              3
+            ],
+            "junction_radius": 0.25,
+            "collar_segments": 3,
+            "radial_segments": 8,
+            "arms": [
+              {
+                "stations": [
+                  {
+                    "center": [
+                      0,
+                      2
+                    ],
+                    "radius": 0.25
+                  },
+                  {
+                    "center": [
+                      0,
+                      1
+                    ],
+                    "radius": 0.3
+                  },
+                  {
+                    "center": [
+                      0,
+                      0.5
+                    ],
+                    "radius": 0.35
+                  }
+                ]
+              },
+              {
+                "stations": [
+                  {
+                    "center": [
+                      1,
+                      4
+                    ],
+                    "radius": 0.25
+                  },
+                  {
+                    "center": [
+                      2,
+                      5
+                    ],
+                    "radius": 0.2
+                  },
+                  {
+                    "center": [
+                      2.7,
+                      6.2
+                    ],
+                    "radius": 0.1
+                  }
+                ]
+              },
+              {
+                "stations": [
+                  {
+                    "center": [
+                      -1,
+                      4
+                    ],
+                    "radius": 0.25
+                  },
+                  {
+                    "center": [
+                      -2,
+                      5
+                    ],
+                    "radius": 0.2
+                  },
+                  {
+                    "center": [
+                      -2.7,
+                      6
+                    ],
+                    "radius": 0.1
+                  }
+                ]
+              }
+            ],
+            "material": 6
+          }
+        }
+      },
+      {
+        "name": "tree_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "tree",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -832,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "roots",
+        "action": {
+          "kind": "root_flare",
+          "params": {
+            "origin": [
+              0,
+              0,
+              0
+            ],
+            "height": 0.5,
+            "trunk_radius": 0.35,
+            "base_radius": 0.6,
+            "rotation": 0,
+            "radial_segments": 16,
+            "height_segments": 4,
+            "lobes": [
+              {
+                "angle": 0,
+                "reach": 0.45,
+                "angular_width": 0.7
+              },
+              {
+                "angle": 1.5707963267948966,
+                "reach": 0.45,
+                "angular_width": 0.7
+              },
+              {
+                "angle": 3.141592653589793,
+                "reach": 0.45,
+                "angular_width": 0.7
+              },
+              {
+                "angle": 4.71238898038469,
+                "reach": 0.45,
+                "angular_width": 0.7
+              }
+            ],
+            "cap_top": true,
+            "material": 6
+          }
+        }
+      },
+      {
+        "name": "roots_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "roots",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -896,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "leaf",
+        "action": {
+          "kind": "leaf_blade",
+          "params": {
+            "stations": [
+              {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "width": 0.12,
+                "camber": 0,
+                "twist": 0
+              },
+              {
+                "position": [
+                  0,
+                  0.6,
+                  0.08
+                ],
+                "width": 0.7,
+                "camber": 0.08,
+                "twist": 0.15
+              },
+              {
+                "position": [
+                  0,
+                  1.2,
+                  0.2
+                ],
+                "width": 0.3,
+                "camber": 0.02,
+                "twist": 0.25
+              }
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "tip": "rounded",
+            "material": 7
+          }
+        }
+      },
+      {
+        "name": "leaf_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "leaf",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -960,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "fern",
+        "action": {
+          "kind": "frond",
+          "params": {
+            "origin": [
+              0,
+              0,
+              0
+            ],
+            "direction": [
+              0,
+              1,
+              0
+            ],
+            "up": [
+              0,
+              0,
+              1
+            ],
+            "length": 2.8,
+            "arch": 0.35,
+            "rachis_width": 0.08,
+            "leaflet_pairs": 4,
+            "arrangement": "paired",
+            "start_fraction": 0.15,
+            "end_fraction": 0.85,
+            "leaflet_length": 0.6,
+            "leaflet_width": 0.2,
+            "root_span": 0.1,
+            "forward_angle": 0.25,
+            "leaflet_camber": 0.08,
+            "taper": 0.35,
+            "material": 7
+          }
+        }
+      },
+      {
+        "name": "fern_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "fern",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -1024,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass",
+        "action": {
+          "kind": "leaf_blade",
+          "params": {
+            "stations": [
+              {
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "width": 0.1,
+                "camber": 0,
+                "twist": 0
+              },
+              {
+                "position": [
+                  0.1,
+                  0,
+                  0.45
+                ],
+                "width": 0.16,
+                "camber": 0.02,
+                "twist": 0.1
+              },
+              {
+                "position": [
+                  0.3,
+                  0.05,
+                  0.9
+                ],
+                "width": 0,
+                "camber": 0,
+                "twist": 0.25
+              }
+            ],
+            "up": [
+              0,
+              1,
+              0
+            ],
+            "tip": "pointed",
+            "material": 8
+          }
+        }
+      },
+      {
+        "name": "grass_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "grass",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 32768
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 32768
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              -1088,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "assembly": {
+    "parts": [
+      {
+        "name": "foundation",
+        "selection": "foundation.faces",
+        "pivot": [
+          -64,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "terrain",
+        "selection": "terrain.faces",
+        "pivot": [
+          -128,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "lower_walls",
+        "selection": "lower_walls.faces",
+        "pivot": [
+          -192,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "upper_walls",
+        "selection": "upper_walls.faces",
+        "pivot": [
+          -256,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "partition",
+        "selection": "partition.faces",
+        "pivot": [
+          -320,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "upper_floor",
+        "selection": "upper_floor.faces",
+        "pivot": [
+          -384,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "stairs",
+        "selection": "stairs.faces",
+        "pivot": [
+          -448,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "roof",
+        "selection": "roof.faces",
+        "pivot": [
+          -512,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "gable_left",
+        "selection": "gable_left.faces",
+        "pivot": [
+          -576,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "gable_right",
+        "selection": "gable_right.faces",
+        "pivot": [
+          -640,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "gable_front",
+        "selection": "gable_front.faces",
+        "pivot": [
+          -704,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "gable_back",
+        "selection": "gable_back.faces",
+        "pivot": [
+          -768,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "tree",
+        "selection": "tree.faces",
+        "pivot": [
+          -832,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "roots",
+        "selection": "roots.faces",
+        "pivot": [
+          -896,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "leaf",
+        "selection": "leaf.faces",
+        "pivot": [
+          -960,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "fern",
+        "selection": "fern.faces",
+        "pivot": [
+          -1024,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "grass",
+        "selection": "grass.faces",
+        "pivot": [
+          -1088,
+          0,
+          0
+        ],
+        "sockets": {}
+      }
+    ],
+    "instances": [
+      {
+        "name": "foundation",
+        "part": "foundation",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              -16
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "terrain",
+        "part": "terrain",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "lower_walls",
+        "part": "lower_walls",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "upper_walls",
+        "part": "upper_walls",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "partition",
+        "part": "partition",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "upper_floor",
+        "part": "upper_floor",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "stairs",
+        "part": "stairs",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "roof",
+        "part": "roof",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "gable_left",
+        "part": "gable_left",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "gable_right",
+        "part": "gable_right",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "gable_front",
+        "part": "gable_front",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "gable_back",
+        "part": "gable_back",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "tree",
+        "part": "tree",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              11,
+              12,
+              -0.033125
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "roots",
+        "part": "roots",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              11,
+              12,
+              -0.033125
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "leaf_1_0",
+        "part": "leaf",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              13.7,
+              12,
+              6.166875
+            ],
+            "rotation": [
+              [
+                -0.8637789008984335,
+                0.393457167813832,
+                -0.31476573425106563
+              ],
+              [
+                0.0,
+                0.6246950475544244,
+                0.7808688094430304
+              ],
+              [
+                0.5038710255240862,
+                0.6744980019665691,
+                -0.5395984015732553
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "leaf_1_1",
+        "part": "leaf",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              13.7,
+              12,
+              6.166875
+            ],
+            "rotation": [
+              [
+                -5.289120330781427e-17,
+                -0.1461412337594232,
+                -0.9892637362176345
+              ],
+              [
+                -1.0,
+                3.8251539521536465e-17,
+                4.781442440192058e-17
+              ],
+              [
+                3.0853201929558324e-17,
+                0.9892637362176345,
+                -0.1461412337594232
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "leaf_1_2",
+        "part": "leaf",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              13.7,
+              12,
+              6.166875
+            ],
+            "rotation": [
+              [
+                0.8637789008984335,
+                0.39345716781383194,
+                -0.3147657342510657
+              ],
+              [
+                -1.2246467991473532e-16,
+                -0.6246950475544244,
+                -0.7808688094430304
+              ],
+              [
+                -0.5038710255240862,
+                0.6744980019665691,
+                -0.5395984015732553
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "leaf_1_3",
+        "part": "leaf",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              13.7,
+              12,
+              6.166875
+            ],
+            "rotation": [
+              [
+                1.586736099234428e-16,
+                0.9330555693870872,
+                0.3597322677155033
+              ],
+              [
+                1.0,
+                -1.1475461856460938e-16,
+                -1.4344327320576178e-16
+              ],
+              [
+                -9.255960578867501e-17,
+                0.3597322677155033,
+                -0.9330555693870872
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "leaf_2_0",
+        "part": "leaf",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              8.3,
+              12,
+              5.966875
+            ],
+            "rotation": [
+              [
+                -0.8192319205190405,
+                -0.4477988581034013,
+                0.358239086482721
+              ],
+              [
+                0.0,
+                0.6246950475544243,
+                0.7808688094430303
+              ],
+              [
+                -0.5734623443633283,
+                0.6397126544334304,
+                -0.5117701235467443
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "leaf_2_1",
+        "part": "leaf",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              8.3,
+              12,
+              5.966875
+            ],
+            "rotation": [
+              [
+                -5.016348746114908e-17,
+                -0.9595689816501456,
+                -0.28147356795070927
+              ],
+              [
+                -1.0,
+                3.8251539521536465e-17,
+                4.781442440192057e-17
+              ],
+              [
+                -3.511444122280436e-17,
+                0.28147356795070927,
+                -0.9595689816501456
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "leaf_2_2",
+        "part": "leaf",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              8.3,
+              12,
+              5.966875
+            ],
+            "rotation": [
+              [
+                0.8192319205190404,
+                -0.4477988581034014,
+                0.3582390864827211
+              ],
+              [
+                -1.2246467991473535e-16,
+                -0.6246950475544243,
+                -0.7808688094430304
+              ],
+              [
+                0.5734623443633285,
+                0.6397126544334303,
+                -0.5117701235467442
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "leaf_2_3",
+        "part": "leaf",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              8.3,
+              12,
+              5.966875
+            ],
+            "rotation": [
+              [
+                1.5049046238344725e-16,
+                0.06397126544334303,
+                0.9979517409161515
+              ],
+              [
+                1.0,
+                -1.147546185646094e-16,
+                -1.4344327320576173e-16
+              ],
+              [
+                1.053433236684131e-16,
+                0.9979517409161515,
+                -0.06397126544334303
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "fern_0",
+        "part": "fern",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              8.5,
+              11,
+              -0.0234375
+            ],
+            "rotation": [
+              [
+                0.0,
+                0.9004471023526769,
+                -0.43496553411123023
+              ],
+              [
+                -1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.43496553411123023,
+                0.9004471023526769
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "fern_1",
+        "part": "fern",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              8.5,
+              11,
+              -0.0234375
+            ],
+            "rotation": [
+              [
+                0.8660254037844388,
+                -0.45022355117633833,
+                0.2174827670556151
+              ],
+              [
+                0.4999999999999999,
+                0.7798100654015049,
+                -0.3766912023109923
+              ],
+              [
+                -0.0,
+                0.4349655341112303,
+                0.900447102352677
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "fern_2",
+        "part": "fern",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              8.5,
+              11,
+              -0.0234375
+            ],
+            "rotation": [
+              [
+                -0.8660254037844384,
+                -0.45022355117633883,
+                0.2174827670556153
+              ],
+              [
+                0.5000000000000004,
+                -0.7798100654015045,
+                0.37669120231099207
+              ],
+              [
+                0.0,
+                0.43496553411123023,
+                0.9004471023526769
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_0_0",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              2,
+              -1.75,
+              -0.5234375
+            ],
+            "rotation": [
+              [
+                1.0,
+                -0.0,
+                0
+              ],
+              [
+                0.0,
+                1.0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_0_1",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              2,
+              -1.75,
+              -0.5234375
+            ],
+            "rotation": [
+              [
+                -0.49999999999999983,
+                -0.8660254037844387,
+                0
+              ],
+              [
+                0.8660254037844387,
+                -0.49999999999999983,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_0_2",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              2,
+              -1.75,
+              -0.5234375
+            ],
+            "rotation": [
+              [
+                -0.5000000000000004,
+                0.8660254037844384,
+                0
+              ],
+              [
+                -0.8660254037844384,
+                -0.5000000000000004,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_1_0",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              4,
+              -1.75,
+              -0.4921875
+            ],
+            "rotation": [
+              [
+                1.0,
+                -0.0,
+                0
+              ],
+              [
+                0.0,
+                1.0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_1_1",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              4,
+              -1.75,
+              -0.4921875
+            ],
+            "rotation": [
+              [
+                -0.49999999999999983,
+                -0.8660254037844387,
+                0
+              ],
+              [
+                0.8660254037844387,
+                -0.49999999999999983,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_1_2",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              4,
+              -1.75,
+              -0.4921875
+            ],
+            "rotation": [
+              [
+                -0.5000000000000004,
+                0.8660254037844384,
+                0
+              ],
+              [
+                -0.8660254037844384,
+                -0.5000000000000004,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_2_0",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              6,
+              -1.75,
+              -0.4609375
+            ],
+            "rotation": [
+              [
+                1.0,
+                -0.0,
+                0
+              ],
+              [
+                0.0,
+                1.0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_2_1",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              6,
+              -1.75,
+              -0.4609375
+            ],
+            "rotation": [
+              [
+                -0.49999999999999983,
+                -0.8660254037844387,
+                0
+              ],
+              [
+                0.8660254037844387,
+                -0.49999999999999983,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_2_2",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              6,
+              -1.75,
+              -0.4609375
+            ],
+            "rotation": [
+              [
+                -0.5000000000000004,
+                0.8660254037844384,
+                0
+              ],
+              [
+                -0.8660254037844384,
+                -0.5000000000000004,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_3_0",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              8,
+              -1.75,
+              -0.4296875
+            ],
+            "rotation": [
+              [
+                1.0,
+                -0.0,
+                0
+              ],
+              [
+                0.0,
+                1.0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_3_1",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              8,
+              -1.75,
+              -0.4296875
+            ],
+            "rotation": [
+              [
+                -0.49999999999999983,
+                -0.8660254037844387,
+                0
+              ],
+              [
+                0.8660254037844387,
+                -0.49999999999999983,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_3_2",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              8,
+              -1.75,
+              -0.4296875
+            ],
+            "rotation": [
+              [
+                -0.5000000000000004,
+                0.8660254037844384,
+                0
+              ],
+              [
+                -0.8660254037844384,
+                -0.5000000000000004,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_4_0",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              10,
+              -1.75,
+              -0.3984375
+            ],
+            "rotation": [
+              [
+                1.0,
+                -0.0,
+                0
+              ],
+              [
+                0.0,
+                1.0,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_4_1",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              10,
+              -1.75,
+              -0.3984375
+            ],
+            "rotation": [
+              [
+                -0.49999999999999983,
+                -0.8660254037844387,
+                0
+              ],
+              [
+                0.8660254037844387,
+                -0.49999999999999983,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "grass_4_2",
+        "part": "grass",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              10,
+              -1.75,
+              -0.3984375
+            ],
+            "rotation": [
+              [
+                -0.5000000000000004,
+                0.8660254037844384,
+                0
+              ],
+              [
+                -0.8660254037844384,
+                -0.5000000000000004,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "materials": {
+    "0": {
+      "base_color": [
+        0.24,
+        0.35,
+        0.17,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9,
+      "double_sided": false
+    },
+    "1": {
+      "base_color": [
+        0.4,
+        0.42,
+        0.43,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9,
+      "double_sided": false
+    },
+    "2": {
+      "base_color": [
+        0.77,
+        0.7,
+        0.55,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9,
+      "double_sided": false
+    },
+    "3": {
+      "base_color": [
+        0.45,
+        0.3,
+        0.17,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9,
+      "double_sided": false
+    },
+    "4": {
+      "base_color": [
+        0.17,
+        0.25,
+        0.29,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9,
+      "double_sided": false
+    },
+    "6": {
+      "base_color": [
+        0.27,
+        0.15,
+        0.075,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 1,
+      "double_sided": false
+    },
+    "7": {
+      "base_color": [
+        0.2,
+        0.48,
+        0.1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 1,
+      "double_sided": true
+    },
+    "8": {
+      "base_color": [
+        0.35,
+        0.55,
+        0.1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 1,
+      "double_sided": true
+    }
+  },
+  "controls": {
+    "branch_network": {
+      "junction": [
+        0,
+        0,
+        3
+      ],
+      "junction_radius": 0.25,
+      "collar_segments": 3,
+      "radial_segments": 8,
+      "arms": [
+        {
+          "stations": [
+            {
+              "center": [
+                0,
+                2
+              ],
+              "radius": 0.25
+            },
+            {
+              "center": [
+                0,
+                1
+              ],
+              "radius": 0.3
+            },
+            {
+              "center": [
+                0,
+                0.5
+              ],
+              "radius": 0.35
+            }
+          ]
+        },
+        {
+          "stations": [
+            {
+              "center": [
+                1,
+                4
+              ],
+              "radius": 0.25
+            },
+            {
+              "center": [
+                2,
+                5
+              ],
+              "radius": 0.2
+            },
+            {
+              "center": [
+                2.7,
+                6.2
+              ],
+              "radius": 0.1
+            }
+          ]
+        },
+        {
+          "stations": [
+            {
+              "center": [
+                -1,
+                4
+              ],
+              "radius": 0.25
+            },
+            {
+              "center": [
+                -2,
+                5
+              ],
+              "radius": 0.2
+            },
+            {
+              "center": [
+                -2.7,
+                6
+              ],
+              "radius": 0.1
+            }
+          ]
+        }
+      ],
+      "material": 6
+    },
+    "root_flare": {
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "height": 0.5,
+      "trunk_radius": 0.35,
+      "base_radius": 0.6,
+      "rotation": 0,
+      "radial_segments": 16,
+      "height_segments": 4,
+      "lobes": [
+        {
+          "angle": 0,
+          "reach": 0.45,
+          "angular_width": 0.7
+        },
+        {
+          "angle": 1.5707963267948966,
+          "reach": 0.45,
+          "angular_width": 0.7
+        },
+        {
+          "angle": 3.141592653589793,
+          "reach": 0.45,
+          "angular_width": 0.7
+        },
+        {
+          "angle": 4.71238898038469,
+          "reach": 0.45,
+          "angular_width": 0.7
+        }
+      ],
+      "cap_top": true,
+      "material": 6
+    },
+    "leaf_blade": {
+      "stations": [
+        {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "width": 0.12,
+          "camber": 0,
+          "twist": 0
+        },
+        {
+          "position": [
+            0,
+            0.6,
+            0.08
+          ],
+          "width": 0.7,
+          "camber": 0.08,
+          "twist": 0.15
+        },
+        {
+          "position": [
+            0,
+            1.2,
+            0.2
+          ],
+          "width": 0.3,
+          "camber": 0.02,
+          "twist": 0.25
+        }
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "tip": "rounded",
+      "material": 7
+    },
+    "frond": {
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "direction": [
+        0,
+        1,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "length": 2.8,
+      "arch": 0.35,
+      "rachis_width": 0.08,
+      "leaflet_pairs": 4,
+      "arrangement": "paired",
+      "start_fraction": 0.15,
+      "end_fraction": 0.85,
+      "leaflet_length": 0.6,
+      "leaflet_width": 0.2,
+      "root_span": 0.1,
+      "forward_angle": 0.25,
+      "leaflet_camber": 0.08,
+      "taper": 0.35,
+      "material": 7
+    },
+    "grass": {
+      "stations": [
+        {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "width": 0.1,
+          "camber": 0,
+          "twist": 0
+        },
+        {
+          "position": [
+            0.1,
+            0,
+            0.45
+          ],
+          "width": 0.16,
+          "camber": 0.02,
+          "twist": 0.1
+        },
+        {
+          "position": [
+            0.3,
+            0.05,
+            0.9
+          ],
+          "width": 0,
+          "camber": 0,
+          "twist": 0.25
+        }
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "tip": "pointed",
+      "material": 8
+    },
+    "tree_position": [
+      11,
+      12
+    ],
+    "fern_position": [
+      8.5,
+      11
+    ],
+    "grass_positions": [
+      [
+        2,
+        -1.75
+      ],
+      [
+        4,
+        -1.75
+      ],
+      [
+        6,
+        -1.75
+      ],
+      [
+        8,
+        -1.75
+      ],
+      [
+        10,
+        -1.75
+      ]
+    ]
+  },
+  "checks": {
+    "house": {
+      "program": {
+        "version": 1,
+        "parameters": {},
+        "steps": [
+          {
+            "name": "terrain",
+            "action": {
+              "kind": "game_surface",
+              "surface": {
+                "kind": "heightfield",
+                "size": [
+                  20,
+                  20
+                ],
+                "divisions": [
+                  4,
+                  4
+                ],
+                "heights": [
+                  -0.6875,
+                  -0.609375,
+                  -0.53125,
+                  -0.453125,
+                  -0.375,
+                  -0.53125,
+                  -0.453125,
+                  -0.375,
+                  -0.296875,
+                  -0.21875,
+                  -0.375,
+                  -0.296875,
+                  -0.21875,
+                  -0.140625,
+                  -0.0625,
+                  -0.21875,
+                  -0.140625,
+                  -0.0625,
+                  0.015625,
+                  0.09375,
+                  -0.0625,
+                  0.015625,
+                  0.09375,
+                  0.171875,
+                  0.25
+                ],
+                "diagonal": "southwest_northeast",
+                "base": -1
+              },
+              "origin": [
+                6,
+                6,
+                0
+              ],
+              "material": 0
+            }
+          },
+          {
+            "name": "foundation",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "terrain",
+                  "role": "top"
+                },
+                "entity_kind": "face",
+                "min_count": 32,
+                "max_count": 32
+              },
+              "operation": {
+                "kind": "terrain_footprint",
+                "params": {
+                  "footprint": [
+                    [
+                      -0.125,
+                      -0.125
+                    ],
+                    [
+                      12.125,
+                      -0.125
+                    ],
+                    [
+                      12.125,
+                      6.125
+                    ],
+                    [
+                      6.125,
+                      6.125
+                    ],
+                    [
+                      6.125,
+                      10.125
+                    ],
+                    [
+                      -0.125,
+                      10.125
+                    ]
+                  ],
+                  "top_plane": [
+                    0.75,
+                    0,
+                    0
+                  ],
+                  "vertical_offset": 16,
+                  "material": 1
+                }
+              }
+            }
+          },
+          {
+            "name": "foundation_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "foundation",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -64,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "terrain_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "terrain",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -128,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "lower_walls",
+            "action": {
+              "kind": "wall_path",
+              "params": {
+                "nodes": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    12,
+                    0
+                  ],
+                  [
+                    12,
+                    6
+                  ],
+                  [
+                    6,
+                    6
+                  ],
+                  [
+                    6,
+                    10
+                  ],
+                  [
+                    0,
+                    10
+                  ]
+                ],
+                "segments": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    2,
+                    3
+                  ],
+                  [
+                    3,
+                    4
+                  ],
+                  [
+                    4,
+                    5
+                  ],
+                  [
+                    5,
+                    0
+                  ]
+                ],
+                "thickness": 0.25,
+                "base_elevation": 0.75,
+                "top_elevation": 3.5,
+                "openings": [
+                  {
+                    "segment": 0,
+                    "position": {
+                      "kind": "fraction",
+                      "value": 0.25
+                    },
+                    "width": 1.5,
+                    "sill": 0,
+                    "height": 2.25
+                  },
+                  {
+                    "segment": 0,
+                    "position": {
+                      "kind": "fraction",
+                      "value": 0.75
+                    },
+                    "width": 1.5,
+                    "sill": 1,
+                    "height": 1.25
+                  },
+                  {
+                    "segment": 1,
+                    "position": {
+                      "kind": "fraction",
+                      "value": 0.5
+                    },
+                    "width": 1.5,
+                    "sill": 1,
+                    "height": 1.25
+                  },
+                  {
+                    "segment": 4,
+                    "position": {
+                      "kind": "fraction",
+                      "value": 0.5
+                    },
+                    "width": 1.5,
+                    "sill": 1,
+                    "height": 1.25
+                  },
+                  {
+                    "segment": 5,
+                    "position": {
+                      "kind": "fraction",
+                      "value": 0.5
+                    },
+                    "width": 1.5,
+                    "sill": 1,
+                    "height": 1.25
+                  }
+                ],
+                "material": 2
+              }
+            }
+          },
+          {
+            "name": "lower_walls_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "lower_walls",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -192,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "upper_walls",
+            "action": {
+              "kind": "wall_path",
+              "params": {
+                "nodes": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    12,
+                    0
+                  ],
+                  [
+                    12,
+                    6
+                  ],
+                  [
+                    6,
+                    6
+                  ],
+                  [
+                    6,
+                    10
+                  ],
+                  [
+                    0,
+                    10
+                  ]
+                ],
+                "segments": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    2,
+                    3
+                  ],
+                  [
+                    3,
+                    4
+                  ],
+                  [
+                    4,
+                    5
+                  ],
+                  [
+                    5,
+                    0
+                  ]
+                ],
+                "thickness": 0.25,
+                "base_elevation": 3.75,
+                "top_elevation": 6.5625,
+                "openings": [
+                  {
+                    "segment": 0,
+                    "position": {
+                      "kind": "fraction",
+                      "value": 0.25
+                    },
+                    "width": 1.5,
+                    "sill": 1,
+                    "height": 1.25
+                  },
+                  {
+                    "segment": 0,
+                    "position": {
+                      "kind": "fraction",
+                      "value": 0.75
+                    },
+                    "width": 1.5,
+                    "sill": 1,
+                    "height": 1.25
+                  },
+                  {
+                    "segment": 1,
+                    "position": {
+                      "kind": "fraction",
+                      "value": 0.5
+                    },
+                    "width": 1.5,
+                    "sill": 1,
+                    "height": 1.25
+                  },
+                  {
+                    "segment": 4,
+                    "position": {
+                      "kind": "fraction",
+                      "value": 0.5
+                    },
+                    "width": 1.5,
+                    "sill": 1,
+                    "height": 1.25
+                  },
+                  {
+                    "segment": 5,
+                    "position": {
+                      "kind": "fraction",
+                      "value": 0.5
+                    },
+                    "width": 1.5,
+                    "sill": 1,
+                    "height": 1.25
+                  }
+                ],
+                "material": 2
+              }
+            }
+          },
+          {
+            "name": "upper_walls_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "upper_walls",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -256,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "partition",
+            "action": {
+              "kind": "wall_path",
+              "params": {
+                "nodes": [
+                  [
+                    7,
+                    2
+                  ],
+                  [
+                    9,
+                    2
+                  ],
+                  [
+                    11,
+                    2
+                  ],
+                  [
+                    9,
+                    4.5
+                  ]
+                ],
+                "segments": [
+                  [
+                    0,
+                    1
+                  ],
+                  [
+                    1,
+                    2
+                  ],
+                  [
+                    1,
+                    3
+                  ]
+                ],
+                "thickness": 0.125,
+                "base_elevation": 0.75,
+                "top_elevation": 3.5,
+                "openings": [],
+                "material": 2
+              }
+            }
+          },
+          {
+            "name": "partition_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "partition",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -320,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "upper_floor",
+            "action": {
+              "kind": "loft",
+              "sections": [
+                {
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        -0.125,
+                        -0.125
+                      ],
+                      [
+                        12.125,
+                        -0.125
+                      ],
+                      [
+                        12.125,
+                        6.125
+                      ],
+                      [
+                        6.125,
+                        6.125
+                      ],
+                      [
+                        6.125,
+                        10.125
+                      ],
+                      [
+                        -0.125,
+                        10.125
+                      ]
+                    ]
+                  },
+                  "holes": [
+                    {
+                      "name": "stairwell",
+                      "shape": {
+                        "kind": "polygon",
+                        "points": [
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1,
+                            3.5
+                          ],
+                          [
+                            5.5,
+                            3.5
+                          ],
+                          [
+                            5.5,
+                            1
+                          ]
+                        ]
+                      }
+                    }
+                  ],
+                  "origin": [
+                    0,
+                    0,
+                    3.5
+                  ],
+                  "axis_u": [
+                    1,
+                    0,
+                    0
+                  ],
+                  "axis_v": [
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        -0.125,
+                        -0.125
+                      ],
+                      [
+                        12.125,
+                        -0.125
+                      ],
+                      [
+                        12.125,
+                        6.125
+                      ],
+                      [
+                        6.125,
+                        6.125
+                      ],
+                      [
+                        6.125,
+                        10.125
+                      ],
+                      [
+                        -0.125,
+                        10.125
+                      ]
+                    ]
+                  },
+                  "holes": [
+                    {
+                      "name": "stairwell",
+                      "shape": {
+                        "kind": "polygon",
+                        "points": [
+                          [
+                            1,
+                            1
+                          ],
+                          [
+                            1,
+                            3.5
+                          ],
+                          [
+                            5.5,
+                            3.5
+                          ],
+                          [
+                            5.5,
+                            1
+                          ]
+                        ]
+                      }
+                    }
+                  ],
+                  "origin": [
+                    0,
+                    0,
+                    3.75
+                  ],
+                  "axis_u": [
+                    1,
+                    0,
+                    0
+                  ],
+                  "axis_v": [
+                    0,
+                    1,
+                    0
+                  ]
+                }
+              ],
+              "material": 3
+            }
+          },
+          {
+            "name": "upper_floor_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "upper_floor",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -384,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "stairs",
+            "action": {
+              "kind": "stair_flights",
+              "params": {
+                "origin": [
+                  1,
+                  1
+                ],
+                "direction": [
+                  1,
+                  0
+                ],
+                "start_elevation": 0.75,
+                "end_elevation": 3.75,
+                "width": 1.25,
+                "flight_riser_counts": [
+                  10,
+                  10
+                ],
+                "tread_depth": 0.25,
+                "bottom_elevation": 0.625,
+                "start_landing": 0.75,
+                "end_landing": 0.75,
+                "turn": "left_half",
+                "material": 3
+              }
+            }
+          },
+          {
+            "name": "stairs_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "stairs",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -448,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "roof",
+            "action": {
+              "kind": "building_roof",
+              "params": {
+                "footprint": {
+                  "kind": "joined_wings",
+                  "min": [
+                    0,
+                    0
+                  ],
+                  "main_length": 12,
+                  "main_depth": 6,
+                  "wing_width": 6,
+                  "wing_length": 10
+                },
+                "style": "gable",
+                "eave_height": 6.5625,
+                "pitch": 0.5,
+                "thickness": 0.25,
+                "overhang": 0.375,
+                "material": 4
+              }
+            }
+          },
+          {
+            "name": "roof_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "roof",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -512,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "gable_left",
+            "action": {
+              "kind": "loft",
+              "sections": [
+                {
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        -0.125,
+                        0
+                      ],
+                      [
+                        6.125,
+                        0
+                      ],
+                      [
+                        3.0,
+                        1.5625
+                      ]
+                    ]
+                  },
+                  "holes": [],
+                  "origin": [
+                    -0.125,
+                    0,
+                    6.5
+                  ],
+                  "axis_u": [
+                    0,
+                    1,
+                    0
+                  ],
+                  "axis_v": [
+                    0,
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        -0.125,
+                        0
+                      ],
+                      [
+                        6.125,
+                        0
+                      ],
+                      [
+                        3.0,
+                        1.5625
+                      ]
+                    ]
+                  },
+                  "holes": [],
+                  "origin": [
+                    0.125,
+                    0,
+                    6.5
+                  ],
+                  "axis_u": [
+                    0,
+                    1,
+                    0
+                  ],
+                  "axis_v": [
+                    0,
+                    0,
+                    1
+                  ]
+                }
+              ],
+              "material": 2
+            }
+          },
+          {
+            "name": "gable_left_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "gable_left",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -576,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "gable_right",
+            "action": {
+              "kind": "loft",
+              "sections": [
+                {
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        -0.125,
+                        0
+                      ],
+                      [
+                        6.125,
+                        0
+                      ],
+                      [
+                        3.0,
+                        1.5625
+                      ]
+                    ]
+                  },
+                  "holes": [],
+                  "origin": [
+                    11.875,
+                    0,
+                    6.5
+                  ],
+                  "axis_u": [
+                    0,
+                    1,
+                    0
+                  ],
+                  "axis_v": [
+                    0,
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        -0.125,
+                        0
+                      ],
+                      [
+                        6.125,
+                        0
+                      ],
+                      [
+                        3.0,
+                        1.5625
+                      ]
+                    ]
+                  },
+                  "holes": [],
+                  "origin": [
+                    12.125,
+                    0,
+                    6.5
+                  ],
+                  "axis_u": [
+                    0,
+                    1,
+                    0
+                  ],
+                  "axis_v": [
+                    0,
+                    0,
+                    1
+                  ]
+                }
+              ],
+              "material": 2
+            }
+          },
+          {
+            "name": "gable_right_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "gable_right",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -640,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "gable_front",
+            "action": {
+              "kind": "loft",
+              "sections": [
+                {
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        -0.125,
+                        0
+                      ],
+                      [
+                        6.125,
+                        0
+                      ],
+                      [
+                        3.0,
+                        1.5625
+                      ]
+                    ]
+                  },
+                  "holes": [],
+                  "origin": [
+                    0,
+                    -0.125,
+                    6.5
+                  ],
+                  "axis_u": [
+                    1,
+                    0,
+                    0
+                  ],
+                  "axis_v": [
+                    0,
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        -0.125,
+                        0
+                      ],
+                      [
+                        6.125,
+                        0
+                      ],
+                      [
+                        3.0,
+                        1.5625
+                      ]
+                    ]
+                  },
+                  "holes": [],
+                  "origin": [
+                    0,
+                    0.125,
+                    6.5
+                  ],
+                  "axis_u": [
+                    1,
+                    0,
+                    0
+                  ],
+                  "axis_v": [
+                    0,
+                    0,
+                    1
+                  ]
+                }
+              ],
+              "material": 2
+            }
+          },
+          {
+            "name": "gable_front_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "gable_front",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -704,
+                  0,
+                  0
+                ]
+              }
+            }
+          },
+          {
+            "name": "gable_back",
+            "action": {
+              "kind": "loft",
+              "sections": [
+                {
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        -0.125,
+                        0
+                      ],
+                      [
+                        6.125,
+                        0
+                      ],
+                      [
+                        3.0,
+                        1.5625
+                      ]
+                    ]
+                  },
+                  "holes": [],
+                  "origin": [
+                    0,
+                    9.875,
+                    6.5
+                  ],
+                  "axis_u": [
+                    1,
+                    0,
+                    0
+                  ],
+                  "axis_v": [
+                    0,
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "outer": {
+                    "kind": "polygon",
+                    "points": [
+                      [
+                        -0.125,
+                        0
+                      ],
+                      [
+                        6.125,
+                        0
+                      ],
+                      [
+                        3.0,
+                        1.5625
+                      ]
+                    ]
+                  },
+                  "holes": [],
+                  "origin": [
+                    0,
+                    10.125,
+                    6.5
+                  ],
+                  "axis_u": [
+                    1,
+                    0,
+                    0
+                  ],
+                  "axis_v": [
+                    0,
+                    0,
+                    1
+                  ]
+                }
+              ],
+              "material": 2
+            }
+          },
+          {
+            "name": "gable_back_stage",
+            "action": {
+              "kind": "edit",
+              "target": {
+                "source": {
+                  "kind": "vertices",
+                  "target": {
+                    "source": {
+                      "kind": "output",
+                      "step": "gable_back",
+                      "role": "faces"
+                    },
+                    "entity_kind": "face",
+                    "min_count": 1,
+                    "max_count": 32768
+                  }
+                },
+                "entity_kind": "vertex",
+                "min_count": 1,
+                "max_count": 32768
+              },
+              "operation": {
+                "kind": "transform",
+                "matrix": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ],
+                "offset": [
+                  -768,
+                  0,
+                  0
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "assembly": {
+        "parts": [
+          {
+            "name": "foundation",
+            "selection": "foundation.faces",
+            "pivot": [
+              -64,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "terrain",
+            "selection": "terrain.faces",
+            "pivot": [
+              -128,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "lower_walls",
+            "selection": "lower_walls.faces",
+            "pivot": [
+              -192,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "upper_walls",
+            "selection": "upper_walls.faces",
+            "pivot": [
+              -256,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "partition",
+            "selection": "partition.faces",
+            "pivot": [
+              -320,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "upper_floor",
+            "selection": "upper_floor.faces",
+            "pivot": [
+              -384,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "stairs",
+            "selection": "stairs.faces",
+            "pivot": [
+              -448,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "roof",
+            "selection": "roof.faces",
+            "pivot": [
+              -512,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "gable_left",
+            "selection": "gable_left.faces",
+            "pivot": [
+              -576,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "gable_right",
+            "selection": "gable_right.faces",
+            "pivot": [
+              -640,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "gable_front",
+            "selection": "gable_front.faces",
+            "pivot": [
+              -704,
+              0,
+              0
+            ],
+            "sockets": {}
+          },
+          {
+            "name": "gable_back",
+            "selection": "gable_back.faces",
+            "pivot": [
+              -768,
+              0,
+              0
+            ],
+            "sockets": {}
+          }
+        ],
+        "instances": [
+          {
+            "name": "foundation",
+            "part": "foundation",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  -16
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "terrain",
+            "part": "terrain",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "lower_walls",
+            "part": "lower_walls",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "upper_walls",
+            "part": "upper_walls",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "partition",
+            "part": "partition",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "upper_floor",
+            "part": "upper_floor",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "stairs",
+            "part": "stairs",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "roof",
+            "part": "roof",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "gable_left",
+            "part": "gable_left",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "gable_right",
+            "part": "gable_right",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "gable_front",
+            "part": "gable_front",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          },
+          {
+            "name": "gable_back",
+            "part": "gable_back",
+            "placement": {
+              "kind": "frame",
+              "frame": {
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  [
+                    1,
+                    0,
+                    0
+                  ],
+                  [
+                    0,
+                    1,
+                    0
+                  ],
+                  [
+                    0,
+                    0,
+                    1
+                  ]
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "materials": {
+        "0": {
+          "base_color": [
+            0.24,
+            0.35,
+            0.17,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.9,
+          "double_sided": false
+        },
+        "1": {
+          "base_color": [
+            0.4,
+            0.42,
+            0.43,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.9,
+          "double_sided": false
+        },
+        "2": {
+          "base_color": [
+            0.77,
+            0.7,
+            0.55,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.9,
+          "double_sided": false
+        },
+        "3": {
+          "base_color": [
+            0.45,
+            0.3,
+            0.17,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.9,
+          "double_sided": false
+        },
+        "4": {
+          "base_color": [
+            0.17,
+            0.25,
+            0.29,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.9,
+          "double_sided": false
+        }
+      },
+      "controls": {
+        "main_length": 12,
+        "main_depth": 6,
+        "wing_width": 6,
+        "wing_length": 10,
+        "floor_elevation": 0.75,
+        "floor_height": 3,
+        "roof_pitch": 0.5
+      },
+      "checks": {
+        "parts": 12,
+        "steps": 24,
+        "outline": [
+          [
+            -0.125,
+            -0.125
+          ],
+          [
+            12.125,
+            -0.125
+          ],
+          [
+            12.125,
+            6.125
+          ],
+          [
+            6.125,
+            6.125
+          ],
+          [
+            6.125,
+            10.125
+          ],
+          [
+            -0.125,
+            10.125
+          ]
+        ],
+        "walls": {
+          "lower_walls": {
+            "nodes": [
+              [
+                0,
+                0
+              ],
+              [
+                12,
+                0
+              ],
+              [
+                12,
+                6
+              ],
+              [
+                6,
+                6
+              ],
+              [
+                6,
+                10
+              ],
+              [
+                0,
+                10
+              ]
+            ],
+            "segments": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                0
+              ]
+            ],
+            "thickness": 0.25,
+            "base_elevation": 0.75,
+            "top_elevation": 3.5,
+            "openings": [
+              {
+                "segment": 0,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.25
+                },
+                "width": 1.5,
+                "sill": 0,
+                "height": 2.25
+              },
+              {
+                "segment": 0,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.75
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 1,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 4,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 5,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              }
+            ],
+            "material": 2
+          },
+          "upper_walls": {
+            "nodes": [
+              [
+                0,
+                0
+              ],
+              [
+                12,
+                0
+              ],
+              [
+                12,
+                6
+              ],
+              [
+                6,
+                6
+              ],
+              [
+                6,
+                10
+              ],
+              [
+                0,
+                10
+              ]
+            ],
+            "segments": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                4
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                5,
+                0
+              ]
+            ],
+            "thickness": 0.25,
+            "base_elevation": 3.75,
+            "top_elevation": 6.5625,
+            "openings": [
+              {
+                "segment": 0,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.25
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 0,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.75
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 1,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 4,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              },
+              {
+                "segment": 5,
+                "position": {
+                  "kind": "fraction",
+                  "value": 0.5
+                },
+                "width": 1.5,
+                "sill": 1,
+                "height": 1.25
+              }
+            ],
+            "material": 2
+          }
+        },
+        "partition": {
+          "nodes": [
+            [
+              7,
+              2
+            ],
+            [
+              9,
+              2
+            ],
+            [
+              11,
+              2
+            ],
+            [
+              9,
+              4.5
+            ]
+          ],
+          "segments": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "thickness": 0.125,
+          "base_elevation": 0.75,
+          "top_elevation": 3.5,
+          "openings": [],
+          "material": 2
+        },
+        "roof": {
+          "footprint": {
+            "kind": "joined_wings",
+            "min": [
+              0,
+              0
+            ],
+            "main_length": 12,
+            "main_depth": 6,
+            "wing_width": 6,
+            "wing_length": 10
+          },
+          "style": "gable",
+          "eave_height": 6.5625,
+          "pitch": 0.5,
+          "thickness": 0.25,
+          "overhang": 0.375,
+          "material": 4
+        },
+        "stairs": {
+          "origin": [
+            1,
+            1
+          ],
+          "direction": [
+            1,
+            0
+          ],
+          "start_elevation": 0.75,
+          "end_elevation": 3.75,
+          "width": 1.25,
+          "flight_riser_counts": [
+            10,
+            10
+          ],
+          "tread_depth": 0.25,
+          "bottom_elevation": 0.625,
+          "start_landing": 0.75,
+          "end_landing": 0.75,
+          "turn": "left_half",
+          "material": 3
+        },
+        "second_floor": 3.75,
+        "wall_top": 6.5,
+        "stair_hole": [
+          1,
+          5.5,
+          1,
+          3.5
+        ]
+      }
+    },
+    "vegetation": {
+      "tree": {
+        "kind": "branch_network",
+        "params": {
+          "junction": [
+            0,
+            0,
+            3
+          ],
+          "junction_radius": 0.25,
+          "collar_segments": 3,
+          "radial_segments": 8,
+          "arms": [
+            {
+              "stations": [
+                {
+                  "center": [
+                    0,
+                    2
+                  ],
+                  "radius": 0.25
+                },
+                {
+                  "center": [
+                    0,
+                    1
+                  ],
+                  "radius": 0.3
+                },
+                {
+                  "center": [
+                    0,
+                    0.5
+                  ],
+                  "radius": 0.35
+                }
+              ]
+            },
+            {
+              "stations": [
+                {
+                  "center": [
+                    1,
+                    4
+                  ],
+                  "radius": 0.25
+                },
+                {
+                  "center": [
+                    2,
+                    5
+                  ],
+                  "radius": 0.2
+                },
+                {
+                  "center": [
+                    2.7,
+                    6.2
+                  ],
+                  "radius": 0.1
+                }
+              ]
+            },
+            {
+              "stations": [
+                {
+                  "center": [
+                    -1,
+                    4
+                  ],
+                  "radius": 0.25
+                },
+                {
+                  "center": [
+                    -2,
+                    5
+                  ],
+                  "radius": 0.2
+                },
+                {
+                  "center": [
+                    -2.7,
+                    6
+                  ],
+                  "radius": 0.1
+                }
+              ]
+            }
+          ],
+          "material": 6
+        }
+      },
+      "roots": {
+        "kind": "root_flare",
+        "params": {
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "height": 0.5,
+          "trunk_radius": 0.35,
+          "base_radius": 0.6,
+          "rotation": 0,
+          "radial_segments": 16,
+          "height_segments": 4,
+          "lobes": [
+            {
+              "angle": 0,
+              "reach": 0.45,
+              "angular_width": 0.7
+            },
+            {
+              "angle": 1.5707963267948966,
+              "reach": 0.45,
+              "angular_width": 0.7
+            },
+            {
+              "angle": 3.141592653589793,
+              "reach": 0.45,
+              "angular_width": 0.7
+            },
+            {
+              "angle": 4.71238898038469,
+              "reach": 0.45,
+              "angular_width": 0.7
+            }
+          ],
+          "cap_top": true,
+          "material": 6
+        }
+      },
+      "leaf": {
+        "kind": "leaf_blade",
+        "params": {
+          "stations": [
+            {
+              "position": [
+                0,
+                0,
+                0
+              ],
+              "width": 0.12,
+              "camber": 0,
+              "twist": 0
+            },
+            {
+              "position": [
+                0,
+                0.6,
+                0.08
+              ],
+              "width": 0.7,
+              "camber": 0.08,
+              "twist": 0.15
+            },
+            {
+              "position": [
+                0,
+                1.2,
+                0.2
+              ],
+              "width": 0.3,
+              "camber": 0.02,
+              "twist": 0.25
+            }
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "tip": "rounded",
+          "material": 7
+        }
+      },
+      "fern": {
+        "kind": "frond",
+        "params": {
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "direction": [
+            0,
+            1,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "length": 2.8,
+          "arch": 0.35,
+          "rachis_width": 0.08,
+          "leaflet_pairs": 4,
+          "arrangement": "paired",
+          "start_fraction": 0.15,
+          "end_fraction": 0.85,
+          "leaflet_length": 0.6,
+          "leaflet_width": 0.2,
+          "root_span": 0.1,
+          "forward_angle": 0.25,
+          "leaflet_camber": 0.08,
+          "taper": 0.35,
+          "material": 7
+        }
+      },
+      "grass": {
+        "kind": "leaf_blade",
+        "params": {
+          "stations": [
+            {
+              "position": [
+                0,
+                0,
+                0
+              ],
+              "width": 0.1,
+              "camber": 0,
+              "twist": 0
+            },
+            {
+              "position": [
+                0.1,
+                0,
+                0.45
+              ],
+              "width": 0.16,
+              "camber": 0.02,
+              "twist": 0.1
+            },
+            {
+              "position": [
+                0.3,
+                0.05,
+                0.9
+              ],
+              "width": 0,
+              "camber": 0,
+              "twist": 0.25
+            }
+          ],
+          "up": [
+            0,
+            1,
+            0
+          ],
+          "tip": "pointed",
+          "material": 8
+        }
+      }
+    },
+    "placements": {
+      "tree": {
+        "part": "tree",
+        "frame": {
+          "translation": [
+            11,
+            12,
+            -0.033125
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "roots": {
+        "part": "roots",
+        "frame": {
+          "translation": [
+            11,
+            12,
+            -0.033125
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "leaf_1_0": {
+        "part": "leaf",
+        "frame": {
+          "translation": [
+            13.7,
+            12,
+            6.166875
+          ],
+          "rotation": [
+            [
+              -0.8637789008984335,
+              0.393457167813832,
+              -0.31476573425106563
+            ],
+            [
+              0.0,
+              0.6246950475544244,
+              0.7808688094430304
+            ],
+            [
+              0.5038710255240862,
+              0.6744980019665691,
+              -0.5395984015732553
+            ]
+          ]
+        }
+      },
+      "leaf_1_1": {
+        "part": "leaf",
+        "frame": {
+          "translation": [
+            13.7,
+            12,
+            6.166875
+          ],
+          "rotation": [
+            [
+              -5.289120330781427e-17,
+              -0.1461412337594232,
+              -0.9892637362176345
+            ],
+            [
+              -1.0,
+              3.8251539521536465e-17,
+              4.781442440192058e-17
+            ],
+            [
+              3.0853201929558324e-17,
+              0.9892637362176345,
+              -0.1461412337594232
+            ]
+          ]
+        }
+      },
+      "leaf_1_2": {
+        "part": "leaf",
+        "frame": {
+          "translation": [
+            13.7,
+            12,
+            6.166875
+          ],
+          "rotation": [
+            [
+              0.8637789008984335,
+              0.39345716781383194,
+              -0.3147657342510657
+            ],
+            [
+              -1.2246467991473532e-16,
+              -0.6246950475544244,
+              -0.7808688094430304
+            ],
+            [
+              -0.5038710255240862,
+              0.6744980019665691,
+              -0.5395984015732553
+            ]
+          ]
+        }
+      },
+      "leaf_1_3": {
+        "part": "leaf",
+        "frame": {
+          "translation": [
+            13.7,
+            12,
+            6.166875
+          ],
+          "rotation": [
+            [
+              1.586736099234428e-16,
+              0.9330555693870872,
+              0.3597322677155033
+            ],
+            [
+              1.0,
+              -1.1475461856460938e-16,
+              -1.4344327320576178e-16
+            ],
+            [
+              -9.255960578867501e-17,
+              0.3597322677155033,
+              -0.9330555693870872
+            ]
+          ]
+        }
+      },
+      "leaf_2_0": {
+        "part": "leaf",
+        "frame": {
+          "translation": [
+            8.3,
+            12,
+            5.966875
+          ],
+          "rotation": [
+            [
+              -0.8192319205190405,
+              -0.4477988581034013,
+              0.358239086482721
+            ],
+            [
+              0.0,
+              0.6246950475544243,
+              0.7808688094430303
+            ],
+            [
+              -0.5734623443633283,
+              0.6397126544334304,
+              -0.5117701235467443
+            ]
+          ]
+        }
+      },
+      "leaf_2_1": {
+        "part": "leaf",
+        "frame": {
+          "translation": [
+            8.3,
+            12,
+            5.966875
+          ],
+          "rotation": [
+            [
+              -5.016348746114908e-17,
+              -0.9595689816501456,
+              -0.28147356795070927
+            ],
+            [
+              -1.0,
+              3.8251539521536465e-17,
+              4.781442440192057e-17
+            ],
+            [
+              -3.511444122280436e-17,
+              0.28147356795070927,
+              -0.9595689816501456
+            ]
+          ]
+        }
+      },
+      "leaf_2_2": {
+        "part": "leaf",
+        "frame": {
+          "translation": [
+            8.3,
+            12,
+            5.966875
+          ],
+          "rotation": [
+            [
+              0.8192319205190404,
+              -0.4477988581034014,
+              0.3582390864827211
+            ],
+            [
+              -1.2246467991473535e-16,
+              -0.6246950475544243,
+              -0.7808688094430304
+            ],
+            [
+              0.5734623443633285,
+              0.6397126544334303,
+              -0.5117701235467442
+            ]
+          ]
+        }
+      },
+      "leaf_2_3": {
+        "part": "leaf",
+        "frame": {
+          "translation": [
+            8.3,
+            12,
+            5.966875
+          ],
+          "rotation": [
+            [
+              1.5049046238344725e-16,
+              0.06397126544334303,
+              0.9979517409161515
+            ],
+            [
+              1.0,
+              -1.147546185646094e-16,
+              -1.4344327320576173e-16
+            ],
+            [
+              1.053433236684131e-16,
+              0.9979517409161515,
+              -0.06397126544334303
+            ]
+          ]
+        }
+      },
+      "fern_0": {
+        "part": "fern",
+        "frame": {
+          "translation": [
+            8.5,
+            11,
+            -0.0234375
+          ],
+          "rotation": [
+            [
+              0.0,
+              0.9004471023526769,
+              -0.43496553411123023
+            ],
+            [
+              -1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.43496553411123023,
+              0.9004471023526769
+            ]
+          ]
+        }
+      },
+      "fern_1": {
+        "part": "fern",
+        "frame": {
+          "translation": [
+            8.5,
+            11,
+            -0.0234375
+          ],
+          "rotation": [
+            [
+              0.8660254037844388,
+              -0.45022355117633833,
+              0.2174827670556151
+            ],
+            [
+              0.4999999999999999,
+              0.7798100654015049,
+              -0.3766912023109923
+            ],
+            [
+              -0.0,
+              0.4349655341112303,
+              0.900447102352677
+            ]
+          ]
+        }
+      },
+      "fern_2": {
+        "part": "fern",
+        "frame": {
+          "translation": [
+            8.5,
+            11,
+            -0.0234375
+          ],
+          "rotation": [
+            [
+              -0.8660254037844384,
+              -0.45022355117633883,
+              0.2174827670556153
+            ],
+            [
+              0.5000000000000004,
+              -0.7798100654015045,
+              0.37669120231099207
+            ],
+            [
+              0.0,
+              0.43496553411123023,
+              0.9004471023526769
+            ]
+          ]
+        }
+      },
+      "grass_0_0": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            2,
+            -1.75,
+            -0.5234375
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_0_1": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            2,
+            -1.75,
+            -0.5234375
+          ],
+          "rotation": [
+            [
+              -0.49999999999999983,
+              -0.8660254037844387,
+              0
+            ],
+            [
+              0.8660254037844387,
+              -0.49999999999999983,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_0_2": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            2,
+            -1.75,
+            -0.5234375
+          ],
+          "rotation": [
+            [
+              -0.5000000000000004,
+              0.8660254037844384,
+              0
+            ],
+            [
+              -0.8660254037844384,
+              -0.5000000000000004,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_1_0": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            4,
+            -1.75,
+            -0.4921875
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_1_1": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            4,
+            -1.75,
+            -0.4921875
+          ],
+          "rotation": [
+            [
+              -0.49999999999999983,
+              -0.8660254037844387,
+              0
+            ],
+            [
+              0.8660254037844387,
+              -0.49999999999999983,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_1_2": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            4,
+            -1.75,
+            -0.4921875
+          ],
+          "rotation": [
+            [
+              -0.5000000000000004,
+              0.8660254037844384,
+              0
+            ],
+            [
+              -0.8660254037844384,
+              -0.5000000000000004,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_2_0": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            6,
+            -1.75,
+            -0.4609375
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_2_1": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            6,
+            -1.75,
+            -0.4609375
+          ],
+          "rotation": [
+            [
+              -0.49999999999999983,
+              -0.8660254037844387,
+              0
+            ],
+            [
+              0.8660254037844387,
+              -0.49999999999999983,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_2_2": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            6,
+            -1.75,
+            -0.4609375
+          ],
+          "rotation": [
+            [
+              -0.5000000000000004,
+              0.8660254037844384,
+              0
+            ],
+            [
+              -0.8660254037844384,
+              -0.5000000000000004,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_3_0": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            8,
+            -1.75,
+            -0.4296875
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_3_1": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            8,
+            -1.75,
+            -0.4296875
+          ],
+          "rotation": [
+            [
+              -0.49999999999999983,
+              -0.8660254037844387,
+              0
+            ],
+            [
+              0.8660254037844387,
+              -0.49999999999999983,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_3_2": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            8,
+            -1.75,
+            -0.4296875
+          ],
+          "rotation": [
+            [
+              -0.5000000000000004,
+              0.8660254037844384,
+              0
+            ],
+            [
+              -0.8660254037844384,
+              -0.5000000000000004,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_4_0": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            10,
+            -1.75,
+            -0.3984375
+          ],
+          "rotation": [
+            [
+              1.0,
+              -0.0,
+              0
+            ],
+            [
+              0.0,
+              1.0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_4_1": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            10,
+            -1.75,
+            -0.3984375
+          ],
+          "rotation": [
+            [
+              -0.49999999999999983,
+              -0.8660254037844387,
+              0
+            ],
+            [
+              0.8660254037844387,
+              -0.49999999999999983,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      },
+      "grass_4_2": {
+        "part": "grass",
+        "frame": {
+          "translation": [
+            10,
+            -1.75,
+            -0.3984375
+          ],
+          "rotation": [
+            [
+              -0.5000000000000004,
+              0.8660254037844384,
+              0
+            ],
+            [
+              -0.8660254037844384,
+              -0.5000000000000004,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  }
+}

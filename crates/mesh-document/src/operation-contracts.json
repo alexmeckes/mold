@@ -15376,5 +15376,304 @@
       }
     },
     "example_context": "Independent program action {kind,params}; no selection wrapper. Named output roles are revision-scoped."
+  },
+  "leaf_blade": {
+    "selection": "none; independent constructor",
+    "native_capability": "vegetation_v1",
+    "constraints": [
+      "vegetation_v1 native capability",
+      "Open triangulated leaf disk with 2..64 finite authored centerline stations, full widths, signed camber and right-handed tangent twist in radians. Positive widths except pointed final width=camber=0; rounded final width>0 adds a fixed sampled semicircular tip of radius final_width/2 along terminal tangent.",
+      "Positive adjacent centerline tangent dot, nonzero consecutive centerline segments, nonparallel finite initial up vector, |twist|<=32*pi and adjacent twist changes<=pi/2. Curl is authored by centerline stations. No thickness or automatic remeshing.",
+      "Authored inputs remain f64 through Scalar programs; published geometry uses ordinary f32. Finite, topology, represented collapse and intersection guards reject atomically. Source geometry/attributes preserved."
+    ],
+    "face_roles": [
+      "faces",
+      "blade",
+      "tip"
+    ],
+    "attribute_policy": "New explicit-material geometry has deterministic UV0 charts; no automatic UV1/colors. Leaf/frond are open sheets: use double-sided material intentionally when exporting foliage.",
+    "example": {
+      "kind": "leaf_blade",
+      "parameters": {
+        "params": {
+          "stations": [
+            {
+              "position": [
+                0,
+                0,
+                0
+              ],
+              "width": 0.2,
+              "camber": 0,
+              "twist": 0
+            },
+            {
+              "position": [
+                0,
+                1,
+                0.1
+              ],
+              "width": 0.7,
+              "camber": 0.08,
+              "twist": 0.15
+            },
+            {
+              "position": [
+                0,
+                2,
+                0.3
+              ],
+              "width": 0,
+              "camber": 0,
+              "twist": 0.3
+            }
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "tip": "pointed",
+          "material": 5
+        }
+      }
+    },
+    "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal."
+  },
+  "frond": {
+    "selection": "none; independent constructor",
+    "native_capability": "vegetation_v1",
+    "constraints": [
+      "vegetation_v1 native capability",
+      "One joined open triangulated disk: a sampled quadratic-arch rachis with 1..16 pairs or 2..32 alternating leaflets sharing actual rachis boundary edges. Positive length, widths, leaflet length, root_span and taper in (0,1].",
+      "Attachments use interior ordered start_fraction/end_fraction, with separated root spans clear of both ends. Uniform placement, taper 1 to authored tipward scale; forward_angle within +/-pi/3. Finite nonparallel direction/up. No RNG, thickness or botanical growth.",
+      "Authored inputs remain f64 through Scalar programs; published geometry uses ordinary f32. Finite, topology, represented collapse and intersection guards reject atomically. Source geometry/attributes preserved."
+    ],
+    "face_roles": [
+      "faces",
+      "rachis",
+      "leaflets",
+      "left_leaflets",
+      "right_leaflets",
+      "leaflets.N"
+    ],
+    "attribute_policy": "New explicit-material geometry has deterministic UV0 charts; no automatic UV1/colors. Leaf/frond are open sheets: use double-sided material intentionally when exporting foliage.",
+    "example": {
+      "kind": "frond",
+      "parameters": {
+        "params": {
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "direction": [
+            0,
+            1,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "length": 4,
+          "arch": 0.4,
+          "rachis_width": 0.12,
+          "leaflet_pairs": 4,
+          "arrangement": "paired",
+          "start_fraction": 0.15,
+          "end_fraction": 0.85,
+          "leaflet_length": 0.8,
+          "leaflet_width": 0.25,
+          "root_span": 0.15,
+          "forward_angle": 0.25,
+          "leaflet_camber": 0.08,
+          "taper": 0.35,
+          "material": 5
+        }
+      }
+    },
+    "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal."
+  },
+  "root_flare": {
+    "selection": "none; independent constructor",
+    "native_capability": "vegetation_v1",
+    "constraints": [
+      "vegetation_v1 native capability",
+      "One connected sampled radial solid or open-top shell: radial_segments8..128,height_segments1..16, positive height/trunk/base radii, base_radius>=trunk_radius; up to16 positive-reach authored radial lobes. Angles/rotation/half-widths radians; each lobe half-width >= one angular sampling interval and <=pi.",
+      "Each lobe adds compact cosine-squared radial reach. Radius blends from lobed base to circular top collar with (1-t)^2. cap_top controls an actual top disk vs boundary. New lateral circumferential UV0 seam; separate tree placements do not automatically weld.",
+      "Authored inputs remain f64 through Scalar programs; published geometry uses ordinary f32. Finite, topology, represented collapse and intersection guards reject atomically. Source geometry/attributes preserved."
+    ],
+    "face_roles": [
+      "faces",
+      "sides",
+      "bottom",
+      "top",
+      "collar"
+    ],
+    "attribute_policy": "New explicit-material geometry has deterministic UV0 charts; no automatic UV1/colors. Leaf/frond are open sheets: use double-sided material intentionally when exporting foliage.",
+    "example": {
+      "kind": "root_flare",
+      "parameters": {
+        "params": {
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "height": 0.5,
+          "trunk_radius": 0.35,
+          "base_radius": 0.6,
+          "rotation": 0,
+          "radial_segments": 16,
+          "height_segments": 4,
+          "lobes": [
+            {
+              "angle": 0,
+              "reach": 0.45,
+              "angular_width": 0.7
+            },
+            {
+              "angle": 1.5707963267948966,
+              "reach": 0.45,
+              "angular_width": 0.7
+            },
+            {
+              "angle": 3.141592653589793,
+              "reach": 0.45,
+              "angular_width": 0.7
+            },
+            {
+              "angle": 4.71238898038469,
+              "reach": 0.45,
+              "angular_width": 0.7
+            }
+          ],
+          "cap_top": true,
+          "material": 6
+        }
+      }
+    },
+    "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal.",
+    "edge_roles": [
+      "collar"
+    ]
+  },
+  "branch_network": {
+    "selection": "none; independent constructor",
+    "native_capability": "vegetation_v1",
+    "constraints": [
+      "vegetation_v1 native capability",
+      "A bounded upright XZ-planar single Y with three authored arms (arm0 trunk), junction.y fixes the plane. Each arm has 2..32 positive-radius stations; first radius exactly equals junction_radius. First center at least twice that radius from junction, first span exactly radial and forward; later adjacent tangents have positive dot.",
+      "Even radial_segments4..16, collar_segments1..8. Three ray sectors strictly below180deg. Genuine shared pair-of-pants seams and triangulated collars; closed terminal caps. Station radii may flare or taper subject to validity. This is not an arbitrary multi-fork tree graph.",
+      "Source budget: at most 8192 vertices and 8192 faces. Combined result: at most 16384 vertices and 16384 faces. Surface contact/intersection rejects; append does not certify volumetric containment or perform union.",
+      "Full authored f64 and represented f32 geometry/intersections are validated. No extrusion-specific dimension-relative displacement tolerance or smooth-limit-surface guarantee is claimed.",
+      "Authored inputs remain f64 through Scalar programs; published geometry uses ordinary f32. Finite, topology, represented collapse and intersection guards reject atomically. Source geometry/attributes preserved."
+    ],
+    "face_roles": [
+      "faces",
+      "trunk",
+      "branch_0",
+      "branch_1",
+      "junction",
+      "root",
+      "tips"
+    ],
+    "attribute_policy": "New explicit-material geometry has deterministic UV0 charts; no automatic UV1/colors. Leaf/frond are open sheets: use double-sided material intentionally when exporting foliage.",
+    "example": {
+      "kind": "branch_network",
+      "parameters": {
+        "params": {
+          "junction": [
+            0,
+            0,
+            3
+          ],
+          "junction_radius": 0.25,
+          "collar_segments": 3,
+          "radial_segments": 8,
+          "arms": [
+            {
+              "stations": [
+                {
+                  "center": [
+                    0,
+                    2
+                  ],
+                  "radius": 0.25
+                },
+                {
+                  "center": [
+                    0,
+                    1
+                  ],
+                  "radius": 0.3
+                },
+                {
+                  "center": [
+                    0,
+                    0.5
+                  ],
+                  "radius": 0.35
+                }
+              ]
+            },
+            {
+              "stations": [
+                {
+                  "center": [
+                    1,
+                    4
+                  ],
+                  "radius": 0.25
+                },
+                {
+                  "center": [
+                    2,
+                    5
+                  ],
+                  "radius": 0.2
+                },
+                {
+                  "center": [
+                    2.7,
+                    6.2
+                  ],
+                  "radius": 0.1
+                }
+              ]
+            },
+            {
+              "stations": [
+                {
+                  "center": [
+                    -1,
+                    4
+                  ],
+                  "radius": 0.25
+                },
+                {
+                  "center": [
+                    -2,
+                    5
+                  ],
+                  "radius": 0.2
+                },
+                {
+                  "center": [
+                    -2.7,
+                    6
+                  ],
+                  "radius": 0.1
+                }
+              ]
+            }
+          ],
+          "material": 6
+        }
+      }
+    },
+    "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal."
   }
 }

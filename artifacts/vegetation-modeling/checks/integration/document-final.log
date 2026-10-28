@@ -1,0 +1,11 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 39.05s
+     Running tests/vegetation.rs (target/debug/deps/vegetation-ecc6db467138ced1)
+
+running 2 tests
+test vegetation_discovery_exposes_contracts_and_typed_actions ... ok
+test vegetation_preview_replay_regenerate_atomic_failure_and_native_recovery ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.96s
+

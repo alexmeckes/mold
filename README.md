@@ -57,6 +57,9 @@ these features together across changed terrain and floor elevations.
 [Building shell constructors](docs/building-shell-modeling.md) add joined orthogonal
 walls with editable openings, rectangular and joined-wing roofs, and L/U stairs.
 The [two-story house workflow](docs/environment-building-shell.md) composes them.
+[Native vegetation constructors](docs/vegetation-modeling.md) add shared Y branches,
+leaf blades, joined fronds and lobed root flares for an editable
+[woodland workflow](docs/environment-woodland.md).
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 

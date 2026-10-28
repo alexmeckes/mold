@@ -1,5 +1,18 @@
 # Recorded verification
 
+The [vegetation workflow](../artifacts/vegetation-modeling/verification.md) adds
+shared single-Y branch networks, leaf blades, joined fronds and lobed root flares.
+Both woodland variants pass on CPU and Apple M5 Pro / Metal with exact source
+meshes, IDs, assemblies and four paired full/vegetation GLBs. **19 model tests**,
+**7 document/native tests**, one actual GPU test covering eight cases, **265 Python
+tests**, four runtime examples, strict Clippy and reference smoke pass. Independent
+checks cover authored sections/leaf points, junction topology, root volume, foliage
+attachments and unchanged house geometry under fresh revision-scoped IDs. Two
+initial verifier assumptions about f32 frames and cross-revision IDs were corrected;
+[failed attempts and recovery evidence](../artifacts/vegetation-modeling/review-notes.md)
+are retained. Authored controls and geometric bounds were unchanged. The full
+workspace runtime suite was not rerun. Optimization remains paused.
+
 The [building shell workflow](../artifacts/building-shell-modeling/verification.md)
 adds joined wall paths/openings, footprint roofs and two-flight L/U stairs. Baseline
 and changed two-story L houses pass on CPU and Apple M5 Pro / Metal with exact

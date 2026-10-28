@@ -143,3 +143,11 @@ calibrates its independent checks. See [the workflow guide](../docs/environment-
 assemblies. `verify_building_shell.py --mode both --out artifacts/local/NEW` checks
 baseline/changed CPU and actual GPU construction, independent geometry, recovery
 and full/cutaway exports. See [workflow contract](../docs/environment-building-shell.md).
+
+## Woodland workflow
+
+`environment_woodland.py` emits deterministic plant programs beside the fixed L-house.
+`verify_woodland.py --mode both --out artifacts/local/NEW` runs frozen baseline/changed
+geometry, UV, placement, recovery and exact CPU/Metal export comparisons. The independent
+`vegetation_*_checks.py` modules validate branch topology/rings, root volume and leaf/frond
+disks. See the [workflow contract](../docs/environment-woodland.md).

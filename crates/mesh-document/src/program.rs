@@ -84,6 +84,18 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    BranchNetwork {
+        params: crate::program_vegetation::BranchNetwork,
+    },
+    LeafBlade {
+        params: crate::program_vegetation::LeafBlade,
+    },
+    Frond {
+        params: crate::program_vegetation::Frond,
+    },
+    RootFlare {
+        params: crate::program_vegetation::RootFlare,
+    },
     WallPath {
         params: crate::program_building::WallPath,
     },
@@ -3579,6 +3591,20 @@ impl Step {
                     params: params.compile(p)?,
                 }))
             }
+            Action::BranchNetwork { params } => {
+                Ok(Constructor::Mechanical(Operation::BranchNetwork {
+                    params: params.compile(p)?,
+                }))
+            }
+            Action::LeafBlade { params } => Ok(Constructor::Mechanical(Operation::LeafBlade {
+                params: params.compile(p)?,
+            })),
+            Action::Frond { params } => Ok(Constructor::Mechanical(Operation::Frond {
+                params: params.compile(p)?,
+            })),
+            Action::RootFlare { params } => Ok(Constructor::Mechanical(Operation::RootFlare {
+                params: params.compile(p)?,
+            })),
             Action::Stairs { params } => Ok(Constructor::Mechanical(Operation::Stairs {
                 params: params.compile(p)?,
             })),
@@ -3742,6 +3768,10 @@ impl Step {
             | Action::GameSurface { .. }
             | Action::Stairs { .. }
             | Action::WallPath { .. }
+            | Action::BranchNetwork { .. }
+            | Action::LeafBlade { .. }
+            | Action::Frond { .. }
+            | Action::RootFlare { .. }
             | Action::BuildingRoof { .. }
             | Action::StairFlights { .. }
             | Action::MultiSweep { .. }

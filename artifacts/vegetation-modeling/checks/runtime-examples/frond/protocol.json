@@ -1,0 +1,3718 @@
+[
+  {
+    "request": {
+      "command": "describe_operation",
+      "operation": "frond"
+    },
+    "response": {
+      "ok": true,
+      "result": {
+        "contract": {
+          "attribute_policy": "New explicit-material geometry has deterministic UV0 charts; no automatic UV1/colors. Leaf/frond are open sheets: use double-sided material intentionally when exporting foliage.",
+          "constraints": [
+            "vegetation_v1 native capability",
+            "One joined open triangulated disk: a sampled quadratic-arch rachis with 1..16 pairs or 2..32 alternating leaflets sharing actual rachis boundary edges. Positive length, widths, leaflet length, root_span and taper in (0,1].",
+            "Attachments use interior ordered start_fraction/end_fraction, with separated root spans clear of both ends. Uniform placement, taper 1 to authored tipward scale; forward_angle within +/-pi/3. Finite nonparallel direction/up. No RNG, thickness or botanical growth.",
+            "Authored inputs remain f64 through Scalar programs; published geometry uses ordinary f32. Finite, topology, represented collapse and intersection guards reject atomically. Source geometry/attributes preserved."
+          ],
+          "example": {
+            "kind": "frond",
+            "parameters": {
+              "params": {
+                "arch": 0.4,
+                "arrangement": "paired",
+                "direction": [
+                  0,
+                  1,
+                  0
+                ],
+                "end_fraction": 0.85,
+                "forward_angle": 0.25,
+                "leaflet_camber": 0.08,
+                "leaflet_length": 0.8,
+                "leaflet_pairs": 4,
+                "leaflet_width": 0.25,
+                "length": 4,
+                "material": 5,
+                "origin": [
+                  0,
+                  0,
+                  0
+                ],
+                "rachis_width": 0.12,
+                "root_span": 0.15,
+                "start_fraction": 0.15,
+                "taper": 0.35,
+                "up": [
+                  0,
+                  0,
+                  1
+                ]
+              }
+            }
+          },
+          "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal.",
+          "face_roles": [
+            "faces",
+            "rachis",
+            "leaflets",
+            "left_leaflets",
+            "right_leaflets",
+            "leaflets.N"
+          ],
+          "native_capability": "vegetation_v1",
+          "selection": "none; independent constructor"
+        },
+        "detailed_patch_support": false,
+        "examples": {
+          "direct_operation": {
+            "kind": "frond",
+            "parameters": {
+              "params": {
+                "arch": 0.4,
+                "arrangement": "paired",
+                "direction": [
+                  0,
+                  1,
+                  0
+                ],
+                "end_fraction": 0.85,
+                "forward_angle": 0.25,
+                "leaflet_camber": 0.08,
+                "leaflet_length": 0.8,
+                "leaflet_pairs": 4,
+                "leaflet_width": 0.25,
+                "length": 4,
+                "material": 5,
+                "origin": [
+                  0,
+                  0,
+                  0
+                ],
+                "rachis_width": 0.12,
+                "root_span": 0.15,
+                "start_fraction": 0.15,
+                "taper": 0.35,
+                "up": [
+                  0,
+                  0,
+                  1
+                ]
+              }
+            }
+          }
+        },
+        "inspection_envelope": {
+          "command": "character_surface",
+          "expected_revision": "current revision",
+          "request": "inspection_request"
+        },
+        "operation": "frond",
+        "preflight_supported": true,
+        "program_usage": "A program_edit belongs inside an edit action with a count-checked target; program_action is a complete action. Null means no same-named form.",
+        "schema_version": 1,
+        "schemas": {
+          "commit_receipt": {
+            "$defs": {
+              "EdgeId": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "EntityRef": {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/VertexId"
+                      },
+                      "kind": {
+                        "const": "vertex",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/EdgeId"
+                      },
+                      "kind": {
+                        "const": "edge",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "$ref": "#/$defs/FaceId"
+                      },
+                      "kind": {
+                        "const": "face",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              "FaceId": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "GoalResult": {
+                "additionalProperties": false,
+                "properties": {
+                  "index": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "measured": {
+                    "items": {
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "type": "array"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "passed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "index",
+                  "passed",
+                  "measured",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "GuardReport": {
+                "additionalProperties": false,
+                "properties": {
+                  "passed": {
+                    "type": "boolean"
+                  },
+                  "results": {
+                    "items": {
+                      "$ref": "#/$defs/GoalResult"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "passed",
+                  "results"
+                ],
+                "type": "object"
+              },
+              "Provenance": {
+                "additionalProperties": false,
+                "properties": {
+                  "backend": {
+                    "type": "string"
+                  },
+                  "created": {
+                    "items": {
+                      "$ref": "#/$defs/EntityRef"
+                    },
+                    "type": "array"
+                  },
+                  "face_ancestry": {
+                    "additionalProperties": false,
+                    "patternProperties": {
+                      "^\\d+$": {
+                        "items": {
+                          "$ref": "#/$defs/FaceId"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "operation_index": {
+                    "format": "uint",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "operation_version": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "output_roles": {
+                    "additionalProperties": {
+                      "$ref": "#/$defs/Selection"
+                    },
+                    "type": "object"
+                  },
+                  "program_step": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "removed": {
+                    "items": {
+                      "$ref": "#/$defs/EntityRef"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "operation_index",
+                  "operation_version",
+                  "backend",
+                  "created",
+                  "removed",
+                  "output_roles",
+                  "face_ancestry"
+                ],
+                "type": "object"
+              },
+              "Selection": {
+                "additionalProperties": false,
+                "properties": {
+                  "entities": {
+                    "items": {
+                      "$ref": "#/$defs/EntityRef"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "entities"
+                ],
+                "type": "object"
+              },
+              "VertexId": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "backend": {
+                "type": "string"
+              },
+              "goals": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/GuardReport"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "outputs": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/Selection"
+                },
+                "type": "object"
+              },
+              "provenance": {
+                "items": {
+                  "$ref": "#/$defs/Provenance"
+                },
+                "type": "array"
+              },
+              "replayed": {
+                "type": "boolean"
+              },
+              "request_id": {
+                "type": "string"
+              },
+              "revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "request_id",
+              "revision",
+              "backend",
+              "replayed",
+              "outputs",
+              "provenance"
+            ],
+            "title": "CommitReceipt",
+            "type": "object"
+          },
+          "inspection_report": null,
+          "inspection_request": null,
+          "operation": {
+            "$defs": {
+              "FrondParams": {
+                "additionalProperties": false,
+                "properties": {
+                  "arch": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "arrangement": {
+                    "$ref": "#/$defs/LeafletArrangement"
+                  },
+                  "direction": {
+                    "items": {
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  },
+                  "end_fraction": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "forward_angle": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "leaflet_camber": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "leaflet_length": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "leaflet_pairs": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "leaflet_width": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "length": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "material": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "origin": {
+                    "items": {
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  },
+                  "rachis_width": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "root_span": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "start_fraction": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "taper": {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "up": {
+                    "items": {
+                      "format": "double",
+                      "type": "number"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "origin",
+                  "direction",
+                  "up",
+                  "length",
+                  "arch",
+                  "rachis_width",
+                  "leaflet_pairs",
+                  "arrangement",
+                  "start_fraction",
+                  "end_fraction",
+                  "leaflet_length",
+                  "leaflet_width",
+                  "root_span",
+                  "forward_angle",
+                  "leaflet_camber",
+                  "taper",
+                  "material"
+                ],
+                "type": "object"
+              },
+              "LeafletArrangement": {
+                "enum": [
+                  "paired",
+                  "alternating"
+                ],
+                "type": "string"
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "frond",
+                "type": "string"
+              },
+              "parameters": {
+                "additionalProperties": false,
+                "properties": {
+                  "params": {
+                    "$ref": "#/$defs/FrondParams"
+                  }
+                },
+                "required": [
+                  "params"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "kind",
+              "parameters"
+            ],
+            "type": "object"
+          },
+          "program_action": {
+            "$defs": {
+              "Frond": {
+                "additionalProperties": false,
+                "properties": {
+                  "arch": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "arrangement": {
+                    "$ref": "#/$defs/LeafletArrangement"
+                  },
+                  "direction": {
+                    "items": {
+                      "$ref": "#/$defs/Scalar"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  },
+                  "end_fraction": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "forward_angle": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "leaflet_camber": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "leaflet_length": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "leaflet_pairs": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "leaflet_width": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "length": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "material": {
+                    "format": "uint32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "origin": {
+                    "items": {
+                      "$ref": "#/$defs/Scalar"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  },
+                  "rachis_width": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "root_span": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "start_fraction": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "taper": {
+                    "$ref": "#/$defs/Scalar"
+                  },
+                  "up": {
+                    "items": {
+                      "$ref": "#/$defs/Scalar"
+                    },
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "origin",
+                  "direction",
+                  "up",
+                  "length",
+                  "arch",
+                  "rachis_width",
+                  "leaflet_pairs",
+                  "arrangement",
+                  "start_fraction",
+                  "end_fraction",
+                  "leaflet_length",
+                  "leaflet_width",
+                  "root_span",
+                  "forward_angle",
+                  "leaflet_camber",
+                  "taper",
+                  "material"
+                ],
+                "type": "object"
+              },
+              "LeafletArrangement": {
+                "enum": [
+                  "paired",
+                  "alternating"
+                ],
+                "type": "string"
+              },
+              "ParameterRef": {
+                "additionalProperties": false,
+                "properties": {
+                  "offset": {
+                    "default": 0.0,
+                    "format": "double",
+                    "type": "number"
+                  },
+                  "parameter": {
+                    "type": "string"
+                  },
+                  "scale": {
+                    "default": 1.0,
+                    "format": "double",
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "parameter"
+                ],
+                "type": "object"
+              },
+              "Scalar": {
+                "anyOf": [
+                  {
+                    "format": "double",
+                    "type": "number"
+                  },
+                  {
+                    "$ref": "#/$defs/ParameterRef"
+                  }
+                ],
+                "description": "A literal or a bounded affine reference; no scripting or arbitrary expressions."
+              }
+            },
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "frond",
+                "type": "string"
+              },
+              "params": {
+                "$ref": "#/$defs/Frond"
+              }
+            },
+            "required": [
+              "kind",
+              "params"
+            ],
+            "type": "object"
+          },
+          "program_edit": null,
+          "selection_operation": null
+        }
+      }
+    }
+  },
+  {
+    "request": {
+      "command": "apply",
+      "request_id": "frond",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "command": "operation",
+          "operation": {
+            "kind": "frond",
+            "parameters": {
+              "params": {
+                "arch": 0.4,
+                "arrangement": "paired",
+                "direction": [
+                  0,
+                  1,
+                  0
+                ],
+                "end_fraction": 0.85,
+                "forward_angle": 0.25,
+                "leaflet_camber": 0.08,
+                "leaflet_length": 0.8,
+                "leaflet_pairs": 4,
+                "leaflet_width": 0.25,
+                "length": 4,
+                "material": 5,
+                "origin": [
+                  0,
+                  0,
+                  0
+                ],
+                "rachis_width": 0.12,
+                "root_span": 0.15,
+                "start_fraction": 0.15,
+                "taper": 0.35,
+                "up": [
+                  0,
+                  0,
+                  1
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "response": {
+      "ok": true,
+      "result": {
+        "current_revision": 1,
+        "receipt": {
+          "backend": "explicit-reference",
+          "outputs": {
+            "edges.boundary": {
+              "entities": [
+                {
+                  "id": 87,
+                  "kind": "edge"
+                },
+                {
+                  "id": 88,
+                  "kind": "edge"
+                },
+                {
+                  "id": 90,
+                  "kind": "edge"
+                },
+                {
+                  "id": 94,
+                  "kind": "edge"
+                },
+                {
+                  "id": 97,
+                  "kind": "edge"
+                },
+                {
+                  "id": 99,
+                  "kind": "edge"
+                },
+                {
+                  "id": 101,
+                  "kind": "edge"
+                },
+                {
+                  "id": 102,
+                  "kind": "edge"
+                },
+                {
+                  "id": 104,
+                  "kind": "edge"
+                },
+                {
+                  "id": 108,
+                  "kind": "edge"
+                },
+                {
+                  "id": 111,
+                  "kind": "edge"
+                },
+                {
+                  "id": 113,
+                  "kind": "edge"
+                },
+                {
+                  "id": 115,
+                  "kind": "edge"
+                },
+                {
+                  "id": 116,
+                  "kind": "edge"
+                },
+                {
+                  "id": 118,
+                  "kind": "edge"
+                },
+                {
+                  "id": 122,
+                  "kind": "edge"
+                },
+                {
+                  "id": 125,
+                  "kind": "edge"
+                },
+                {
+                  "id": 127,
+                  "kind": "edge"
+                },
+                {
+                  "id": 129,
+                  "kind": "edge"
+                },
+                {
+                  "id": 130,
+                  "kind": "edge"
+                },
+                {
+                  "id": 132,
+                  "kind": "edge"
+                },
+                {
+                  "id": 136,
+                  "kind": "edge"
+                },
+                {
+                  "id": 139,
+                  "kind": "edge"
+                },
+                {
+                  "id": 141,
+                  "kind": "edge"
+                },
+                {
+                  "id": 143,
+                  "kind": "edge"
+                },
+                {
+                  "id": 144,
+                  "kind": "edge"
+                },
+                {
+                  "id": 146,
+                  "kind": "edge"
+                },
+                {
+                  "id": 147,
+                  "kind": "edge"
+                },
+                {
+                  "id": 149,
+                  "kind": "edge"
+                },
+                {
+                  "id": 150,
+                  "kind": "edge"
+                },
+                {
+                  "id": 152,
+                  "kind": "edge"
+                },
+                {
+                  "id": 153,
+                  "kind": "edge"
+                },
+                {
+                  "id": 155,
+                  "kind": "edge"
+                },
+                {
+                  "id": 156,
+                  "kind": "edge"
+                },
+                {
+                  "id": 158,
+                  "kind": "edge"
+                },
+                {
+                  "id": 159,
+                  "kind": "edge"
+                },
+                {
+                  "id": 161,
+                  "kind": "edge"
+                },
+                {
+                  "id": 162,
+                  "kind": "edge"
+                },
+                {
+                  "id": 164,
+                  "kind": "edge"
+                },
+                {
+                  "id": 165,
+                  "kind": "edge"
+                },
+                {
+                  "id": 167,
+                  "kind": "edge"
+                },
+                {
+                  "id": 168,
+                  "kind": "edge"
+                },
+                {
+                  "id": 170,
+                  "kind": "edge"
+                },
+                {
+                  "id": 171,
+                  "kind": "edge"
+                }
+              ]
+            },
+            "faces": {
+              "entities": [
+                {
+                  "id": 21,
+                  "kind": "face"
+                },
+                {
+                  "id": 22,
+                  "kind": "face"
+                },
+                {
+                  "id": 23,
+                  "kind": "face"
+                },
+                {
+                  "id": 24,
+                  "kind": "face"
+                },
+                {
+                  "id": 25,
+                  "kind": "face"
+                },
+                {
+                  "id": 26,
+                  "kind": "face"
+                },
+                {
+                  "id": 27,
+                  "kind": "face"
+                },
+                {
+                  "id": 28,
+                  "kind": "face"
+                },
+                {
+                  "id": 29,
+                  "kind": "face"
+                },
+                {
+                  "id": 30,
+                  "kind": "face"
+                },
+                {
+                  "id": 31,
+                  "kind": "face"
+                },
+                {
+                  "id": 32,
+                  "kind": "face"
+                },
+                {
+                  "id": 33,
+                  "kind": "face"
+                },
+                {
+                  "id": 34,
+                  "kind": "face"
+                },
+                {
+                  "id": 35,
+                  "kind": "face"
+                },
+                {
+                  "id": 36,
+                  "kind": "face"
+                },
+                {
+                  "id": 37,
+                  "kind": "face"
+                },
+                {
+                  "id": 38,
+                  "kind": "face"
+                },
+                {
+                  "id": 42,
+                  "kind": "face"
+                },
+                {
+                  "id": 43,
+                  "kind": "face"
+                },
+                {
+                  "id": 44,
+                  "kind": "face"
+                },
+                {
+                  "id": 48,
+                  "kind": "face"
+                },
+                {
+                  "id": 49,
+                  "kind": "face"
+                },
+                {
+                  "id": 50,
+                  "kind": "face"
+                },
+                {
+                  "id": 54,
+                  "kind": "face"
+                },
+                {
+                  "id": 55,
+                  "kind": "face"
+                },
+                {
+                  "id": 56,
+                  "kind": "face"
+                },
+                {
+                  "id": 60,
+                  "kind": "face"
+                },
+                {
+                  "id": 61,
+                  "kind": "face"
+                },
+                {
+                  "id": 62,
+                  "kind": "face"
+                },
+                {
+                  "id": 66,
+                  "kind": "face"
+                },
+                {
+                  "id": 67,
+                  "kind": "face"
+                },
+                {
+                  "id": 68,
+                  "kind": "face"
+                },
+                {
+                  "id": 72,
+                  "kind": "face"
+                },
+                {
+                  "id": 73,
+                  "kind": "face"
+                },
+                {
+                  "id": 74,
+                  "kind": "face"
+                },
+                {
+                  "id": 78,
+                  "kind": "face"
+                },
+                {
+                  "id": 79,
+                  "kind": "face"
+                },
+                {
+                  "id": 80,
+                  "kind": "face"
+                },
+                {
+                  "id": 84,
+                  "kind": "face"
+                },
+                {
+                  "id": 85,
+                  "kind": "face"
+                },
+                {
+                  "id": 86,
+                  "kind": "face"
+                }
+              ]
+            },
+            "leaflets": {
+              "entities": [
+                {
+                  "id": 42,
+                  "kind": "face"
+                },
+                {
+                  "id": 43,
+                  "kind": "face"
+                },
+                {
+                  "id": 44,
+                  "kind": "face"
+                },
+                {
+                  "id": 48,
+                  "kind": "face"
+                },
+                {
+                  "id": 49,
+                  "kind": "face"
+                },
+                {
+                  "id": 50,
+                  "kind": "face"
+                },
+                {
+                  "id": 54,
+                  "kind": "face"
+                },
+                {
+                  "id": 55,
+                  "kind": "face"
+                },
+                {
+                  "id": 56,
+                  "kind": "face"
+                },
+                {
+                  "id": 60,
+                  "kind": "face"
+                },
+                {
+                  "id": 61,
+                  "kind": "face"
+                },
+                {
+                  "id": 62,
+                  "kind": "face"
+                },
+                {
+                  "id": 66,
+                  "kind": "face"
+                },
+                {
+                  "id": 67,
+                  "kind": "face"
+                },
+                {
+                  "id": 68,
+                  "kind": "face"
+                },
+                {
+                  "id": 72,
+                  "kind": "face"
+                },
+                {
+                  "id": 73,
+                  "kind": "face"
+                },
+                {
+                  "id": 74,
+                  "kind": "face"
+                },
+                {
+                  "id": 78,
+                  "kind": "face"
+                },
+                {
+                  "id": 79,
+                  "kind": "face"
+                },
+                {
+                  "id": 80,
+                  "kind": "face"
+                },
+                {
+                  "id": 84,
+                  "kind": "face"
+                },
+                {
+                  "id": 85,
+                  "kind": "face"
+                },
+                {
+                  "id": 86,
+                  "kind": "face"
+                }
+              ]
+            },
+            "leaflets.0": {
+              "entities": [
+                {
+                  "id": 42,
+                  "kind": "face"
+                },
+                {
+                  "id": 43,
+                  "kind": "face"
+                },
+                {
+                  "id": 44,
+                  "kind": "face"
+                }
+              ]
+            },
+            "leaflets.1": {
+              "entities": [
+                {
+                  "id": 48,
+                  "kind": "face"
+                },
+                {
+                  "id": 49,
+                  "kind": "face"
+                },
+                {
+                  "id": 50,
+                  "kind": "face"
+                }
+              ]
+            },
+            "leaflets.2": {
+              "entities": [
+                {
+                  "id": 54,
+                  "kind": "face"
+                },
+                {
+                  "id": 55,
+                  "kind": "face"
+                },
+                {
+                  "id": 56,
+                  "kind": "face"
+                }
+              ]
+            },
+            "leaflets.3": {
+              "entities": [
+                {
+                  "id": 60,
+                  "kind": "face"
+                },
+                {
+                  "id": 61,
+                  "kind": "face"
+                },
+                {
+                  "id": 62,
+                  "kind": "face"
+                }
+              ]
+            },
+            "leaflets.4": {
+              "entities": [
+                {
+                  "id": 66,
+                  "kind": "face"
+                },
+                {
+                  "id": 67,
+                  "kind": "face"
+                },
+                {
+                  "id": 68,
+                  "kind": "face"
+                }
+              ]
+            },
+            "leaflets.5": {
+              "entities": [
+                {
+                  "id": 72,
+                  "kind": "face"
+                },
+                {
+                  "id": 73,
+                  "kind": "face"
+                },
+                {
+                  "id": 74,
+                  "kind": "face"
+                }
+              ]
+            },
+            "leaflets.6": {
+              "entities": [
+                {
+                  "id": 78,
+                  "kind": "face"
+                },
+                {
+                  "id": 79,
+                  "kind": "face"
+                },
+                {
+                  "id": 80,
+                  "kind": "face"
+                }
+              ]
+            },
+            "leaflets.7": {
+              "entities": [
+                {
+                  "id": 84,
+                  "kind": "face"
+                },
+                {
+                  "id": 85,
+                  "kind": "face"
+                },
+                {
+                  "id": 86,
+                  "kind": "face"
+                }
+              ]
+            },
+            "left_leaflets": {
+              "entities": [
+                {
+                  "id": 42,
+                  "kind": "face"
+                },
+                {
+                  "id": 43,
+                  "kind": "face"
+                },
+                {
+                  "id": 44,
+                  "kind": "face"
+                },
+                {
+                  "id": 54,
+                  "kind": "face"
+                },
+                {
+                  "id": 55,
+                  "kind": "face"
+                },
+                {
+                  "id": 56,
+                  "kind": "face"
+                },
+                {
+                  "id": 66,
+                  "kind": "face"
+                },
+                {
+                  "id": 67,
+                  "kind": "face"
+                },
+                {
+                  "id": 68,
+                  "kind": "face"
+                },
+                {
+                  "id": 78,
+                  "kind": "face"
+                },
+                {
+                  "id": 79,
+                  "kind": "face"
+                },
+                {
+                  "id": 80,
+                  "kind": "face"
+                }
+              ]
+            },
+            "rachis": {
+              "entities": [
+                {
+                  "id": 21,
+                  "kind": "face"
+                },
+                {
+                  "id": 22,
+                  "kind": "face"
+                },
+                {
+                  "id": 23,
+                  "kind": "face"
+                },
+                {
+                  "id": 24,
+                  "kind": "face"
+                },
+                {
+                  "id": 25,
+                  "kind": "face"
+                },
+                {
+                  "id": 26,
+                  "kind": "face"
+                },
+                {
+                  "id": 27,
+                  "kind": "face"
+                },
+                {
+                  "id": 28,
+                  "kind": "face"
+                },
+                {
+                  "id": 29,
+                  "kind": "face"
+                },
+                {
+                  "id": 30,
+                  "kind": "face"
+                },
+                {
+                  "id": 31,
+                  "kind": "face"
+                },
+                {
+                  "id": 32,
+                  "kind": "face"
+                },
+                {
+                  "id": 33,
+                  "kind": "face"
+                },
+                {
+                  "id": 34,
+                  "kind": "face"
+                },
+                {
+                  "id": 35,
+                  "kind": "face"
+                },
+                {
+                  "id": 36,
+                  "kind": "face"
+                },
+                {
+                  "id": 37,
+                  "kind": "face"
+                },
+                {
+                  "id": 38,
+                  "kind": "face"
+                }
+              ]
+            },
+            "right_leaflets": {
+              "entities": [
+                {
+                  "id": 48,
+                  "kind": "face"
+                },
+                {
+                  "id": 49,
+                  "kind": "face"
+                },
+                {
+                  "id": 50,
+                  "kind": "face"
+                },
+                {
+                  "id": 60,
+                  "kind": "face"
+                },
+                {
+                  "id": 61,
+                  "kind": "face"
+                },
+                {
+                  "id": 62,
+                  "kind": "face"
+                },
+                {
+                  "id": 72,
+                  "kind": "face"
+                },
+                {
+                  "id": 73,
+                  "kind": "face"
+                },
+                {
+                  "id": 74,
+                  "kind": "face"
+                },
+                {
+                  "id": 84,
+                  "kind": "face"
+                },
+                {
+                  "id": 85,
+                  "kind": "face"
+                },
+                {
+                  "id": 86,
+                  "kind": "face"
+                }
+              ]
+            },
+            "vertices.border": {
+              "entities": [
+                {
+                  "id": 1,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 2,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 3,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 4,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 5,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 6,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 7,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 8,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 9,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 10,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 11,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 12,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 13,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 14,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 15,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 16,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 17,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 18,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 19,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 20,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 39,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 40,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 41,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 45,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 46,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 47,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 51,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 52,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 53,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 57,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 58,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 59,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 63,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 64,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 65,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 69,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 70,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 71,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 75,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 76,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 77,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 81,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 82,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 83,
+                  "kind": "vertex"
+                }
+              ]
+            },
+            "vertices.created": {
+              "entities": [
+                {
+                  "id": 1,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 2,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 3,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 4,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 5,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 6,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 7,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 8,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 9,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 10,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 11,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 12,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 13,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 14,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 15,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 16,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 17,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 18,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 19,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 20,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 39,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 40,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 41,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 45,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 46,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 47,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 51,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 52,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 53,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 57,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 58,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 59,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 63,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 64,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 65,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 69,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 70,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 71,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 75,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 76,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 77,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 81,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 82,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 83,
+                  "kind": "vertex"
+                }
+              ]
+            }
+          },
+          "provenance": [
+            {
+              "backend": "explicit-reference",
+              "created": [
+                {
+                  "id": 1,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 2,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 3,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 4,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 5,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 6,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 7,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 8,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 9,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 10,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 11,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 12,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 13,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 14,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 15,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 16,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 17,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 18,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 19,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 20,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 39,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 40,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 41,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 45,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 46,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 47,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 51,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 52,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 53,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 57,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 58,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 59,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 63,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 64,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 65,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 69,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 70,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 71,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 75,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 76,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 77,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 81,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 82,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 83,
+                  "kind": "vertex"
+                },
+                {
+                  "id": 87,
+                  "kind": "edge"
+                },
+                {
+                  "id": 88,
+                  "kind": "edge"
+                },
+                {
+                  "id": 89,
+                  "kind": "edge"
+                },
+                {
+                  "id": 90,
+                  "kind": "edge"
+                },
+                {
+                  "id": 91,
+                  "kind": "edge"
+                },
+                {
+                  "id": 92,
+                  "kind": "edge"
+                },
+                {
+                  "id": 93,
+                  "kind": "edge"
+                },
+                {
+                  "id": 94,
+                  "kind": "edge"
+                },
+                {
+                  "id": 95,
+                  "kind": "edge"
+                },
+                {
+                  "id": 96,
+                  "kind": "edge"
+                },
+                {
+                  "id": 97,
+                  "kind": "edge"
+                },
+                {
+                  "id": 98,
+                  "kind": "edge"
+                },
+                {
+                  "id": 99,
+                  "kind": "edge"
+                },
+                {
+                  "id": 100,
+                  "kind": "edge"
+                },
+                {
+                  "id": 101,
+                  "kind": "edge"
+                },
+                {
+                  "id": 102,
+                  "kind": "edge"
+                },
+                {
+                  "id": 103,
+                  "kind": "edge"
+                },
+                {
+                  "id": 104,
+                  "kind": "edge"
+                },
+                {
+                  "id": 105,
+                  "kind": "edge"
+                },
+                {
+                  "id": 106,
+                  "kind": "edge"
+                },
+                {
+                  "id": 107,
+                  "kind": "edge"
+                },
+                {
+                  "id": 108,
+                  "kind": "edge"
+                },
+                {
+                  "id": 109,
+                  "kind": "edge"
+                },
+                {
+                  "id": 110,
+                  "kind": "edge"
+                },
+                {
+                  "id": 111,
+                  "kind": "edge"
+                },
+                {
+                  "id": 112,
+                  "kind": "edge"
+                },
+                {
+                  "id": 113,
+                  "kind": "edge"
+                },
+                {
+                  "id": 114,
+                  "kind": "edge"
+                },
+                {
+                  "id": 115,
+                  "kind": "edge"
+                },
+                {
+                  "id": 116,
+                  "kind": "edge"
+                },
+                {
+                  "id": 117,
+                  "kind": "edge"
+                },
+                {
+                  "id": 118,
+                  "kind": "edge"
+                },
+                {
+                  "id": 119,
+                  "kind": "edge"
+                },
+                {
+                  "id": 120,
+                  "kind": "edge"
+                },
+                {
+                  "id": 121,
+                  "kind": "edge"
+                },
+                {
+                  "id": 122,
+                  "kind": "edge"
+                },
+                {
+                  "id": 123,
+                  "kind": "edge"
+                },
+                {
+                  "id": 124,
+                  "kind": "edge"
+                },
+                {
+                  "id": 125,
+                  "kind": "edge"
+                },
+                {
+                  "id": 126,
+                  "kind": "edge"
+                },
+                {
+                  "id": 127,
+                  "kind": "edge"
+                },
+                {
+                  "id": 128,
+                  "kind": "edge"
+                },
+                {
+                  "id": 129,
+                  "kind": "edge"
+                },
+                {
+                  "id": 130,
+                  "kind": "edge"
+                },
+                {
+                  "id": 131,
+                  "kind": "edge"
+                },
+                {
+                  "id": 132,
+                  "kind": "edge"
+                },
+                {
+                  "id": 133,
+                  "kind": "edge"
+                },
+                {
+                  "id": 134,
+                  "kind": "edge"
+                },
+                {
+                  "id": 135,
+                  "kind": "edge"
+                },
+                {
+                  "id": 136,
+                  "kind": "edge"
+                },
+                {
+                  "id": 137,
+                  "kind": "edge"
+                },
+                {
+                  "id": 138,
+                  "kind": "edge"
+                },
+                {
+                  "id": 139,
+                  "kind": "edge"
+                },
+                {
+                  "id": 140,
+                  "kind": "edge"
+                },
+                {
+                  "id": 141,
+                  "kind": "edge"
+                },
+                {
+                  "id": 142,
+                  "kind": "edge"
+                },
+                {
+                  "id": 143,
+                  "kind": "edge"
+                },
+                {
+                  "id": 144,
+                  "kind": "edge"
+                },
+                {
+                  "id": 145,
+                  "kind": "edge"
+                },
+                {
+                  "id": 146,
+                  "kind": "edge"
+                },
+                {
+                  "id": 147,
+                  "kind": "edge"
+                },
+                {
+                  "id": 148,
+                  "kind": "edge"
+                },
+                {
+                  "id": 149,
+                  "kind": "edge"
+                },
+                {
+                  "id": 150,
+                  "kind": "edge"
+                },
+                {
+                  "id": 151,
+                  "kind": "edge"
+                },
+                {
+                  "id": 152,
+                  "kind": "edge"
+                },
+                {
+                  "id": 153,
+                  "kind": "edge"
+                },
+                {
+                  "id": 154,
+                  "kind": "edge"
+                },
+                {
+                  "id": 155,
+                  "kind": "edge"
+                },
+                {
+                  "id": 156,
+                  "kind": "edge"
+                },
+                {
+                  "id": 157,
+                  "kind": "edge"
+                },
+                {
+                  "id": 158,
+                  "kind": "edge"
+                },
+                {
+                  "id": 159,
+                  "kind": "edge"
+                },
+                {
+                  "id": 160,
+                  "kind": "edge"
+                },
+                {
+                  "id": 161,
+                  "kind": "edge"
+                },
+                {
+                  "id": 162,
+                  "kind": "edge"
+                },
+                {
+                  "id": 163,
+                  "kind": "edge"
+                },
+                {
+                  "id": 164,
+                  "kind": "edge"
+                },
+                {
+                  "id": 165,
+                  "kind": "edge"
+                },
+                {
+                  "id": 166,
+                  "kind": "edge"
+                },
+                {
+                  "id": 167,
+                  "kind": "edge"
+                },
+                {
+                  "id": 168,
+                  "kind": "edge"
+                },
+                {
+                  "id": 169,
+                  "kind": "edge"
+                },
+                {
+                  "id": 170,
+                  "kind": "edge"
+                },
+                {
+                  "id": 171,
+                  "kind": "edge"
+                },
+                {
+                  "id": 21,
+                  "kind": "face"
+                },
+                {
+                  "id": 22,
+                  "kind": "face"
+                },
+                {
+                  "id": 23,
+                  "kind": "face"
+                },
+                {
+                  "id": 24,
+                  "kind": "face"
+                },
+                {
+                  "id": 25,
+                  "kind": "face"
+                },
+                {
+                  "id": 26,
+                  "kind": "face"
+                },
+                {
+                  "id": 27,
+                  "kind": "face"
+                },
+                {
+                  "id": 28,
+                  "kind": "face"
+                },
+                {
+                  "id": 29,
+                  "kind": "face"
+                },
+                {
+                  "id": 30,
+                  "kind": "face"
+                },
+                {
+                  "id": 31,
+                  "kind": "face"
+                },
+                {
+                  "id": 32,
+                  "kind": "face"
+                },
+                {
+                  "id": 33,
+                  "kind": "face"
+                },
+                {
+                  "id": 34,
+                  "kind": "face"
+                },
+                {
+                  "id": 35,
+                  "kind": "face"
+                },
+                {
+                  "id": 36,
+                  "kind": "face"
+                },
+                {
+                  "id": 37,
+                  "kind": "face"
+                },
+                {
+                  "id": 38,
+                  "kind": "face"
+                },
+                {
+                  "id": 42,
+                  "kind": "face"
+                },
+                {
+                  "id": 43,
+                  "kind": "face"
+                },
+                {
+                  "id": 44,
+                  "kind": "face"
+                },
+                {
+                  "id": 48,
+                  "kind": "face"
+                },
+                {
+                  "id": 49,
+                  "kind": "face"
+                },
+                {
+                  "id": 50,
+                  "kind": "face"
+                },
+                {
+                  "id": 54,
+                  "kind": "face"
+                },
+                {
+                  "id": 55,
+                  "kind": "face"
+                },
+                {
+                  "id": 56,
+                  "kind": "face"
+                },
+                {
+                  "id": 60,
+                  "kind": "face"
+                },
+                {
+                  "id": 61,
+                  "kind": "face"
+                },
+                {
+                  "id": 62,
+                  "kind": "face"
+                },
+                {
+                  "id": 66,
+                  "kind": "face"
+                },
+                {
+                  "id": 67,
+                  "kind": "face"
+                },
+                {
+                  "id": 68,
+                  "kind": "face"
+                },
+                {
+                  "id": 72,
+                  "kind": "face"
+                },
+                {
+                  "id": 73,
+                  "kind": "face"
+                },
+                {
+                  "id": 74,
+                  "kind": "face"
+                },
+                {
+                  "id": 78,
+                  "kind": "face"
+                },
+                {
+                  "id": 79,
+                  "kind": "face"
+                },
+                {
+                  "id": 80,
+                  "kind": "face"
+                },
+                {
+                  "id": 84,
+                  "kind": "face"
+                },
+                {
+                  "id": 85,
+                  "kind": "face"
+                },
+                {
+                  "id": 86,
+                  "kind": "face"
+                }
+              ],
+              "face_ancestry": {
+                "21": [],
+                "22": [],
+                "23": [],
+                "24": [],
+                "25": [],
+                "26": [],
+                "27": [],
+                "28": [],
+                "29": [],
+                "30": [],
+                "31": [],
+                "32": [],
+                "33": [],
+                "34": [],
+                "35": [],
+                "36": [],
+                "37": [],
+                "38": [],
+                "42": [],
+                "43": [],
+                "44": [],
+                "48": [],
+                "49": [],
+                "50": [],
+                "54": [],
+                "55": [],
+                "56": [],
+                "60": [],
+                "61": [],
+                "62": [],
+                "66": [],
+                "67": [],
+                "68": [],
+                "72": [],
+                "73": [],
+                "74": [],
+                "78": [],
+                "79": [],
+                "80": [],
+                "84": [],
+                "85": [],
+                "86": []
+              },
+              "operation_index": 0,
+              "operation_version": 1,
+              "output_roles": {
+                "edges.boundary": {
+                  "entities": [
+                    {
+                      "id": 87,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 88,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 90,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 94,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 97,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 99,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 101,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 102,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 104,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 108,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 111,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 113,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 115,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 116,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 118,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 122,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 125,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 127,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 129,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 130,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 132,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 136,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 139,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 141,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 143,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 144,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 146,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 147,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 149,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 150,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 152,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 153,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 155,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 156,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 158,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 159,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 161,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 162,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 164,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 165,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 167,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 168,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 170,
+                      "kind": "edge"
+                    },
+                    {
+                      "id": 171,
+                      "kind": "edge"
+                    }
+                  ]
+                },
+                "faces": {
+                  "entities": [
+                    {
+                      "id": 21,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 22,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 23,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 24,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 25,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 26,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 27,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 28,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 29,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 30,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 31,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 32,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 33,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 34,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 35,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 36,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 37,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 38,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 42,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 43,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 44,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 48,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 49,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 50,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 54,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 55,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 56,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 60,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 61,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 62,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 66,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 67,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 68,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 72,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 73,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 74,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 78,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 79,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 80,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 84,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 85,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 86,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "leaflets": {
+                  "entities": [
+                    {
+                      "id": 42,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 43,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 44,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 48,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 49,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 50,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 54,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 55,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 56,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 60,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 61,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 62,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 66,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 67,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 68,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 72,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 73,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 74,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 78,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 79,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 80,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 84,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 85,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 86,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "leaflets.0": {
+                  "entities": [
+                    {
+                      "id": 42,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 43,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 44,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "leaflets.1": {
+                  "entities": [
+                    {
+                      "id": 48,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 49,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 50,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "leaflets.2": {
+                  "entities": [
+                    {
+                      "id": 54,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 55,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 56,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "leaflets.3": {
+                  "entities": [
+                    {
+                      "id": 60,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 61,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 62,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "leaflets.4": {
+                  "entities": [
+                    {
+                      "id": 66,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 67,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 68,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "leaflets.5": {
+                  "entities": [
+                    {
+                      "id": 72,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 73,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 74,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "leaflets.6": {
+                  "entities": [
+                    {
+                      "id": 78,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 79,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 80,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "leaflets.7": {
+                  "entities": [
+                    {
+                      "id": 84,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 85,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 86,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "left_leaflets": {
+                  "entities": [
+                    {
+                      "id": 42,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 43,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 44,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 54,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 55,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 56,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 66,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 67,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 68,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 78,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 79,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 80,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "rachis": {
+                  "entities": [
+                    {
+                      "id": 21,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 22,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 23,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 24,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 25,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 26,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 27,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 28,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 29,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 30,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 31,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 32,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 33,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 34,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 35,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 36,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 37,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 38,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "right_leaflets": {
+                  "entities": [
+                    {
+                      "id": 48,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 49,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 50,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 60,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 61,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 62,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 72,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 73,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 74,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 84,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 85,
+                      "kind": "face"
+                    },
+                    {
+                      "id": 86,
+                      "kind": "face"
+                    }
+                  ]
+                },
+                "vertices.border": {
+                  "entities": [
+                    {
+                      "id": 1,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 2,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 3,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 4,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 5,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 6,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 7,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 8,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 9,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 10,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 11,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 12,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 13,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 14,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 15,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 16,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 17,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 18,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 19,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 20,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 39,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 40,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 41,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 45,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 46,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 47,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 51,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 52,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 53,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 57,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 58,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 59,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 63,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 64,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 65,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 69,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 70,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 71,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 75,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 76,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 77,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 81,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 82,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 83,
+                      "kind": "vertex"
+                    }
+                  ]
+                },
+                "vertices.created": {
+                  "entities": [
+                    {
+                      "id": 1,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 2,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 3,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 4,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 5,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 6,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 7,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 8,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 9,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 10,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 11,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 12,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 13,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 14,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 15,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 16,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 17,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 18,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 19,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 20,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 39,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 40,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 41,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 45,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 46,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 47,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 51,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 52,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 53,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 57,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 58,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 59,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 63,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 64,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 65,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 69,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 70,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 71,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 75,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 76,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 77,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 81,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 82,
+                      "kind": "vertex"
+                    },
+                    {
+                      "id": 83,
+                      "kind": "vertex"
+                    }
+                  ]
+                }
+              },
+              "removed": []
+            }
+          ],
+          "replayed": false,
+          "request_id": "frond",
+          "revision": 1
+        }
+      }
+    }
+  }
+]

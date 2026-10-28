@@ -1020,6 +1020,11 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "vegetation_v1",
+        diagnostic: "vegetation constructors require vegetation_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_vegetation, uses_vegetation, uses_vegetation),
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -2999,4 +3004,20 @@ fn uses_building_shell<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed building shell serializes"))
+}
+
+fn uses_vegetation<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some("branch_network" | "leaf_blade" | "frond" | "root_flare")
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed vegetation serializes"))
 }

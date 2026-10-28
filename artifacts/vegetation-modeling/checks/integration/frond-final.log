@@ -1,0 +1,11 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.50s
+     Running unittests src/lib.rs (target/debug/deps/mesh_model-564e502541d96a78)
+
+running 3 tests
+test frond::tests::root_overlap_leaf_overlap_and_precision_collapse_reject ... ok
+test frond::tests::taper_and_arch_change_authored_geometry_and_preserve_source ... ok
+test frond::tests::paired_and_alternating_are_single_joined_disks_with_named_leaflets ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 213 filtered out; finished in 0.13s
+

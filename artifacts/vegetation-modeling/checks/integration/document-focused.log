@@ -1,0 +1,24 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 13s
+     Running tests/vegetation.rs (target/debug/deps/vegetation-ecc6db467138ced1)
+
+running 1 test
+test vegetation_preview_replay_regenerate_atomic_failure_and_native_recovery ... FAILED
+
+failures:
+
+---- vegetation_preview_replay_regenerate_atomic_failure_and_native_recovery stdout ----
+
+thread 'vegetation_preview_replay_regenerate_atomic_failure_and_native_recovery' (93645472) panicked at crates/mesh-document/tests/vegetation.rs:113:9:
+assertion failed: !description["contract"].is_null()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    vegetation_preview_replay_regenerate_atomic_failure_and_native_recovery
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+error: test failed, to rerun pass `-p mesh-document --test vegetation`

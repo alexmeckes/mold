@@ -3,6 +3,7 @@
 pub mod adaptive_quad_bridge;
 pub mod arap_deform;
 pub mod authored_surface_profiles;
+pub mod branch_network;
 pub mod branch_surface;
 pub mod building_roof;
 pub mod character_detail;
@@ -13,12 +14,15 @@ pub mod character_skin;
 pub mod character_topology;
 pub mod character_weights;
 pub mod connected_quad_bevel;
+pub mod frond;
+pub mod leaf_blade;
 pub mod quad_bevel_route;
 pub mod quad_bevel_route_controls;
 pub mod quad_detail_graph;
 pub mod quad_profile_graph;
 pub mod quad_profile_network;
 pub mod retaining_wall;
+pub mod root_flare;
 pub mod stair_flights;
 pub mod stairs;
 pub mod surface_profile_network;
@@ -475,6 +479,18 @@ pub enum Operation {
     },
     WallPath {
         params: wall_path::WallPathParams,
+    },
+    BranchNetwork {
+        params: branch_network::BranchNetworkParams,
+    },
+    LeafBlade {
+        params: leaf_blade::LeafBladeParams,
+    },
+    Frond {
+        params: frond::FrondParams,
+    },
+    RootFlare {
+        params: root_flare::RootFlareParams,
     },
     BuildingRoof {
         params: building_roof::BuildingRoofParams,
@@ -2051,6 +2067,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             return retaining_wall::plan(source, faces, params);
         }
         Operation::Stairs { params } => return stairs::plan(source, params),
+        Operation::BranchNetwork { params } => return branch_network::plan(source, params),
+        Operation::LeafBlade { params } => return leaf_blade::plan(source, params),
+        Operation::Frond { params } => return frond::plan(source, params),
+        Operation::RootFlare { params } => return root_flare::plan(source, params),
         Operation::WallPath { params } => return wall_path::plan(source, params),
         Operation::BuildingRoof { params } => return building_roof::plan(source, params),
         Operation::StairFlights { params } => return stair_flights::plan(source, params),
@@ -2881,6 +2901,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::RetainingWall { .. }
         | Operation::Stairs { .. }
         | Operation::WallPath { .. }
+        | Operation::BranchNetwork { .. }
+        | Operation::LeafBlade { .. }
+        | Operation::Frond { .. }
+        | Operation::RootFlare { .. }
         | Operation::BuildingRoof { .. }
         | Operation::StairFlights { .. }
         | Operation::TerrainGrade { .. }

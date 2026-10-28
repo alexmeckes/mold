@@ -1,0 +1,10 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.69s
+     Running tests/vegetation.rs (target/debug/deps/vegetation-ecc6db467138ced1)
+
+running 1 test
+test vegetation_preview_replay_regenerate_atomic_failure_and_native_recovery ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 16.22s
+

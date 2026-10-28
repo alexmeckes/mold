@@ -180,6 +180,8 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Graded hillside courtyard](environment-courtyard.md): edited terrain, irregular footing, curved approach, shared Y channel and current-state recovery.
 - [Current-state checkpoints](current-state-checkpoints.md): exact current content with explicit saved-copy history retirement.
 - [Uneven hillside cottage, conforming paths and three tree variants](environment-hillside.md)
+- [Native vegetation constructors](vegetation-modeling.md): joined Y networks, leaves, fronds and root flares.
+- [Woodland workflow](environment-woodland.md): changed plants beside an unchanged house.
 - [Parameterized stylized trees](tree-controls.md)
 - [Coupled building controls, sloped foundations and placement checks](environment-building.md)
 

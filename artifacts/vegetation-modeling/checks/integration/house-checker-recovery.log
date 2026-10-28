@@ -1,0 +1,7 @@
+{
+  "parts": 12,
+  "exact_geometry_connectivity_attributes": true,
+  "id_offset": 8891,
+  "allocation_high_water_excluded": true
+}
+PASS exact original CPU baseline/changed geometry, connectivity, attributes and placements; fresh revision-scoped IDs

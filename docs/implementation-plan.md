@@ -1,6 +1,15 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [building shell modeling](building-shell-modeling.md): joined
+Current work: [vegetation modeling](vegetation-modeling.md): shared single-Y
+branch networks, sampled leaf blades, joined paired/alternating fronds and lobed
+root flares. Direct operations, f64 Scalar actions, named outputs and native
+recovery are integrated. The [woodland workflow](environment-woodland.md) combines
+these tools beside the unchanged house. Both cases pass CPU and Metal with exact
+source meshes, IDs, assemblies and GLBs. [Retained verification](../artifacts/vegetation-modeling/verification.md)
+records independent geometry/recovery gates and corrected verifier assumptions.
+Optimization remains paused.
+
+Previous work: [building shell modeling](building-shell-modeling.md): joined
 orthogonal walls with editable segment-relative openings, footprint-driven roofs
 and joined L/U stairs. Both [two-story L-house variants](environment-building-shell.md)
 pass CPU and Metal with exact meshes, IDs, assemblies and GLBs. Independent roof,
