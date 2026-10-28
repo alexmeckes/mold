@@ -17,8 +17,12 @@ pub mod quad_bevel_route_controls;
 pub mod quad_detail_graph;
 pub mod quad_profile_graph;
 pub mod quad_profile_network;
+pub mod retaining_wall;
+pub mod stairs;
 pub mod surface_profile_network;
 pub mod surface_support;
+pub mod terrain_corridor;
+pub mod terrain_earthwork;
 pub mod terrain_footprint;
 pub mod terrain_grade;
 pub mod terrain_network;
@@ -450,6 +454,21 @@ pub enum Operation {
         faces: Vec<FaceId>,
         edges: Vec<EdgeId>,
         params: quad_profile_network::CurvedParams,
+    },
+    TerrainCorridor {
+        faces: Vec<FaceId>,
+        params: terrain_corridor::TerrainCorridorParams,
+    },
+    TerrainEarthwork {
+        faces: Vec<FaceId>,
+        params: terrain_earthwork::TerrainEarthworkParams,
+    },
+    RetainingWall {
+        faces: Vec<FaceId>,
+        params: retaining_wall::RetainingWallParams,
+    },
+    Stairs {
+        params: stairs::StairsParams,
     },
     TerrainGrade {
         faces: Vec<FaceId>,
@@ -2010,6 +2029,16 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             edges,
             params,
         } => return quad_profile_network::build_blended(source, faces, edges, params),
+        Operation::TerrainCorridor { faces, params } => {
+            return terrain_corridor::plan(source, faces, params);
+        }
+        Operation::TerrainEarthwork { faces, params } => {
+            return terrain_earthwork::plan(source, faces, params);
+        }
+        Operation::RetainingWall { faces, params } => {
+            return retaining_wall::plan(source, faces, params);
+        }
+        Operation::Stairs { params } => return stairs::plan(source, params),
         Operation::TerrainGrade { faces, params } => {
             return terrain_grade::plan(source, faces, params);
         }
@@ -2832,6 +2861,10 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     }
     match operation {
         Operation::Game(_)
+        | Operation::TerrainCorridor { .. }
+        | Operation::TerrainEarthwork { .. }
+        | Operation::RetainingWall { .. }
+        | Operation::Stairs { .. }
         | Operation::TerrainGrade { .. }
         | Operation::TerrainFootprint { .. }
         | Operation::TerrainNetwork { .. }

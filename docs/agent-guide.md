@@ -104,6 +104,10 @@ columns, whereas assembly frame rotations are row-major matrices. Inspect actual
 contact vertices, then apply one frame to the whole rigid assembly. Keep source
 staging offsets separate from world placement. [Site modeling](terrain-site-modeling.md)
 adds bounded grading, arbitrary footprint solids and profiled chain/T/Y networks.
+[Site access primitives](site-access-modeling.md) add absolute-elevation chains,
+explicit target-disk earthworks, retaining walls and stairs. The first three use
+count-checked terrain-face targets; stairs is an independent program construction
+action. Keep staging offsets distinct from authored site elevations.
 Use [`save_current`](current-state-checkpoints.md) when you explicitly want a
 current-content snapshot without saved historical replay. Tree authoring uses the bounded
 [Python controls recipe](tree-controls.md), which emits native modeling programs.

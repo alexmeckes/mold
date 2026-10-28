@@ -249,6 +249,7 @@ pub fn bundle() -> Value {
             "boundary_row_controls": "Authored complete joining-row directions and physical spacing with represented audits; topology-preserving bounded disk edits and full_profile_junctions_v1 native recovery.",
             "full_profile_junctions": "Bounded center-pole redistribution within a full-profile disk, connected boundary-row controls, existing local constrained finishing and full_profile_junctions_v1 native recovery.",
             "surface_topology_transitions": "Generated pole replacements, ordered shoulder transitions and tangent-controlled junction patches; count-checked targets and surface_topology_transitions_v1 native recovery.",
+            "site_access": "Authored absolute-grade corridors, explicit triangulated cut/fill targets, terrain-bottom retaining walls and independent closed stair solids. Bounded f64 Scalar programs; native recovery requires site_access_v1.",
             "site_modeling": "terrain_grade replaces a bounded covered terrain region with an authored plane and explicit transition ring. terrain_footprint appends a terrain-conforming polygon footprint solid with an independently authored top plane. terrain_network supports variable widths, explicit sampled rounded turns, cross profiles and one explicit T/Y junction. Continuous program controls retain f64; native recovery requires site_modeling_v1.",
             "current_state_checkpoint": "save_current atomically writes a current-content copy retaining identity, revision, allocator, named references, program and capabilities. The live document is unchanged. Reopening has no pre-checkpoint undo/redo or historical replay receipts; every consumed request ID is retained as a rejection tombstone. New request IDs remain usable. Ordinary full saves retain these barriers and the new history after the checkpoint. Same 64 MiB limit; requires current_state_checkpoint_v1.",
             "terrain_modeling": "Heightfield game surfaces use explicit row-major heights and fixed cell diagonals, optionally a lower horizontal base. terrain_strip appends a bounded XY miter strip clipped to represented selected terrain triangles, with f64 Scalar program controls. Native recovery requires terrain_modeling_v1.",
@@ -460,6 +461,29 @@ mod tests {
             );
         }
         assert!(d["schemas"]["program_edit"]["$defs"]["Scalar"].is_object());
+    }
+    #[test]
+    fn site_access_discovery_exposes_typed_f64_inputs() {
+        for name in [
+            "terrain_corridor",
+            "terrain_earthwork",
+            "retaining_wall",
+            "stairs",
+        ] {
+            let d = describe_operation(name).unwrap();
+            assert_eq!(d["contract"]["native_capability"], "site_access_v1");
+            let api = if name == "stairs" {
+                "program_action"
+            } else {
+                "program_edit"
+            };
+            assert_eq!(d["schemas"][api]["properties"]["kind"]["const"], name);
+            assert!(d["schemas"][api]["$defs"]["Scalar"].is_object());
+            assert_eq!(
+                d["schemas"]["selection_operation"].is_null(),
+                name == "stairs"
+            );
+        }
     }
     #[test]
     fn site_discovery_exposes_direct_selection_scalar_and_checkpoint_contracts() {

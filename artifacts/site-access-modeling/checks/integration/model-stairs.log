@@ -1,0 +1,9 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (target/debug/deps/mesh_model-564e502541d96a78)
+
+running 2 tests
+test stairs::tests::rejects_invalid_dimensions_and_collapsed_risers ... ok
+test stairs::tests::stair_dimensions_volume_and_closed_orientation ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 180 filtered out; finished in 0.10s
+

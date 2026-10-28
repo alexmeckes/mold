@@ -1,0 +1,80 @@
+{
+  "model-stairs-final.log": {
+    "status": "FAILED",
+    "passed": 2,
+    "failed": 1
+  },
+  "document-site.log": {
+    "status": "FAILED",
+    "passed": 9,
+    "failed": 2
+  },
+  "model-stairs-bound29.log": {
+    "status": "ok",
+    "passed": 3,
+    "failed": 0
+  },
+  "model-wall.log": {
+    "status": "ok",
+    "passed": 3,
+    "failed": 0
+  },
+  "model-stairs.log": {
+    "status": "ok",
+    "passed": 2,
+    "failed": 0
+  },
+  "gpu-site.log": {
+    "status": "ok",
+    "passed": 1,
+    "failed": 0
+  },
+  "model-terrain.log": {
+    "status": "ok",
+    "passed": 25,
+    "failed": 0
+  },
+  "model-wall-final.log": {
+    "status": "ok",
+    "passed": 4,
+    "failed": 0
+  },
+  "native-prefix.log": {
+    "status": "ok",
+    "passed": 1,
+    "failed": 0
+  },
+  "document-site-retry.log": {
+    "status": "ok",
+    "passed": 11,
+    "failed": 0
+  },
+  "native-order.log": {
+    "status": "ok",
+    "passed": 1,
+    "failed": 0
+  },
+  "final": {
+    "check_workspace_tests": "passed dev profile",
+    "terrain_model_reference_tests": 25,
+    "retaining_wall_reference_tests": 4,
+    "stairs_reference_tests": 3,
+    "document_site_reference_tests": 11,
+    "native_order_tests": 1,
+    "native_prefix_migration_tests": 1,
+    "actual_gpu_tests": 1,
+    "actual_gpu_fixture_operations": 4,
+    "gpu_adapter": "Apple M5 Pro / Metal",
+    "cargo_test_profile": "test unoptimized + debuginfo",
+    "release_build": {
+      "status": "passed",
+      "command": "CARGO_PROFILE_RELEASE_LTO=off cargo build --release -p mesh-cli",
+      "duration": "3m58s"
+    },
+    "workflow_runtime_typed_schema_shapes": {
+      "baseline": 6,
+      "changed": 6
+    },
+    "source_freeze": "No source changes after cargo handoff to root."
+  }
+}

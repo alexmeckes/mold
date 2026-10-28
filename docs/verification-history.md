@@ -1,5 +1,15 @@
 # Recorded verification
 
+The [site access workflow](../artifacts/site-access-modeling/README.md) adds
+absolute-elevation corridors, explicit target-surface cut/fill, retaining walls
+and 1–29-riser stairs with landings. Baseline and changed hillside entrances pass
+on CPU and Apple M5 Pro / Metal with exact source meshes, entity IDs, assemblies
+and four paired GLBs. **32 model tests**, **13 document/native tests**, one actual
+GPU comparison covering all four operations, **227 Python checks**, strict Clippy
+and reference smoke pass. Independent overlays, volumes, stair connections and
+strict represented slope bounds pass. [Exact scope and review corrections](../artifacts/site-access-modeling/verification.md).
+The full workspace runtime suite was not rerun. Optimization remains paused.
+
 The [terrain site modeling workflow](../artifacts/terrain-site-modeling/README.md)
 adds bounded grading, irregular footing solids, variable-width rounded profile
 strips, shared T/Y junctions and explicit current-state checkpoints. Baseline and

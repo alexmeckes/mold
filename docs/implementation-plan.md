@@ -1,6 +1,13 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [terrain site modeling](terrain-site-modeling.md) and
+Current work: [site access modeling](site-access-modeling.md): elevation-controlled
+corridors, explicit target-surface cut/fill, retaining-wall solids and stair/landing
+construction. The [hillside entrance workflow](environment-access.md) composes
+these primitives with bounded terrain and building controls; both cases pass on
+CPU and Metal with exact meshes, IDs, assemblies and GLBs. Optimization stays
+paused; earlier surface-quality and precision acceptance gaps remain open.
+
+Previous work: [terrain site modeling](terrain-site-modeling.md) and
 [current-state checkpoints](current-state-checkpoints.md). Bounded pad grading,
 irregular footing solids, variable-width sampled circular strips and a shared
 T/Y junction compose in the [accepted courtyard workflow](environment-courtyard.md).

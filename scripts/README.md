@@ -128,3 +128,11 @@ junction on CPU/Metal, with exact current-state checkpoint recovery.
 Use a fresh output directory; see the [workflow guide](../docs/environment-courtyard.md).
 `test_environment_courtyard.py` calibrates the independent geometry checks against
 missing coverage, wrong height and shifted-outline failures.
+
+### Hillside entrance and excavation
+
+`environment_access.py` authors the frozen native program/assembly.
+`verify_environment_access.py --mode both --out artifacts/local/access-new-run`
+checks the baseline and changed site using independent surface/dimension/volume
+expectations, recovery and exact CPU/Metal exports. `test_environment_access.py`
+calibrates its independent checks. See [the workflow guide](../docs/environment-access.md).

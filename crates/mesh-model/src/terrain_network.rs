@@ -43,6 +43,7 @@ struct Station {
     point: [f64; 2],
     normal: [f64; 2],
     width: f64,
+    elevation: f64,
 }
 #[derive(Clone)]
 struct Piece {
@@ -76,7 +77,7 @@ fn section(s: &Station, profile: &[TerrainSectionKnot]) -> Vec<[f64; 3]> {
         .iter()
         .map(|k| {
             let p = add2(s.point, scale2(s.normal, s.width * 0.5 * k.fraction));
-            [p[0], p[1], k.height]
+            [p[0], p[1], s.elevation + k.height]
         })
         .collect()
 }
@@ -98,7 +99,7 @@ fn piece(out: &mut Vec<Piece>, triangle: [[f64; 3]; 3], junction: bool) -> Resul
     out.push(Piece { triangle, junction });
     Ok(())
 }
-fn layout(p: &TerrainNetworkParams) -> Result<Vec<Piece>, ModelError> {
+fn layout(p: &TerrainNetworkParams, elevations: Option<&[f64]>) -> Result<Vec<Piece>, ModelError> {
     if !(2..=16).contains(&p.nodes.len())
         || p.edges.len() != p.nodes.len() - 1
         || p.nodes.iter().any(|n| {
@@ -274,6 +275,7 @@ fn layout(p: &TerrainNetworkParams) -> Result<Vec<Piece>, ModelError> {
                     point,
                     normal: left(tangent),
                     width: n.width,
+                    elevation: elevations.map_or(0., |e| e[i]),
                 });
             } else if let Some(t) = &n.turn {
                 let a = route[k - 1];
@@ -304,10 +306,18 @@ fn layout(p: &TerrainNetworkParams) -> Result<Vec<Piece>, ModelError> {
                     } else {
                         rotate(u)
                     };
+                    let elevation = elevations.map_or(0., |e| {
+                        let (_, incoming) = direction(p.nodes[a].point, n.point).unwrap();
+                        let (_, outgoing) = direction(n.point, p.nodes[b].point).unwrap();
+                        let first = e[i] + (e[a] - e[i]) * cut / incoming;
+                        let last = e[i] + (e[b] - e[i]) * cut / outgoing;
+                        first + (last - first) * f64::from(j) / f64::from(t.segments)
+                    });
                     stations.push(Station {
                         point,
                         normal: left(tangent),
                         width: n.width,
+                        elevation,
                     });
                 }
             } else {
@@ -316,6 +326,7 @@ fn layout(p: &TerrainNetworkParams) -> Result<Vec<Piece>, ModelError> {
                     point: n.point,
                     normal: left(d),
                     width: n.width,
+                    elevation: elevations.map_or(0., |e| e[i]),
                 });
             }
         }
@@ -378,7 +389,22 @@ pub(crate) fn plan(
     faces: &[FaceId],
     p: &TerrainNetworkParams,
 ) -> Result<OperationPlan, ModelError> {
-    let pieces = layout(p)?;
+    plan_with_elevations(source, faces, p, None)
+}
+pub(crate) fn plan_with_elevations(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    p: &TerrainNetworkParams,
+    elevations: Option<&[f64]>,
+) -> Result<OperationPlan, ModelError> {
+    if let Some(e) = elevations
+        && (e.len() != p.nodes.len() || e.iter().any(|v| !v.is_finite()) || p.junction.is_some())
+    {
+        return Err(invalid(
+            "corridor requires finite elevations matching chain nodes and no junction",
+        ));
+    }
+    let pieces = layout(p, elevations)?;
     let terrain = ts::terrain(source, faces)?;
     let mut mesh = source.clone();
     let mut vertices = Vec::<([f64; 3], VertexId)>::new();
@@ -404,8 +430,12 @@ pub(crate) fn plan(
             }
             let mut ids = Vec::new();
             for xy in polygon {
-                let exact_height = ts::rational_height(&xy, terrain[index])
-                    + ts::rational_height(&xy, piece.triangle);
+                let exact_height = if elevations.is_some() {
+                    ts::rational_height(&xy, piece.triangle)
+                } else {
+                    ts::rational_height(&xy, terrain[index])
+                        + ts::rational_height(&xy, piece.triangle)
+                };
                 let z = exact_height
                     .to_f64()
                     .ok_or_else(|| unsupported("terrain network height is not representable"))?
@@ -700,7 +730,7 @@ mod tests {
     #[test]
     fn rounded_turn_has_authored_centerline_and_inner_outer_radius_witnesses() {
         let p = curved();
-        let pieces = layout(&p).unwrap();
+        let pieces = layout(&p, None).unwrap();
         let points = pieces.iter().flat_map(|p| p.triangle).collect::<Vec<_>>();
         let center = [-1.25, -0.75];
         let s = std::f64::consts::FRAC_1_SQRT_2;
@@ -721,7 +751,7 @@ mod tests {
     #[test]
     fn y_junction_is_one_disk_and_shared_profiled_closed_body() {
         let params = branched();
-        let layout = layout(&params).unwrap();
+        let layout = layout(&params, None).unwrap();
         let junction = layout.iter().filter(|p| p.junction).collect::<Vec<_>>();
         assert!(!junction.is_empty());
         assert!(junction.iter().all(|p| p.triangle[0] == [0., 0., 0.]));
@@ -764,13 +794,13 @@ mod tests {
     fn invalid_turn_folds_misses_and_junctions_reject() {
         let mut p = curved();
         p.nodes[1].turn.as_mut().unwrap().radius = 10.;
-        assert!(layout(&p).is_err());
+        assert!(layout(&p, None).is_err());
         let mut p = branched();
         p.profile[0].height = 0.2;
-        assert!(layout(&p).is_err());
+        assert!(layout(&p, None).is_err());
         let mut p = branched();
         p.nodes[2].point = [-2., -3.];
-        assert!(layout(&p).is_err());
+        assert!(layout(&p, None).is_err());
         let source = flat();
         let faces = source.faces.keys().copied().collect::<Vec<_>>();
         let mut p = straight();

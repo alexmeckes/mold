@@ -14903,5 +14903,285 @@
     "native_capability": "site_modeling_v1",
     "example_context": "Illustrative IDs only; resolve count-checked current terrain faces before planning.",
     "attribute_policy": "Appends independent new material-0 geometry with flat shading, generated world-XY UV0 on top/bottom and unit side charts; no source UV1/colors are copied onto generated faces. All existing source coordinates, topology and attributes are preserved."
+  },
+  "terrain_corridor": {
+    "selection": "1..2048 unique single-valued upward terrain faces",
+    "constraints": [
+      "site_access_v1 native capability; 1..2048 unique upward single-valued terrain faces, at most 2048 represented triangles, with complete projected corridor coverage.",
+      "Finite absolute elevations match network node order; profile heights and vertical_offset are added. Terrain supplies coverage and clipping, not route relief.",
+      "One connected open chain of 2..16 nodes, exactly nodes.len()-1 unique valid edges, positive full widths and edge lengths greater than 1e-8; junction must be null.",
+      "Profile has 3..9 finite strictly increasing fractions spanning [-1,1] and an exact zero knot. Positive fractions lie left of traversal from the lowest-index endpoint.",
+      "Nonstraight degree-two nodes require sampled circular turns: radius greater than half node width, 1..16 segments, angle greater than 1e-6 radians and at most 150 degrees; adjacent trims may not overlap.",
+      "Straight station spans interpolate absolute heights and widths. Rounded heights interpolate incoming/outgoing trim-point elevations derived from neighboring grades; corner elevation need not occur on trimmed arc.",
+      "At most 96 stations, 1024 footprint triangles and 16384 generated top triangles; self-overlap, folds, uncovered or grazing fragments and distinct authored XY controls collapsing in f32 reject.",
+      "Optional thickness is finite and positive and creates a vertically offset bottom plus closed sides; omitted thickness creates a sheet. Existing source geometry and attributes are unchanged."
+    ],
+    "face_roles": [
+      "faces",
+      "top",
+      "arms",
+      "junction",
+      "bottom",
+      "sides"
+    ],
+    "native_capability": "site_access_v1",
+    "attribute_policy": "Preserves all source coordinates, topology and attributes. Appends independent material-0 flat-shaded geometry with world-XY top/bottom UV0 and generated side charts; no source UV1/colors copied.",
+    "example": {
+      "kind": "terrain_corridor",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "network": {
+            "nodes": [
+              {
+                "point": [
+                  -0.5,
+                  0
+                ],
+                "width": 0.25,
+                "turn": null
+              },
+              {
+                "point": [
+                  0.5,
+                  0
+                ],
+                "width": 0.25,
+                "turn": null
+              }
+            ],
+            "edges": [
+              [
+                0,
+                1
+              ]
+            ],
+            "profile": [
+              {
+                "fraction": -1,
+                "height": 0
+              },
+              {
+                "fraction": 0,
+                "height": 0.02
+              },
+              {
+                "fraction": 1,
+                "height": 0
+              }
+            ],
+            "vertical_offset": 0.1,
+            "thickness": 0.05,
+            "junction": null
+          },
+          "elevations": [
+            0.5,
+            0.75
+          ]
+        }
+      }
+    },
+    "example_context": "Illustrative source IDs only; use count-checked current named top terrain faces."
+  },
+  "terrain_earthwork": {
+    "selection": "1..2048 unique single-valued upward terrain faces",
+    "constraints": [
+      "site_access_v1 native capability; 1..2048 unique upward triangle terrain faces forming one single-valued connected disk.",
+      "Footprint and transition are finite strictly convex CCW polygons with 3..16 matching corners; footprint lies strictly inside transition, corresponding annulus triangles must not fold, and outer transition is fully covered by selected terrain.",
+      "1..128 finite positive CCW XYZ target triangles must exactly cover the footprint with no gaps, outside area or overlapping interiors; heights are absolute and shared target heights must agree, including T junctions.",
+      "Every footprint corner is an authored target vertex; additional target vertices on a footprint edge must match its endpoint linear height interpolation.",
+      "Inside footprint follows target triangle planes. Transition uses a piecewise-linear one-to-zero mask and an inner-target-to-zero height field combined with unchanged original terrain; generated vertices sample this field and publication is triangulated.",
+      "max_displacement is finite in (0,1e6] and checked strictly for authored and represented f32 output against original terrain without rounding up the limit.",
+      "At most 8192 cut regions, 8192 generated vertices and 16384 generated faces; nonrepresentable or collapsed points, incomplete exact cuts, topology/collision violations and affected neighboring holed faces reject atomically.",
+      "Original outer-boundary and outside terrain heights/fields are preserved; exact cuts and adjacent edge conformance can replace face IDs. Resolve current roles rather than reusing retired selections."
+    ],
+    "face_roles": [
+      "faces",
+      "pad",
+      "transition",
+      "outside"
+    ],
+    "native_capability": "site_access_v1",
+    "attribute_policy": "Preserves unaffected terrain and transfers source fields to clipped replacement faces.",
+    "example": {
+      "kind": "terrain_earthwork",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "footprint": [
+            [
+              -1,
+              -1
+            ],
+            [
+              1,
+              -1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              -1,
+              1
+            ]
+          ],
+          "transition": [
+            [
+              -2,
+              -2
+            ],
+            [
+              2,
+              -2
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              -2,
+              2
+            ]
+          ],
+          "target_triangles": [
+            [
+              [
+                -1,
+                -1,
+                0.2
+              ],
+              [
+                1,
+                -1,
+                0.4
+              ],
+              [
+                1,
+                1,
+                0.4
+              ]
+            ],
+            [
+              [
+                -1,
+                -1,
+                0.2
+              ],
+              [
+                1,
+                1,
+                0.4
+              ],
+              [
+                -1,
+                1,
+                0.2
+              ]
+            ]
+          ],
+          "max_displacement": 1
+        }
+      }
+    },
+    "example_context": "Illustrative source IDs only; use count-checked current named top terrain faces."
+  },
+  "retaining_wall": {
+    "selection": "1..2048 unique single-valued upward terrain triangle faces without holes",
+    "constraints": [
+      "site_access_v1 native capability",
+      "Finite open path of 2..32 XY points, positive finite thickness, nonzero segments and miter length at most ten half-widths; reversals, folded cells and self-touching/intersecting footprints reject.",
+      "Sloped tops require one finite elevation per path point; stepped tops require one per segment. Rational clipping partitions the footprint against the represented terrain triangles; coverage gaps, inconsistent heights and grazing fragments (area <= 1e-12) reject.",
+      "Top must remain strictly above terrain throughout every clipped cell, before finite vertical_offset shifts both skins. Distinct authored vertices must not collapse at f32 publication; top skins must not cross at steps.",
+      "The projected bottom must form one connected oriented disk. At most 16384 top triangles and 32768 total generated faces; final geometry must pass global topology, orientation, planarity and intersection guards."
+    ],
+    "face_roles": [
+      "faces",
+      "top",
+      "bottom",
+      "sides"
+    ],
+    "native_capability": "site_access_v1",
+    "attribute_policy": "Preserves all source coordinates, topology and attributes. Appends explicit-material flat-shaded geometry with zero UV0 and no UV1/colors.",
+    "example": {
+      "kind": "retaining_wall",
+      "parameters": {
+        "faces": [
+          1,
+          2
+        ],
+        "params": {
+          "path": [
+            [
+              -1,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "thickness": 0.25,
+          "top_elevations": [
+            1,
+            1.25
+          ],
+          "top_mode": "sloped",
+          "vertical_offset": 5,
+          "material": 3
+        }
+      }
+    },
+    "example_context": "Illustrative source IDs only; resolve count-checked current terrain faces. The independent solid is staged +5 in Z to avoid coincident terrain contact; apply explicit placement when composing assemblies."
+  },
+  "stairs": {
+    "selection": "none; independent construction",
+    "constraints": [
+      "site_access_v1 native capability",
+      "Independent closed straight solid with finite controls, positive width and tread_depth, riser_count in 1..29 (side boundaries have 2*risers+5 corners, below the 64-corner profile limit), end_elevation strictly above start_elevation, and nonzero finite direction (normalized internally).",
+      "Both start_landing and end_landing must be strictly positive; bottom_elevation must be strictly below start_elevation. Origin marks the start of the lower landing. Run equals start_landing + riser_count*tread_depth + end_landing; there is one tread per riser and the final tread adjoins the level upper landing.",
+      "Authored elevations and dimensions remain f64 through program construction. Nonfinite derived geometry, collapsed represented vertices/risers, and global topology, orientation, planarity or intersection failures reject."
+    ],
+    "face_roles": [
+      "faces",
+      "treads",
+      "risers",
+      "sides",
+      "bottom",
+      "landings"
+    ],
+    "native_capability": "site_access_v1",
+    "attribute_policy": "Preserves all source coordinates, topology and attributes. Appends explicit-material flat-shaded geometry with zero UV0 and no UV1/colors.",
+    "example": {
+      "kind": "stairs",
+      "parameters": {
+        "params": {
+          "origin": [
+            0,
+            0
+          ],
+          "direction": [
+            1,
+            0
+          ],
+          "start_elevation": 0.2,
+          "end_elevation": 1.2,
+          "width": 1,
+          "riser_count": 5,
+          "tread_depth": 0.3,
+          "bottom_elevation": -0.1,
+          "start_landing": 0.4,
+          "end_landing": 0.4,
+          "material": 3
+        }
+      }
+    },
+    "example_context": "Independent construction; no face selection or generated source IDs are required."
   }
 }

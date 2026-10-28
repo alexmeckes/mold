@@ -221,6 +221,12 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "historical_replay_retained": false, "retired_ids_reject": true,
             "checkpoint_bytes": 67108864, "native_capability": "current_state_checkpoint_v1"
         },
+        "site_access": {
+            "operations": ["terrain_corridor", "terrain_earthwork", "retaining_wall", "stairs"],
+            "native_capability": "site_access_v1",
+            "authored_controls": "f64; represented positions f32",
+            "execution": "CPU planning; configured recipe executor; CPU publication validation"
+        },
         "site_modeling": {
             "operations": ["terrain_grade", "terrain_footprint", "terrain_network"],
             "native_capability": "site_modeling_v1",

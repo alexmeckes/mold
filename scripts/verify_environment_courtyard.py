@@ -264,7 +264,8 @@ def reopen_current(binary,folder,reference,path,mesh,revision,request,assembly,r
     finally:close_client(client,folder)
 
 
-def run(binary,folder,reference,specs):
+def run(binary,folder,reference,specs,*,check_geometry=geometry_checks,
+        operations=('terrain_grade','terrain_footprint','terrain_network'),request_prefix='courtyard'):
     folder.mkdir();client=Client(binary,folder,reference,response_timeout=1200,recording_mode='jsonl')
     reports={};meshes={};assemblies={};exports={};revision=0
     try:
@@ -272,21 +273,21 @@ def run(binary,folder,reference,specs):
         assert (caps['backend']=='explicit-reference')==reference
         if not reference:assert caps['adapter']
         client.call(dict(command='schema'))
-        for operation in ['terrain_grade','terrain_footprint','terrain_network']:
+        for operation in operations:
             description=client.call(dict(command='describe_operation',operation=operation))
             assert description['contract']['constraints']
         client.call(dict(command='describe_command',command_name='save_current'))
         previous=client.call(dict(command='get_mesh'))['mesh']
         for label,spec in specs.items():
             out=folder/label;out.mkdir();print(f'{folder.name}: constructing {label}',flush=True)
-            request=build(spec['program'],request_id='courtyard-'+label,revision=revision,replace=revision!=0)
+            request=build(spec['program'],request_id=request_prefix+'-'+label,revision=revision,replace=revision!=0)
             prepared=client.call(dict(request,command='prepare'))
             assert client.call(dict(command='get_mesh'))['mesh']==previous
             client.call(dict(command='commit',token=prepared['token']));revision+=1
             assert client.call(request)['receipt']['replayed']
             mesh=client.call(dict(command='get_mesh'))['mesh'];meshes[label]=mesh
             manifest=spec['assembly'];resolved=client.call(dict(command='assemble',assembly=manifest))['assembly'];assemblies[label]=resolved
-            checks=geometry_checks(spec,resolved)
+            checks=check_geometry(spec,resolved)
             client.call(dict(command='view',path=str(out/'source-viewer.html')))
             source=json.loads(re.search(r'id="mesh-data">(.*?)</script>',(out/'source-viewer.html').read_text(),re.S).group(1))
             glbs={}

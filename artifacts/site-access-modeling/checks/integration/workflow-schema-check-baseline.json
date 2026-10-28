@@ -1,0 +1,36 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "step": "roadbed",
+      "kind": "terrain_earthwork",
+      "api": "program_edit"
+    },
+    {
+      "step": "excavation",
+      "kind": "terrain_earthwork",
+      "api": "program_edit"
+    },
+    {
+      "step": "approach",
+      "kind": "terrain_corridor",
+      "api": "program_edit"
+    },
+    {
+      "step": "drain_lining",
+      "kind": "terrain_corridor",
+      "api": "program_edit"
+    },
+    {
+      "step": "wall",
+      "kind": "retaining_wall",
+      "api": "program_edit"
+    },
+    {
+      "step": "stairs",
+      "kind": "stairs",
+      "api": "program_action"
+    }
+  ],
+  "executor": "reference discovery; structural schema validation of typed program shapes"
+}

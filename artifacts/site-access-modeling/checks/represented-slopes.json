@@ -1,0 +1,35 @@
+{
+  "status": "passed",
+  "cases": {
+    "reference/baseline": {
+      "top_triangles": 58,
+      "minimum": 0.07741849589775167,
+      "maximum": 0.07742316784869976,
+      "authored_bound": 0.16,
+      "snapshot_sha256": "179732f4639f6c27906ab17ace6c11a9c95895e000983f491c755e87f4b15165"
+    },
+    "reference/changed": {
+      "top_triangles": 58,
+      "minimum": 0.14192549115513164,
+      "maximum": 0.14193730533141471,
+      "authored_bound": 0.16,
+      "snapshot_sha256": "92274261d5a7611295bcb4778661ce1be858820fe53bc3d781804d7355c60691"
+    },
+    "gpu/baseline": {
+      "top_triangles": 58,
+      "minimum": 0.07741849589775167,
+      "maximum": 0.07742316784869976,
+      "authored_bound": 0.16,
+      "snapshot_sha256": "b3c08122cd08aa5b04ee4559f7077091ed93eab692f0a4454418c57baeedb314"
+    },
+    "gpu/changed": {
+      "top_triangles": 58,
+      "minimum": 0.14192549115513164,
+      "maximum": 0.14193730533141471,
+      "authored_bound": 0.16,
+      "snapshot_sha256": "7d344676d5a95487e5217380590d0771316b7067c86276ffa8e975b8b050cc2a"
+    }
+  },
+  "checker_sha256": "083c37ac54b4d06a9c0e9b9a8541ece508b6c04d6d355558661f476e36042a32",
+  "scope": "Every represented upward approach triangle, strict frozen grade bound with no tolerance addition; no navigation or accessibility claim"
+}

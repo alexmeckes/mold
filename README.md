@@ -50,6 +50,10 @@ cottage floor, terrain-conforming foundation and derived entry steps.
 terrain-conforming foundation solids, and variable-width profiled chains with
 sampled circular turns or one shared T/Y junction. [Current-state checkpoints](docs/current-state-checkpoints.md)
 save exact current content with explicit history retirement in the saved copy.
+[Site access modeling](docs/site-access-modeling.md) adds absolute-elevation corridors,
+piecewise-linear cut/fill, terrain-conforming retaining walls and solid stairs
+with landings. The [hillside entrance workflow](docs/environment-access.md) checks
+these features together across changed terrain and floor elevations.
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 

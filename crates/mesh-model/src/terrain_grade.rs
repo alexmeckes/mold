@@ -97,6 +97,7 @@ struct Builder<'a> {
     regions: &'a [Region],
     params: &'a TerrainGradeParams,
     terrain: &'a [[[f64; 3]; 3]],
+    targets: Option<&'a [[[f64; 3]; 3]]>,
 }
 impl Builder<'_> {
     fn node(
@@ -107,7 +108,18 @@ impl Builder<'_> {
     ) -> Result<VertexId, ModelError> {
         let w = blend(&xy, self.regions);
         let target = plane_height(&xy, self.params.plane);
-        let z = &terrain + w * (target - &terrain);
+        let z = if let Some(targets) = self.targets {
+            let value = targets
+                .iter()
+                .find(|t| {
+                    let q = rational_polygon(&t.map(|v| [v[0], v[1]]));
+                    (0..3).all(|i| rational_cross(&q[i], &q[(i + 1) % 3], &xy) >= Rational::zero())
+                })
+                .map_or_else(Rational::zero, |t| rational_height(&xy, *t));
+            &terrain * (Rational::from_integer(1.into()) - w) + value
+        } else {
+            &terrain + w * (target - &terrain)
+        };
         if (&z - &terrain).abs() > Rational::from_float(self.params.max_displacement).unwrap() {
             return Err(unsupported("grade exceeds max_displacement"));
         }
@@ -247,6 +259,14 @@ pub(crate) fn plan(
     faces: &[FaceId],
     p: &TerrainGradeParams,
 ) -> Result<OperationPlan, ModelError> {
+    plan_with_targets(source, faces, p, None)
+}
+pub(crate) fn plan_with_targets(
+    source: &PolyMesh,
+    faces: &[FaceId],
+    p: &TerrainGradeParams,
+    targets: Option<&[[[f64; 3]; 3]]>,
+) -> Result<OperationPlan, ModelError> {
     if p.plane.iter().any(|v| !v.is_finite())
         || !p.max_displacement.is_finite()
         || p.max_displacement <= 0.
@@ -280,6 +300,7 @@ pub(crate) fn plan(
     terrain_strip::exact_polygons(&p.transition, &ts).ok_or_else(|| {
         unsupported("grade transition is not completely covered by selected terrain")
     })?;
+    let mut target_field = Vec::new();
     let mut regions = inner
         .into_iter()
         .map(|v| Region {
@@ -287,6 +308,16 @@ pub(crate) fn plan(
             values: [1, 1, 1],
         })
         .collect::<Vec<_>>();
+    if let Some(targets) = targets {
+        regions = targets
+            .iter()
+            .map(|t| Region {
+                polygon: rational_polygon(&t.map(|v| [v[0], v[1]])),
+                values: [1, 1, 1],
+            })
+            .collect();
+        target_field.extend_from_slice(targets);
+    }
     let pad_regions = regions.len();
     for i in 0..n {
         let j = (i + 1) % n;
@@ -299,6 +330,19 @@ pub(crate) fn plan(
         ] {
             if orient(q[0], q[1], q[2]) <= 0 {
                 return Err(unsupported("grade transition correspondence folds"));
+            }
+            if let Some(targets) = targets {
+                let heights = q.map(|xy| {
+                    if p.transition.contains(&xy) {
+                        return 0.;
+                    }
+                    targets
+                        .iter()
+                        .flat_map(|t| t.iter())
+                        .find(|v| [v[0], v[1]] == xy)
+                        .unwrap()[2]
+                });
+                target_field.push(std::array::from_fn(|i| [q[i][0], q[i][1], heights[i]]));
             }
             regions.push(Region {
                 polygon: rational_polygon(&q),
@@ -371,6 +415,7 @@ pub(crate) fn plan(
         regions: &regions,
         params: p,
         terrain: &ts,
+        targets: targets.map(|_| target_field.as_slice()),
     };
     let mut original_xy = BTreeMap::new();
     for parent in &parents {

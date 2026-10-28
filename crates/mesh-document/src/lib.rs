@@ -262,6 +262,15 @@ pub enum SelectionOperation {
         graph: String,
         params: program_quad_profile_network_extended::SelectionParams,
     },
+    TerrainCorridor {
+        params: mesh_model::terrain_corridor::TerrainCorridorParams,
+    },
+    TerrainEarthwork {
+        params: mesh_model::terrain_earthwork::TerrainEarthworkParams,
+    },
+    RetainingWall {
+        params: mesh_model::retaining_wall::RetainingWallParams,
+    },
     TerrainGrade {
         params: mesh_model::terrain_grade::TerrainGradeParams,
     },
@@ -2177,6 +2186,18 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                 params: params.resolve(c)?,
             }
         }
+        SelectionOperation::TerrainCorridor { params } => Operation::TerrainCorridor {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::TerrainEarthwork { params } => Operation::TerrainEarthwork {
+            faces: faces()?,
+            params: params.clone(),
+        },
+        SelectionOperation::RetainingWall { params } => Operation::RetainingWall {
+            faces: faces()?,
+            params: params.clone(),
+        },
         SelectionOperation::TerrainGrade { params } => Operation::TerrainGrade {
             faces: faces()?,
             params: params.clone(),

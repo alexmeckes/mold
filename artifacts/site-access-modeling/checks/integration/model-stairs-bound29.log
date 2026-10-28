@@ -1,0 +1,11 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.32s
+     Running unittests src/lib.rs (target/debug/deps/mesh_model-564e502541d96a78)
+
+running 3 tests
+test stairs::tests::rejects_invalid_dimensions_and_collapsed_risers ... ok
+test stairs::tests::stair_dimensions_volume_and_closed_orientation ... ok
+test stairs::tests::rotated_flights_and_bounded_maximum_count ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 181 filtered out; finished in 1.52s
+

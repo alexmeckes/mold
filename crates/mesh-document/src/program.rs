@@ -84,6 +84,9 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    Stairs {
+        params: crate::program_site_modeling::Stairs,
+    },
     RetopoDrawQuad {
         points: [[Scalar; 3]; 4],
         reference: Box<mesh_model::character_topology::ReferenceSurface>,
@@ -227,6 +230,15 @@ pub enum Edit {
     QuadProfileNetworkExtended {
         graph: Target,
         params: Box<crate::program_quad_profile_network_extended::ProgramParams>,
+    },
+    TerrainCorridor {
+        params: crate::program_site_modeling::TerrainCorridor,
+    },
+    TerrainEarthwork {
+        params: crate::program_site_modeling::TerrainEarthwork,
+    },
+    RetainingWall {
+        params: crate::program_site_modeling::RetainingWall,
     },
     TerrainGrade {
         params: crate::program_site_modeling::TerrainGrade,
@@ -1578,6 +1590,15 @@ impl Edit {
                     params: crate::program_quad_profile_network_extended::compile(params, p)?,
                 }
             }
+            Self::TerrainCorridor { params } => SelectionOperation::TerrainCorridor {
+                params: params.compile(p)?,
+            },
+            Self::TerrainEarthwork { params } => SelectionOperation::TerrainEarthwork {
+                params: params.compile(p)?,
+            },
+            Self::RetainingWall { params } => SelectionOperation::RetainingWall {
+                params: params.compile(p)?,
+            },
             Self::TerrainGrade { params } => SelectionOperation::TerrainGrade {
                 params: params.compile(p)?,
             },
@@ -3536,6 +3557,9 @@ impl Step {
                     profile: self.compile_profile(outer, holes, p)?,
                 }))
             }
+            Action::Stairs { params } => Ok(Constructor::Mechanical(Operation::Stairs {
+                params: params.compile(p)?,
+            })),
             Action::MultiSweep { params } => Ok(Constructor::Mechanical(Operation::MultiSweep {
                 params: params.compile(p)?,
             })),
@@ -3694,6 +3718,7 @@ impl Step {
             | Action::AppendProfile { .. }
             | Action::GameConnect { .. }
             | Action::GameSurface { .. }
+            | Action::Stairs { .. }
             | Action::MultiSweep { .. }
             | Action::PlaneCut { .. }
             | Action::MechanicalFeature { .. }

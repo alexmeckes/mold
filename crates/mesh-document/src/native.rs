@@ -1003,6 +1003,11 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
         diagnostic: "current-state checkpoint barriers require current_state_checkpoint_v1 capability",
         in_use: |state| state.history_base_revision.is_some() || !state.retired_requests.is_empty(),
     },
+    CapabilityUpgrade {
+        name: "site_access_v1",
+        diagnostic: "site access operations require site_access_v1 capability",
+        in_use: |state| uses_ledgers(state, uses_site_access, uses_site_access, uses_site_access),
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -2950,4 +2955,20 @@ fn uses_site_modeling<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed site geometry serializes"))
+}
+
+fn uses_site_access<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some("terrain_corridor" | "terrain_earthwork" | "retaining_wall" | "stairs")
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed site access serializes"))
 }

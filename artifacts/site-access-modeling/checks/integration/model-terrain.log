@@ -1,0 +1,33 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 49.79s
+     Running unittests src/lib.rs (target/debug/deps/mesh_model-564e502541d96a78)
+
+running 25 tests
+test surface_support::tests::inspector_rejects_tiny_terrain_outside_support ... ok
+test terrain_network::tests::invalid_turn_folds_misses_and_junctions_reject ... ok
+test terrain_strip::tests::exact_coverage_rejects_sub_f32_misses_and_tiny_overlapping_layers ... ok
+test terrain_network::tests::distinct_exact_xy_may_not_weld_after_f32_rounding ... ok
+test terrain_strip::tests::exact_membership_rejects_tiny_and_sub_f32_outside_points ... ok
+test terrain_strip::tests::nonconforming_target_t_junction_cannot_be_capped_as_a_strip ... ok
+test terrain_strip::tests::terrain_rejects_discontinuous_heights_along_touching_xy_edges ... ok
+test terrain_strip::tests::strip_rejects_miss_and_reversal ... ok
+test terrain_earthwork::tests::invalid_target_partitions_and_strict_displacement_reject_atomically ... ok
+test terrain_network::tests::variable_width_profile_and_closed_volume_preserve_source_attributes ... ok
+test terrain_strip::tests::strip_cuts_interior_ridge_and_closes_thickness ... ok
+test terrain_grade::tests::represented_displacement_bound_is_not_rounded_up ... ok
+test terrain_grade::tests::unwelded_coincident_body_rejects_before_grading ... ok
+test terrain_footprint::tests::sloped_plane_volume_and_strict_rejections ... ok
+test terrain_strip::tests::winding_miter_strip_has_closed_generated_shell ... ok
+test terrain_corridor::tests::authored_grade_ignores_terrain_relief_and_changes_width ... ok
+test terrain_footprint::tests::concave_footprint_clips_ridge_and_preserves_source ... ok
+test terrain_network::tests::rounded_turn_has_authored_centerline_and_inner_outer_radius_witnesses ... ok
+test terrain_network::tests::y_junction_is_one_disk_and_shared_profiled_closed_body ... ok
+test terrain_grade::tests::neighboring_quad_keeps_piecewise_fields_across_native_diagonal ... ok
+test terrain_grade::tests::exact_cut_pad_closes_coarse_cells_and_preserves_fields ... ok
+test terrain_grade::tests::sloped_pad_vertices_and_centroids_match_authored_plane ... ok
+test terrain_grade::tests::valid_named_holed_neighbor_rejects_without_losing_metadata ... ok
+test terrain_grade::tests::remote_holed_body_unchanged_and_rejections_atomic ... ok
+test terrain_earthwork::tests::recessed_sloping_channel_preserves_outside_material_and_closed_topology ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 157 filtered out; finished in 1.08s
+
