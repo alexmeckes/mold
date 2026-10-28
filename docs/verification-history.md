@@ -1,5 +1,16 @@
 # Recorded verification
 
+The [building shell workflow](../artifacts/building-shell-modeling/verification.md)
+adds joined wall paths/openings, footprint roofs and two-flight L/U stairs. Baseline
+and changed two-story L houses pass on CPU and Apple M5 Pro / Metal with exact
+source meshes, IDs, assemblies and four paired full/cutaway GLBs. **14 model tests**,
+**6 document/native tests**, one actual GPU test covering nine construction cases,
+**236 Python tests**, strict Clippy and reference smoke pass. Independent acceptance
+includes roof interior slopes, gable closure, foundation coverage, opening voids and
+stair/floor connections. A false closure rejection in the first attempt was fixed
+using exact orientation in the checker; geometry and frozen targets were unchanged.
+The full workspace runtime suite was not rerun. Optimization remains paused.
+
 The [site access workflow](../artifacts/site-access-modeling/README.md) adds
 absolute-elevation corridors, explicit target-surface cut/fill, retaining walls
 and 1–29-riser stairs with landings. Baseline and changed hillside entrances pass

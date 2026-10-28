@@ -1008,6 +1008,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
         diagnostic: "site access operations require site_access_v1 capability",
         in_use: |state| uses_ledgers(state, uses_site_access, uses_site_access, uses_site_access),
     },
+    CapabilityUpgrade {
+        name: "building_shell_v1",
+        diagnostic: "building shell operations require building_shell_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_building_shell,
+                uses_building_shell,
+                uses_building_shell,
+            )
+        },
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -2971,4 +2983,20 @@ fn uses_site_access<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed site access serializes"))
+}
+
+fn uses_building_shell<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some("wall_path" | "building_roof" | "stair_flights")
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed building shell serializes"))
 }

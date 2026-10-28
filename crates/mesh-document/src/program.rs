@@ -84,6 +84,15 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    WallPath {
+        params: crate::program_building::WallPath,
+    },
+    BuildingRoof {
+        params: crate::program_building::BuildingRoof,
+    },
+    StairFlights {
+        params: crate::program_building::StairFlights,
+    },
     Stairs {
         params: crate::program_site_modeling::Stairs,
     },
@@ -3557,6 +3566,19 @@ impl Step {
                     profile: self.compile_profile(outer, holes, p)?,
                 }))
             }
+            Action::WallPath { params } => Ok(Constructor::Mechanical(Operation::WallPath {
+                params: params.compile(p)?,
+            })),
+            Action::BuildingRoof { params } => {
+                Ok(Constructor::Mechanical(Operation::BuildingRoof {
+                    params: params.compile(p)?,
+                }))
+            }
+            Action::StairFlights { params } => {
+                Ok(Constructor::Mechanical(Operation::StairFlights {
+                    params: params.compile(p)?,
+                }))
+            }
             Action::Stairs { params } => Ok(Constructor::Mechanical(Operation::Stairs {
                 params: params.compile(p)?,
             })),
@@ -3719,6 +3741,9 @@ impl Step {
             | Action::GameConnect { .. }
             | Action::GameSurface { .. }
             | Action::Stairs { .. }
+            | Action::WallPath { .. }
+            | Action::BuildingRoof { .. }
+            | Action::StairFlights { .. }
             | Action::MultiSweep { .. }
             | Action::PlaneCut { .. }
             | Action::MechanicalFeature { .. }

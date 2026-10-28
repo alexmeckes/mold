@@ -4,6 +4,7 @@ pub mod adaptive_quad_bridge;
 pub mod arap_deform;
 pub mod authored_surface_profiles;
 pub mod branch_surface;
+pub mod building_roof;
 pub mod character_detail;
 pub mod character_remesh;
 pub mod character_retopology;
@@ -18,6 +19,7 @@ pub mod quad_detail_graph;
 pub mod quad_profile_graph;
 pub mod quad_profile_network;
 pub mod retaining_wall;
+pub mod stair_flights;
 pub mod stairs;
 pub mod surface_profile_network;
 pub mod surface_support;
@@ -27,6 +29,7 @@ pub mod terrain_footprint;
 pub mod terrain_grade;
 pub mod terrain_network;
 pub mod terrain_strip;
+pub mod wall_path;
 pub use quad_bevel_route_controls::{
     Ending as BevelQuadRouteEnding, Params as BevelQuadRouteParams,
 };
@@ -469,6 +472,15 @@ pub enum Operation {
     },
     Stairs {
         params: stairs::StairsParams,
+    },
+    WallPath {
+        params: wall_path::WallPathParams,
+    },
+    BuildingRoof {
+        params: building_roof::BuildingRoofParams,
+    },
+    StairFlights {
+        params: stair_flights::StairFlightsParams,
     },
     TerrainGrade {
         faces: Vec<FaceId>,
@@ -2039,6 +2051,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             return retaining_wall::plan(source, faces, params);
         }
         Operation::Stairs { params } => return stairs::plan(source, params),
+        Operation::WallPath { params } => return wall_path::plan(source, params),
+        Operation::BuildingRoof { params } => return building_roof::plan(source, params),
+        Operation::StairFlights { params } => return stair_flights::plan(source, params),
         Operation::TerrainGrade { faces, params } => {
             return terrain_grade::plan(source, faces, params);
         }
@@ -2865,6 +2880,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::TerrainEarthwork { .. }
         | Operation::RetainingWall { .. }
         | Operation::Stairs { .. }
+        | Operation::WallPath { .. }
+        | Operation::BuildingRoof { .. }
+        | Operation::StairFlights { .. }
         | Operation::TerrainGrade { .. }
         | Operation::TerrainFootprint { .. }
         | Operation::TerrainNetwork { .. }

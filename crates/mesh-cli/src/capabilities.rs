@@ -104,6 +104,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "slot",
             "regular_polygon"
         ],
+        "building_shell": ["wall_path", "building_roof", "stair_flights"],
         "inset_surface_region": "local tangent-miter source-triangle traces and interpolated-normal depth on 2..32-quad disks; no global chart; bounded widths and folds",
         "bevel_quad_chain_controlled": "two-sided valence-four quad collars; f64 constant/station widths with linear/smooth_step source-arclength interpolation; explicit taper/capped/quad_transition endings and semantic vertex anchors",
         "bevel_quad_corner": "exactly two adjacent radial edges in a complete four-quad star; f64 authored physical setback/profile and bounded miter/patch junction",

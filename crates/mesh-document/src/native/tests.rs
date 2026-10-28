@@ -116,6 +116,7 @@ fn native_capability_order_is_stable() {
             "site_modeling_v1",
             "current_state_checkpoint_v1",
             "site_access_v1",
+            "building_shell_v1",
         ]
     );
 }
@@ -8266,6 +8267,129 @@ fn site_access_capability_guard_retains_undone_branched_program_requests() {
                 .unwrap()
                 .to_string()
                 .contains("site_access_v1")
+        );
+    }
+}
+
+fn building_program(kind: &str) -> program::Program {
+    serde_json::from_value(serde_json::json!({"version":1,"parameters":{},"steps":[{
+        "name":"building", "action":{"kind":kind,"params":crate::schema::contracts()[kind]["example"]["parameters"]["params"]}
+    }]})).unwrap()
+}
+#[test]
+fn building_shell_capability_guards_all_typed_shapes_and_retained_ledgers() {
+    let capability = "building_shell_v1";
+    for kind in ["wall_path", "building_roof", "stair_flights"] {
+        let params = crate::schema::contracts()[kind]["example"]["parameters"]["params"].clone();
+        let direct = Command::Operation {
+            operation: serde_json::from_value(
+                serde_json::json!({"kind":kind,"parameters":{"params":params}}),
+            )
+            .unwrap(),
+            output_prefix: None,
+        };
+        let program = building_program(kind);
+        let mut nested = program.clone();
+        nested.steps = vec![program::Step {
+            name: "body".into(),
+            action: program::Action::Body {
+                steps: program.steps.clone(),
+                outputs: Default::default(),
+            },
+        }];
+        for command in [
+            direct,
+            Command::DefineProgram {
+                program: program.clone(),
+            },
+            Command::DefineProgram {
+                program: nested.clone(),
+            },
+        ] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                match location {
+                    0 => state.history[0].commands = vec![command.clone()],
+                    1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                    _ => {
+                        state.history.clear();
+                        state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                    }
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} request location{location}"
+                );
+            }
+        }
+        for definition in [program, nested] {
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let program = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = program,
+                    1 => state.history[0].before.program = program,
+                    _ => state.history[0].after.program = program,
+                }
+                assert!(
+                    Document::from_json(&with_valid_checksum(state))
+                        .err()
+                        .unwrap()
+                        .to_string()
+                        .contains(capability),
+                    "{kind} program location{location}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn building_shell_capability_guard_retains_undone_branched_program_requests() {
+    for kind in ["wall_path", "building_roof", "stair_flights"] {
+        let mut doc = Document::new(PolyMesh::default()).unwrap();
+        doc.apply_commands(
+            "site",
+            vec![Command::DefineProgram {
+                program: building_program(kind),
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        doc.undo().unwrap();
+        doc.apply(
+            "branch",
+            vec![Operation::Primitive(mesh_model::Primitive::Box {
+                size: [2.; 3],
+            })],
+            &mut Reference,
+        )
+        .unwrap();
+        assert!(doc.state.history.iter().all(|e| !uses_building_shell(e)));
+        assert!(uses_building_shell(doc.state.requests.get("site").unwrap()));
+        let archived = Document::from_json(&doc.to_current_json().unwrap()).unwrap();
+        assert!(matches!(
+            archived.lookup_receipt("site", &[]),
+            Err(DocumentError::RequestRetired)
+        ));
+        assert_eq!(archived.retired_request_count(), 2);
+        let mut state = doc.state;
+        state.capabilities = capabilities_before("building_shell_v1");
+        assert!(
+            Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("building_shell_v1")
         );
     }
 }

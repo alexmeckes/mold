@@ -1,0 +1,4 @@
+{
+  "baseline": {"main_length":12,"main_depth":6,"wing_width":6,"wing_length":10,"floor_elevation":0.75,"floor_height":3,"roof_pitch":0.5},
+  "changed": {"main_length":14,"main_depth":7,"wing_width":6.5,"wing_length":11,"floor_elevation":0.75,"floor_height":3.25,"roof_pitch":0.625}
+}

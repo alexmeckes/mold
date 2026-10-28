@@ -1,0 +1,14 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3m 25s
+     Running unittests src/lib.rs (target/debug/deps/mesh_model-564e502541d96a78)
+
+running 5 tests
+test stair_flights::tests::rejects_invalid_and_represented_collapsed_controls ... ok
+test stair_flights::tests::joined_l_and_u_stairs_have_analytic_volume_and_closed_winding ... ok
+test stair_flights::tests::decimal_return_stations_and_rotated_direction ... ok
+test stair_flights::tests::footprint_bounds_and_source_preservation ... ok
+test stair_flights::tests::changed_floor_dimensions_counts_and_maximum ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 193 filtered out; finished in 20.81s
+

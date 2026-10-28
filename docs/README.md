@@ -173,6 +173,8 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 - [Heightfields, terrain-following strips and rigid surface support](terrain-modeling.md)
 - [Terrain grading, footprint solids and profiled networks](terrain-site-modeling.md)
+- [Building shells](building-shell-modeling.md): joined walls/openings, footprint roofs and L/U stairs.
+- [L-shaped two-story house workflow](environment-building-shell.md).
 - [Site access modeling](site-access-modeling.md): absolute-elevation corridors, cut/fill, retaining walls and stairs.
 - [Hillside entrance workflow](environment-access.md): connected approach/landings and excavated channel.
 - [Graded hillside courtyard](environment-courtyard.md): edited terrain, irregular footing, curved approach, shared Y channel and current-state recovery.

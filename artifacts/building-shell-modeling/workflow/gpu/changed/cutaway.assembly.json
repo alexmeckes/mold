@@ -1,0 +1,211 @@
+{
+  "parts": [
+    {
+      "name": "foundation",
+      "selection": "foundation.faces",
+      "pivot": [
+        -64,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "terrain",
+      "selection": "terrain.faces",
+      "pivot": [
+        -128,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "lower_walls",
+      "selection": "lower_walls.faces",
+      "pivot": [
+        -192,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "partition",
+      "selection": "partition.faces",
+      "pivot": [
+        -320,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "stairs",
+      "selection": "stairs.faces",
+      "pivot": [
+        -448,
+        0,
+        0
+      ],
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "foundation",
+      "part": "foundation",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            -16
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "terrain",
+      "part": "terrain",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "lower_walls",
+      "part": "lower_walls",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "partition",
+      "part": "partition",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "stairs",
+      "part": "stairs",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

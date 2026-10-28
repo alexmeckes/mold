@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "files": [
+    "README.md",
+    "docs/README.md",
+    "docs/agent-guide.md",
+    "docs/building-shell-modeling.md",
+    "docs/building-walls.md",
+    "docs/building-roofs.md",
+    "docs/stair-flights.md",
+    "docs/environment-building-shell.md",
+    "scripts/README.md"
+  ],
+  "local_links": 417,
+  "json_blocks": 1
+}

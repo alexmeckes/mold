@@ -136,3 +136,10 @@ missing coverage, wrong height and shifted-outline failures.
 checks the baseline and changed site using independent surface/dimension/volume
 expectations, recovery and exact CPU/Metal exports. `test_environment_access.py`
 calibrates its independent checks. See [the workflow guide](../docs/environment-access.md).
+
+## Building shell workflow
+
+`environment_building_shell.py` emits the frozen two-story L-house programs and
+assemblies. `verify_building_shell.py --mode both --out artifacts/local/NEW` checks
+baseline/changed CPU and actual GPU construction, independent geometry, recovery
+and full/cutaway exports. See [workflow contract](../docs/environment-building-shell.md).

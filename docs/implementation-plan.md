@@ -1,6 +1,14 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [site access modeling](site-access-modeling.md): elevation-controlled
+Current work: [building shell modeling](building-shell-modeling.md): joined
+orthogonal walls with editable segment-relative openings, footprint-driven roofs
+and joined L/U stairs. Both [two-story L-house variants](environment-building-shell.md)
+pass CPU and Metal with exact meshes, IDs, assemblies and GLBs. Independent roof,
+foundation, opening and stair/floor checks pass; [retained evidence](../artifacts/building-shell-modeling/verification.md)
+includes the closure-checker correction. Optimization remains paused; earlier
+precision and surface-quality acceptance gaps remain open.
+
+Previous work: [site access modeling](site-access-modeling.md): elevation-controlled
 corridors, explicit target-surface cut/fill, retaining-wall solids and stair/landing
 construction. The [hillside entrance workflow](environment-access.md) composes
 these primitives with bounded terrain and building controls; both cases pass on

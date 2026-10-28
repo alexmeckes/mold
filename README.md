@@ -54,6 +54,9 @@ save exact current content with explicit history retirement in the saved copy.
 piecewise-linear cut/fill, terrain-conforming retaining walls and solid stairs
 with landings. The [hillside entrance workflow](docs/environment-access.md) checks
 these features together across changed terrain and floor elevations.
+[Building shell constructors](docs/building-shell-modeling.md) add joined orthogonal
+walls with editable openings, rectangular and joined-wing roofs, and L/U stairs.
+The [two-story house workflow](docs/environment-building-shell.md) composes them.
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 

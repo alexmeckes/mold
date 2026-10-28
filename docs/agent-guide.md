@@ -108,6 +108,10 @@ adds bounded grading, arbitrary footprint solids and profiled chain/T/Y networks
 explicit target-disk earthworks, retaining walls and stairs. The first three use
 count-checked terrain-face targets; stairs is an independent program construction
 action. Keep staging offsets distinct from authored site elevations.
+[Building constructors](building-shell-modeling.md) are independent program actions:
+`wall_path` includes segment-relative openings, `building_roof` includes explicit
+joined wings, and `stair_flights` constructs L/U layouts. Opening indices are authored
+segment indices; discover generated face/edge roles after every regeneration.
 Use [`save_current`](current-state-checkpoints.md) when you explicitly want a
 current-content snapshot without saved historical replay. Tree authoring uses the bounded
 [Python controls recipe](tree-controls.md), which emits native modeling programs.

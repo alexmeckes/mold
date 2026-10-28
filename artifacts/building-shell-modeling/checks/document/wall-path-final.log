@@ -1,0 +1,13 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 03s
+     Running unittests src/lib.rs (target/debug/deps/mesh_model-564e502541d96a78)
+
+running 4 tests
+test wall_path::tests::rejection_preserves_source_and_f32_guards ... ok
+test wall_path::tests::appending_preserves_material_uv_and_rejects_t_opening ... ok
+test wall_path::tests::door_and_window_reveals_regenerate_with_authored_dimensions ... ok
+test wall_path::tests::joined_l_closed_l_and_t_are_closed_analytic_solids ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 194 filtered out; finished in 0.96s
+

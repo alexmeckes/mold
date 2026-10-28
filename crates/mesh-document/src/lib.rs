@@ -23,6 +23,7 @@ pub mod program_attached_curve;
 pub mod program_attached_loft;
 pub mod program_boundary;
 pub mod program_boundary_row_control;
+pub mod program_building;
 pub mod program_character;
 pub mod program_connected_bevel;
 pub mod program_constrained_form;

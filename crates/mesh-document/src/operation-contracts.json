@@ -15183,5 +15183,198 @@
       }
     },
     "example_context": "Independent construction; no face selection or generated source IDs are required."
+  },
+  "wall_path": {
+    "selection": "none; independent construction",
+    "constraints": [
+      "building_shell_v1 native capability",
+      "Connected orthogonal XY centerline graph with 2..16 nodes, 1..24 segments, node degree 1..3; no crossings, nonincident contacts, short overlapping joints or zero lengths. Closed degree-2 paths have consistently directed segments. Uniform positive thickness and top strictly above base.",
+      "Up to 16 rectangular through-openings. Segment index is authored graph index, position is center distance or fraction along that directed segment. Positive width/height, sill >= 0, strictly below wall top; openings must clear joints and each other. Door sill=0 reaches base.",
+      "Bounded coordinate arrangement: at most 200000 cells and 50000 boundary faces. Generated walls form joined boundary without overlapping internal faces. Editing opening or wall controls regenerates the constructor; no arbitrary-face opening edit.",
+      "Authored controls and Scalar regeneration use f64; ordinary published positions are f32. Nonfinite, represented collapse, global topology/planarity/intersection failures reject without publishing."
+    ],
+    "face_roles": [
+      "faces",
+      "top",
+      "bottom",
+      "ends",
+      "inside",
+      "outside",
+      "left",
+      "right",
+      "reveals",
+      "jambs",
+      "sills",
+      "headers",
+      "opening_N"
+    ],
+    "native_capability": "building_shell_v1",
+    "attribute_policy": "Preserves existing source geometry/attributes; appends explicit-material flat faces with generated planar UV0 and no UV1/colors.",
+    "example": {
+      "kind": "wall_path",
+      "parameters": {
+        "params": {
+          "nodes": [
+            [
+              0,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              6,
+              4
+            ],
+            [
+              0,
+              4
+            ]
+          ],
+          "segments": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              3,
+              0
+            ]
+          ],
+          "thickness": 0.25,
+          "base_elevation": 0,
+          "top_elevation": 3,
+          "openings": [
+            {
+              "segment": 0,
+              "position": {
+                "kind": "fraction",
+                "value": 0.5
+              },
+              "width": 1,
+              "sill": 0,
+              "height": 2
+            },
+            {
+              "segment": 1,
+              "position": {
+                "kind": "fraction",
+                "value": 0.5
+              },
+              "width": 1,
+              "sill": 1,
+              "height": 1
+            }
+          ],
+          "material": 1
+        }
+      }
+    },
+    "example_context": "Independent program action {kind,params}; no selection wrapper. Named output roles are revision-scoped."
+  },
+  "building_roof": {
+    "selection": "none; independent construction",
+    "constraints": [
+      "building_shell_v1 native capability",
+      "Finite XY rectangular footprint; shed, gable or hip styles. JoinedWings supports perpendicular axis-aligned L gables with common positive pitch and eave height, main_length > wing_width > 0 and wing_length > main_depth > 0.",
+      "Positive vertical thickness, nonnegative plan overhang. Joined overlap uses the upper envelope of two gables; common arrangement joins roof facets, ridge and valley edges. Roof is one closed solid; it does not generate gable-end walls.",
+      "Authored controls and Scalar regeneration use f64; ordinary published positions are f32. Nonfinite, represented collapse, global topology/planarity/intersection failures reject without publishing."
+    ],
+    "face_roles": [
+      "faces",
+      "roof",
+      "underside",
+      "fascia"
+    ],
+    "native_capability": "building_shell_v1",
+    "attribute_policy": "Preserves existing source geometry/attributes; appends explicit-material flat faces with generated planar UV0 and no UV1/colors.",
+    "example": {
+      "kind": "building_roof",
+      "parameters": {
+        "params": {
+          "footprint": {
+            "kind": "joined_wings",
+            "min": [
+              0,
+              0
+            ],
+            "main_length": 8,
+            "main_depth": 4,
+            "wing_width": 4,
+            "wing_length": 7
+          },
+          "style": "gable",
+          "eave_height": 3,
+          "pitch": 0.5,
+          "thickness": 0.25,
+          "overhang": 0.25,
+          "material": 2
+        }
+      }
+    },
+    "example_context": "Independent program action {kind,params}; no selection wrapper. Named output roles are revision-scoped.",
+    "edge_roles": [
+      "ridges",
+      "valleys",
+      "eaves"
+    ]
+  },
+  "stair_flights": {
+    "selection": "none; independent construction",
+    "constraints": [
+      "building_shell_v1 native capability",
+      "Two ascending flights, each 1..32 risers; common rise=(end_elevation-start_elevation)/sum(flight_riser_counts). Positive width/tread/start and end landing; bottom below start. Finite nonzero direction normalized internally.",
+      "left_quarter/right_quarter join at width-square landing; left_half/right_half use width by 2*width landing with adjacent returning flights and no gap. Independent solid, no floor cutting or support inferred.",
+      "Origin is outside lower-landing corner, not centerline. Footprint overlays subdivide tread/riser faces; named roles must be count-checked rather than assuming one face per step.",
+      "Authored controls and Scalar regeneration use f64; ordinary published positions are f32. Nonfinite, represented collapse, global topology/planarity/intersection failures reject without publishing."
+    ],
+    "face_roles": [
+      "faces",
+      "treads",
+      "risers",
+      "landings",
+      "sides",
+      "bottom"
+    ],
+    "native_capability": "building_shell_v1",
+    "attribute_policy": "Preserves existing source geometry/attributes; appends explicit-material flat faces with generated planar UV0 and no UV1/colors.",
+    "example": {
+      "kind": "stair_flights",
+      "parameters": {
+        "params": {
+          "origin": [
+            0,
+            0
+          ],
+          "direction": [
+            1,
+            0
+          ],
+          "start_elevation": 0.25,
+          "end_elevation": 3.25,
+          "width": 1,
+          "flight_riser_counts": [
+            8,
+            8
+          ],
+          "tread_depth": 0.25,
+          "bottom_elevation": 0,
+          "start_landing": 0.5,
+          "end_landing": 0.5,
+          "turn": "left_half",
+          "material": 3
+        }
+      }
+    },
+    "example_context": "Independent program action {kind,params}; no selection wrapper. Named output roles are revision-scoped."
   }
 }

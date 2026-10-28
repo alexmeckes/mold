@@ -265,7 +265,7 @@ def reopen_current(binary,folder,reference,path,mesh,revision,request,assembly,r
 
 
 def run(binary,folder,reference,specs,*,check_geometry=geometry_checks,
-        operations=('terrain_grade','terrain_footprint','terrain_network'),request_prefix='courtyard'):
+        operations=('terrain_grade','terrain_footprint','terrain_network'),request_prefix='courtyard',pose_variants=None):
     folder.mkdir();client=Client(binary,folder,reference,response_timeout=1200,recording_mode='jsonl')
     reports={};meshes={};assemblies={};exports={};revision=0
     try:
@@ -291,7 +291,7 @@ def run(binary,folder,reference,specs,*,check_geometry=geometry_checks,
             client.call(dict(command='view',path=str(out/'source-viewer.html')))
             source=json.loads(re.search(r'id="mesh-data">(.*?)</script>',(out/'source-viewer.html').read_text(),re.S).group(1))
             glbs={}
-            for pose,assembly in [('closed',manifest),('open',opened(manifest))]:
+            for pose,assembly in (pose_variants(manifest) if pose_variants else [('closed',manifest),('open',opened(manifest))]):
                 posed=resolved if pose=='closed' else client.call(dict(command='assemble',assembly=assembly))['assembly']
                 write_view(out/f'{pose}-viewer.html',placed_snapshot(source,posed),spec['materials'])
                 save(out/f'{pose}.assembly.json',assembly)
