@@ -143,6 +143,10 @@ pub(crate) enum Request {
     DescribeOperation {
         operation: String,
     },
+    InspectProgramCurve {
+        program: mesh_document::program::Program,
+        name: String,
+    },
     Inspect {},
     History {},
     Apply {

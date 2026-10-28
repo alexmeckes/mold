@@ -2,6 +2,7 @@
 //! Logical polygon modeling and bounded GPU construction recipes.
 pub mod adaptive_quad_bridge;
 pub mod arap_deform;
+pub mod authored_curve;
 pub mod authored_surface_profiles;
 pub mod branch_graph;
 pub mod branch_network;

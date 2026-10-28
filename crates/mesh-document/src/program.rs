@@ -84,6 +84,25 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    DefineCurve {
+        spans: Vec<crate::program_resources::CurveSpan>,
+    },
+    DefineProfile {
+        outer: ProfileShape,
+        holes: Vec<ProfileHole>,
+    },
+    SweepResources {
+        curve: String,
+        profile: String,
+        spans: Vec<crate::program_resources::SweepShape>,
+        up: [Scalar; 3],
+        capped: bool,
+        #[serde(default)]
+        material: u32,
+    },
+    AppendProfileResource {
+        profile: String,
+    },
     BranchGraph {
         params: crate::program_plants::BranchGraph,
     },
@@ -2843,17 +2862,30 @@ impl Program {
             ));
         }
         let mut body_names = BTreeSet::new();
+        let mut resource_names = BTreeSet::new();
         let mut names = BTreeSet::new();
         let mut component_names = BTreeSet::new();
         for step in &self.steps {
+            let mesh_names: BTreeSet<String> = names
+                .difference(&body_names)
+                .filter(|n| !resource_names.contains(*n))
+                .cloned()
+                .collect();
             let result = (|| {
                 if !name_valid(&step.name) || names.contains(&step.name) {
                     return Err(failure(Some(&step.name), "duplicate or invalid step name"));
                 }
                 match &step.action {
+                    Action::DefineCurve { spans } => {
+                        crate::program_resources::validate_curve(spans, self)?;
+                        resource_names.insert(step.name.clone());
+                    }
+                    Action::DefineProfile { outer, holes } => {
+                        crate::program_resources::validate_profile(outer, holes, self)?;
+                        resource_names.insert(step.name.clone());
+                    }
                     Action::DefineComponent { selection } => {
-                        selection
-                            .validate(Some(&names.difference(&body_names).cloned().collect()))?;
+                        selection.validate(Some(&mesh_names))?;
                     }
                     Action::Body { steps, outputs } => {
                         if steps.iter().any(|s| {
@@ -2873,7 +2905,11 @@ impl Program {
                         if outputs.len() > 32 {
                             return Err(failure(None, "body exceeds32 named face groups"));
                         }
-                        let local_names = steps.iter().map(|s| s.name.clone()).collect();
+                        let local_names = steps
+                            .iter()
+                            .filter(|s| !crate::program_resources::is_definition(&s.action))
+                            .map(|s| s.name.clone())
+                            .collect();
                         for (name, target) in outputs {
                             if !name_valid(name) || target.entity_kind != EntityKind::Face {
                                 return Err(failure(
@@ -2927,7 +2963,7 @@ impl Program {
                             ..
                         } = operation
                         {
-                            patch.validate(&names.difference(&body_names).cloned().collect())?;
+                            patch.validate(&mesh_names)?;
                             dependencies.push(patch);
                         }
                         crate::program_quad_connections::validate_targets(operation, target)?;
@@ -2976,8 +3012,7 @@ impl Program {
                                         "chain deformation requires 3..4096 count-checked vertices",
                                     ));
                                 }
-                                d.vertices
-                                    .validate(&names.difference(&body_names).cloned().collect())?;
+                                d.vertices.validate(&mesh_names)?;
                                 dependencies.push(&d.vertices);
                             }
                         }
@@ -3031,8 +3066,7 @@ impl Program {
                                 operation, target,
                             )?)
                         {
-                            secondary
-                                .validate(&names.difference(&body_names).cloned().collect())?;
+                            secondary.validate(&mesh_names)?;
                             dependencies.push(secondary);
                         }
                         if matches!(
@@ -3078,8 +3112,7 @@ impl Program {
                                         "character secondary targets require 1..4096 vertices",
                                     ));
                                 }
-                                secondary
-                                    .validate(&names.difference(&body_names).cloned().collect())?;
+                                secondary.validate(&mesh_names)?;
                                 dependencies.push(secondary);
                             }
                         }
@@ -3125,9 +3158,7 @@ impl Program {
                                         "shell weights require count-checked vertex targets with 1..16384 vertices",
                                     ));
                                 }
-                                weight
-                                    .target
-                                    .validate(&names.difference(&body_names).cloned().collect())?;
+                                weight.target.validate(&mesh_names)?;
                                 dependencies.push(&weight.target);
                             }
                         }
@@ -3150,8 +3181,7 @@ impl Program {
                                         "bevel widths require count-checked vertex targets with 1..65 vertices",
                                     ));
                                 }
-                                w.target
-                                    .validate(&names.difference(&body_names).cloned().collect())?;
+                                w.target.validate(&mesh_names)?;
                                 dependencies.push(&w.target);
                             }
                         }
@@ -3165,7 +3195,7 @@ impl Program {
                                     "branch third loop requires 4..64 count-checked edges",
                                 ));
                             }
-                            third.validate(&names.difference(&body_names).cloned().collect())?;
+                            third.validate(&mesh_names)?;
                             dependencies.push(third);
                         }
                         if let Some(reference_face) = operation.reference_face_target() {
@@ -3178,8 +3208,7 @@ impl Program {
                                     "profile bevel reference requires exactly one count-checked face",
                                 ));
                             }
-                            reference_face
-                                .validate(&names.difference(&body_names).cloned().collect())?;
+                            reference_face.validate(&mesh_names)?;
                             dependencies.push(reference_face);
                         }
                         if let Some(seed) = operation.seed_target() {
@@ -3192,7 +3221,7 @@ impl Program {
                                     "resample seed requires exactly one count-checked vertex",
                                 ));
                             }
-                            seed.validate(&names.difference(&body_names).cloned().collect())?;
+                            seed.validate(&mesh_names)?;
                             dependencies.push(seed);
                         }
                         if let Some(second) = operation.bridge_target() {
@@ -3205,7 +3234,7 @@ impl Program {
                                     "bridge/loft second loop requires a count-checked edge target with 3..64 edges",
                                 ));
                             }
-                            second.validate(&names.difference(&body_names).cloned().collect())?;
+                            second.validate(&mesh_names)?;
                             dependencies.push(second);
                         }
                         if let Some(pins) = operation.pin_target() {
@@ -3225,7 +3254,7 @@ impl Program {
                                     ),
                                 ));
                             }
-                            pins.validate(&names.difference(&body_names).cloned().collect())?;
+                            pins.validate(&mesh_names)?;
                             dependencies.push(pins);
                         }
                         if let Some(side) = operation.rip_target() {
@@ -3235,7 +3264,7 @@ impl Program {
                                     "side_faces requires a nonempty count-checked face target",
                                 ));
                             }
-                            side.validate(&names.difference(&body_names).cloned().collect())?;
+                            side.validate(&mesh_names)?;
                             dependencies.push(side);
                         }
 
@@ -3250,8 +3279,7 @@ impl Program {
                                     "merge target requires exactly one vertex target",
                                 ));
                             }
-                            merge_target
-                                .validate(&names.difference(&body_names).cloned().collect())?;
+                            merge_target.validate(&mesh_names)?;
                         }
                         if let Some(exit) = operation.exit_target() {
                             dependencies.push(exit);
@@ -3276,7 +3304,7 @@ impl Program {
                                 _ => {}
                             }
                         }
-                        target.validate(&names.difference(&body_names).cloned().collect())?;
+                        target.validate(&mesh_names)?;
                         if let Some(exit) = operation.exit_target() {
                             if exit.entity_kind != EntityKind::Face
                                 || exit.min_count != 1
@@ -3287,7 +3315,7 @@ impl Program {
                                     "pocket exit requires exactly one face target",
                                 ));
                             }
-                            exit.validate(&names.difference(&body_names).cloned().collect())?;
+                            exit.validate(&mesh_names)?;
                         }
                         if let Edit::EdgeFlange { edge, .. } = operation {
                             if edge.entity_kind != EntityKind::Edge
@@ -3299,7 +3327,7 @@ impl Program {
                                     "edge flange requires exactly one edge target",
                                 ));
                             }
-                            edge.validate(&names.difference(&body_names).cloned().collect())?;
+                            edge.validate(&mesh_names)?;
                         }
                         operation.compile(self)?;
                     }
@@ -3568,6 +3596,23 @@ impl Step {
     }
     fn constructor(&self, p: &Program) -> Result<Constructor> {
         match &self.action {
+            Action::SweepResources {
+                curve,
+                profile,
+                spans,
+                up,
+                capped,
+                material,
+            } => Ok(Constructor::Mechanical(Operation::MultiSweep {
+                params: crate::program_resources::sweep(
+                    p, &self.name, curve, profile, spans, up, *capped, *material,
+                )?,
+            })),
+            Action::AppendProfileResource { profile } => {
+                Ok(Constructor::Mechanical(Operation::AppendProfile {
+                    profile: crate::program_resources::resolve_profile(p, &self.name, profile)?,
+                }))
+            }
             Action::RetopoDrawQuad {
                 points,
                 reference,
@@ -3798,6 +3843,10 @@ impl Step {
             | Action::BuildingRoof { .. }
             | Action::StairFlights { .. }
             | Action::MultiSweep { .. }
+            | Action::DefineCurve { .. }
+            | Action::DefineProfile { .. }
+            | Action::SweepResources { .. }
+            | Action::AppendProfileResource { .. }
             | Action::PlaneCut { .. }
             | Action::MechanicalFeature { .. }
             | Action::Body { .. }

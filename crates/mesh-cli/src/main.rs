@@ -304,6 +304,10 @@ impl Session {
             Request::DescribeOperation { operation } => {
                 precise_session::describe_operation(self, &operation)?
             }
+            Request::InspectProgramCurve { program, name } => {
+                json!({"published": false, "executor": "cpu_diagnostic", "curve": name,
+                    "report": program.inspect_curve(&name)?})
+            }
             Request::Inspect {} => inspect::document(&self.document)?,
             Request::History {} => {
                 json!({"revision":self.document.revision(),"cursor":self.document.history_cursor(),"entries":self.document.history(),"can_undo":self.document.can_undo(),"can_redo":self.document.can_redo()})
@@ -740,5 +744,64 @@ fn main() {
             1
         };
         std::process::exit(code)
+    }
+}
+
+#[cfg(test)]
+mod resource_discovery_tests {
+    use super::*;
+    #[test]
+    fn reusable_resource_inspection_is_read_only_and_discovery_has_no_direct_form() {
+        let mut session = Session::new(true).unwrap();
+        let original = session.document.to_json().unwrap();
+        let program: mesh_document::program::Program = serde_json::from_value(json!({
+            "version":1,"parameters":{},"steps":[{"name":"path","action":
+                mesh_document::schema::program_resource_contracts()["define_curve"]["example"]}]
+        }))
+        .unwrap();
+        let report = session
+            .execute(Request::InspectProgramCurve {
+                program: program.clone(),
+                name: "path".into(),
+            })
+            .unwrap();
+        assert_eq!(report["published"], false);
+        assert_eq!(report["executor"], "cpu_diagnostic");
+        assert_eq!(report["report"]["sampled_length"], 3.0);
+        assert_eq!(report["report"]["samples"].as_array().unwrap().len(), 5);
+        assert!(
+            session
+                .execute(Request::InspectProgramCurve {
+                    program,
+                    name: "missing".into()
+                })
+                .is_err()
+        );
+        assert_eq!(session.document.to_json().unwrap(), original);
+        let command = agent_api::describe_command("inspect_program_curve").unwrap();
+        assert_eq!(command["payload_field"], "report");
+        assert!(command["result_payload_schema"]["properties"]["samples"].is_object());
+        for kind in [
+            "define_curve",
+            "define_profile",
+            "sweep_resources",
+            "append_profile_resource",
+        ] {
+            let description = session
+                .execute(Request::DescribeOperation {
+                    operation: kind.into(),
+                })
+                .unwrap();
+            assert!(description["schemas"]["operation"].is_null());
+            assert_eq!(description["preflight_supported"], false);
+            assert_eq!(
+                description["schemas"]["program_action"]["properties"]["kind"]["const"],
+                kind
+            );
+            serde_json::from_value::<mesh_document::program::Action>(
+                description["examples"]["program_action"].clone(),
+            )
+            .unwrap();
+        }
     }
 }

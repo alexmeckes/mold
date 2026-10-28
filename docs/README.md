@@ -35,6 +35,8 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 ### Construction and solid operations
 
+- [Reusable curves and profiles](reusable-curves-profiles.md): named program definitions, sweep/profile consumers and f64 sample inspection.
+
 - [Profiles, holes and extrusion](profiles-and-holes.md)
 - [Revolve](revolve.md)
 - [Primitive constructors and sweep](sweep-and-constructors.md)

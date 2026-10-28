@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running unittests src/lib.rs (target/debug/deps/mesh_model-564e502541d96a78)
+
+running 4 tests
+test authored_curve::tests::authored_join_mismatch_rejects_even_when_lowering_hides_it ... ok
+test authored_curve::tests::stationary_tangents_reversals_and_oversized_sampling_reject ... ok
+test authored_curve::tests::tiny_nonzero_samples_do_not_underflow_length ... ok
+test authored_curve::tests::connected_samples_share_join_and_measure_sampled_length ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 233 filtered out; finished in 0.01s
+

@@ -63,6 +63,9 @@ leaf blades, joined fronds and lobed root flares for an editable
 [Composable plant primitives](docs/composable-plants.md) extend these with 3D fork
 graphs, connectable collars, asymmetric leaf outlines and connected grass/rosette
 sheets; the [tree/shrub workflow](docs/environment-composable-plants.md) composes them.
+[Reusable curves and profiles](docs/reusable-curves-profiles.md) let several
+program consumers share named cubic paths and cross-sections, with atomic
+regeneration and read-only curve sample inspection.
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 

@@ -11,5 +11,6 @@ pollster.workspace = true
 bytemuck.workspace = true
 thiserror.workspace = true
 [dev-dependencies]
+mesh-document.workspace = true
 mesh-reference.workspace = true
 serde_json.workspace = true

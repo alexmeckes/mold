@@ -836,3 +836,16 @@ zero. Resolve the row subdisk independently: the junction's 256-face bound does
 not enlarge the row operation's 64-face/81-vertex bound. Recheck physical rows and
 fields after composition, and retain the distinction between finite sampled
 quality, valid construction and analytic continuity.
+
+
+### Shared curve and profile recipes
+
+Use [reusable curves and profiles](reusable-curves-profiles.md) when multiple
+program consumers need the same authored centerline or section. Discover
+`define_curve`, `define_profile`, `sweep_resources` and `append_profile_resource`;
+these have program-action schemas but no direct or selection operation forms.
+Definitions publish no mesh entities or output roles. References name earlier
+steps in the same scope; body definitions cannot capture outer resources.
+`inspect_program_curve` accepts a complete program and definition name, returning
+CPU f64 samples without changing the document. Mesh consumers keep the existing
+ordinary f32 geometry boundary. Native recovery requires `reusable_resources_v1`.

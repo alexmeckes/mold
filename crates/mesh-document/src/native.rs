@@ -1037,6 +1037,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "reusable_resources_v1",
+        diagnostic: "named curve and profile resources require reusable_resources_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_reusable_resources,
+                uses_reusable_resources,
+                uses_reusable_resources,
+            )
+        },
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -3048,4 +3060,25 @@ fn uses_composable_plants<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed composable plant serializes"))
+}
+
+fn uses_reusable_resources<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "define_curve"
+                            | "define_profile"
+                            | "sweep_resources"
+                            | "append_profile_resource"
+                    )
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed resources serialize"))
 }

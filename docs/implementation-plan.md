@@ -1,6 +1,16 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [composable plants](composable-plants.md): multi-fork branch graphs,
+Current work: [reusable curves and profiles](reusable-curves-profiles.md):
+program-local f64 cubic paths and named planar sections shared by bounded sweep
+consumers. Shared section/path parameter edits regenerate dependent consumers
+while unrelated content remains exact under fresh allocation IDs. Both frozen
+variants pass CPU reference and actual Apple M5 Pro / Metal with exact meshes,
+IDs, assemblies and GLBs; [retained evidence](../artifacts/reusable-curves-profiles/README.md)
+includes analytic section/volume checks, CPU diagnostics and native recovery.
+Visual review remains unavailable; the full workspace runtime suite was not rerun.
+Optimization remains paused.
+
+Previous work: [composable plants](composable-plants.md): multi-fork branch graphs,
 asymmetric lobed/serrated leaves and connected grass tufts/rosettes. The
 [connected plants workflow](environment-composable-plants.md) joins open root
 flares to tree/shrub graphs with shared collar edges beside the unchanged house.

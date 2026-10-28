@@ -1,0 +1,13 @@
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.40s
+     Running tests/reusable_resources.rs (target/debug/deps/reusable_resources-b7a705b07ff7b73d)
+
+running 2 tests
+actual nonplanar resource adapter: AdapterInfo { name: "Apple M5 Pro", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: "", driver: "", driver_info: "", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }
+actual reusable resource adapter: AdapterInfo { name: "Apple M5 Pro", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: "", driver: "", driver_info: "", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }
+test actual_gpu_nonplanar_shared_path_matches_reference ... ok
+test actual_gpu_shared_curve_profile_program_matches_reference_after_parameter_edit has been running for over 60 seconds
+test actual_gpu_shared_curve_profile_program_matches_reference_after_parameter_edit ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 65.37s
+

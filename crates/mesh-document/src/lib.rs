@@ -52,6 +52,7 @@ pub mod program_quad_profile_network_blended;
 pub mod program_quad_profile_network_curved;
 pub mod program_quad_profile_network_extended;
 pub mod program_quad_profile_network_refined;
+pub mod program_resources;
 pub mod program_shoulders;
 pub mod program_site_modeling;
 pub mod program_subdivision;
@@ -1782,6 +1783,9 @@ impl Document {
         });
         let mut bodies = BTreeMap::new();
         for step in &state.definition.steps {
+            if program_resources::is_definition(&step.action) {
+                continue;
+            }
             if let program::Action::Body { steps, outputs } = &step.action {
                 let mut body = Document::new(PolyMesh::default())?;
                 body.apply_commands(

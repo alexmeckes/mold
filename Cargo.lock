@@ -450,6 +450,7 @@ version = "0.1.0"
 dependencies = [
  "bytemuck",
  "mesh-core",
+ "mesh-document",
  "mesh-model",
  "mesh-reference",
  "pollster",

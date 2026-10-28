@@ -133,6 +133,27 @@ pub fn overlays(content: &Content, overlays: &[Overlay]) -> Result<Value> {
 }
 pub fn describe_operation(operation: &str) -> Result<Value> {
     let mut result = mesh_document::schema::describe_operation(operation)?;
+    if mesh_document::schema::program_resource_contracts()
+        .get(operation)
+        .is_some()
+    {
+        result["preflight_supported"] = json!(false);
+        result["detailed_patch_support"] = json!(false);
+        result["inspection_envelope"] = Value::Null;
+        if operation == "define_curve" {
+            let requests = serde_json::to_value(schemars::schema_for!(Request))?;
+            result["schemas"]["inspection_request"] = mesh_document::schema::focused_schema(
+                &requests,
+                "command",
+                "inspect_program_curve",
+            )
+            .expect("curve inspection schema");
+            result["schemas"]["inspection_report"] =
+                serde_json::to_value(schemars::schema_for!(mesh_model::authored_curve::Report))?;
+            result["inspection_envelope"] = json!({"command":"inspect_program_curve", "executor":"cpu_diagnostic", "published":false});
+        }
+        return Ok(result);
+    }
     let surface = serde_json::to_value(schemars::schema_for!(character::SurfaceRequest))?;
     let inspector = format!("inspect_{operation}");
     result["schemas"]["inspection_request"] =
@@ -276,6 +297,9 @@ pub fn describe_command(name: &str) -> Result<Value> {
         "preflight" => serde_json::to_value(schemars::schema_for!(
             mesh_model::diagnostics::PreflightReport
         ))?,
+        "inspect_program_curve" => {
+            serde_json::to_value(schemars::schema_for!(mesh_model::authored_curve::Report))?
+        }
         "inspect_assembly_clearance" => serde_json::to_value(schemars::schema_for!(
             mesh_model::assembly_clearance::Report
         ))?,
@@ -294,7 +318,7 @@ pub fn describe_command(name: &str) -> Result<Value> {
         _ => Value::Null,
     };
     Ok(
-        json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"save_current"|"inspect_surface_support"|"inspect_assembly_clearance"|"precise_inspect_influence"|"precise_inspect_surface_fit"|"precise_inspect_surface_fit_conflicts"|"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"}),
+        json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"inspect_program_curve"|"save_current"|"inspect_surface_support"|"inspect_assembly_clearance"|"precise_inspect_influence"|"precise_inspect_surface_fit"|"precise_inspect_surface_fit_conflicts"|"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"}),
     )
 }
 

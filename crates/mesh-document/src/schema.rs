@@ -25,6 +25,18 @@ pub struct UnknownOperation {
 pub fn describe_operation(operation: &str) -> Result<Value, UnknownOperation> {
     let direct = serde_json::to_value(schemars::schema_for!(mesh_model::Operation))
         .expect("operation schema serializes");
+    if program_resource_contracts().get(operation).is_some() {
+        let actions = serde_json::to_value(schemars::schema_for!(crate::program::Action))
+            .expect("action schema");
+        return Ok(json!({
+            "schema_version": 1, "operation": operation,
+            "contract": program_resource_contracts()[operation],
+            "schemas": {"operation": null, "selection_operation": null, "program_edit": null,
+                "program_action": focused_variant(&actions, operation)},
+            "examples": {"program_action": program_resource_contracts()[operation]["example"]},
+            "program_usage": "Program-only action. Definitions use their step name; consumers resolve earlier definitions in the same lexical program/body scope."
+        }));
+    }
     let direct = focused_variant(&direct, operation).ok_or_else(|| UnknownOperation {
         operation: operation.to_owned(),
     })?;
@@ -175,6 +187,7 @@ pub fn bundle() -> Value {
         "schema_version": 1,
         "dialect": "https://json-schema.org/draft/2020-12/schema",
         "schemas": {
+            "curve_resource_report": schemars::schema_for!(mesh_model::authored_curve::Report),
             "target": schemars::schema_for!(crate::program::Target),
             "target_resolution": schemars::schema_for!(crate::targets::TargetResolution),
             "goal": schemars::schema_for!(crate::guards::Goal),
@@ -223,6 +236,7 @@ pub fn bundle() -> Value {
         },
         "contracts": contracts(),
         "game_contracts": game_contracts(),
+        "program_resource_contracts": program_resource_contracts(),
         "derived_asset_contracts": {
             "character": "Read-only derived CPU skinning, normalized editable influences, explicit barycentric weight transfer, sparse morph targets, discrete STEP clips and glTF skin/morph export. Source revision, topology and rest-content guards are mandatory. Definition JSON saves separately from native cage; rest changes require explicit rebind or transfer. Pose reports inspect represented triangles, not continuous swept motion.",
             "character_surface": "Read-only CPU subdivision with retained cage, explicit bounded levels and serializable world-space detail residuals. Detail IDs are scoped to the hierarchy and level; topology/field changes reject rebuild. Current-cage equality required before evaluation; explicit rebuild after compatible position edits. Explicit reference mesh/face subset bounds retopology projection.",
@@ -290,6 +304,12 @@ pub fn game_contracts() -> Value {
 
 pub fn contracts() -> Value {
     serde_json::from_str(include_str!("operation-contracts.json")).expect("checked-in contracts")
+}
+
+/// Program-only authoring contracts; these are not direct mesh operations.
+pub fn program_resource_contracts() -> Value {
+    serde_json::from_str(include_str!("program-resource-contracts.json"))
+        .expect("embedded resource contracts are valid JSON")
 }
 
 #[cfg(test)]

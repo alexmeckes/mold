@@ -1,5 +1,17 @@
 # Recorded verification
 
+The [reusable curves/profile workflow](../artifacts/reusable-curves-profiles/README.md)
+passes two shared-resource variants on explicit CPU reference and actual Apple
+M5 Pro / Metal with exact meshes, IDs, assemblies and GLBs. Independent sampled
+sections, incidence and volumes pass; maximum section error is 6.181222467205316e-8
+under the unchanged 0.0002 bound. An unrelated consumer retains exact geometry
+and attributes under fresh allocation IDs. **4 model tests, 5 document tests,
+4 focused native tests, 1 CLI diagnostic test, 2 focused GPU tests and 306 Python
+tests** pass, plus format, strict Clippy and reference smoke. Frozen final-source
+Metal runs and earlier failed staging diagnostics are retained. Visual review
+was unavailable; no visual acceptance is claimed. The full workspace runtime
+suite was not rerun. Optimization remains paused.
+
 The [composable plants workflow](../artifacts/composable-plants/README.md) adds
 multi-fork branch graphs, asymmetric leaves, connected grass/rosettes and a shared
 root-to-trunk collar. Baseline and changed cases pass explicit CPU reference and

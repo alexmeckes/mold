@@ -104,6 +104,12 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "slot",
             "regular_polygon"
         ],
+        "reusable_resources": {
+            "program_actions": ["define_curve", "define_profile", "sweep_resources", "append_profile_resource"],
+            "inspection": "inspect_program_curve",
+            "native_capability": "reusable_resources_v1",
+            "scope": "Earlier named definitions in the same program/body; no mesh IDs or output roles for definitions; consumers reuse existing ordinary geometry planners"
+        },
         "vegetation": ["branch_network","leaf_blade","frond","root_flare","branch_graph","shaped_leaf","plant_rosette"],
         "building_shell": ["wall_path", "building_roof", "stair_flights"],
         "inset_surface_region": "local tangent-miter source-triangle traces and interpolated-normal depth on 2..32-quad disks; no global chart; bounded widths and folds",

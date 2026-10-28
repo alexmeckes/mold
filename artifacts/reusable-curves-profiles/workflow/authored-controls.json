@@ -1,0 +1,10 @@
+{
+  "baseline": {
+    "width": 1,
+    "length": 3
+  },
+  "changed": {
+    "width": 1.25,
+    "length": 4
+  }
+}

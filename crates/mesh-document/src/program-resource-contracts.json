@@ -1,0 +1,137 @@
+{
+  "define_curve": {
+    "scope": "program_action_only",
+    "native_capability": "reusable_resources_v1",
+    "guide": "docs/reusable-curves-profiles.md",
+    "constraints": [
+      "Definitions use their step name and resolve only earlier definitions of the expected kind in the same lexical program/body scope. Forward references, outer-body captures and mesh targets naming definitions reject.",
+      "Definitions publish no geometry, allocate no document IDs and create no mesh output roles. All definitions are validated, including unused ones. Existing program budgets include definition steps.",
+      "Curve Scalars and cubic sampling retain f64 authored arithmetic. Ordinary geometry consumers lower through the existing checked f32 input boundary; this is not precise modeling. No tolerance relaxation or adaptive resampling.",
+      "Open cubic spans: 1..16 spans, 2..128 intervals each, at most 512 total intervals; exact shared endpoints and aligned endpoint tangents, nonzero sampled derivatives and forward adjacent tangents. Both authored and f32-lowered curve validation apply."
+    ],
+    "example": {
+      "kind": "define_curve",
+      "spans": [
+        {
+          "control_points": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ],
+            [
+              0,
+              0,
+              2
+            ],
+            [
+              0,
+              0,
+              3
+            ]
+          ],
+          "segments": 4
+        }
+      ]
+    }
+  },
+  "define_profile": {
+    "scope": "program_action_only",
+    "native_capability": "reusable_resources_v1",
+    "guide": "docs/reusable-curves-profiles.md",
+    "constraints": [
+      "Definitions use their step name and resolve only earlier definitions of the expected kind in the same lexical program/body scope. Forward references, outer-body captures and mesh targets naming definitions reject.",
+      "Definitions publish no geometry, allocate no document IDs and create no mesh output roles. All definitions are validated, including unused ones. Existing program budgets include definition steps.",
+      "Curve Scalars and cubic sampling retain f64 authored arithmetic. Ordinary geometry consumers lower through the existing checked f32 input boundary; this is not precise modeling. No tolerance relaxation or adaptive resampling.",
+      "Uses existing ProfileShape and named-hole validation; planar XY closed section with existing corner/hole and resource limits."
+    ],
+    "example": {
+      "kind": "define_profile",
+      "outer": {
+        "kind": "rectangle",
+        "center": [
+          0,
+          0
+        ],
+        "size": [
+          0.5,
+          0.5
+        ]
+      },
+      "holes": []
+    }
+  },
+  "sweep_resources": {
+    "scope": "program_action_only",
+    "native_capability": "reusable_resources_v1",
+    "guide": "docs/reusable-curves-profiles.md",
+    "constraints": [
+      "Definitions use their step name and resolve only earlier definitions of the expected kind in the same lexical program/body scope. Forward references, outer-body captures and mesh targets naming definitions reject.",
+      "Definitions publish no geometry, allocate no document IDs and create no mesh output roles. All definitions are validated, including unused ones. Existing program budgets include definition steps.",
+      "Curve Scalars and cubic sampling retain f64 authored arithmetic. Ordinary geometry consumers lower through the existing checked f32 input boundary; this is not precise modeling. No tolerance relaxation or adaptive resampling.",
+      "One scale/twist entry per curve span. Reuses existing multi_sweep topology, sampling, precision, intersection and attribute guards without changing them. Projected up is initial profile X.",
+      "Output roles follow multi_sweep: outer_side_faces, named hole side faces, start_cap and end_cap when capped.",
+      "Authored f64 scale controls must be positive, twist controls bounded by 32*pi, and adjacent shape endpoint controls must match exactly before f32 lowering."
+    ],
+    "example": {
+      "kind": "sweep_resources",
+      "curve": "path",
+      "profile": "section",
+      "spans": [
+        {
+          "scale": [
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              1,
+              1
+            ]
+          ],
+          "twist": [
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "up": [
+        1,
+        0,
+        0
+      ],
+      "capped": true,
+      "material": 0
+    }
+  },
+  "append_profile_resource": {
+    "scope": "program_action_only",
+    "native_capability": "reusable_resources_v1",
+    "guide": "docs/reusable-curves-profiles.md",
+    "constraints": [
+      "Definitions use their step name and resolve only earlier definitions of the expected kind in the same lexical program/body scope. Forward references, outer-body captures and mesh targets naming definitions reject.",
+      "Definitions publish no geometry, allocate no document IDs and create no mesh output roles. All definitions are validated, including unused ones. Existing program budgets include definition steps.",
+      "Curve Scalars and cubic sampling retain f64 authored arithmetic. Ordinary geometry consumers lower through the existing checked f32 input boundary; this is not precise modeling. No tolerance relaxation or adaptive resampling.",
+      "Appends the existing normalized planar profile; output roles follow append_profile."
+    ],
+    "example": {
+      "kind": "append_profile_resource",
+      "profile": "section"
+    }
+  }
+}

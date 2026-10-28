@@ -160,3 +160,10 @@ explicit CPU and actual GPU construction/exports. Use a fresh `--out` directory
 under `artifacts/local/`; optimization remains paused. Independent helpers
 `plant_branch_checks.py`, `plant_leaf_checks.py`, `plant_rosette_checks.py` and
 `plant_collar_checks.py` have engine-free negative calibrations.
+
+
+`verify_reusable_curves_profiles.py --mode both --out artifacts/local/<fresh-name>`
+checks shared named curve/profile consumers, independent station and volume
+expectations, parameter regeneration, native recovery and CPU/actual-GPU equality.
+The source and control hashes are frozen before requests; use a fresh output path.
+See [the feature guide](../docs/reusable-curves-profiles.md).

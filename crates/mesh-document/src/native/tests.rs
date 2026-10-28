@@ -119,6 +119,7 @@ fn native_capability_order_is_stable() {
             "building_shell_v1",
             "vegetation_v1",
             "composable_plants_v1",
+            "reusable_resources_v1",
         ]
     );
 }
@@ -8637,4 +8638,118 @@ fn composable_plants_capability_guard_retains_undone_branched_program_requests()
                 .contains("composable_plants_v1")
         );
     }
+}
+
+fn reusable_resource_program() -> program::Program {
+    serde_json::from_value(serde_json::json!({
+        "version": 1, "parameters": {}, "steps": [
+            {"name":"path", "action": crate::schema::program_resource_contracts()["define_curve"]["example"]},
+            {"name":"section", "action": crate::schema::program_resource_contracts()["define_profile"]["example"]},
+            {"name":"tube", "action": crate::schema::program_resource_contracts()["sweep_resources"]["example"]}
+        ]
+    })).unwrap()
+}
+#[test]
+fn reusable_resources_capability_guards_definitions_consumers_and_all_ledgers() {
+    let capability = "reusable_resources_v1";
+    for kind in [
+        "define_curve",
+        "define_profile",
+        "sweep_resources",
+        "append_profile_resource",
+    ] {
+        let action = serde_json::from_value(
+            crate::schema::program_resource_contracts()[kind]["example"].clone(),
+        )
+        .unwrap();
+        let mut p = reusable_resource_program();
+        p.steps = vec![program::Step {
+            name: "resource".into(),
+            action,
+        }];
+        let mut nested = p.clone();
+        nested.steps = vec![program::Step {
+            name: "body".into(),
+            action: program::Action::Body {
+                steps: p.steps.clone(),
+                outputs: Default::default(),
+            },
+        }];
+        for definition in [p, nested] {
+            for location in 0..6 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let saved = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                let command = Command::DefineProgram {
+                    program: definition.clone(),
+                };
+                match location {
+                    0 => state.content.program = saved,
+                    1 => state.history[0].before.program = saved,
+                    2 => state.history[0].after.program = saved,
+                    3 => state.history[0].commands = vec![command],
+                    4 => state.requests.get_mut("box").unwrap().commands = vec![command],
+                    _ => {
+                        state.history.clear();
+                        state.requests.get_mut("box").unwrap().commands = vec![command];
+                    }
+                }
+                let error = Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string();
+                assert!(
+                    error.contains(capability),
+                    "{kind} location{location}: {error}"
+                );
+            }
+        }
+    }
+}
+#[test]
+fn reusable_resources_capability_guards_abandoned_requests() {
+    let mut doc = Document::new(PolyMesh::default()).unwrap();
+    doc.apply_commands(
+        "resources",
+        vec![Command::DefineProgram {
+            program: reusable_resource_program(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    doc.undo().unwrap();
+    doc.apply(
+        "branch",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [2.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    assert!(
+        doc.state
+            .history
+            .iter()
+            .all(|e| !uses_reusable_resources(e))
+    );
+    assert!(uses_reusable_resources(
+        doc.state.requests.get("resources").unwrap()
+    ));
+    let current = Document::from_json(&doc.to_current_json().unwrap()).unwrap();
+    assert!(matches!(
+        current.lookup_receipt("resources", &[]),
+        Err(DocumentError::RequestRetired)
+    ));
+    let mut state = doc.state;
+    state.capabilities = capabilities_before("reusable_resources_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("reusable_resources_v1")
+    );
 }
