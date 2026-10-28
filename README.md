@@ -60,6 +60,9 @@ The [two-story house workflow](docs/environment-building-shell.md) composes them
 [Native vegetation constructors](docs/vegetation-modeling.md) add shared Y branches,
 leaf blades, joined fronds and lobed root flares for an editable
 [woodland workflow](docs/environment-woodland.md).
+[Composable plant primitives](docs/composable-plants.md) extend these with 3D fork
+graphs, connectable collars, asymmetric leaf outlines and connected grass/rosette
+sheets; the [tree/shrub workflow](docs/environment-composable-plants.md) composes them.
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 

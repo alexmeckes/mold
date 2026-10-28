@@ -84,6 +84,15 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    BranchGraph {
+        params: crate::program_plants::BranchGraph,
+    },
+    ShapedLeaf {
+        params: crate::program_plants::ShapedLeaf,
+    },
+    PlantRosette {
+        params: crate::program_plants::PlantRosette,
+    },
     BranchNetwork {
         params: crate::program_vegetation::BranchNetwork,
     },
@@ -3591,6 +3600,17 @@ impl Step {
                     params: params.compile(p)?,
                 }))
             }
+            Action::BranchGraph { params } => Ok(Constructor::Mechanical(Operation::BranchGraph {
+                params: params.compile(p)?,
+            })),
+            Action::ShapedLeaf { params } => Ok(Constructor::Mechanical(Operation::ShapedLeaf {
+                params: params.compile(p)?,
+            })),
+            Action::PlantRosette { params } => {
+                Ok(Constructor::Mechanical(Operation::PlantRosette {
+                    params: params.compile(p)?,
+                }))
+            }
             Action::BranchNetwork { params } => {
                 Ok(Constructor::Mechanical(Operation::BranchNetwork {
                     params: params.compile(p)?,
@@ -3768,6 +3788,9 @@ impl Step {
             | Action::GameSurface { .. }
             | Action::Stairs { .. }
             | Action::WallPath { .. }
+            | Action::BranchGraph { .. }
+            | Action::ShapedLeaf { .. }
+            | Action::PlantRosette { .. }
             | Action::BranchNetwork { .. }
             | Action::LeafBlade { .. }
             | Action::Frond { .. }

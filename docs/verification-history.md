@@ -1,5 +1,16 @@
 # Recorded verification
 
+The [composable plants workflow](../artifacts/composable-plants/README.md) adds
+multi-fork branch graphs, asymmetric leaves, connected grass/rosettes and a shared
+root-to-trunk collar. Baseline and changed cases pass explicit CPU reference and
+actual Apple M5 Pro / Metal with exact source meshes, IDs, assemblies and paired
+full/plants GLBs, while preserving the house. Focused model, document/native and
+two GPU tests pass; **306 Python tests**, strict Clippy, format and reference smoke
+pass. Exact logs, frozen hashes and the initial rejected collar target are retained.
+The full workspace runtime suite was not rerun. Visual review was unavailable
+because local browser use is disabled in Work settings; no visual acceptance is
+claimed. Optimization remains paused.
+
 The [vegetation workflow](../artifacts/vegetation-modeling/verification.md) adds
 shared single-Y branch networks, leaf blades, joined fronds and lobed root flares.
 Both woodland variants pass on CPU and Apple M5 Pro / Metal with exact source

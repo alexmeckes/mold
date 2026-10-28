@@ -39,6 +39,7 @@ pub mod program_game;
 pub mod program_mesh_edit;
 pub mod program_organic;
 pub mod program_planar_offset;
+pub mod program_plants;
 pub mod program_pockets;
 pub mod program_profile_junction;
 pub mod program_profile_solid;

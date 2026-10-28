@@ -1,0 +1,167 @@
+{
+  "topology": {
+    "counts": [
+      241,
+      712,
+      472
+    ],
+    "components": 1,
+    "boundary_loops": 1,
+    "boundary_edges": 8,
+    "euler_characteristic": 1,
+    "projected_signed_area": 0.34648231799999996,
+    "signed_volume": 3.022694938179903
+  },
+  "stations": [
+    {
+      "edge": "trunk",
+      "station": 0,
+      "count": 8,
+      "max_position_error": 3.41529166059118e-09
+    },
+    {
+      "edge": "trunk",
+      "station": 1,
+      "count": 8,
+      "max_position_error": 5.6440357942832975e-09
+    },
+    {
+      "edge": "trunk",
+      "station": 2,
+      "count": 8,
+      "max_position_error": 5.2966369346041375e-09
+    },
+    {
+      "edge": "arm_a",
+      "station": 0,
+      "count": 8,
+      "max_position_error": 3.047033638736707e-07
+    },
+    {
+      "edge": "arm_a",
+      "station": 1,
+      "count": 8,
+      "max_position_error": 1.1501015251269564e-07
+    },
+    {
+      "edge": "arm_a",
+      "station": 2,
+      "count": 8,
+      "max_position_error": 3.3615595906866247e-07
+    },
+    {
+      "edge": "stem",
+      "station": 0,
+      "count": 8,
+      "max_position_error": 3.047033638736707e-07
+    },
+    {
+      "edge": "stem",
+      "station": 1,
+      "count": 8,
+      "max_position_error": 1.5351290816312257e-07
+    },
+    {
+      "edge": "stem",
+      "station": 2,
+      "count": 8,
+      "max_position_error": 1.437353311928291e-07
+    },
+    {
+      "edge": "arm_b",
+      "station": 0,
+      "count": 8,
+      "max_position_error": 2.399133727237768e-07
+    },
+    {
+      "edge": "arm_b",
+      "station": 1,
+      "count": 8,
+      "max_position_error": 3.6882619003364425e-07
+    },
+    {
+      "edge": "arm_b",
+      "station": 2,
+      "count": 8,
+      "max_position_error": 3.425058681116866e-07
+    },
+    {
+      "edge": "arm_c",
+      "station": 0,
+      "count": 8,
+      "max_position_error": 4.3270259375560727e-07
+    },
+    {
+      "edge": "arm_c",
+      "station": 1,
+      "count": 8,
+      "max_position_error": 6.850117362233732e-07
+    },
+    {
+      "edge": "arm_c",
+      "station": 2,
+      "count": 8,
+      "max_position_error": 6.574941320280914e-07
+    }
+  ],
+  "max_position_error": 6.850117362233732e-07,
+  "forks": [
+    {
+      "node": "fork_a",
+      "topology": {
+        "counts": [
+          83,
+          228,
+          144
+        ],
+        "components": 1,
+        "boundary_loops": 3,
+        "boundary_edges": 24,
+        "euler_characteristic": -1,
+        "projected_signed_area": -0.07322327422515404,
+        "signed_volume": 0.29892227596937776
+      },
+      "matched_poles": 2
+    },
+    {
+      "node": "fork_b",
+      "topology": {
+        "counts": [
+          83,
+          228,
+          144
+        ],
+        "components": 1,
+        "boundary_loops": 3,
+        "boundary_edges": 24,
+        "euler_characteristic": -1,
+        "projected_signed_area": -1.0157712310165934e-08,
+        "signed_volume": 0.42308620887385057
+      },
+      "matched_poles": 2
+    }
+  ],
+  "caps": [
+    {
+      "node": "tip_a",
+      "actual_area": 0.04072943360587693,
+      "expected_area": 0.04072935059634513
+    },
+    {
+      "node": "tip_b",
+      "actual_area": 0.028284307218210115,
+      "expected_area": 0.028284271247461905
+    },
+    {
+      "node": "tip_c",
+      "actual_area": 0.02828437352873941,
+      "expected_area": 0.028284271247461905
+    }
+  ],
+  "open_collars": [
+    "root"
+  ],
+  "position_tolerance": 0.0002,
+  "solid_volume_certified": false,
+  "dimension_relative_fidelity_certified": false
+}

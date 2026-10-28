@@ -3,6 +3,7 @@
 pub mod adaptive_quad_bridge;
 pub mod arap_deform;
 pub mod authored_surface_profiles;
+pub mod branch_graph;
 pub mod branch_network;
 pub mod branch_surface;
 pub mod building_roof;
@@ -16,6 +17,7 @@ pub mod character_weights;
 pub mod connected_quad_bevel;
 pub mod frond;
 pub mod leaf_blade;
+pub mod plant_rosette;
 pub mod quad_bevel_route;
 pub mod quad_bevel_route_controls;
 pub mod quad_detail_graph;
@@ -23,6 +25,7 @@ pub mod quad_profile_graph;
 pub mod quad_profile_network;
 pub mod retaining_wall;
 pub mod root_flare;
+pub mod shaped_leaf;
 pub mod stair_flights;
 pub mod stairs;
 pub mod surface_profile_network;
@@ -479,6 +482,15 @@ pub enum Operation {
     },
     WallPath {
         params: wall_path::WallPathParams,
+    },
+    BranchGraph {
+        params: branch_graph::BranchGraphParams,
+    },
+    ShapedLeaf {
+        params: shaped_leaf::ShapedLeafParams,
+    },
+    PlantRosette {
+        params: plant_rosette::PlantRosetteParams,
     },
     BranchNetwork {
         params: branch_network::BranchNetworkParams,
@@ -2067,6 +2079,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
             return retaining_wall::plan(source, faces, params);
         }
         Operation::Stairs { params } => return stairs::plan(source, params),
+        Operation::BranchGraph { params } => return branch_graph::plan(source, params),
+        Operation::ShapedLeaf { params } => return shaped_leaf::plan(source, params),
+        Operation::PlantRosette { params } => return plant_rosette::plan(source, params),
         Operation::BranchNetwork { params } => return branch_network::plan(source, params),
         Operation::LeafBlade { params } => return leaf_blade::plan(source, params),
         Operation::Frond { params } => return frond::plan(source, params),
@@ -2901,6 +2916,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::RetainingWall { .. }
         | Operation::Stairs { .. }
         | Operation::WallPath { .. }
+        | Operation::BranchGraph { .. }
+        | Operation::ShapedLeaf { .. }
+        | Operation::PlantRosette { .. }
         | Operation::BranchNetwork { .. }
         | Operation::LeafBlade { .. }
         | Operation::Frond { .. }

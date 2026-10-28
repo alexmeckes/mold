@@ -1025,6 +1025,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
         diagnostic: "vegetation constructors require vegetation_v1 capability",
         in_use: |state| uses_ledgers(state, uses_vegetation, uses_vegetation, uses_vegetation),
     },
+    CapabilityUpgrade {
+        name: "composable_plants_v1",
+        diagnostic: "composable plant constructors require composable_plants_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_composable_plants,
+                uses_composable_plants,
+                uses_composable_plants,
+            )
+        },
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -3020,4 +3032,20 @@ fn uses_vegetation<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed vegetation serializes"))
+}
+
+fn uses_composable_plants<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some("branch_graph" | "shaped_leaf" | "plant_rosette")
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed composable plant serializes"))
 }

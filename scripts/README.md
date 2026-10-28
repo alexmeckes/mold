@@ -151,3 +151,12 @@ and full/cutaway exports. See [workflow contract](../docs/environment-building-s
 geometry, UV, placement, recovery and exact CPU/Metal export comparisons. The independent
 `vegetation_*_checks.py` modules validate branch topology/rings, root volume and leaf/frond
 disks. See the [workflow contract](../docs/environment-woodland.md).
+
+
+`environment_plants.py` emits the connected tree/shrub/tuft recipe from
+`docs/examples/composable-plants/controls.json`. `verify_composable_plants.py`
+freezes inputs, checks independent geometry and document recovery, and compares
+explicit CPU and actual GPU construction/exports. Use a fresh `--out` directory
+under `artifacts/local/`; optimization remains paused. Independent helpers
+`plant_branch_checks.py`, `plant_leaf_checks.py`, `plant_rosette_checks.py` and
+`plant_collar_checks.py` have engine-free negative calibrations.

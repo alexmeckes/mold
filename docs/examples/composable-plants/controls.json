@@ -1,0 +1,1322 @@
+{
+  "baseline": {
+    "tree_graph": {
+      "radial_segments": 8,
+      "collar_segments": 3,
+      "material": 6,
+      "nodes": [
+        {
+          "name": "root",
+          "position": [
+            0,
+            0,
+            0.5
+          ],
+          "kind": "terminal",
+          "radius": 0.35,
+          "cap": false
+        },
+        {
+          "name": "fork_a",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "kind": "fork",
+          "normal": [
+            0,
+            1,
+            0
+          ],
+          "radius": 0.25
+        },
+        {
+          "name": "fork_b",
+          "position": [
+            -4,
+            0,
+            7
+          ],
+          "kind": "fork",
+          "normal": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.25
+        },
+        {
+          "name": "tip_a",
+          "position": [
+            3,
+            0,
+            5.5
+          ],
+          "kind": "terminal",
+          "radius": 0.12,
+          "cap": true
+        },
+        {
+          "name": "tip_b",
+          "position": [
+            -7,
+            3,
+            7
+          ],
+          "kind": "terminal",
+          "radius": 0.1,
+          "cap": true
+        },
+        {
+          "name": "tip_c",
+          "position": [
+            -4,
+            -3,
+            10
+          ],
+          "kind": "terminal",
+          "radius": 0.1,
+          "cap": true
+        }
+      ],
+      "edges": [
+        {
+          "name": "trunk",
+          "start": "root",
+          "end": "fork_a",
+          "stations": [
+            {
+              "center": [
+                0,
+                0,
+                0.5
+              ],
+              "radius": 0.35,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "center": [
+                0,
+                0,
+                1
+              ],
+              "radius": 0.3,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "center": [
+                0,
+                0,
+                2
+              ],
+              "radius": 0.25,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "arm_a",
+          "start": "fork_a",
+          "end": "tip_a",
+          "stations": [
+            {
+              "center": [
+                1,
+                0,
+                4
+              ],
+              "radius": 0.25,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "center": [
+                2,
+                0,
+                5
+              ],
+              "radius": 0.2,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "center": [
+                3,
+                0,
+                5.5
+              ],
+              "radius": 0.12,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "stem",
+          "start": "fork_a",
+          "end": "fork_b",
+          "stations": [
+            {
+              "center": [
+                -1,
+                0,
+                4
+              ],
+              "radius": 0.25,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "center": [
+                -2,
+                0,
+                5
+              ],
+              "radius": 0.22,
+              "up": [
+                0.5,
+                1,
+                0.5
+              ]
+            },
+            {
+              "center": [
+                -3,
+                0,
+                6
+              ],
+              "radius": 0.25,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "name": "arm_b",
+          "start": "fork_b",
+          "end": "tip_b",
+          "stations": [
+            {
+              "center": [
+                -5,
+                1,
+                7
+              ],
+              "radius": 0.25,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "center": [
+                -6,
+                2,
+                7
+              ],
+              "radius": 0.2,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "center": [
+                -7,
+                3,
+                7
+              ],
+              "radius": 0.1,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "name": "arm_c",
+          "start": "fork_b",
+          "end": "tip_c",
+          "stations": [
+            {
+              "center": [
+                -4,
+                -1,
+                8
+              ],
+              "radius": 0.25,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "center": [
+                -4,
+                -2,
+                9
+              ],
+              "radius": 0.2,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "center": [
+                -4,
+                -3,
+                10
+              ],
+              "radius": 0.1,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "tree_flare": {
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "height": 0.25,
+      "trunk_radius": 0.35,
+      "base_radius": 0.6,
+      "rotation": 0,
+      "radial_segments": 8,
+      "height_segments": 4,
+      "lobes": [
+        {
+          "angle": 0.0,
+          "reach": 0.2,
+          "angular_width": 1.0
+        },
+        {
+          "angle": 1.5707963267948966,
+          "reach": 0.2,
+          "angular_width": 1.0
+        },
+        {
+          "angle": 3.141592653589793,
+          "reach": 0.2,
+          "angular_width": 1.0
+        },
+        {
+          "angle": 4.71238898038469,
+          "reach": 0.2,
+          "angular_width": 1.0
+        }
+      ],
+      "cap_top": false,
+      "material": 6
+    },
+    "tree_leaf": {
+      "stations": [
+        {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "left_width": 0.12,
+          "right_width": 0.08,
+          "camber": 0,
+          "twist": 0
+        },
+        {
+          "position": [
+            0,
+            1,
+            0
+          ],
+          "left_width": 0.4,
+          "right_width": 0.25,
+          "camber": 0.035,
+          "twist": 0.08
+        },
+        {
+          "position": [
+            0,
+            2,
+            0
+          ],
+          "left_width": 0,
+          "right_width": 0,
+          "camber": 0,
+          "twist": 0
+        }
+      ],
+      "outline": [
+        {
+          "span": 0,
+          "fraction": 0.25,
+          "left_width": 0.5,
+          "right_width": 0.2
+        },
+        {
+          "span": 0,
+          "fraction": 0.5,
+          "left_width": 0.25,
+          "right_width": 0.12
+        },
+        {
+          "span": 0,
+          "fraction": 0.75,
+          "left_width": 0.55,
+          "right_width": 0.24
+        }
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "tip": "pointed",
+      "material": 7
+    },
+    "shrub_leaf": {
+      "stations": [
+        {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "left_width": 0.048,
+          "right_width": 0.032,
+          "camber": 0.0,
+          "twist": 0
+        },
+        {
+          "position": [
+            0.0,
+            0.4,
+            0.0
+          ],
+          "left_width": 0.16000000000000003,
+          "right_width": 0.1,
+          "camber": 0.014000000000000002,
+          "twist": 0.08
+        },
+        {
+          "position": [
+            0.0,
+            0.8,
+            0.0
+          ],
+          "left_width": 0.0,
+          "right_width": 0.0,
+          "camber": 0.0,
+          "twist": 0
+        }
+      ],
+      "outline": [
+        {
+          "span": 0,
+          "fraction": 0.125,
+          "left_width": 0.12,
+          "right_width": 0.055
+        },
+        {
+          "span": 0,
+          "fraction": 0.25,
+          "left_width": 0.22,
+          "right_width": 0.09
+        },
+        {
+          "span": 0,
+          "fraction": 0.375,
+          "left_width": 0.1,
+          "right_width": 0.05
+        },
+        {
+          "span": 0,
+          "fraction": 0.5,
+          "left_width": 0.21,
+          "right_width": 0.085
+        },
+        {
+          "span": 0,
+          "fraction": 0.625,
+          "left_width": 0.11,
+          "right_width": 0.055
+        },
+        {
+          "span": 0,
+          "fraction": 0.75,
+          "left_width": 0.24,
+          "right_width": 0.1
+        },
+        {
+          "span": 0,
+          "fraction": 0.875,
+          "left_width": 0.13,
+          "right_width": 0.065
+        },
+        {
+          "span": 1,
+          "fraction": 0.25,
+          "left_width": 0.18,
+          "right_width": 0.09
+        },
+        {
+          "span": 1,
+          "fraction": 0.5,
+          "left_width": 0.08,
+          "right_width": 0.035
+        },
+        {
+          "span": 1,
+          "fraction": 0.75,
+          "left_width": 0.1,
+          "right_width": 0.04
+        }
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "tip": "pointed",
+      "material": 7
+    },
+    "grass": {
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "base_radius": 0.08,
+      "segments": 6,
+      "blades": [
+        {
+          "angle": 0.0,
+          "spread": 0.15,
+          "lean": 0.3,
+          "height": 0.7,
+          "curl": 0.05,
+          "width": 0.12,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 1.2566370614359172,
+          "spread": 0.15,
+          "lean": 0.3,
+          "height": 0.7,
+          "curl": 0.05,
+          "width": 0.12,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 2.5132741228718345,
+          "spread": 0.15,
+          "lean": 0.3,
+          "height": 0.7,
+          "curl": 0.05,
+          "width": 0.12,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 3.7699111843077517,
+          "spread": 0.15,
+          "lean": 0.3,
+          "height": 0.7,
+          "curl": 0.05,
+          "width": 0.12,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 5.026548245743669,
+          "spread": 0.15,
+          "lean": 0.3,
+          "height": 0.7,
+          "curl": 0.05,
+          "width": 0.12,
+          "camber": 0.01,
+          "twist": 0.1
+        }
+      ],
+      "material": 8
+    },
+    "broad_rosette": {
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "base_radius": 0.1,
+      "segments": 6,
+      "blades": [
+        {
+          "angle": 0.0,
+          "spread": 0.15,
+          "lean": 0.5,
+          "height": 0.35,
+          "curl": 0.05,
+          "width": 0.3,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 2.0943951023931953,
+          "spread": 0.15,
+          "lean": 0.5,
+          "height": 0.35,
+          "curl": 0.05,
+          "width": 0.3,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 4.1887902047863905,
+          "spread": 0.15,
+          "lean": 0.5,
+          "height": 0.35,
+          "curl": 0.05,
+          "width": 0.3,
+          "camber": 0.01,
+          "twist": 0.1
+        }
+      ],
+      "material": 8
+    },
+    "tree_position": [
+      11,
+      12
+    ],
+    "shrub_position": [
+      2,
+      12
+    ],
+    "grass_positions": [
+      [
+        2,
+        -1.75
+      ],
+      [
+        4,
+        -1.75
+      ],
+      [
+        6,
+        -1.75
+      ],
+      [
+        8,
+        -1.75
+      ],
+      [
+        10,
+        -1.75
+      ]
+    ],
+    "broad_position": [
+      12,
+      2
+    ]
+  },
+  "changed": {
+    "tree_graph": {
+      "radial_segments": 8,
+      "collar_segments": 3,
+      "material": 6,
+      "nodes": [
+        {
+          "name": "root",
+          "position": [
+            0,
+            0,
+            0.5
+          ],
+          "kind": "terminal",
+          "radius": 0.4,
+          "cap": false
+        },
+        {
+          "name": "fork_a",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "kind": "fork",
+          "normal": [
+            0,
+            1,
+            0
+          ],
+          "radius": 0.25
+        },
+        {
+          "name": "fork_b",
+          "position": [
+            -4,
+            0,
+            7
+          ],
+          "kind": "fork",
+          "normal": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.25
+        },
+        {
+          "name": "tip_a",
+          "position": [
+            3.5,
+            0,
+            6
+          ],
+          "kind": "terminal",
+          "radius": 0.12,
+          "cap": true
+        },
+        {
+          "name": "tip_b",
+          "position": [
+            -7,
+            3,
+            7
+          ],
+          "kind": "terminal",
+          "radius": 0.1,
+          "cap": true
+        },
+        {
+          "name": "tip_c",
+          "position": [
+            -4,
+            -3,
+            10
+          ],
+          "kind": "terminal",
+          "radius": 0.1,
+          "cap": true
+        }
+      ],
+      "edges": [
+        {
+          "name": "trunk",
+          "start": "root",
+          "end": "fork_a",
+          "stations": [
+            {
+              "center": [
+                0,
+                0,
+                0.5
+              ],
+              "radius": 0.4,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "center": [
+                0,
+                0,
+                1
+              ],
+              "radius": 0.3,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "center": [
+                0,
+                0,
+                2
+              ],
+              "radius": 0.25,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "arm_a",
+          "start": "fork_a",
+          "end": "tip_a",
+          "stations": [
+            {
+              "center": [
+                1,
+                0,
+                4
+              ],
+              "radius": 0.25,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "center": [
+                2,
+                0,
+                5
+              ],
+              "radius": 0.2,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "center": [
+                3.5,
+                0,
+                6
+              ],
+              "radius": 0.12,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "name": "stem",
+          "start": "fork_a",
+          "end": "fork_b",
+          "stations": [
+            {
+              "center": [
+                -1,
+                0,
+                4
+              ],
+              "radius": 0.25,
+              "up": [
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "center": [
+                -2,
+                0,
+                5
+              ],
+              "radius": 0.22,
+              "up": [
+                0.5,
+                1,
+                0.5
+              ]
+            },
+            {
+              "center": [
+                -3,
+                0,
+                6
+              ],
+              "radius": 0.25,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "name": "arm_b",
+          "start": "fork_b",
+          "end": "tip_b",
+          "stations": [
+            {
+              "center": [
+                -5,
+                1,
+                7
+              ],
+              "radius": 0.25,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "center": [
+                -6,
+                2,
+                7
+              ],
+              "radius": 0.2,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "center": [
+                -7,
+                3,
+                7
+              ],
+              "radius": 0.1,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "name": "arm_c",
+          "start": "fork_b",
+          "end": "tip_c",
+          "stations": [
+            {
+              "center": [
+                -4,
+                -1,
+                8
+              ],
+              "radius": 0.25,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "center": [
+                -4,
+                -2,
+                9
+              ],
+              "radius": 0.2,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            },
+            {
+              "center": [
+                -4,
+                -3,
+                10
+              ],
+              "radius": 0.1,
+              "up": [
+                1,
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "tree_flare": {
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "height": 0.25,
+      "trunk_radius": 0.4,
+      "base_radius": 0.7,
+      "rotation": 0,
+      "radial_segments": 8,
+      "height_segments": 4,
+      "lobes": [
+        {
+          "angle": 0.0,
+          "reach": 0.2,
+          "angular_width": 1.0
+        },
+        {
+          "angle": 1.5707963267948966,
+          "reach": 0.2,
+          "angular_width": 1.0
+        },
+        {
+          "angle": 3.141592653589793,
+          "reach": 0.2,
+          "angular_width": 1.0
+        },
+        {
+          "angle": 4.71238898038469,
+          "reach": 0.2,
+          "angular_width": 1.0
+        }
+      ],
+      "cap_top": false,
+      "material": 6
+    },
+    "tree_leaf": {
+      "stations": [
+        {
+          "position": [
+            0,
+            0,
+            0
+          ],
+          "left_width": 0.13799999999999998,
+          "right_width": 0.08800000000000001,
+          "camber": 0,
+          "twist": 0
+        },
+        {
+          "position": [
+            0,
+            1,
+            0
+          ],
+          "left_width": 0.45999999999999996,
+          "right_width": 0.275,
+          "camber": 0.060000000000000005,
+          "twist": 0.2
+        },
+        {
+          "position": [
+            0,
+            2,
+            0
+          ],
+          "left_width": 0.0,
+          "right_width": 0.0,
+          "camber": 0,
+          "twist": 0
+        }
+      ],
+      "outline": [
+        {
+          "span": 0,
+          "fraction": 0.25,
+          "left_width": 0.56,
+          "right_width": 0.21600000000000003
+        },
+        {
+          "span": 0,
+          "fraction": 0.5,
+          "left_width": 0.2375,
+          "right_width": 0.1152
+        },
+        {
+          "span": 0,
+          "fraction": 0.75,
+          "left_width": 0.6160000000000001,
+          "right_width": 0.2592
+        }
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "tip": "pointed",
+      "material": 7
+    },
+    "shrub_leaf": {
+      "stations": [
+        {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "left_width": 0.0552,
+          "right_width": 0.0352,
+          "camber": 0.0,
+          "twist": 0
+        },
+        {
+          "position": [
+            0.0,
+            0.4,
+            0.0
+          ],
+          "left_width": 0.18400000000000002,
+          "right_width": 0.11000000000000001,
+          "camber": 0.024,
+          "twist": 0.2
+        },
+        {
+          "position": [
+            0.0,
+            0.8,
+            0.0
+          ],
+          "left_width": 0.0,
+          "right_width": 0.0,
+          "camber": 0.0,
+          "twist": 0
+        }
+      ],
+      "outline": [
+        {
+          "span": 0,
+          "fraction": 0.125,
+          "left_width": 0.13440000000000002,
+          "right_width": 0.0594
+        },
+        {
+          "span": 0,
+          "fraction": 0.25,
+          "left_width": 0.209,
+          "right_width": 0.08639999999999999
+        },
+        {
+          "span": 0,
+          "fraction": 0.375,
+          "left_width": 0.11200000000000002,
+          "right_width": 0.054000000000000006
+        },
+        {
+          "span": 0,
+          "fraction": 0.5,
+          "left_width": 0.19949999999999998,
+          "right_width": 0.0816
+        },
+        {
+          "span": 0,
+          "fraction": 0.625,
+          "left_width": 0.12320000000000002,
+          "right_width": 0.0594
+        },
+        {
+          "span": 0,
+          "fraction": 0.75,
+          "left_width": 0.22799999999999998,
+          "right_width": 0.096
+        },
+        {
+          "span": 0,
+          "fraction": 0.875,
+          "left_width": 0.1456,
+          "right_width": 0.07020000000000001
+        },
+        {
+          "span": 1,
+          "fraction": 0.25,
+          "left_width": 0.17099999999999999,
+          "right_width": 0.08639999999999999
+        },
+        {
+          "span": 1,
+          "fraction": 0.5,
+          "left_width": 0.08960000000000001,
+          "right_width": 0.03780000000000001
+        },
+        {
+          "span": 1,
+          "fraction": 0.75,
+          "left_width": 0.095,
+          "right_width": 0.0384
+        }
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "tip": "pointed",
+      "material": 7
+    },
+    "grass": {
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "base_radius": 0.08,
+      "segments": 6,
+      "blades": [
+        {
+          "angle": 0.0,
+          "spread": 0.15,
+          "lean": 0.3,
+          "height": 0.85,
+          "curl": 0.05,
+          "width": 0.15,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 1.2566370614359172,
+          "spread": 0.15,
+          "lean": 0.3,
+          "height": 0.85,
+          "curl": 0.05,
+          "width": 0.15,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 2.5132741228718345,
+          "spread": 0.15,
+          "lean": 0.3,
+          "height": 0.85,
+          "curl": 0.05,
+          "width": 0.15,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 3.7699111843077517,
+          "spread": 0.15,
+          "lean": 0.3,
+          "height": 0.85,
+          "curl": 0.05,
+          "width": 0.15,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 5.026548245743669,
+          "spread": 0.15,
+          "lean": 0.3,
+          "height": 0.85,
+          "curl": 0.05,
+          "width": 0.15,
+          "camber": 0.01,
+          "twist": 0.1
+        }
+      ],
+      "material": 8
+    },
+    "broad_rosette": {
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "base_radius": 0.1,
+      "segments": 6,
+      "blades": [
+        {
+          "angle": 0.0,
+          "spread": 0.15,
+          "lean": 0.5,
+          "height": 0.35,
+          "curl": 0.05,
+          "width": 0.3,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 2.0943951023931953,
+          "spread": 0.15,
+          "lean": 0.5,
+          "height": 0.35,
+          "curl": 0.05,
+          "width": 0.3,
+          "camber": 0.01,
+          "twist": 0.1
+        },
+        {
+          "angle": 4.1887902047863905,
+          "spread": 0.15,
+          "lean": 0.5,
+          "height": 0.35,
+          "curl": 0.05,
+          "width": 0.3,
+          "camber": 0.01,
+          "twist": 0.1
+        }
+      ],
+      "material": 8
+    },
+    "tree_position": [
+      11,
+      12
+    ],
+    "shrub_position": [
+      2,
+      12
+    ],
+    "grass_positions": [
+      [
+        2,
+        -1.75
+      ],
+      [
+        4,
+        -1.75
+      ],
+      [
+        6,
+        -1.75
+      ],
+      [
+        8,
+        -1.75
+      ],
+      [
+        10,
+        -1.75
+      ]
+    ],
+    "broad_position": [
+      12,
+      2
+    ]
+  }
+}

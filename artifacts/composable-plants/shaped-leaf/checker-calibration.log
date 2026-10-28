@@ -1,0 +1,16 @@
+test_collapsed_uv_band_rejects (test_plant_leaf_checks.ShapedLeafChecks) ... ok
+test_disconnected_cards_reject (test_plant_leaf_checks.ShapedLeafChecks) ... ok
+test_erased_tooth_tip_rejects (test_plant_leaf_checks.ShapedLeafChecks) ... ok
+test_explicit_repeated_serrations (test_plant_leaf_checks.ShapedLeafChecks) ... ok
+test_frozen_tolerance_and_explicit_lobed_outline (test_plant_leaf_checks.ShapedLeafChecks) ... ok
+test_nonfinite_uv_rejects (test_plant_leaf_checks.ShapedLeafChecks) ... ok
+test_ridge_uv_respects_asymmetric_width_fraction (test_plant_leaf_checks.ShapedLeafChecks) ... ok
+test_symmetric_replacement_rejects_authored_asymmetry (test_plant_leaf_checks.ShapedLeafChecks) ... ok
+test_twisted_and_cambered_authored_station (test_plant_leaf_checks.ShapedLeafChecks) ... ok
+test_unsorted_authored_sample_order_is_geometrically_identical (test_plant_leaf_checks.ShapedLeafChecks) ... ok
+test_wrong_tip_position_rejects (test_plant_leaf_checks.ShapedLeafChecks) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.006s
+
+OK

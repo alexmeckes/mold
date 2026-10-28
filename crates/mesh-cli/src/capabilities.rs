@@ -104,7 +104,7 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "slot",
             "regular_polygon"
         ],
-        "vegetation": ["branch_network","leaf_blade","frond","root_flare"],
+        "vegetation": ["branch_network","leaf_blade","frond","root_flare","branch_graph","shaped_leaf","plant_rosette"],
         "building_shell": ["wall_path", "building_roof", "stair_flights"],
         "inset_surface_region": "local tangent-miter source-triangle traces and interpolated-normal depth on 2..32-quad disks; no global chart; bounded widths and folds",
         "bevel_quad_chain_controlled": "two-sided valence-four quad collars; f64 constant/station widths with linear/smooth_step source-arclength interpolation; explicit taper/capped/quad_transition endings and semantic vertex anchors",

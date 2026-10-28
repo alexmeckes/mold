@@ -1,0 +1,21 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 37.44s
+     Running tests/composable_plants.rs (target/debug/deps/composable_plants-a194d7d78b311059)
+
+running 1 test
+actual GPU adapter: AdapterInfo { name: "Apple M5 Pro", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: "", driver: "", driver_info: "", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }
+
+thread 'actual_gpu_composable_plant_constructors_match_reference' (93785856) panicked at crates/mesh-gpu/tests/composable_plants.rs:12:1631:
+called `Result::unwrap()` on an `Err` value: Error("unknown field `kind`", line: 1, column: 143)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test actual_gpu_composable_plant_constructors_match_reference ... FAILED
+
+failures:
+
+failures:
+    actual_gpu_composable_plant_constructors_match_reference
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+
+error: test failed, to rerun pass `-p mesh-gpu --test composable_plants`

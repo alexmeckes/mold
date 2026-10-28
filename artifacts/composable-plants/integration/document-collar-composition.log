@@ -1,0 +1,11 @@
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.64s
+     Running tests/composable_plants.rs (target/debug/deps/composable_plants-876a4d4c05859166)
+
+running 3 tests
+test direct_contract_examples_and_typed_discovery_are_available ... ok
+test scalar_programs_preview_replay_regenerate_atomic_failure_and_recover ... ok
+test public_program_welds_named_edge_collars_into_one_closed_live_component ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.98s
+

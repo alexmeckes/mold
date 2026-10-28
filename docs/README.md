@@ -181,6 +181,8 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Current-state checkpoints](current-state-checkpoints.md): exact current content with explicit saved-copy history retirement.
 - [Uneven hillside cottage, conforming paths and three tree variants](environment-hillside.md)
 - [Native vegetation constructors](vegetation-modeling.md): joined Y networks, leaves, fronds and root flares.
+- [Composable plant primitives](composable-plants.md): 3D branch graphs/open collars, shaped leaf outlines and connected rosettes.
+- [Connected tree, shrub and grass workflow](environment-composable-plants.md).
 - [Woodland workflow](environment-woodland.md): changed plants beside an unchanged house.
 - [Parameterized stylized trees](tree-controls.md)
 - [Coupled building controls, sloped foundations and placement checks](environment-building.md)

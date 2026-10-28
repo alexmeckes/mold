@@ -1,0 +1,6 @@
+{
+  "status": "failed",
+  "error": "Unexpected response to prepare: {'diagnostic': {'candidate_count': 16, 'candidates': [{'id': 8853, 'kind': 'face'}, {'id': 8854, 'kind': 'face'}, {'id': 8855, 'kind': 'face'}, {'id': 8856, 'kind': 'face'}, {'id': 8857, 'kind': 'face'}, {'id': 8858, 'kind': 'face'}, {'id': 8859, 'kind': 'face'}, {'id': 8860, 'kind': 'face'}, {'id': 8861, 'kind': 'face'}, {'id': 8862, 'kind': 'face'}, {'id': 8863, 'kind': 'face'}, {'id': 8864, 'kind': 'face'}, {'id': 8865, 'kind': 'face'}, {'id': 8866, 'kind': 'face'}, {'id': 8867, 'kind': 'face'}, {'id': 8868, 'kind': 'face'}], 'cause': None, 'code': 'program_failed', 'condition': 'target mismatch: expected Edge, 8..=8 entities', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'tree_bridge'}, 'error': 'construction program Some(\"tree_bridge\"): target mismatch: expected Edge, 8..=8 entities', 'ok': False, 'revision': 0}",
+  "completed_executors": {},
+  "binary_sha256": "86889730f0330022f4ecf16eb9d8345fa90864ed09cbf30c19770e970848071b"
+}

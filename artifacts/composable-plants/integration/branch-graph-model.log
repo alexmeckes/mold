@@ -1,0 +1,14 @@
+Executor: explicit CPU model diagnostic unit-test binary. No GPU claim.
+Command: target/debug/deps/mesh_model-564e502541d96a78 branch_graph --nocapture
+Wire review: flat Node JSON is preserved with custom strict tagged-enum deserialization; derived flatten+deny_unknown_fields initially rejected kind/cap and was corrected without modifying sample controls.
+
+
+running 5 tests
+test branch_graph::tests::named_graph_wire_roundtrip ... ok
+test branch_graph::tests::graph_rejects_bad_topology_frames_and_represented_collapse ... ok
+test branch_graph::tests::straight_named_graph_matches_analytic_polygon_frusta ... ok
+test branch_graph::tests::two_forks_different_planes_share_stem_and_open_root ... ok
+test branch_graph::tests::fully_capped_graph_is_closed_and_preserves_source_fields ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 227 filtered out; finished in 5.91s
+

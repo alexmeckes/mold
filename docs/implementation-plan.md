@@ -1,6 +1,16 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [vegetation modeling](vegetation-modeling.md): shared single-Y
+Current work: [composable plants](composable-plants.md): multi-fork branch graphs,
+asymmetric lobed/serrated leaves and connected grass tufts/rosettes. The
+[connected plants workflow](environment-composable-plants.md) joins open root
+flares to tree/shrub graphs with shared collar edges beside the unchanged house.
+Baseline and changed variants pass CPU reference and actual Apple M5 Pro / Metal
+with exact meshes, IDs, assemblies and GLBs. [Retained verification](../artifacts/composable-plants/README.md)
+records independent geometry/recovery checks and failed-attempt diagnostics.
+Visual review remains unavailable; the full workspace runtime suite was not rerun.
+Optimization remains paused.
+
+Previous work: [vegetation modeling](vegetation-modeling.md): shared single-Y
 branch networks, sampled leaf blades, joined paired/alternating fronds and lobed
 root flares. Direct operations, f64 Scalar actions, named outputs and native
 recovery are integrated. The [woodland workflow](environment-woodland.md) combines

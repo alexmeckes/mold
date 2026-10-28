@@ -15675,5 +15675,503 @@
       }
     },
     "example_context": "Independent program action {kind,params}; no same-named face-selection wrapper. Regenerate continuous controls via Scalar parameters; counts and topology choices are literal."
+  },
+  "branch_graph": {
+    "selection": "none; independent constructor",
+    "native_capability": "composable_plants_v1",
+    "constraints": [
+      "composable_plants_v1 native capability",
+      "A connected acyclic named graph with 2..16 nodes and 1..15 edges. Terminal degree1 or fork degree3. Unique node/edge names are 1..32 ASCII letters/digits/underscores. Each edge has 2..32 stations, even radial_segments4..16, collar_segments1..8. Source <=8192 vertices/faces, result <=32768 vertices/faces; standard derived-triangle/candidate bounds also apply.",
+      "Each fork is locally planar but different forks and connecting stems may occupy different3D planes. Exact-dyadic fork mouth planarity, radial first span and normal/radius correspondence; mouth distance >=2*radius. Three sectors each <180deg. No automatic fitting, resampling or botanical growth.",
+      "Terminal endpoint station center/radius exactly matches its node; cap=false leaves one collar. Named vertex/edge roles node.NODE.collar, node.NODE.port.EDGE, node.NODE.seam_I and vertex edge.EDGE.station_I/node.NODE.poles enable explicit existing boundary composition. Caps do not weld through assembly placement.",
+      "Positive radii, finite nonzero station guides; normalized guide perpendicular projection >1e-8. Interior tangents use neighboring chord; adjacent centerline spans have positive dot. Station guide orientation is explicit. Full authored and represented intersection audits; expected closed/open edge incidence checked.",
+      "Authored f64 controls remain f64 through Scalar programs. Ordinary f32 geometry; source geometry/attributes preserved. Nonfinite controls, collapse, orientation reversal and surface intersection/contact reject atomically; existing resource guards apply. No optimization or analytic fidelity guarantee."
+    ],
+    "face_roles": [
+      "faces",
+      "junctions",
+      "branches",
+      "caps",
+      "edge.EDGE.sides",
+      "node.NODE.port.EDGE",
+      "node.NODE.cap"
+    ],
+    "attribute_policy": "New explicit-material geometry has deterministic UV0; no automatic UV1/colors. Existing source fields are preserved. Open sheets require intentional double-sided export material.",
+    "example": {
+      "kind": "branch_graph",
+      "parameters": {
+        "params": {
+          "radial_segments": 8,
+          "collar_segments": 3,
+          "material": 6,
+          "nodes": [
+            {
+              "name": "root",
+              "position": [
+                0,
+                0,
+                0.5
+              ],
+              "kind": "terminal",
+              "radius": 0.35,
+              "cap": false
+            },
+            {
+              "name": "fork_a",
+              "position": [
+                0,
+                0,
+                3
+              ],
+              "kind": "fork",
+              "normal": [
+                0,
+                1,
+                0
+              ],
+              "radius": 0.25
+            },
+            {
+              "name": "fork_b",
+              "position": [
+                -4,
+                0,
+                7
+              ],
+              "kind": "fork",
+              "normal": [
+                1,
+                1,
+                1
+              ],
+              "radius": 0.25
+            },
+            {
+              "name": "tip_a",
+              "position": [
+                3,
+                0,
+                5.5
+              ],
+              "kind": "terminal",
+              "radius": 0.12,
+              "cap": true
+            },
+            {
+              "name": "tip_b",
+              "position": [
+                -7,
+                3,
+                7
+              ],
+              "kind": "terminal",
+              "radius": 0.1,
+              "cap": true
+            },
+            {
+              "name": "tip_c",
+              "position": [
+                -4,
+                -3,
+                10
+              ],
+              "kind": "terminal",
+              "radius": 0.1,
+              "cap": true
+            }
+          ],
+          "edges": [
+            {
+              "name": "trunk",
+              "start": "root",
+              "end": "fork_a",
+              "stations": [
+                {
+                  "center": [
+                    0,
+                    0,
+                    0.5
+                  ],
+                  "radius": 0.35,
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "center": [
+                    0,
+                    0,
+                    1
+                  ],
+                  "radius": 0.3,
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "center": [
+                    0,
+                    0,
+                    2
+                  ],
+                  "radius": 0.25,
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "arm_a",
+              "start": "fork_a",
+              "end": "tip_a",
+              "stations": [
+                {
+                  "center": [
+                    1,
+                    0,
+                    4
+                  ],
+                  "radius": 0.25,
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "center": [
+                    2,
+                    0,
+                    5
+                  ],
+                  "radius": 0.2,
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "center": [
+                    3,
+                    0,
+                    5.5
+                  ],
+                  "radius": 0.12,
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "stem",
+              "start": "fork_a",
+              "end": "fork_b",
+              "stations": [
+                {
+                  "center": [
+                    -1,
+                    0,
+                    4
+                  ],
+                  "radius": 0.25,
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ]
+                },
+                {
+                  "center": [
+                    -2,
+                    0,
+                    5
+                  ],
+                  "radius": 0.22,
+                  "up": [
+                    0.5,
+                    1,
+                    0.5
+                  ]
+                },
+                {
+                  "center": [
+                    -3,
+                    0,
+                    6
+                  ],
+                  "radius": 0.25,
+                  "up": [
+                    1,
+                    1,
+                    1
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "arm_b",
+              "start": "fork_b",
+              "end": "tip_b",
+              "stations": [
+                {
+                  "center": [
+                    -5,
+                    1,
+                    7
+                  ],
+                  "radius": 0.25,
+                  "up": [
+                    1,
+                    1,
+                    1
+                  ]
+                },
+                {
+                  "center": [
+                    -6,
+                    2,
+                    7
+                  ],
+                  "radius": 0.2,
+                  "up": [
+                    1,
+                    1,
+                    1
+                  ]
+                },
+                {
+                  "center": [
+                    -7,
+                    3,
+                    7
+                  ],
+                  "radius": 0.1,
+                  "up": [
+                    1,
+                    1,
+                    1
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "arm_c",
+              "start": "fork_b",
+              "end": "tip_c",
+              "stations": [
+                {
+                  "center": [
+                    -4,
+                    -1,
+                    8
+                  ],
+                  "radius": 0.25,
+                  "up": [
+                    1,
+                    1,
+                    1
+                  ]
+                },
+                {
+                  "center": [
+                    -4,
+                    -2,
+                    9
+                  ],
+                  "radius": 0.2,
+                  "up": [
+                    1,
+                    1,
+                    1
+                  ]
+                },
+                {
+                  "center": [
+                    -4,
+                    -3,
+                    10
+                  ],
+                  "radius": 0.1,
+                  "up": [
+                    1,
+                    1,
+                    1
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "shaped_leaf": {
+    "selection": "none; independent constructor",
+    "native_capability": "composable_plants_v1",
+    "constraints": [
+      "composable_plants_v1 native capability",
+      "2..64 authored centerline stations plus <=128 explicit outline samples. Each station has independent physical left_width/right_width, camber and twist. Outline span index and unique interior fraction insert authored margin widths; centerline/camber/twist interpolate. Alternating widths author lobes/serrations without noise or remeshing.",
+      "Pointed final station requires both widths and camber0; all other section widths positive. Rounded tip adds4 rows with axial extension (left_width+right_width)/2 and cosine-scaled asymmetric margins. At most586 generated vertices/778 triangles; one connected open disk with no thickness.",
+      "Original authored centerline turns require positive adjacent tangent dot; nonzero consecutive spans; finite nonparallel up; absolute twist<=32*pi and adjacent twist changes<=pi/2 before outline refinement. Right-handed twist and projected untwisted transport match leaf_blade semantics.",
+      "UV0 margins0/1, ridge left_width/(left_width+right_width), longitudinal normalized arclength; represented ridgeU stays strictly(0,1) and eachV interval positive. outline.N labels incoming band by original input index. tip labels final2 triangles.",
+      "Authored f64 controls remain f64 through Scalar programs. Ordinary f32 geometry; source geometry/attributes preserved. Nonfinite controls, collapse, orientation reversal and surface intersection/contact reject atomically; existing resource guards apply. No optimization or analytic fidelity guarantee."
+    ],
+    "face_roles": [
+      "faces",
+      "blade",
+      "left",
+      "right",
+      "tip",
+      "span.N",
+      "outline.N"
+    ],
+    "attribute_policy": "New explicit-material geometry has deterministic UV0; no automatic UV1/colors. Existing source fields are preserved. Open sheets require intentional double-sided export material.",
+    "example": {
+      "kind": "shaped_leaf",
+      "parameters": {
+        "params": {
+          "stations": [
+            {
+              "position": [
+                0,
+                0,
+                0
+              ],
+              "left_width": 0.12,
+              "right_width": 0.08,
+              "camber": 0,
+              "twist": 0
+            },
+            {
+              "position": [
+                0,
+                1,
+                0
+              ],
+              "left_width": 0.4,
+              "right_width": 0.25,
+              "camber": 0,
+              "twist": 0
+            },
+            {
+              "position": [
+                0,
+                2,
+                0
+              ],
+              "left_width": 0,
+              "right_width": 0,
+              "camber": 0,
+              "twist": 0
+            }
+          ],
+          "outline": [
+            {
+              "span": 0,
+              "fraction": 0.25,
+              "left_width": 0.5,
+              "right_width": 0.2
+            },
+            {
+              "span": 0,
+              "fraction": 0.5,
+              "left_width": 0.25,
+              "right_width": 0.12
+            },
+            {
+              "span": 0,
+              "fraction": 0.75,
+              "left_width": 0.55,
+              "right_width": 0.24
+            }
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "tip": "pointed",
+          "material": 7
+        }
+      }
+    }
+  },
+  "plant_rosette": {
+    "selection": "none; independent constructor",
+    "native_capability": "composable_plants_v1",
+    "constraints": [
+      "composable_plants_v1 native capability",
+      "One connected open disk; 2..16 blades share2 actual root edges each with polygonal base. Finite origin, positive base_radius; even segments2..32. Generated vertices1+B*(3*S+1), triangles B*(4*S+1), boundary edges B*(2*S+1); max1553 vertices/2064 triangles.",
+      "Angles in radians; spread is root angular half-width in(0,pi/2). Root sectors strictly separated; uncovered angular gaps<pi. Authored order determines blade_N roles. Positive lean/height/width, lean+2*curl>0, |camber|<=width/2, |twist|<=pi/3; invalid folds/intersections reject.",
+      "Centerline radius base_radius*cos(spread)+lean*t+curl*t*t; Z=height*t. Full width interpolates root2*base_radius*sin(spread) -> width at t=.5 -> pointed0 at1. Ridge camber*sin(pi*t), right-handed twist*t. No randomness/thickness or growth simulation.",
+      "Vertex tips role containsB points; attachments edge role contains2B genuinely shared seams. Base UV0 physicalXY; bladeUV U0/.5/1,V=t. Authored and represented surface intersection audits and local orientation checks run.",
+      "Authored f64 controls remain f64 through Scalar programs. Ordinary f32 geometry; source geometry/attributes preserved. Nonfinite controls, collapse, orientation reversal and surface intersection/contact reject atomically; existing resource guards apply. No optimization or analytic fidelity guarantee."
+    ],
+    "face_roles": [
+      "faces",
+      "base",
+      "blades",
+      "blade_N",
+      "tips"
+    ],
+    "attribute_policy": "New explicit-material geometry has deterministic UV0; no automatic UV1/colors. Existing source fields are preserved. Open sheets require intentional double-sided export material.",
+    "example": {
+      "kind": "plant_rosette",
+      "parameters": {
+        "params": {
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "base_radius": 0.08,
+          "segments": 6,
+          "blades": [
+            {
+              "angle": 0,
+              "spread": 0.15,
+              "lean": 0.35,
+              "height": 0.7,
+              "curl": 0.05,
+              "width": 0.12,
+              "camber": 0.015,
+              "twist": 0.1
+            },
+            {
+              "angle": 2.1,
+              "spread": 0.15,
+              "lean": 0.35,
+              "height": 0.7,
+              "curl": 0.05,
+              "width": 0.12,
+              "camber": 0.015,
+              "twist": 0.1
+            },
+            {
+              "angle": 4.2,
+              "spread": 0.15,
+              "lean": 0.35,
+              "height": 0.7,
+              "curl": 0.05,
+              "width": 0.12,
+              "camber": 0.015,
+              "twist": 0.1
+            }
+          ],
+          "material": 8
+        }
+      }
+    }
   }
 }

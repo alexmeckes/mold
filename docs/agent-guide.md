@@ -112,6 +112,9 @@ action. Keep staging offsets distinct from authored site elevations.
 `wall_path` includes segment-relative openings, `building_roof` includes explicit
 joined wings, and `stair_flights` constructs L/U layouts. Opening indices are authored
 segment indices; discover generated face/edge roles after every regeneration.
+[Composable plant constructors](composable-plants.md) expose named graph collars
+for explicit boundary connections. Stage joined graph/root/bridge faces through
+a live component selection; assembly contact alone does not weld meshes.
 Use [`save_current`](current-state-checkpoints.md) when you explicitly want a
 current-content snapshot without saved historical replay. The earlier tree authoring
 [Python controls recipe](tree-controls.md) remains available. [Native vegetation
