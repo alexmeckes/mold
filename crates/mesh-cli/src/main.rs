@@ -143,6 +143,7 @@ impl Session {
             | Request::PreciseCancelSurfaceFit { .. }
             | Request::PreciseInspectInfluence { .. }
             | Request::PreciseInspect {}
+            | Request::PreciseInspectFeatures { .. }
             | Request::PreciseGetMesh {}
             | Request::PreciseExportGlb { .. }
             | Request::PreciseResolve { .. }
@@ -297,6 +298,11 @@ impl Session {
                 bundle["schemas"]["precise_content_v1"] = serde_json::to_value(
                     schemars::schema_for!(mesh_document::precise::PreciseContentV1),
                 )?;
+                bundle["schemas"]["precise_feature_stack_report"] = serde_json::to_value(
+                    schemars::schema_for!(precise_session::FeatureStackReport),
+                )?;
+                bundle["precise_contracts"]["feature_stack"] =
+                    precise_session::feature_stack_metadata();
                 bundle["schemas"]["request"] =
                     serde_json::to_value(schemars::schema_for!(Request))?;
                 bundle

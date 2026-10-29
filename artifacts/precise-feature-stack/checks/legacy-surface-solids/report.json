@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "backend": "explicit-reference",
+  "source": "artifacts/precise-surface-solids/canopy/reference-baseline/canopy.precise.json.gz",
+  "source_sha256": "be6c9cee934078e3ba6f6ad0a979ea4babd8f8bf244b744023d85b302a60df69",
+  "binary_sha256": "390d614152510bce22bcfc70c726bebeaa42c4da808733d8b58cd2591bc97d80",
+  "exact_native_bytes": true,
+  "exact_typed_geometry_attributes_ids": true,
+  "old_surface_solids_capabilities": [
+    "precise_quad_shell_v1",
+    "precise_rigid_placement_v1"
+  ]
+}

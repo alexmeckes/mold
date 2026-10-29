@@ -18,6 +18,8 @@ pub struct PreciseContentV1 {
     pub selections: BTreeMap<String, Selection>,
     #[serde(deserialize_with = "unique_names")]
     pub outputs: BTreeMap<String, Selection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feature_stack: Option<crate::precise_features::Stack>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -28,7 +30,7 @@ struct PreciseEntryV1 {
     receipt: CommitReceipt,
     plans: Vec<PreciseOperationPlanV1>,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
     document_id: String,
@@ -98,9 +100,12 @@ fn entities(m: &PreciseMeshV1) -> BTreeSet<EntityRef> {
         .chain(m.edges.keys().copied().map(EntityRef::Edge))
         .collect()
 }
-fn check_content(c: &PreciseContentV1) -> Result<()> {
+pub(crate) fn check_content(c: &PreciseContentV1) -> Result<()> {
     if c.selections.len() > 4096 || c.outputs.len() > 4096 {
         return Err(invalid("precise named selection/output budget exceeds4096"));
+    }
+    if let Some(stack) = &c.feature_stack {
+        stack.check()?;
     }
     model(precise::validate(&c.mesh))?;
     let all = entities(&c.mesh);
@@ -112,7 +117,7 @@ fn check_content(c: &PreciseContentV1) -> Result<()> {
     }
     Ok(())
 }
-fn target(c: &PreciseContentV1, t: &program::Target) -> Result<Selection> {
+pub(crate) fn target(c: &PreciseContentV1, t: &program::Target) -> Result<Selection> {
     crate::targets::validate_structure(t)?;
     target_inner(c, t)
 }
@@ -339,6 +344,7 @@ impl PreciseDocumentV1 {
             mesh: PreciseMeshV1::from(&content.mesh),
             selections: content.selections.clone(),
             outputs: content.outputs.clone(),
+            feature_stack: None,
         };
         check_content(&c)?;
         Ok(Self {
@@ -366,6 +372,10 @@ impl PreciseDocumentV1 {
     }
     pub fn content(&self) -> &PreciseContentV1 {
         &self.state.content
+    }
+    /// Persistent allocator high-water, including private previews and abandoned branches.
+    pub fn next_id(&self) -> u64 {
+        self.state.next_id
     }
     pub fn can_undo(&self) -> bool {
         self.state.cursor > 0
@@ -551,6 +561,63 @@ impl PreciseDocumentV1 {
         let mut provenance = vec![];
         for (index, command) in commands.iter().enumerate() {
             c.mesh.next_id = self.state.next_id;
+            if let Command::PreciseFeatureStack { action } = command {
+                let stack = crate::precise_features::Stack::apply(&c, action)?;
+                if plans.len() + stack.features.len() > 256 {
+                    return Err(invalid(
+                        "precise expanded transaction operation budget exceeds256",
+                    ));
+                }
+                // Source is immutable; only the live allocator is advanced for a new replay.
+                let mut source = stack.source.content();
+                source.mesh.next_id = self.state.next_id;
+                let previous = entities(&c.mesh);
+                let base_refs = entities(&source.mesh);
+                provenance.push(Provenance {
+                    program_step: Some("$base".into()),
+                    operation_index: index,
+                    operation_version: 1,
+                    backend: executor.backend_name().into(),
+                    created: base_refs.difference(&previous).copied().collect(),
+                    removed: previous.difference(&base_refs).copied().collect(),
+                    output_roles: BTreeMap::new(),
+                    face_ancestry: BTreeMap::new(),
+                });
+                let mut state = self.state.clone();
+                state.content = source;
+                state.requests.clear();
+                state.history.clear();
+                state.cursor = 0;
+                let mut private = Self {
+                    identity: self.identity,
+                    state,
+                };
+                let result = private.prepare(id.clone(), stack.commands(), executor);
+                // Even failed or discarded private work must never reuse allocated IDs.
+                self.state.next_id = self.state.next_id.max(private.state.next_id);
+                let regenerated = result?;
+                c = regenerated.entry.after;
+                c.feature_stack = Some(stack.clone());
+                for (mut p, feature) in regenerated
+                    .entry
+                    .receipt
+                    .provenance
+                    .into_iter()
+                    .zip(&stack.features)
+                {
+                    p.operation_index = index;
+                    p.program_step = Some(feature.name.clone());
+                    provenance.push(p);
+                }
+                plans.extend(regenerated.entry.plans);
+                check_content(&c)?;
+                continue;
+            }
+            if c.feature_stack.is_some() {
+                return Err(invalid(
+                    "live precise feature stacks accept only feature parameter edits",
+                ));
+            }
             let special = if let Command::ApplyToTarget {
                 target: t,
                 operation,
@@ -810,10 +877,12 @@ impl PreciseDocumentV1 {
         model(mesh_model::validate(&self.state.source))?;
         check_content(&self.state.initial)?;
         check_content(&self.state.content)?;
-        if !exact(
-            &self.state.initial.mesh,
-            &PreciseMeshV1::from(&self.state.source),
-        ) || self.state.content.mesh.next_id > self.state.next_id
+        if self.state.initial.feature_stack.is_some()
+            || !exact(
+                &self.state.initial.mesh,
+                &PreciseMeshV1::from(&self.state.source),
+            )
+            || self.state.content.mesh.next_id > self.state.next_id
         {
             return Err(invalid("precise source/high-water identity mismatch"));
         }
@@ -1012,8 +1081,37 @@ impl PreciseDocumentV1 {
 }
 fn required_capabilities(s: &State) -> Vec<String> {
     let mut required = BTreeSet::new();
+    for content in std::iter::once(&s.initial)
+        .chain(std::iter::once(&s.content))
+        .chain(
+            s.history
+                .iter()
+                .chain(s.requests.values())
+                .flat_map(|e| [&e.before, &e.after]),
+        )
+    {
+        if let Some(stack) = &content.feature_stack {
+            required.insert("precise_feature_stack_v1".to_string());
+            for f in &stack.features {
+                required.insert(
+                    match f.operation {
+                        crate::precise_features::FeatureOperation::QuadShell { .. } => {
+                            "precise_quad_shell_v1"
+                        }
+                        crate::precise_features::FeatureOperation::Place { .. } => {
+                            "precise_rigid_placement_v1"
+                        }
+                    }
+                    .to_string(),
+                );
+            }
+        }
+    }
     for entry in s.history.iter().chain(s.requests.values()) {
         for command in &entry.commands {
+            if matches!(command, Command::PreciseFeatureStack { .. }) {
+                required.insert("precise_feature_stack_v1".to_string());
+            }
             if let Command::ApplyToTarget { operation, .. } = command {
                 match operation {
                     SelectionOperation::PrecisePlace { .. } => {
@@ -1050,7 +1148,9 @@ fn exact<A: Serialize + ?Sized, B: Serialize + ?Sized>(a: &A, b: &B) -> bool {
     }
 }
 
-fn unique_names<'de, D, V>(deserializer: D) -> std::result::Result<BTreeMap<String, V>, D::Error>
+pub(crate) fn unique_names<'de, D, V>(
+    deserializer: D,
+) -> std::result::Result<BTreeMap<String, V>, D::Error>
 where
     D: serde::Deserializer<'de>,
     V: Deserialize<'de>,
@@ -1610,3 +1710,7 @@ mod tests {
         assert!(PreciseDocumentV1::from_json(&empty.to_string()).is_err());
     }
 }
+
+#[cfg(test)]
+#[path = "precise_features_tests.rs"]
+mod feature_tests;

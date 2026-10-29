@@ -100,7 +100,10 @@ on every incoming section. Core selection retains the complete central fan and
 adds adjacent collar faces only when every corner is strictly inside the full
 selected disk. The resulting core must satisfy the existing disk and fixed-boundary
 checks. Regeneration can return to the original source through history and submit
-new authored parameters. Scalar programs remain unavailable in precise mode.
+new authored parameters. [Precise feature stacks](precise-feature-stack.md)
+add immutable-source regeneration for shell thickness/weights and rigid placement;
+they do not extend dimensional-junction parameter regeneration. Scalar programs
+remain unavailable in precise mode.
 Explicit quad shelling, rigid placement and local-coordinate GLB export are
 described in [precise surface solids](precise-surface-solids.md).
 

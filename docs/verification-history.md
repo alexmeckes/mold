@@ -1,5 +1,23 @@
 # Recorded verification
 
+The [precise feature-stack workflow](../artifacts/precise-feature-stack/README.md)
+passes a persistent original-canopy thickness cycle `0.1 → 0.12 → 0.1` on CPU
+reference and Apple M5 Pro / Metal. The source is constructed and baked once per
+session, saved/reopened at changed thickness, then edited back. Exact source and
+unrelated-attribute checks, canonical geometry/output-role restoration, atomic
+failure, preview/replay, undo/redo and independent GLB audits pass. Generated IDs
+advance; paired executors agree exactly for the same normalized request sequence.
+The original 8e-7 exported-thickness gate passes with worst residual
+1.4218709798452522e-7. The [run summary](../artifacts/precise-feature-stack/canopy/summary.json)
+records all three stages and verifies 979 frozen source files plus its binary.
+The [complete workspace coverage](../artifacts/precise-feature-stack/checks/coverage-summary.json)
+passes in one invocation: 2,284 Rust tests pass, six existing manual diagnostics
+are ignored, and doc tests for six crates pass. Final formatting, 344 Python
+tests, strict Clippy and CPU/actual-Metal integration smoke pass as well.
+This is not the older multi-control changed recipe and does not add precise Scalar
+programs. Mathematical export and f32-consumer diagnostics retain their separate
+scope. Optimization remains paused.
+
 The [precise surface solids workflow](../artifacts/precise-surface-solids/README.md)
 passes baseline thickness 0.1 and changed thickness 0.12 on CPU reference and
 actual Apple M5 Pro / Metal. It uses explicit program baking, f64 shelling/rigid

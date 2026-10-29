@@ -1,0 +1,110 @@
+# Editable precise feature stacks
+
+Optimization is paused. This bounded document feature keeps precise shelling and
+rigid placement editable after construction. It captures an immutable precise
+source and regenerates an ordered feature sequence whenever parameters change.
+It does not convert ordinary Scalar programs into precise programs.
+
+Run the [plane-to-shell example](examples/precise-feature-stack.jsonl) in a fresh
+session:
+
+```sh
+target/release/mesh-cli run --reference < docs/examples/precise-feature-stack.jsonl
+```
+
+## Source and dependencies
+
+Build and bake an ordinary program, then enter `precise_begin`, as described in
+[precise surface solids](precise-surface-solids.md). Defining a stack captures the
+current precise positions, topology, attributes, selections and outputs. Import
+still widens stored f32 positions exactly; it does not recover precision lost
+before entry. No parameter edit replaces or rounds that captured source.
+
+A stack has 1–32 features. Transactions allow at most 256 expanded operations,
+counting every stage of each regeneration. Features have unique names and
+count-checked face targets. A target can refer to
+source selections or outputs, or outputs from an earlier feature, combined through
+bounded set operations. Spatial face queries are not live feature targets; name
+the source region before defining the stack. Each feature
+publishes roles under its name. A shell named `roof` can therefore feed a later
+placement through `roof.faces`. Names, targets, ordering and weight domains are
+fixed at definition; parameter edits change values within that definition.
+
+Regeneration starts from the captured source and executes the whole sequence
+through the configured executor, validating each actual result before proceeding.
+The sequence publishes atomically. A failing shell or downstream placement leaves
+the current mesh, feature parameters, outputs and document revision unchanged.
+Each action regenerates and validates the full stack. A transaction containing
+several actions is atomic, but each intermediate regenerated stack must be valid.
+Preparation can reserve IDs even if its preview is discarded or later fails.
+Generated IDs are revision-scoped and need not match an earlier regeneration;
+use named outputs and resolve targets again after an edit. Receipts start with
+a `$base` reset entry that retires previous generated entities and restores source
+identities, followed by one provenance entry per named feature. The reset is
+document bookkeeping; it does not claim a GPU geometry dispatch.
+
+A live stack owns its document mutations. Direct geometry and selection edits
+reject while it is active, so they cannot silently disappear on regeneration.
+Read-only inspection, target resolution, export and transactional recovery remain
+available. Changing the source, inserting/removing features, general expression
+parameters and conversion back to ordinary programs are outside this version.
+
+## Parameters and recovery
+
+The initial feature types are area-normal quad shelling and proper rigid
+placement. Shell thickness and optional per-vertex thickness values use f64.
+A weighted shell resolves a count-checked vertex target against the immutable
+source, freezes that domain in ascending source vertex ID order, and associates
+its values with that order. Later value edits preserve that domain. Placement
+accepts a proper orthonormal rotation and translation; it does not enable scaling
+or reflection. Existing geometry, precision, contact and resource guards apply.
+
+Use runtime `schema` and `describe_command` to obtain the exact request shapes.
+Stack actions use the existing `precise_apply` and `precise_prepare` command lists.
+For example, a shell named `roof` is edited with this document command:
+
+```json
+{"command":"precise_feature_stack","action":{"action":"edit_shell","name":"roof","thickness":0.12}}
+```
+
+Use `edit_place` with `name` and complete `params` (`matrix`, `offset`) for rigid
+placement. An `edit_shell` can also replace the complete `weights` value array
+for its previously defined domain. Empty edits and wrong feature types reject.
+
+`precise_inspect_features` (with `expected_revision`) exposes the active feature
+definition and parameters without
+returning another complete source mesh. Preview/discard/commit, request replay,
+undo/redo and native save/load include the stack and immutable source. Native
+recovery checks the retained commands and regenerated plans, not just a checksum.
+Source snapshots and retained history count toward the existing 64 MiB checkpoint
+limit; the 4,096-retained-transaction limit is unchanged.
+
+## Verification scope
+
+The acceptance workflow edits the original baseline canopy thickness
+`0.1 → 0.12 → 0.1` in one precise document, saving and reopening at the changed
+state. The source shape and unrelated components stay fixed throughout. This
+thickness-only edit is distinct from the older changed-canopy recipe, which also
+changes width, curvature, fascia, lip and gutter controls.
+
+The workflow reuses the original independent geometry and exported-thickness
+checks and tolerances. CPU/Metal agreement is checked separately from those
+geometric expectations. Export precision retains the mathematical f64 node
+evaluation contract and separate f32-consumer diagnostic described in
+[precise surface solids](precise-surface-solids.md#explicit-game-export).
+Earlier panel/Y surface-quality limitations remain open.
+
+The [retained workflow](../artifacts/precise-feature-stack/README.md) passes on CPU
+reference and Apple M5 Pro / Metal. Both executors agree exactly on all three
+meshes, named outputs, immutable source snapshots and GLBs for the same normalized
+requests. The final baseline matches its original geometry, attributes and output
+membership exactly despite new generated IDs. Independent exported thickness
+error peaks at 1.4218709798452522e-7, below the original 8e-7 gate. The retained
+metadata verifies 979 source hashes and the executable hash. Earlier original
+precise and shell/place checkpoints also reopen with unchanged native bytes.
+
+The [complete verification](../artifacts/precise-feature-stack/checks/coverage-summary.json)
+passes 2,284 Rust tests in one workspace invocation (six existing manual diagnostics
+ignored), doc tests, 344 Python tests, strict Clippy and CPU/actual-Metal integration
+smoke. The [eight-request example](examples/precise-feature-stack.jsonl) also passes
+on explicit reference execution.

@@ -1,0 +1,6 @@
+{
+  "status": "passed",
+  "old": "checks/legacy-original/old.precise.json.gz",
+  "resaved": "checks/legacy-original/resaved.precise.json.gz",
+  "decompressed_bytes_identical": true
+}

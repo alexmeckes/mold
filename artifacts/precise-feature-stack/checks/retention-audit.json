@@ -1,0 +1,227 @@
+{
+  "status": "passed",
+  "lossless_gzip": [
+    {
+      "original": "canopy/gpu/baseline/canopy.precise.json",
+      "retained": "canopy/gpu/baseline/canopy.precise.json.gz",
+      "raw_bytes": 3079212,
+      "raw_sha256": "f7f1f7f175e032332123a4583008829347bca09f50964f9b3bbdf04449ed294d"
+    },
+    {
+      "original": "canopy/gpu/baseline-live.precise.json",
+      "retained": "canopy/gpu/baseline-live.precise.json.gz",
+      "raw_bytes": 3079212,
+      "raw_sha256": "f7f1f7f175e032332123a4583008829347bca09f50964f9b3bbdf04449ed294d"
+    },
+    {
+      "original": "canopy/gpu/changed/canopy.precise.json",
+      "retained": "canopy/gpu/changed/canopy.precise.json.gz",
+      "raw_bytes": 6246097,
+      "raw_sha256": "e9521f31559d74ec9129e7193a7972419b0c9bc7a997aa0f591363c457e8857e"
+    },
+    {
+      "original": "canopy/gpu/changed-reopened.precise.json",
+      "retained": "canopy/gpu/changed-reopened.precise.json.gz",
+      "raw_bytes": 6246097,
+      "raw_sha256": "e9521f31559d74ec9129e7193a7972419b0c9bc7a997aa0f591363c457e8857e"
+    },
+    {
+      "original": "canopy/gpu/define-replay.precise.json",
+      "retained": "canopy/gpu/define-replay.precise.json.gz",
+      "raw_bytes": 3079212,
+      "raw_sha256": "f7f1f7f175e032332123a4583008829347bca09f50964f9b3bbdf04449ed294d"
+    },
+    {
+      "original": "canopy/gpu/edit-before.precise.json",
+      "retained": "canopy/gpu/edit-before.precise.json.gz",
+      "raw_bytes": 3079212,
+      "raw_sha256": "f7f1f7f175e032332123a4583008829347bca09f50964f9b3bbdf04449ed294d"
+    },
+    {
+      "original": "canopy/gpu/edit-discard.precise.json",
+      "retained": "canopy/gpu/edit-discard.precise.json.gz",
+      "raw_bytes": 3079213,
+      "raw_sha256": "d2eb77940fbb003280c44e5a822ac6c38bd33f9e44a8dfeced8c6625cea9f7c6"
+    },
+    {
+      "original": "canopy/gpu/edit-preview.precise.json",
+      "retained": "canopy/gpu/edit-preview.precise.json.gz",
+      "raw_bytes": 3079213,
+      "raw_sha256": "d2eb77940fbb003280c44e5a822ac6c38bd33f9e44a8dfeced8c6625cea9f7c6"
+    },
+    {
+      "original": "canopy/gpu/invalid-0.precise.json",
+      "retained": "canopy/gpu/invalid-0.precise.json.gz",
+      "raw_bytes": 6246097,
+      "raw_sha256": "e9521f31559d74ec9129e7193a7972419b0c9bc7a997aa0f591363c457e8857e"
+    },
+    {
+      "original": "canopy/gpu/invalid-1.precise.json",
+      "retained": "canopy/gpu/invalid-1.precise.json.gz",
+      "raw_bytes": 6246097,
+      "raw_sha256": "92793d83f6d04ecb0a1b8560102c15dab35e18c3abb900f2dd6aba4c1a88fdc5"
+    },
+    {
+      "original": "canopy/gpu/invalid-before.precise.json",
+      "retained": "canopy/gpu/invalid-before.precise.json.gz",
+      "raw_bytes": 6246097,
+      "raw_sha256": "e9521f31559d74ec9129e7193a7972419b0c9bc7a997aa0f591363c457e8857e"
+    },
+    {
+      "original": "canopy/gpu/precise_apply.json",
+      "retained": "canopy/gpu/precise_apply.json.gz",
+      "raw_bytes": 1141482,
+      "raw_sha256": "09850d5d89a3e107616123d10dbdbef1ab7b492b2b364883f1e1fd7947ccd001"
+    },
+    {
+      "original": "canopy/gpu/precise_prepare.json",
+      "retained": "canopy/gpu/precise_prepare.json.gz",
+      "raw_bytes": 1141486,
+      "raw_sha256": "14e390896cc2d36c979497834e110fc32e64313804f8315541ac5a53a5b0675c"
+    },
+    {
+      "original": "canopy/gpu/returned/canopy.precise.json",
+      "retained": "canopy/gpu/returned/canopy.precise.json.gz",
+      "raw_bytes": 9413825,
+      "raw_sha256": "ba33876433b7fa30c994ef42c4a87f233fa8c08cfb11516383e7c8046f391024"
+    },
+    {
+      "original": "canopy/reference/baseline/canopy.precise.json",
+      "retained": "canopy/reference/baseline/canopy.precise.json.gz",
+      "raw_bytes": 3078892,
+      "raw_sha256": "56b3ea4c5df422893d66ec345a902848ccae18ce06b99253010388f0863a00a7"
+    },
+    {
+      "original": "canopy/reference/baseline-live.precise.json",
+      "retained": "canopy/reference/baseline-live.precise.json.gz",
+      "raw_bytes": 3078892,
+      "raw_sha256": "56b3ea4c5df422893d66ec345a902848ccae18ce06b99253010388f0863a00a7"
+    },
+    {
+      "original": "canopy/reference/changed/canopy.precise.json",
+      "retained": "canopy/reference/changed/canopy.precise.json.gz",
+      "raw_bytes": 6245457,
+      "raw_sha256": "c734ddc60d9e971eadace420aa17cf7873e084db7a4a8fad30c5faef37c8731b"
+    },
+    {
+      "original": "canopy/reference/changed-reopened.precise.json",
+      "retained": "canopy/reference/changed-reopened.precise.json.gz",
+      "raw_bytes": 6245457,
+      "raw_sha256": "c734ddc60d9e971eadace420aa17cf7873e084db7a4a8fad30c5faef37c8731b"
+    },
+    {
+      "original": "canopy/reference/define-replay.precise.json",
+      "retained": "canopy/reference/define-replay.precise.json.gz",
+      "raw_bytes": 3078892,
+      "raw_sha256": "56b3ea4c5df422893d66ec345a902848ccae18ce06b99253010388f0863a00a7"
+    },
+    {
+      "original": "canopy/reference/edit-before.precise.json",
+      "retained": "canopy/reference/edit-before.precise.json.gz",
+      "raw_bytes": 3078892,
+      "raw_sha256": "56b3ea4c5df422893d66ec345a902848ccae18ce06b99253010388f0863a00a7"
+    },
+    {
+      "original": "canopy/reference/edit-discard.precise.json",
+      "retained": "canopy/reference/edit-discard.precise.json.gz",
+      "raw_bytes": 3078893,
+      "raw_sha256": "317bd410a7dc25dc0aff9352ada70dadeccbbf243905f10d2e418a136040d695"
+    },
+    {
+      "original": "canopy/reference/edit-preview.precise.json",
+      "retained": "canopy/reference/edit-preview.precise.json.gz",
+      "raw_bytes": 3078893,
+      "raw_sha256": "317bd410a7dc25dc0aff9352ada70dadeccbbf243905f10d2e418a136040d695"
+    },
+    {
+      "original": "canopy/reference/invalid-0.precise.json",
+      "retained": "canopy/reference/invalid-0.precise.json.gz",
+      "raw_bytes": 6245457,
+      "raw_sha256": "c734ddc60d9e971eadace420aa17cf7873e084db7a4a8fad30c5faef37c8731b"
+    },
+    {
+      "original": "canopy/reference/invalid-1.precise.json",
+      "retained": "canopy/reference/invalid-1.precise.json.gz",
+      "raw_bytes": 6245457,
+      "raw_sha256": "1bf895071f8b71888788a9ce7e4c3543b28cc3c704d96c42e06eaa587e55b941"
+    },
+    {
+      "original": "canopy/reference/invalid-before.precise.json",
+      "retained": "canopy/reference/invalid-before.precise.json.gz",
+      "raw_bytes": 6245457,
+      "raw_sha256": "c734ddc60d9e971eadace420aa17cf7873e084db7a4a8fad30c5faef37c8731b"
+    },
+    {
+      "original": "canopy/reference/precise_apply.json",
+      "retained": "canopy/reference/precise_apply.json.gz",
+      "raw_bytes": 1141482,
+      "raw_sha256": "09850d5d89a3e107616123d10dbdbef1ab7b492b2b364883f1e1fd7947ccd001"
+    },
+    {
+      "original": "canopy/reference/precise_prepare.json",
+      "retained": "canopy/reference/precise_prepare.json.gz",
+      "raw_bytes": 1141486,
+      "raw_sha256": "14e390896cc2d36c979497834e110fc32e64313804f8315541ac5a53a5b0675c"
+    },
+    {
+      "original": "canopy/reference/returned/canopy.precise.json",
+      "retained": "canopy/reference/returned/canopy.precise.json.gz",
+      "raw_bytes": 9412865,
+      "raw_sha256": "788a68417d050932661213a2b7c811a3e0fdb615d5e7f974a9387bec7b2618fb"
+    },
+    {
+      "original": "checks/legacy-surface-solids/old.precise.json",
+      "retained": "checks/legacy-surface-solids/old.precise.json.gz",
+      "raw_bytes": 2674881,
+      "raw_sha256": "59257ee8aed3522646bf2c0eab7368402280b9f59fb45270ff1a5b4bdd11960b"
+    },
+    {
+      "original": "checks/legacy-surface-solids/resaved.precise.json",
+      "retained": "checks/legacy-surface-solids/resaved.precise.json.gz",
+      "raw_bytes": 2674881,
+      "raw_sha256": "59257ee8aed3522646bf2c0eab7368402280b9f59fb45270ff1a5b4bdd11960b"
+    },
+    {
+      "original": "development/stale-binary-canopy/reference/baseline/canopy.precise.json",
+      "retained": "development/stale-binary-canopy/reference/baseline/canopy.precise.json.gz",
+      "raw_bytes": 3078262,
+      "raw_sha256": "e5ad6437a06eb8431800357c8fe9d2e8cb894eb7f83ec74de672225b44f5b85b"
+    },
+    {
+      "original": "development/stale-binary-canopy/reference/baseline-live.precise.json",
+      "retained": "development/stale-binary-canopy/reference/baseline-live.precise.json.gz",
+      "raw_bytes": 3078262,
+      "raw_sha256": "e5ad6437a06eb8431800357c8fe9d2e8cb894eb7f83ec74de672225b44f5b85b"
+    },
+    {
+      "original": "development/stale-binary-canopy/reference/define-replay.precise.json",
+      "retained": "development/stale-binary-canopy/reference/define-replay.precise.json.gz",
+      "raw_bytes": 3078262,
+      "raw_sha256": "e5ad6437a06eb8431800357c8fe9d2e8cb894eb7f83ec74de672225b44f5b85b"
+    },
+    {
+      "original": "development/stale-binary-canopy/reference/precise_apply.json",
+      "retained": "development/stale-binary-canopy/reference/precise_apply.json.gz",
+      "raw_bytes": 1141482,
+      "raw_sha256": "09850d5d89a3e107616123d10dbdbef1ab7b492b2b364883f1e1fd7947ccd001"
+    },
+    {
+      "original": "development/stale-binary-canopy/reference/precise_prepare.json",
+      "retained": "development/stale-binary-canopy/reference/precise_prepare.json.gz",
+      "raw_bytes": 1141486,
+      "raw_sha256": "14e390896cc2d36c979497834e110fc32e64313804f8315541ac5a53a5b0675c"
+    },
+    {
+      "original": "checks/workspace/gpu-smoke/protocol.json",
+      "retained": "checks/workspace/gpu-smoke/protocol.json.gz",
+      "raw_bytes": 1009012,
+      "raw_sha256": "cec875680c9ce15d20133d1e5628d657e52c2cbadc21f4a27d85716e48ee092d"
+    },
+    {
+      "original": "checks/workspace/reference-smoke/protocol.json",
+      "retained": "checks/workspace/reference-smoke/protocol.json.gz",
+      "raw_bytes": 1008625,
+      "raw_sha256": "e9b15bf95b3b7c4059b7416c2d7ee8aad53050769ef0fddfe8a0738a24086948"
+    }
+  ]
+}

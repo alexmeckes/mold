@@ -17,6 +17,7 @@ pub mod guards;
 pub mod mesh_edit;
 mod native;
 pub mod precise;
+pub mod precise_features;
 pub mod program;
 pub mod program_anatomy;
 pub mod program_attached_chain_loft;
@@ -167,6 +168,9 @@ impl Selection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    PreciseFeatureStack {
+        action: precise_features::Action,
+    },
     /// Compare the original transaction base to its final private candidate.
     CheckGoals {
         goals: Vec<guards::Goal>,
@@ -1700,6 +1704,11 @@ impl Document {
                     output_roles: roles,
                     face_ancestry: plan.provenance.clone(),
                 });
+            }
+            Command::PreciseFeatureStack { .. } => {
+                return Err(DocumentError::Invalid(
+                    "precise feature stacks require a precise document".into(),
+                ));
             }
             Command::DefineProgram { .. }
             | Command::SetParameters { .. }

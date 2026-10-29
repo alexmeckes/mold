@@ -53,6 +53,14 @@ face targets. `precise_export_glb` explicitly converts selected geometry to loca
 f32 positions plus placement transforms. Its tolerance covers decoded f64 node
 evaluation; inspect the separate f32-consumer error before claiming engine-world
 precision. Precise operations are not Scalar program actions.
+Use an [editable precise feature stack](precise-feature-stack.md) to retain shell
+thickness/weights and rigid placement parameters after baking. Define a bounded
+ordered stack through `precise_feature_stack`, then edit named features through
+the same precise transaction APIs. Inspect parameters and frozen weight domains
+with revision-guarded `precise_inspect_features`. Face targets use names/output
+roles and bounded set operations; resolve source spatial regions to names before
+definition. A live stack rejects other mutation commands. Regeneration uses the
+immutable source and fresh generated IDs; resolve published roles again.
 
 ## Choose the layer
 

@@ -1,6 +1,62 @@
 //! Explicit precise protocol. Legacy meshes are never returned while this is active.
 use super::*;
 use mesh_document::precise::{PreciseDocumentV1, PreciseExecutor};
+#[derive(serde::Serialize, schemars::JsonSchema)]
+pub(crate) struct FeatureSourceSummary {
+    vertices: usize,
+    edges: usize,
+    faces: usize,
+    next_id: u64,
+    bounds: Option<[[f64; 3]; 2]>,
+    selections: std::collections::BTreeMap<String, mesh_document::Selection>,
+    outputs: std::collections::BTreeMap<String, mesh_document::Selection>,
+}
+#[derive(serde::Serialize, schemars::JsonSchema)]
+pub(crate) struct FeatureStackReport {
+    active: bool,
+    source: Option<FeatureSourceSummary>,
+    features: Vec<mesh_document::precise_features::Feature>,
+    frozen_weight_domains: std::collections::BTreeMap<String, Vec<mesh_model::VertexId>>,
+    mesh_downloaded: bool,
+}
+fn feature_stack_report(d: &PreciseDocumentV1) -> FeatureStackReport {
+    let Some(stack) = &d.content().feature_stack else {
+        return FeatureStackReport {
+            active: false,
+            source: None,
+            features: vec![],
+            frozen_weight_domains: Default::default(),
+            mesh_downloaded: false,
+        };
+    };
+    let mesh = &stack.source.mesh;
+    let bounds = mesh.vertices.values().next().map(|&first| {
+        mesh.vertices
+            .values()
+            .fold([first, first], |mut bounds, p| {
+                for k in 0..3 {
+                    bounds[0][k] = bounds[0][k].min(p[k]);
+                    bounds[1][k] = bounds[1][k].max(p[k]);
+                }
+                bounds
+            })
+    });
+    FeatureStackReport {
+        active: true,
+        source: Some(FeatureSourceSummary {
+            vertices: mesh.vertices.len(),
+            edges: mesh.edges.len(),
+            faces: mesh.faces.len(),
+            next_id: mesh.next_id,
+            bounds,
+            selections: stack.source.selections.clone(),
+            outputs: stack.source.outputs.clone(),
+        }),
+        features: stack.features.clone(),
+        frozen_weight_domains: stack.frozen_weight_domains.clone(),
+        mesh_downloaded: false,
+    }
+}
 pub(super) struct FitJob {
     id: u64,
     document_id: String,
@@ -78,6 +134,7 @@ pub(super) fn is_precise(r: &Request) -> bool {
         r,
         Request::PreciseBegin { .. }
             | Request::PreciseInspect {}
+            | Request::PreciseInspectFeatures { .. }
             | Request::PreciseInspectFairing { .. }
             | Request::PreciseInspectSurfaceFit { .. }
             | Request::PreciseInspectSurfaceFitConflicts { .. }
@@ -130,6 +187,10 @@ pub(super) fn execute(s: &mut Session, r: Request) -> Result<Value> {
             inspect(s)?
         }
         Request::PreciseInspect {} => inspect(s)?,
+        Request::PreciseInspectFeatures { expected_revision } => {
+            guard(s, expected_revision)?;
+            json!({"geometry":"precise_polygon_mesh_v1","document_id":doc(s)?.id(),"revision":expected_revision,"executor":"cpu_inspection","published":false,"report":feature_stack_report(doc(s)?)})
+        }
         Request::PreciseExportGlb {
             expected_revision,
             path,
@@ -381,8 +442,31 @@ pub(super) fn execute(s: &mut Session, r: Request) -> Result<Value> {
     })
 }
 
+pub(crate) fn feature_stack_metadata() -> Value {
+    json!({
+        "native_capability":"precise_feature_stack_v1",
+        "document_command":"precise_feature_stack",
+        "inspection":"precise_inspect_features",
+        "actions":["define","edit_shell","edit_place"],
+        "operations":["quad_shell","place"],
+        "maximum_features":32,
+        "maximum_expanded_operations_per_transaction":256,
+        "names":"unique names without dots or a leading $; feature namespaces must not collide with immutable source selections or outputs",
+        "source":"define captures the current precise f64 mesh, named selections and outputs as an immutable source; every edit regenerates all ordered features from that source",
+        "targets":"count-checked named/output face targets and bounded union/intersection/difference operands; spatial face queries are unsupported; later features may depend on earlier named feature output roles; every regeneration resolves and count-checks targets again",
+        "weights":"positive finite f64 values on a vertex target resolved once against the immutable source; values follow ascending source vertex IDs; edits replace values on exactly that frozen domain",
+        "placement":"finite authored f64 proper rigid rotation and translation; matrix orthonormal and determinant +1 within 1e-12; edits replace placement relative to the immutable regenerated input",
+        "ids":"regeneration allocates fresh generated IDs above the document highwater; output roles and named selections are revision-scoped; clients must preserve lossless u64 values",
+        "restrictions":"only shell thickness/weight values and complete placement parameters may be edited; names, order, targets, shell placement and weight domains remain fixed; active stacks reject all non-stack document commands, including selection mutations, direct geometry edits and replacement definitions",
+        "validation":"existing shell, placement, topology, attribute, precision, contact and resource guards remain enforced; invalid regeneration publishes nothing",
+        "provenance":"each regeneration records a $base bookkeeping reset from the current result to the immutable source, followed by ordered entries named for each feature; the reset is not an executor dispatch",
+        "recovery":["prepare","discard","commit","request replay","undo","redo","precise native save/load"]
+    })
+}
 fn capability_metadata(active: bool) -> Value {
-    json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_surface_fit_conflicts","precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit","precise_inspect_influence","precise_get_mesh","precise_export_glb","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit","apply_to_target:precise_quad_shell","apply_to_target:precise_place"],"subdivision":true,"shell":true,"export":true,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]})
+    let mut metadata = json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_inspect_features","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_surface_fit_conflicts","precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit","precise_inspect_influence","precise_get_mesh","precise_export_glb","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit","apply_to_target:precise_quad_shell","apply_to_target:precise_place","precise_feature_stack"],"subdivision":true,"shell":true,"export":true,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]});
+    metadata["feature_stack"] = feature_stack_metadata();
+    metadata
 }
 pub(super) fn capabilities(s: &Session) -> Value {
     let metadata = capability_metadata(s.precise.is_some());
@@ -415,6 +499,7 @@ pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> 
                 "vertex_roles":if placement {json!(["vertices"])} else {json!(["front","back"])},
                 "edge_roles":if placement {json!([])} else {json!(["hole.NAME.front","hole.NAME.back"])},
                 "native_capability":if placement {"precise_rigid_placement_v1"} else {"precise_quad_shell_v1"}
+                ,"feature_stack":feature_stack_metadata()
             },"schemas":{"selection_operation":selection_schema,"operation":Value::Null,"program_edit":Value::Null}
         }));
     }

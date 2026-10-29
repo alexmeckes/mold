@@ -1,0 +1,158 @@
+{
+  "contract": {
+    "attribute_policy": "front/back inherit source material, shading and corner fields; rims inherit owner material/shading, physical UV charts and endpoint fields; retained edge attributes preserved",
+    "constraints": [
+      "authored f64 parameters and immutable source anchors",
+      "configured executor compensated f32 recipes; unchanged dimension-relative 2e-6 placement guard",
+      "whole candidate topology, contacts and attributes validate before publication"
+    ],
+    "edge_roles": [
+      "hole.NAME.front",
+      "hole.NAME.back"
+    ],
+    "face_roles": [
+      "faces",
+      "front",
+      "back",
+      "rim"
+    ],
+    "feature_stack": {
+      "actions": [
+        "define",
+        "edit_shell",
+        "edit_place"
+      ],
+      "document_command": "precise_feature_stack",
+      "ids": "regeneration allocates fresh generated IDs above the document highwater; output roles and named selections are revision-scoped; clients must preserve lossless u64 values",
+      "inspection": "precise_inspect_features",
+      "maximum_expanded_operations_per_transaction": 256,
+      "maximum_features": 32,
+      "names": "unique names without dots or a leading $; feature namespaces must not collide with immutable source selections or outputs",
+      "native_capability": "precise_feature_stack_v1",
+      "operations": [
+        "quad_shell",
+        "place"
+      ],
+      "placement": "finite authored f64 proper rigid rotation and translation; matrix orthonormal and determinant +1 within 1e-12; edits replace placement relative to the immutable regenerated input",
+      "provenance": "each regeneration records a $base bookkeeping reset from the current result to the immutable source, followed by ordered entries named for each feature; the reset is not an executor dispatch",
+      "recovery": [
+        "prepare",
+        "discard",
+        "commit",
+        "request replay",
+        "undo",
+        "redo",
+        "precise native save/load"
+      ],
+      "restrictions": "only shell thickness/weight values and complete placement parameters may be edited; names, order, targets, shell placement and weight domains remain fixed; active stacks reject all non-stack document commands, including selection mutations, direct geometry edits and replacement definitions",
+      "source": "define captures the current precise f64 mesh, named selections and outputs as an immutable source; every edit regenerates all ordered features from that source",
+      "targets": "count-checked named/output face targets and bounded union/intersection/difference operands; spatial face queries are unsupported; later features may depend on earlier named feature output roles; every regeneration resolves and count-checks targets again",
+      "validation": "existing shell, placement, topology, attribute, precision, contact and resource guards remain enforced; invalid regeneration publishes nothing",
+      "weights": "positive finite f64 values on a vertex target resolved once against the immutable source; values follow ascending source vertex IDs; edits replace values on exactly that frozen domain"
+    },
+    "limits": {
+      "result_edge_incidences": 98304,
+      "result_faces": 32768,
+      "result_vertices": 32768,
+      "selected_faces": 1024,
+      "source_edges": 32768,
+      "source_faces": 4096,
+      "source_triangles": 16384,
+      "source_vertices": 16384
+    },
+    "native_capability": "precise_quad_shell_v1",
+    "parameters": {
+      "placement": "outward, inward or centered along source area-weighted normals",
+      "thickness": "positive finite f64",
+      "weights": "0..=16384 unique selected vertex IDs with positive finite f64 weights; omitted vertices weight 1; thickness multiplies weight"
+    },
+    "selection": "1..=1024 unique faces in one edge-connected oriented sheet; all selected faces must be quads",
+    "vertex_roles": [
+      "front",
+      "back"
+    ]
+  },
+  "geometry": "precise_polygon_mesh_v1",
+  "operation": "precise_quad_shell",
+  "preflight_supported": false,
+  "requires_precise_session": true,
+  "schema_version": 1,
+  "schemas": {
+    "operation": null,
+    "program_edit": null,
+    "selection_operation": {
+      "$defs": {
+        "PreciseQuadShellParams": {
+          "additionalProperties": false,
+          "properties": {
+            "placement": {
+              "$ref": "#/$defs/ShellPlacement"
+            },
+            "thickness": {
+              "format": "double",
+              "type": "number"
+            },
+            "weights": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/PreciseVertexThicknessWeight"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "thickness",
+            "placement"
+          ],
+          "type": "object"
+        },
+        "PreciseVertexThicknessWeight": {
+          "additionalProperties": false,
+          "properties": {
+            "vertex": {
+              "$ref": "#/$defs/VertexId"
+            },
+            "weight": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "vertex",
+            "weight"
+          ],
+          "type": "object"
+        },
+        "ShellPlacement": {
+          "enum": [
+            "inward",
+            "outward",
+            "centered"
+          ],
+          "type": "string"
+        },
+        "VertexId": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "precise_quad_shell",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/PreciseQuadShellParams"
+        }
+      },
+      "required": [
+        "kind",
+        "params"
+      ],
+      "type": "object"
+    }
+  }
+}

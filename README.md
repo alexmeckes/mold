@@ -79,6 +79,9 @@ sheets, variable open sections and welded open-chain lofts.
 [Precise surface solids](docs/precise-surface-solids.md) add explicit f64 shelling,
 rigid placement and audited local-coordinate GLB export. The canopy passes through
 that opt-in path; ordinary-f32 shelling still rejects under its original precision bounds.
+[Editable precise feature stacks](docs/precise-feature-stack.md) retain shell
+thickness/weights and rigid placement parameters, regenerating dependent features
+atomically from an immutable source with preview, history and native recovery.
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 

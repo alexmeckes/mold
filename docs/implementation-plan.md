@@ -1,6 +1,30 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [precise surface solids](precise-surface-solids.md) implement explicit
+Current work: [editable precise feature stacks](precise-feature-stack.md) retain
+shell thickness/weight values and proper rigid placement as an ordered, bounded
+feature definition. Definition captures an immutable precise source; each edit
+regenerates all stages through the configured executor and publishes atomically.
+Named targets, frozen source weight domains, `$base` retirement provenance and
+persistent allocation high-water keep downstream selections and agent recovery
+explicit. Direct geometry/selection mutation rejects while a stack is live.
+
+The [original canopy thickness cycle](../artifacts/precise-feature-stack/README.md)
+passes `0.1 → 0.12 → 0.1` in one document on explicit CPU reference and actual
+Apple M5 Pro / Metal, including save/reopen at the changed state. Source geometry
+and unrelated parts remain exact; returning thickness restores exact geometry,
+attributes and feature output membership with fresh generated IDs. Paired
+executors agree on meshes, IDs, roles, source snapshots, normalized requests and
+GLB bytes. Independent exported thickness residual peaks at
+1.4218709798452522e-7 under the unchanged 8e-7 gate. The retained run verifies
+979 source hashes and its executable hash. This is a thickness-only edit of the
+original baseline source, not regeneration of the older multi-control changed
+canopy recipe. General Scalar programs, source/topology feature edits and the
+original-panel/Y surface-fidelity gaps remain outside this milestone.
+Optimization remains paused. The [full workspace check](../artifacts/precise-feature-stack/checks/coverage-summary.json)
+passes 2,284 Rust tests (six existing manual diagnostics ignored), doc tests,
+344 Python tests, strict Clippy and CPU/Metal integration smoke.
+
+Previous work: [precise surface solids](precise-surface-solids.md) implement explicit
 f64 quad shelling, rigid component placement and audited local-coordinate GLB
 export. The [original canopy](../artifacts/precise-surface-solids/README.md) passes
 both original parameter sets on CPU reference and actual Apple M5 Pro / Metal,

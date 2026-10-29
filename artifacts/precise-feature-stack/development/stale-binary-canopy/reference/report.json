@@ -1,0 +1,8 @@
+{
+  "status": "failed",
+  "scope": "original canopy, thickness-only persistent edit",
+  "backend": "explicit-reference",
+  "adapter": null,
+  "stages": {},
+  "error": "AssertionError"
+}

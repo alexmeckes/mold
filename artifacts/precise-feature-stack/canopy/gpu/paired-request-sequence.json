@@ -1,0 +1,2067 @@
+[
+  {
+    "command": "capabilities"
+  },
+  {
+    "command": "describe_command",
+    "command_name": "precise_apply"
+  },
+  {
+    "command": "describe_command",
+    "command_name": "precise_prepare"
+  },
+  {
+    "command": "describe_command",
+    "command_name": "precise_inspect_features"
+  },
+  {
+    "command": "describe_operation",
+    "operation": "precise_quad_shell"
+  },
+  {
+    "command": "describe_operation",
+    "operation": "precise_place"
+  },
+  {
+    "command": "apply",
+    "request_id": "build",
+    "expected_revision": 0,
+    "commands": [
+      {
+        "command": "define_program",
+        "program": {
+          "version": 1,
+          "parameters": {
+            "width": {
+              "value": 4.0,
+              "min": 3,
+              "max": 6
+            },
+            "curvature": {
+              "value": 0.3,
+              "min": 0,
+              "max": 0.7
+            },
+            "fascia_drop": {
+              "value": 0.4,
+              "min": 0.3,
+              "max": 0.7
+            },
+            "lip_width": {
+              "value": 0.2,
+              "min": 0.15,
+              "max": 0.4
+            },
+            "roof_thickness": {
+              "value": 0.1,
+              "min": 0.08,
+              "max": 0.15
+            },
+            "gutter_start_width": {
+              "value": 0.3,
+              "min": 0.2,
+              "max": 0.5
+            },
+            "gutter_end_width": {
+              "value": 0.4,
+              "min": 0.2,
+              "max": 0.6
+            },
+            "gutter_start_depth": {
+              "value": 0.15,
+              "min": 0.1,
+              "max": 0.3
+            },
+            "gutter_end_depth": {
+              "value": 0.2,
+              "min": 0.1,
+              "max": 0.3
+            }
+          },
+          "steps": [
+            {
+              "name": "left_rail",
+              "action": {
+                "kind": "define_path",
+                "points": [
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.5,
+                      "offset": 0
+                    },
+                    0,
+                    0
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.55,
+                      "offset": 0
+                    },
+                    2,
+                    {
+                      "parameter": "curvature",
+                      "scale": 1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.6,
+                      "offset": 0
+                    },
+                    4,
+                    {
+                      "parameter": "curvature",
+                      "scale": 1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": -0.65,
+                      "offset": 0
+                    },
+                    6,
+                    0
+                  ]
+                ]
+              }
+            },
+            {
+              "name": "right_rail",
+              "action": {
+                "kind": "define_path",
+                "points": [
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.5,
+                      "offset": 0
+                    },
+                    0,
+                    0
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.55,
+                      "offset": 0
+                    },
+                    2,
+                    {
+                      "parameter": "curvature",
+                      "scale": 1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.6,
+                      "offset": 0
+                    },
+                    4,
+                    {
+                      "parameter": "curvature",
+                      "scale": 1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.65,
+                      "offset": 0
+                    },
+                    6,
+                    0
+                  ]
+                ]
+              }
+            },
+            {
+              "name": "lip_left",
+              "action": {
+                "kind": "define_path",
+                "points": [
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.5,
+                      "offset": 0.2
+                    },
+                    0,
+                    0
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.55,
+                      "offset": 0.2
+                    },
+                    2,
+                    {
+                      "parameter": "curvature",
+                      "scale": 1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.6,
+                      "offset": 0.2
+                    },
+                    4,
+                    {
+                      "parameter": "curvature",
+                      "scale": 1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.65,
+                      "offset": 0.2
+                    },
+                    6,
+                    0
+                  ]
+                ]
+              }
+            },
+            {
+              "name": "lip_right",
+              "action": {
+                "kind": "define_path",
+                "points": [
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.5,
+                      "offset": 0.4
+                    },
+                    0,
+                    0
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.55,
+                      "offset": 0.4
+                    },
+                    2,
+                    {
+                      "parameter": "curvature",
+                      "scale": 1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.6,
+                      "offset": 0.4
+                    },
+                    4,
+                    {
+                      "parameter": "curvature",
+                      "scale": 1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "width",
+                      "scale": 0.65,
+                      "offset": 0.4
+                    },
+                    6,
+                    0
+                  ]
+                ]
+              }
+            },
+            {
+              "name": "roof_section",
+              "action": {
+                "kind": "define_open_section",
+                "points": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    0.25,
+                    0
+                  ],
+                  [
+                    0.5,
+                    0
+                  ],
+                  [
+                    0.75,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ]
+                ]
+              }
+            },
+            {
+              "name": "lip_section",
+              "action": {
+                "kind": "define_open_section",
+                "points": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    0
+                  ]
+                ]
+              }
+            },
+            {
+              "name": "gutter_start",
+              "action": {
+                "kind": "define_open_section",
+                "points": [
+                  [
+                    {
+                      "parameter": "gutter_start_width",
+                      "scale": -0.5,
+                      "offset": 0
+                    },
+                    0
+                  ],
+                  [
+                    {
+                      "parameter": "gutter_start_width",
+                      "scale": -0.5,
+                      "offset": 0
+                    },
+                    {
+                      "parameter": "gutter_start_depth",
+                      "scale": -1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "gutter_start_width",
+                      "scale": 0.5,
+                      "offset": 0
+                    },
+                    {
+                      "parameter": "gutter_start_depth",
+                      "scale": -1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "gutter_start_width",
+                      "scale": 0.5,
+                      "offset": 0
+                    },
+                    0
+                  ]
+                ]
+              }
+            },
+            {
+              "name": "gutter_end",
+              "action": {
+                "kind": "define_open_section",
+                "points": [
+                  [
+                    {
+                      "parameter": "gutter_end_width",
+                      "scale": -0.5,
+                      "offset": 0
+                    },
+                    0
+                  ],
+                  [
+                    {
+                      "parameter": "gutter_end_width",
+                      "scale": -0.5,
+                      "offset": 0
+                    },
+                    {
+                      "parameter": "gutter_end_depth",
+                      "scale": -1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "gutter_end_width",
+                      "scale": 0.5,
+                      "offset": 0
+                    },
+                    {
+                      "parameter": "gutter_end_depth",
+                      "scale": -1,
+                      "offset": 0
+                    }
+                  ],
+                  [
+                    {
+                      "parameter": "gutter_end_width",
+                      "scale": 0.5,
+                      "offset": 0
+                    },
+                    0
+                  ]
+                ]
+              }
+            },
+            {
+              "name": "gutter",
+              "action": {
+                "kind": "variable_open_sweep_resources",
+                "path": "left_rail",
+                "initial_up": [
+                  0,
+                  0,
+                  1
+                ],
+                "stations": [
+                  {
+                    "section": "gutter_start",
+                    "distance": 0,
+                    "rotation_degrees": 0
+                  },
+                  {
+                    "section": "gutter_end",
+                    "distance": 1.5,
+                    "rotation_degrees": 0
+                  },
+                  {
+                    "section": "gutter_end",
+                    "distance": 3,
+                    "rotation_degrees": 0
+                  },
+                  {
+                    "section": "gutter_end",
+                    "distance": 4.5,
+                    "rotation_degrees": 0
+                  },
+                  {
+                    "section": "gutter_end",
+                    "distance": 6,
+                    "rotation_degrees": 0
+                  }
+                ],
+                "topology": "quads",
+                "material": 1
+              }
+            },
+            {
+              "name": "gutter_stage",
+              "action": {
+                "kind": "edit",
+                "target": {
+                  "source": {
+                    "kind": "vertices",
+                    "target": {
+                      "source": {
+                        "kind": "output",
+                        "step": "gutter",
+                        "role": "faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 12,
+                      "max_count": 12
+                    }
+                  },
+                  "entity_kind": "vertex",
+                  "min_count": 20,
+                  "max_count": 20
+                },
+                "operation": {
+                  "kind": "transform",
+                  "matrix": [
+                    [
+                      1,
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      1,
+                      0
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "offset": [
+                    32,
+                    0,
+                    0
+                  ]
+                }
+              }
+            },
+            {
+              "name": "unrelated_path",
+              "action": {
+                "kind": "define_path",
+                "points": [
+                  [
+                    0,
+                    0,
+                    0
+                  ],
+                  [
+                    1,
+                    0,
+                    0
+                  ]
+                ]
+              }
+            },
+            {
+              "name": "unrelated_section",
+              "action": {
+                "kind": "define_profile",
+                "outer": {
+                  "kind": "rectangle",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "size": [
+                    0.3,
+                    0.3
+                  ]
+                },
+                "holes": []
+              }
+            },
+            {
+              "name": "unrelated",
+              "action": {
+                "kind": "sweep_path_resources",
+                "path": "unrelated_path",
+                "profile": "unrelated_section",
+                "up": [
+                  0,
+                  0,
+                  1
+                ],
+                "capped": true,
+                "material": 2
+              }
+            },
+            {
+              "name": "unrelated_stage",
+              "action": {
+                "kind": "edit",
+                "target": {
+                  "source": {
+                    "kind": "vertices",
+                    "target": {
+                      "source": {
+                        "kind": "output",
+                        "step": "unrelated",
+                        "role": "faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 10,
+                      "max_count": 10
+                    }
+                  },
+                  "entity_kind": "vertex",
+                  "min_count": 8,
+                  "max_count": 8
+                },
+                "operation": {
+                  "kind": "transform",
+                  "matrix": [
+                    [
+                      1,
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      1,
+                      0
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "offset": [
+                    48,
+                    0,
+                    0
+                  ]
+                }
+              }
+            },
+            {
+              "name": "roof_sheet",
+              "action": {
+                "kind": "two_rail_sweep_resources",
+                "left_rail": "left_rail",
+                "right_rail": "right_rail",
+                "stations": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    1.5,
+                    1.5
+                  ],
+                  [
+                    3,
+                    3
+                  ],
+                  [
+                    4.5,
+                    4.5
+                  ],
+                  [
+                    6,
+                    6
+                  ]
+                ],
+                "section": "roof_section",
+                "topology": "quads",
+                "material": 0
+              }
+            },
+            {
+              "name": "lip_sheet",
+              "action": {
+                "kind": "two_rail_sweep_resources",
+                "left_rail": "lip_left",
+                "right_rail": "lip_right",
+                "stations": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    1.5,
+                    1.5
+                  ],
+                  [
+                    3,
+                    3
+                  ],
+                  [
+                    4.5,
+                    4.5
+                  ],
+                  [
+                    6,
+                    6
+                  ]
+                ],
+                "section": "lip_section",
+                "topology": "quads",
+                "material": 0
+              }
+            },
+            {
+              "name": "lip_width",
+              "action": {
+                "kind": "edit",
+                "target": {
+                  "source": {
+                    "kind": "output",
+                    "step": "lip_sheet",
+                    "role": "vertices.right"
+                  },
+                  "entity_kind": "vertex",
+                  "min_count": 5,
+                  "max_count": 5
+                },
+                "operation": {
+                  "kind": "transform",
+                  "matrix": [
+                    [
+                      1,
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      1,
+                      0
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "offset": [
+                    {
+                      "parameter": "lip_width",
+                      "scale": 1,
+                      "offset": -0.2
+                    },
+                    0,
+                    0
+                  ]
+                }
+              }
+            },
+            {
+              "name": "lip_drop",
+              "action": {
+                "kind": "edit",
+                "target": {
+                  "source": {
+                    "kind": "vertices",
+                    "target": {
+                      "source": {
+                        "kind": "output",
+                        "step": "lip_sheet",
+                        "role": "faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 4,
+                      "max_count": 4
+                    }
+                  },
+                  "entity_kind": "vertex",
+                  "min_count": 10,
+                  "max_count": 10
+                },
+                "operation": {
+                  "kind": "transform",
+                  "matrix": [
+                    [
+                      1,
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      1,
+                      0
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "offset": [
+                    0,
+                    0,
+                    {
+                      "parameter": "fascia_drop",
+                      "scale": -1,
+                      "offset": 0
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "name": "fascia",
+              "action": {
+                "kind": "edit",
+                "target": {
+                  "source": {
+                    "kind": "output",
+                    "step": "roof_sheet",
+                    "role": "edges.right"
+                  },
+                  "entity_kind": "edge",
+                  "min_count": 4,
+                  "max_count": 4
+                },
+                "operation": {
+                  "kind": "attached_chain_loft",
+                  "second": {
+                    "source": {
+                      "kind": "output",
+                      "step": "lip_sheet",
+                      "role": "edges.left"
+                    },
+                    "entity_kind": "edge",
+                    "min_count": 4,
+                    "max_count": 4
+                  },
+                  "params": {
+                    "sections": [],
+                    "segments_per_span": 1
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "command": "get_mesh"
+  },
+  {
+    "command": "apply",
+    "request_id": "bake-once",
+    "expected_revision": 1,
+    "commands": [
+      {
+        "command": "bake_program"
+      }
+    ]
+  },
+  {
+    "command": "precise_begin",
+    "expected_revision": 2
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/source.precise.json"
+  },
+  {
+    "command": "precise_resolve",
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "gutter",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 12,
+      "max_count": 12
+    }
+  },
+  {
+    "command": "precise_resolve",
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "unrelated",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 10,
+      "max_count": 10
+    }
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "define-features",
+    "expected_revision": 0,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "define",
+          "features": [
+            {
+              "name": "roof",
+              "target": {
+                "source": {
+                  "kind": "union",
+                  "targets": [
+                    {
+                      "source": {
+                        "kind": "output",
+                        "step": "roof_sheet",
+                        "role": "faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 16,
+                      "max_count": 16
+                    },
+                    {
+                      "source": {
+                        "kind": "output",
+                        "step": "lip_sheet",
+                        "role": "faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 4,
+                      "max_count": 4
+                    },
+                    {
+                      "source": {
+                        "kind": "output",
+                        "step": "fascia",
+                        "role": "side_faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 4,
+                      "max_count": 4
+                    }
+                  ]
+                },
+                "entity_kind": "face",
+                "min_count": 24,
+                "max_count": 24
+              },
+              "operation": {
+                "operation": "quad_shell",
+                "thickness": 0.1,
+                "placement": "inward"
+              }
+            },
+            {
+              "name": "roof_stage",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "roof",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 68,
+                "max_count": 68
+              },
+              "operation": {
+                "operation": "place",
+                "params": {
+                  "matrix": [
+                    [
+                      1,
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      1,
+                      0
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "offset": [
+                    16,
+                    0,
+                    0
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/define-preview.precise.json"
+  },
+  {
+    "command": "precise_discard",
+    "token": "<private-token-0>"
+  },
+  {
+    "command": "precise_commit",
+    "token": "<private-token-0>"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/define-discard.precise.json"
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "define-features",
+    "expected_revision": 0,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "define",
+          "features": [
+            {
+              "name": "roof",
+              "target": {
+                "source": {
+                  "kind": "union",
+                  "targets": [
+                    {
+                      "source": {
+                        "kind": "output",
+                        "step": "roof_sheet",
+                        "role": "faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 16,
+                      "max_count": 16
+                    },
+                    {
+                      "source": {
+                        "kind": "output",
+                        "step": "lip_sheet",
+                        "role": "faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 4,
+                      "max_count": 4
+                    },
+                    {
+                      "source": {
+                        "kind": "output",
+                        "step": "fascia",
+                        "role": "side_faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 4,
+                      "max_count": 4
+                    }
+                  ]
+                },
+                "entity_kind": "face",
+                "min_count": 24,
+                "max_count": 24
+              },
+              "operation": {
+                "operation": "quad_shell",
+                "thickness": 0.1,
+                "placement": "inward"
+              }
+            },
+            {
+              "name": "roof_stage",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "roof",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 68,
+                "max_count": 68
+              },
+              "operation": {
+                "operation": "place",
+                "params": {
+                  "matrix": [
+                    [
+                      1,
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      1,
+                      0
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "offset": [
+                    16,
+                    0,
+                    0
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_commit",
+    "token": "<private-token-1>"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/baseline-live.precise.json"
+  },
+  {
+    "command": "precise_apply",
+    "request_id": "define-features",
+    "expected_revision": 0,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "define",
+          "features": [
+            {
+              "name": "roof",
+              "target": {
+                "source": {
+                  "kind": "union",
+                  "targets": [
+                    {
+                      "source": {
+                        "kind": "output",
+                        "step": "roof_sheet",
+                        "role": "faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 16,
+                      "max_count": 16
+                    },
+                    {
+                      "source": {
+                        "kind": "output",
+                        "step": "lip_sheet",
+                        "role": "faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 4,
+                      "max_count": 4
+                    },
+                    {
+                      "source": {
+                        "kind": "output",
+                        "step": "fascia",
+                        "role": "side_faces"
+                      },
+                      "entity_kind": "face",
+                      "min_count": 4,
+                      "max_count": 4
+                    }
+                  ]
+                },
+                "entity_kind": "face",
+                "min_count": 24,
+                "max_count": 24
+              },
+              "operation": {
+                "operation": "quad_shell",
+                "thickness": 0.1,
+                "placement": "inward"
+              }
+            },
+            {
+              "name": "roof_stage",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "roof",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 68,
+                "max_count": 68
+              },
+              "operation": {
+                "operation": "place",
+                "params": {
+                  "matrix": [
+                    [
+                      1,
+                      0,
+                      0
+                    ],
+                    [
+                      0,
+                      1,
+                      0
+                    ],
+                    [
+                      0,
+                      0,
+                      1
+                    ]
+                  ],
+                  "offset": [
+                    16,
+                    0,
+                    0
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/define-replay.precise.json"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/baseline/canopy.precise.json"
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_resolve",
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "roof",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 68,
+      "max_count": 68
+    }
+  },
+  {
+    "command": "precise_resolve",
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "gutter",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 12,
+      "max_count": 12
+    }
+  },
+  {
+    "command": "precise_resolve",
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "unrelated",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 10,
+      "max_count": 10
+    }
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 1,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "roof",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 68,
+      "max_count": 68
+    },
+    "path": "<session-output>/baseline/roof.glb",
+    "placement": [
+      -16,
+      0,
+      3
+    ],
+    "options": {
+      "materials": {
+        "0": {
+          "base_color": [
+            0.3,
+            0.55,
+            0.68,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        },
+        "1": {
+          "base_color": [
+            0.65,
+            0.7,
+            0.73,
+            1
+          ],
+          "metallic": 0.3,
+          "roughness": 0.6,
+          "double_sided": true
+        },
+        "2": {
+          "base_color": [
+            0.25,
+            0.3,
+            0.34,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        }
+      }
+    },
+    "max_world_error": 4e-07
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 1,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "gutter",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 12,
+      "max_count": 12
+    },
+    "path": "<session-output>/baseline/gutter.glb",
+    "placement": [
+      -32,
+      0,
+      2.5
+    ],
+    "options": {
+      "materials": {
+        "0": {
+          "base_color": [
+            0.3,
+            0.55,
+            0.68,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        },
+        "1": {
+          "base_color": [
+            0.65,
+            0.7,
+            0.73,
+            1
+          ],
+          "metallic": 0.3,
+          "roughness": 0.6,
+          "double_sided": true
+        },
+        "2": {
+          "base_color": [
+            0.25,
+            0.3,
+            0.34,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        }
+      }
+    },
+    "max_world_error": 4e-07
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 1,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "unrelated",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 10,
+      "max_count": 10
+    },
+    "path": "<session-output>/baseline/unrelated.glb",
+    "placement": [
+      -44,
+      0,
+      0.15
+    ],
+    "options": {
+      "materials": {
+        "0": {
+          "base_color": [
+            0.3,
+            0.55,
+            0.68,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        },
+        "1": {
+          "base_color": [
+            0.65,
+            0.7,
+            0.73,
+            1
+          ],
+          "metallic": 0.3,
+          "roughness": 0.6,
+          "double_sided": true
+        },
+        "2": {
+          "base_color": [
+            0.25,
+            0.3,
+            0.34,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        }
+      }
+    },
+    "max_world_error": 4e-07
+  },
+  {
+    "command": "precise_inspect_features",
+    "expected_revision": 1
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/edit-before.precise.json"
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "thickness-changed",
+    "expected_revision": 1,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_shell",
+          "name": "roof",
+          "thickness": 0.12
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/edit-preview.precise.json"
+  },
+  {
+    "command": "precise_discard",
+    "token": "<private-token-2>"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/edit-discard.precise.json"
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "thickness-changed",
+    "expected_revision": 1,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_shell",
+          "name": "roof",
+          "thickness": 0.12
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_commit",
+    "token": "<private-token-3>"
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_apply",
+    "request_id": "thickness-changed",
+    "expected_revision": 1,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_shell",
+          "name": "roof",
+          "thickness": 0.12
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/changed/canopy.precise.json"
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_resolve",
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "roof",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 68,
+      "max_count": 68
+    }
+  },
+  {
+    "command": "precise_resolve",
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "gutter",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 12,
+      "max_count": 12
+    }
+  },
+  {
+    "command": "precise_resolve",
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "unrelated",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 10,
+      "max_count": 10
+    }
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 2,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "roof",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 68,
+      "max_count": 68
+    },
+    "path": "<session-output>/changed/roof.glb",
+    "placement": [
+      -16,
+      0,
+      3
+    ],
+    "options": {
+      "materials": {
+        "0": {
+          "base_color": [
+            0.3,
+            0.55,
+            0.68,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        },
+        "1": {
+          "base_color": [
+            0.65,
+            0.7,
+            0.73,
+            1
+          ],
+          "metallic": 0.3,
+          "roughness": 0.6,
+          "double_sided": true
+        },
+        "2": {
+          "base_color": [
+            0.25,
+            0.3,
+            0.34,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        }
+      }
+    },
+    "max_world_error": 4e-07
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 2,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "gutter",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 12,
+      "max_count": 12
+    },
+    "path": "<session-output>/changed/gutter.glb",
+    "placement": [
+      -32,
+      0,
+      2.5
+    ],
+    "options": {
+      "materials": {
+        "0": {
+          "base_color": [
+            0.3,
+            0.55,
+            0.68,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        },
+        "1": {
+          "base_color": [
+            0.65,
+            0.7,
+            0.73,
+            1
+          ],
+          "metallic": 0.3,
+          "roughness": 0.6,
+          "double_sided": true
+        },
+        "2": {
+          "base_color": [
+            0.25,
+            0.3,
+            0.34,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        }
+      }
+    },
+    "max_world_error": 4e-07
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 2,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "unrelated",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 10,
+      "max_count": 10
+    },
+    "path": "<session-output>/changed/unrelated.glb",
+    "placement": [
+      -44,
+      0,
+      0.15
+    ],
+    "options": {
+      "materials": {
+        "0": {
+          "base_color": [
+            0.3,
+            0.55,
+            0.68,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        },
+        "1": {
+          "base_color": [
+            0.65,
+            0.7,
+            0.73,
+            1
+          ],
+          "metallic": 0.3,
+          "roughness": 0.6,
+          "double_sided": true
+        },
+        "2": {
+          "base_color": [
+            0.25,
+            0.3,
+            0.34,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        }
+      }
+    },
+    "max_world_error": 4e-07
+  },
+  {
+    "command": "precise_inspect_features",
+    "expected_revision": 2
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/invalid-before.precise.json"
+  },
+  {
+    "command": "precise_apply",
+    "request_id": "invalid-0",
+    "expected_revision": 2,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_shell",
+          "name": "roof",
+          "thickness": -0.1
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/invalid-0.precise.json"
+  },
+  {
+    "command": "precise_apply",
+    "request_id": "invalid-1",
+    "expected_revision": 2,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_place",
+          "name": "roof_stage",
+          "params": {
+            "matrix": [
+              [
+                2,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              16,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/invalid-1.precise.json"
+  },
+  {
+    "command": "precise_load",
+    "expected_revision": 2,
+    "path": "<session-output>/changed/canopy.precise.json"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/changed-reopened.precise.json"
+  },
+  {
+    "command": "precise_undo",
+    "expected_revision": 2
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_redo",
+    "expected_revision": 3
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_apply",
+    "request_id": "thickness-returned",
+    "expected_revision": 4,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_shell",
+          "name": "roof",
+          "thickness": 0.1
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_apply",
+    "request_id": "thickness-returned",
+    "expected_revision": 4,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_shell",
+          "name": "roof",
+          "thickness": 0.1
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/returned/canopy.precise.json"
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_resolve",
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "roof",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 68,
+      "max_count": 68
+    }
+  },
+  {
+    "command": "precise_resolve",
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "gutter",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 12,
+      "max_count": 12
+    }
+  },
+  {
+    "command": "precise_resolve",
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "unrelated",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 10,
+      "max_count": 10
+    }
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 5,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "roof",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 68,
+      "max_count": 68
+    },
+    "path": "<session-output>/returned/roof.glb",
+    "placement": [
+      -16,
+      0,
+      3
+    ],
+    "options": {
+      "materials": {
+        "0": {
+          "base_color": [
+            0.3,
+            0.55,
+            0.68,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        },
+        "1": {
+          "base_color": [
+            0.65,
+            0.7,
+            0.73,
+            1
+          ],
+          "metallic": 0.3,
+          "roughness": 0.6,
+          "double_sided": true
+        },
+        "2": {
+          "base_color": [
+            0.25,
+            0.3,
+            0.34,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        }
+      }
+    },
+    "max_world_error": 4e-07
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 5,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "gutter",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 12,
+      "max_count": 12
+    },
+    "path": "<session-output>/returned/gutter.glb",
+    "placement": [
+      -32,
+      0,
+      2.5
+    ],
+    "options": {
+      "materials": {
+        "0": {
+          "base_color": [
+            0.3,
+            0.55,
+            0.68,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        },
+        "1": {
+          "base_color": [
+            0.65,
+            0.7,
+            0.73,
+            1
+          ],
+          "metallic": 0.3,
+          "roughness": 0.6,
+          "double_sided": true
+        },
+        "2": {
+          "base_color": [
+            0.25,
+            0.3,
+            0.34,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        }
+      }
+    },
+    "max_world_error": 4e-07
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 5,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "unrelated",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 10,
+      "max_count": 10
+    },
+    "path": "<session-output>/returned/unrelated.glb",
+    "placement": [
+      -44,
+      0,
+      0.15
+    ],
+    "options": {
+      "materials": {
+        "0": {
+          "base_color": [
+            0.3,
+            0.55,
+            0.68,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        },
+        "1": {
+          "base_color": [
+            0.65,
+            0.7,
+            0.73,
+            1
+          ],
+          "metallic": 0.3,
+          "roughness": 0.6,
+          "double_sided": true
+        },
+        "2": {
+          "base_color": [
+            0.25,
+            0.3,
+            0.34,
+            1
+          ],
+          "metallic": 0,
+          "roughness": 0.6,
+          "double_sided": false
+        }
+      }
+    },
+    "max_world_error": 4e-07
+  },
+  {
+    "command": "precise_inspect_features",
+    "expected_revision": 5
+  }
+]

@@ -16,6 +16,9 @@ pub(crate) enum Request {
         expected_revision: u64,
     },
     PreciseInspect {},
+    PreciseInspectFeatures {
+        expected_revision: u64,
+    },
     PreciseInspectFairing {
         expected_revision: u64,
         target: mesh_document::program::Target,

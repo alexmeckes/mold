@@ -1,0 +1,8 @@
+{"command":"apply","request_id":"sheet","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"plane","size":[2,2]}},"output_prefix":"sheet"}]}
+{"command":"precise_begin","expected_revision":1}
+{"command":"precise_apply","request_id":"features","expected_revision":0,"commands":[{"command":"precise_feature_stack","action":{"action":"define","features":[{"name":"shell","target":{"source":{"kind":"output","step":"sheet","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"operation":"quad_shell","thickness":0.1,"placement":"inward"}},{"name":"placed","target":{"source":{"kind":"output","step":"shell","role":"faces"},"entity_kind":"face","min_count":6,"max_count":6},"operation":{"operation":"place","params":{"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[16,0,0]}}}]}}]}
+{"command":"precise_inspect_features","expected_revision":1}
+{"command":"precise_apply","request_id":"thicker","expected_revision":1,"commands":[{"command":"precise_feature_stack","action":{"action":"edit_shell","name":"shell","thickness":0.12}}]}
+{"command":"precise_apply","request_id":"original-thickness","expected_revision":2,"commands":[{"command":"precise_feature_stack","action":{"action":"edit_shell","name":"shell","thickness":0.1}}]}
+{"command":"precise_inspect_features","expected_revision":3}
+{"command":"precise_get_mesh"}

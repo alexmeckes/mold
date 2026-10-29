@@ -1,0 +1,27 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 3m 15s
+     Running unittests src/lib.rs (target/release/deps/mesh_document-65d89f00475cec8a)
+
+running 8 tests
+
+thread 'precise::feature_tests::precise_feature_stack_unrelated_geometry_and_attributes_remain_exact' (98096125) panicked at crates/mesh-document/src/precise_features_tests.rs:536:10:
+called `Result::unwrap()` on an `Err` value: Unsupported("primitive creation requires an empty mesh")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test precise::feature_tests::precise_feature_stack_unrelated_geometry_and_attributes_remain_exact ... FAILED
+test precise::feature_tests::precise_feature_stack_names_counts_dependencies_and_old_encoding ... ok
+test precise::feature_tests::precise_feature_stack_weights_frozen_and_direct_edits_reject ... ok
+test precise::feature_tests::precise_feature_stack_nonuniform_source_query_weights_keep_canonical_order ... ok
+test precise::feature_tests::precise_feature_stack_atomic_previews_foreign_stale_and_allocations ... ok
+test precise::feature_tests::precise_feature_stack_rechecksummed_source_definition_and_recipe_corruption_rejects ... ok
+test precise::feature_tests::precise_feature_stack_source_replay_parameters_and_recovery ... ok
+test precise::feature_tests::precise_feature_stack_expanded_transaction_budget_is_atomic ... ok
+
+failures:
+
+failures:
+    precise::feature_tests::precise_feature_stack_unrelated_geometry_and_attributes_remain_exact
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 280 filtered out; finished in 3.86s
+
+error: test failed, to rerun pass `-p mesh-document --lib`

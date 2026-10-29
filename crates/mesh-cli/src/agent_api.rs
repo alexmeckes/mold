@@ -309,6 +309,9 @@ pub fn describe_command(name: &str) -> Result<Value> {
     let request = mesh_document::schema::focused_schema(&schema, "command", name)
         .ok_or("unknown command name")?;
     let response = match name {
+        "precise_inspect_features" => serde_json::to_value(schemars::schema_for!(
+            crate::precise_session::FeatureStackReport
+        ))?,
         "precise_start_surface_fit" | "precise_poll_surface_fit" | "precise_cancel_surface_fit" => {
             let mut response = serde_json::to_value(schemars::schema_for!(SurfaceFitJobResponse))?;
             for (field, value) in [
@@ -368,9 +371,14 @@ pub fn describe_command(name: &str) -> Result<Value> {
         }
         _ => Value::Null,
     };
-    Ok(
-        json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"inspect_program_profile"|"inspect_program_open_section"|"inspect_program_path"|"inspect_program_curve"|"save_current"|"inspect_surface_support"|"inspect_assembly_clearance"|"precise_export_glb"|"precise_inspect_influence"|"precise_inspect_surface_fit"|"precise_inspect_surface_fit_conflicts"|"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"}),
-    )
+    let mut description = json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"precise_inspect_features"|"inspect_program_profile"|"inspect_program_open_section"|"inspect_program_path"|"inspect_program_curve"|"save_current"|"inspect_surface_support"|"inspect_assembly_clearance"|"precise_export_glb"|"precise_inspect_influence"|"precise_inspect_surface_fit"|"precise_inspect_surface_fit_conflicts"|"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"});
+    if matches!(
+        name,
+        "precise_apply" | "precise_prepare" | "precise_inspect_features"
+    ) {
+        description["feature_stack"] = crate::precise_session::feature_stack_metadata();
+    }
+    Ok(description)
 }
 
 #[cfg(test)]

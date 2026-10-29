@@ -1,0 +1,932 @@
+{
+  "command": "precise_inspect_features",
+  "feature_stack": {
+    "actions": [
+      "define",
+      "edit_shell",
+      "edit_place"
+    ],
+    "document_command": "precise_feature_stack",
+    "ids": "regeneration allocates fresh generated IDs above the document highwater; output roles and named selections are revision-scoped; clients must preserve lossless u64 values",
+    "inspection": "precise_inspect_features",
+    "maximum_expanded_operations_per_transaction": 256,
+    "maximum_features": 32,
+    "names": "unique names without dots or a leading $; feature namespaces must not collide with immutable source selections or outputs",
+    "native_capability": "precise_feature_stack_v1",
+    "operations": [
+      "quad_shell",
+      "place"
+    ],
+    "placement": "finite authored f64 proper rigid rotation and translation; matrix orthonormal and determinant +1 within 1e-12; edits replace placement relative to the immutable regenerated input",
+    "provenance": "each regeneration records a $base bookkeeping reset from the current result to the immutable source, followed by ordered entries named for each feature; the reset is not an executor dispatch",
+    "recovery": [
+      "prepare",
+      "discard",
+      "commit",
+      "request replay",
+      "undo",
+      "redo",
+      "precise native save/load"
+    ],
+    "restrictions": "only shell thickness/weight values and complete placement parameters may be edited; names, order, targets, shell placement and weight domains remain fixed; active stacks reject all non-stack document commands, including selection mutations, direct geometry edits and replacement definitions",
+    "source": "define captures the current precise f64 mesh, named selections and outputs as an immutable source; every edit regenerates all ordered features from that source",
+    "targets": "count-checked named/output face targets and bounded union/intersection/difference operands; spatial face queries are unsupported; later features may depend on earlier named feature output roles; every regeneration resolves and count-checks targets again",
+    "validation": "existing shell, placement, topology, attribute, precision, contact and resource guards remain enforced; invalid regeneration publishes nothing",
+    "weights": "positive finite f64 values on a vertex target resolved once against the immutable source; values follow ascending source vertex IDs; edits replace values on exactly that frozen domain"
+  },
+  "payload_field": "report",
+  "request_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+      "command": {
+        "const": "precise_inspect_features",
+        "type": "string"
+      },
+      "expected_revision": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "command",
+      "expected_revision"
+    ],
+    "type": "object"
+  },
+  "response_envelope": "ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published",
+  "result_payload_schema": {
+    "$defs": {
+      "BoundsMode": {
+        "enum": [
+          "intersects",
+          "contained"
+        ],
+        "type": "string"
+      },
+      "EdgeId": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "EntityKind": {
+        "enum": [
+          "vertex",
+          "edge",
+          "face"
+        ],
+        "type": "string"
+      },
+      "EntityRef": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/VertexId"
+              },
+              "kind": {
+                "const": "vertex",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/EdgeId"
+              },
+              "kind": {
+                "const": "edge",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/FaceId"
+              },
+              "kind": {
+                "const": "face",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "FaceId": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "Feature": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "operation": {
+            "$ref": "#/$defs/FeatureOperation"
+          },
+          "target": {
+            "$ref": "#/$defs/Target"
+          }
+        },
+        "required": [
+          "name",
+          "target",
+          "operation"
+        ],
+        "type": "object"
+      },
+      "FeatureOperation": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "const": "quad_shell",
+                "type": "string"
+              },
+              "placement": {
+                "$ref": "#/$defs/ShellPlacement"
+              },
+              "thickness": {
+                "format": "double",
+                "type": "number"
+              },
+              "weights": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Weights"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "operation",
+              "thickness",
+              "placement"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "const": "place",
+                "type": "string"
+              },
+              "params": {
+                "$ref": "#/$defs/Params"
+              }
+            },
+            "required": [
+              "operation",
+              "params"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "FeatureSourceSummary": {
+        "properties": {
+          "bounds": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "edges": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "faces": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "next_id": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "outputs": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Selection"
+            },
+            "type": "object"
+          },
+          "selections": {
+            "additionalProperties": {
+              "$ref": "#/$defs/Selection"
+            },
+            "type": "object"
+          },
+          "vertices": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vertices",
+          "edges",
+          "faces",
+          "next_id",
+          "selections",
+          "outputs"
+        ],
+        "type": "object"
+      },
+      "Params": {
+        "additionalProperties": false,
+        "properties": {
+          "matrix": {
+            "items": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "offset": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          }
+        },
+        "required": [
+          "matrix",
+          "offset"
+        ],
+        "type": "object"
+      },
+      "Query": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Inclusive spatial bounds over represented f32 vertex coordinates.",
+            "properties": {
+              "kind": {
+                "const": "vertex_bounds",
+                "type": "string"
+              },
+              "max": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "min": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "min",
+              "max"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "edge": {
+                "$ref": "#/$defs/EdgeId"
+              },
+              "kind": {
+                "const": "edge_loop",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "edge"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "edge": {
+                "$ref": "#/$defs/EdgeId"
+              },
+              "kind": {
+                "const": "edge_ring",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "edge"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "edge_bounds",
+                "type": "string"
+              },
+              "max": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "min": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "mode": {
+                "$ref": "#/$defs/BoundsMode"
+              }
+            },
+            "required": [
+              "kind",
+              "min",
+              "max",
+              "mode"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "direction": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "kind": {
+                "const": "normal",
+                "type": "string"
+              },
+              "min_dot": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "kind",
+              "direction",
+              "min_dot"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "material",
+                "type": "string"
+              },
+              "material": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "kind",
+              "material"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "connected_faces",
+                "type": "string"
+              },
+              "material_barrier": {
+                "default": false,
+                "type": "boolean"
+              },
+              "seeds": {
+                "items": {
+                  "$ref": "#/$defs/FaceId"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "seeds"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "boundary_loops",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "include_boundary": {
+                "default": false,
+                "type": "boolean"
+              },
+              "kind": {
+                "const": "sharp_edges",
+                "type": "string"
+              },
+              "minimum_angle_degrees": {
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "kind",
+              "minimum_angle_degrees"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Tests each polygon's axis-aligned bounds, not exact polygon/box clipping.",
+            "properties": {
+              "kind": {
+                "const": "face_bounds",
+                "type": "string"
+              },
+              "max": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "min": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "mode": {
+                "$ref": "#/$defs/BoundsMode"
+              }
+            },
+            "required": [
+              "kind",
+              "min",
+              "max",
+              "mode"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Selection": {
+        "additionalProperties": false,
+        "properties": {
+          "entities": {
+            "items": {
+              "$ref": "#/$defs/EntityRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entities"
+        ],
+        "type": "object"
+      },
+      "ShellPlacement": {
+        "enum": [
+          "inward",
+          "outward",
+          "centered"
+        ],
+        "type": "string"
+      },
+      "Source": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "named",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "boundary_edges",
+                "type": "string"
+              },
+              "target": {
+                "$ref": "#/$defs/Target"
+              }
+            },
+            "required": [
+              "kind",
+              "target"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "hops": {
+                "format": "uint8",
+                "maximum": 255,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "kind": {
+                "const": "adjacent_faces",
+                "type": "string"
+              },
+              "target": {
+                "$ref": "#/$defs/Target"
+              }
+            },
+            "required": [
+              "kind",
+              "target",
+              "hops"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "edges",
+                "type": "string"
+              },
+              "target": {
+                "$ref": "#/$defs/Target"
+              }
+            },
+            "required": [
+              "kind",
+              "target"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "vertices",
+                "type": "string"
+              },
+              "target": {
+                "$ref": "#/$defs/Target"
+              }
+            },
+            "required": [
+              "kind",
+              "target"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "union",
+                "type": "string"
+              },
+              "targets": {
+                "items": {
+                  "$ref": "#/$defs/Target"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "targets"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "intersection",
+                "type": "string"
+              },
+              "targets": {
+                "items": {
+                  "$ref": "#/$defs/Target"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "targets"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "exclude": {
+                "$ref": "#/$defs/Target"
+              },
+              "kind": {
+                "const": "difference",
+                "type": "string"
+              },
+              "target": {
+                "$ref": "#/$defs/Target"
+              }
+            },
+            "required": [
+              "kind",
+              "target",
+              "exclude"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "component",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "output",
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              },
+              "step": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "step",
+              "role"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "query",
+                "type": "string"
+              },
+              "query": {
+                "$ref": "#/$defs/Query"
+              }
+            },
+            "required": [
+              "kind",
+              "query"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "All edges on the selected logical polygons, deduplicated by stable ID.",
+            "properties": {
+              "kind": {
+                "const": "face_edges",
+                "type": "string"
+              },
+              "query": {
+                "$ref": "#/$defs/Query"
+              }
+            },
+            "required": [
+              "kind",
+              "query"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "All vertices on the selected logical polygons, deduplicated by stable ID.",
+            "properties": {
+              "kind": {
+                "const": "face_vertices",
+                "type": "string"
+              },
+              "query": {
+                "$ref": "#/$defs/Query"
+              }
+            },
+            "required": [
+              "kind",
+              "query"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Target": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_kind": {
+            "$ref": "#/$defs/EntityKind"
+          },
+          "max_count": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "min_count": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/$defs/Source"
+          }
+        },
+        "required": [
+          "source",
+          "entity_kind",
+          "min_count",
+          "max_count"
+        ],
+        "type": "object"
+      },
+      "VertexId": {
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "Weights": {
+        "additionalProperties": false,
+        "description": "Values address the sorted, count-checked vertex domain frozen in the source snapshot.",
+        "properties": {
+          "target": {
+            "$ref": "#/$defs/Target"
+          },
+          "values": {
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "target",
+          "values"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "active": {
+        "type": "boolean"
+      },
+      "features": {
+        "items": {
+          "$ref": "#/$defs/Feature"
+        },
+        "type": "array"
+      },
+      "frozen_weight_domains": {
+        "additionalProperties": {
+          "items": {
+            "$ref": "#/$defs/VertexId"
+          },
+          "type": "array"
+        },
+        "type": "object"
+      },
+      "mesh_downloaded": {
+        "type": "boolean"
+      },
+      "source": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/FeatureSourceSummary"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "active",
+      "features",
+      "frozen_weight_domains",
+      "mesh_downloaded"
+    ],
+    "title": "FeatureStackReport",
+    "type": "object"
+  },
+  "schema_version": 1
+}

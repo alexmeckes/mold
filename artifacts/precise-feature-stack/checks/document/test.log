@@ -1,0 +1,17 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 2m 27s
+     Running unittests src/lib.rs (target/release/deps/mesh_document-65d89f00475cec8a)
+
+running 8 tests
+test precise::feature_tests::precise_feature_stack_names_counts_dependencies_and_old_encoding ... ok
+test precise::feature_tests::precise_feature_stack_weights_frozen_and_direct_edits_reject ... ok
+test precise::feature_tests::precise_feature_stack_nonuniform_source_query_weights_keep_canonical_order ... ok
+test precise::feature_tests::precise_feature_stack_atomic_previews_foreign_stale_and_allocations ... ok
+test precise::feature_tests::precise_feature_stack_rechecksummed_source_definition_and_recipe_corruption_rejects ... ok
+test precise::feature_tests::precise_feature_stack_unrelated_geometry_and_attributes_remain_exact ... ok
+test precise::feature_tests::precise_feature_stack_source_replay_parameters_and_recovery ... ok
+test precise::feature_tests::precise_feature_stack_expanded_transaction_budget_is_atomic ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 280 filtered out; finished in 7.12s
+

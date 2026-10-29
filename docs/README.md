@@ -39,6 +39,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Rail-guided surfaces](rail-guided-surfaces.md): explicit profile correspondence, path lofts, two-rail sheets and open-section sweeps.
 - [Connected surface modeling](connected-surface-modeling.md): quad sheets, variable open sections and welded open-chain lofts; ordinary-f32 shelling remains limited.
 - [Precise surface solids](precise-surface-solids.md): explicit f64 quad shelling, rigid placement and audited local-coordinate GLB export.
+- [Editable precise feature stacks](precise-feature-stack.md): persistent shell/placement parameters, immutable sources and atomic dependent regeneration.
 - [Sampled path shaping](path-shaping.md): physical-distance trims, planar offsets, rounded corners and mesh deformation along named paths.
 
 - [Reusable curves and profiles](reusable-curves-profiles.md): named program definitions, sweep/profile consumers and f64 sample inspection.

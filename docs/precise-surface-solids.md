@@ -17,6 +17,10 @@ The whole imported mesh must satisfy the existing precise triangle/quad contract
 general n-gons and polygons with holes remain unsupported by this document type.
 
 Discover `precise_quad_shell` and `precise_place` with `describe_operation`.
+For editable shell/placement parameters and dependent regeneration, use
+[precise feature stacks](precise-feature-stack.md). The direct operations below
+remain available before a live stack is defined.
+
 Both are selection operations used inside `precise_apply` or `precise_prepare`
 through `apply_to_target`. Use count-checked named/output face targets, with
 an `output_prefix`. Neither is an ordinary `Operation` or a Scalar program action.
