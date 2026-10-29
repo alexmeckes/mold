@@ -6,9 +6,14 @@
 - Keep changes in the correct layer: geometry/plans in `mesh-model`, transactions and
   replay in `mesh-document`, JSONL in `mesh-cli`, recipe execution in `mesh-gpu`.
   Triangle/candidate experiments are separate from polygon modeling.
-- Use runtime `describe_operation`/`schema` for request shapes and the feature guide
-  for semantics; use exact retained reports for verification claims.
+- Use `describe_operation` for geometry, `describe_command` for JSONL requests,
+  and `schema` for the typed bundle. Direct operations, selection edits, program
+  actions and precise feature-stack commands have different envelopes. Use the feature
+  guide for semantics; use exact retained reports for verification claims.
   Preserve topology/precision/resource bounds, attributes and named output roles.
+- Choose ordinary or explicit `precise_*` sessions before editing; precise operations
+  are not Scalar program actions. A live precise feature stack accepts only its
+  parameter edits as modeling commands; history/recovery use the precise API. See [interface selection](docs/agent-guide.md#choose-an-interface) for routing.
 - Use named outputs or count-checked program targets instead of generated numeric IDs.
   Treat references as revision-scoped and require lossless u64 handling in clients.
   Preserve authored f64 arithmetic, source coordinates and frozen target domains;

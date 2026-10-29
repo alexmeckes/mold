@@ -80,12 +80,23 @@ proof if both use the same planner. Keep authored arithmetic, source coordinates
 represented diagonals and frozen comparison domains unchanged while diagnosing a
 failure; changing a target or tolerance creates a different experiment.
 
-When adding a native capability, append its name, diagnostic and complete usage guard
-to `CAPABILITY_UPGRADES` in `crates/mesh-document/src/native.rs`. Preserve the ordered
+When adding an ordinary native capability, append its name, diagnostic and complete
+usage guard to `CAPABILITY_UPGRADES` in `crates/mesh-document/src/native.rs`. Preserve the ordered
 wire names. Native unit tests use `capabilities_before` to construct old prefixes;
 update other legacy-checkpoint fixtures to remove the new flag and later flags. A simulated old
 checkpoint must contain a valid historical capability prefix; keeping a new flag
 while removing its predecessors tests an invalid format instead of migration.
+
+The opt-in precise document has a separate native contract in
+[`precise.rs`](crates/mesh-document/src/precise.rs). Its `required_capabilities` are
+derived from current/initial content, stack definitions and retained history/request
+branches, rather than the ordinary ordered prefix. Recovery validates capability
+requirements and replays retained commands/recipes, including feature regeneration
+from the immutable source. Test missing/unknown requirements, forged source or
+parameters, undo/new-branch recovery and earlier precise checkpoints when extending
+that path. Stack changes also belong in
+[`precise_features.rs`](crates/mesh-document/src/precise_features.rs), not Scalar
+program compilation.
 
 ## Recorded evidence and local outputs
 

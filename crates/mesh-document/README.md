@@ -69,7 +69,7 @@ Loading assigns a new private preparation identity, invalidating previews prepar
 against another live object while retaining persisted revision references to the
 same saved document.
 
-Native capabilities are an ordered, append-only list in
+Ordinary native capabilities are an ordered, append-only list in
 [`CAPABILITY_UPGRADES`](src/native.rs). Each new capability needs a complete usage
 guard across current content, nested programs, history and retained requests,
 including abandoned branches. Older checkpoints upgrade only when those ledgers do
@@ -77,6 +77,19 @@ not contain unmarked newer features. Keep wire names and their historical order;
 use `capabilities_before` in native tests when constructing a valid old prefix.
 Feature guides describe each operation's required capability. See the
 [extension checklist](../../docs/agent-guide.md#extend-an-operation-across-layers).
+
+The opt-in [precise document](../../docs/precise-modeling.md) uses a separate
+checkpoint format and recovery path in [`precise.rs`](src/precise.rs). Its
+`required_capabilities` are derived from initial/current content, feature definitions
+and retained history/request branches; they are not the ordinary ordered prefix.
+Recovery validates those requirements and replays retained commands and recipes.
+A [precise feature stack](../../docs/precise-feature-stack.md) includes its immutable
+source, bounded feature definitions and frozen weight domains in this contract.
+An edit regenerates the whole stack through the configured executor and publishes
+atomically. A live stack rejects direct modeling and selection commands; its precise
+history/recovery remain available. Ordinary Scalar programs do not run in precise
+documents. Bake ordinary programs and prepare names before entry,
+then use the explicit precise transaction/recovery API.
 
 ## Find the implementation
 
@@ -87,7 +100,10 @@ Feature guides describe each operation's required capability. See the
 | Feature-specific Scalar compilation and secondary target binding | `src/program_*.rs`; e.g. [`program_quad_bevel_route.rs`](src/program_quad_bevel_route.rs) |
 | Dimensional junction Scalar compilation and immutable background settings | [`program_dimensional_junction.rs`](src/program_dimensional_junction.rs), [`tests`](src/program_dimensional_junction/tests.rs) |
 | Live connected-component resolution | [`src/components.rs`](src/components.rs) |
-| Checkpoint validation and capability migrations | [`src/native.rs`](src/native.rs), [`native/tests.rs`](src/native/tests.rs) |
+| Ordinary checkpoint validation and capability migrations | [`src/native.rs`](src/native.rs), [`native/tests.rs`](src/native/tests.rs) |
+| Precise transactions, history, required capabilities and native replay | [`src/precise.rs`](src/precise.rs) |
+| Precise immutable-source feature definitions and regeneration | [`src/precise_features.rs`](src/precise_features.rs), [`tests`](src/precise_features_tests.rs) |
+| Precise JSONL routing and read-only feature inspection | Separate [`mesh-cli/src/precise_session.rs`](../mesh-cli/src/precise_session.rs) |
 | Schema discovery and semantic contracts | [`src/schema.rs`](src/schema.rs), [`operation-contracts.json`](src/operation-contracts.json), [`game-contracts.json`](src/game-contracts.json) |
 | Geometry and recipe plans | Separate [`mesh-model`](../mesh-model/README.md) crate |
 | JSONL transport | Separate [`mesh-cli/src/protocol.rs`](../mesh-cli/src/protocol.rs) |

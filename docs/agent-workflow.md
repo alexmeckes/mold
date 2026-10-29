@@ -3,6 +3,9 @@
 These interfaces help controllers discover, select, assess, preview and publish
 bounded edits. They retain the existing geometry contracts, configured executor,
 precision limits and atomic publication rules. Optimization remains paused.
+This guide covers ordinary documents. For the separate opt-in f64 document and
+its explicit `precise_*` inspections and transactions, start with the
+[interface chooser](agent-guide.md#choose-an-interface) and [precise guide](precise-modeling.md).
 
 ## Discover a focused contract
 
@@ -135,7 +138,10 @@ The standard-library [Python client](../sdk/python/mesh_kernel.py) handles lossl
 integer IDs, finite JSON, bounded requests, serialized calls, streamed responses,
 stderr capture, revisions, focused discovery and preview cleanup. GPU is the default;
 reference execution must be explicit. See its [usage guide](../sdk/python/README.md)
-and [runnable example](examples/agent-workflow.py).
+and [runnable example](examples/agent-workflow.py). Its edit, revision and preview
+convenience methods target ordinary documents. Generic `call()`/`recover()` can
+transport explicit precise requests, but provide no precise preview wrapper;
+the caller must manage precise revisions, tokens and session-specific discovery.
 
 `RequestTimeout` retains the pending request. `recover()` reads that response without
 resending; the client will not submit another request while one is outstanding.

@@ -1,0 +1,7 @@
+{
+  "requests": 30,
+  "expected_rejections": 7,
+  "checks": "ordinary count rejection; private preview; stale token consumed; same-ID replay; changed-ID conflict; fresh-target extrusion; undo/redo; explicit precise call transport; ordinary inspect rejection; invalid precise regeneration atomicity; precise prepare/commit; replay after undo; native reopening",
+  "executor": "explicit-reference",
+  "passed": true
+}

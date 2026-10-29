@@ -1,12 +1,15 @@
 # Agent and client guide
 
 Use this guide to choose an interface, make a bounded edit and recover safely.
-Optimization is paused. For a first session, [discover an operation](#discover-before-constructing-requests),
-[run the reference example](#run-a-small-reference-session), then use
+Optimization is paused. First [choose an interface](#choose-an-interface), then
+[discover an operation](#discover-before-constructing-requests),
+[run the reference example](#run-a-small-reference-session) and use
 [count-checked semantic selections](#select-semantically-and-check-cardinality).
 Keep [recovery](#revisions-previews-and-recovery) available while building a client.
-The [Python client workflow](agent-workflow.md) provides guarded examples without
-third-party packages.
+The [Python client workflow](agent-workflow.md) provides guarded ordinary-session
+examples without third-party packages. Its convenience methods do not route precise
+sessions; precise clients must use the explicit protocol and manage its revisions
+and preview tokens.
 
 For implementation, use the [layer map](#choose-the-layer),
 [extension checklist](#extend-an-operation-across-layers) and
@@ -14,12 +17,26 @@ For implementation, use the [layer map](#choose-the-layer),
 The long [task notes](#modeling-task-notes) are a reference: find the relevant
 feature in the [documentation index](README.md), rather than reading every note.
 
+## Choose an interface
+
+| Need | Use | Boundary |
+| --- | --- | --- |
+| Make ordinary mesh edits | JSONL `apply`/`prepare`, then `commit` or `discard` | A command list contains direct `operation` commands or semantic `apply_to_target` / `apply_to_selection` commands. Discover the matching operation schema. |
+| Keep ordinary construction parameterized | [Scalar programs](parameterized-modeling.md) | Programs regenerate from an immutable base with named actions and count-checked dependencies. Use a typed program action/edit from discovery or the full schema; a direct operation alone does not establish program support. |
+| Use the bounded f64 modeling path | [Precise documents](precise-modeling.md) | Prepare ordinary source selections and bake any ordinary program before `precise_begin`; use explicit `precise_*` transaction, inspection and recovery commands afterward. Entry widens stored f32 coordinates; it cannot recover earlier precision loss. |
+| Retain precise shell thickness/weights or rigid placement | [Precise feature stacks](precise-feature-stack.md) | Define `precise_feature_stack` inside `precise_apply`/`precise_prepare`. A live stack regenerates from an immutable precise source; modeling commands are limited to its parameter edits. It is separate from Scalar programs. |
+
+Use named roles or count-checked targets, preserve lossless u64 IDs and authored f64
+arithmetic, and resolve references again after every revision change. The same
+operation name can have different direct, selection and program envelopes;
+copying one envelope into another is not sufficient.
+
 ## Sources of truth
 
 | Question | Use |
 | --- | --- |
-| Which request shape and limits apply? | `describe_operation` for the chosen operation; `schema` for the full typed bundle. Read the linked feature guide for geometry semantics and rejection conditions. |
-| What is implemented or still blocked? | [Current scope](../README.md#what-works) and [implementation status](implementation-plan.md); feature acceptance sections distinguish working controls from incomplete workflows. |
+| Which request shape and limits apply? | `describe_operation` for an operation and its supported forms; `describe_command` for a JSONL command envelope; `schema` for the full typed bundle. Read the linked feature guide for geometry semantics and rejection conditions. |
+| What is implemented or still blocked? | [Current scope](../README.md#what-works), [acceptance status](current-status.md) and [implementation plan](implementation-plan.md); feature acceptance sections distinguish working controls from incomplete workflows. |
 | What was actually verified? | The exact reports linked from [verification history](verification-history.md), including their revision, executor and fixture scope. |
 
 Runtime discovery is generated from typed inputs and contract metadata. An example,
@@ -27,40 +44,6 @@ old report or proposed architecture signature is not a replacement for the curre
 request schema. Schema-valid input still needs to satisfy the geometry contract.
 If code, discovery and the guide disagree, record the mismatch and resolve it in
 the owning layer; do not weaken a guard or fit a fixture to make an example pass.
-
-The [precise modeling path](precise-modeling.md) is a separate opt-in document with
-explicit `precise_*` requests. Its operation and target subset is narrower than
-the ordinary API. Enter it only after preparing the source and named selections;
-ordinary geometry commands reject while it is active. Preserve f64 coordinate
-values and lossless u64 IDs when storing or replaying its JSON. Local finishing
-uses `boundary_blending_rows` and position-only `subdivision_constrained_fair`;
-frames and views remain unsupported by that local fairing operation. Broader
-`subdivision_surface_fit` supports position and frame constraints on a 4–256-face
-disk. Inspect fixed/free control support with `precise_inspect_influence` and
-read-only fitting diagnostics with `precise_inspect_surface_fit`. Neither inspector
-publishes geometry or certifies GPU execution. Use count-checked f64 spatial bounds
-to name regions and exactly-one-face sample selections before editing. Bounded
-union/intersection/difference targets support overlapping spatial boxes; counts and
-entity kinds are checked at each nested target. Resolve
-new selections against the current revision after each edit. For independent
-normal/tangent fitting, use `params.frame_mode: "orientation"`. Inspect conflicts
-with `precise_inspect_surface_fit_conflicts`; for long attempts use the bounded
-start/poll/cancel diagnostic jobs described in the [precise guide](precise-modeling.md#independent-orientation-constraints-and-private-jobs).
-A completed job is diagnostic only; publication still requires precise prepare/commit.
-For [precise surface solids](precise-surface-solids.md), bake ordinary programs
-before entry, then use `precise_quad_shell` and `precise_place` with count-checked
-face targets. `precise_export_glb` explicitly converts selected geometry to local
-f32 positions plus placement transforms. Its tolerance covers decoded f64 node
-evaluation; inspect the separate f32-consumer error before claiming engine-world
-precision. Precise operations are not Scalar program actions.
-Use an [editable precise feature stack](precise-feature-stack.md) to retain shell
-thickness/weights and rigid placement parameters after baking. Define a bounded
-ordered stack through `precise_feature_stack`, then edit named features through
-the same precise transaction APIs. Inspect parameters and frozen weight domains
-with revision-guarded `precise_inspect_features`. Face targets use names/output
-roles and bounded set operations; resolve source spatial regions to names before
-definition. A live stack rejects other mutation commands. Regeneration uses the
-immutable source and fresh generated IDs; resolve published roles again.
 
 ## Choose the layer
 
@@ -70,7 +53,11 @@ immutable source and fresh generated IDs; resolve published roles again.
 | Build an editable parameterized asset | [`Program`, `Action`, `Edit`, `Target`](../crates/mesh-document/src/program.rs), [program guide](parameterized-modeling.md) |
 | Change atomicity, named selections, persistence or replay | [`mesh-document/src/lib.rs`](../crates/mesh-document/src/lib.rs), [document overview](../crates/mesh-document/README.md) |
 | Add or change live whole-component selections | [`components.rs`](../crates/mesh-document/src/components.rs), [component contracts](live-component-selections.md) |
-| Change checkpoint validation or native capability upgrades | [`mesh-document/src/native.rs`](../crates/mesh-document/src/native.rs) and its `native/` modules |
+| Change ordinary checkpoint validation or ordered capability upgrades | [`mesh-document/src/native.rs`](../crates/mesh-document/src/native.rs) and its `native/` modules |
+| Change precise transactions, replay or native recovery | [`mesh-document/src/precise.rs`](../crates/mesh-document/src/precise.rs) |
+| Change precise feature definitions or regeneration | [`precise_features.rs`](../crates/mesh-document/src/precise_features.rs), [stack contracts](precise-feature-stack.md) |
+| Change precise geometry, planning or export | [`mesh-model/src/precise.rs`](../crates/mesh-model/src/precise.rs) and its [`precise/` modules](../crates/mesh-model/src/precise/) |
+| Change precise JSONL routing or stack inspection | [`mesh-cli/src/precise_session.rs`](../crates/mesh-cli/src/precise_session.rs), typed requests in [`protocol.rs`](../crates/mesh-cli/src/protocol.rs) |
 | Implement geometry or topology and recipe planning | [`Operation`, `plan`, `PolyMesh`](../crates/mesh-model/src/lib.rs), [model overview](../crates/mesh-model/README.md) and operation-specific modules |
 | Change configured GPU recipe execution | [`mesh-gpu/src/modeling.rs`](../crates/mesh-gpu/src/modeling.rs), [execution boundary](modeling-foundation.md#execution-and-publication) |
 | Work on the historical triangle/candidate experiments | `mesh-core`, `mesh-reference`, `mesh-prototype`; [prototype guide](prototype-usage.md) |
@@ -95,12 +82,28 @@ JSONL
 ```
 
 The result contains `schema_version`, `operation`, the authoritative `contract`, and
-`schemas.operation` plus `schemas.selection_operation` (null when no wrapper exists).
+`schemas.operation`, `schemas.selection_operation`, `schemas.program_edit` and
+`schemas.program_action`. Null means this lookup publishes no same-named form;
+consult the full schema and feature guide for differently named wrappers.
+Program-only resource actions need not have a direct operation or selection wrapper. A `program_edit` belongs
+inside an edit action with a count-checked target; a `program_action` is a complete
+action.
 Each returned schema includes its reachable definitions. The contract describes
 selection requirements, geometry/topology bounds, attribute behavior, output roles
-and a direct-operation example. Schema validity alone does not prove a geometric
-input satisfies that contract. Unknown operation names return `ok:false` without
+and an example for the supported form. Schema validity alone does not prove that an
+input satisfies the geometry contract. Unknown operation names return `ok:false` without
 changing the revision.
+
+For a command envelope, use `{"command":"describe_command","command_name":"precise_inspect_features"}`
+(or the command you intend to send). The result supplies `request_schema` and,
+where supported, a typed result payload schema; it does not execute that command.
+For a precise operation, inspect `capabilities.precise_geometry` and the precise
+feature guide, then query `describe_operation` in the intended session mode. A shared
+operation can acquire precise constraints after entry. `precise_quad_shell` and
+`precise_place` have selection forms rather than ordinary Scalar program forms;
+stack actions are nested document commands. Discover their envelope with
+`describe_command` for `precise_apply` or `precise_prepare`, or use `schema`;
+`describe_command` does not accept `precise_feature_stack` as a top-level command.
 
 Use `capabilities` for the operation list, execution backend and budgets. Use `schema`
 for the full bundle, including JSONL requests, document commands, program inputs,
@@ -109,6 +112,18 @@ queries, game edits and semantic contracts. The backing metadata lives in
 [`operation-contracts.json`](../crates/mesh-document/src/operation-contracts.json) and
 [`game-contracts.json`](../crates/mesh-document/src/game-contracts.json).
 For a game suboperation, inspect the full bundle and its game contract.
+
+Discovery and read-only inspection do not prove recipe execution. Ordinary
+`preflight` runs CPU planning, the reference recipe oracle and represented-mesh
+validation without publishing or invoking the configured executor. Precise operations
+use their documented inspectors instead. Precise fitting/influence inspectors and
+private fit jobs report CPU planning diagnostics, while `precise_inspect_features` reports
+CPU inspection. A completed private job does not publish a candidate or bypass
+prepare/commit. Recipe construction during a new prepare uses the configured
+executor privately; commit publishes the validated result. Request replay returns
+a recorded receipt without repeating execution. Inspect receipts and exact retained
+evidence before claiming GPU construction. Even a GPU-configured modeling session performs
+CPU topology planning and publication validation.
 
 For environment modeling, [terrain tools](terrain-modeling.md) provide explicit
 heightfields, triangle-conforming strips and `inspect_surface_support`. Select only
@@ -224,6 +239,14 @@ above JavaScript's safe-integer range); mesh-map keys are decimal strings.
   repair. A program-step failure identifies the consuming step. Use a new request ID
   for the corrected intended edit.
 
+These ordinary recovery envelopes have explicit precise counterparts: use
+`precise_inspect`, `precise_prepare`/`precise_commit`/`precise_discard`,
+`precise_undo`/`precise_redo` and `precise_save`/`precise_load` in a precise session.
+`precise_begin` checks the ordinary revision, then starts a separate precise document
+at revision 0. Read its revision before dependent requests. Use exact matching
+request IDs and command lists for precise replay as well. See the [precise guide](precise-modeling.md)
+for entry restrictions and the runnable [stack example](examples/precise-feature-stack.jsonl).
+
 At most 32 previews can remain pending. Import/load replace the document and clear
 pending previews. While a program is active, edit its definition/parameters or bake
 it before ordinary direct document edits. [Native checkpoints](modeling-foundation.md#transactions-history-and-persistence)
@@ -239,6 +262,43 @@ coordinates, represented diagonals and target domains fixed during a comparison.
 A representability rejection is evidence about the unchanged bound; it is not
 permission to round the target, change its scale or drop a difficult sample.
 
+## Precise workflow details
+
+The [precise modeling path](precise-modeling.md) is a separate opt-in document with
+explicit `precise_*` requests. Its operation and target subset is narrower than
+the ordinary API. Enter it only after preparing the source and named selections;
+ordinary geometry commands reject while it is active. Preserve f64 coordinate
+values and lossless u64 IDs when storing or replaying its JSON. Local finishing
+uses `boundary_blending_rows` and position-only `subdivision_constrained_fair`;
+frames and views remain unsupported by that local fairing operation. Broader
+`subdivision_surface_fit` supports position and frame constraints on a 4–256-face
+disk. Inspect fixed/free control support with `precise_inspect_influence` and
+read-only fitting diagnostics with `precise_inspect_surface_fit`. Neither inspector
+publishes geometry or certifies GPU execution. Use count-checked f64 spatial bounds
+to name regions and exactly-one-face sample selections before editing. Bounded
+union/intersection/difference targets support overlapping spatial boxes; counts and
+entity kinds are checked at each nested target. Resolve
+new selections against the current revision after each edit. For independent
+normal/tangent fitting, use `params.frame_mode: "orientation"`. Inspect conflicts
+with `precise_inspect_surface_fit_conflicts`; for long attempts use the bounded
+start/poll/cancel diagnostic jobs described in the [precise guide](precise-modeling.md#independent-orientation-constraints-and-private-jobs).
+A completed job is diagnostic only; publication still requires precise prepare/commit.
+For [precise surface solids](precise-surface-solids.md), bake ordinary programs
+before entry, then use `precise_quad_shell` and `precise_place` with count-checked
+face targets. `precise_export_glb` explicitly converts selected geometry to local
+f32 positions plus placement transforms. Its tolerance covers decoded f64 node
+evaluation; inspect the separate f32-consumer error before claiming engine-world
+precision. Precise operations are not Scalar program actions.
+Use an [editable precise feature stack](precise-feature-stack.md) to retain shell
+thickness/weights and rigid placement parameters after baking. Define a bounded
+ordered stack through `precise_feature_stack`, then edit named features through
+the same precise transaction APIs. Inspect parameters and frozen weight domains
+with revision-guarded `precise_inspect_features`. Face targets use names/output
+roles and bounded set operations; resolve source spatial regions to names before
+definition. A live stack rejects direct modeling and selection commands; precise
+history and recovery remain available. Regeneration uses the
+immutable source and fresh generated IDs; resolve published roles again.
+
 ## Extend an operation across layers
 
 Use the smallest supported surface, and document any layer that remains unavailable.
@@ -250,8 +310,14 @@ For a new operation, inspect these registration points together:
   `program.rs` and its resolver modules: parameterized `Edit` and replay.
 - `operation-contracts.json`: selection requirements, limits, attribute policy,
   named roles and runnable direct example. Game suboperations also have game contracts.
-- `native.rs`: append-only capability guard for current content, history and retained
-  receipts. A guard must detect an operation even after undo and a new branch.
+- Ordinary `native.rs`: ordered append-only capability guard for current content,
+  history and retained receipts. A guard must detect an operation even after undo
+  and a new branch.
+- Precise `precise.rs`: derive `required_capabilities` from precise content, feature
+  definitions and retained command/history branches, and validate command/recipe
+  replay on recovery. Precise capabilities do not use the ordinary ordered prefix.
+  Stack changes also need immutable-source, frozen-domain and downstream regeneration
+  checks in `precise_features.rs` and its tests.
 
 Schemas come from the typed inputs. Advertised direct-operation membership and focused
 lookup come from those schemas; do not add a separate operation-name list in the CLI.

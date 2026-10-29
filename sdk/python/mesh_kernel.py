@@ -77,6 +77,7 @@ class Client:
             raise RequestTimeout(self._pending) from None
         if isinstance(response, BaseException):
             raise response
+        request = self._pending
         self._pending = None
         if not isinstance(response, dict) or not isinstance(response.get("ok"), bool):
             raise ValueError("Invalid mesh-cli response envelope")
@@ -89,6 +90,10 @@ class Client:
                 self.revision = revision
         if not response["ok"]:
             raise KernelError(response)
+        # Focused discovery depends on the active document type. Invalidate only
+        # after a successful transition, including a response drained by recover().
+        if request is not None and request.get("command") in ("precise_begin", "precise_load"):
+            self._descriptions.clear()
         return response.get("result")
 
     def call(self, request):

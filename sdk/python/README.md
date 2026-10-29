@@ -20,8 +20,22 @@ IDs to floats or reuse revision-scoped entity references after an edit. Prefer
 named outputs or count-checked targets; resolve them again after the revision changes.
 Keep authored f64 values without intermediate f32 rounding.
 
+The convenience methods (`inspect`, `apply`, `prepare`, target resolution,
+preflight, preview helpers and `save_current`) target the **ordinary document API**.
+They do not switch to precise commands after `precise_begin`. The generic
+`call(request)` and `recover()` transport can carry explicit `precise_*` requests.
+Successful `precise_begin`/`precise_load` responses invalidate cached operation
+contracts, including responses received through `recover()`. Rediscover shared
+operations after entry because precise constraints can differ.
+For that path, read the revision from `precise_begin`/`precise_load` or
+`precise_inspect`, send it as required, and manage `precise_prepare` tokens with
+`precise_commit`/`precise_discard` explicitly. Do not wrap a precise preview in
+this client's ordinary `Preview` helper. See the
+[interface guide](../../docs/agent-guide.md) and
+[precise feature-stack example](../../docs/examples/precise-feature-stack.jsonl).
+
 `apply(commands, goals=..., request_id=...)` and `prepare(...)` use the observed
-revision. A preview context discards unless committed or a response is pending.
+ordinary revision. A preview context discards unless committed or a response is pending.
 After recovering a pending response, explicitly discard any still-live preview.
 `preview.inspect()` returns
 candidate differences; `preview.commit()` consumes its token even on stale rejection.

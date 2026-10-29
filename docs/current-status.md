@@ -1,0 +1,70 @@
+# Current modeling status
+
+Core modeling is the current focus; optimization is paused. This guide summarizes
+acceptance boundaries, with links to the retained reports that establish them.
+Use the [feature index](README.md) for contracts, runtime `describe_operation`,
+`describe_command` and `schema` for request shapes, and
+[verification history](verification-history.md) for recorded
+checks. Historical results apply to their recorded source, binary and fixture scope.
+
+## Modeling and precision paths
+
+Ordinary modeling uses represented f32 positions, bounded operations and editable
+Scalar programs. Construction, topology editing, mechanical features, characters,
+environment tools and export have individual contracts in the [feature index](README.md).
+No single workflow establishes arbitrary topology support or general modeling parity.
+
+The separate [precise document](precise-modeling.md) uses f64 logical positions and
+anchored recipes, with a deliberately narrower operation set and separate recovery
+commands. Entry widens the stored ordinary f32 source exactly; it cannot recover
+precision already lost. Preserve authored f64 arithmetic and source coordinates.
+
+| Workflow | Accepted scope and remaining boundary | Retained evidence |
+| --- | --- | --- |
+| Original dimensional panel construction | The unchanged original constructs on CPU reference and Metal with exact mesh agreement in the opt-in precise path. Ordinary world-f32 construction still rejects; construction does not pass the surface-fidelity gate. | [Precise boundary](../artifacts/precise-modeling-boundary/README.md) |
+| Explicit precise canopy solid | Both original parameter sets pass shelling, rigid placement, recovery and independent geometry/export checks on CPU reference and Metal. Ordinary-f32 shelling still rejects under its original precision bounds. Each parameter set is rebuilt across an explicit bake/precise boundary. | [Canopy report](../artifacts/precise-surface-solids/README.md), [exact summary](../artifacts/precise-surface-solids/canopy/summary.json) |
+| Editable precise canopy stack | A single precise document passes **thickness-only 0.1 → 0.12 → 0.1** on the original baseline, including preview, native reopening and history. The immutable source and unrelated parts remain fixed. This is not the older multi-control canopy edit or a live precise Scalar program. | [Feature-stack report](../artifacts/precise-feature-stack/README.md), [exact summary](../artifacts/precise-feature-stack/canopy/summary.json) |
+| Drafted, stepped and hollow profile solids | Original enclosure cases and the wall edit pass CPU/Metal geometry and recovery checks. Overall acceptance remains partial: the combined wall/height/draft edit misses its frozen volume gate because of represented f32 error. | [Profile-solid verification](../artifacts/profile-solid-construction/verification.md), [precision diagnostic](../artifacts/profile-solid-construction/precision-diagnostic.json) |
+
+Precise feature stacks retain shell thickness/weights and proper rigid placement,
+regenerating the complete sequence atomically from immutable source geometry.
+Changing that source, inserting/removing features, general expression parameters
+and conversion to ordinary programs remain outside the [stack contract](precise-feature-stack.md).
+
+Precise GLB export checks local f32 positions plus serialized placement transforms
+under mathematical f64 node evaluation. Its separate f32-consumer diagnostic does
+not certify arbitrary game-engine world arithmetic. See the [export contract](precise-surface-solids.md#explicit-game-export)
+and the retained canopy report for exact errors and tolerances.
+
+## Panel and Y surface fidelity remains open
+
+Bounded finishing and fitting operations are implemented and separately tested.
+Their operation/recovery checks do not establish acceptance of the original panel
+or independent Y surface. The unchanged one-pass subdivision quality gates remain
+separate from CPU/Metal mesh agreement.
+
+| Attempt | Recorded outcome | Retained evidence |
+| --- | --- | --- |
+| Local precise finishing | Original composed panel rejects at the strict fold guard; smaller-motion private candidates still fail quality. Y operation/recovery checks pass, but all 16 frozen fidelity metrics fail, including samples supported entirely by fixed controls outside the local domain. | [Finishing outcomes and exact diagnostic links](../artifacts/precise-junction-finishing/README.md) |
+| Broader reference-guided reconstruction | Original panel rejects conflicting shared-corner frame targets. Expanded Y fitting times out during CPU inspection on both configured executors; prepare and candidate quality checks are unexecuted. | [Reconstruction outcomes](../artifacts/reference-guided-reconstruction/README.md), [Y terminal summary](../artifacts/reference-guided-reconstruction/y/final-summary.json) |
+| Independent orientation fitting | All four CPU/Metal-configured jobs exhaust their 600-second fitting window and cancel with exact source meshes/revisions unchanged. No candidate is published; new-candidate recovery and frozen quality gates are unexecuted. | [Orientation report](../artifacts/orientation-surface-fitting/README.md), [exact summary](../artifacts/orientation-surface-fitting/summary.json) |
+
+Cancelled or timed-out fits do not prove geometric infeasibility. These diagnostic
+jobs perform CPU planning, including Metal-configured sessions; they provide no
+candidate GPU construction evidence. Continuous surface fidelity, analytic tangent
+continuity and the production closed-solid workflow for these fixtures remain
+unfinished. The [implementation plan](implementation-plan.md) tracks further work.
+
+## Execution and evidence limits
+
+Topology planning and publication validation run on the CPU; configured GPU recipes
+construct geometry before readback. Fitting, assembly clearance and other diagnostics
+have explicit CPU boundaries. There is no silent CPU executor fallback. Retained
+GPU validation uses Apple M5 Pro / Metal; general cross-backend portability and a
+polygon-modeling GPU scaling advantage are unestablished. The separate
+[triangle prototype reports](prototype-usage.md) cannot establish either claim.
+
+The [Blender comparison](blender-comparison.md) covers bounded operators and policy
+differences. It does not establish Blender parity. Use [CONTRIBUTING.md](../CONTRIBUTING.md)
+for current checks; preserve all retained evidence and use fresh ignored
+`artifacts/local/` paths for new outputs.

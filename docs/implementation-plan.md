@@ -61,9 +61,10 @@ The finished baseline thickness-0.1 and changed thickness-0.12 canopies reject
 `quad_shell` before staging on both executors under unchanged precision guards.
 The [CPU](../artifacts/connected-surface-modeling/connected-surfaces-reference-2/summary.json)
 and [Metal](../artifacts/connected-surface-modeling/connected-surfaces-gpu-2/summary.json)
-reports retain those failures. Finished-shell acceptance remains open and needs
-a separately specified precision extension if pursued; changing frozen targets,
-thicknesses or guards would not clear this milestone. Synthetic downstream
+reports retain those failures. Ordinary-f32 finished-shell acceptance remains open;
+the separately specified [precise surface-solids path](precise-surface-solids.md)
+above now passes the canopy. Changing frozen targets, thicknesses or guards would
+not clear the ordinary-f32 milestone. Synthetic downstream
 staging checks are separate from the actual constructor rejection.
 
 Final focused validation passes 191 Rust tests: 17 model, 13 document, 136 native,
@@ -263,15 +264,19 @@ guards. No candidate returns, so publication, new recovery and frozen CC1 fideli
 gates remain unexecuted. This establishes observable bounded attempts, not surface
 acceptance or an infeasibility proof.
 
-The remaining dependencies are concrete:
+The remaining original-panel/Y dependencies are concrete. The accepted canopy
+shell/export and thickness feature-stack workflows do not clear these surface
+fidelity and dimensional-junction requirements:
 
 1. Establish original-panel surface fidelity with the unchanged original and Y
    gates. A second subdivision pass is an additional measurement and cannot replace
    the original one-pass comparison.
-2. Extend precise operations to production shelling and game export, retaining
-   attributes, fixed domains, native recovery and actual reference/Metal checks.
-3. Extend parameter regeneration beyond undo-to-original-source edits without
-   rounding an already precise surface into a legacy chart.
+2. Complete production shelling and game export for those finished panel/Y surfaces,
+   retaining attributes, fixed domains, native recovery and actual reference/Metal
+   checks. Canopy shell/export acceptance is separate evidence.
+3. Extend dimensional-junction parameter regeneration beyond undo-to-original-source
+   edits without rounding an already precise surface into a legacy chart. The
+   shell/placement feature stack does not yet cover that operation family.
 
 The [precise evidence](../artifacts/precise-modeling-boundary/README.md),
 [inverse-chart evidence](../artifacts/inverse-profile-charts/README.md) and

@@ -22,11 +22,11 @@ before entry. No parameter edit replaces or rounds that captured source.
 
 A stack has 1–32 features. Transactions allow at most 256 expanded operations,
 counting every stage of each regeneration. Features have unique names and
-count-checked face targets. A target can refer to
-source selections or outputs, or outputs from an earlier feature, combined through
+count-checked face targets. A target can refer to source selections or outputs,
+or outputs from an earlier feature, combined through
 bounded set operations. Spatial face queries are not live feature targets; name
-the source region before defining the stack. Each feature
-publishes roles under its name. A shell named `roof` can therefore feed a later
+the source region before defining the stack. Each feature publishes roles under
+its name. A shell named `roof` can therefore feed a later
 placement through `roof.faces`. Names, targets, ordering and weight domains are
 fixed at definition; parameter edits change values within that definition.
 
@@ -59,8 +59,11 @@ its values with that order. Later value edits preserve that domain. Placement
 accepts a proper orthonormal rotation and translation; it does not enable scaling
 or reflection. Existing geometry, precision, contact and resource guards apply.
 
-Use runtime `schema` and `describe_command` to obtain the exact request shapes.
-Stack actions use the existing `precise_apply` and `precise_prepare` command lists.
+Use `describe_command` with `command_name: "precise_apply"` or
+`"precise_prepare"` for the complete request envelope and nested stack actions;
+use `"precise_inspect_features"` for the read-only report. `schema` provides the
+full typed bundle. `precise_feature_stack` is a document command inside an apply
+or prepare command list, not a top-level JSONL request or geometry operation.
 For example, a shell named `roof` is edited with this document command:
 
 ```json
@@ -72,8 +75,8 @@ placement. An `edit_shell` can also replace the complete `weights` value array
 for its previously defined domain. Empty edits and wrong feature types reject.
 
 `precise_inspect_features` (with `expected_revision`) exposes the active feature
-definition and parameters without
-returning another complete source mesh. Preview/discard/commit, request replay,
+definition and parameters without returning another complete source mesh.
+Preview/discard/commit, request replay,
 undo/redo and native save/load include the stack and immutable source. Native
 recovery checks the retained commands and regenerated plans, not just a checksum.
 Source snapshots and retained history count toward the existing 64 MiB checkpoint

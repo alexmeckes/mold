@@ -1,0 +1,162 @@
+[
+  {
+    "command": "target/release/mesh-cli run --reference < docs/examples/modeling.jsonl",
+    "source_sha256": "b702a1f32121cd7ae4780098c5def33063992a89c3380178195ec3f9ae12f7f7",
+    "returncode": 0,
+    "requests": 8,
+    "responses": 8,
+    "ok": true
+  },
+  {
+    "command": "target/release/mesh-cli run --reference < docs/examples/precise-surface-solids.jsonl",
+    "source_sha256": "f1bf787c94bb86a1af57a2aa1356a6f2b86d186de3979f322213cb8c33681366",
+    "returncode": 0,
+    "requests": 5,
+    "responses": 5,
+    "ok": true
+  },
+  {
+    "command": "target/release/mesh-cli run --reference < docs/examples/precise-feature-stack.jsonl",
+    "source_sha256": "b4db399f0cab09471ba3605bfa10e448a86621dc3cf8c4ba59bc5e744c0c4efb",
+    "returncode": 0,
+    "requests": 8,
+    "responses": 8,
+    "ok": true
+  },
+  {
+    "command": "target/release/mesh-cli run --reference < discovery.requests.jsonl",
+    "returncode": 0,
+    "results": [
+      {
+        "request": {
+          "command": "capabilities"
+        },
+        "ok": true,
+        "result_keys": [
+          "adapter",
+          "agent_workflow",
+          "assembly_clearance",
+          "backend",
+          "character_modeling",
+          "closed_features",
+          "component_selections",
+          "composable_solids",
+          "current_state_checkpoint",
+          "curved_hard_surface",
+          "describe_operation_command",
+          "document_capabilities",
+          "execution",
+          "fitted_panels",
+          "game_assets",
+          "import_repair",
+          "imports",
+          "intersection_arithmetic",
+          "limits",
+          "max_input_bytes",
+          "max_pending_previews",
+          "mechanical_modeling",
+          "modeling_primitives",
+          "operations",
+          "precise_geometry",
+          "precise_only_operations",
+          "primitive_constructors",
+          "profiles",
+          "program",
+          "protocol_schema",
+          "quad_modeling",
+          "queries",
+          "query_arithmetic",
+          "revolve",
+          "schema_command",
+          "shell_finishing",
+          "site_access",
+          "site_modeling",
+          "solid_tools",
+          "surface_detailing",
+          "sweep",
+          "terrain_modeling"
+        ],
+        "error": null
+      },
+      {
+        "request": {
+          "command": "describe_operation",
+          "operation": "extrude"
+        },
+        "ok": true,
+        "result_keys": [
+          "contract",
+          "detailed_patch_support",
+          "examples",
+          "inspection_envelope",
+          "operation",
+          "preflight_supported",
+          "program_usage",
+          "schema_version",
+          "schemas"
+        ],
+        "error": null
+      },
+      {
+        "request": {
+          "command": "describe_operation",
+          "operation": "precise_quad_shell"
+        },
+        "ok": true,
+        "result_keys": [
+          "contract",
+          "geometry",
+          "operation",
+          "preflight_supported",
+          "requires_precise_session",
+          "schema_version",
+          "schemas"
+        ],
+        "error": null
+      },
+      {
+        "request": {
+          "command": "describe_command",
+          "command_name": "precise_apply"
+        },
+        "ok": true,
+        "result_keys": [
+          "command",
+          "feature_stack",
+          "payload_field",
+          "request_schema",
+          "response_envelope",
+          "result_payload_schema",
+          "schema_version"
+        ],
+        "error": null
+      },
+      {
+        "request": {
+          "command": "describe_command",
+          "command_name": "precise_feature_stack"
+        },
+        "ok": false,
+        "result_keys": [],
+        "error": "unknown command name"
+      },
+      {
+        "request": {
+          "command": "describe_command",
+          "command_name": "precise_inspect_features"
+        },
+        "ok": true,
+        "result_keys": [
+          "command",
+          "feature_stack",
+          "payload_field",
+          "request_schema",
+          "response_envelope",
+          "result_payload_schema",
+          "schema_version"
+        ],
+        "error": null
+      }
+    ]
+  }
+]

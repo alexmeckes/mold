@@ -1,0 +1,7 @@
+Command: python3 -m unittest discover -s scripts -p test_mesh_client.py
+Executor: Python transport tests (mock child processes; no GPU)
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 2.405s
+
+OK

@@ -1,15 +1,14 @@
 # Documentation guide
 
-Start with [seam-aware bevel and mixed surface inset](seam-bevel-mixed-inset.md) for
-the current everyday edit-chain improvements and their bounded workflow coverage.
-
 Start with the root [README](../README.md) to build and run the CLI, or the
 [agent guide](agent-guide.md) to choose a request layer and recover edits.
 Use the task groups below to find a feature, then discover its exact request with
-`describe_operation`. Guides explain bounded semantics; runtime schemas define
-the current typed shapes. [Current implementation status](implementation-plan.md)
-separates incomplete workflows from supported controls. [Verification history](verification-history.md)
-links evidence for recorded revisions; architecture and research documents also
+`describe_operation`; use `describe_command` for command envelopes and `schema` for
+the full bundle. Guides explain bounded semantics; runtime schemas define
+the current typed shapes. [Current acceptance status](current-status.md) separates
+incomplete workflows from supported controls; the [implementation plan](implementation-plan.md)
+tracks remaining work. [Verification history](verification-history.md) links evidence
+for recorded revisions; architecture and research documents also
 contain proposals.
 
 For a task in progress, jump to [construction](#construction-and-solid-operations),
@@ -20,11 +19,13 @@ For a task in progress, jump to [construction](#construction-and-solid-operation
 ## Build and use the engine
 
 - [Agent and client guide](agent-guide.md): choose an API layer, discover one operation, make semantic selections and recover transactions.
-- [Agent workflow](agent-workflow.md): shared count-checked targets, preflight diagnostics, goal-checked previews, candidate overlays and Python client.
+- [Agent workflow](agent-workflow.md): ordinary-session count-checked targets, preflight diagnostics, goal-checked previews, candidate overlays and Python client.
 - [Contributing and verification](../CONTRIBUTING.md): setup, checks, evidence, and safe reruns.
 - [Verification scripts](../scripts/README.md): choose a current driver, diagnostic or transport test by scope.
 - [Modeling foundation and JSONL protocol](modeling-foundation.md): execution, transactions, selections, persistence and demo.
 - [Parameterized programs](parameterized-modeling.md): bounded scalars, named dependencies, regeneration and bake.
+- [Precise modeling](precise-modeling.md): opt-in f64 documents, explicit transaction/recovery commands and bounded fitting diagnostics.
+- [Editable precise feature stacks](precise-feature-stack.md): immutable-source shell/placement regeneration and revision-guarded parameter inspection.
 - [Live component selections](live-component-selections.md): count-checked semantic seeds expanded against current topology.
 - [Enclosure workflow](enclosure-workflow.md): semantic queries, attributes, spatial rejection and OBJ import.
 
@@ -54,6 +55,8 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Composable solids and named bodies](composable-solids.md)
 
 ### Topology and shaping
+
+- [Seam-aware bevel and mixed surface inset](seam-bevel-mixed-inset.md): bounded everyday edit chains with attribute seams.
 
 - [Edge subdivision and vertex welds](edge-split-merge.md): shared polygon boundary cuts and explicit target/position merges.
 - [Face conversion](face-conversion.md): deterministic polygon triangulation and explicit triangle-pair quads preserving the source diagonal.

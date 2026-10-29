@@ -12,15 +12,22 @@ from mesh_kernel import Client, KernelError, RequestTimeout
 FAKE = '''#!/usr/bin/env python3
 import json, sys, time
 revision=0
+geometry='ordinary'
+request_count=0
 for line in sys.stdin:
+    request_count+=1
     request=json.loads(line)
     command=request['command']
     if command=='slow': time.sleep(.2)
+    if command in ('precise_begin','precise_load') and request.get('slow'): time.sleep(.2)
     if command in ('commit','discard') and request.get('token')=='slow-token': time.sleep(.2)
-    if command=='bad':
+    if command=='bad' or request.get('reject'):
         print(json.dumps({'ok':False,'error':'expected rejection','diagnostic':{'code':'fixture'},'revision':revision}),flush=True)
         continue
     result={'revision':revision,'request':request}
+    if command in ('precise_begin','precise_load'): geometry='precise'
+    if command=='describe_operation':
+        result={'geometry':geometry,'operation':request['operation'],'request_count':request_count}
     if command=='inspect': result['id']=18446744073709551614
     if command=='large':
         sys.stderr.write('e'*200000); sys.stderr.flush()
@@ -69,6 +76,35 @@ class ClientTests(unittest.TestCase):
             self.assertEqual(client.recover(timeout=2)["request"], request)
             self.assertIsNone(client.pending_request)
             self.assertEqual(client.inspect()["revision"], 0)
+
+    def test_discovery_cache_refreshes_after_precise_document_transition(self):
+        for command in ("precise_begin", "precise_load"):
+            for delayed in (False, True):
+                with self.subTest(command=command, delayed=delayed), Client(self.binary) as client:
+                    before = client.describe_operation("subdivide")
+                    self.assertEqual(client.describe_operation("subdivide"), before)
+                    request = {"command": command, "slow": delayed}
+                    if delayed:
+                        client.timeout = .02
+                        with self.assertRaises(RequestTimeout):
+                            client.call(request)
+                        client.recover(timeout=2)
+                        client.timeout = 60
+                    else:
+                        client.call(request)
+                    after = client.describe_operation("subdivide")
+                    self.assertEqual(before["geometry"], "ordinary")
+                    self.assertEqual(after["geometry"], "precise")
+                    self.assertEqual(after["request_count"], 3)
+                    self.assertEqual(client.describe_operation("subdivide"), after)
+
+    def test_rejected_precise_transition_preserves_discovery_cache(self):
+        for command in ("precise_begin", "precise_load"):
+            with self.subTest(command=command), Client(self.binary) as client:
+                before = client.describe_operation("subdivide")
+                with self.assertRaises(KernelError):
+                    client.call({"command": command, "reject": True})
+                self.assertEqual(client.describe_operation("subdivide"), before)
 
     def test_revision_goals_and_preview_cleanup(self):
         with Client(self.binary) as client:

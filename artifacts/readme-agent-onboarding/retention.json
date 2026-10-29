@@ -1,0 +1,37 @@
+[
+  {
+    "original": "audit/discovery.stdout.jsonl",
+    "retained": "audit/discovery.stdout.jsonl.gz",
+    "raw_sha256": "4ea9709303a9dc33f2c748897ac2abccf02d78d4ed836c9f6517db62169fdf60"
+  },
+  {
+    "original": "audit/modeling.stdout.jsonl",
+    "retained": "audit/modeling.stdout.jsonl.gz",
+    "raw_sha256": "d7d02f4a68d18719011d27dcb4261fdd519d8ad2ce9fbe5ac3446b0f8e01355f"
+  },
+  {
+    "original": "audit/precise-feature.native.json",
+    "retained": "audit/precise-feature.native.json.gz",
+    "raw_sha256": "6310365403ff56b2e688e352f442669080d9656b87ef5afaafbf6cc0b8fb1358"
+  },
+  {
+    "original": "audit/recovery.stdout.json",
+    "retained": "audit/recovery.stdout.json.gz",
+    "raw_sha256": "83568b2170f2d4f14a1b84039686f25e96f7235e81ad7fbb62257c093ad09101"
+  },
+  {
+    "original": "final/README_md_block-2.json",
+    "retained": "final/README_md_block-2.json.gz",
+    "raw_sha256": "ea8aa6c4c8cec54a0f9fed6bd5380d5c113d7c8c0e4d1bb11363664aee0aa4de"
+  },
+  {
+    "original": "final/docs_examples_modeling_jsonl.json",
+    "retained": "final/docs_examples_modeling_jsonl.json.gz",
+    "raw_sha256": "053bb43532d7b89c1ad2c34866a6f75002924a11c8e1e6158368febd162f7c84"
+  },
+  {
+    "original": "readme/demo/document.json",
+    "retained": "readme/demo/document.json.gz",
+    "raw_sha256": "1b1c9405609f4a399901c88038bb95dd90805da2a83d72ddac448c4c273c86e7"
+  }
+]

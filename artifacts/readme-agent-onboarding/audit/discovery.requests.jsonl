@@ -1,0 +1,6 @@
+{"command": "capabilities"}
+{"command": "describe_operation", "operation": "extrude"}
+{"command": "describe_operation", "operation": "precise_quad_shell"}
+{"command": "describe_command", "command_name": "precise_apply"}
+{"command": "describe_command", "command_name": "precise_feature_stack"}
+{"command": "describe_command", "command_name": "precise_inspect_features"}

@@ -1,0 +1,199 @@
+# Owned mesh kernel; polygon OBJ; corner UVs and material groups preserved
+v -1 -1 -1
+v 1 -1 -1
+v 1 1 -1
+v -1 1 -1
+v -1 -1 1
+v 1 -1 1
+v 1 1 1
+v -1 1 1
+v -1 -1 2
+v 1 -1 2
+v 1 1 2
+v -1 1 2
+v -0.75 -0.75 2
+v 0.75 -0.75 2
+v 0.75 0.75 2
+v -0.75 0.75 2
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 0
+vt 1 0
+vt 1 0
+vt 0 0
+vt 1 0
+vt 1 1
+vt 1 1
+vt 1 0
+vt 1 1
+vt 0 1
+vt 0 1
+vt 1 1
+vt 0 1
+vt 0 0
+vt 0 0
+vt 0 1
+vn 0 0 -1
+vn 0 0 -1
+vn 0 0 -1
+vn -0 0 -1
+vn -0 0 -1
+vn -0 0 -1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 -0 1
+vn 0 -0 1
+vn 0 -0 1
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 -0
+vn 0 -1 -0
+vn 0 -1 -0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 -0
+vn 1 0 -0
+vn 1 0 -0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 0
+vn 0 -1 -0
+vn 0 -1 -0
+vn 0 -1 -0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn -1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 0
+vn 1 0 -0
+vn 1 0 -0
+vn 1 0 -0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 1 0
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn -0 0 1
+vn -0 0 1
+vn -0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 -0 1
+vn 0 -0 1
+vn 0 -0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+vn 0 0 1
+# logical_face 9
+usemtl material_0
+f 1/1/1 4/2/6 3/3/2 2/4/3
+# logical_face 10
+usemtl material_0
+f 13/5/8 14/6/9 15/7/11 16/8/7
+# logical_face 11
+usemtl material_0
+f 1/9/13 2/10/18 6/11/14 5/12/15
+# logical_face 12
+usemtl material_0
+f 2/13/20 3/14/21 7/15/23 6/16/19
+# logical_face 13
+usemtl material_0
+f 3/17/26 4/18/27 8/19/29 7/20/25
+# logical_face 14
+usemtl material_0
+f 4/21/31 1/22/36 5/23/32 8/24/33
+# logical_face 31
+usemtl material_0
+f 5/25/37 6/26/42 10/27/38 9/28/39
+# logical_face 32
+usemtl material_0
+f 8/29/43 5/30/48 9/31/44 12/32/45
+# logical_face 33
+usemtl material_0
+f 6/33/50 7/34/51 11/35/53 10/36/49
+# logical_face 34
+usemtl material_0
+f 7/37/56 8/38/57 12/39/59 11/40/55
+# logical_face 47
+usemtl material_0
+f 9/41/62 10/42/63 14/43/65 13/44/61
+# logical_face 48
+usemtl material_0
+f 10/45/68 11/46/69 15/47/71 14/48/67
+# logical_face 49
+usemtl material_0
+f 11/49/74 12/50/75 16/51/77 15/52/73
+# logical_face 50
+usemtl material_0
+f 12/53/80 9/54/81 13/55/83 16/56/79

@@ -1,0 +1,66 @@
+{
+  "executor": "explicit CPU reference",
+  "binary_sha256": "390d614152510bce22bcfc70c726bebeaa42c4da808733d8b58cd2591bc97d80",
+  "checks": [
+    {
+      "check": "modeling",
+      "exit_code": 0,
+      "responses": 8,
+      "response_keys": [
+        [
+          "ok",
+          "result"
+        ],
+        [
+          "ok",
+          "result"
+        ],
+        [
+          "ok",
+          "result"
+        ],
+        [
+          "ok",
+          "result"
+        ],
+        [
+          "ok",
+          "result"
+        ],
+        [
+          "ok",
+          "result"
+        ],
+        [
+          "ok",
+          "result"
+        ],
+        [
+          "ok",
+          "result"
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "check": "discovery",
+      "exit_code": 0,
+      "responses": 2,
+      "response_keys": [
+        [
+          "ok",
+          "result"
+        ],
+        [
+          "ok",
+          "result"
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "check": "demo",
+      "exit_code": 0
+    }
+  ]
+}
