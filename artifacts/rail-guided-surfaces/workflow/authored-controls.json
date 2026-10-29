@@ -1,0 +1,22 @@
+{
+  "baseline": {
+    "width": 4,
+    "curvature": 0.35,
+    "arch": 0.2,
+    "gutter_width": 0.3,
+    "gutter_depth": 0.15,
+    "beam_radius": 0.16,
+    "beam_width": 0.24,
+    "beam_height": 0.3
+  },
+  "changed": {
+    "width": 5.0,
+    "curvature": 0.65,
+    "arch": 0.3,
+    "gutter_width": 0.4,
+    "gutter_depth": 0.22,
+    "beam_radius": 0.2,
+    "beam_width": 0.32,
+    "beam_height": 0.36
+  }
+}

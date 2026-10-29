@@ -143,6 +143,14 @@ pub(crate) enum Request {
     DescribeOperation {
         operation: String,
     },
+    InspectProgramProfile {
+        program: mesh_document::program::Program,
+        name: String,
+    },
+    InspectProgramOpenSection {
+        program: mesh_document::program::Program,
+        name: String,
+    },
     InspectProgramPath {
         program: mesh_document::program::Program,
         name: String,

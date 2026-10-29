@@ -72,6 +72,8 @@ between named sections.
 [Sampled path shaping](docs/path-shaping.md) adds physical-distance trims and splits,
 planar offsets, rounded polyline corners and topology-preserving mesh deformation
 along named paths.
+[Rail-guided surfaces](docs/rail-guided-surfaces.md) add explicit profile correspondence,
+path lofts, two-rail sheets and open-section sweeps.
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 

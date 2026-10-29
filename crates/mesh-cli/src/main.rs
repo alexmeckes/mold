@@ -304,6 +304,14 @@ impl Session {
             Request::DescribeOperation { operation } => {
                 precise_session::describe_operation(self, &operation)?
             }
+            Request::InspectProgramProfile { program, name } => {
+                json!({"published":false,"executor":"cpu_diagnostic","profile":name,
+                    "report":program.inspect_profile(&name)?})
+            }
+            Request::InspectProgramOpenSection { program, name } => {
+                json!({"published":false,"executor":"cpu_diagnostic","section":name,
+                    "report":program.inspect_open_section(&name)?})
+            }
             Request::InspectProgramPath {
                 program,
                 name,
@@ -758,6 +766,104 @@ fn main() {
 #[cfg(test)]
 mod resource_discovery_tests {
     use super::*;
+    #[test]
+    fn rail_surface_discovery_inspection_and_standalone_examples() {
+        let mut session = Session::new(true).unwrap();
+        let original = session.document.to_json().unwrap();
+        let contracts = mesh_document::schema::program_resource_contracts();
+        let program: mesh_document::program::Program = serde_json::from_value(json!({
+            "version":1,"parameters":{},"steps":[
+                {"name":"section","action":contracts["define_profile"]["example"]},
+                {"name":"matched","action":contracts["resample_profile"]["example"]},
+                {"name":"gutter","action":contracts["define_open_section"]["example"]}
+            ]
+        }))
+        .unwrap();
+        for (name, count) in [("section", 4), ("matched", 8)] {
+            let r = session
+                .execute(Request::InspectProgramProfile {
+                    program: program.clone(),
+                    name: name.into(),
+                })
+                .unwrap();
+            assert_eq!(r["published"], false);
+            assert_eq!(r["executor"], "cpu_diagnostic");
+            assert_eq!(
+                r["report"]["loops"][0]["points"].as_array().unwrap().len(),
+                count
+            );
+        }
+        let r = session
+            .execute(Request::InspectProgramOpenSection {
+                program: program.clone(),
+                name: "gutter".into(),
+            })
+            .unwrap();
+        assert_eq!(r["report"].as_array().unwrap().len(), 4);
+        assert!(
+            session
+                .execute(Request::InspectProgramProfile {
+                    program,
+                    name: "gutter".into()
+                })
+                .is_err()
+        );
+        assert_eq!(session.document.to_json().unwrap(), original);
+        for name in ["inspect_program_profile", "inspect_program_open_section"] {
+            assert_eq!(
+                agent_api::describe_command(name).unwrap()["payload_field"],
+                "report"
+            );
+        }
+        for kind in [
+            "resample_profile",
+            "define_open_section",
+            "profile_transition_resources",
+            "path_loft_resources",
+            "two_rail_sweep_resources",
+            "open_section_sweep_resources",
+        ] {
+            let r = session
+                .execute(Request::DescribeOperation {
+                    operation: kind.into(),
+                })
+                .unwrap();
+            assert_eq!(r["preflight_supported"], false);
+            assert!(r["schemas"]["operation"].is_null());
+            assert_eq!(
+                r["schemas"]["program_action"]["properties"]["kind"]["const"],
+                kind
+            );
+            serde_json::from_value::<mesh_document::program::Action>(
+                r["examples"]["program_action"].clone(),
+            )
+            .unwrap();
+        }
+        for kind in [
+            "profile_transition",
+            "path_loft",
+            "two_rail_sweep",
+            "open_section_sweep",
+        ] {
+            let r = session
+                .execute(Request::DescribeOperation {
+                    operation: kind.into(),
+                })
+                .unwrap();
+            let operation =
+                serde_json::from_value::<mesh_model::Operation>(r["contract"]["example"].clone())
+                    .unwrap();
+            let plan = mesh_model::plan(&mesh_model::PolyMesh::default(), &operation).unwrap();
+            let mesh = mesh_model::evaluate_reference(&plan).unwrap();
+            assert!(!mesh.faces.is_empty());
+            for role in r["contract"]["face_roles"].as_array().unwrap() {
+                let role = role.as_str().unwrap();
+                if !role.contains('<') {
+                    assert!(plan.output_roles.contains_key(role), "{kind}: {role}");
+                }
+            }
+        }
+    }
     #[test]
     fn path_shaping_discovery_and_distance_inspection_are_read_only() {
         let mut session = Session::new(true).unwrap();

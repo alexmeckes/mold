@@ -122,6 +122,7 @@ fn native_capability_order_is_stable() {
             "reusable_resources_v1",
             "curve_driven_modeling_v1",
             "path_shaping_v1",
+            "rail_guided_surfaces_v1",
         ]
     );
 }
@@ -9020,4 +9021,136 @@ fn path_shaping_capability_retains_abandoned_requests() {
         .unwrap()
         .to_string();
     assert!(error.contains("path_shaping_v1"), "{error}");
+}
+
+#[test]
+fn rail_guided_surfaces_capability_guards_forms_and_all_ledgers() {
+    let capability = "rail_guided_surfaces_v1";
+    let mut commands = Vec::new();
+    for kind in [
+        "profile_transition",
+        "path_loft",
+        "two_rail_sweep",
+        "open_section_sweep",
+    ] {
+        let operation =
+            serde_json::from_value(crate::schema::contracts()[kind]["example"].clone()).unwrap();
+        commands.push(Command::Operation {
+            operation,
+            output_prefix: None,
+        });
+    }
+    for kind in [
+        "resample_profile",
+        "define_open_section",
+        "profile_transition_resources",
+        "path_loft_resources",
+        "two_rail_sweep_resources",
+        "open_section_sweep_resources",
+    ] {
+        let wire = crate::schema::program_resource_contracts()[kind]["example"].clone();
+        let action = serde_json::from_value(wire).unwrap();
+        let mut p = reusable_resource_program();
+        p.steps = vec![program::Step {
+            name: "feature".into(),
+            action,
+        }];
+        let mut nested = p.clone();
+        nested.steps = vec![program::Step {
+            name: "body".into(),
+            action: program::Action::Body {
+                steps: p.steps.clone(),
+                outputs: Default::default(),
+            },
+        }];
+        for definition in [p, nested] {
+            commands.push(Command::DefineProgram {
+                program: definition.clone(),
+            });
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let saved = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = saved,
+                    1 => state.history[0].before.program = saved,
+                    _ => state.history[0].after.program = saved,
+                }
+                let error = Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string();
+                assert!(
+                    error.contains(capability),
+                    "{kind} content{location}: {error}"
+                );
+            }
+        }
+    }
+    for command in commands {
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "ledger{location}: {error}");
+        }
+    }
+}
+
+#[test]
+fn rail_guided_surfaces_capability_retains_abandoned_requests() {
+    let p = serde_json::from_value(serde_json::json!({"version":1,"parameters":{},"steps":[
+        {"name":"path","action":crate::schema::program_resource_contracts()["define_open_section"]["example"]}
+    ]})).unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "paths",
+        vec![Command::DefineProgram { program: p }],
+        &mut Reference,
+    )
+    .unwrap();
+    d.undo().unwrap();
+    d.apply(
+        "branch",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [1.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    assert!(
+        d.state
+            .history
+            .iter()
+            .all(|h| !uses_rail_guided_surfaces(h))
+    );
+    assert!(uses_rail_guided_surfaces(
+        d.state.requests.get("paths").unwrap()
+    ));
+    let current = Document::from_json(&d.to_current_json().unwrap()).unwrap();
+    assert!(matches!(
+        current.lookup_receipt("paths", &[]),
+        Err(DocumentError::RequestRetired)
+    ));
+    let mut state = d.state;
+    state.capabilities = capabilities_before("rail_guided_surfaces_v1");
+    let error = Document::from_json(&with_valid_checksum(state))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("rail_guided_surfaces_v1"), "{error}");
 }

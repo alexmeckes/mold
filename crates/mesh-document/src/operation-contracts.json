@@ -16363,5 +16363,392 @@
       }
     },
     "example_context": "Illustrative IDs; select every face in complete components wholly inside the source longitudinal domain."
+  },
+  "profile_transition": {
+    "selection": "appending constructor; no selection wrapper",
+    "native_capability": "rail_guided_surfaces_v1",
+    "constraints": [
+      "Explicit authored f64 loops, edge counts and seams; preserves all original corners and named holes. 2..32 matched sections, per-loop3..64 sampled corners, at most16 holes.",
+      "Exact authored/sample loop validity before checked f32 conversion; section axes orthonormal within1e-10. Existing loft progression, fold, topology and full validation apply. Relative profile/world placement error2e-6 and numerical range1e8 of each loop extent; nonzero underflow rejects."
+    ],
+    "face_roles": [
+      "faces",
+      "start_cap",
+      "end_cap",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "surfaces.edge_<i>"
+    ],
+    "example": {
+      "kind": "profile_transition",
+      "parameters": {
+        "sections": [
+          {
+            "profile": {
+              "outer": {
+                "points": [
+                  [
+                    -0.25,
+                    -0.25
+                  ],
+                  [
+                    0.25,
+                    -0.25
+                  ],
+                  [
+                    0.25,
+                    0.25
+                  ],
+                  [
+                    -0.25,
+                    0.25
+                  ]
+                ],
+                "edge_intervals": [
+                  1,
+                  1,
+                  1,
+                  1
+                ],
+                "seam_offset": 0
+              },
+              "holes": []
+            },
+            "origin": [
+              0,
+              0,
+              0
+            ],
+            "axis_u": [
+              1,
+              0,
+              0
+            ],
+            "axis_v": [
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "profile": {
+              "outer": {
+                "points": [
+                  [
+                    -0.25,
+                    -0.25
+                  ],
+                  [
+                    0.25,
+                    -0.25
+                  ],
+                  [
+                    0.25,
+                    0.25
+                  ],
+                  [
+                    -0.25,
+                    0.25
+                  ]
+                ],
+                "edge_intervals": [
+                  1,
+                  1,
+                  1,
+                  1
+                ],
+                "seam_offset": 0
+              },
+              "holes": []
+            },
+            "origin": [
+              0,
+              0,
+              2
+            ],
+            "axis_u": [
+              1,
+              0,
+              0
+            ],
+            "axis_v": [
+              0,
+              1,
+              0
+            ]
+          }
+        ],
+        "material": 0
+      }
+    },
+    "example_context": "Standalone bounded constructor, valid on an empty mesh."
+  },
+  "path_loft": {
+    "selection": "appending constructor; no selection wrapper",
+    "native_capability": "rail_guided_surfaces_v1",
+    "constraints": [
+      "2..513 explicit open path points;2..32 increasing physical chord-distance stations with matching prepared profiles; finite rotations within +/-3600 degrees.",
+      "Projected initial_up is localY; localX=Y cross tangent. Minimal transport of segment frames; outgoing at interior knots, incoming at finalendpoint; exact source endpoint positions retained.",
+      "Uses profile_transition geometry and all existing loft progression, fold, hole, resource and precision guards; no automatic station insertion."
+    ],
+    "face_roles": [
+      "faces",
+      "start_cap",
+      "end_cap",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "surfaces.edge_<i>"
+    ],
+    "example": {
+      "kind": "path_loft",
+      "parameters": {
+        "params": {
+          "path": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              2
+            ]
+          ],
+          "initial_up": [
+            0,
+            1,
+            0
+          ],
+          "stations": [
+            {
+              "profile": {
+                "outer": {
+                  "points": [
+                    [
+                      -0.25,
+                      -0.25
+                    ],
+                    [
+                      0.25,
+                      -0.25
+                    ],
+                    [
+                      0.25,
+                      0.25
+                    ],
+                    [
+                      -0.25,
+                      0.25
+                    ]
+                  ],
+                  "edge_intervals": [
+                    1,
+                    1,
+                    1,
+                    1
+                  ],
+                  "seam_offset": 0
+                },
+                "holes": []
+              },
+              "distance": 0,
+              "rotation_degrees": 0
+            },
+            {
+              "profile": {
+                "outer": {
+                  "points": [
+                    [
+                      -0.25,
+                      -0.25
+                    ],
+                    [
+                      0.25,
+                      -0.25
+                    ],
+                    [
+                      0.25,
+                      0.25
+                    ],
+                    [
+                      -0.25,
+                      0.25
+                    ]
+                  ],
+                  "edge_intervals": [
+                    1,
+                    1,
+                    1,
+                    1
+                  ],
+                  "seam_offset": 0
+                },
+                "holes": []
+              },
+              "distance": 2,
+              "rotation_degrees": 0
+            }
+          ]
+        },
+        "material": 0
+      }
+    },
+    "example_context": "Standalone bounded constructor, valid on an empty mesh."
+  },
+  "two_rail_sweep": {
+    "selection": "appending open sheet constructor; no selection wrapper",
+    "native_capability": "rail_guided_surfaces_v1",
+    "constraints": [
+      "2..513 points per open rail,2..64 explicit increasing physical distance pairs,2..64 section points. Width fractions strictly increase from[0,0] to[1,0]; heights are physical distances.",
+      "Normal=unit(across cross progress), across from left to right and progress averaging the sampled rail tangent bisectors. Rejects collapsed, crossed or inverted frames and folded cells.",
+      "Authored f64 planning then checked ordinary positions, using minimum positive grid-neighbor spacing for relative2e-6 placement audit and range1e8. Nonzero underflow, invalid represented cells, global contacts and resource overflow reject.",
+      "Generates triangle cells and normalized grid-index UV0 charts; preserves unrelated source IDs and fields. No solid, welded joint, smooth surface or constant-thickness guarantee."
+    ],
+    "face_roles": [
+      "faces",
+      "surface"
+    ],
+    "vertex_roles": [
+      "left",
+      "right",
+      "start",
+      "end"
+    ],
+    "edge_roles": [
+      "left",
+      "right",
+      "start",
+      "end"
+    ],
+    "example": {
+      "kind": "two_rail_sweep",
+      "parameters": {
+        "params": {
+          "left_rail": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              3,
+              0
+            ]
+          ],
+          "right_rail": [
+            [
+              2,
+              0,
+              0
+            ],
+            [
+              2,
+              3,
+              0
+            ]
+          ],
+          "stations": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              3,
+              3
+            ]
+          ],
+          "section": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              0
+            ]
+          ],
+          "material": 0
+        }
+      }
+    },
+    "example_context": "Standalone bounded open sheet; valid on an empty mesh."
+  },
+  "open_section_sweep": {
+    "selection": "appending open sheet constructor; no selection wrapper",
+    "native_capability": "rail_guided_surfaces_v1",
+    "constraints": [
+      "2..64 open path stations and2..64 simple open physical section points. Projected initial_up is localY; localX=Y cross tangent; averaged chord tangents and minimal transport.",
+      "No caps or closing section edge; resulting surface remains open, with explicit start/end/left/right boundary chains.",
+      "Authored f64 planning then checked ordinary positions, using minimum positive grid-neighbor spacing for relative2e-6 placement audit and range1e8. Nonzero underflow, invalid represented cells, global contacts and resource overflow reject.",
+      "Generates triangle cells and normalized grid-index UV0 charts; preserves unrelated source IDs and fields. No solid, welded joint, smooth surface or constant-thickness guarantee."
+    ],
+    "face_roles": [
+      "faces",
+      "surface"
+    ],
+    "vertex_roles": [
+      "left",
+      "right",
+      "start",
+      "end"
+    ],
+    "edge_roles": [
+      "left",
+      "right",
+      "start",
+      "end"
+    ],
+    "example": {
+      "kind": "open_section_sweep",
+      "parameters": {
+        "params": {
+          "path": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              3,
+              0
+            ]
+          ],
+          "section": [
+            [
+              -0.2,
+              0
+            ],
+            [
+              -0.2,
+              -0.2
+            ],
+            [
+              0.2,
+              -0.2
+            ],
+            [
+              0.2,
+              0
+            ]
+          ],
+          "initial_up": [
+            0,
+            0,
+            1
+          ],
+          "material": 0
+        }
+      }
+    },
+    "example_context": "Standalone bounded open sheet; valid on an empty mesh."
   }
 }

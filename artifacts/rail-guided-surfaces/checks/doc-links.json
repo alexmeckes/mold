@@ -1,0 +1,12 @@
+{
+  "files": [
+    "README.md",
+    "docs/README.md",
+    "docs/index.md",
+    "docs/agent-guide.md",
+    "docs/rail-guided-surfaces.md",
+    "scripts/README.md"
+  ],
+  "local_links": 451,
+  "missing": []
+}

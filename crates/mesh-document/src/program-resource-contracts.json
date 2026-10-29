@@ -575,5 +575,196 @@
         "keep_original": false
       }
     }
+  },
+  "resample_profile": {
+    "scope": "program_action_only",
+    "native_capability": "rail_guided_surfaces_v1",
+    "guide": "docs/rail-guided-surfaces.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles, validate even when unused, and retain authored f64 Scalars. Invalid inputs reject atomically.",
+      "Mesh consumers use audited ordinary f32 construction, existing topology/fold/contact/resource validation and the configured executor. No analytic or continuous surface guarantee, implicit resampling, guard relaxation or optimization claim.",
+      "Source must be an earlier define_profile, not another resample_profile. Supply positive edge_intervals for every authored edge and each named hole exactly once. Each loop has3..64 authored and at most64 sampled corners; at most16 holes. Original corners remain bit-for-bit f64; only edge interiors interpolate.",
+      "Intervals follow authored traversal. Outer winding normalizes counterclockwise, holes clockwise, then sampled loops rotate left by seam_offset. Hole correspondence is by name, sorted deterministically. This is explicit correspondence, not automatic shape matching. Exact authored and sampled f64 loop validity is checked before lowering."
+    ],
+    "example": {
+      "kind": "resample_profile",
+      "profile": "section",
+      "outer": {
+        "edge_intervals": [
+          2,
+          2,
+          2,
+          2
+        ],
+        "seam_offset": 0
+      },
+      "holes": []
+    }
+  },
+  "define_open_section": {
+    "scope": "program_action_only",
+    "native_capability": "rail_guided_surfaces_v1",
+    "guide": "docs/rail-guided-surfaces.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles, validate even when unused, and retain authored f64 Scalars. Invalid inputs reject atomically.",
+      "Mesh consumers use audited ordinary f32 construction, existing topology/fold/contact/resource validation and the configured executor. No analytic or continuous surface guarantee, implicit resampling, guard relaxation or optimization claim.",
+      "2..64 finite points on an open simple polyline; no repeated closing endpoint. Physical XY coordinates for open-section sweeps; width-fraction/normal-height coordinates for two-rail sweeps. Independent authored and checked-lowered validation; nonzero underflow rejects."
+    ],
+    "example": {
+      "kind": "define_open_section",
+      "points": [
+        [
+          -0.2,
+          0
+        ],
+        [
+          -0.2,
+          -0.2
+        ],
+        [
+          0.2,
+          -0.2
+        ],
+        [
+          0.2,
+          0
+        ]
+      ]
+    }
+  },
+  "profile_transition_resources": {
+    "scope": "program_action_only",
+    "native_capability": "rail_guided_surfaces_v1",
+    "guide": "docs/rail-guided-surfaces.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles, validate even when unused, and retain authored f64 Scalars. Invalid inputs reject atomically.",
+      "Mesh consumers use audited ordinary f32 construction, existing topology/fold/contact/resource validation and the configured executor. No analytic or continuous surface guarantee, implicit resampling, guard relaxation or optimization claim.",
+      "2..32 sections, each naming an earlier resample_profile with explicit orthonormal axes. Sampled loop counts and named holes must match; existing loft progression, fold, cap, attribute and precision guards apply."
+    ],
+    "example": {
+      "kind": "profile_transition_resources",
+      "sections": [
+        {
+          "profile": "matched",
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "axis_u": [
+            1,
+            0,
+            0
+          ],
+          "axis_v": [
+            0,
+            1,
+            0
+          ]
+        },
+        {
+          "profile": "matched",
+          "origin": [
+            0,
+            0,
+            2
+          ],
+          "axis_u": [
+            1,
+            0,
+            0
+          ],
+          "axis_v": [
+            0,
+            1,
+            0
+          ]
+        }
+      ],
+      "material": 0
+    }
+  },
+  "path_loft_resources": {
+    "scope": "program_action_only",
+    "native_capability": "rail_guided_surfaces_v1",
+    "guide": "docs/rail-guided-surfaces.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles, validate even when unused, and retain authored f64 Scalars. Invalid inputs reject atomically.",
+      "Mesh consumers use audited ordinary f32 construction, existing topology/fold/contact/resource validation and the configured executor. No analytic or continuous surface guarantee, implicit resampling, guard relaxation or optimization claim.",
+      "Earlier sampled path and2..32 explicit increasing physical chord distances inside its length. Each station names an earlier resample_profile; rotations within +/-3600 degrees. Projected initial_up is localY; localX=Y cross tangent. Outgoing segment frames at interior knots, incoming at final endpoint; no fallback axis.",
+      "Profiles define sampled sections only; no automatic intermediate shape interpolation or hidden station insertion. Existing loft guards can reject sharp transitions or excessive twist."
+    ],
+    "example": {
+      "kind": "path_loft_resources",
+      "path": "path",
+      "initial_up": [
+        0,
+        1,
+        0
+      ],
+      "stations": [
+        {
+          "profile": "matched",
+          "distance": 0,
+          "rotation_degrees": 0
+        },
+        {
+          "profile": "matched",
+          "distance": 2,
+          "rotation_degrees": 0
+        }
+      ],
+      "material": 0
+    }
+  },
+  "two_rail_sweep_resources": {
+    "scope": "program_action_only",
+    "native_capability": "rail_guided_surfaces_v1",
+    "guide": "docs/rail-guided-surfaces.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles, validate even when unused, and retain authored f64 Scalars. Invalid inputs reject atomically.",
+      "Mesh consumers use audited ordinary f32 construction, existing topology/fold/contact/resource validation and the configured executor. No analytic or continuous surface guarantee, implicit resampling, guard relaxation or optimization claim.",
+      "2..64 explicit pairs of increasing physical chord distances on independently named sampled rails. Open section width fractions strictly increase from[0,0] to[1,0]; second coordinate is physical normal height.",
+      "Across direction joins sampled left to right; progress averages the sampled rail tangent bisectors; normal=unit(across cross progress). Collapsed, crossed or inverted frames and invalid cells reject. Output is an open triangulated sheet with named boundary edges/vertices left,right,start,end."
+    ],
+    "example": {
+      "kind": "two_rail_sweep_resources",
+      "left_rail": "left",
+      "right_rail": "right",
+      "stations": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          2
+        ]
+      ],
+      "section": "roof_section",
+      "material": 0
+    }
+  },
+  "open_section_sweep_resources": {
+    "scope": "program_action_only",
+    "native_capability": "rail_guided_surfaces_v1",
+    "guide": "docs/rail-guided-surfaces.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles, validate even when unused, and retain authored f64 Scalars. Invalid inputs reject atomically.",
+      "Mesh consumers use audited ordinary f32 construction, existing topology/fold/contact/resource validation and the configured executor. No analytic or continuous surface guarantee, implicit resampling, guard relaxation or optimization claim.",
+      "Named open physical section and open sampled path with2..64 stations; initial_up projects to localY and localX=Y cross tangent. Interior ring tangents bisect neighboring unit chords and frames minimally transport.",
+      "No caps or implicit closure: creates an open triangulated sheet, with left/right section-end chains and start/end section chains exposed as edge and vertex roles."
+    ],
+    "example": {
+      "kind": "open_section_sweep_resources",
+      "path": "path",
+      "section": "gutter",
+      "initial_up": [
+        0,
+        0,
+        1
+      ],
+      "material": 0
+    }
   }
 }

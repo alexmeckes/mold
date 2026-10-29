@@ -1,5 +1,24 @@
 # Recorded verification
 
+The [rail-guided canopy workflow](../artifacts/rail-guided-surfaces/README.md)
+passes baseline and changed width, curvature and section controls on explicit
+CPU reference and actual Apple M5 Pro / Metal, with exact meshes, IDs, assemblies
+and GLB bytes. The [paired summary](../artifacts/rail-guided-surfaces/workflow/summary.json)
+records maximum vertex error 3.662109378410605e-6, sheet-area error
+5.608142558788387e-6 and closed-volume error 1.4327228315957896e-6 under frozen
+2e-5, 0.0002 and 2e-5 bounds. Open roof/gutter boundaries and the separate closed
+support pass independent checks; an unrelated component remains exact under
+fresh IDs. **13 model tests, 25 document tests, 134 native tests, 20 CLI tests,
+1 schema test, 2 GPU-crate tests (reference and actual Metal), and 325 Python
+tests** pass, plus formatting, strict workspace Clippy, release build and reference
+smoke. The workflow verifies 956 frozen source hashes and its executable hash,
+read-only diagnostics, preview/commit, regeneration, live replay/undo/redo,
+current-state native recovery and GLB export. Components remain separate; no
+welded-contact, collision-clearance, structural or analytic-continuity result is
+claimed. Visual review was unavailable because local browser use is disabled in
+Work settings. The full workspace runtime suite was not rerun. Optimization
+remains paused; no performance result is claimed.
+
 The [sampled path shaping workflow](../artifacts/path-shaping/README.md) passes
 baseline and shared radius/opening-width edits on explicit CPU reference and
 actual Apple M5 Pro / Metal with exact source meshes, IDs, assemblies and GLBs.

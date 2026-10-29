@@ -22,7 +22,9 @@ pub struct SweepShape {
 pub(crate) fn is_definition(action: &Action) -> bool {
     matches!(
         action,
-        Action::DefinePath { .. }
+        Action::ResampleProfile { .. }
+            | Action::DefineOpenSection { .. }
+            | Action::DefinePath { .. }
             | Action::SampleCurvePath { .. }
             | Action::DerivePath { .. }
             | Action::JoinPaths { .. }
@@ -102,6 +104,7 @@ pub(crate) fn resolve_profile(
 ) -> Result<mesh_model::Profile> {
     match resolve(p, consumer, name)? {
         Action::DefineProfile { outer, holes } => compile_profile(outer, holes, p),
+        Action::ResampleProfile { .. } => crate::program_surface_resources::lower_profile(p, name),
         _ => Err(failure(
             Some(consumer),
             format!("resource {name} has wrong kind; expected profile definition"),

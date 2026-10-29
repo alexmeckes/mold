@@ -1,6 +1,19 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [sampled path shaping](path-shaping.md): physical-distance sample,
+Current work: [rail-guided surfaces](rail-guided-surfaces.md): explicit immutable
+profile correspondence, physical-distance path lofts, two-rail sheets and open
+section sweeps. The widening canopy and changed controls pass CPU reference and
+actual Apple M5 Pro / Metal with exact meshes, IDs, assemblies and GLB bytes.
+[Retained evidence](../artifacts/rail-guided-surfaces/README.md) records independent
+vertex, open-sheet area/topology, closed support volume and centroid-anchor
+checks, 956 frozen source hashes, diagnostics and transactional/native recovery.
+Focused model/document/native/CLI/schema and reference/Metal GPU-crate tests pass;
+325 Python tests and quick integration pass. Components remain separate; welded
+contact, collision clearance and structural behavior are outside acceptance.
+Visual review remains unavailable; the full workspace runtime suite was not
+rerun. Optimization remains paused; no performance result is claimed.
+
+Previous work: [sampled path shaping](path-shaping.md): physical-distance sample,
 trim and split, planar offsets, exact endpoint joining, sampled circular corner
 fillets and deformation of an existing ribbed panel along a named path. The
 service corridor passes baseline/changed variants on CPU reference and actual

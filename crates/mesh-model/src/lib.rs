@@ -20,6 +20,13 @@ pub mod connected_quad_bevel;
 pub mod frond;
 pub mod leaf_blade;
 pub mod path_deform;
+pub mod profile_transition;
+pub mod rail_surface;
+pub use profile_transition::{
+    PathLoftParams, PathLoftStation, TransitionHole, TransitionLoop, TransitionProfile,
+    TransitionSection,
+};
+pub use rail_surface::{OpenSectionSweepParams, TwoRailSweepParams};
 pub mod plant_rosette;
 pub mod quad_bevel_route;
 pub mod quad_bevel_route_controls;
@@ -1205,6 +1212,20 @@ pub enum Operation {
         wall: f32,
         floor: f32,
     },
+    TwoRailSweep {
+        params: TwoRailSweepParams,
+    },
+    OpenSectionSweep {
+        params: OpenSectionSweepParams,
+    },
+    ProfileTransition {
+        sections: Vec<TransitionSection>,
+        material: u32,
+    },
+    PathLoft {
+        params: PathLoftParams,
+        material: u32,
+    },
     OpenPathSweep {
         profile: Profile,
         path: Vec<[f32; 3]>,
@@ -2073,6 +2094,8 @@ fn disk_boundary(
 pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, ModelError> {
     // These builders enforce their resource bounds before full source validation.
     match operation {
+        Operation::TwoRailSweep { params } => return rail_surface::two_rail(source, params),
+        Operation::OpenSectionSweep { params } => return rail_surface::open(source, params),
         Operation::QuadPatchReplace { faces, params } => {
             return quad_patch_replace::build(source, faces, params);
         }
@@ -2797,6 +2820,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::Conform { .. }
                 | Operation::ConformSurface { .. }
                 | Operation::MultiSweep { .. }
+                | Operation::TwoRailSweep { .. }
+                | Operation::OpenSectionSweep { .. }
                 | Operation::OpenPathSweep { .. }
                 | Operation::ClosedCurveSweep { .. }
                 | Operation::ShellFinish { .. }
@@ -3265,6 +3290,33 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 &mut recipes,
                 &mut provenance,
             )?);
+        }
+        Operation::TwoRailSweep { params } => return rail_surface::two_rail(source, params),
+        Operation::OpenSectionSweep { params } => return rail_surface::open(source, params),
+        Operation::ProfileTransition { sections, material } => {
+            let result = profile_transition::apply(
+                source,
+                &mut m,
+                sections,
+                *material,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
+        }
+        Operation::PathLoft { params, material } => {
+            let sections = profile_transition::path_sections(params)?;
+            let result = profile_transition::apply(
+                source,
+                &mut m,
+                &sections,
+                *material,
+                &mut recipes,
+                &mut provenance,
+            )?;
+            roles.extend(result.roles);
+            revolve_edge_attributes = result.edge_attributes;
         }
         Operation::OpenPathSweep {
             profile,

@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 33.93s
+     Running unittests src/lib.rs (target/release/deps/mesh_model-3d13dbda5d4a6b75)
+
+running 5 tests
+test rail_surface::tests::crossed_rails_collapsed_sections_and_parallel_up_reject ... ok
+test rail_surface::tests::local_precision_and_nonzero_underflow_are_guarded ... ok
+test rail_surface::tests::analytic_plane_area_correspondence_and_open_boundaries ... ok
+test rail_surface::tests::physical_gutter_section_is_uncapped_and_has_expected_area ... ok
+test rail_surface::tests::existing_source_fields_are_preserved ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 247 filtered out; finished in 0.00s
+

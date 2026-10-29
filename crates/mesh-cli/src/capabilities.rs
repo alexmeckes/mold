@@ -112,6 +112,12 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "native_capability": "reusable_resources_v1",
             "scope": "Earlier named definitions in the same program/body; no mesh IDs or output roles for definitions; consumers reuse existing ordinary geometry planners"
         },
+        "rail_guided_surfaces": {
+            "program_actions": ["resample_profile","define_open_section","profile_transition_resources","path_loft_resources","two_rail_sweep_resources","open_section_sweep_resources"],
+            "inspections": ["inspect_program_profile","inspect_program_open_section"],
+            "native_capability": "rail_guided_surfaces_v1",
+            "scope": "Explicit corner counts and seams, sampled-distance profile placement, independently paired rail stations and open sheets with boundary roles; bounded f64 planning and checked ordinary mesh publication"
+        },
         "path_shaping": {
             "program_actions": ["define_path", "sample_curve_path", "derive_path", "join_paths", "sweep_path_resources"],
             "program_edits": ["path_deform_resource", "path_repeat_resource"],

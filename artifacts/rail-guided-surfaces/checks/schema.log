@@ -1,0 +1,8 @@
+    Finished `release` profile [optimized] target(s) in 0.06s
+     Running unittests src/lib.rs (target/release/deps/mesh_document-65d89f00475cec8a)
+
+running 1 test
+test schema::tests::every_operation_has_a_semantic_contract_and_deserializable_example ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 274 filtered out; finished in 0.04s
+

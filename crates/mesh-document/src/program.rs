@@ -84,6 +84,41 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    ResampleProfile {
+        profile: String,
+        outer: crate::program_surface_resources::ProfileSampling,
+        holes: Vec<crate::program_surface_resources::ProfileHoleSampling>,
+    },
+    DefineOpenSection {
+        points: Vec<[Scalar; 2]>,
+    },
+    ProfileTransitionResources {
+        sections: Vec<crate::program_surface_resources::ResourceTransitionSection>,
+        #[serde(default)]
+        material: u32,
+    },
+    PathLoftResources {
+        path: String,
+        initial_up: [Scalar; 3],
+        stations: Vec<crate::program_surface_resources::ResourcePathLoftStation>,
+        #[serde(default)]
+        material: u32,
+    },
+    TwoRailSweepResources {
+        left_rail: String,
+        right_rail: String,
+        stations: Vec<[Scalar; 2]>,
+        section: String,
+        #[serde(default)]
+        material: u32,
+    },
+    OpenSectionSweepResources {
+        path: String,
+        section: String,
+        initial_up: [Scalar; 3],
+        #[serde(default)]
+        material: u32,
+    },
     DefinePath {
         points: Vec<[Scalar; 3]>,
     },
@@ -2934,6 +2969,10 @@ impl Program {
                     return Err(failure(Some(&step.name), "duplicate or invalid step name"));
                 }
                 match &step.action {
+                    Action::ResampleProfile { .. } | Action::DefineOpenSection { .. } => {
+                        crate::program_surface_resources::validate_definition(self, &step.name)?;
+                        resource_names.insert(step.name.clone());
+                    }
                     Action::DefinePath { .. }
                     | Action::SampleCurvePath { .. }
                     | Action::DerivePath { .. }
@@ -3664,6 +3703,11 @@ impl Step {
         })
     }
     fn constructor(&self, p: &Program) -> Result<Constructor> {
+        if let Some(operation) =
+            crate::program_surface_resources::consumer(p, &self.name, &self.action)?
+        {
+            return Ok(Constructor::Mechanical(operation));
+        }
         match &self.action {
             Action::ClosedSweepResources {
                 curve,
@@ -3948,6 +3992,12 @@ impl Step {
             | Action::BuildingRoof { .. }
             | Action::StairFlights { .. }
             | Action::MultiSweep { .. }
+            | Action::ResampleProfile { .. }
+            | Action::DefineOpenSection { .. }
+            | Action::ProfileTransitionResources { .. }
+            | Action::PathLoftResources { .. }
+            | Action::TwoRailSweepResources { .. }
+            | Action::OpenSectionSweepResources { .. }
             | Action::DefinePath { .. }
             | Action::SampleCurvePath { .. }
             | Action::DerivePath { .. }

@@ -62,6 +62,7 @@ pub mod program_surface_control;
 pub mod program_surface_profile_network;
 pub mod program_surface_profile_paths;
 pub mod program_surface_profile_paths_finished;
+pub mod program_surface_resources;
 pub mod program_surface_topology;
 pub mod program_variable_shell;
 pub mod program_vegetation;

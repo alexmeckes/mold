@@ -881,3 +881,14 @@ no implicit resampling occurs. Use complete count-checked face components and a
 frozen source longitudinal domain for deformation. Inspect incoming tangents,
 sweep averaged ring tangents and deformation outgoing segment frames are distinct
 contracts. Native recovery requires `path_shaping_v1`.
+
+
+### Rail-guided surfaces
+
+Use [rail-guided surfaces](rail-guided-surfaces.md) for explicit corner-preserving
+profile correspondence, physical-distance path lofts, two-rail sheets and open
+section sweeps. Discover each direct operation or named-resource action before
+authoring: profile seam offsets apply after winding normalization; two-rail
+section X is a width fraction, while open-sweep section X is physical distance.
+`inspect_program_profile` and `inspect_program_open_section` read f64 resources
+without publication. Native recovery requires `rail_guided_surfaces_v1`.

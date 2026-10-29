@@ -1073,6 +1073,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "rail_guided_surfaces_v1",
+        diagnostic: "profile correspondence and rail-guided surfaces require rail_guided_surfaces_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_rail_guided_surfaces,
+                uses_rail_guided_surfaces,
+                uses_rail_guided_surfaces,
+            )
+        },
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -3154,4 +3166,31 @@ fn uses_path_shaping<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed path shaping data serializes"))
+}
+
+fn uses_rail_guided_surfaces<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "resample_profile"
+                            | "define_open_section"
+                            | "profile_transition_resources"
+                            | "path_loft_resources"
+                            | "two_rail_sweep_resources"
+                            | "open_section_sweep_resources"
+                            | "profile_transition"
+                            | "path_loft"
+                            | "two_rail_sweep"
+                            | "open_section_sweep"
+                    )
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed rail surface data serializes"))
 }
