@@ -1,0 +1,23 @@
+Diff in /Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document/src/program.rs:2629:
+             Self::PathRepeatResource { .. }
+             | Self::PathDeformResource { .. }
+             | Self::CurveRepeatResource { .. } => {
+-                return Err(failure(
+-                    None,
+-                    "resource edit requires a local program step",
+-                ));
++                return Err(failure(None, "resource edit requires a local program step"));
+             }
+             Self::CurveRepeat { params } => SelectionOperation::CurveRepeat {
+                 params: params.compile(p)?,
+Diff in /Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu/tests/path_shaping.rs:1:
+ //! Composed named sampled paths must dispatch actual recipes and preserve details.
+-use mesh_document::{program::Program, Command, Document, Executor};
+-use mesh_gpu::{modeling::GpuModelExecutor, GpuContext};
+-use mesh_model::{evaluate_reference, OperationPlan, PolyMesh};
++use mesh_document::{Command, Document, Executor, program::Program};
++use mesh_gpu::{GpuContext, modeling::GpuModelExecutor};
++use mesh_model::{OperationPlan, PolyMesh, evaluate_reference};
+ use std::collections::{BTreeMap, BTreeSet};
+ struct Reference;
+ impl Executor for Reference {

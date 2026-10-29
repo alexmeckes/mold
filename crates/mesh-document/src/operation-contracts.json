@@ -16239,5 +16239,129 @@
       }
     },
     "example_context": "Standalone appending constructor; valid on an empty mesh."
+  },
+  "open_path_sweep": {
+    "selection": "appending owned profile constructor; no selection wrapper",
+    "native_capability": "path_shaping_v1",
+    "constraints": [
+      "2..64 finite path stations with nonzero chords. Appends a capped sweep of an owned profile with named holes. Existing sweep bounds, intersection and precision guards remain unchanged.",
+      "Initial_up projects to local profile Y. Interior ring tangents bisect neighboring unit chords. Twist is +/-3600 degrees with at most90 degrees per interval.",
+      "CPU scratch profile/topology/frame construction emits source-free recipes; configured executor constructs and full validation gates publication."
+    ],
+    "face_roles": [
+      "faces",
+      "start_cap",
+      "end_cap",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "surfaces.edge_<i>"
+    ],
+    "example": {
+      "kind": "open_path_sweep",
+      "parameters": {
+        "profile": {
+          "outer": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              0.25,
+              0.25
+            ]
+          },
+          "holes": []
+        },
+        "path": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            0,
+            0
+          ]
+        ],
+        "initial_up": [
+          0,
+          0,
+          1
+        ],
+        "twist_degrees": 0,
+        "material": 0
+      }
+    },
+    "example_context": "Standalone appending constructor; valid on an empty mesh."
+  },
+  "path_deform": {
+    "selection": "count-checked complete face components; at most65536 selected faces",
+    "native_capability": "path_shaping_v1",
+    "constraints": [
+      "Explicit f64 path of2..513 stations. Source anchor, forward/up, target up and increasing finite source domain are mandatory. Every selected vertex must lie inside the unchanged longitudinal domain.",
+      "stretch maps the source domain onto full sampled path length. preserve_distance uses source distance from domain start and requires domain length <=path length. No extrapolation or implicit resampling.",
+      "Transported piecewise segment frames: outgoing at internal stations, incoming at final endpoint. Preserves topology, IDs, UV0/UV1/colors, materials, shading and seam/crease attributes. Geometry normals follow transformed geometry.",
+      "No automatic triangulation or subdivision. Source polygons must remain valid and planar or satisfy their existing explicit fold policy. Every represented triangle must retain orientation under transported frames; full composed-mesh validation applies."
+    ],
+    "face_roles": [
+      "target"
+    ],
+    "vertex_roles": [
+      "target"
+    ],
+    "edge_roles": [
+      "target"
+    ],
+    "example": {
+      "kind": "path_deform",
+      "parameters": {
+        "faces": [
+          1
+        ],
+        "params": {
+          "path": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              4,
+              0,
+              0
+            ]
+          ],
+          "anchor": [
+            0,
+            0,
+            0
+          ],
+          "source_forward": [
+            1,
+            0,
+            0
+          ],
+          "source_up": [
+            0,
+            0,
+            1
+          ],
+          "target_up": [
+            0,
+            0,
+            1
+          ],
+          "source_domain": [
+            0,
+            4
+          ],
+          "length_policy": "stretch"
+        }
+      }
+    },
+    "example_context": "Illustrative IDs; select every face in complete components wholly inside the source longitudinal domain."
   }
 }

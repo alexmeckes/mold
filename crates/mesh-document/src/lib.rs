@@ -38,6 +38,7 @@ pub mod program_form_control;
 pub mod program_game;
 pub mod program_mesh_edit;
 pub mod program_organic;
+pub mod program_paths;
 pub mod program_planar_offset;
 pub mod program_plants;
 pub mod program_pockets;
@@ -885,6 +886,9 @@ pub enum SelectionOperation {
     SurfaceAttach {
         target_selection: String,
         params: mesh_model::surface_attach::SurfaceAttachParams,
+    },
+    PathDeform {
+        params: mesh_model::path_deform::PathDeformParams,
     },
     CurveRepeat {
         params: mesh_model::curve_repeat::CurveRepeatParams,
@@ -3071,6 +3075,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
                     )),
                 })
                 .collect::<Result<Vec<_>>>()?,
+            params: params.clone(),
+        },
+        SelectionOperation::PathDeform { params } => Operation::PathDeform {
+            faces: faces()?,
             params: params.clone(),
         },
         SelectionOperation::CurveRepeat { params } => Operation::CurveRepeat {

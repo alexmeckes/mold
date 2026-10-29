@@ -112,6 +112,14 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "native_capability": "reusable_resources_v1",
             "scope": "Earlier named definitions in the same program/body; no mesh IDs or output roles for definitions; consumers reuse existing ordinary geometry planners"
         },
+        "path_shaping": {
+            "program_actions": ["define_path", "sample_curve_path", "derive_path", "join_paths", "sweep_path_resources"],
+            "program_edits": ["path_deform_resource", "path_repeat_resource"],
+            "inspection": "inspect_program_path",
+            "native_capability": "path_shaping_v1",
+            "distance_metric": "sampled_polyline_arclength",
+            "scope": "Bounded open sampled paths; immutable f64 authoring with checked ordinary mesh consumers; CPU diagnostic inspection"
+        },
         "vegetation": ["branch_network","leaf_blade","frond","root_flare","branch_graph","shaped_leaf","plant_rosette"],
         "building_shell": ["wall_path", "building_roof", "stair_flights"],
         "inset_surface_region": "local tangent-miter source-triangle traces and interpolated-normal depth on 2..32-quad disks; no global chart; bounded widths and folds",

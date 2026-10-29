@@ -1,0 +1,36 @@
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 2m 16s
+     Running tests/curve_driven.rs (target/release/deps/curve_driven-46d395d7612b4fce)
+
+running 5 tests
+test derived_references_remain_earlier_and_local ... ok
+test malformed_unused_resources_and_oversized_consumers_reject ... ok
+test body_cannot_capture_outer_curve_and_trim_keeps_authored_domain ... ok
+test resource_loft_and_repeat_compile_into_legacy_consumers ... ok
+test derivation_samples_and_atomic_parameter_regeneration ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+
+     Running tests/path_resources.rs (target/release/deps/path_resources-5ce1f05bd3e06fc5)
+
+running 6 tests
+test sampled_cubics_split_join_and_offset_are_composable ... ok
+test wrong_kind_forward_scope_and_unused_lowering_fail_before_publication ... ok
+test named_paths_preserve_f64_distance_domains_and_recover_atomically ... ok
+test repeated_split_join_dependency_graph_has_bounded_resolution_work ... ok
+test sampled_path_consumers_generate_and_deform_named_meshes ... ok
+test authored_path_workflow_fixture_builds_with_reference_executor ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.80s
+
+     Running tests/reusable_resources.rs (target/release/deps/reusable_resources-a905f14c088094ab)
+
+running 5 tests
+test authored_shape_join_mismatch_is_rejected_before_f32_rounding ... ok
+test missing_wrong_kind_forward_and_invalid_unused_resources_are_atomic ... ok
+test curve_inspection_preserves_authored_f64_and_definitions_allocate_no_entities ... ok
+test body_resources_are_lexical_and_cannot_leak_or_be_mesh_targets ... ok
+test shared_resources_fan_out_and_recover_without_entity_outputs_for_definitions ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.62s
+

@@ -304,6 +304,14 @@ impl Session {
             Request::DescribeOperation { operation } => {
                 precise_session::describe_operation(self, &operation)?
             }
+            Request::InspectProgramPath {
+                program,
+                name,
+                distances,
+            } => {
+                json!({"published": false, "executor": "cpu_diagnostic", "path": name,
+                    "report": program.inspect_path(&name, &distances)?})
+            }
             Request::InspectProgramCurve { program, name } => {
                 json!({"published": false, "executor": "cpu_diagnostic", "curve": name,
                     "report": program.inspect_curve(&name)?})
@@ -750,6 +758,91 @@ fn main() {
 #[cfg(test)]
 mod resource_discovery_tests {
     use super::*;
+    #[test]
+    fn path_shaping_discovery_and_distance_inspection_are_read_only() {
+        let mut session = Session::new(true).unwrap();
+        let original = session.document.to_json().unwrap();
+        let contracts = mesh_document::schema::program_resource_contracts();
+        let program:mesh_document::program::Program=serde_json::from_value(json!({
+            "version":1,"parameters":{},"steps":[{"name":"path","action":contracts["define_path"]["example"]}]
+        })).unwrap();
+        let result = session
+            .execute(Request::InspectProgramPath {
+                program: program.clone(),
+                name: "path".into(),
+                distances: vec![0., 2., 3., 4.],
+            })
+            .unwrap();
+        assert_eq!(result["published"], false);
+        assert_eq!(result["executor"], "cpu_diagnostic");
+        assert_eq!(result["report"]["length"], 4.);
+        assert_eq!(
+            result["report"]["samples"][2]["position"],
+            json!([2., 1., 0.])
+        );
+        assert!(
+            session
+                .execute(Request::InspectProgramPath {
+                    program,
+                    name: "path".into(),
+                    distances: vec![4.1]
+                })
+                .is_err()
+        );
+        assert_eq!(session.document.to_json().unwrap(), original);
+        let command = agent_api::describe_command("inspect_program_path").unwrap();
+        assert_eq!(command["payload_field"], "report");
+        assert!(command["result_payload_schema"]["properties"]["samples"].is_object());
+        for kind in [
+            "define_path",
+            "sample_curve_path",
+            "derive_path",
+            "join_paths",
+            "sweep_path_resources",
+            "path_repeat_resource",
+            "path_deform_resource",
+        ] {
+            let r = session
+                .execute(Request::DescribeOperation {
+                    operation: kind.into(),
+                })
+                .unwrap();
+            assert_eq!(r["preflight_supported"], false);
+            assert!(r["schemas"]["operation"].is_null());
+            if kind.ends_with("_resource") {
+                serde_json::from_value::<mesh_document::program::Edit>(
+                    r["examples"]["program_edit"].clone(),
+                )
+                .unwrap();
+                assert_eq!(
+                    r["schemas"]["program_edit"]["properties"]["kind"]["const"],
+                    kind
+                );
+            } else {
+                serde_json::from_value::<mesh_document::program::Action>(
+                    r["examples"]["program_action"].clone(),
+                )
+                .unwrap();
+                assert_eq!(
+                    r["schemas"]["program_action"]["properties"]["kind"]["const"],
+                    kind
+                );
+            }
+        }
+        for kind in ["path_deform", "open_path_sweep"] {
+            let r = session
+                .execute(Request::DescribeOperation {
+                    operation: kind.into(),
+                })
+                .unwrap();
+            serde_json::from_value::<mesh_model::Operation>(r["contract"]["example"].clone())
+                .unwrap();
+            assert_eq!(
+                r["schemas"]["operation"]["properties"]["kind"]["const"],
+                kind
+            );
+        }
+    }
     #[test]
     fn reusable_resource_inspection_is_read_only_and_discovery_has_no_direct_form() {
         let mut session = Session::new(true).unwrap();

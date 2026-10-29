@@ -1,5 +1,25 @@
 # Recorded verification
 
+The [sampled path shaping workflow](../artifacts/path-shaping/README.md) passes
+baseline and shared radius/opening-width edits on explicit CPU reference and
+actual Apple M5 Pro / Metal with exact source meshes, IDs, assemblies and GLBs.
+It composes physical-distance splits, planar offset rails, exact endpoint joining,
+circular corner samples and deformation of an existing ribbed panel. Independent
+vertex and volume errors are at most 3.888252408046355e-6 and
+9.844870284547724e-7 under unchanged 0.0002 bounds; sampled station diagnostics
+pass 1e-12. The 200-vertex/396-triangle panel retains detail and attributes;
+physical openings and the final authored 0.02 world-Z gap pass scoped checks.
+An unrelated consumer remains exact under fresh IDs. **5 path geometry tests,
+6 deformation tests, 16 document/resource tests, 4 native/prefix/order tests,
+3 CLI tests, 1 schema test, 1 actual Metal GPU test and 317 Python tests** pass,
+plus formatting, strict workspace Clippy, release build and reference smoke.
+The paired workflow verifies 948 frozen source hashes and its executable hash,
+preview/replay, undo/redo, native recovery and GLB export. Earlier presentation
+overlap, fixture-count mistakes, canceled stale GPU work and failed format/Clippy
+checks remain separate from final acceptance. Visual review was unavailable
+because local browser use is disabled in Work settings; no visual acceptance is
+claimed. The full workspace runtime suite was not rerun. Optimization remains paused.
+
 The [curve-driven walkway workflow](../artifacts/curve-driven-modeling/README.md)
 passes baseline and shared bend/rail-section edits on explicit CPU reference and
 actual Apple M5 Pro / Metal, with exact source meshes, IDs, assemblies and GLBs.

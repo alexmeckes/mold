@@ -143,6 +143,12 @@ pub(crate) enum Request {
     DescribeOperation {
         operation: String,
     },
+    InspectProgramPath {
+        program: mesh_document::program::Program,
+        name: String,
+        #[serde(default)]
+        distances: Vec<f64>,
+    },
     InspectProgramCurve {
         program: mesh_document::program::Program,
         name: String,

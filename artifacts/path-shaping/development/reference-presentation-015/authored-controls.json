@@ -1,0 +1,10 @@
+{
+  "baseline": {
+    "radius": 0.75,
+    "opening_width": 0.6
+  },
+  "changed": {
+    "radius": 1.0,
+    "opening_width": 1.0
+  }
+}

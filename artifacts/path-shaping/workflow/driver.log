@@ -1,0 +1,8 @@
+reference: constructing baseline
+reference: baseline passed
+reference: constructing changed
+reference: changed passed
+gpu: constructing baseline
+gpu: baseline passed
+gpu: constructing changed
+gpu: changed passed

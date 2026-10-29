@@ -22,13 +22,17 @@ pub struct SweepShape {
 pub(crate) fn is_definition(action: &Action) -> bool {
     matches!(
         action,
-        Action::DefineCurve { .. }
+        Action::DefinePath { .. }
+            | Action::SampleCurvePath { .. }
+            | Action::DerivePath { .. }
+            | Action::JoinPaths { .. }
+            | Action::DefineCurve { .. }
             | Action::DefineClosedCurve { .. }
             | Action::DeriveCurve { .. }
             | Action::DefineProfile { .. }
     )
 }
-fn resolve<'a>(p: &'a Program, consumer: &str, name: &str) -> Result<&'a Action> {
+pub(crate) fn resolve<'a>(p: &'a Program, consumer: &str, name: &str) -> Result<&'a Action> {
     let consumer_index = p
         .steps
         .iter()
@@ -329,7 +333,7 @@ pub(crate) fn loft(
         })
         .collect()
 }
-fn authored(
+pub(crate) fn authored(
     p: &Program,
     name: &str,
     depth: usize,
@@ -421,7 +425,7 @@ fn authored(
         _ => Err(failure(Some(name), "expected curve definition")),
     }
 }
-fn sample_authored(
+pub(crate) fn sample_authored(
     spans: &[mesh_model::authored_curve::AuthoredSpan],
     closed: bool,
 ) -> Result<mesh_model::authored_curve::Report> {
@@ -453,6 +457,12 @@ pub(crate) fn compile_edit(
     p: &Program,
     consumer: &str,
 ) -> Result<crate::SelectionOperation> {
+    if let crate::program::Edit::PathRepeatResource { path, params } = edit {
+        return crate::program_paths::compile_repeat(p, consumer, path, params);
+    }
+    if let crate::program::Edit::PathDeformResource { path, params } = edit {
+        return crate::program_paths::compile_deform(p, consumer, path, params);
+    }
     let crate::program::Edit::CurveRepeatResource { curve, params } = edit else {
         return edit.compile(p);
     };

@@ -426,6 +426,39 @@ fn apply_impl(
 }
 
 /// Owned profile constructor using the unchanged bounded closed-polyline sweep planner.
+pub(crate) fn append_open(
+    source: &PolyMesh,
+    profile: &Profile,
+    path: &[[f32; 3]],
+    up: [f32; 3],
+    twist: f32,
+    material: u32,
+) -> Result<OperationPlan, ModelError> {
+    let mut section = PolyMesh::default();
+    profile::append(&mut section, profile)?;
+    rebuild_edges(&mut section)?;
+    validate(&section)?;
+    let face = *section.faces.keys().next().unwrap();
+    section.faces.get_mut(&face).unwrap().material = material;
+    let planned = plan(
+        &section,
+        &Operation::Sweep {
+            face,
+            path: path.to_vec(),
+            initial_up: up,
+            twist_degrees: twist,
+        },
+    )?;
+    let mesh = evaluate_reference(&planned)?;
+    detail_plan::append_sweep_output(
+        source,
+        multi_sweep::Output {
+            mesh,
+            roles: planned.output_roles,
+        },
+    )
+}
+
 pub(crate) fn append_closed(
     source: &PolyMesh,
     profile: &Profile,

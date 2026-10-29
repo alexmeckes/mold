@@ -3,6 +3,7 @@
 pub mod adaptive_quad_bridge;
 pub mod arap_deform;
 pub mod authored_curve;
+pub mod authored_path;
 pub mod authored_surface_profiles;
 pub mod branch_graph;
 pub mod branch_network;
@@ -18,6 +19,7 @@ pub mod character_weights;
 pub mod connected_quad_bevel;
 pub mod frond;
 pub mod leaf_blade;
+pub mod path_deform;
 pub mod plant_rosette;
 pub mod quad_bevel_route;
 pub mod quad_bevel_route_controls;
@@ -1203,6 +1205,13 @@ pub enum Operation {
         wall: f32,
         floor: f32,
     },
+    OpenPathSweep {
+        profile: Profile,
+        path: Vec<[f32; 3]>,
+        initial_up: [f32; 3],
+        twist_degrees: f32,
+        material: u32,
+    },
     ClosedCurveSweep {
         profile: Profile,
         path: Vec<[f32; 3]>,
@@ -1352,6 +1361,10 @@ pub enum Operation {
     ShellFinish {
         faces: Vec<FaceId>,
         params: shell_finish::ShellParams,
+    },
+    PathDeform {
+        faces: Vec<FaceId>,
+        params: path_deform::PathDeformParams,
     },
     CurveRepeat {
         faces: Vec<FaceId>,
@@ -2784,6 +2797,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::Conform { .. }
                 | Operation::ConformSurface { .. }
                 | Operation::MultiSweep { .. }
+                | Operation::OpenPathSweep { .. }
                 | Operation::ClosedCurveSweep { .. }
                 | Operation::ShellFinish { .. }
                 | Operation::FittedPanel { .. }
@@ -2796,6 +2810,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::PathFeature { .. }
                 | Operation::ProfilePocket { .. }
                 | Operation::IntegratedPanelSeat { .. }
+                | Operation::PathDeform { .. }
                 | Operation::CurveRepeat { .. }
                 | Operation::SurfaceAttach { .. }
                 | Operation::SurfaceRegion { .. }
@@ -3251,6 +3266,22 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 &mut provenance,
             )?);
         }
+        Operation::OpenPathSweep {
+            profile,
+            path,
+            initial_up,
+            twist_degrees,
+            material,
+        } => {
+            return sweep::append_open(
+                source,
+                profile,
+                path,
+                *initial_up,
+                *twist_degrees,
+                *material,
+            );
+        }
         Operation::ClosedCurveSweep {
             profile,
             path,
@@ -3535,6 +3566,9 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         Operation::ShellFinish { faces, params } => {
             let out = shell_finish::finish(source, faces, params)?;
             return detail_plan::finish(source, out.mesh, out.roles, out.provenance);
+        }
+        Operation::PathDeform { faces, params } => {
+            return path_deform::build(source, faces, params);
         }
         Operation::CurveRepeat { faces, params } => {
             let out =

@@ -1061,6 +1061,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "path_shaping_v1",
+        diagnostic: "sampled path shaping and mesh path deformation require path_shaping_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_path_shaping,
+                uses_path_shaping,
+                uses_path_shaping,
+            )
+        },
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -3116,4 +3128,30 @@ fn uses_curve_driven<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed curve driven data serializes"))
+}
+
+fn uses_path_shaping<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "define_path"
+                            | "sample_curve_path"
+                            | "derive_path"
+                            | "join_paths"
+                            | "sweep_path_resources"
+                            | "path_repeat_resource"
+                            | "path_deform_resource"
+                            | "path_deform"
+                            | "open_path_sweep"
+                    )
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed path shaping data serializes"))
 }

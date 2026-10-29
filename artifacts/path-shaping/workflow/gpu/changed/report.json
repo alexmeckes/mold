@@ -1,0 +1,147 @@
+{
+  "checks": {
+    "left": {
+      "counts": [
+        44,
+        124,
+        82
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.03511158018694882,
+      "max_position_error": 9.432690575295055e-07,
+      "expected_volume": 0.03511158616369594,
+      "volume_error": 5.976747118052739e-09,
+      "negative_displacement_calibration_rejected": true
+    },
+    "before": {
+      "counts": [
+        8,
+        16,
+        10
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.004899999520182607,
+      "max_position_error": 3.725290298461914e-09,
+      "expected_volume": 0.004900000041723233,
+      "volume_error": 5.215406257905175e-10,
+      "negative_displacement_calibration_rejected": true,
+      "measured_opening_width": 1.0
+    },
+    "after": {
+      "counts": [
+        44,
+        124,
+        82
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.029160914175492714,
+      "max_position_error": 1.932186165731764e-06,
+      "expected_volume": 0.02916092113043925,
+      "volume_error": 6.954946535353557e-09,
+      "negative_displacement_calibration_rejected": true
+    },
+    "conduit": {
+      "counts": [
+        44,
+        124,
+        82
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.10883223874566816,
+      "max_position_error": 3.856367655430404e-06,
+      "expected_volume": 0.10883255713283312,
+      "volume_error": 3.1838716495202757e-07,
+      "negative_displacement_calibration_rejected": true,
+      "sampled_world_z_rib_gap": 0.02000000700354576
+    },
+    "panel": {
+      "counts": [
+        200,
+        594,
+        396
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.2729056483561267,
+      "max_position_error": 3.6136327281610647e-06,
+      "expected_volume": 0.27290466386909823,
+      "volume_error": 9.844870284547724e-07,
+      "rib_height": 0.12,
+      "all_source_details_preserved_by_per_vertex_oracle": true,
+      "negative_displacement_calibration_rejected": true
+    },
+    "unrelated": {
+      "counts": [
+        8,
+        16,
+        10
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.06000000327825556,
+      "max_position_error": 0.0,
+      "expected_volume": 0.0600000032782555,
+      "volume_error": 6.245004513516506e-17,
+      "negative_displacement_calibration_rejected": true
+    }
+  },
+  "checkpoint": {
+    "bytes": 907804,
+    "discarded_redo_entries": 0,
+    "discarded_undo_entries": 2,
+    "document_id": "a5588e1562126d96a228474129f2bf8e",
+    "historical_replay_retained": false,
+    "history_policy": "current_state",
+    "retired_requests": 2,
+    "revision": 4,
+    "file": {
+      "bytes": 907804,
+      "sha256": "c41f7e64775c08862185a3c6cb9f6a3c9c892034050c92e696696ccc7083797a",
+      "path": "editable.native.json.gz",
+      "compressed_bytes": 35743
+    },
+    "scope": "Same save_current policy for both cases; exact mesh/IDs/revision restored, accumulated history intentionally omitted in copy"
+  },
+  "recovery": {
+    "exact_saved_mesh_and_ids": true,
+    "exact_saved_revision": 4,
+    "exact_assembly": true,
+    "retired_request_rejected": true,
+    "retired_request_count": 2,
+    "history_base_revision": 4,
+    "undo_redo_unavailable": true,
+    "history_policy": "current_state; historical requests retained as rejection barriers"
+  },
+  "glb": {
+    "full": {
+      "bytes": 103836,
+      "meshes": 6,
+      "sha256": "55d3299743eaa7eaa3875e20f9881650fb9473477154942a051d3df45eba98cc"
+    }
+  },
+  "private_preview_commit": true,
+  "live_undo_redo_after_save": true,
+  "live_replay_after_save": true
+}

@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 52.86s
+     Running unittests src/lib.rs (target/release/deps/mesh_model-3d13dbda5d4a6b75)
+
+running 5 tests
+test authored_path::tests::chord_distance_split_preserves_corner_and_exact_endpoints ... ok
+test authored_path::tests::nearparallel_interior_crossing_is_rejected ... ok
+test authored_path::tests::rejects_crossings_and_nonexact_join ... ok
+test authored_path::tests::bevel_plane_and_shared_radius_guards ... ok
+test authored_path::tests::offset_and_circle_have_independent_coordinates ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 242 filtered out; finished in 0.00s
+

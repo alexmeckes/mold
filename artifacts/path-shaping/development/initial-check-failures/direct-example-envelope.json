@@ -1,0 +1,81 @@
+{
+  "requests": [
+    {
+      "command": "apply",
+      "request_id": "open-path-example",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "kind": "operation",
+          "operation": {
+            "kind": "open_path_sweep",
+            "parameters": {
+              "profile": {
+                "outer": {
+                  "kind": "rectangle",
+                  "center": [
+                    0,
+                    0
+                  ],
+                  "size": [
+                    0.25,
+                    0.25
+                  ]
+                },
+                "holes": []
+              },
+              "path": [
+                [
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  0,
+                  0
+                ]
+              ],
+              "initial_up": [
+                0,
+                0,
+                1
+              ],
+              "twist_degrees": 0,
+              "material": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "command": "get_mesh"
+    }
+  ],
+  "responses": [
+    {
+      "diagnostic": {
+        "code": "invalid_json",
+        "column": 0,
+        "condition": "missing field `command`",
+        "line": 0
+      },
+      "error": "missing field `command`",
+      "ok": false,
+      "revision": 0
+    },
+    {
+      "ok": true,
+      "result": {
+        "mesh": {
+          "edges": {},
+          "faces": {},
+          "next_id": 1,
+          "vertices": {}
+        }
+      }
+    }
+  ],
+  "exit_code": 0,
+  "stderr": ""
+}

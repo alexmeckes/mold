@@ -867,3 +867,17 @@ Closed sweep frames use averaged chord tangents with projected `initial_up` as
 local Y; open cubic sweeps use cubic tangents with projected `up` as local X.
 The direct `closed_curve_sweep` constructor takes an explicit sampled cyclic path.
 Native recovery requires `curve_driven_modeling_v1`.
+
+
+### Sampled path shaping
+
+Use [sampled paths](path-shaping.md) for physical chord-distance edits, planar
+offsets, exact endpoint joins, rounded corners and bending existing detailed meshes.
+Discover `define_path`, `sample_curve_path`, `derive_path`, `join_paths`,
+`sweep_path_resources`, `path_repeat_resource` and `path_deform_resource`.
+`inspect_program_path` reads f64 stations, sampled length and distance samples
+without publishing geometry. Consumers have their own smaller station budgets;
+no implicit resampling occurs. Use complete count-checked face components and a
+frozen source longitudinal domain for deformation. Inspect incoming tangents,
+sweep averaged ring tangents and deformation outgoing segment frames are distinct
+contracts. Native recovery requires `path_shaping_v1`.

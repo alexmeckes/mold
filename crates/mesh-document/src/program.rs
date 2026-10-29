@@ -84,6 +84,20 @@ pub struct Step {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    DefinePath {
+        points: Vec<[Scalar; 3]>,
+    },
+    SampleCurvePath {
+        curve: String,
+    },
+    DerivePath {
+        path: String,
+        edit: crate::program_paths::PathEdit,
+    },
+    JoinPaths {
+        first: String,
+        second: String,
+    },
     DefineCurve {
         spans: Vec<crate::program_resources::CurveSpan>,
     },
@@ -110,6 +124,13 @@ pub enum Action {
     DefineProfile {
         outer: ProfileShape,
         holes: Vec<ProfileHole>,
+    },
+    SweepPathResources {
+        path: String,
+        profile: String,
+        up: [Scalar; 3],
+        capped: bool,
+        material: u32,
     },
     SweepResources {
         curve: String,
@@ -918,6 +939,14 @@ pub enum Edit {
     },
     CurveRepeat {
         params: Box<crate::program_detail::CurveRepeat>,
+    },
+    PathRepeatResource {
+        path: String,
+        params: Box<crate::program_resources::CurveRepeatResource>,
+    },
+    PathDeformResource {
+        path: String,
+        params: Box<crate::program_paths::PathDeformResource>,
     },
     CurveRepeatResource {
         curve: String,
@@ -2597,11 +2626,10 @@ impl Edit {
                 target_selection: target_selection.clone(),
                 params: params.compile(p)?,
             },
-            Self::CurveRepeatResource { .. } => {
-                return Err(failure(
-                    None,
-                    "resource repeat requires a local program step",
-                ));
+            Self::PathRepeatResource { .. }
+            | Self::PathDeformResource { .. }
+            | Self::CurveRepeatResource { .. } => {
+                return Err(failure(None, "resource edit requires a local program step"));
             }
             Self::CurveRepeat { params } => SelectionOperation::CurveRepeat {
                 params: params.compile(p)?,
@@ -2906,6 +2934,13 @@ impl Program {
                     return Err(failure(Some(&step.name), "duplicate or invalid step name"));
                 }
                 match &step.action {
+                    Action::DefinePath { .. }
+                    | Action::SampleCurvePath { .. }
+                    | Action::DerivePath { .. }
+                    | Action::JoinPaths { .. } => {
+                        crate::program_paths::validate_definition(self, &step.name)?;
+                        resource_names.insert(step.name.clone());
+                    }
                     Action::DefineCurve { spans } => {
                         crate::program_resources::validate_curve(spans, self)?;
                         resource_names.insert(step.name.clone());
@@ -3651,6 +3686,21 @@ impl Step {
                 sections: crate::program_resources::loft(p, &self.name, sections)?,
                 material: *material,
             }),
+            Action::SweepPathResources {
+                path,
+                profile,
+                up,
+                capped,
+                material,
+            } => Ok(Constructor::Mechanical(crate::program_paths::sweep(
+                self.name.as_str(),
+                p,
+                path,
+                profile,
+                up,
+                *capped,
+                *material,
+            )?)),
             Action::SweepResources {
                 curve,
                 profile,
@@ -3898,12 +3948,17 @@ impl Step {
             | Action::BuildingRoof { .. }
             | Action::StairFlights { .. }
             | Action::MultiSweep { .. }
+            | Action::DefinePath { .. }
+            | Action::SampleCurvePath { .. }
+            | Action::DerivePath { .. }
+            | Action::JoinPaths { .. }
             | Action::DefineClosedCurve { .. }
             | Action::DeriveCurve { .. }
             | Action::ClosedSweepResources { .. }
             | Action::LoftResources { .. }
             | Action::DefineCurve { .. }
             | Action::DefineProfile { .. }
+            | Action::SweepPathResources { .. }
             | Action::SweepResources { .. }
             | Action::AppendProfileResource { .. }
             | Action::PlaneCut { .. }

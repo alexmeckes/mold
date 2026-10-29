@@ -391,5 +391,189 @@
         "keep_original": false
       }
     }
+  },
+  "define_path": {
+    "scope": "program_action_only",
+    "native_capability": "path_shaping_v1",
+    "guide": "docs/path-shaping.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles. All definitions validate even when unused; authored f64 and checked f32 path validation both apply.",
+      "Open sampled paths contain 2..513 stations. Distances measure represented polyline chords, not analytic cubic length. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
+      "Authored coordinates define an open polyline; corners may be sharp."
+    ],
+    "example": {
+      "kind": "define_path",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ],
+        [
+          2,
+          2,
+          0
+        ]
+      ]
+    }
+  },
+  "sample_curve_path": {
+    "scope": "program_action_only",
+    "native_capability": "path_shaping_v1",
+    "guide": "docs/path-shaping.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles. All definitions validate even when unused; authored f64 and checked f32 path validation both apply.",
+      "Open sampled paths contain 2..513 stations. Distances measure represented polyline chords, not analytic cubic length. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
+      "Copies the explicit stations of an earlier open named cubic curve. Does not change its sampling counts or claim bounded-error analytic arclength."
+    ],
+    "example": {
+      "kind": "sample_curve_path",
+      "curve": "curve"
+    }
+  },
+  "derive_path": {
+    "scope": "program_action_only",
+    "native_capability": "path_shaping_v1",
+    "guide": "docs/path-shaping.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles. All definitions validate even when unused; authored f64 and checked f32 path validation both apply.",
+      "Open sampled paths contain 2..513 stations. Distances measure represented polyline chords, not analytic cubic length. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
+      "Trim and split use physical sampled distances; split selects before/after and requires an interior distance. Join source definitions with join_paths to retain both halves.",
+      "Offset requires an explicit plane normal, signed left distance, miter limit or bevel joins, and butt or nonnegative tangent extensions. Inside bevel corners intersect supporting lines; outside corners emit a bevel. Collapse, reversal, miter overflow and crossing reject.",
+      "Fillet uses an explicit plane normal, positive circular radius and 2..128 intervals per corner. Incident segment cut distances must fit strictly; no automatic radius reduction. Sampled arc lengths are chord lengths."
+    ],
+    "example": {
+      "kind": "derive_path",
+      "path": "path",
+      "edit": {
+        "kind": "trim",
+        "start": 0.5,
+        "end": 2.5
+      }
+    }
+  },
+  "join_paths": {
+    "scope": "program_action_only",
+    "native_capability": "path_shaping_v1",
+    "guide": "docs/path-shaping.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles. All definitions validate even when unused; authored f64 and checked f32 path validation both apply.",
+      "Open sampled paths contain 2..513 stations. Distances measure represented polyline chords, not analytic cubic length. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
+      "Ordered endpoints must match exactly in authored f64. The shared endpoint occurs once; no welding of mesh entities or implicit connector."
+    ],
+    "example": {
+      "kind": "join_paths",
+      "first": "before",
+      "second": "after"
+    }
+  },
+  "sweep_path_resources": {
+    "scope": "program_action_only",
+    "native_capability": "path_shaping_v1",
+    "guide": "docs/path-shaping.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles. All definitions validate even when unused; authored f64 and checked f32 path validation both apply.",
+      "Open sampled paths contain 2..513 stations. Distances measure represented polyline chords, not analytic cubic length. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
+      "Owned profile and sampled path use open_path_sweep, retaining existing sweep topology, frame, precision, intersection and attribute guards. Projected up is local profile Y. Only capped:true is supported."
+    ],
+    "example": {
+      "kind": "sweep_path_resources",
+      "path": "path",
+      "profile": "section",
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "capped": true,
+      "material": 0
+    }
+  },
+  "path_deform_resource": {
+    "scope": "program_edit_only",
+    "native_capability": "path_shaping_v1",
+    "guide": "docs/path-shaping.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles. All definitions validate even when unused; authored f64 and checked f32 path validation both apply.",
+      "Open sampled paths contain 2..513 stations. Distances measure represented polyline chords, not analytic cubic length. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
+      "Count-checked complete face components deform through path_deform. Preserves IDs, connectivity and corner/edge attributes. Source longitudinal domain is frozen; no extrapolation. Stretch maps the full domain onto path length; PreserveDistance maps source distances unchanged.",
+      "Frames parallel-transport segment tangents. At interior knots the outgoing segment frame applies; final endpoint uses incoming frame. No automatic subdivision: polygons outside existing planarity or explicit fold policy and reversed represented triangles reject."
+    ],
+    "example": {
+      "kind": "path_deform_resource",
+      "path": "path",
+      "params": {
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "source_forward": [
+          1,
+          0,
+          0
+        ],
+        "source_up": [
+          0,
+          0,
+          1
+        ],
+        "target_up": [
+          0,
+          0,
+          1
+        ],
+        "source_domain": [
+          0,
+          4
+        ],
+        "length_policy": "stretch"
+      }
+    }
+  },
+  "path_repeat_resource": {
+    "scope": "program_edit_only",
+    "native_capability": "path_shaping_v1",
+    "guide": "docs/path-shaping.md",
+    "constraints": [
+      "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles. All definitions validate even when unused; authored f64 and checked f32 path validation both apply.",
+      "Open sampled paths contain 2..513 stations. Distances measure represented polyline chords, not analytic cubic length. No implicit snapping, curve fitting or resampling. Invalid domains, collapsed chords, reversals and self-contact reject.",
+      "Count-checked complete components use existing curve_repeat controls and guards, including its narrower sampled-path limit. Copies are separate geometry; no welded joints or collision guarantee."
+    ],
+    "example": {
+      "kind": "path_repeat_resource",
+      "path": "path",
+      "params": {
+        "distribution": {
+          "Count": {
+            "count": 2
+          }
+        },
+        "start_margin": 0,
+        "end_margin": 0,
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "source_forward": [
+          0,
+          0,
+          1
+        ],
+        "source_up": [
+          0,
+          1,
+          0
+        ],
+        "orientation": "Fixed",
+        "keep_original": false
+      }
+    }
   }
 }

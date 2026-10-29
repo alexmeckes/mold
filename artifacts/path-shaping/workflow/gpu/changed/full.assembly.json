@@ -1,0 +1,252 @@
+{
+  "parts": [
+    {
+      "name": "left",
+      "selection": "left.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "before",
+      "selection": "before.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "after",
+      "selection": "after.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "conduit",
+      "selection": "conduit.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "panel",
+      "selection": "panel.target",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "unrelated",
+      "selection": "unrelated.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "left",
+      "part": "left",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -16,
+            0,
+            0.4
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "before",
+      "part": "before",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -32,
+            0,
+            0.4
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "after",
+      "part": "after",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -48,
+            0,
+            0.4
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "conduit",
+      "part": "conduit",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -64,
+            0,
+            0.2
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "panel",
+      "part": "panel",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -80,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "unrelated",
+      "part": "unrelated",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -96,
+            2,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              1
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

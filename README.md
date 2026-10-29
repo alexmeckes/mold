@@ -69,6 +69,9 @@ regeneration and read-only curve sample inspection.
 [Curve-driven modeling](docs/curve-driven-modeling.md) adds immutable trim/split/reverse
 recipes, closed cubic sweep resources, repetition along shared paths and lofts
 between named sections.
+[Sampled path shaping](docs/path-shaping.md) adds physical-distance trims and splits,
+planar offsets, rounded polyline corners and topology-preserving mesh deformation
+along named paths.
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 

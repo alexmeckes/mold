@@ -1,6 +1,17 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [curve-driven modeling](curve-driven-modeling.md): f64
+Current work: [sampled path shaping](path-shaping.md): physical-distance sample,
+trim and split, planar offsets, exact endpoint joining, sampled circular corner
+fillets and deformation of an existing ribbed panel along a named path. The
+service corridor passes baseline/changed variants on CPU reference and actual
+Apple M5 Pro / Metal with exact meshes, IDs, assemblies and GLBs.
+[Retained evidence](../artifacts/path-shaping/README.md) records independent vertex,
+volume, physical opening and sampled vertical-gap checks, 948 frozen source
+hashes and recovery. Focused CPU/document/native/CLI and Metal tests pass;
+317 Python tests and quick integration pass. Visual review remains unavailable;
+the full workspace runtime suite was not rerun. Optimization remains paused.
+
+Previous work: [curve-driven modeling](curve-driven-modeling.md): f64
 trim/split/reverse derivations, closed cubic sweeps, named-curve repetition and
 named-profile lofts. The editable walkway passes baseline/changed variants on
 CPU reference and actual Apple M5 Pro / Metal with exact meshes, IDs, assemblies
