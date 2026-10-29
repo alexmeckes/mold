@@ -1,0 +1,12 @@
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+    Finished `release` profile [optimized] target(s) in 32.73s
+     Running tests/connected_surfaces.rs (target/release/deps/connected_surfaces-d1c228b5cbe3d22c)
+
+running 2 tests
+actual connected surfaces adapter: AdapterInfo { name: "Apple M5 Pro", vendor: 0, device: 0, device_type: IntegratedGpu, device_pci_bus_id: "", driver: "", driver_info: "", backend: Metal, subgroup_min_size: 4, subgroup_max_size: 64, transient_saves_memory: Some(true), limit_bucket: None }
+test reference_connected_surfaces_regenerate_and_preserve_welded_sources ... ok
+actual connected surfaces GPU recipe dispatches: 31
+test actual_gpu_connected_surfaces_match_reference_after_regeneration ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.69s
+

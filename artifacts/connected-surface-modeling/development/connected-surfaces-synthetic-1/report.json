@@ -1,0 +1,430 @@
+{
+  "status": "synthetic_calibration_only",
+  "executor": "Python3; no native CLI/model/GPU execution",
+  "frozen_tolerances": {
+    "position": 2e-05,
+    "area": 0.0002,
+    "volume": 2e-05,
+    "thickness": 8e-07
+  },
+  "source_sha256": {
+    "scripts/connected_surface_canopy.py": "91d66bb7e06f42e73bf38a42f4562d4a88ae9e4576965c0b7fb83b5c90578d7e",
+    "scripts/verify_connected_surfaces.py": "5ce955219a1e9fe0a44a53ebc58a2d3e7cb8b0e8c29c3c2cb690c7473f880ac9",
+    "scripts/test_connected_surfaces.py": "6490b0bc4fa57e23c4a20e9c4c545a8581d7255aaa6b2fd01f5fdac5cbb8df87",
+    "docs/examples/connected-surfaces/program.json": "45704a060e96fe7048f73c4b1de9e3076e577f649acd3056aac2407ff5d9f259"
+  },
+  "source_hashes_verified_after_run": true,
+  "reports": {
+    "baseline": {
+      "controls": {
+        "width": 4.0,
+        "curvature": 0.3,
+        "fascia_drop": 0.4,
+        "lip_width": 0.2,
+        "roof_thickness": 0.1,
+        "gutter_start_width": 0.3,
+        "gutter_end_width": 0.4,
+        "gutter_start_depth": 0.15,
+        "gutter_end_depth": 0.2
+      },
+      "cases": {
+        "f64": {
+          "stages": {
+            "before_stage": {
+              "maximum_paired_normal_thickness_residual": 1.5265566588595902e-16,
+              "thickness_tolerance": 8e-07,
+              "thickness_passed": true,
+              "worst_witness": {
+                "pair_index": 33,
+                "front_vertex": "34",
+                "back_vertex": "69",
+                "front": [
+                  2.7926725774953005,
+                  5.9267257749530025,
+                  -0.38900886624295045
+                ],
+                "back": [
+                  2.722006052161543,
+                  5.923192448686315,
+                  -0.45967539157670784
+                ],
+                "normal": [
+                  0.706665253337573,
+                  0.03533326266687875,
+                  0.7066652533375738
+                ],
+                "measured_normal_thickness": 0.10000000000000016,
+                "authored_thickness": 0.1,
+                "expected_front": [
+                  2.7926725774953005,
+                  5.9267257749530025,
+                  -0.38900886624295045
+                ],
+                "expected_back": [
+                  2.722006052161543,
+                  5.923192448686315,
+                  -0.45967539157670784
+                ]
+              },
+              "maximum_position_error": 0.0,
+              "expected_surface_area": 64.5721509773646,
+              "surface_area": 64.5721509773646,
+              "area_error": 0.0,
+              "expected_volume": 3.032503497322202,
+              "signed_volume": 3.032503497322202,
+              "volume_error": 0.0
+            },
+            "after_stage": {
+              "maximum_paired_normal_thickness_residual": 1.8318679906315083e-15,
+              "thickness_tolerance": 8e-07,
+              "thickness_passed": true,
+              "worst_witness": {
+                "pair_index": 26,
+                "front_vertex": "27",
+                "back_vertex": "62",
+                "front": [
+                  18.645052228103765,
+                  4.4505222810376335,
+                  -0.1675783421556451
+                ],
+                "back": [
+                  18.574345508348216,
+                  4.4494641870809,
+                  -0.23828506191119142
+                ],
+                "normal": [
+                  0.7070671975554628,
+                  0.010580939567337622,
+                  0.7070671975554633
+                ],
+                "measured_normal_thickness": 0.10000000000000184,
+                "authored_thickness": 0.1,
+                "expected_front": [
+                  18.645052228103765,
+                  4.4505222810376335,
+                  -0.1675783421556451
+                ],
+                "expected_back": [
+                  18.574345508348216,
+                  4.4494641870809,
+                  -0.23828506191119142
+                ]
+              },
+              "maximum_position_error": 0.0,
+              "expected_surface_area": 64.5721509773646,
+              "surface_area": 64.5721509773646,
+              "area_error": 0.0,
+              "expected_volume": 3.032503497322202,
+              "signed_volume": 3.0325034973221974,
+              "volume_error": 4.440892098500626e-15
+            }
+          },
+          "full_geometry_gate": {
+            "status": "passed"
+          }
+        },
+        "synthetic_f32": {
+          "stages": {
+            "before_stage": {
+              "maximum_paired_normal_thickness_residual": 8.171693453851159e-08,
+              "thickness_tolerance": 8e-07,
+              "thickness_passed": true,
+              "worst_witness": {
+                "pair_index": 12,
+                "front_vertex": "13",
+                "back_vertex": "48",
+                "front": [
+                  2.3476202487945557,
+                  1.476203441619873,
+                  -0.1785694807767868
+                ],
+                "back": [
+                  2.2775075435638428,
+                  1.4891797304153442,
+                  -0.24868230521678925
+                ],
+                "normal": [
+                  0.7011282265886294,
+                  -0.1297629367784439,
+                  0.7011282265886299
+                ],
+                "measured_normal_thickness": 0.09999991828306547,
+                "authored_thickness": 0.1,
+                "expected_front": [
+                  2.347620349391537,
+                  1.4762034939153688,
+                  -0.1785694759126947
+                ],
+                "expected_back": [
+                  2.2775075267326743,
+                  1.4891797875932131,
+                  -0.24868229857155771
+                ]
+              },
+              "maximum_position_error": 2.3651714631256482e-07,
+              "expected_surface_area": 64.5721509773646,
+              "surface_area": 64.5721521863727,
+              "area_error": 1.2090081042970269e-06,
+              "expected_volume": 3.032503497322202,
+              "signed_volume": 3.0325035724946594,
+              "volume_error": 7.517245759203206e-08
+            },
+            "after_stage": {
+              "maximum_paired_normal_thickness_residual": 5.228048133854024e-07,
+              "thickness_tolerance": 8e-07,
+              "thickness_passed": true,
+              "worst_witness": {
+                "pair_index": 33,
+                "front_vertex": "34",
+                "back_vertex": "69",
+                "front": [
+                  18.792673110961914,
+                  5.9267258644104,
+                  -0.38900887966156006
+                ],
+                "back": [
+                  18.72200584411621,
+                  5.923192501068115,
+                  -0.4596754014492035
+                ],
+                "normal": [
+                  0.706665253337573,
+                  0.03533326266687875,
+                  0.7066652533375738
+                ],
+                "measured_normal_thickness": 0.10000052280481339,
+                "authored_thickness": 0.1,
+                "expected_front": [
+                  18.7926725774953,
+                  5.9267257749530025,
+                  -0.38900886624295045
+                ],
+                "expected_back": [
+                  18.722006052161543,
+                  5.923192448686315,
+                  -0.45967539157670784
+                ]
+              },
+              "maximum_position_error": 9.203159621051782e-07,
+              "expected_surface_area": 64.5721509773646,
+              "surface_area": 64.57215046278299,
+              "area_error": 5.14581614652343e-07,
+              "expected_volume": 3.032503497322202,
+              "signed_volume": 3.0325042618493994,
+              "volume_error": 7.645271975498247e-07
+            }
+          },
+          "full_geometry_gate": {
+            "status": "passed"
+          }
+        }
+      }
+    },
+    "changed": {
+      "controls": {
+        "width": 5.0,
+        "curvature": 0.5,
+        "fascia_drop": 0.5,
+        "lip_width": 0.3,
+        "roof_thickness": 0.12,
+        "gutter_start_width": 0.35,
+        "gutter_end_width": 0.5,
+        "gutter_start_depth": 0.16,
+        "gutter_end_depth": 0.25
+      },
+      "cases": {
+        "f64": {
+          "stages": {
+            "before_stage": {
+              "maximum_paired_normal_thickness_residual": 1.3877787807814457e-16,
+              "thickness_tolerance": 8e-07,
+              "thickness_passed": true,
+              "worst_witness": {
+                "pair_index": 33,
+                "front_vertex": "34",
+                "back_vertex": "69",
+                "front": [
+                  3.429669674308047,
+                  5.837357394464375,
+                  -0.45933934861609366
+                ],
+                "back": [
+                  3.3451463873007867,
+                  5.826791983588468,
+                  -0.5438626356233536
+                ],
+                "normal": [
+                  0.7043607250604991,
+                  0.08804509063256237,
+                  0.7043607250604991
+                ],
+                "measured_normal_thickness": 0.12000000000000013,
+                "authored_thickness": 0.12,
+                "expected_front": [
+                  3.429669674308047,
+                  5.837357394464375,
+                  -0.45933934861609366
+                ],
+                "expected_back": [
+                  3.3451463873007867,
+                  5.826791983588468,
+                  -0.5438626356233536
+                ]
+              },
+              "maximum_position_error": 0.0,
+              "expected_surface_area": 80.5457751713624,
+              "surface_area": 80.5457751713624,
+              "area_error": 0.0,
+              "expected_volume": 4.502034001710381,
+              "signed_volume": 4.502034001710381,
+              "volume_error": 0.0
+            },
+            "after_stage": {
+              "maximum_paired_normal_thickness_residual": 2.1371793224034263e-15,
+              "thickness_tolerance": 8e-07,
+              "thickness_passed": true,
+              "worst_witness": {
+                "pair_index": 26,
+                "front_vertex": "27",
+                "back_vertex": "62",
+                "front": [
+                  19.249090894679394,
+                  4.392727157435144,
+                  -0.09818178935878602
+                ],
+                "back": [
+                  19.16432198718025,
+                  4.387391930841593,
+                  -0.18295069685792592
+                ],
+                "normal": [
+                  0.7064075624928325,
+                  0.04446022161291872,
+                  0.7064075624928325
+                ],
+                "measured_normal_thickness": 0.12000000000000213,
+                "authored_thickness": 0.12,
+                "expected_front": [
+                  19.249090894679394,
+                  4.392727157435144,
+                  -0.09818178935878602
+                ],
+                "expected_back": [
+                  19.16432198718025,
+                  4.387391930841593,
+                  -0.18295069685792592
+                ]
+              },
+              "maximum_position_error": 0.0,
+              "expected_surface_area": 80.5457751713624,
+              "surface_area": 80.54577517136238,
+              "area_error": 1.4210854715202004e-14,
+              "expected_volume": 4.502034001710381,
+              "signed_volume": 4.502034001710376,
+              "volume_error": 5.329070518200751e-15
+            }
+          },
+          "full_geometry_gate": {
+            "status": "passed"
+          }
+        },
+        "synthetic_f32": {
+          "stages": {
+            "before_stage": {
+              "maximum_paired_normal_thickness_residual": 7.908947738388683e-08,
+              "thickness_tolerance": 8e-07,
+              "thickness_passed": true,
+              "worst_witness": {
+                "pair_index": 19,
+                "front_vertex": "20",
+                "back_vertex": "55",
+                "front": [
+                  3.0645267963409424,
+                  2.9162137508392334,
+                  0.0
+                ],
+                "back": [
+                  2.9799387454986572,
+                  2.925687789916992,
+                  -0.084587961435318
+                ],
+                "normal": [
+                  0.7048996818412859,
+                  -0.07894857237536008,
+                  0.7048996818412859
+                ],
+                "measured_normal_thickness": 0.12000007908947738,
+                "authored_thickness": 0.12,
+                "expected_front": [
+                  3.0645267322252683,
+                  2.9162138578021453,
+                  0.0
+                ],
+                "expected_back": [
+                  2.979938770404314,
+                  2.9256876864871884,
+                  -0.08458796182095431
+                ]
+              },
+              "maximum_position_error": 2.3223589895593477e-07,
+              "expected_surface_area": 80.5457751713624,
+              "surface_area": 80.54577620688436,
+              "area_error": 1.0355219615121314e-06,
+              "expected_volume": 4.502034001710381,
+              "signed_volume": 4.502034742237063,
+              "volume_error": 7.4052668175284e-07
+            },
+            "after_stage": {
+              "maximum_paired_normal_thickness_residual": 9.920744542396553e-07,
+              "thickness_tolerance": 8e-07,
+              "thickness_passed": false,
+              "worst_witness": {
+                "pair_index": 5,
+                "front_vertex": "6",
+                "back_vertex": "41",
+                "front": [
+                  18.700000762939453,
+                  0.0,
+                  -0.5
+                ],
+                "back": [
+                  18.61798095703125,
+                  0.030756875872612,
+                  -0.5820183157920837
+                ],
+                "normal": [
+                  0.6834861261734088,
+                  -0.2563072973150283,
+                  0.6834861261734088
+                ],
+                "measured_normal_thickness": 0.12000099207445424,
+                "authored_thickness": 0.12,
+                "expected_front": [
+                  18.7,
+                  0.0,
+                  -0.5
+                ],
+                "expected_back": [
+                  18.61798166485919,
+                  0.0307568756778034,
+                  -0.582018335140809
+                ]
+              },
+              "maximum_position_error": 9.454583356216517e-07,
+              "expected_surface_area": 80.5457751713624,
+              "surface_area": 80.54578093012698,
+              "area_error": 5.758764586971665e-06,
+              "expected_volume": 4.502034001710381,
+              "signed_volume": 4.502035379992731,
+              "volume_error": 1.378282349584481e-06
+            }
+          },
+          "full_geometry_gate": {
+            "status": "rejected",
+            "error": "('paired normal thickness', 9.920744542396553e-07)"
+          }
+        }
+      }
+    }
+  }
+}

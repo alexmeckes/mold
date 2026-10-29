@@ -19,6 +19,7 @@ mod native;
 pub mod precise;
 pub mod program;
 pub mod program_anatomy;
+pub mod program_attached_chain_loft;
 pub mod program_attached_curve;
 pub mod program_attached_loft;
 pub mod program_boundary;
@@ -583,6 +584,10 @@ pub enum SelectionOperation {
         second: String,
         third: String,
         params: mesh_model::branch_surface::BranchSurfaceParams,
+    },
+    AttachedChainLoft {
+        second: String,
+        params: mesh_model::AttachedChainLoftParams,
     },
     AttachedLoft {
         second: String,
@@ -2695,6 +2700,11 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             first: edges()?,
             second: mesh_edit::selected_edges(c, second)?,
             third: mesh_edit::selected_edges(c, third)?,
+            params: params.clone(),
+        },
+        SelectionOperation::AttachedChainLoft { second, params } => Operation::AttachedChainLoft {
+            first: edges()?,
+            second: mesh_edit::selected_edges(c, second)?,
             params: params.clone(),
         },
         SelectionOperation::AttachedLoft { second, params } => Operation::AttachedLoft {

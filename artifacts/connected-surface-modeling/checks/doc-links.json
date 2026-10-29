@@ -1,0 +1,15 @@
+{
+  "files": [
+    "README.md",
+    "docs/README.md",
+    "docs/index.md",
+    "docs/agent-guide.md",
+    "docs/connected-surface-modeling.md",
+    "docs/verification-history.md",
+    "docs/implementation-plan.md",
+    "scripts/README.md",
+    "artifacts/connected-surface-modeling/README.md"
+  ],
+  "local_links": 699,
+  "missing": []
+}

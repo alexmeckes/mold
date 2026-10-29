@@ -1,0 +1,5 @@
+{
+  "status": "failed",
+  "error": "Unexpected response to prepare: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'unsupported_operation', 'condition': 'variable shell vertex 20 feature 0.10000000149011612 position [2.4175721600259523, 4.44551924711307, 0.1364017636888172]: unsupported operation: extrusion exceeds dimension-relative f32 placement bound', 'operation': {'kind': 'quad_shell', 'parameters': {'faces': [26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 92, 93, 94, 95, 109, 110, 111, 112], 'params': {'placement': 'inward', 'thickness': 0.10000000149011612, 'weights': []}}}, 'operation_index': 0}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'roof'}, 'error': 'construction program Some(\"roof\"): step_execution_failed', 'ok': False, 'revision': 0}",
+  "completed_executors": {}
+}

@@ -118,6 +118,13 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "native_capability": "rail_guided_surfaces_v1",
             "scope": "Explicit corner counts and seams, sampled-distance profile placement, independently paired rail stations and open sheets with boundary roles; bounded f64 planning and checked ordinary mesh publication"
         },
+        "connected_surface_modeling": {
+            "operations": ["variable_open_sweep", "attached_chain_loft"],
+            "program_actions": ["variable_open_sweep_resources"],
+            "quad_output": ["two_rail_sweep", "open_section_sweep", "variable_open_sweep"],
+            "native_capability": "connected_surface_modeling_v1",
+            "scope": "Explicit quad cells, changing open sections at physical path stations, and welded equal-count open-chain connections; legacy omitted topology remains triangles"
+        },
         "path_shaping": {
             "program_actions": ["define_path", "sample_curve_path", "derive_path", "join_paths", "sweep_path_resources"],
             "program_edits": ["path_deform_resource", "path_repeat_resource"],

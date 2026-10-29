@@ -767,6 +767,57 @@ fn main() {
 mod resource_discovery_tests {
     use super::*;
     #[test]
+    fn connected_surface_discovery_examples_and_quad_policy() {
+        let mut session = Session::new(true).unwrap();
+        for kind in ["variable_open_sweep", "attached_chain_loft"] {
+            let report = session
+                .execute(Request::DescribeOperation {
+                    operation: kind.into(),
+                })
+                .unwrap();
+            let operation: mesh_model::Operation =
+                serde_json::from_value(report["contract"]["example"].clone()).unwrap();
+            if kind == "variable_open_sweep" {
+                let plan = mesh_model::plan(&mesh_model::PolyMesh::default(), &operation).unwrap();
+                let mesh = mesh_model::evaluate_reference(&plan).unwrap();
+                assert!(!mesh.faces.is_empty());
+                assert!(mesh.faces.values().all(|f| f.vertices.len() == 4));
+                for role in ["left", "right", "start", "end"] {
+                    assert!(!plan.edge_roles[role].is_empty());
+                }
+            }
+        }
+        let report = session
+            .execute(Request::DescribeOperation {
+                operation: "variable_open_sweep_resources".into(),
+            })
+            .unwrap();
+        assert!(report["schemas"]["operation"].is_null());
+        assert_eq!(
+            report["schemas"]["program_action"]["properties"]["kind"]["const"],
+            "variable_open_sweep_resources"
+        );
+        serde_json::from_value::<mesh_document::program::Action>(
+            report["examples"]["program_action"].clone(),
+        )
+        .unwrap();
+        for kind in ["two_rail_sweep", "open_section_sweep"] {
+            let report = session
+                .execute(Request::DescribeOperation {
+                    operation: kind.into(),
+                })
+                .unwrap();
+            let mut wire = report["contract"]["example"].clone();
+            wire["parameters"]["params"]["topology"] = json!("quads");
+            let operation = serde_json::from_value(wire).unwrap();
+            let plan = mesh_model::plan(&mesh_model::PolyMesh::default(), &operation).unwrap();
+            let mesh = mesh_model::evaluate_reference(&plan).unwrap();
+            assert!(mesh.faces.values().all(|f| f.vertices.len() == 4
+                && f.quad_diagonal == Some(mesh_model::QuadDiagonal::ZeroTwo)));
+        }
+    }
+
+    #[test]
     fn rail_surface_discovery_inspection_and_standalone_examples() {
         let mut session = Session::new(true).unwrap();
         let original = session.document.to_json().unwrap();

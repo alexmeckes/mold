@@ -892,3 +892,18 @@ authoring: profile seam offsets apply after winding normalization; two-rail
 section X is a width fraction, while open-sweep section X is physical distance.
 `inspect_program_profile` and `inspect_program_open_section` read f64 resources
 without publication. Native recovery requires `rail_guided_surfaces_v1`.
+
+
+### Connected surface modeling
+
+Use [connected surface modeling](connected-surface-modeling.md) for opt-in quad
+rail/open sheets, declared variable open-section rows and welded open boundary
+chains. Discover `variable_open_sweep`, `variable_open_sweep_resources` and
+`attached_chain_loft` independently. Variable sweeps place only declared rows
+with outgoing knot frames; there is no implicit path-knot resampling. Chain lofts
+reuse exact endpoint vertices, linearly interpolate authored guides, and resolve
+a separate count-checked second edge target on regeneration. New operations and
+quad output require `connected_surface_modeling_v1`; legacy triangle defaults
+retain their existing serialized form. Preserve authored f64 values and consume
+named boundary roles. Shell feasibility and frozen canopy workflow acceptance
+remain separate from these bounded API contracts.

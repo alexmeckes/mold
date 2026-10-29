@@ -104,11 +104,25 @@ pub enum Action {
         #[serde(default)]
         material: u32,
     },
+    VariableOpenSweepResources {
+        path: String,
+        initial_up: [Scalar; 3],
+        stations: Vec<crate::program_surface_resources::ResourceOpenSweepStation>,
+        #[serde(default)]
+        topology: mesh_model::rail_surface::SurfaceTopology,
+        #[serde(default)]
+        material: u32,
+    },
     TwoRailSweepResources {
         left_rail: String,
         right_rail: String,
         stations: Vec<[Scalar; 2]>,
         section: String,
+        #[serde(
+            default,
+            skip_serializing_if = "mesh_model::rail_surface::SurfaceTopology::is_triangles"
+        )]
+        topology: mesh_model::rail_surface::SurfaceTopology,
         #[serde(default)]
         material: u32,
     },
@@ -116,6 +130,11 @@ pub enum Action {
         path: String,
         section: String,
         initial_up: [Scalar; 3],
+        #[serde(
+            default,
+            skip_serializing_if = "mesh_model::rail_surface::SurfaceTopology::is_triangles"
+        )]
+        topology: mesh_model::rail_surface::SurfaceTopology,
         #[serde(default)]
         material: u32,
     },
@@ -666,6 +685,10 @@ pub enum Edit {
         second: Target,
         third: Target,
         params: Box<crate::program_shoulders::BranchParams>,
+    },
+    AttachedChainLoft {
+        second: Target,
+        params: crate::program_attached_chain_loft::Params,
     },
     AttachedLoft {
         second: Target,
@@ -1637,6 +1660,7 @@ impl Edit {
             | Self::QuadTransitionBridge { second, .. }
             | Self::CurvedBridge { second, .. }
             | Self::AttachedLoft { second, .. }
+            | Self::AttachedChainLoft { second, .. }
             | Self::SurfaceMatchedBridge { second, .. }
             | Self::BranchSurface { second, .. } => Some(second),
             _ => None,
@@ -2198,6 +2222,10 @@ impl Edit {
             Self::BranchSurface { params, .. } => SelectionOperation::BranchSurface {
                 second: String::new(),
                 third: String::new(),
+                params: params.compile(p)?,
+            },
+            Self::AttachedChainLoft { params, .. } => SelectionOperation::AttachedChainLoft {
+                second: String::new(),
                 params: params.compile(p)?,
             },
             Self::AttachedLoft { params, .. } => SelectionOperation::AttachedLoft {
@@ -3332,14 +3360,29 @@ impl Program {
                             seed.validate(&mesh_names)?;
                             dependencies.push(seed);
                         }
+                        if let Edit::AttachedChainLoft { .. } = operation
+                            && (target.entity_kind != EntityKind::Edge
+                                || target.min_count < 1
+                                || target.max_count > 64)
+                        {
+                            return Err(failure(
+                                None,
+                                "attached chain loft requires count-checked 1..64 edge targets",
+                            ));
+                        }
                         if let Some(second) = operation.bridge_target() {
+                            let minimum = if matches!(operation, Edit::AttachedChainLoft { .. }) {
+                                1
+                            } else {
+                                3
+                            };
                             if second.entity_kind != EntityKind::Edge
-                                || second.min_count < 3
+                                || second.min_count < minimum
                                 || second.max_count > 64
                             {
                                 return Err(failure(
                                     None,
-                                    "bridge/loft second loop requires a count-checked edge target with 3..64 edges",
+                                    "bridge/loft second target requires count-checked edges within operation bounds",
                                 ));
                             }
                             second.validate(&mesh_names)?;
@@ -3998,6 +4041,7 @@ impl Step {
             | Action::PathLoftResources { .. }
             | Action::TwoRailSweepResources { .. }
             | Action::OpenSectionSweepResources { .. }
+            | Action::VariableOpenSweepResources { .. }
             | Action::DefinePath { .. }
             | Action::SampleCurvePath { .. }
             | Action::DerivePath { .. }
@@ -4287,6 +4331,7 @@ impl Step {
                     | SelectionOperation::QuadTransitionBridge { second, .. }
                     | SelectionOperation::CurvedBridge { second, .. }
                     | SelectionOperation::AttachedLoft { second, .. }
+                    | SelectionOperation::AttachedChainLoft { second, .. }
                     | SelectionOperation::SurfaceMatchedBridge { second, .. }
                     | SelectionOperation::BranchSurface { second, .. } = &mut compiled
                     {

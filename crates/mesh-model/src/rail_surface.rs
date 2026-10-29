@@ -2,6 +2,21 @@
 //! constants and triangle recipes execute through the configured modeling executor.
 use super::*;
 type Point = [f64; 3];
+/// Cell representation; omitted topology retains the original triangle allocation.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SurfaceTopology {
+    #[default]
+    Triangles,
+    Quads,
+}
+impl SurfaceTopology {
+    pub fn is_triangles(&self) -> bool {
+        *self == Self::Triangles
+    }
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TwoRailSweepParams {
@@ -12,6 +27,8 @@ pub struct TwoRailSweepParams {
     /// Across-width fraction and physical normal height; endpoints are [0,0], [1,0].
     /// Normal is unit(across × progress); +X across and +Y progress gives +Z.
     pub section: Vec<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "SurfaceTopology::is_triangles")]
+    pub topology: SurfaceTopology,
     pub material: u32,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -24,6 +41,8 @@ pub struct OpenSectionSweepParams {
     /// Projected local Y at the first station, minimally transported thereafter.
     /// Local X is Y × path tangent. No implicit caps or closing section edge.
     pub initial_up: Point,
+    #[serde(default, skip_serializing_if = "SurfaceTopology::is_triangles")]
+    pub topology: SurfaceTopology,
     pub material: u32,
 }
 fn minus(a: Point, b: Point) -> Point {
@@ -36,7 +55,7 @@ fn unit(v: Point) -> Result<Point, ModelError> {
     }
     Ok(v.map(|x| x / n))
 }
-fn section_check(section: &[[f64; 2]]) -> Result<(), ModelError> {
+pub(crate) fn section_check(section: &[[f64; 2]]) -> Result<(), ModelError> {
     if !(2..=64).contains(&section.len()) {
         return Err(unsupported("open section requires 2..64 points"));
     }
@@ -122,7 +141,7 @@ pub(crate) fn open(
                 .collect()
         })
         .collect::<Vec<Vec<Point>>>();
-    sheet(source, &rows, p.material)
+    sheet(source, &rows, p.material, p.topology)
 }
 pub(crate) fn two_rail(
     source: &PolyMesh,
@@ -195,20 +214,27 @@ pub(crate) fn two_rail(
                 .collect::<Vec<Point>>(),
         );
     }
-    sheet(source, &rows, p.material)
+    sheet(source, &rows, p.material, p.topology)
 }
-fn sheet(
+pub(crate) fn sheet(
     source: &PolyMesh,
     rows: &[Vec<Point>],
     material: u32,
+    topology: SurfaceTopology,
 ) -> Result<OperationPlan, ModelError> {
     let new_vertices = rows
         .len()
         .checked_mul(rows[0].len())
         .ok_or_else(|| unsupported("surface sweep resource overflow"))?;
+    let triangles_per_cell = 2;
+    let faces_per_cell = if topology == SurfaceTopology::Quads {
+        1
+    } else {
+        2
+    };
     let new_faces = (rows.len() - 1)
         .checked_mul(rows[0].len() - 1)
-        .and_then(|v| v.checked_mul(2))
+        .and_then(|v| v.checked_mul(faces_per_cell))
         .ok_or_else(|| unsupported("surface sweep resource overflow"))?;
     if source
         .vertices
@@ -236,14 +262,20 @@ fn sheet(
         })
         .ok_or_else(|| unsupported("surface sweep triangle budget overflow"))?;
     if existing_triangles
-        .checked_add(new_faces)
+        .checked_add((rows.len() - 1) * (rows[0].len() - 1) * triangles_per_cell)
         .is_none_or(|n| n > spatial::MAX_TRIANGLES)
     {
         return Err(unsupported("surface sweep exceeds derived triangle budget"));
     }
     let r = rows.len();
     let c = rows[0].len();
-    let new_edges = r * (c - 1) + c * (r - 1) + (r - 1) * (c - 1);
+    let new_edges = r * (c - 1)
+        + c * (r - 1)
+        + if topology == SurfaceTopology::Triangles {
+            (r - 1) * (c - 1)
+        } else {
+            0
+        };
     source
         .next_id
         .checked_add((new_vertices + new_faces + new_edges) as u64)
@@ -330,13 +362,19 @@ fn sheet(
             if dot(unit(first)?, unit(second)?) <= 0. {
                 return Err(invalid("surface sweep cell folds or crosses"));
             }
-            for tri in [[0, 1, 2], [0, 2, 3]] {
-                faces.push(add_face(
-                    &mut mesh,
-                    tri.map(|k| v[k]).to_vec(),
-                    tri.map(|k| uv[k]).to_vec(),
-                    material,
-                )?);
+            if topology == SurfaceTopology::Quads {
+                let face = add_face(&mut mesh, v.to_vec(), uv.to_vec(), material)?;
+                mesh.faces.get_mut(&face).unwrap().quad_diagonal = Some(QuadDiagonal::ZeroTwo);
+                faces.push(face);
+            } else {
+                for tri in [[0, 1, 2], [0, 2, 3]] {
+                    faces.push(add_face(
+                        &mut mesh,
+                        tri.map(|k| v[k]).to_vec(),
+                        tri.map(|k| uv[k]).to_vec(),
+                        material,
+                    )?);
+                }
             }
         }
     }
@@ -380,6 +418,7 @@ mod tests {
             right_rail: vec![[2., 0., 0.], [2., 3., 0.]],
             stations: vec![[0., 0.], [1., 1.], [3., 3.]],
             section: vec![[0., 0.], [1., 0.]],
+            topology: SurfaceTopology::Triangles,
             material: 7,
         }
     }
@@ -394,6 +433,48 @@ mod tests {
                 dot(n, n).sqrt() / 2.
             })
             .sum()
+    }
+    #[test]
+    fn omitted_topology_is_exact_legacy_and_quads_preserve_cells() {
+        let legacy = rails();
+        let mut json = serde_json::to_value(&legacy).unwrap();
+        json.as_object_mut().unwrap().remove("topology");
+        let omitted: TwoRailSweepParams = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&omitted).unwrap(), json);
+        let a = two_rail(&PolyMesh::default(), &legacy).unwrap();
+        let b = two_rail(&PolyMesh::default(), &omitted).unwrap();
+        assert_eq!(
+            evaluate_reference(&a).unwrap(),
+            evaluate_reference(&b).unwrap()
+        );
+        assert_eq!(a.output_roles, b.output_roles);
+        let mut q = legacy;
+        q.topology = SurfaceTopology::Quads;
+        let c = two_rail(&PolyMesh::default(), &q).unwrap();
+        let m = evaluate_reference(&c).unwrap();
+        assert_eq!(m.faces.len(), 2);
+        assert_eq!(m.vertices, evaluate_reference(&a).unwrap().vertices);
+        assert!(
+            m.faces
+                .values()
+                .all(|f| f.vertices.len() == 4 && f.quad_diagonal == Some(QuadDiagonal::ZeroTwo))
+        );
+        assert_eq!(c.edge_roles["left"].len(), 2);
+        let open = OpenSectionSweepParams {
+            path: vec![[0., 0., 0.], [0., 3., 0.]],
+            section: vec![[0., 0.], [1., 0.]],
+            initial_up: [0., 0., 1.],
+            topology: SurfaceTopology::Triangles,
+            material: 2,
+        };
+        let mut json = serde_json::to_value(&open).unwrap();
+        json.as_object_mut().unwrap().remove("topology");
+        let default: OpenSectionSweepParams = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&default).unwrap(), json);
+        assert_eq!(
+            evaluate_reference(&super::open(&PolyMesh::default(), &open).unwrap()).unwrap(),
+            evaluate_reference(&super::open(&PolyMesh::default(), &default).unwrap()).unwrap()
+        );
     }
     #[test]
     fn analytic_plane_area_correspondence_and_open_boundaries() {
@@ -425,6 +506,7 @@ mod tests {
                 path: vec![[0., 0., 0.], [0., 3., 0.]],
                 section: vec![[-1., 0.], [-1., -1.], [1., -1.], [1., 0.]],
                 initial_up: [0., 0., 1.],
+                topology: SurfaceTopology::Triangles,
                 material: 4,
             },
         )
@@ -452,6 +534,7 @@ mod tests {
                     path: vec![[0., 0., 0.], [0., 1., 0.]],
                     section: vec![[0., 0.], [1., 0.]],
                     initial_up: [0., 1., 0.],
+                    topology: SurfaceTopology::Triangles,
                     material: 0
                 }
             )
@@ -472,6 +555,7 @@ mod tests {
                     path: vec![[0., 0., 0.], [0., 2., 0.]],
                     section: vec![[0., 1e-46], [1., 1e-46]],
                     initial_up: [0., 0., 1.],
+                    topology: SurfaceTopology::Triangles,
                     material: 0,
                 }
             )
@@ -492,6 +576,7 @@ mod tests {
             .colors
             .insert(face, vec![[0.2, 0.3, 0.4, 1.]; 3]);
         let mut params = rails();
+        params.topology = SurfaceTopology::Quads;
         for p in params.left_rail.iter_mut().chain(&mut params.right_rail) {
             p[2] += 4.;
         }

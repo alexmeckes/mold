@@ -1085,6 +1085,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "connected_surface_modeling_v1",
+        diagnostic: "quad rail surfaces, variable open sweeps and attached open-chain lofts require connected_surface_modeling_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_connected_surfaces,
+                uses_connected_surfaces,
+                uses_connected_surfaces,
+            )
+        },
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -3193,4 +3205,42 @@ fn uses_rail_guided_surfaces<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed rail surface data serializes"))
+}
+
+fn uses_connected_surfaces<T: Serialize>(data: &T) -> bool {
+    fn visit(value: &serde_json::Value) -> bool {
+        match value {
+            serde_json::Value::Object(object) => {
+                let kind = object.get("kind").and_then(|v| v.as_str());
+                let new_operation = matches!(
+                    kind,
+                    Some(
+                        "variable_open_sweep"
+                            | "variable_open_sweep_resources"
+                            | "attached_chain_loft"
+                    )
+                );
+                let quad_surface = matches!(
+                    kind,
+                    Some(
+                        "two_rail_sweep"
+                            | "open_section_sweep"
+                            | "two_rail_sweep_resources"
+                            | "open_section_sweep_resources"
+                    )
+                ) && (object.get("topology").and_then(|v| v.as_str())
+                    == Some("quads")
+                    || object
+                        .get("parameters")
+                        .and_then(|v| v.get("params"))
+                        .and_then(|v| v.get("topology"))
+                        .and_then(|v| v.as_str())
+                        == Some("quads"));
+                new_operation || quad_surface || object.values().any(visit)
+            }
+            serde_json::Value::Array(array) => array.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed connected surface data serializes"))
 }

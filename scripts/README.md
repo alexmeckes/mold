@@ -19,6 +19,7 @@ Start with the [agent guide](../docs/agent-guide.md) for an edit and
 | Build the cottage/tree/yard environment and compare CPU/Metal | `verify_environment_cottage.py --mode both --out artifacts/local/my-cottage`; [workflow](../docs/environment-cottage.md) |
 | Regenerate a coupled building on a slope and inspect placement clearance | `verify_environment_building.py --mode both --out artifacts/local/my-building-controls`; [controls and scope](../docs/environment-building.md) |
 | Regenerate a widening sampled canopy and open gutters | `verify_rail_guided_surfaces.py --mode both --out artifacts/local/my-canopy`; [contracts and scope](../docs/rail-guided-surfaces.md) |
+| Check connected quad sheets, welded fascia and variable open sections | `verify_connected_surfaces.py --mode both --out artifacts/local/my-connected-canopy`; [contracts and pending acceptance](../docs/connected-surface-modeling.md) |
 | Shape sampled paths and bend a detailed corridor panel | `verify_path_shaping.py --mode both --out artifacts/local/my-path-corridor`; [contracts and scope](../docs/path-shaping.md) |
 | Regenerate uneven terrain, conforming foundation/path and rigid tree placement | `verify_environment_hillside.py --mode both --out artifacts/local/my-hillside`; [workflow and scope](../docs/environment-hillside.md) |
 
@@ -176,3 +177,13 @@ checks an editable curved walkway with derived rail openings, shared-path repeat
 named-section lofts and a closed curb. It freezes controls/source hashes and
 retains CPU/actual-GPU geometry, recovery, export and independent oracle evidence.
 See [curve-driven modeling](../docs/curve-driven-modeling.md).
+
+
+`connected_surface_canopy.py` emits the editable quad roof, welded fascia/lip and
+variable-section gutter fixture. `verify_connected_surfaces.py` plans independent
+geometry, attachment, recovery and CPU/actual-GPU comparisons; use a fresh output
+directory. `test_connected_surfaces.py` calibrates the engine-free oracle with
+negative controls. Workflow acceptance remains pending: the changed synthetic
+staged shell misses its fixed thickness bound. See the
+[feature guide](../docs/connected-surface-modeling.md) for the unchanged shell
+guards and the distinction between focused API checks and workflow acceptance.

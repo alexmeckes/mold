@@ -37,6 +37,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 - [Curve-driven modeling](curve-driven-modeling.md): derived and closed curves, shared-path repetition and named-section lofts.
 - [Rail-guided surfaces](rail-guided-surfaces.md): explicit profile correspondence, path lofts, two-rail sheets and open-section sweeps.
+- [Connected surface modeling](connected-surface-modeling.md): quad sheets, variable open sections and welded open-chain lofts; workflow acceptance pending.
 - [Sampled path shaping](path-shaping.md): physical-distance trims, planar offsets, rounded corners and mesh deformation along named paths.
 
 - [Reusable curves and profiles](reusable-curves-profiles.md): named program definitions, sweep/profile consumers and f64 sample inspection.

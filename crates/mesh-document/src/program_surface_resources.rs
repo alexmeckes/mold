@@ -34,6 +34,13 @@ pub struct ResourcePathLoftStation {
     pub distance: Scalar,
     pub rotation_degrees: Scalar,
 }
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceOpenSweepStation {
+    pub section: String,
+    pub distance: Scalar,
+    pub rotation_degrees: Scalar,
+}
 fn values<const N: usize>(v: &[Scalar; N], p: &Program) -> Result<[f64; N]> {
     let mut out = [0.; N];
     for (a, b) in out.iter_mut().zip(v) {
@@ -323,11 +330,44 @@ pub(crate) fn consumer(p: &Program, name: &str, action: &Action) -> Result<Optio
                 material: *material,
             }
         }
+        Action::VariableOpenSweepResources {
+            path,
+            initial_up,
+            stations,
+            topology,
+            material,
+        } => {
+            if !(2..=32).contains(&stations.len()) {
+                return Err(failure(
+                    Some(name),
+                    "variable open sweep requires 2..32 stations",
+                ));
+            }
+            Operation::VariableOpenSweep {
+                params: mesh_model::VariableOpenSweepParams {
+                    path: crate::program_paths::resolve(p, name, path)?.points,
+                    initial_up: values(initial_up, p)?,
+                    stations: stations
+                        .iter()
+                        .map(|s| {
+                            Ok(mesh_model::OpenSweepStation {
+                                section: section(p, name, &s.section)?,
+                                distance: s.distance.evaluate_f64(p)?,
+                                rotation_degrees: s.rotation_degrees.evaluate_f64(p)?,
+                            })
+                        })
+                        .collect::<Result<_>>()?,
+                    topology: *topology,
+                    material: *material,
+                },
+            }
+        }
         Action::TwoRailSweepResources {
             left_rail,
             right_rail,
             stations,
             section: section_name,
+            topology,
             material,
         } => {
             if !(2..=64).contains(&stations.len()) {
@@ -345,6 +385,7 @@ pub(crate) fn consumer(p: &Program, name: &str, action: &Action) -> Result<Optio
                         .map(|v| values(v, p))
                         .collect::<Result<_>>()?,
                     section: section(p, name, section_name)?,
+                    topology: *topology,
                     material: *material,
                 },
             }
@@ -353,12 +394,14 @@ pub(crate) fn consumer(p: &Program, name: &str, action: &Action) -> Result<Optio
             path,
             section: section_name,
             initial_up,
+            topology,
             material,
         } => Operation::OpenSectionSweep {
             params: rail::OpenSectionSweepParams {
                 path: crate::program_paths::resolve(p, name, path)?.points,
                 section: section(p, name, section_name)?,
                 initial_up: values(initial_up, p)?,
+                topology: *topology,
                 material: *material,
             },
         },

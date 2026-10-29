@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_connected_surfaces.py", line 208, in <module>
+    if __name__=='__main__':main()
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_connected_surfaces.py", line 199, in main
+    attachment=attachment_checks(binary,out/(mode+'-attachment'),mode=='reference',specs)
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_connected_surfaces.py", line 163, in attachment_checks
+    client.call(build(before,request_id='attachment-before-'+label))
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/check.py", line 118, in call
+    raise AssertionError(f"Unexpected response to {request['command']}: {response}")
+AssertionError: Unexpected response to apply: {'diagnostic': {'candidate_count': 0, 'candidates': [], 'cause': {'code': 'document_error', 'condition': 'invalid document: face projection requires a face target'}, 'code': 'program_failed', 'condition': 'step_execution_failed', 'entity_scope': 'unpublished_candidate', 'remedy': 'revise parameters or the named step; the published document is unchanged', 'step': 'lip_width'}, 'error': 'construction program Some("lip_width"): step_execution_failed', 'ok': False, 'revision': 0}

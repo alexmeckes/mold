@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "source_files_verified": 967,
+  "binary_sha256_verified": "3c62af9fc84b61a5de21c6fc9611654bbd2984b2e43bacca60fe35aac37a7297",
+  "maximum_errors": {
+    "maximum_position_error": 1.0656095845718028e-06,
+    "area_error": 1.7209692042552405e-06,
+    "volume_error": 7.152557407463789e-09
+  }
+}

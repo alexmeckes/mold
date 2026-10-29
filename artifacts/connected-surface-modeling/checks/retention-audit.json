@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "source_files_verified": 967,
+  "binary_hash_verified": true,
+  "paired_glb_bytes_equal": true,
+  "all_compressed_artifacts_readable": true,
+  "native_uncompressed_sizes_and_hashes_match_reports": true,
+  "finished_canopy_acceptance": false
+}

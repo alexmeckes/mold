@@ -1,0 +1,93 @@
+{
+  "status": "passed_focused_checks",
+  "focused_rust_tests": 191,
+  "checks": [
+    {
+      "command": "cargo test --release --locked -p mesh-model --test attached_chain_loft --test variable_open_sweep -- --nocapture",
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off"
+      },
+      "executor": "CPU reference",
+      "passed": 11,
+      "log": "model.log",
+      "status": "passed"
+    },
+    {
+      "command": "cargo test --release --locked -p mesh-model --lib rail_surface",
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off"
+      },
+      "executor": "CPU reference",
+      "passed": 6,
+      "log": "rail-legacy.log",
+      "status": "passed"
+    },
+    {
+      "command": "cargo test --release --locked -p mesh-document --test connected_surface_resources --test surface_resources",
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off"
+      },
+      "executor": "CPU reference",
+      "passed": 13,
+      "log": "document-final.log",
+      "status": "passed"
+    },
+    {
+      "command": "cargo test --release --locked -p mesh-document --lib native::tests",
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off"
+      },
+      "executor": "CPU reference/persistence",
+      "passed": 136,
+      "log": "native-final-2.log",
+      "status": "passed"
+    },
+    {
+      "command": "cargo test --release --locked -p mesh-document --lib oversized_guides_reject_before_scalar_evaluation",
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off"
+      },
+      "executor": "CPU diagnostics",
+      "passed": 1,
+      "log": "guide-bounds.log",
+      "status": "passed"
+    },
+    {
+      "command": "cargo test --release --locked -p mesh-document --lib every_operation_has_a_semantic_contract_and_deserializable_example",
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off"
+      },
+      "executor": "CPU diagnostics",
+      "passed": 1,
+      "log": "schema.log",
+      "status": "passed"
+    },
+    {
+      "command": "cargo test --release --locked -p mesh-cli --bin mesh-cli",
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off"
+      },
+      "executor": "CLI units; new examples explicit reference, older discovery includes both session modes",
+      "passed": 21,
+      "log": "cli.log",
+      "status": "passed"
+    },
+    {
+      "command": "cargo test --release --locked -p mesh-gpu --test connected_surfaces -- --nocapture",
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off"
+      },
+      "executor": "one explicit reference and one actual Apple M5 Pro/Metal test",
+      "passed": 2,
+      "log": "gpu.log",
+      "status": "passed"
+    }
+  ],
+  "python_tests": 332,
+  "quick": "quick/summary.json",
+  "finished_canopy_acceptance": false,
+  "primitive_workflow": "../primitive-workflow/summary.json",
+  "full_workspace_runtime_suite_rerun": false,
+  "visual_review": "visual-review.json",
+  "optimization": "paused"
+}

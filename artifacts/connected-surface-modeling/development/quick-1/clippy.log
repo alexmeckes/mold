@@ -1,0 +1,49 @@
+    Checking mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Checking mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Checking mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+    Checking mesh-prototype v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-prototype)
+error: this `if` statement can be collapsed
+    --> crates/mesh-document/src/program.rs:3363:25
+     |
+3363 | /                         if let Edit::AttachedChainLoft { .. } = operation {
+3364 | |                             if target.entity_kind != EntityKind::Edge
+3365 | |                                 || target.min_count < 1
+3366 | |                                 || target.max_count > 64
+...    |
+3373 | |                         }
+     | |_________________________^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#collapsible_if
+     = note: `-D clippy::collapsible-if` implied by `-D warnings`
+     = help: to override `-D warnings` add `#[allow(clippy::collapsible_if)]`
+help: collapse nested if block
+     |
+3363 ~                         if let Edit::AttachedChainLoft { .. } = operation
+3364 ~                             && (target.entity_kind != EntityKind::Edge
+3365 |                                 || target.min_count < 1
+3366 ~                                 || target.max_count > 64)
+3367 |                             {
+ ...
+3371 |                                 ));
+3372 ~                             }
+     |
+
+error: could not compile `mesh-document` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error[E0599]: no method named `clone` found for struct `Checkpoint` in the current scope
+    --> crates/mesh-document/src/native/tests.rs:9277:31
+     |
+9277 |     let mut state = old.state.clone();
+     |                               ^^^^^ method not found in `Checkpoint`
+     |
+    ::: crates/mesh-document/src/lib.rs:1115:1
+     |
+1115 | struct Checkpoint {
+     | ----------------- method `clone` not found for this struct
+     |
+     = help: items from traits can only be used if the trait is implemented and in scope
+     = note: the following trait defines an item `clone`, perhaps you need to implement it:
+             candidate #1: `std::clone::Clone`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `mesh-document` (lib test) due to 1 previous error

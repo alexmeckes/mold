@@ -1,0 +1,101 @@
+{
+  "status": "verified_rejections",
+  "source_reports": [
+    "../connected-surfaces-reference-2/reference-shell-diagnostic/report.json",
+    "../connected-surfaces-gpu-2/gpu-shell-diagnostic/report.json"
+  ],
+  "audit": {
+    "reference": {
+      "baseline": {
+        "vertex": 20,
+        "original_f64_target": [
+          2.4175721600259523,
+          4.44551924711307,
+          0.1364017636888172
+        ],
+        "local_feature": 0.10000000149011612,
+        "nearest_f32": [
+          2.417572259902954,
+          4.44551944732666,
+          0.13640175759792328
+        ],
+        "coordinate_errors": [
+          9.987700178015757e-08,
+          2.0021359059541055e-07,
+          6.090893928112351e-09
+        ],
+        "allowed_error": 2.0000000298023224e-07,
+        "minimum_possible_max_coordinate_error": 2.0021359059541055e-07,
+        "cannot_fit_current_f32_boundary": true
+      },
+      "changed": {
+        "vertex": 90,
+        "original_f64_target": [
+          3.345146333812958,
+          5.826792105226851,
+          -0.5438626352555691
+        ],
+        "local_feature": 0.05778997265372155,
+        "nearest_f32": [
+          3.345146417617798,
+          5.826792240142822,
+          -0.5438626408576965
+        ],
+        "coordinate_errors": [
+          8.380483995651389e-08,
+          1.3491597083969964e-07,
+          5.6021274286166545e-09
+        ],
+        "allowed_error": 1.155799453074431e-07,
+        "minimum_possible_max_coordinate_error": 1.3491597083969964e-07,
+        "cannot_fit_current_f32_boundary": true
+      }
+    },
+    "gpu": {
+      "baseline": {
+        "vertex": 20,
+        "original_f64_target": [
+          2.4175721600259523,
+          4.44551924711307,
+          0.1364017636888172
+        ],
+        "local_feature": 0.10000000149011612,
+        "nearest_f32": [
+          2.417572259902954,
+          4.44551944732666,
+          0.13640175759792328
+        ],
+        "coordinate_errors": [
+          9.987700178015757e-08,
+          2.0021359059541055e-07,
+          6.090893928112351e-09
+        ],
+        "allowed_error": 2.0000000298023224e-07,
+        "minimum_possible_max_coordinate_error": 2.0021359059541055e-07,
+        "cannot_fit_current_f32_boundary": true
+      },
+      "changed": {
+        "vertex": 90,
+        "original_f64_target": [
+          3.345146333812958,
+          5.826792105226851,
+          -0.5438626352555691
+        ],
+        "local_feature": 0.05778997265372155,
+        "nearest_f32": [
+          3.345146417617798,
+          5.826792240142822,
+          -0.5438626408576965
+        ],
+        "coordinate_errors": [
+          8.380483995651389e-08,
+          1.3491597083969964e-07,
+          5.6021274286166545e-09
+        ],
+        "allowed_error": 1.155799453074431e-07,
+        "minimum_possible_max_coordinate_error": 1.3491597083969964e-07,
+        "cannot_fit_current_f32_boundary": true
+      }
+    }
+  }
+}

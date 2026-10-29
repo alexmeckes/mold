@@ -1,0 +1,21 @@
+{
+  "status": "passed",
+  "executor": "explicit-reference",
+  "binary_sha256": "3c62af9fc84b61a5de21c6fc9611654bbd2984b2e43bacca60fe35aac37a7297",
+  "cases": {
+    "baseline": {
+      "status": "passed",
+      "exact_previous_mesh_and_ids": true,
+      "previous_checkpoint_sha256": "33f2d04db947475702c50776bfc355a7d0028597ecc20368f9dd97b484a9dfd5",
+      "previous_capability_last": "rail_guided_surfaces_v1",
+      "regenerated_triangle_geometry_ids_attributes_exact": true
+    },
+    "changed": {
+      "status": "passed",
+      "exact_previous_mesh_and_ids": true,
+      "previous_checkpoint_sha256": "3e9201144aed81efc1027d0869ec3e55fe6d82bfe33cc103131a24123e2279ea",
+      "previous_capability_last": "rail_guided_surfaces_v1",
+      "regenerated_triangle_geometry_ids_attributes_exact": true
+    }
+  }
+}

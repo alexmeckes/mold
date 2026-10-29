@@ -725,7 +725,8 @@
       "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles, validate even when unused, and retain authored f64 Scalars. Invalid inputs reject atomically.",
       "Mesh consumers use audited ordinary f32 construction, existing topology/fold/contact/resource validation and the configured executor. No analytic or continuous surface guarantee, implicit resampling, guard relaxation or optimization claim.",
       "2..64 explicit pairs of increasing physical chord distances on independently named sampled rails. Open section width fractions strictly increase from[0,0] to[1,0]; second coordinate is physical normal height.",
-      "Across direction joins sampled left to right; progress averages the sampled rail tangent bisectors; normal=unit(across cross progress). Collapsed, crossed or inverted frames and invalid cells reject. Output is an open triangulated sheet with named boundary edges/vertices left,right,start,end."
+      "Across direction joins sampled left to right; progress averages the sampled rail tangent bisectors; normal=unit(across cross progress). Collapsed, crossed or inverted frames and invalid cells reject. Output is an open triangulated sheet with named boundary edges/vertices left,right,start,end.",
+      "topology defaults to triangles; quads generates explicit-diagonal quad cells with unchanged guards and boundary roles, requiring connected_surface_modeling_v1 for native recovery."
     ],
     "example": {
       "kind": "two_rail_sweep_resources",
@@ -753,7 +754,8 @@
       "References resolve earlier definitions of the expected kind in the same program/body scope. Definitions allocate no mesh IDs or output roles, validate even when unused, and retain authored f64 Scalars. Invalid inputs reject atomically.",
       "Mesh consumers use audited ordinary f32 construction, existing topology/fold/contact/resource validation and the configured executor. No analytic or continuous surface guarantee, implicit resampling, guard relaxation or optimization claim.",
       "Named open physical section and open sampled path with2..64 stations; initial_up projects to localY and localX=Y cross tangent. Interior ring tangents bisect neighboring unit chords and frames minimally transport.",
-      "No caps or implicit closure: creates an open triangulated sheet, with left/right section-end chains and start/end section chains exposed as edge and vertex roles."
+      "No caps or implicit closure: creates an open triangulated sheet, with left/right section-end chains and start/end section chains exposed as edge and vertex roles.",
+      "topology defaults to triangles; quads generates explicit-diagonal quad cells with unchanged guards and boundary roles, requiring connected_surface_modeling_v1 for native recovery."
     ],
     "example": {
       "kind": "open_section_sweep_resources",
@@ -764,6 +766,39 @@
         0,
         1
       ],
+      "material": 0
+    }
+  },
+  "variable_open_sweep_resources": {
+    "scope": "program_action_only",
+    "native_capability": "connected_surface_modeling_v1",
+    "guide": "docs/connected-surface-modeling.md",
+    "constraints": [
+      "Path and each section reference an earlier local definition in the same program/body scope. Forward references, wrong resource kinds and captures from outer bodies reject.",
+      "2..513 path points; 2..32 stations; 2..64 points per open section with equal counts and explicit index correspondence; increasing physical distances. Places only declared section rows at their authored distances and rotations, with outgoing knot frames (final endpoint incoming) and projected initial_up as local Y. Explicit cells connect corresponding world-space corners; no implicit rows or interpolation of local sections or rotations.",
+      "Retains authored f64 Scalar arithmetic through model planning and checked ordinary publication. Default triangle or opt-in explicit-diagonal quad topology; same left/right/start/end boundary roles. No implicit resampling or guard relaxation."
+    ],
+    "example": {
+      "kind": "variable_open_sweep_resources",
+      "path": "path",
+      "initial_up": [
+        0,
+        1,
+        0
+      ],
+      "stations": [
+        {
+          "section": "start_section",
+          "distance": 0,
+          "rotation_degrees": 0
+        },
+        {
+          "section": "end_section",
+          "distance": 4,
+          "rotation_degrees": 0
+        }
+      ],
+      "topology": "quads",
       "material": 0
     }
   }

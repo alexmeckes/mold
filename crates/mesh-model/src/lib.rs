@@ -26,7 +26,11 @@ pub use profile_transition::{
     PathLoftParams, PathLoftStation, TransitionHole, TransitionLoop, TransitionProfile,
     TransitionSection,
 };
-pub use rail_surface::{OpenSectionSweepParams, TwoRailSweepParams};
+pub use rail_surface::{OpenSectionSweepParams, SurfaceTopology, TwoRailSweepParams};
+pub mod variable_open_sweep;
+pub use variable_open_sweep::{OpenSweepStation, VariableOpenSweepParams};
+pub mod attached_chain_loft;
+pub use attached_chain_loft::{AttachedChainLoftParams, OpenChainLoftSection};
 pub mod plant_rosette;
 pub mod quad_bevel_route;
 pub mod quad_bevel_route_controls;
@@ -915,6 +919,11 @@ pub enum Operation {
         second: Vec<EdgeId>,
         params: AttachedLoftParameters,
     },
+    AttachedChainLoft {
+        first: Vec<EdgeId>,
+        second: Vec<EdgeId>,
+        params: AttachedChainLoftParams,
+    },
     NonplanarQuadFill {
         edges: Vec<EdgeId>,
         params: NonplanarQuadFillParameters,
@@ -1217,6 +1226,9 @@ pub enum Operation {
     },
     OpenSectionSweep {
         params: OpenSectionSweepParams,
+    },
+    VariableOpenSweep {
+        params: VariableOpenSweepParams,
     },
     ProfileTransition {
         sections: Vec<TransitionSection>,
@@ -2096,6 +2108,16 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
     match operation {
         Operation::TwoRailSweep { params } => return rail_surface::two_rail(source, params),
         Operation::OpenSectionSweep { params } => return rail_surface::open(source, params),
+        Operation::VariableOpenSweep { params } => {
+            return variable_open_sweep::plan(source, params);
+        }
+        Operation::AttachedChainLoft {
+            first,
+            second,
+            params,
+        } => {
+            return attached_chain_loft::build(source, first, second, params);
+        }
         Operation::QuadPatchReplace { faces, params } => {
             return quad_patch_replace::build(source, faces, params);
         }
@@ -3060,6 +3082,8 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
         | Operation::SurfaceMatchedFill { .. }
         | Operation::BranchSurface { .. }
         | Operation::AttachedLoft { .. }
+        | Operation::AttachedChainLoft { .. }
+        | Operation::VariableOpenSweep { .. }
         | Operation::NonplanarQuadFill { .. }
         | Operation::VariableShell { .. }
         | Operation::AngledProfileBevel { .. }

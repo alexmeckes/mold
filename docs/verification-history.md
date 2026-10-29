@@ -1,5 +1,41 @@
 # Recorded verification
 
+The [connected surface modeling milestone](../artifacts/connected-surface-modeling/README.md)
+is **partially accepted**. Quad sheet output, variable open sections and welded
+open-chain lofts are implemented. The
+[primitive-only workflow](../artifacts/connected-surface-modeling/primitive-workflow/summary.json)
+passes baseline and changed controls on explicit CPU reference and actual Apple
+M5 Pro / Metal, with exact meshes, IDs, assemblies and GLB bytes. It excludes the
+shell step, retaining a welded roof/fascia/lip source mesh and splitting face
+groups only for assembly viewing. Independent vertex/area/topology checks and
+transactional/native recovery cover that narrower scope.
+
+The original finished canopy rejects at `quad_shell` before staging on both
+executors: [CPU report](../artifacts/connected-surface-modeling/connected-surfaces-reference-2/summary.json)
+and [Metal report](../artifacts/connected-surface-modeling/connected-surfaces-gpu-2/summary.json).
+Baseline thickness 0.1 has nearest-f32 Y error `2.0021359059541055e-7` above
+`2.0000000298023224e-7`; changed thickness 0.12 has error
+`1.3491597083969964e-7` above `1.155799453074431e-7`. Targets and precision guards
+remain unchanged. The [feature guide](connected-surface-modeling.md#connected-canopy-fixture-and-verification-status)
+records the exact target and local-feature operands, distinguishing these actual
+rejections from a separate hypothetical synthetic staged-thickness failure.
+Final scoped checks pass **191 Rust tests**: 17 model (6 chain, 5 variable sweep,
+6 rail), 13 document, 136 native, 21 CLI, one schema-contract, one program
+preallocation-bound and two GPU-crate tests (explicit CPU reference and actual
+Apple M5 Pro / Metal, with 31 Metal dispatches). Quick integration passes
+formatting, strict workspace Clippy, release CLI build, reference smoke and
+332 Python tests. The primitive [post-run hash audit](../artifacts/connected-surface-modeling/primitive-workflow/post-run-hash-audit.json)
+verifies 967 frozen source hashes and the executable hash. Maximum coordinate,
+area and unrelated-volume errors are `1.0656095845718028e-6`,
+`1.7209692042552405e-6` and `7.152557407463789e-9`, below their unchanged `2e-5`,
+`2e-4` and `2e-5` bounds. The [legacy proof](../artifacts/connected-surface-modeling/checks/legacy/report.json)
+loads old baseline/changed checkpoints exactly and freshly regenerates their
+triangle meshes, IDs and attributes exactly. These passing checks do not clear
+the finished-canopy rejection.
+Visual review remains unavailable because browser use is disabled in Work
+settings. The full workspace runtime suite was not rerun. No complete
+finished-shell or performance acceptance is claimed. Optimization remains paused.
+
 The [rail-guided canopy workflow](../artifacts/rail-guided-surfaces/README.md)
 passes baseline and changed width, curvature and section controls on explicit
 CPU reference and actual Apple M5 Pro / Metal, with exact meshes, IDs, assemblies

@@ -17,3 +17,5 @@ legacy surface, deformation, UV, LOD and export contracts.
 
 [Rail-guided surfaces](rail-guided-surfaces.md) covers explicit profile correspondence,
 path lofts, two-rail sheets and open-section sweeps.
+[Connected surface modeling](connected-surface-modeling.md) adds quad output,
+variable open sections and welded open-chain lofts; workflow acceptance is pending.

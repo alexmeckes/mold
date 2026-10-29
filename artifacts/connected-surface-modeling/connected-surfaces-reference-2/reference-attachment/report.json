@@ -1,0 +1,34 @@
+{
+  "baseline": {
+    "counts": [
+      35,
+      58,
+      24
+    ],
+    "components": 1,
+    "boundary_loops": 1,
+    "boundary_edges": 20,
+    "euler_characteristic": 1,
+    "projected_signed_area": 29.59020174978022,
+    "signed_volume": 5.28281982644998,
+    "source_vertices_edges_faces_and_attributes_preserved": true,
+    "max_position_error": 1.4175289386741952e-07,
+    "welded_boundary_edges_with_two_owners": 8
+  },
+  "changed": {
+    "counts": [
+      35,
+      58,
+      24
+    ],
+    "components": 1,
+    "boundary_loops": 1,
+    "boundary_edges": 20,
+    "euler_characteristic": 1,
+    "projected_signed_area": 36.3648087436527,
+    "signed_volume": 9.893948625116705,
+    "source_vertices_edges_faces_and_attributes_preserved": true,
+    "max_position_error": 2.1759537371934812e-07,
+    "welded_boundary_edges_with_two_owners": 8
+  }
+}

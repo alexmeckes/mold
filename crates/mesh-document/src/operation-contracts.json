@@ -16605,7 +16605,8 @@
       "2..513 points per open rail,2..64 explicit increasing physical distance pairs,2..64 section points. Width fractions strictly increase from[0,0] to[1,0]; heights are physical distances.",
       "Normal=unit(across cross progress), across from left to right and progress averaging the sampled rail tangent bisectors. Rejects collapsed, crossed or inverted frames and folded cells.",
       "Authored f64 planning then checked ordinary positions, using minimum positive grid-neighbor spacing for relative2e-6 placement audit and range1e8. Nonzero underflow, invalid represented cells, global contacts and resource overflow reject.",
-      "Generates triangle cells and normalized grid-index UV0 charts; preserves unrelated source IDs and fields. No solid, welded joint, smooth surface or constant-thickness guarantee."
+      "Generates triangle cells and normalized grid-index UV0 charts; preserves unrelated source IDs and fields. No solid, welded joint, smooth surface or constant-thickness guarantee.",
+      "topology defaults to triangles for backward compatibility; quads generates one explicit-diagonal quad per grid cell, retaining bounded fold/contact/precision validation and the same boundary roles. Quad mode requires connected_surface_modeling_v1 native capability."
     ],
     "face_roles": [
       "faces",
@@ -16688,7 +16689,8 @@
       "2..64 open path stations and2..64 simple open physical section points. Projected initial_up is localY; localX=Y cross tangent; averaged chord tangents and minimal transport.",
       "No caps or closing section edge; resulting surface remains open, with explicit start/end/left/right boundary chains.",
       "Authored f64 planning then checked ordinary positions, using minimum positive grid-neighbor spacing for relative2e-6 placement audit and range1e8. Nonzero underflow, invalid represented cells, global contacts and resource overflow reject.",
-      "Generates triangle cells and normalized grid-index UV0 charts; preserves unrelated source IDs and fields. No solid, welded joint, smooth surface or constant-thickness guarantee."
+      "Generates triangle cells and normalized grid-index UV0 charts; preserves unrelated source IDs and fields. No solid, welded joint, smooth surface or constant-thickness guarantee.",
+      "topology defaults to triangles for backward compatibility; quads generates one explicit-diagonal quad per grid cell, retaining bounded fold/contact/precision validation and the same boundary roles. Quad mode requires connected_surface_modeling_v1 native capability."
     ],
     "face_roles": [
       "faces",
@@ -16750,5 +16752,133 @@
       }
     },
     "example_context": "Standalone bounded open sheet; valid on an empty mesh."
+  },
+  "variable_open_sweep": {
+    "selection": "appending open sheet constructor; no selection wrapper",
+    "native_capability": "connected_surface_modeling_v1",
+    "constraints": [
+      "2..513 path points, 2..32 authored stations, 2..64 simple open section points with equal counts and explicit index correspondence. Distances strictly increase within physical sampled path length; no implicit resampling.",
+      "Creates one row only at each declared physical-distance station, using its authored section and rotation. At path knots the frame uses the outgoing segment (final endpoint uses incoming); projected initial_up is local Y and minimally transports along path segments. Section X and Y are physical distances. Explicit triangle or quad cells connect corresponding world-space row corners; no implicit rows or interpolation of local sections or rotations.",
+      "Authored f64 planning and audited ordinary f32 publication; topology defaults to triangles, with opt-in explicit-diagonal quads. No caps, closure, analytic smoothness or automatic attachment.",
+      "Collapsed/inverted frames, degenerate or folded cells, global contact, precision loss and resource overflow reject atomically; preserves unrelated mesh IDs and fields; generated normalized grid UV0 and requested material."
+    ],
+    "face_roles": [
+      "faces",
+      "surface"
+    ],
+    "edge_roles": [
+      "left",
+      "right",
+      "start",
+      "end"
+    ],
+    "vertex_roles": [
+      "left",
+      "right",
+      "start",
+      "end"
+    ],
+    "example": {
+      "kind": "variable_open_sweep",
+      "parameters": {
+        "params": {
+          "path": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              4
+            ]
+          ],
+          "initial_up": [
+            0,
+            1,
+            0
+          ],
+          "stations": [
+            {
+              "section": [
+                [
+                  -1,
+                  0
+                ],
+                [
+                  1,
+                  0
+                ]
+              ],
+              "distance": 0,
+              "rotation_degrees": 0
+            },
+            {
+              "section": [
+                [
+                  -2,
+                  0
+                ],
+                [
+                  2,
+                  0
+                ]
+              ],
+              "distance": 4,
+              "rotation_degrees": 0
+            }
+          ],
+          "topology": "quads",
+          "material": 0
+        }
+      }
+    },
+    "example_context": "Standalone bounded open sheet; valid on an empty mesh."
+  },
+  "attached_chain_loft": {
+    "selection": "Two vertex-disjoint equal open boundary chains of 1..64 edges, each edge having one incident face; separate first and second targets",
+    "native_capability": "connected_surface_modeling_v1",
+    "constraints": [
+      "Chains must be connected, unbranched and open. First follows owner face winding, second reverses owner winding; correspondence uses the resulting endpoint order, without inferred anchors or reversal.",
+      "0..16 interior world-space guide sections, each with exactly chain edge count plus one points; 1..32 segments per span. Linear interpolation between exact source endpoint chains and authored f64 guides.",
+      "Reuses both source chain vertex IDs and positions exactly; generated explicit-diagonal quad cells have bounded folds and preserve unrelated geometry and attributes. Source owner material and boundary corner fields are retained as specified by the model planner.",
+      "Collapsed cells, inconsistent owner fields, global contact, represented precision loss and resource overflow reject atomically. No closed-loop inference, smoothing or analytic continuity."
+    ],
+    "face_roles": [
+      "faces",
+      "side_faces"
+    ],
+    "edge_roles": [
+      "first",
+      "second",
+      "start",
+      "end"
+    ],
+    "vertex_roles": [
+      "first",
+      "second",
+      "start",
+      "end",
+      "inserted",
+      "ring_<N>",
+      "guide_<N>"
+    ],
+    "example": {
+      "kind": "attached_chain_loft",
+      "parameters": {
+        "first": [
+          1
+        ],
+        "second": [
+          2
+        ],
+        "params": {
+          "sections": [],
+          "segments_per_span": 2
+        }
+      }
+    },
+    "example_context": "Illustrative IDs only; select two compatible disjoint current open boundary chains with count-checked named targets."
   }
 }

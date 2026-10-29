@@ -123,6 +123,7 @@ fn native_capability_order_is_stable() {
             "curve_driven_modeling_v1",
             "path_shaping_v1",
             "rail_guided_surfaces_v1",
+            "connected_surface_modeling_v1",
         ]
     );
 }
@@ -9153,4 +9154,173 @@ fn rail_guided_surfaces_capability_retains_abandoned_requests() {
         .unwrap()
         .to_string();
     assert!(error.contains("rail_guided_surfaces_v1"), "{error}");
+}
+
+#[test]
+fn connected_surface_capability_guards_forms_and_all_ledgers() {
+    let capability = "connected_surface_modeling_v1";
+    let mut commands = Vec::new();
+    for kind in [
+        "variable_open_sweep",
+        "attached_chain_loft",
+        "two_rail_sweep",
+        "open_section_sweep",
+    ] {
+        let mut wire = crate::schema::contracts()[kind]["example"].clone();
+        if matches!(kind, "two_rail_sweep" | "open_section_sweep") {
+            wire["parameters"]["params"]["topology"] = serde_json::json!("quads");
+        }
+        commands.push(Command::Operation {
+            operation: serde_json::from_value(wire).unwrap(),
+            output_prefix: None,
+        });
+    }
+    commands.push(Command::ApplyToSelection {
+        name: "first".into(),
+        operation: SelectionOperation::AttachedChainLoft {
+            second: "second".into(),
+            params: mesh_model::AttachedChainLoftParams {
+                sections: vec![],
+                segments_per_span: 1,
+            },
+        },
+        output_prefix: None,
+    });
+    let target = serde_json::json!({"source":{"kind":"output","step":"source","role":"edges.end"},"entity_kind":"edge","min_count":1,"max_count":1});
+    let mut actions = Vec::new();
+    for kind in [
+        "variable_open_sweep_resources",
+        "two_rail_sweep_resources",
+        "open_section_sweep_resources",
+    ] {
+        let mut wire = crate::schema::program_resource_contracts()[kind]["example"].clone();
+        wire["topology"] = serde_json::json!("quads");
+        actions.push(serde_json::from_value::<program::Action>(wire).unwrap());
+    }
+    actions.push(serde_json::from_value(serde_json::json!({"kind":"edit","target":target,"operation":{
+        "kind":"attached_chain_loft","second":target,"params":{"sections":[],"segments_per_span":1}
+    }})).unwrap());
+    for action in actions {
+        let mut program = reusable_resource_program();
+        program.steps = vec![program::Step {
+            name: "feature".into(),
+            action,
+        }];
+        let mut nested = program.clone();
+        nested.steps = vec![program::Step {
+            name: "body".into(),
+            action: program::Action::Body {
+                steps: program.steps.clone(),
+                outputs: Default::default(),
+            },
+        }];
+        for definition in [program, nested] {
+            commands.push(Command::DefineProgram {
+                program: definition.clone(),
+            });
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let saved = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = saved,
+                    1 => state.history[0].before.program = saved,
+                    _ => state.history[0].after.program = saved,
+                }
+                let error = Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string();
+                assert!(error.contains(capability), "content{location}: {error}");
+            }
+        }
+    }
+    for command in commands {
+        assert!(uses_connected_surfaces(&command));
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "ledger{location}: {error}");
+        }
+    }
+    for kind in ["two_rail_sweep", "open_section_sweep"] {
+        let mut wire = crate::schema::contracts()[kind]["example"].clone();
+        wire["parameters"]["params"]
+            .as_object_mut()
+            .unwrap()
+            .remove("topology");
+        let operation: Operation = serde_json::from_value(wire.clone()).unwrap();
+        let normalized = serde_json::to_value(&operation).unwrap();
+        assert!(normalized["parameters"]["params"].get("topology").is_none());
+        assert_eq!(
+            serde_json::from_value::<Operation>(normalized).unwrap(),
+            operation
+        );
+        assert!(!uses_connected_surfaces(&operation));
+    }
+}
+
+#[test]
+fn connected_surface_capability_retains_abandoned_requests_and_legacy_triangles() {
+    let mut wire = crate::schema::contracts()["two_rail_sweep"]["example"].clone();
+    wire["parameters"]["params"]
+        .as_object_mut()
+        .unwrap()
+        .remove("topology");
+    let legacy: Operation = serde_json::from_value(wire.clone()).unwrap();
+    let mut old = Document::new(PolyMesh::default()).unwrap();
+    old.apply("legacy", vec![legacy], &mut Reference).unwrap();
+    let mut state =
+        serde_json::from_value::<Checkpoint>(serde_json::to_value(&old.state).unwrap()).unwrap();
+    state.capabilities = capabilities_before("connected_surface_modeling_v1");
+    assert_eq!(
+        Document::from_json(&with_valid_checksum(state))
+            .unwrap()
+            .content(),
+        old.content()
+    );
+    wire["parameters"]["params"]["topology"] = serde_json::json!("quads");
+    let operation = serde_json::from_value(wire).unwrap();
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply("quads", vec![operation], &mut Reference).unwrap();
+    d.undo().unwrap();
+    d.apply(
+        "branch",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [1.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    assert!(d.state.history.iter().all(|h| !uses_connected_surfaces(h)));
+    assert!(uses_connected_surfaces(
+        d.state.requests.get("quads").unwrap()
+    ));
+    let current = Document::from_json(&d.to_current_json().unwrap()).unwrap();
+    assert!(matches!(
+        current.lookup_receipt("quads", &[]),
+        Err(DocumentError::RequestRetired)
+    ));
+    let mut state = d.state;
+    state.capabilities = capabilities_before("connected_surface_modeling_v1");
+    let error = Document::from_json(&with_valid_checksum(state))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("connected_surface_modeling_v1"), "{error}");
 }

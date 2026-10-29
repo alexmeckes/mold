@@ -1,0 +1,133 @@
+{
+  "checks": {
+    "roof_sheet": {
+      "counts": [
+        25,
+        40,
+        16
+      ],
+      "components": 1,
+      "boundary_loops": 1,
+      "boundary_edges": 16,
+      "euler_characteristic": 1,
+      "projected_signed_area": 33.446129985474954,
+      "maximum_position_error": 1.0053669150522637e-06,
+      "expected_surface_area": 34.01113962790995,
+      "surface_area": 34.01113998672636,
+      "area_error": 3.5881641480273174e-07,
+      "open_sheet": true,
+      "negative_displacement_calibration_rejected": true
+    },
+    "lip_sheet": {
+      "counts": [
+        10,
+        13,
+        4
+      ],
+      "components": 1,
+      "boundary_loops": 1,
+      "boundary_edges": 10,
+      "euler_characteristic": 1,
+      "projected_signed_area": 1.751205588586572,
+      "maximum_position_error": 7.793714118520256e-07,
+      "expected_surface_area": 1.780822347897812,
+      "surface_area": 1.780820689591496,
+      "area_error": 1.6583063160435785e-06,
+      "open_sheet": true,
+      "negative_displacement_calibration_rejected": true
+    },
+    "fascia": {
+      "counts": [
+        10,
+        13,
+        4
+      ],
+      "components": 1,
+      "boundary_loops": 1,
+      "boundary_edges": 10,
+      "euler_characteristic": 1,
+      "projected_signed_area": 1.1674731719419924,
+      "maximum_position_error": 7.793714118520256e-07,
+      "expected_surface_area": 3.172824505939784,
+      "surface_area": 3.1728252229586227,
+      "area_error": 7.170188385252629e-07,
+      "open_sheet": true,
+      "negative_displacement_calibration_rejected": true
+    },
+    "gutter": {
+      "counts": [
+        20,
+        31,
+        12
+      ],
+      "components": 1,
+      "boundary_loops": 1,
+      "boundary_edges": 14,
+      "euler_characteristic": 1,
+      "projected_signed_area": -2.7886228207023116,
+      "maximum_position_error": 1.0656095845718028e-06,
+      "expected_surface_area": 5.632055807236925,
+      "surface_area": 5.632054920147195,
+      "area_error": 8.870897296731073e-07,
+      "open_sheet": true,
+      "negative_displacement_calibration_rejected": true
+    },
+    "unrelated": {
+      "counts": [
+        8,
+        16,
+        10
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.09000000715255743,
+      "maximum_position_error": 5.960464483090178e-09,
+      "expected_surface_area": 1.38,
+      "surface_area": 1.3800000619888309,
+      "area_error": 6.198883095720475e-08,
+      "expected_volume": 0.09000000000000002,
+      "volume_error": 7.152557407463789e-09,
+      "negative_displacement_calibration_rejected": true
+    }
+  },
+  "checkpoint": {
+    "bytes": 134529,
+    "discarded_redo_entries": 0,
+    "discarded_undo_entries": 2,
+    "document_id": "4128f1ac632def79d49d330d9cac0cd9",
+    "historical_replay_retained": false,
+    "history_policy": "current_state",
+    "retired_requests": 2,
+    "revision": 4,
+    "file": {
+      "bytes": 134529,
+      "sha256": "09a7dace163aa97dc572311e0d09c8f68d457264247c4d55ee76fec8f449d2c1",
+      "path": "editable.native.json.gz",
+      "compressed_bytes": 7703
+    },
+    "scope": "Same save_current policy for both cases; exact mesh/IDs/revision restored, accumulated history intentionally omitted in copy"
+  },
+  "recovery": {
+    "exact_saved_mesh_and_ids": true,
+    "exact_saved_revision": 4,
+    "exact_assembly": true,
+    "retired_request_rejected": true,
+    "retired_request_count": 2,
+    "history_base_revision": 4,
+    "undo_redo_unavailable": true,
+    "history_policy": "current_state; historical requests retained as rejection barriers"
+  },
+  "glb": {
+    "full": {
+      "bytes": 17968,
+      "meshes": 5,
+      "sha256": "de0583de2b478a5113d0bebc5f1b54ba7e204635f199069f266de679814355ab"
+    }
+  },
+  "private_preview_commit": true,
+  "live_undo_redo_after_save": true,
+  "live_replay_after_save": true
+}

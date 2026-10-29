@@ -1,6 +1,40 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [rail-guided surfaces](rail-guided-surfaces.md): explicit immutable
+Current work: [connected surface modeling](connected-surface-modeling.md) is
+**partially accepted**. Opt-in quad rail/open sheets, declared variable-section
+rows and exact welded open-chain lofts are implemented with document, program and
+native interfaces. The [retained evidence](../artifacts/connected-surface-modeling/README.md)
+separates a passing [primitive workflow](../artifacts/connected-surface-modeling/primitive-workflow/summary.json)
+from the original finished canopy. CPU reference and actual Apple M5 Pro / Metal
+agree exactly on primitive meshes, IDs, assemblies and GLBs, with independent
+vertex/area/topology checks and transactional/native recovery. Only the shell
+step is excluded; source roof/fascia/lip geometry remains welded.
+
+The finished baseline thickness-0.1 and changed thickness-0.12 canopies reject
+`quad_shell` before staging on both executors under unchanged precision guards.
+The [CPU](../artifacts/connected-surface-modeling/connected-surfaces-reference-2/summary.json)
+and [Metal](../artifacts/connected-surface-modeling/connected-surfaces-gpu-2/summary.json)
+reports retain those failures. Finished-shell acceptance remains open and needs
+a separately specified precision extension if pursued; changing frozen targets,
+thicknesses or guards would not clear this milestone. Synthetic downstream
+staging checks are separate from the actual constructor rejection.
+
+Final focused validation passes 191 Rust tests: 17 model, 13 document, 136 native,
+21 CLI, one schema-contract, one program preallocation-bound and two GPU-crate
+checks (explicit CPU reference and actual Apple M5 Pro / Metal, 31 Metal
+dispatches). Quick integration passes formatting, strict workspace Clippy, release
+CLI build, reference smoke and 332 Python tests. The primitive
+[post-run audit](../artifacts/connected-surface-modeling/primitive-workflow/post-run-hash-audit.json)
+verifies 967 frozen source hashes and the executable hash; its independent
+coordinate/area/unrelated-volume bounds pass. The
+[legacy proof](../artifacts/connected-surface-modeling/checks/legacy/report.json)
+verifies exact old baseline/changed checkpoint loading and fresh triangle
+regeneration, including IDs and attributes. These results retain the partial
+milestone status. Visual review
+remains unavailable; the full workspace runtime suite was not rerun. Optimization
+remains paused and no performance result is claimed.
+
+Previous work: [rail-guided surfaces](rail-guided-surfaces.md): explicit immutable
 profile correspondence, physical-distance path lofts, two-rail sheets and open
 section sweeps. The widening canopy and changed controls pass CPU reference and
 actual Apple M5 Pro / Metal with exact meshes, IDs, assemblies and GLB bytes.

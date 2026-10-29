@@ -74,6 +74,8 @@ planar offsets, rounded polyline corners and topology-preserving mesh deformatio
 along named paths.
 [Rail-guided surfaces](docs/rail-guided-surfaces.md) add explicit profile correspondence,
 path lofts, two-rail sheets and open-section sweeps.
+[Connected surface modeling](docs/connected-surface-modeling.md) adds opt-in quad
+sheets, variable open sections and welded open-chain lofts; workflow acceptance is pending.
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 
