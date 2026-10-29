@@ -1,0 +1,36 @@
+[
+  {
+    "name": "model",
+    "command": [
+      "target/release/deps/mesh_model-80664d906591ffa3",
+      "precise::profile_solid"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "document",
+    "command": [
+      "target/release/deps/mesh_document-65d89f00475cec8a",
+      "precise::feature_tests"
+    ],
+    "exit_code": 101,
+    "earlier_empty_filter": "document-empty-filter.log",
+    "stale_executable": true,
+    "diagnosis": "Executable predates final source assertion change from count to cardinality; not current-source acceptance."
+  },
+  {
+    "name": "cli",
+    "command": [
+      "target/release/deps/mesh_cli-f6e6b9d3c5764a0d",
+      "precise"
+    ],
+    "exit_code": 0
+  },
+  {
+    "name": "gpu",
+    "command": [
+      "target/release/deps/precise_profile_solids-522caf28b8c2619c"
+    ],
+    "exit_code": 0
+  }
+]

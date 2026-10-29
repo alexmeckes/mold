@@ -1,0 +1,7 @@
+{
+  "status": "incomplete",
+  "reason": "Stopped after over an hour compiling unrelated integration executables on a loaded machine; focused final source verification substituted. No full-workspace test pass claimed.",
+  "exit_code": -2,
+  "smokes": "Not reached by runner; executed separately on immutable final binary.",
+  "temporary_compiler_concurrency": 4
+}

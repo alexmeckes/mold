@@ -1,0 +1,19 @@
+{
+  "binary": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-profile-solids-20261029T125334/final-bin/mesh-cli",
+  "sha256": "00e1531251646d2f11e3d9a6acb6f09d670a2893765978937b0f08fe9267f1dd",
+  "source": "/Users/alexmeckes/Documents/ChatGPT/geometry/target/release/mesh-cli",
+  "source_before_sha256": "00e1531251646d2f11e3d9a6acb6f09d670a2893765978937b0f08fe9267f1dd",
+  "source_after_sha256": "00e1531251646d2f11e3d9a6acb6f09d670a2893765978937b0f08fe9267f1dd",
+  "build_check": {
+    "name": "build",
+    "command": [
+      "cargo",
+      "build",
+      "--release",
+      "-p",
+      "mesh-cli"
+    ],
+    "exit_code": 0,
+    "seconds": 1028.423
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "status": "passed",
+  "requests": 7,
+  "executor": "explicit-reference",
+  "binary_sha256": "9723d5742824876edd5e697432e94c9de35f289f68049b586d52cbe0c7522d6a"
+}

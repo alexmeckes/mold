@@ -392,6 +392,7 @@ pub(super) fn build(
         })
         .collect();
     let plan = PreciseOperationPlanV1 {
+        authored_anchors: BTreeMap::new(),
         geometry_checks: vec![],
         audit: None,
         source: source.clone(),

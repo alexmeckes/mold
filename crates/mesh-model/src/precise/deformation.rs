@@ -100,6 +100,7 @@ pub(super) fn build_plan(
     }
     let moved = positions.iter().map(|r| r.vertex).collect();
     let plan = PreciseOperationPlanV1 {
+        authored_anchors: BTreeMap::new(),
         source: source.clone(),
         topology,
         positions,

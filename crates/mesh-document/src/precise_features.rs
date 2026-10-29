@@ -27,12 +27,17 @@ pub struct Stack {
 #[serde(deny_unknown_fields)]
 pub struct Feature {
     pub name: String,
-    pub target: program::Target,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<program::Target>,
     pub operation: FeatureOperation,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FeatureOperation {
+    ProfileSolid {
+        profile: mesh_model::precise::profile_solid::ProfileSource,
+        params: mesh_model::precise::profile_solid::Params,
+    },
     QuadShell {
         thickness: f64,
         placement: ShellPlacement,
@@ -55,6 +60,10 @@ pub struct Weights {
 pub enum Action {
     Define {
         features: Vec<Feature>,
+    },
+    EditProfileSolid {
+        name: String,
+        params: mesh_model::precise::profile_solid::Params,
     },
     EditShell {
         name: String,
@@ -119,6 +128,25 @@ impl Stack {
         };
         match action {
             Action::Define { .. } => (),
+            Action::EditProfileSolid { name, params } => {
+                let feature = stack
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::ProfileSolid {
+                    params: current, ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise profile solid"));
+                };
+                if std::mem::discriminant(current) != std::mem::discriminant(params) {
+                    return Err(invalid(
+                        "precise profile solid construction kind is immutable",
+                    ));
+                }
+                *current = params.clone();
+            }
             Action::EditShell {
                 name,
                 thickness,
@@ -225,21 +253,36 @@ impl Stack {
                     "precise feature name collides with a source selection/output",
                 ));
             }
-            crate::targets::validate_structure(&feature.target)?;
-            if feature.target.entity_kind != EntityKind::Face
-                || feature.target.min_count == 0
-                || feature.target.max_count > 100000
-            {
-                return Err(invalid(
-                    "precise feature requires a nonempty bounded face target",
-                ));
-            }
-            check_dependency(&feature.target, &all, &seen, &feature.name)?;
+            let target = match (&feature.operation, &feature.target) {
+                (FeatureOperation::ProfileSolid { .. }, None) => None,
+                (FeatureOperation::ProfileSolid { .. }, Some(_)) => {
+                    return Err(invalid(
+                        "precise profile constructor must not have a mesh target",
+                    ));
+                }
+                (_, None) => return Err(invalid("precise targeted feature requires a target")),
+                (_, Some(target)) => {
+                    crate::targets::validate_structure(target)?;
+                    if target.entity_kind != EntityKind::Face
+                        || target.min_count == 0
+                        || target.max_count > 100000
+                    {
+                        return Err(invalid(
+                            "precise feature requires a nonempty bounded face target",
+                        ));
+                    }
+                    check_dependency(target, &all, &seen, &feature.name)?;
+                    Some(target)
+                }
+            };
             match &feature.operation {
+                FeatureOperation::ProfileSolid { .. } => (), // Constructor planner validates authored profiles and complete parameters.
                 FeatureOperation::QuadShell {
                     thickness, weights, ..
                 } => {
-                    if !thickness.is_finite() || *thickness <= 0. || feature.target.max_count > 1024
+                    if !thickness.is_finite()
+                        || *thickness <= 0.
+                        || target.unwrap().max_count > 1024
                     {
                         return Err(invalid("precise shell thickness/face budget invalid"));
                     }
@@ -258,37 +301,48 @@ impl Stack {
     pub(crate) fn commands(&self) -> Vec<Command> {
         self.features
             .iter()
-            .map(|f| Command::ApplyToTarget {
-                target: f.target.clone(),
-                output_prefix: Some(f.name.clone()),
-                operation: match &f.operation {
-                    FeatureOperation::Place { params } => SelectionOperation::PrecisePlace {
+            .map(|f| {
+                if let FeatureOperation::ProfileSolid { profile, params } = &f.operation {
+                    return Command::PreciseProfileSolid {
+                        profile: profile.clone(),
                         params: params.clone(),
-                    },
-                    FeatureOperation::QuadShell {
-                        thickness,
-                        placement,
-                        weights,
-                    } => SelectionOperation::PreciseQuadShell {
-                        params: PreciseQuadShellParams {
-                            thickness: *thickness,
-                            placement: *placement,
-                            weights: weights
-                                .as_ref()
-                                .map(|w| {
-                                    self.frozen_weight_domains[&f.name]
-                                        .iter()
-                                        .zip(&w.values)
-                                        .map(|(&vertex, &weight)| PreciseVertexThicknessWeight {
-                                            vertex,
-                                            weight,
-                                        })
-                                        .collect()
-                                })
-                                .unwrap_or_default(),
+                        output_prefix: Some(f.name.clone()),
+                    };
+                }
+                Command::ApplyToTarget {
+                    target: f.target.clone().expect("validated targeted feature"),
+                    output_prefix: Some(f.name.clone()),
+                    operation: match &f.operation {
+                        FeatureOperation::ProfileSolid { .. } => {
+                            unreachable!("handled constructor")
+                        }
+                        FeatureOperation::Place { params } => SelectionOperation::PrecisePlace {
+                            params: params.clone(),
+                        },
+                        FeatureOperation::QuadShell {
+                            thickness,
+                            placement,
+                            weights,
+                        } => SelectionOperation::PreciseQuadShell {
+                            params: PreciseQuadShellParams {
+                                thickness: *thickness,
+                                placement: *placement,
+                                weights: weights
+                                    .as_ref()
+                                    .map(|w| {
+                                        self.frozen_weight_domains[&f.name]
+                                            .iter()
+                                            .zip(&w.values)
+                                            .map(|(&vertex, &weight)| {
+                                                PreciseVertexThicknessWeight { vertex, weight }
+                                            })
+                                            .collect()
+                                    })
+                                    .unwrap_or_default(),
+                            },
                         },
                     },
-                },
+                }
             })
             .collect()
     }

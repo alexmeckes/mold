@@ -168,6 +168,12 @@ impl Selection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    PreciseProfileSolid {
+        profile: mesh_model::precise::profile_solid::ProfileSource,
+        params: mesh_model::precise::profile_solid::Params,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        output_prefix: Option<String>,
+    },
     PreciseFeatureStack {
         action: precise_features::Action,
     },
@@ -1705,9 +1711,9 @@ impl Document {
                     face_ancestry: plan.provenance.clone(),
                 });
             }
-            Command::PreciseFeatureStack { .. } => {
+            Command::PreciseFeatureStack { .. } | Command::PreciseProfileSolid { .. } => {
                 return Err(DocumentError::Invalid(
-                    "precise feature stacks require a precise document".into(),
+                    "precise constructors and feature stacks require a precise document".into(),
                 ));
             }
             Command::DefineProgram { .. }

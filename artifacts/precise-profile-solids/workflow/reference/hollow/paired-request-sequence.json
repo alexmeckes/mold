@@ -1,0 +1,1091 @@
+[
+  {
+    "command": "capabilities"
+  },
+  {
+    "command": "describe_command",
+    "command_name": "precise_apply"
+  },
+  {
+    "command": "describe_command",
+    "command_name": "precise_prepare"
+  },
+  {
+    "command": "describe_command",
+    "command_name": "precise_inspect_features"
+  },
+  {
+    "command": "describe_command",
+    "command_name": "precise_export_glb"
+  },
+  {
+    "command": "precise_begin",
+    "expected_revision": 0
+  },
+  {
+    "command": "describe_operation",
+    "operation": "precise_profile_solid"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/initial.precise.json"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/baseline-before.precise.json"
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "define",
+    "expected_revision": 0,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "define",
+          "features": [
+            {
+              "name": "solid",
+              "operation": {
+                "operation": "profile_solid",
+                "profile": {
+                  "outer": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      12,
+                      0
+                    ],
+                    [
+                      12,
+                      8
+                    ],
+                    [
+                      8,
+                      8
+                    ],
+                    [
+                      8,
+                      10
+                    ],
+                    [
+                      0,
+                      10
+                    ]
+                  ],
+                  "holes": [
+                    {
+                      "name": "slot",
+                      "points": [
+                        [
+                          3,
+                          3
+                        ],
+                        [
+                          3,
+                          5
+                        ],
+                        [
+                          6,
+                          5
+                        ],
+                        [
+                          6,
+                          3
+                        ]
+                      ]
+                    }
+                  ],
+                  "material": 3,
+                  "shading": "flat",
+                  "colors": [
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ]
+                  ],
+                  "uv1": true
+                },
+                "params": {
+                  "kind": "hollow",
+                  "stations": [
+                    {
+                      "height": 0.0,
+                      "offset": 0.0
+                    },
+                    {
+                      "height": 3.0,
+                      "offset": 0.375
+                    },
+                    {
+                      "height": 3.0,
+                      "offset": 0.625
+                    },
+                    {
+                      "height": 3.5,
+                      "offset": 0.625
+                    }
+                  ],
+                  "wall": 0.5,
+                  "floor": 0.5
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/baseline-preview.precise.json"
+  },
+  {
+    "command": "precise_discard",
+    "token": "<private-token-0>"
+  },
+  {
+    "command": "precise_commit",
+    "token": "<private-token-0>"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/baseline-discard.precise.json"
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "define",
+    "expected_revision": 0,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "define",
+          "features": [
+            {
+              "name": "solid",
+              "operation": {
+                "operation": "profile_solid",
+                "profile": {
+                  "outer": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      12,
+                      0
+                    ],
+                    [
+                      12,
+                      8
+                    ],
+                    [
+                      8,
+                      8
+                    ],
+                    [
+                      8,
+                      10
+                    ],
+                    [
+                      0,
+                      10
+                    ]
+                  ],
+                  "holes": [
+                    {
+                      "name": "slot",
+                      "points": [
+                        [
+                          3,
+                          3
+                        ],
+                        [
+                          3,
+                          5
+                        ],
+                        [
+                          6,
+                          5
+                        ],
+                        [
+                          6,
+                          3
+                        ]
+                      ]
+                    }
+                  ],
+                  "material": 3,
+                  "shading": "flat",
+                  "colors": [
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ]
+                  ],
+                  "uv1": true
+                },
+                "params": {
+                  "kind": "hollow",
+                  "stations": [
+                    {
+                      "height": 0.0,
+                      "offset": 0.0
+                    },
+                    {
+                      "height": 3.0,
+                      "offset": 0.375
+                    },
+                    {
+                      "height": 3.0,
+                      "offset": 0.625
+                    },
+                    {
+                      "height": 3.5,
+                      "offset": 0.625
+                    }
+                  ],
+                  "wall": 0.5,
+                  "floor": 0.5
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_commit",
+    "token": "<private-token-1>"
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/baseline-replay-before.precise.json"
+  },
+  {
+    "command": "precise_apply",
+    "request_id": "define",
+    "expected_revision": 0,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "define",
+          "features": [
+            {
+              "name": "solid",
+              "operation": {
+                "operation": "profile_solid",
+                "profile": {
+                  "outer": [
+                    [
+                      0,
+                      0
+                    ],
+                    [
+                      12,
+                      0
+                    ],
+                    [
+                      12,
+                      8
+                    ],
+                    [
+                      8,
+                      8
+                    ],
+                    [
+                      8,
+                      10
+                    ],
+                    [
+                      0,
+                      10
+                    ]
+                  ],
+                  "holes": [
+                    {
+                      "name": "slot",
+                      "points": [
+                        [
+                          3,
+                          3
+                        ],
+                        [
+                          3,
+                          5
+                        ],
+                        [
+                          6,
+                          5
+                        ],
+                        [
+                          6,
+                          3
+                        ]
+                      ]
+                    }
+                  ],
+                  "material": 3,
+                  "shading": "flat",
+                  "colors": [
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ],
+                    [
+                      0.25,
+                      0.5,
+                      0.75,
+                      1.0
+                    ]
+                  ],
+                  "uv1": true
+                },
+                "params": {
+                  "kind": "hollow",
+                  "stations": [
+                    {
+                      "height": 0.0,
+                      "offset": 0.0
+                    },
+                    {
+                      "height": 3.0,
+                      "offset": 0.375
+                    },
+                    {
+                      "height": 3.0,
+                      "offset": 0.625
+                    },
+                    {
+                      "height": 3.5,
+                      "offset": 0.625
+                    }
+                  ],
+                  "wall": 0.5,
+                  "floor": 0.5
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/baseline-replay-after.precise.json"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/baseline/solid.precise.json"
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_inspect_features",
+    "expected_revision": 1
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 1,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "solid",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 90,
+      "max_count": 90
+    },
+    "path": "<session-output>/baseline/solid.glb",
+    "placement": [
+      0,
+      0,
+      0
+    ],
+    "max_world_error": 2e-06
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/changed-before.precise.json"
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "changed",
+    "expected_revision": 1,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_profile_solid",
+          "name": "solid",
+          "params": {
+            "kind": "hollow",
+            "stations": [
+              {
+                "height": 0.0,
+                "offset": 0.0
+              },
+              {
+                "height": 3.0,
+                "offset": 0.375
+              },
+              {
+                "height": 3.0,
+                "offset": 0.625
+              },
+              {
+                "height": 3.5,
+                "offset": 0.625
+              }
+            ],
+            "wall": 0.625,
+            "floor": 0.5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/changed-preview.precise.json"
+  },
+  {
+    "command": "precise_discard",
+    "token": "<private-token-2>"
+  },
+  {
+    "command": "precise_commit",
+    "token": "<private-token-2>"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/changed-discard.precise.json"
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "changed",
+    "expected_revision": 1,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_profile_solid",
+          "name": "solid",
+          "params": {
+            "kind": "hollow",
+            "stations": [
+              {
+                "height": 0.0,
+                "offset": 0.0
+              },
+              {
+                "height": 3.0,
+                "offset": 0.375
+              },
+              {
+                "height": 3.0,
+                "offset": 0.625
+              },
+              {
+                "height": 3.5,
+                "offset": 0.625
+              }
+            ],
+            "wall": 0.625,
+            "floor": 0.5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_commit",
+    "token": "<private-token-3>"
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/changed-replay-before.precise.json"
+  },
+  {
+    "command": "precise_apply",
+    "request_id": "changed",
+    "expected_revision": 1,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_profile_solid",
+          "name": "solid",
+          "params": {
+            "kind": "hollow",
+            "stations": [
+              {
+                "height": 0.0,
+                "offset": 0.0
+              },
+              {
+                "height": 3.0,
+                "offset": 0.375
+              },
+              {
+                "height": 3.0,
+                "offset": 0.625
+              },
+              {
+                "height": 3.5,
+                "offset": 0.625
+              }
+            ],
+            "wall": 0.625,
+            "floor": 0.5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/changed-replay-after.precise.json"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/changed/solid.precise.json"
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_inspect_features",
+    "expected_revision": 2
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 2,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "solid",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 90,
+      "max_count": 90
+    },
+    "path": "<session-output>/changed/solid.glb",
+    "placement": [
+      0,
+      0,
+      0
+    ],
+    "max_world_error": 2e-06
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/invalid-before.precise.json"
+  },
+  {
+    "command": "precise_apply",
+    "request_id": "invalid-precise_apply-0",
+    "expected_revision": 2,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_profile_solid",
+          "name": "solid",
+          "params": {
+            "kind": "hollow",
+            "stations": [
+              {
+                "height": 0.0,
+                "offset": 0.0
+              },
+              {
+                "height": 3.0,
+                "offset": 0.375
+              },
+              {
+                "height": 3.0,
+                "offset": 0.625
+              },
+              {
+                "height": 3.5,
+                "offset": 0.625
+              }
+            ],
+            "wall": -1.0,
+            "floor": 0.5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/invalid-precise_apply-0.precise.json"
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "invalid-precise_prepare-0",
+    "expected_revision": 2,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_profile_solid",
+          "name": "solid",
+          "params": {
+            "kind": "hollow",
+            "stations": [
+              {
+                "height": 0.0,
+                "offset": 0.0
+              },
+              {
+                "height": 3.0,
+                "offset": 0.375
+              },
+              {
+                "height": 3.0,
+                "offset": 0.625
+              },
+              {
+                "height": 3.5,
+                "offset": 0.625
+              }
+            ],
+            "wall": -1.0,
+            "floor": 0.5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/invalid-precise_prepare-0.precise.json"
+  },
+  {
+    "command": "precise_apply",
+    "request_id": "invalid-precise_apply-1",
+    "expected_revision": 2,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_profile_solid",
+          "name": "solid",
+          "params": {
+            "kind": "draft",
+            "height": 3.0,
+            "top_offset": 0.375
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/invalid-precise_apply-1.precise.json"
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "invalid-precise_prepare-1",
+    "expected_revision": 2,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_profile_solid",
+          "name": "solid",
+          "params": {
+            "kind": "draft",
+            "height": 3.0,
+            "top_offset": 0.375
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/invalid-precise_prepare-1.precise.json"
+  },
+  {
+    "command": "precise_load",
+    "expected_revision": 2,
+    "path": "<session-output>/changed/solid.precise.json"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/reopened.precise.json"
+  },
+  {
+    "command": "precise_undo",
+    "expected_revision": 2
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_redo",
+    "expected_revision": 3
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/returned-before.precise.json"
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "returned",
+    "expected_revision": 4,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_profile_solid",
+          "name": "solid",
+          "params": {
+            "kind": "hollow",
+            "stations": [
+              {
+                "height": 0.0,
+                "offset": 0.0
+              },
+              {
+                "height": 3.0,
+                "offset": 0.375
+              },
+              {
+                "height": 3.0,
+                "offset": 0.625
+              },
+              {
+                "height": 3.5,
+                "offset": 0.625
+              }
+            ],
+            "wall": 0.5,
+            "floor": 0.5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/returned-preview.precise.json"
+  },
+  {
+    "command": "precise_discard",
+    "token": "<private-token-4>"
+  },
+  {
+    "command": "precise_commit",
+    "token": "<private-token-4>"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/returned-discard.precise.json"
+  },
+  {
+    "command": "precise_prepare",
+    "request_id": "returned",
+    "expected_revision": 4,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_profile_solid",
+          "name": "solid",
+          "params": {
+            "kind": "hollow",
+            "stations": [
+              {
+                "height": 0.0,
+                "offset": 0.0
+              },
+              {
+                "height": 3.0,
+                "offset": 0.375
+              },
+              {
+                "height": 3.0,
+                "offset": 0.625
+              },
+              {
+                "height": 3.5,
+                "offset": 0.625
+              }
+            ],
+            "wall": 0.5,
+            "floor": 0.5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_commit",
+    "token": "<private-token-5>"
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/returned-replay-before.precise.json"
+  },
+  {
+    "command": "precise_apply",
+    "request_id": "returned",
+    "expected_revision": 4,
+    "commands": [
+      {
+        "command": "precise_feature_stack",
+        "action": {
+          "action": "edit_profile_solid",
+          "name": "solid",
+          "params": {
+            "kind": "hollow",
+            "stations": [
+              {
+                "height": 0.0,
+                "offset": 0.0
+              },
+              {
+                "height": 3.0,
+                "offset": 0.375
+              },
+              {
+                "height": 3.0,
+                "offset": 0.625
+              },
+              {
+                "height": 3.5,
+                "offset": 0.625
+              }
+            ],
+            "wall": 0.5,
+            "floor": 0.5
+          }
+        }
+      }
+    ]
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/returned-replay-after.precise.json"
+  },
+  {
+    "command": "precise_save",
+    "path": "<session-output>/returned/solid.precise.json"
+  },
+  {
+    "command": "precise_get_mesh"
+  },
+  {
+    "command": "precise_inspect_features",
+    "expected_revision": 5
+  },
+  {
+    "command": "precise_export_glb",
+    "expected_revision": 5,
+    "target": {
+      "source": {
+        "kind": "output",
+        "step": "solid",
+        "role": "faces"
+      },
+      "entity_kind": "face",
+      "min_count": 90,
+      "max_count": 90
+    },
+    "path": "<session-output>/returned/solid.glb",
+    "placement": [
+      0,
+      0,
+      0
+    ],
+    "max_world_error": 2e-06
+  }
+]

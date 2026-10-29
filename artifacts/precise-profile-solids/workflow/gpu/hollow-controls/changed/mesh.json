@@ -1,0 +1,7935 @@
+{
+  "edges": {
+    "1191": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1021,
+        1022
+      ]
+    },
+    "1192": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1021,
+        1026
+      ]
+    },
+    "1193": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1021,
+        1027
+      ]
+    },
+    "1194": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1021,
+        1031
+      ]
+    },
+    "1195": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1022,
+        1023
+      ]
+    },
+    "1196": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1022,
+        1024
+      ]
+    },
+    "1197": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1022,
+        1027
+      ]
+    },
+    "1198": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1022,
+        1030
+      ]
+    },
+    "1199": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1022,
+        1032
+      ]
+    },
+    "1200": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1023,
+        1024
+      ]
+    },
+    "1201": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1023,
+        1033
+      ]
+    },
+    "1202": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1024,
+        1025
+      ]
+    },
+    "1203": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1024,
+        1026
+      ]
+    },
+    "1204": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1024,
+        1028
+      ]
+    },
+    "1205": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1024,
+        1029
+      ]
+    },
+    "1206": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1024,
+        1030
+      ]
+    },
+    "1207": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1024,
+        1034
+      ]
+    },
+    "1208": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1025,
+        1026
+      ]
+    },
+    "1209": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1025,
+        1035
+      ]
+    },
+    "1210": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1026,
+        1027
+      ]
+    },
+    "1211": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1026,
+        1028
+      ]
+    },
+    "1212": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1026,
+        1036
+      ]
+    },
+    "1213": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1027,
+        1028
+      ]
+    },
+    "1214": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1027,
+        1030
+      ]
+    },
+    "1215": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1027,
+        1037
+      ]
+    },
+    "1216": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1028,
+        1029
+      ]
+    },
+    "1217": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1028,
+        1038
+      ]
+    },
+    "1218": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1029,
+        1030
+      ]
+    },
+    "1219": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1029,
+        1039
+      ]
+    },
+    "1220": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1030,
+        1040
+      ]
+    },
+    "1221": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1031,
+        1032
+      ]
+    },
+    "1222": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1031,
+        1036
+      ]
+    },
+    "1223": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1031,
+        1041
+      ]
+    },
+    "1224": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1032,
+        1033
+      ]
+    },
+    "1225": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1032,
+        1042
+      ]
+    },
+    "1226": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1033,
+        1034
+      ]
+    },
+    "1227": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1033,
+        1043
+      ]
+    },
+    "1228": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1034,
+        1035
+      ]
+    },
+    "1229": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1034,
+        1044
+      ]
+    },
+    "1230": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1035,
+        1036
+      ]
+    },
+    "1231": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1035,
+        1045
+      ]
+    },
+    "1232": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1036,
+        1046
+      ]
+    },
+    "1233": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1037,
+        1038
+      ]
+    },
+    "1234": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1037,
+        1040
+      ]
+    },
+    "1235": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1037,
+        1047
+      ]
+    },
+    "1236": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1038,
+        1039
+      ]
+    },
+    "1237": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1038,
+        1048
+      ]
+    },
+    "1238": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1039,
+        1040
+      ]
+    },
+    "1239": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1039,
+        1049
+      ]
+    },
+    "1240": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1040,
+        1050
+      ]
+    },
+    "1241": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1041,
+        1042
+      ]
+    },
+    "1242": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1041,
+        1046
+      ]
+    },
+    "1243": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1041,
+        1051
+      ]
+    },
+    "1244": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1042,
+        1043
+      ]
+    },
+    "1245": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1042,
+        1052
+      ]
+    },
+    "1246": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1043,
+        1044
+      ]
+    },
+    "1247": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1043,
+        1053
+      ]
+    },
+    "1248": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1044,
+        1045
+      ]
+    },
+    "1249": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1044,
+        1054
+      ]
+    },
+    "1250": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1045,
+        1046
+      ]
+    },
+    "1251": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1045,
+        1055
+      ]
+    },
+    "1252": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1046,
+        1056
+      ]
+    },
+    "1253": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1047,
+        1048
+      ]
+    },
+    "1254": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1047,
+        1050
+      ]
+    },
+    "1255": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1047,
+        1057
+      ]
+    },
+    "1256": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1048,
+        1049
+      ]
+    },
+    "1257": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1048,
+        1058
+      ]
+    },
+    "1258": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1049,
+        1050
+      ]
+    },
+    "1259": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1049,
+        1059
+      ]
+    },
+    "1260": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1050,
+        1060
+      ]
+    },
+    "1261": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1051,
+        1052
+      ]
+    },
+    "1262": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1051,
+        1056
+      ]
+    },
+    "1263": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1051,
+        1121
+      ]
+    },
+    "1264": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1052,
+        1053
+      ]
+    },
+    "1265": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1052,
+        1122
+      ]
+    },
+    "1266": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1053,
+        1054
+      ]
+    },
+    "1267": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1053,
+        1123
+      ]
+    },
+    "1268": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1054,
+        1055
+      ]
+    },
+    "1269": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1054,
+        1124
+      ]
+    },
+    "1270": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1055,
+        1056
+      ]
+    },
+    "1271": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1055,
+        1125
+      ]
+    },
+    "1272": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1056,
+        1126
+      ]
+    },
+    "1273": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1057,
+        1058
+      ]
+    },
+    "1274": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1057,
+        1060
+      ]
+    },
+    "1275": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1057,
+        1127
+      ]
+    },
+    "1276": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1058,
+        1059
+      ]
+    },
+    "1277": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1058,
+        1128
+      ]
+    },
+    "1278": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1059,
+        1060
+      ]
+    },
+    "1279": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1059,
+        1129
+      ]
+    },
+    "1280": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1060,
+        1130
+      ]
+    },
+    "1281": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1091,
+        1092
+      ]
+    },
+    "1282": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1091,
+        1096
+      ]
+    },
+    "1283": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1091,
+        1097
+      ]
+    },
+    "1284": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1091,
+        1101
+      ]
+    },
+    "1285": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1092,
+        1093
+      ]
+    },
+    "1286": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1092,
+        1094
+      ]
+    },
+    "1287": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1092,
+        1097
+      ]
+    },
+    "1288": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1092,
+        1100
+      ]
+    },
+    "1289": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1092,
+        1102
+      ]
+    },
+    "1290": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1093,
+        1094
+      ]
+    },
+    "1291": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1093,
+        1103
+      ]
+    },
+    "1292": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1094,
+        1095
+      ]
+    },
+    "1293": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1094,
+        1096
+      ]
+    },
+    "1294": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1094,
+        1098
+      ]
+    },
+    "1295": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1094,
+        1099
+      ]
+    },
+    "1296": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1094,
+        1100
+      ]
+    },
+    "1297": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1094,
+        1104
+      ]
+    },
+    "1298": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1095,
+        1096
+      ]
+    },
+    "1299": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1095,
+        1105
+      ]
+    },
+    "1300": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1096,
+        1097
+      ]
+    },
+    "1301": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1096,
+        1098
+      ]
+    },
+    "1302": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1096,
+        1106
+      ]
+    },
+    "1303": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1097,
+        1098
+      ]
+    },
+    "1304": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1097,
+        1100
+      ]
+    },
+    "1305": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1097,
+        1107
+      ]
+    },
+    "1306": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1098,
+        1099
+      ]
+    },
+    "1307": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1098,
+        1108
+      ]
+    },
+    "1308": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1099,
+        1100
+      ]
+    },
+    "1309": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1099,
+        1109
+      ]
+    },
+    "1310": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1100,
+        1110
+      ]
+    },
+    "1311": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1101,
+        1102
+      ]
+    },
+    "1312": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1101,
+        1106
+      ]
+    },
+    "1313": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1101,
+        1111
+      ]
+    },
+    "1314": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1102,
+        1103
+      ]
+    },
+    "1315": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1102,
+        1112
+      ]
+    },
+    "1316": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1103,
+        1104
+      ]
+    },
+    "1317": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1103,
+        1113
+      ]
+    },
+    "1318": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1104,
+        1105
+      ]
+    },
+    "1319": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1104,
+        1114
+      ]
+    },
+    "1320": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1105,
+        1106
+      ]
+    },
+    "1321": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1105,
+        1115
+      ]
+    },
+    "1322": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1106,
+        1116
+      ]
+    },
+    "1323": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1107,
+        1108
+      ]
+    },
+    "1324": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1107,
+        1110
+      ]
+    },
+    "1325": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1107,
+        1117
+      ]
+    },
+    "1326": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1108,
+        1109
+      ]
+    },
+    "1327": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1108,
+        1118
+      ]
+    },
+    "1328": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1109,
+        1110
+      ]
+    },
+    "1329": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1109,
+        1119
+      ]
+    },
+    "1330": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1110,
+        1120
+      ]
+    },
+    "1331": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1111,
+        1112
+      ]
+    },
+    "1332": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1111,
+        1116
+      ]
+    },
+    "1333": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1111,
+        1121
+      ]
+    },
+    "1334": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1112,
+        1113
+      ]
+    },
+    "1335": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1112,
+        1122
+      ]
+    },
+    "1336": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1113,
+        1114
+      ]
+    },
+    "1337": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1113,
+        1123
+      ]
+    },
+    "1338": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1114,
+        1115
+      ]
+    },
+    "1339": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1114,
+        1124
+      ]
+    },
+    "1340": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1115,
+        1116
+      ]
+    },
+    "1341": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1115,
+        1125
+      ]
+    },
+    "1342": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1116,
+        1126
+      ]
+    },
+    "1343": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1117,
+        1118
+      ]
+    },
+    "1344": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1117,
+        1120
+      ]
+    },
+    "1345": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1117,
+        1127
+      ]
+    },
+    "1346": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1118,
+        1119
+      ]
+    },
+    "1347": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1118,
+        1128
+      ]
+    },
+    "1348": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1119,
+        1120
+      ]
+    },
+    "1349": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1119,
+        1129
+      ]
+    },
+    "1350": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1120,
+        1130
+      ]
+    },
+    "1351": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1121,
+        1122
+      ]
+    },
+    "1352": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1121,
+        1126
+      ]
+    },
+    "1353": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1122,
+        1123
+      ]
+    },
+    "1354": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1123,
+        1124
+      ]
+    },
+    "1355": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1124,
+        1125
+      ]
+    },
+    "1356": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1125,
+        1126
+      ]
+    },
+    "1357": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1127,
+        1128
+      ]
+    },
+    "1358": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1127,
+        1130
+      ]
+    },
+    "1359": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1128,
+        1129
+      ]
+    },
+    "1360": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1129,
+        1130
+      ]
+    }
+  },
+  "faces": {
+    "1061": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1021,
+        1022,
+        1032,
+        1031
+      ]
+    },
+    "1062": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1022,
+        1023,
+        1033,
+        1032
+      ]
+    },
+    "1063": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1023,
+        1024,
+        1034,
+        1033
+      ]
+    },
+    "1064": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1024,
+        1025,
+        1035,
+        1034
+      ]
+    },
+    "1065": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1025,
+        1026,
+        1036,
+        1035
+      ]
+    },
+    "1066": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1026,
+        1021,
+        1031,
+        1036
+      ]
+    },
+    "1067": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1027,
+        1028,
+        1038,
+        1037
+      ]
+    },
+    "1068": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1028,
+        1029,
+        1039,
+        1038
+      ]
+    },
+    "1069": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1029,
+        1030,
+        1040,
+        1039
+      ]
+    },
+    "1070": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1030,
+        1027,
+        1037,
+        1040
+      ]
+    },
+    "1071": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1031,
+        1032,
+        1042,
+        1041
+      ]
+    },
+    "1072": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1032,
+        1033,
+        1043,
+        1042
+      ]
+    },
+    "1073": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1033,
+        1034,
+        1044,
+        1043
+      ]
+    },
+    "1074": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1034,
+        1035,
+        1045,
+        1044
+      ]
+    },
+    "1075": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1035,
+        1036,
+        1046,
+        1045
+      ]
+    },
+    "1076": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1036,
+        1031,
+        1041,
+        1046
+      ]
+    },
+    "1077": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1037,
+        1038,
+        1048,
+        1047
+      ]
+    },
+    "1078": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1038,
+        1039,
+        1049,
+        1048
+      ]
+    },
+    "1079": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1039,
+        1040,
+        1050,
+        1049
+      ]
+    },
+    "1080": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1040,
+        1037,
+        1047,
+        1050
+      ]
+    },
+    "1081": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1041,
+        1042,
+        1052,
+        1051
+      ]
+    },
+    "1082": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1042,
+        1043,
+        1053,
+        1052
+      ]
+    },
+    "1083": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1043,
+        1044,
+        1054,
+        1053
+      ]
+    },
+    "1084": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1044,
+        1045,
+        1055,
+        1054
+      ]
+    },
+    "1085": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1045,
+        1046,
+        1056,
+        1055
+      ]
+    },
+    "1086": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1046,
+        1041,
+        1051,
+        1056
+      ]
+    },
+    "1087": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1047,
+        1048,
+        1058,
+        1057
+      ]
+    },
+    "1088": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1048,
+        1049,
+        1059,
+        1058
+      ]
+    },
+    "1089": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1049,
+        1050,
+        1060,
+        1059
+      ]
+    },
+    "1090": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1050,
+        1047,
+        1057,
+        1060
+      ]
+    },
+    "1131": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1101,
+        1102,
+        1092,
+        1091
+      ]
+    },
+    "1132": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1102,
+        1103,
+        1093,
+        1092
+      ]
+    },
+    "1133": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1103,
+        1104,
+        1094,
+        1093
+      ]
+    },
+    "1134": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1104,
+        1105,
+        1095,
+        1094
+      ]
+    },
+    "1135": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1105,
+        1106,
+        1096,
+        1095
+      ]
+    },
+    "1136": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1106,
+        1101,
+        1091,
+        1096
+      ]
+    },
+    "1137": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1107,
+        1108,
+        1098,
+        1097
+      ]
+    },
+    "1138": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1108,
+        1109,
+        1099,
+        1098
+      ]
+    },
+    "1139": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1109,
+        1110,
+        1100,
+        1099
+      ]
+    },
+    "1140": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1110,
+        1107,
+        1097,
+        1100
+      ]
+    },
+    "1141": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1111,
+        1112,
+        1102,
+        1101
+      ]
+    },
+    "1142": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1112,
+        1113,
+        1103,
+        1102
+      ]
+    },
+    "1143": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1113,
+        1114,
+        1104,
+        1103
+      ]
+    },
+    "1144": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1114,
+        1115,
+        1105,
+        1104
+      ]
+    },
+    "1145": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1115,
+        1116,
+        1106,
+        1105
+      ]
+    },
+    "1146": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1116,
+        1111,
+        1101,
+        1106
+      ]
+    },
+    "1147": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1117,
+        1118,
+        1108,
+        1107
+      ]
+    },
+    "1148": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1118,
+        1119,
+        1109,
+        1108
+      ]
+    },
+    "1149": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1119,
+        1120,
+        1110,
+        1109
+      ]
+    },
+    "1150": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1120,
+        1117,
+        1107,
+        1110
+      ]
+    },
+    "1151": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1121,
+        1122,
+        1112,
+        1111
+      ]
+    },
+    "1152": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1122,
+        1123,
+        1113,
+        1112
+      ]
+    },
+    "1153": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1123,
+        1124,
+        1114,
+        1113
+      ]
+    },
+    "1154": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1124,
+        1125,
+        1115,
+        1114
+      ]
+    },
+    "1155": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1125,
+        1126,
+        1116,
+        1115
+      ]
+    },
+    "1156": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1126,
+        1121,
+        1111,
+        1116
+      ]
+    },
+    "1157": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1127,
+        1128,
+        1118,
+        1117
+      ]
+    },
+    "1158": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1128,
+        1129,
+        1119,
+        1118
+      ]
+    },
+    "1159": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1129,
+        1130,
+        1120,
+        1119
+      ]
+    },
+    "1160": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1130,
+        1127,
+        1117,
+        1120
+      ]
+    },
+    "1161": {
+      "corner_uvs": [
+        [
+          12.0,
+          0.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          12.0,
+          8.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1022,
+        1024,
+        1023
+      ]
+    },
+    "1162": {
+      "corner_uvs": [
+        [
+          0.0,
+          10.0
+        ],
+        [
+          3.0,
+          3.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1026,
+        1027,
+        1021
+      ]
+    },
+    "1163": {
+      "corner_uvs": [
+        [
+          3.0,
+          3.0
+        ],
+        [
+          12.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1027,
+        1022,
+        1021
+      ]
+    },
+    "1164": {
+      "corner_uvs": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          0.0,
+          10.0
+        ],
+        [
+          8.0,
+          10.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1024,
+        1026,
+        1025
+      ]
+    },
+    "1165": {
+      "corner_uvs": [
+        [
+          6.0,
+          3.0
+        ],
+        [
+          12.0,
+          0.0
+        ],
+        [
+          3.0,
+          3.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1030,
+        1022,
+        1027
+      ]
+    },
+    "1166": {
+      "corner_uvs": [
+        [
+          6.0,
+          3.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          12.0,
+          0.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1030,
+        1024,
+        1022
+      ]
+    },
+    "1167": {
+      "corner_uvs": [
+        [
+          0.0,
+          10.0
+        ],
+        [
+          3.0,
+          5.0
+        ],
+        [
+          3.0,
+          3.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1026,
+        1028,
+        1027
+      ]
+    },
+    "1168": {
+      "corner_uvs": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          3.0,
+          5.0
+        ],
+        [
+          0.0,
+          10.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1024,
+        1028,
+        1026
+      ]
+    },
+    "1169": {
+      "corner_uvs": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          6.0,
+          5.0
+        ],
+        [
+          3.0,
+          5.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1024,
+        1029,
+        1028
+      ]
+    },
+    "1170": {
+      "corner_uvs": [
+        [
+          6.0,
+          5.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          6.0,
+          3.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1029,
+        1024,
+        1030
+      ]
+    },
+    "1171": {
+      "corner_uvs": [
+        [
+          11.416666984558105,
+          0.5833333134651184
+        ],
+        [
+          11.416666984558105,
+          7.416666507720947
+        ],
+        [
+          7.416666507720947,
+          7.416666507720947
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1092,
+        1093,
+        1094
+      ]
+    },
+    "1172": {
+      "corner_uvs": [
+        [
+          7.416666507720947,
+          7.416666507720947
+        ],
+        [
+          7.416666507720947,
+          9.416666984558105
+        ],
+        [
+          0.5833333134651184,
+          9.416666984558105
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1094,
+        1095,
+        1096
+      ]
+    },
+    "1173": {
+      "corner_uvs": [
+        [
+          2.4166667461395264,
+          2.4166667461395264
+        ],
+        [
+          0.5833333134651184,
+          0.5833333134651184
+        ],
+        [
+          11.416666984558105,
+          0.5833333134651184
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1097,
+        1091,
+        1092
+      ]
+    },
+    "1174": {
+      "corner_uvs": [
+        [
+          0.5833333134651184,
+          9.416666984558105
+        ],
+        [
+          0.5833333134651184,
+          0.5833333134651184
+        ],
+        [
+          2.4166667461395264,
+          2.4166667461395264
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1096,
+        1091,
+        1097
+      ]
+    },
+    "1175": {
+      "corner_uvs": [
+        [
+          6.583333492279053,
+          2.4166667461395264
+        ],
+        [
+          2.4166667461395264,
+          2.4166667461395264
+        ],
+        [
+          11.416666984558105,
+          0.5833333134651184
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1100,
+        1097,
+        1092
+      ]
+    },
+    "1176": {
+      "corner_uvs": [
+        [
+          6.583333492279053,
+          2.4166667461395264
+        ],
+        [
+          11.416666984558105,
+          0.5833333134651184
+        ],
+        [
+          7.416666507720947,
+          7.416666507720947
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1100,
+        1092,
+        1094
+      ]
+    },
+    "1177": {
+      "corner_uvs": [
+        [
+          0.5833333134651184,
+          9.416666984558105
+        ],
+        [
+          2.4166667461395264,
+          2.4166667461395264
+        ],
+        [
+          2.4166667461395264,
+          5.583333492279053
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1096,
+        1097,
+        1098
+      ]
+    },
+    "1178": {
+      "corner_uvs": [
+        [
+          7.416666507720947,
+          7.416666507720947
+        ],
+        [
+          0.5833333134651184,
+          9.416666984558105
+        ],
+        [
+          2.4166667461395264,
+          5.583333492279053
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1094,
+        1096,
+        1098
+      ]
+    },
+    "1179": {
+      "corner_uvs": [
+        [
+          7.416666507720947,
+          7.416666507720947
+        ],
+        [
+          2.4166667461395264,
+          5.583333492279053
+        ],
+        [
+          6.583333492279053,
+          5.583333492279053
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1094,
+        1098,
+        1099
+      ]
+    },
+    "1180": {
+      "corner_uvs": [
+        [
+          6.583333492279053,
+          5.583333492279053
+        ],
+        [
+          6.583333492279053,
+          2.4166667461395264
+        ],
+        [
+          7.416666507720947,
+          7.416666507720947
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1099,
+        1100,
+        1094
+      ]
+    },
+    "1181": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1051,
+        1052,
+        1122,
+        1121
+      ]
+    },
+    "1182": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1052,
+        1053,
+        1123,
+        1122
+      ]
+    },
+    "1183": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1053,
+        1054,
+        1124,
+        1123
+      ]
+    },
+    "1184": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1054,
+        1055,
+        1125,
+        1124
+      ]
+    },
+    "1185": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1055,
+        1056,
+        1126,
+        1125
+      ]
+    },
+    "1186": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1056,
+        1051,
+        1121,
+        1126
+      ]
+    },
+    "1187": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1057,
+        1058,
+        1128,
+        1127
+      ]
+    },
+    "1188": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1058,
+        1059,
+        1129,
+        1128
+      ]
+    },
+    "1189": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1059,
+        1060,
+        1130,
+        1129
+      ]
+    },
+    "1190": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1060,
+        1057,
+        1127,
+        1130
+      ]
+    }
+  },
+  "game_attributes": {
+    "colors": {
+      "1061": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1062": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1063": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1064": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1065": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1066": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1067": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1068": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1069": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1070": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1071": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1072": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1073": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1074": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1075": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1076": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1077": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1078": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1079": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1080": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1081": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1082": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1083": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1084": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1085": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1086": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1087": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1088": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1089": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1090": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1131": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1132": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1133": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1134": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1135": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1136": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1137": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1138": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1139": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1140": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1141": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1142": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1143": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1144": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1145": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1146": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1147": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1148": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1149": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1150": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1151": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1152": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1153": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1154": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1155": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1156": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1157": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1158": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1159": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1160": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1161": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1162": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1163": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1164": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1165": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1166": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1167": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1168": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1169": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1170": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1171": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1172": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1173": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1174": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1175": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1176": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1177": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1178": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1179": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1180": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1181": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1182": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1183": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1184": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1185": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1186": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1187": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1188": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1189": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1190": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ]
+    },
+    "uv1": {
+      "1061": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1062": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1063": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1064": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1065": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1066": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1067": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1068": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1069": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1070": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1071": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1072": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1073": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1074": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1075": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1076": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1077": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1078": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1079": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1080": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1081": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1082": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1083": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1084": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1085": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1086": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1087": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1088": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1089": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1090": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1131": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1132": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1133": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1134": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1135": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1136": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1137": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1138": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1139": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1140": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1141": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1142": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1143": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1144": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1145": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1146": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1147": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1148": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1149": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1150": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1151": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1152": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1153": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1154": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1155": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1156": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1157": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1158": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1159": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1160": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1161": [
+        [
+          12.0,
+          0.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          12.0,
+          8.0
+        ]
+      ],
+      "1162": [
+        [
+          0.0,
+          10.0
+        ],
+        [
+          3.0,
+          3.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "1163": [
+        [
+          3.0,
+          3.0
+        ],
+        [
+          12.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "1164": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          0.0,
+          10.0
+        ],
+        [
+          8.0,
+          10.0
+        ]
+      ],
+      "1165": [
+        [
+          6.0,
+          3.0
+        ],
+        [
+          12.0,
+          0.0
+        ],
+        [
+          3.0,
+          3.0
+        ]
+      ],
+      "1166": [
+        [
+          6.0,
+          3.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          12.0,
+          0.0
+        ]
+      ],
+      "1167": [
+        [
+          0.0,
+          10.0
+        ],
+        [
+          3.0,
+          5.0
+        ],
+        [
+          3.0,
+          3.0
+        ]
+      ],
+      "1168": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          3.0,
+          5.0
+        ],
+        [
+          0.0,
+          10.0
+        ]
+      ],
+      "1169": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          6.0,
+          5.0
+        ],
+        [
+          3.0,
+          5.0
+        ]
+      ],
+      "1170": [
+        [
+          6.0,
+          5.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          6.0,
+          3.0
+        ]
+      ],
+      "1171": [
+        [
+          11.416666984558105,
+          0.5833333134651184
+        ],
+        [
+          11.416666984558105,
+          7.416666507720947
+        ],
+        [
+          7.416666507720947,
+          7.416666507720947
+        ]
+      ],
+      "1172": [
+        [
+          7.416666507720947,
+          7.416666507720947
+        ],
+        [
+          7.416666507720947,
+          9.416666984558105
+        ],
+        [
+          0.5833333134651184,
+          9.416666984558105
+        ]
+      ],
+      "1173": [
+        [
+          2.4166667461395264,
+          2.4166667461395264
+        ],
+        [
+          0.5833333134651184,
+          0.5833333134651184
+        ],
+        [
+          11.416666984558105,
+          0.5833333134651184
+        ]
+      ],
+      "1174": [
+        [
+          0.5833333134651184,
+          9.416666984558105
+        ],
+        [
+          0.5833333134651184,
+          0.5833333134651184
+        ],
+        [
+          2.4166667461395264,
+          2.4166667461395264
+        ]
+      ],
+      "1175": [
+        [
+          6.583333492279053,
+          2.4166667461395264
+        ],
+        [
+          2.4166667461395264,
+          2.4166667461395264
+        ],
+        [
+          11.416666984558105,
+          0.5833333134651184
+        ]
+      ],
+      "1176": [
+        [
+          6.583333492279053,
+          2.4166667461395264
+        ],
+        [
+          11.416666984558105,
+          0.5833333134651184
+        ],
+        [
+          7.416666507720947,
+          7.416666507720947
+        ]
+      ],
+      "1177": [
+        [
+          0.5833333134651184,
+          9.416666984558105
+        ],
+        [
+          2.4166667461395264,
+          2.4166667461395264
+        ],
+        [
+          2.4166667461395264,
+          5.583333492279053
+        ]
+      ],
+      "1178": [
+        [
+          7.416666507720947,
+          7.416666507720947
+        ],
+        [
+          0.5833333134651184,
+          9.416666984558105
+        ],
+        [
+          2.4166667461395264,
+          5.583333492279053
+        ]
+      ],
+      "1179": [
+        [
+          7.416666507720947,
+          7.416666507720947
+        ],
+        [
+          2.4166667461395264,
+          5.583333492279053
+        ],
+        [
+          6.583333492279053,
+          5.583333492279053
+        ]
+      ],
+      "1180": [
+        [
+          6.583333492279053,
+          5.583333492279053
+        ],
+        [
+          6.583333492279053,
+          2.4166667461395264
+        ],
+        [
+          7.416666507720947,
+          7.416666507720947
+        ]
+      ],
+      "1181": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1182": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1183": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1184": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1185": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1186": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1187": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1188": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1189": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1190": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  },
+  "next_id": 1361,
+  "vertices": {
+    "1021": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "1022": [
+      12.0,
+      0.0,
+      0.0
+    ],
+    "1023": [
+      12.0,
+      8.0,
+      0.0
+    ],
+    "1024": [
+      8.0,
+      8.0,
+      0.0
+    ],
+    "1025": [
+      8.0,
+      10.0,
+      0.0
+    ],
+    "1026": [
+      0.0,
+      10.0,
+      0.0
+    ],
+    "1027": [
+      3.0,
+      3.0,
+      0.0
+    ],
+    "1028": [
+      3.0,
+      5.0,
+      0.0
+    ],
+    "1029": [
+      6.0,
+      5.0,
+      0.0
+    ],
+    "1030": [
+      6.0,
+      3.0,
+      0.0
+    ],
+    "1031": [
+      -0.25,
+      -0.25,
+      3.0
+    ],
+    "1032": [
+      12.25,
+      -0.25,
+      3.0
+    ],
+    "1033": [
+      12.25,
+      8.25,
+      3.0
+    ],
+    "1034": [
+      8.25,
+      8.25,
+      3.0
+    ],
+    "1035": [
+      8.25,
+      10.25,
+      3.0
+    ],
+    "1036": [
+      -0.25,
+      10.25,
+      3.0
+    ],
+    "1037": [
+      3.25,
+      3.25,
+      3.0
+    ],
+    "1038": [
+      3.25,
+      4.75,
+      3.0
+    ],
+    "1039": [
+      5.75,
+      4.75,
+      3.0
+    ],
+    "1040": [
+      5.75,
+      3.25,
+      3.0
+    ],
+    "1041": [
+      -0.625,
+      -0.625,
+      3.0
+    ],
+    "1042": [
+      12.625,
+      -0.625,
+      3.0
+    ],
+    "1043": [
+      12.625,
+      8.625,
+      3.0
+    ],
+    "1044": [
+      8.625,
+      8.625,
+      3.0
+    ],
+    "1045": [
+      8.625,
+      10.625,
+      3.0
+    ],
+    "1046": [
+      -0.625,
+      10.625,
+      3.0
+    ],
+    "1047": [
+      3.625,
+      3.625,
+      3.0
+    ],
+    "1048": [
+      3.625,
+      4.375,
+      3.0
+    ],
+    "1049": [
+      5.375,
+      4.375,
+      3.0
+    ],
+    "1050": [
+      5.375,
+      3.625,
+      3.0
+    ],
+    "1051": [
+      -0.625,
+      -0.625,
+      4.0
+    ],
+    "1052": [
+      12.625,
+      -0.625,
+      4.0
+    ],
+    "1053": [
+      12.625,
+      8.625,
+      4.0
+    ],
+    "1054": [
+      8.625,
+      8.625,
+      4.0
+    ],
+    "1055": [
+      8.625,
+      10.625,
+      4.0
+    ],
+    "1056": [
+      -0.625,
+      10.625,
+      4.0
+    ],
+    "1057": [
+      3.625,
+      3.625,
+      4.0
+    ],
+    "1058": [
+      3.625,
+      4.375,
+      4.0
+    ],
+    "1059": [
+      5.375,
+      4.375,
+      4.0
+    ],
+    "1060": [
+      5.375,
+      3.625,
+      4.0
+    ],
+    "1091": [
+      0.5833333333333339,
+      0.5833333333333339,
+      0.5
+    ],
+    "1092": [
+      11.416666666666666,
+      0.5833333333333339,
+      0.5
+    ],
+    "1093": [
+      11.416666666666666,
+      7.416666666666668,
+      0.5
+    ],
+    "1094": [
+      7.416666666666668,
+      7.416666666666668,
+      0.5
+    ],
+    "1095": [
+      7.416666666666668,
+      9.416666666666666,
+      0.5
+    ],
+    "1096": [
+      0.5833333333333339,
+      9.416666666666666,
+      0.5
+    ],
+    "1097": [
+      2.416666666666666,
+      2.416666666666666,
+      0.5
+    ],
+    "1098": [
+      2.416666666666666,
+      5.583333333333332,
+      0.5
+    ],
+    "1099": [
+      6.583333333333332,
+      5.583333333333332,
+      0.5
+    ],
+    "1100": [
+      6.583333333333332,
+      2.416666666666666,
+      0.5
+    ],
+    "1101": [
+      0.375,
+      0.375,
+      3.0
+    ],
+    "1102": [
+      11.625,
+      0.375,
+      3.0
+    ],
+    "1103": [
+      11.625,
+      7.625,
+      3.0
+    ],
+    "1104": [
+      7.625,
+      7.625,
+      3.0
+    ],
+    "1105": [
+      7.625,
+      9.625,
+      3.0
+    ],
+    "1106": [
+      0.375,
+      9.625,
+      3.0
+    ],
+    "1107": [
+      2.625,
+      2.625,
+      3.0
+    ],
+    "1108": [
+      2.625,
+      5.375,
+      3.0
+    ],
+    "1109": [
+      6.375,
+      5.375,
+      3.0
+    ],
+    "1110": [
+      6.375,
+      2.625,
+      3.0
+    ],
+    "1111": [
+      0.0,
+      0.0,
+      3.0
+    ],
+    "1112": [
+      12.0,
+      0.0,
+      3.0
+    ],
+    "1113": [
+      12.0,
+      8.0,
+      3.0
+    ],
+    "1114": [
+      8.0,
+      8.0,
+      3.0
+    ],
+    "1115": [
+      8.0,
+      10.0,
+      3.0
+    ],
+    "1116": [
+      0.0,
+      10.0,
+      3.0
+    ],
+    "1117": [
+      3.0,
+      3.0,
+      3.0
+    ],
+    "1118": [
+      3.0,
+      5.0,
+      3.0
+    ],
+    "1119": [
+      6.0,
+      5.0,
+      3.0
+    ],
+    "1120": [
+      6.0,
+      3.0,
+      3.0
+    ],
+    "1121": [
+      0.0,
+      0.0,
+      4.0
+    ],
+    "1122": [
+      12.0,
+      0.0,
+      4.0
+    ],
+    "1123": [
+      12.0,
+      8.0,
+      4.0
+    ],
+    "1124": [
+      8.0,
+      8.0,
+      4.0
+    ],
+    "1125": [
+      8.0,
+      10.0,
+      4.0
+    ],
+    "1126": [
+      0.0,
+      10.0,
+      4.0
+    ],
+    "1127": [
+      3.0,
+      3.0,
+      4.0
+    ],
+    "1128": [
+      3.0,
+      5.0,
+      4.0
+    ],
+    "1129": [
+      6.0,
+      5.0,
+      4.0
+    ],
+    "1130": [
+      6.0,
+      3.0,
+      4.0
+    ]
+  }
+}

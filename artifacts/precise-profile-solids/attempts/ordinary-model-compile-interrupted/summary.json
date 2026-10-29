@@ -1,0 +1,5 @@
+{
+  "status": "interrupted",
+  "exit_code": 130,
+  "reason": "Stopped alternate mesh-model build configuration; final ordinary coverage uses current-source mesh-gpu profile_solids CPU/device comparison instead."
+}

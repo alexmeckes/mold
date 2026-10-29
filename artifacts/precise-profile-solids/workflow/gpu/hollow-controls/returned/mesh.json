@@ -1,0 +1,7935 @@
+{
+  "edges": {
+    "1871": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1701,
+        1702
+      ]
+    },
+    "1872": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1701,
+        1706
+      ]
+    },
+    "1873": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1701,
+        1707
+      ]
+    },
+    "1874": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1701,
+        1711
+      ]
+    },
+    "1875": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1702,
+        1703
+      ]
+    },
+    "1876": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1702,
+        1704
+      ]
+    },
+    "1877": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1702,
+        1707
+      ]
+    },
+    "1878": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1702,
+        1710
+      ]
+    },
+    "1879": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1702,
+        1712
+      ]
+    },
+    "1880": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1703,
+        1704
+      ]
+    },
+    "1881": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1703,
+        1713
+      ]
+    },
+    "1882": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1704,
+        1705
+      ]
+    },
+    "1883": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1704,
+        1706
+      ]
+    },
+    "1884": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1704,
+        1708
+      ]
+    },
+    "1885": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1704,
+        1709
+      ]
+    },
+    "1886": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1704,
+        1710
+      ]
+    },
+    "1887": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1704,
+        1714
+      ]
+    },
+    "1888": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1705,
+        1706
+      ]
+    },
+    "1889": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1705,
+        1715
+      ]
+    },
+    "1890": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1706,
+        1707
+      ]
+    },
+    "1891": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1706,
+        1708
+      ]
+    },
+    "1892": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1706,
+        1716
+      ]
+    },
+    "1893": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1707,
+        1708
+      ]
+    },
+    "1894": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1707,
+        1710
+      ]
+    },
+    "1895": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1707,
+        1717
+      ]
+    },
+    "1896": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1708,
+        1709
+      ]
+    },
+    "1897": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1708,
+        1718
+      ]
+    },
+    "1898": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1709,
+        1710
+      ]
+    },
+    "1899": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1709,
+        1719
+      ]
+    },
+    "1900": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1710,
+        1720
+      ]
+    },
+    "1901": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1711,
+        1712
+      ]
+    },
+    "1902": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1711,
+        1716
+      ]
+    },
+    "1903": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1711,
+        1721
+      ]
+    },
+    "1904": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1712,
+        1713
+      ]
+    },
+    "1905": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1712,
+        1722
+      ]
+    },
+    "1906": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1713,
+        1714
+      ]
+    },
+    "1907": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1713,
+        1723
+      ]
+    },
+    "1908": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1714,
+        1715
+      ]
+    },
+    "1909": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1714,
+        1724
+      ]
+    },
+    "1910": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1715,
+        1716
+      ]
+    },
+    "1911": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1715,
+        1725
+      ]
+    },
+    "1912": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1716,
+        1726
+      ]
+    },
+    "1913": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1717,
+        1718
+      ]
+    },
+    "1914": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1717,
+        1720
+      ]
+    },
+    "1915": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1717,
+        1727
+      ]
+    },
+    "1916": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1718,
+        1719
+      ]
+    },
+    "1917": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1718,
+        1728
+      ]
+    },
+    "1918": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1719,
+        1720
+      ]
+    },
+    "1919": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1719,
+        1729
+      ]
+    },
+    "1920": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1720,
+        1730
+      ]
+    },
+    "1921": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1721,
+        1722
+      ]
+    },
+    "1922": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1721,
+        1726
+      ]
+    },
+    "1923": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1721,
+        1731
+      ]
+    },
+    "1924": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1722,
+        1723
+      ]
+    },
+    "1925": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1722,
+        1732
+      ]
+    },
+    "1926": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1723,
+        1724
+      ]
+    },
+    "1927": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1723,
+        1733
+      ]
+    },
+    "1928": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1724,
+        1725
+      ]
+    },
+    "1929": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1724,
+        1734
+      ]
+    },
+    "1930": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1725,
+        1726
+      ]
+    },
+    "1931": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1725,
+        1735
+      ]
+    },
+    "1932": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1726,
+        1736
+      ]
+    },
+    "1933": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1727,
+        1728
+      ]
+    },
+    "1934": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1727,
+        1730
+      ]
+    },
+    "1935": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1727,
+        1737
+      ]
+    },
+    "1936": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1728,
+        1729
+      ]
+    },
+    "1937": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1728,
+        1738
+      ]
+    },
+    "1938": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1729,
+        1730
+      ]
+    },
+    "1939": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1729,
+        1739
+      ]
+    },
+    "1940": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1730,
+        1740
+      ]
+    },
+    "1941": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1731,
+        1732
+      ]
+    },
+    "1942": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1731,
+        1736
+      ]
+    },
+    "1943": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1731,
+        1801
+      ]
+    },
+    "1944": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1732,
+        1733
+      ]
+    },
+    "1945": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1732,
+        1802
+      ]
+    },
+    "1946": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1733,
+        1734
+      ]
+    },
+    "1947": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1733,
+        1803
+      ]
+    },
+    "1948": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1734,
+        1735
+      ]
+    },
+    "1949": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1734,
+        1804
+      ]
+    },
+    "1950": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1735,
+        1736
+      ]
+    },
+    "1951": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1735,
+        1805
+      ]
+    },
+    "1952": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1736,
+        1806
+      ]
+    },
+    "1953": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1737,
+        1738
+      ]
+    },
+    "1954": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1737,
+        1740
+      ]
+    },
+    "1955": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1737,
+        1807
+      ]
+    },
+    "1956": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1738,
+        1739
+      ]
+    },
+    "1957": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1738,
+        1808
+      ]
+    },
+    "1958": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1739,
+        1740
+      ]
+    },
+    "1959": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1739,
+        1809
+      ]
+    },
+    "1960": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1740,
+        1810
+      ]
+    },
+    "1961": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1771,
+        1772
+      ]
+    },
+    "1962": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1771,
+        1776
+      ]
+    },
+    "1963": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1771,
+        1777
+      ]
+    },
+    "1964": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1771,
+        1781
+      ]
+    },
+    "1965": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1772,
+        1773
+      ]
+    },
+    "1966": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1772,
+        1774
+      ]
+    },
+    "1967": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1772,
+        1777
+      ]
+    },
+    "1968": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1772,
+        1780
+      ]
+    },
+    "1969": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1772,
+        1782
+      ]
+    },
+    "1970": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1773,
+        1774
+      ]
+    },
+    "1971": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1773,
+        1783
+      ]
+    },
+    "1972": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1774,
+        1775
+      ]
+    },
+    "1973": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1774,
+        1776
+      ]
+    },
+    "1974": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1774,
+        1778
+      ]
+    },
+    "1975": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1774,
+        1779
+      ]
+    },
+    "1976": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1774,
+        1780
+      ]
+    },
+    "1977": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1774,
+        1784
+      ]
+    },
+    "1978": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1775,
+        1776
+      ]
+    },
+    "1979": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1775,
+        1785
+      ]
+    },
+    "1980": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1776,
+        1777
+      ]
+    },
+    "1981": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1776,
+        1778
+      ]
+    },
+    "1982": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1776,
+        1786
+      ]
+    },
+    "1983": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1777,
+        1778
+      ]
+    },
+    "1984": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1777,
+        1780
+      ]
+    },
+    "1985": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1777,
+        1787
+      ]
+    },
+    "1986": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1778,
+        1779
+      ]
+    },
+    "1987": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1778,
+        1788
+      ]
+    },
+    "1988": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1779,
+        1780
+      ]
+    },
+    "1989": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1779,
+        1789
+      ]
+    },
+    "1990": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1780,
+        1790
+      ]
+    },
+    "1991": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1781,
+        1782
+      ]
+    },
+    "1992": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1781,
+        1786
+      ]
+    },
+    "1993": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1781,
+        1791
+      ]
+    },
+    "1994": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1782,
+        1783
+      ]
+    },
+    "1995": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1782,
+        1792
+      ]
+    },
+    "1996": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1783,
+        1784
+      ]
+    },
+    "1997": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1783,
+        1793
+      ]
+    },
+    "1998": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1784,
+        1785
+      ]
+    },
+    "1999": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1784,
+        1794
+      ]
+    },
+    "2000": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1785,
+        1786
+      ]
+    },
+    "2001": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1785,
+        1795
+      ]
+    },
+    "2002": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1786,
+        1796
+      ]
+    },
+    "2003": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1787,
+        1788
+      ]
+    },
+    "2004": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1787,
+        1790
+      ]
+    },
+    "2005": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1787,
+        1797
+      ]
+    },
+    "2006": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1788,
+        1789
+      ]
+    },
+    "2007": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1788,
+        1798
+      ]
+    },
+    "2008": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1789,
+        1790
+      ]
+    },
+    "2009": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1789,
+        1799
+      ]
+    },
+    "2010": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1790,
+        1800
+      ]
+    },
+    "2011": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1791,
+        1792
+      ]
+    },
+    "2012": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1791,
+        1796
+      ]
+    },
+    "2013": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1791,
+        1801
+      ]
+    },
+    "2014": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1792,
+        1793
+      ]
+    },
+    "2015": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1792,
+        1802
+      ]
+    },
+    "2016": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1793,
+        1794
+      ]
+    },
+    "2017": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1793,
+        1803
+      ]
+    },
+    "2018": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1794,
+        1795
+      ]
+    },
+    "2019": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1794,
+        1804
+      ]
+    },
+    "2020": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1795,
+        1796
+      ]
+    },
+    "2021": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1795,
+        1805
+      ]
+    },
+    "2022": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1796,
+        1806
+      ]
+    },
+    "2023": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1797,
+        1798
+      ]
+    },
+    "2024": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1797,
+        1800
+      ]
+    },
+    "2025": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1797,
+        1807
+      ]
+    },
+    "2026": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1798,
+        1799
+      ]
+    },
+    "2027": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1798,
+        1808
+      ]
+    },
+    "2028": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1799,
+        1800
+      ]
+    },
+    "2029": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1799,
+        1809
+      ]
+    },
+    "2030": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1800,
+        1810
+      ]
+    },
+    "2031": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1801,
+        1802
+      ]
+    },
+    "2032": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1801,
+        1806
+      ]
+    },
+    "2033": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1802,
+        1803
+      ]
+    },
+    "2034": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1803,
+        1804
+      ]
+    },
+    "2035": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1804,
+        1805
+      ]
+    },
+    "2036": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1805,
+        1806
+      ]
+    },
+    "2037": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1807,
+        1808
+      ]
+    },
+    "2038": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1807,
+        1810
+      ]
+    },
+    "2039": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1808,
+        1809
+      ]
+    },
+    "2040": {
+      "crease": 0.0,
+      "seam": true,
+      "vertices": [
+        1809,
+        1810
+      ]
+    }
+  },
+  "faces": {
+    "1741": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1701,
+        1702,
+        1712,
+        1711
+      ]
+    },
+    "1742": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1702,
+        1703,
+        1713,
+        1712
+      ]
+    },
+    "1743": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1703,
+        1704,
+        1714,
+        1713
+      ]
+    },
+    "1744": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1704,
+        1705,
+        1715,
+        1714
+      ]
+    },
+    "1745": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1705,
+        1706,
+        1716,
+        1715
+      ]
+    },
+    "1746": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1706,
+        1701,
+        1711,
+        1716
+      ]
+    },
+    "1747": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1707,
+        1708,
+        1718,
+        1717
+      ]
+    },
+    "1748": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1708,
+        1709,
+        1719,
+        1718
+      ]
+    },
+    "1749": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1709,
+        1710,
+        1720,
+        1719
+      ]
+    },
+    "1750": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1710,
+        1707,
+        1717,
+        1720
+      ]
+    },
+    "1751": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1711,
+        1712,
+        1722,
+        1721
+      ]
+    },
+    "1752": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1712,
+        1713,
+        1723,
+        1722
+      ]
+    },
+    "1753": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1713,
+        1714,
+        1724,
+        1723
+      ]
+    },
+    "1754": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1714,
+        1715,
+        1725,
+        1724
+      ]
+    },
+    "1755": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1715,
+        1716,
+        1726,
+        1725
+      ]
+    },
+    "1756": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1716,
+        1711,
+        1721,
+        1726
+      ]
+    },
+    "1757": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1717,
+        1718,
+        1728,
+        1727
+      ]
+    },
+    "1758": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1718,
+        1719,
+        1729,
+        1728
+      ]
+    },
+    "1759": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1719,
+        1720,
+        1730,
+        1729
+      ]
+    },
+    "1760": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1720,
+        1717,
+        1727,
+        1730
+      ]
+    },
+    "1761": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1721,
+        1722,
+        1732,
+        1731
+      ]
+    },
+    "1762": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1722,
+        1723,
+        1733,
+        1732
+      ]
+    },
+    "1763": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1723,
+        1724,
+        1734,
+        1733
+      ]
+    },
+    "1764": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1724,
+        1725,
+        1735,
+        1734
+      ]
+    },
+    "1765": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1725,
+        1726,
+        1736,
+        1735
+      ]
+    },
+    "1766": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1726,
+        1721,
+        1731,
+        1736
+      ]
+    },
+    "1767": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1727,
+        1728,
+        1738,
+        1737
+      ]
+    },
+    "1768": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1728,
+        1729,
+        1739,
+        1738
+      ]
+    },
+    "1769": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1729,
+        1730,
+        1740,
+        1739
+      ]
+    },
+    "1770": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1730,
+        1727,
+        1737,
+        1740
+      ]
+    },
+    "1811": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1781,
+        1782,
+        1772,
+        1771
+      ]
+    },
+    "1812": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1782,
+        1783,
+        1773,
+        1772
+      ]
+    },
+    "1813": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1783,
+        1784,
+        1774,
+        1773
+      ]
+    },
+    "1814": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1784,
+        1785,
+        1775,
+        1774
+      ]
+    },
+    "1815": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1785,
+        1786,
+        1776,
+        1775
+      ]
+    },
+    "1816": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1786,
+        1781,
+        1771,
+        1776
+      ]
+    },
+    "1817": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1787,
+        1788,
+        1778,
+        1777
+      ]
+    },
+    "1818": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1788,
+        1789,
+        1779,
+        1778
+      ]
+    },
+    "1819": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1789,
+        1790,
+        1780,
+        1779
+      ]
+    },
+    "1820": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1790,
+        1787,
+        1777,
+        1780
+      ]
+    },
+    "1821": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1791,
+        1792,
+        1782,
+        1781
+      ]
+    },
+    "1822": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1792,
+        1793,
+        1783,
+        1782
+      ]
+    },
+    "1823": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1793,
+        1794,
+        1784,
+        1783
+      ]
+    },
+    "1824": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1794,
+        1795,
+        1785,
+        1784
+      ]
+    },
+    "1825": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1795,
+        1796,
+        1786,
+        1785
+      ]
+    },
+    "1826": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1796,
+        1791,
+        1781,
+        1786
+      ]
+    },
+    "1827": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1797,
+        1798,
+        1788,
+        1787
+      ]
+    },
+    "1828": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1798,
+        1799,
+        1789,
+        1788
+      ]
+    },
+    "1829": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1799,
+        1800,
+        1790,
+        1789
+      ]
+    },
+    "1830": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1800,
+        1797,
+        1787,
+        1790
+      ]
+    },
+    "1831": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1801,
+        1802,
+        1792,
+        1791
+      ]
+    },
+    "1832": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1802,
+        1803,
+        1793,
+        1792
+      ]
+    },
+    "1833": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1803,
+        1804,
+        1794,
+        1793
+      ]
+    },
+    "1834": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1804,
+        1805,
+        1795,
+        1794
+      ]
+    },
+    "1835": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1805,
+        1806,
+        1796,
+        1795
+      ]
+    },
+    "1836": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1806,
+        1801,
+        1791,
+        1796
+      ]
+    },
+    "1837": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1807,
+        1808,
+        1798,
+        1797
+      ]
+    },
+    "1838": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1808,
+        1809,
+        1799,
+        1798
+      ]
+    },
+    "1839": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1809,
+        1810,
+        1800,
+        1799
+      ]
+    },
+    "1840": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "one_three",
+      "vertices": [
+        1810,
+        1807,
+        1797,
+        1800
+      ]
+    },
+    "1841": {
+      "corner_uvs": [
+        [
+          12.0,
+          0.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          12.0,
+          8.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1702,
+        1704,
+        1703
+      ]
+    },
+    "1842": {
+      "corner_uvs": [
+        [
+          0.0,
+          10.0
+        ],
+        [
+          3.0,
+          3.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1706,
+        1707,
+        1701
+      ]
+    },
+    "1843": {
+      "corner_uvs": [
+        [
+          3.0,
+          3.0
+        ],
+        [
+          12.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1707,
+        1702,
+        1701
+      ]
+    },
+    "1844": {
+      "corner_uvs": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          0.0,
+          10.0
+        ],
+        [
+          8.0,
+          10.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1704,
+        1706,
+        1705
+      ]
+    },
+    "1845": {
+      "corner_uvs": [
+        [
+          6.0,
+          3.0
+        ],
+        [
+          12.0,
+          0.0
+        ],
+        [
+          3.0,
+          3.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1710,
+        1702,
+        1707
+      ]
+    },
+    "1846": {
+      "corner_uvs": [
+        [
+          6.0,
+          3.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          12.0,
+          0.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1710,
+        1704,
+        1702
+      ]
+    },
+    "1847": {
+      "corner_uvs": [
+        [
+          0.0,
+          10.0
+        ],
+        [
+          3.0,
+          5.0
+        ],
+        [
+          3.0,
+          3.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1706,
+        1708,
+        1707
+      ]
+    },
+    "1848": {
+      "corner_uvs": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          3.0,
+          5.0
+        ],
+        [
+          0.0,
+          10.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1704,
+        1708,
+        1706
+      ]
+    },
+    "1849": {
+      "corner_uvs": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          6.0,
+          5.0
+        ],
+        [
+          3.0,
+          5.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1704,
+        1709,
+        1708
+      ]
+    },
+    "1850": {
+      "corner_uvs": [
+        [
+          6.0,
+          5.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          6.0,
+          3.0
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1709,
+        1704,
+        1710
+      ]
+    },
+    "1851": {
+      "corner_uvs": [
+        [
+          11.5625,
+          0.4375
+        ],
+        [
+          11.5625,
+          7.5625
+        ],
+        [
+          7.5625,
+          7.5625
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1772,
+        1773,
+        1774
+      ]
+    },
+    "1852": {
+      "corner_uvs": [
+        [
+          0.4375,
+          9.5625
+        ],
+        [
+          0.4375,
+          0.4375
+        ],
+        [
+          2.5625,
+          2.5625
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1776,
+        1771,
+        1777
+      ]
+    },
+    "1853": {
+      "corner_uvs": [
+        [
+          2.5625,
+          2.5625
+        ],
+        [
+          0.4375,
+          0.4375
+        ],
+        [
+          11.5625,
+          0.4375
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1777,
+        1771,
+        1772
+      ]
+    },
+    "1854": {
+      "corner_uvs": [
+        [
+          7.5625,
+          7.5625
+        ],
+        [
+          7.5625,
+          9.5625
+        ],
+        [
+          0.4375,
+          9.5625
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1774,
+        1775,
+        1776
+      ]
+    },
+    "1855": {
+      "corner_uvs": [
+        [
+          6.4375,
+          2.5625
+        ],
+        [
+          2.5625,
+          2.5625
+        ],
+        [
+          11.5625,
+          0.4375
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1780,
+        1777,
+        1772
+      ]
+    },
+    "1856": {
+      "corner_uvs": [
+        [
+          6.4375,
+          2.5625
+        ],
+        [
+          11.5625,
+          0.4375
+        ],
+        [
+          7.5625,
+          7.5625
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1780,
+        1772,
+        1774
+      ]
+    },
+    "1857": {
+      "corner_uvs": [
+        [
+          0.4375,
+          9.5625
+        ],
+        [
+          2.5625,
+          2.5625
+        ],
+        [
+          2.5625,
+          5.4375
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1776,
+        1777,
+        1778
+      ]
+    },
+    "1858": {
+      "corner_uvs": [
+        [
+          7.5625,
+          7.5625
+        ],
+        [
+          0.4375,
+          9.5625
+        ],
+        [
+          2.5625,
+          5.4375
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1774,
+        1776,
+        1778
+      ]
+    },
+    "1859": {
+      "corner_uvs": [
+        [
+          7.5625,
+          7.5625
+        ],
+        [
+          2.5625,
+          5.4375
+        ],
+        [
+          6.4375,
+          5.4375
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1774,
+        1778,
+        1779
+      ]
+    },
+    "1860": {
+      "corner_uvs": [
+        [
+          6.4375,
+          5.4375
+        ],
+        [
+          6.4375,
+          2.5625
+        ],
+        [
+          7.5625,
+          7.5625
+        ]
+      ],
+      "material": 3,
+      "vertices": [
+        1779,
+        1780,
+        1774
+      ]
+    },
+    "1861": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1731,
+        1732,
+        1802,
+        1801
+      ]
+    },
+    "1862": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1732,
+        1733,
+        1803,
+        1802
+      ]
+    },
+    "1863": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1733,
+        1734,
+        1804,
+        1803
+      ]
+    },
+    "1864": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1734,
+        1735,
+        1805,
+        1804
+      ]
+    },
+    "1865": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1735,
+        1736,
+        1806,
+        1805
+      ]
+    },
+    "1866": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1736,
+        1731,
+        1801,
+        1806
+      ]
+    },
+    "1867": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1737,
+        1738,
+        1808,
+        1807
+      ]
+    },
+    "1868": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1738,
+        1739,
+        1809,
+        1808
+      ]
+    },
+    "1869": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1739,
+        1740,
+        1810,
+        1809
+      ]
+    },
+    "1870": {
+      "corner_uvs": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "material": 3,
+      "quad_diagonal": "zero_two",
+      "vertices": [
+        1740,
+        1737,
+        1807,
+        1810
+      ]
+    }
+  },
+  "game_attributes": {
+    "colors": {
+      "1741": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1742": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1743": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1744": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1745": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1746": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1747": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1748": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1749": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1750": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1751": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1752": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1753": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1754": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1755": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1756": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1757": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1758": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1759": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1760": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1761": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1762": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1763": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1764": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1765": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1766": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1767": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1768": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1769": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1770": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1811": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1812": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1813": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1814": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1815": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1816": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1817": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1818": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1819": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1820": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1821": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1822": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1823": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1824": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1825": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1826": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1827": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1828": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1829": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1830": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1831": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1832": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1833": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1834": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1835": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1836": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1837": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1838": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1839": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1840": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1841": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1842": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1843": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1844": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1845": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1846": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1847": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1848": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1849": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1850": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1851": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1852": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1853": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1854": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1855": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1856": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1857": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1858": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1859": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1860": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1861": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1862": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1863": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1864": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1865": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1866": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1867": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1868": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1869": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ],
+      "1870": [
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ],
+        [
+          0.25,
+          0.5,
+          0.75,
+          1.0
+        ]
+      ]
+    },
+    "uv1": {
+      "1741": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1742": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1743": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1744": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1745": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1746": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1747": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1748": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1749": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1750": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1751": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1752": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1753": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1754": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1755": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1756": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1757": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1758": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1759": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1760": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1761": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1762": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1763": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1764": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1765": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1766": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1767": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1768": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1769": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1770": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1811": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1812": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1813": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1814": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1815": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1816": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1817": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1818": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1819": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1820": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1821": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1822": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1823": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1824": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1825": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1826": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1827": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1828": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1829": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1830": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1831": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1832": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1833": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1834": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1835": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1836": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1837": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1838": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1839": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1840": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1841": [
+        [
+          12.0,
+          0.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          12.0,
+          8.0
+        ]
+      ],
+      "1842": [
+        [
+          0.0,
+          10.0
+        ],
+        [
+          3.0,
+          3.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "1843": [
+        [
+          3.0,
+          3.0
+        ],
+        [
+          12.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "1844": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          0.0,
+          10.0
+        ],
+        [
+          8.0,
+          10.0
+        ]
+      ],
+      "1845": [
+        [
+          6.0,
+          3.0
+        ],
+        [
+          12.0,
+          0.0
+        ],
+        [
+          3.0,
+          3.0
+        ]
+      ],
+      "1846": [
+        [
+          6.0,
+          3.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          12.0,
+          0.0
+        ]
+      ],
+      "1847": [
+        [
+          0.0,
+          10.0
+        ],
+        [
+          3.0,
+          5.0
+        ],
+        [
+          3.0,
+          3.0
+        ]
+      ],
+      "1848": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          3.0,
+          5.0
+        ],
+        [
+          0.0,
+          10.0
+        ]
+      ],
+      "1849": [
+        [
+          8.0,
+          8.0
+        ],
+        [
+          6.0,
+          5.0
+        ],
+        [
+          3.0,
+          5.0
+        ]
+      ],
+      "1850": [
+        [
+          6.0,
+          5.0
+        ],
+        [
+          8.0,
+          8.0
+        ],
+        [
+          6.0,
+          3.0
+        ]
+      ],
+      "1851": [
+        [
+          11.5625,
+          0.4375
+        ],
+        [
+          11.5625,
+          7.5625
+        ],
+        [
+          7.5625,
+          7.5625
+        ]
+      ],
+      "1852": [
+        [
+          0.4375,
+          9.5625
+        ],
+        [
+          0.4375,
+          0.4375
+        ],
+        [
+          2.5625,
+          2.5625
+        ]
+      ],
+      "1853": [
+        [
+          2.5625,
+          2.5625
+        ],
+        [
+          0.4375,
+          0.4375
+        ],
+        [
+          11.5625,
+          0.4375
+        ]
+      ],
+      "1854": [
+        [
+          7.5625,
+          7.5625
+        ],
+        [
+          7.5625,
+          9.5625
+        ],
+        [
+          0.4375,
+          9.5625
+        ]
+      ],
+      "1855": [
+        [
+          6.4375,
+          2.5625
+        ],
+        [
+          2.5625,
+          2.5625
+        ],
+        [
+          11.5625,
+          0.4375
+        ]
+      ],
+      "1856": [
+        [
+          6.4375,
+          2.5625
+        ],
+        [
+          11.5625,
+          0.4375
+        ],
+        [
+          7.5625,
+          7.5625
+        ]
+      ],
+      "1857": [
+        [
+          0.4375,
+          9.5625
+        ],
+        [
+          2.5625,
+          2.5625
+        ],
+        [
+          2.5625,
+          5.4375
+        ]
+      ],
+      "1858": [
+        [
+          7.5625,
+          7.5625
+        ],
+        [
+          0.4375,
+          9.5625
+        ],
+        [
+          2.5625,
+          5.4375
+        ]
+      ],
+      "1859": [
+        [
+          7.5625,
+          7.5625
+        ],
+        [
+          2.5625,
+          5.4375
+        ],
+        [
+          6.4375,
+          5.4375
+        ]
+      ],
+      "1860": [
+        [
+          6.4375,
+          5.4375
+        ],
+        [
+          6.4375,
+          2.5625
+        ],
+        [
+          7.5625,
+          7.5625
+        ]
+      ],
+      "1861": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1862": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1863": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1864": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1865": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1866": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1867": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1868": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1869": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "1870": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ],
+        [
+          1.0,
+          1.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  },
+  "next_id": 2041,
+  "vertices": {
+    "1701": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "1702": [
+      12.0,
+      0.0,
+      0.0
+    ],
+    "1703": [
+      12.0,
+      8.0,
+      0.0
+    ],
+    "1704": [
+      8.0,
+      8.0,
+      0.0
+    ],
+    "1705": [
+      8.0,
+      10.0,
+      0.0
+    ],
+    "1706": [
+      0.0,
+      10.0,
+      0.0
+    ],
+    "1707": [
+      3.0,
+      3.0,
+      0.0
+    ],
+    "1708": [
+      3.0,
+      5.0,
+      0.0
+    ],
+    "1709": [
+      6.0,
+      5.0,
+      0.0
+    ],
+    "1710": [
+      6.0,
+      3.0,
+      0.0
+    ],
+    "1711": [
+      -0.375,
+      -0.375,
+      3.0
+    ],
+    "1712": [
+      12.375,
+      -0.375,
+      3.0
+    ],
+    "1713": [
+      12.375,
+      8.375,
+      3.0
+    ],
+    "1714": [
+      8.375,
+      8.375,
+      3.0
+    ],
+    "1715": [
+      8.375,
+      10.375,
+      3.0
+    ],
+    "1716": [
+      -0.375,
+      10.375,
+      3.0
+    ],
+    "1717": [
+      3.375,
+      3.375,
+      3.0
+    ],
+    "1718": [
+      3.375,
+      4.625,
+      3.0
+    ],
+    "1719": [
+      5.625,
+      4.625,
+      3.0
+    ],
+    "1720": [
+      5.625,
+      3.375,
+      3.0
+    ],
+    "1721": [
+      -0.625,
+      -0.625,
+      3.0
+    ],
+    "1722": [
+      12.625,
+      -0.625,
+      3.0
+    ],
+    "1723": [
+      12.625,
+      8.625,
+      3.0
+    ],
+    "1724": [
+      8.625,
+      8.625,
+      3.0
+    ],
+    "1725": [
+      8.625,
+      10.625,
+      3.0
+    ],
+    "1726": [
+      -0.625,
+      10.625,
+      3.0
+    ],
+    "1727": [
+      3.625,
+      3.625,
+      3.0
+    ],
+    "1728": [
+      3.625,
+      4.375,
+      3.0
+    ],
+    "1729": [
+      5.375,
+      4.375,
+      3.0
+    ],
+    "1730": [
+      5.375,
+      3.625,
+      3.0
+    ],
+    "1731": [
+      -0.625,
+      -0.625,
+      3.5
+    ],
+    "1732": [
+      12.625,
+      -0.625,
+      3.5
+    ],
+    "1733": [
+      12.625,
+      8.625,
+      3.5
+    ],
+    "1734": [
+      8.625,
+      8.625,
+      3.5
+    ],
+    "1735": [
+      8.625,
+      10.625,
+      3.5
+    ],
+    "1736": [
+      -0.625,
+      10.625,
+      3.5
+    ],
+    "1737": [
+      3.625,
+      3.625,
+      3.5
+    ],
+    "1738": [
+      3.625,
+      4.375,
+      3.5
+    ],
+    "1739": [
+      5.375,
+      4.375,
+      3.5
+    ],
+    "1740": [
+      5.375,
+      3.625,
+      3.5
+    ],
+    "1771": [
+      0.4375,
+      0.4375,
+      0.5
+    ],
+    "1772": [
+      11.5625,
+      0.4375,
+      0.5
+    ],
+    "1773": [
+      11.5625,
+      7.5625,
+      0.5
+    ],
+    "1774": [
+      7.5625,
+      7.5625,
+      0.5
+    ],
+    "1775": [
+      7.5625,
+      9.5625,
+      0.5
+    ],
+    "1776": [
+      0.4375,
+      9.5625,
+      0.5
+    ],
+    "1777": [
+      2.5625,
+      2.5625,
+      0.5
+    ],
+    "1778": [
+      2.5625,
+      5.4375,
+      0.5
+    ],
+    "1779": [
+      6.4375,
+      5.4375,
+      0.5
+    ],
+    "1780": [
+      6.4375,
+      2.5625,
+      0.5
+    ],
+    "1781": [
+      0.125,
+      0.125,
+      3.0
+    ],
+    "1782": [
+      11.875,
+      0.125,
+      3.0
+    ],
+    "1783": [
+      11.875,
+      7.875,
+      3.0
+    ],
+    "1784": [
+      7.875,
+      7.875,
+      3.0
+    ],
+    "1785": [
+      7.875,
+      9.875,
+      3.0
+    ],
+    "1786": [
+      0.125,
+      9.875,
+      3.0
+    ],
+    "1787": [
+      2.875,
+      2.875,
+      3.0
+    ],
+    "1788": [
+      2.875,
+      5.125,
+      3.0
+    ],
+    "1789": [
+      6.125,
+      5.125,
+      3.0
+    ],
+    "1790": [
+      6.125,
+      2.875,
+      3.0
+    ],
+    "1791": [
+      -0.125,
+      -0.125,
+      3.0
+    ],
+    "1792": [
+      12.125,
+      -0.125,
+      3.0
+    ],
+    "1793": [
+      12.125,
+      8.125,
+      3.0
+    ],
+    "1794": [
+      8.125,
+      8.125,
+      3.0
+    ],
+    "1795": [
+      8.125,
+      10.125,
+      3.0
+    ],
+    "1796": [
+      -0.125,
+      10.125,
+      3.0
+    ],
+    "1797": [
+      3.125,
+      3.125,
+      3.0
+    ],
+    "1798": [
+      3.125,
+      4.875,
+      3.0
+    ],
+    "1799": [
+      5.875,
+      4.875,
+      3.0
+    ],
+    "1800": [
+      5.875,
+      3.125,
+      3.0
+    ],
+    "1801": [
+      -0.125,
+      -0.125,
+      3.5
+    ],
+    "1802": [
+      12.125,
+      -0.125,
+      3.5
+    ],
+    "1803": [
+      12.125,
+      8.125,
+      3.5
+    ],
+    "1804": [
+      8.125,
+      8.125,
+      3.5
+    ],
+    "1805": [
+      8.125,
+      10.125,
+      3.5
+    ],
+    "1806": [
+      -0.125,
+      10.125,
+      3.5
+    ],
+    "1807": [
+      3.125,
+      3.125,
+      3.5
+    ],
+    "1808": [
+      3.125,
+      4.875,
+      3.5
+    ],
+    "1809": [
+      5.875,
+      4.875,
+      3.5
+    ],
+    "1810": [
+      5.875,
+      3.125,
+      3.5
+    ]
+  }
+}

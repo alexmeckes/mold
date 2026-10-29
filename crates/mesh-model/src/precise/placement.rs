@@ -113,6 +113,7 @@ pub fn build(
         recipe.max_error = scale * 2e-6;
     }
     let plan = PreciseOperationPlanV1 {
+        authored_anchors: BTreeMap::new(),
         source: source.clone(),
         topology,
         positions,

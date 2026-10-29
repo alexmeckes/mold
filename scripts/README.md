@@ -119,6 +119,14 @@ join samples, split/disappearance controls, native recovery and exact CPU/Metal
 stage meshes/GLB. `--baseline` records unsupported older-engine discovery separately.
 
 
+The [precise profile-solid verifier](verify_precise_profile_solids.py) runs the
+original frozen enclosure inputs through authored f64 constructors and editable
+precise stacks. It checks independent canonical dimensions/volume, private
+previews, recovery, baseline restoration and exact paired CPU/GPU results. GLB
+positions/topology are checked independently; exported volume is a separate
+quantization diagnostic. Run `--mode both --out artifacts/local/<fresh-name>`;
+`--binary` can pin an immutable executable. See [the feature guide](../docs/precise-profile-solids.md).
+
 The [profile-solid construction verifier](verify_profile_solid_construction.py)
 checks frozen drafted, stepped and hollow concave enclosures against independent
 section-area integrals, coordinates, fields and recovery. Run with `--mode both`

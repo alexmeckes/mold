@@ -1,0 +1,133 @@
+{
+  "status": "focused_checks_passed",
+  "optimization": "paused",
+  "workflow_status": "passed",
+  "case_executor_runs": 8,
+  "stages": 24,
+  "executors": [
+    "CPU reference",
+    "Apple M5 Pro / Metal"
+  ],
+  "exact_cpu_gpu_agreement": true,
+  "maximum_canonical_volume_error": 5.684341886080802e-14,
+  "maximum_canonical_position_error": 8.881784197001252e-16,
+  "original_tolerance": 2e-06,
+  "maximum_exported_position_error": 3.725290298461914e-07,
+  "maximum_exported_volume_error_diagnostic_only": 1.2983567728497292e-05,
+  "coverage": {
+    "status": "passed",
+    "scope": "Focused precise geometry, precise-document feature stack, CLI, ordinary profile and GPU regressions; broader suites incomplete",
+    "suites": {
+      "cli": {
+        "passed": 23,
+        "failed": 0,
+        "ignored": 0
+      },
+      "precise_geometry": {
+        "passed": 7,
+        "failed": 0,
+        "ignored": 0
+      },
+      "precise_document": {
+        "passed": 14,
+        "failed": 0,
+        "ignored": 0
+      },
+      "ordinary_profile": {
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      "gpu_profile": {
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0
+      }
+    },
+    "rust_tests_passed": 47,
+    "python_tests_passed": 353,
+    "commands": [
+      {
+        "name": "cli",
+        "command": [
+          "target/release/deps/mesh_cli-f6e6b9d3c5764a0d"
+        ],
+        "exit_code": 0,
+        "binary_sha256": "d9e960fe20ec769405a03f2f5f78f097bf8e7d1f8a1303f70b34bcdee2f37258"
+      },
+      {
+        "name": "model",
+        "command": [
+          "target/release/deps/mesh_model-80664d906591ffa3",
+          "precise::profile_solid"
+        ],
+        "exit_code": 0,
+        "binary_sha256": "827267de1a0c3244fb0e52be659a5bc6f7df1187cde6a1983a716324ae83a269"
+      },
+      {
+        "command": [
+          "target/release/deps/mesh_document-73463064f6614305",
+          "precise::feature_tests"
+        ],
+        "exit_code": 0,
+        "test_binary_sha256": "c0c69d15f3569cdefeab2595e8e4cc3d4fc63627dd3d5c42b9e0ce17c1791836",
+        "build_provenance": "Current-source Cargo unit build recorded in core-tests-interrupted.log; assertion-correction test passed in that build."
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--locked",
+          "--release",
+          "-j",
+          "4",
+          "-p",
+          "mesh-gpu",
+          "--test",
+          "profile_solids"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--locked",
+          "--release",
+          "-j",
+          "4",
+          "-p",
+          "mesh-gpu",
+          "--test",
+          "precise_profile_solids"
+        ],
+        "exit_code": 0
+      }
+    ],
+    "release_lto": "off",
+    "format": "passed",
+    "strict_workspace_clippy": "passed",
+    "reference_smoke": "passed",
+    "actual_apple_m5_pro_metal_smoke": "passed",
+    "smoke_exact_mesh_equality": true,
+    "full_workspace": "interrupted during compilation; no pass claimed",
+    "full_document_suite": "interrupted with unrelated dimensional-Y regression still active; no complete pass claimed",
+    "full_model_suite": "interrupted with two unrelated junction/reconstruction tests still active; no complete pass claimed",
+    "optimization": "paused",
+    "test_executable_sha256": {
+      "target/release/deps/mesh_cli-f6e6b9d3c5764a0d": "d9e960fe20ec769405a03f2f5f78f097bf8e7d1f8a1303f70b34bcdee2f37258",
+      "target/release/deps/mesh_model-80664d906591ffa3": "827267de1a0c3244fb0e52be659a5bc6f7df1187cde6a1983a716324ae83a269",
+      "target/release/deps/mesh_document-73463064f6614305": "c0c69d15f3569cdefeab2595e8e4cc3d4fc63627dd3d5c42b9e0ce17c1791836",
+      "target/release/deps/profile_solids-192bee704114164f": "bf3454c82f6bc0551a5118e724079563e7a2682257eb23c7f6cc88230ef2c19a",
+      "target/release/deps/precise_profile_solids-522caf28b8c2619c": "df0598cd0aceb5b0796bab955c8bd7856eb7770b3abd5e125c36c56f9384656d"
+    }
+  },
+  "binary_sha256": "00e1531251646d2f11e3d9a6acb6f09d670a2893765978937b0f08fe9267f1dd",
+  "implementation_files_verified": 969,
+  "original_fixtures_unchanged": 4,
+  "limits": [
+    "Full workspace, document and model regression suites did not complete.",
+    "Exported positions remain f32; exported volume is diagnostic, not accepted against canonical volume tolerance.",
+    "No visual review, performance, Blender parity or cross-backend portability claim."
+  ]
+}

@@ -45,6 +45,7 @@ fn translated_plan(translation: f64) -> PreciseOperationPlanV1 {
         })
         .collect();
     PreciseOperationPlanV1 {
+        authored_anchors: Default::default(),
         geometry_checks: vec![],
         audit: None,
         source,

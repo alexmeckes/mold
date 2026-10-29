@@ -1,0 +1,7 @@
+
+running 2 tests
+test precise_profile_solids_reference ... ok
+test precise_profile_solids_actual_gpu_matches_reference ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.66s
+

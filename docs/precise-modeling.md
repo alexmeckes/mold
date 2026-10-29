@@ -2,7 +2,7 @@
 
 Optimization remains paused. `precise_polygon_mesh_v1` is a separate, opt-in
 modeling path for bounded dimensional junctions, local finishing, reference-guided
-reconstruction and binary-crease subdivision.
+reconstruction, binary-crease subdivision, shelling and authored profile solids.
 Ordinary `PolyMesh`, existing operations and legacy checkpoints retain their current f32 representation.
 
 ## Representation and execution
@@ -16,7 +16,11 @@ native and API JSON; compare positions by f64 bits, including signed zero. No
 rounded shadow mesh is used to validate or publish a precise candidate.
 
 The CPU plans topology and canonical f64 targets. Each changed output position
-has an immutable source-vertex anchor, f32 residual and f32 offset. The configured
+has an immutable anchor, f32 residual and f32 offset. Mesh edits anchor to
+existing source vertices; [profile constructors](precise-profile-solids.md) anchor
+new vertices to authored f64 profile corners at z=0. Constructor anchors are
+explicit plan metadata, restricted to newly allocated vertices, and reconstructed
+from retained commands during native recovery. The configured
 GPU computes a compensated local addition, returning an f32 sum and f32 roundoff
 component. The host decodes `anchor + (f64(sum) + f64(roundoff))` and validates the
 f64 position before publication. The reference executor uses the same recipe
@@ -34,8 +38,9 @@ result when GPU precision is insufficient.
 Validation covers oriented edge incidence, connected vertex fans, corner fields,
 explicit quad folds, exact dyadic contact predicates and bounded rational surface
 distance. Dimensional publication additionally checks target placement, feature
-size, planarity, orientation and motion. Anchors must refer to unchanged source
-vertices; choosing the target itself as a new anchor cannot bypass these checks.
+size, planarity, orientation and motion. Existing mesh-edit anchors must refer to
+unchanged source vertices. Authored constructor anchors cannot move an existing
+source vertex or bypass feature-relative placement and topology guards.
 Generated-core fixed-point residuals, positive-area frames and alternating-core
 corner deficits are checked again after decoding. Unsupported geometry rejects
 rather than relaxing the existing guards.

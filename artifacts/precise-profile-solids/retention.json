@@ -1,0 +1,1312 @@
+[
+  {
+    "original": "attempts/workflow-initial/reference/draft/baseline/solid.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/baseline/solid.precise.json.gz",
+    "raw_sha256": "30fb39169634f7e89379b1d1e4d774122d25771f7fe7a03b7d993b65605ef740"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/baseline-replay-after.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/baseline-replay-after.precise.json.gz",
+    "raw_sha256": "30fb39169634f7e89379b1d1e4d774122d25771f7fe7a03b7d993b65605ef740"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/baseline-replay-before.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/baseline-replay-before.precise.json.gz",
+    "raw_sha256": "30fb39169634f7e89379b1d1e4d774122d25771f7fe7a03b7d993b65605ef740"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/changed/solid.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/changed/solid.precise.json.gz",
+    "raw_sha256": "a36bd7a5a254666ea75d36e77e97f3391207bae038408f76c181b3beb3db71e2"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/changed-before.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/changed-before.precise.json.gz",
+    "raw_sha256": "30fb39169634f7e89379b1d1e4d774122d25771f7fe7a03b7d993b65605ef740"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/changed-discard.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/changed-discard.precise.json.gz",
+    "raw_sha256": "260f073403b368ccd72233b0987b51156def7403d01e102957f974f8c45da9c4"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/changed-preview.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/changed-preview.precise.json.gz",
+    "raw_sha256": "260f073403b368ccd72233b0987b51156def7403d01e102957f974f8c45da9c4"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/changed-replay-after.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/changed-replay-after.precise.json.gz",
+    "raw_sha256": "a36bd7a5a254666ea75d36e77e97f3391207bae038408f76c181b3beb3db71e2"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/changed-replay-before.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/changed-replay-before.precise.json.gz",
+    "raw_sha256": "a36bd7a5a254666ea75d36e77e97f3391207bae038408f76c181b3beb3db71e2"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/invalid-before.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/invalid-before.precise.json.gz",
+    "raw_sha256": "a36bd7a5a254666ea75d36e77e97f3391207bae038408f76c181b3beb3db71e2"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/invalid-precise_apply-0.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/invalid-precise_apply-0.precise.json.gz",
+    "raw_sha256": "a36bd7a5a254666ea75d36e77e97f3391207bae038408f76c181b3beb3db71e2"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/invalid-precise_apply-1.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/invalid-precise_apply-1.precise.json.gz",
+    "raw_sha256": "a36bd7a5a254666ea75d36e77e97f3391207bae038408f76c181b3beb3db71e2"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/invalid-precise_prepare-0.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/invalid-precise_prepare-0.precise.json.gz",
+    "raw_sha256": "a36bd7a5a254666ea75d36e77e97f3391207bae038408f76c181b3beb3db71e2"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/invalid-precise_prepare-1.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/invalid-precise_prepare-1.precise.json.gz",
+    "raw_sha256": "a36bd7a5a254666ea75d36e77e97f3391207bae038408f76c181b3beb3db71e2"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/precise_apply.discovery.json",
+    "retained": "attempts/workflow-initial/reference/draft/precise_apply.discovery.json.gz",
+    "raw_sha256": "ab840046c6086bd21aa019518cbdaca685a3f482f415c870f3ba03e4e0e0c70a"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/precise_prepare.discovery.json",
+    "retained": "attempts/workflow-initial/reference/draft/precise_prepare.discovery.json.gz",
+    "raw_sha256": "d704df20bafbcd82bbbc7cd59f40de9d1733692738d09cf2a5bfe58b42c399ec"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/protocol.json",
+    "retained": "attempts/workflow-initial/reference/draft/protocol.json.gz",
+    "raw_sha256": "edaa4e0b43460a0fcd2750714fe5d620d6a2879db0c45924d64a799d572464ec"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/protocol.jsonl",
+    "retained": "attempts/workflow-initial/reference/draft/protocol.jsonl.gz",
+    "raw_sha256": "345c5b2c7a9c3862e8007d2e0e0053a478d96e9404920ef0a2ae104b6fb31738"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/reopened.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/reopened.precise.json.gz",
+    "raw_sha256": "a36bd7a5a254666ea75d36e77e97f3391207bae038408f76c181b3beb3db71e2"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/returned/solid.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/returned/solid.precise.json.gz",
+    "raw_sha256": "921b4b8a384338d8d85ba5ea1937f94f4b4de0d2490ad6e7bacf858421129957"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/returned-before.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/returned-before.precise.json.gz",
+    "raw_sha256": "d0232f0f018dad4715be5801d57021ff213d01d86a4525d95b3e698c47d21e44"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/returned-discard.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/returned-discard.precise.json.gz",
+    "raw_sha256": "df8714f728a891cc0b4ee45bd0a5a70db69ad6dcd70e1764d64ead088b29c9b3"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/returned-preview.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/returned-preview.precise.json.gz",
+    "raw_sha256": "df8714f728a891cc0b4ee45bd0a5a70db69ad6dcd70e1764d64ead088b29c9b3"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/returned-replay-after.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/returned-replay-after.precise.json.gz",
+    "raw_sha256": "921b4b8a384338d8d85ba5ea1937f94f4b4de0d2490ad6e7bacf858421129957"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/draft/returned-replay-before.precise.json",
+    "retained": "attempts/workflow-initial/reference/draft/returned-replay-before.precise.json.gz",
+    "raw_sha256": "921b4b8a384338d8d85ba5ea1937f94f4b4de0d2490ad6e7bacf858421129957"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/baseline/solid.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/baseline/solid.precise.json.gz",
+    "raw_sha256": "3fd2eb20694dfb3c600a6010b058a21292ea67b2c1a8eca6f1fd24477313f506"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/baseline-replay-after.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/baseline-replay-after.precise.json.gz",
+    "raw_sha256": "3fd2eb20694dfb3c600a6010b058a21292ea67b2c1a8eca6f1fd24477313f506"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/baseline-replay-before.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/baseline-replay-before.precise.json.gz",
+    "raw_sha256": "3fd2eb20694dfb3c600a6010b058a21292ea67b2c1a8eca6f1fd24477313f506"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/changed/solid.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/changed/solid.precise.json.gz",
+    "raw_sha256": "42f91e5f61d6beb64f359ec2866922f5db0543efea43ecbaab11c9469b0566cd"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/changed-before.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/changed-before.precise.json.gz",
+    "raw_sha256": "3fd2eb20694dfb3c600a6010b058a21292ea67b2c1a8eca6f1fd24477313f506"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/changed-discard.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/changed-discard.precise.json.gz",
+    "raw_sha256": "b99e813e17e7d24cf2e8bc009a59a36c8006c53bef5d62b910ef5a2277fc898e"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/changed-preview.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/changed-preview.precise.json.gz",
+    "raw_sha256": "b99e813e17e7d24cf2e8bc009a59a36c8006c53bef5d62b910ef5a2277fc898e"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/changed-replay-after.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/changed-replay-after.precise.json.gz",
+    "raw_sha256": "42f91e5f61d6beb64f359ec2866922f5db0543efea43ecbaab11c9469b0566cd"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/changed-replay-before.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/changed-replay-before.precise.json.gz",
+    "raw_sha256": "42f91e5f61d6beb64f359ec2866922f5db0543efea43ecbaab11c9469b0566cd"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/invalid-before.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/invalid-before.precise.json.gz",
+    "raw_sha256": "42f91e5f61d6beb64f359ec2866922f5db0543efea43ecbaab11c9469b0566cd"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/invalid-precise_apply-0.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/invalid-precise_apply-0.precise.json.gz",
+    "raw_sha256": "42f91e5f61d6beb64f359ec2866922f5db0543efea43ecbaab11c9469b0566cd"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/invalid-precise_apply-1.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/invalid-precise_apply-1.precise.json.gz",
+    "raw_sha256": "42f91e5f61d6beb64f359ec2866922f5db0543efea43ecbaab11c9469b0566cd"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/invalid-precise_prepare-0.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/invalid-precise_prepare-0.precise.json.gz",
+    "raw_sha256": "42f91e5f61d6beb64f359ec2866922f5db0543efea43ecbaab11c9469b0566cd"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/invalid-precise_prepare-1.precise.json",
+    "retained": "attempts/workflow-initial/reference/stepped/invalid-precise_prepare-1.precise.json.gz",
+    "raw_sha256": "42f91e5f61d6beb64f359ec2866922f5db0543efea43ecbaab11c9469b0566cd"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/precise_apply.discovery.json",
+    "retained": "attempts/workflow-initial/reference/stepped/precise_apply.discovery.json.gz",
+    "raw_sha256": "ab840046c6086bd21aa019518cbdaca685a3f482f415c870f3ba03e4e0e0c70a"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/precise_prepare.discovery.json",
+    "retained": "attempts/workflow-initial/reference/stepped/precise_prepare.discovery.json.gz",
+    "raw_sha256": "d704df20bafbcd82bbbc7cd59f40de9d1733692738d09cf2a5bfe58b42c399ec"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/protocol.json",
+    "retained": "attempts/workflow-initial/reference/stepped/protocol.json.gz",
+    "raw_sha256": "d87c96f63fbebb99766d230b49504ca78bb5cded3b22889a8339b644a440c142"
+  },
+  {
+    "original": "attempts/workflow-initial/reference/stepped/protocol.jsonl",
+    "retained": "attempts/workflow-initial/reference/stepped/protocol.jsonl.gz",
+    "raw_sha256": "8ccf328d2171086d994ff6d0158f1030f0390f5a4b658aeaee70b3df8d8d8ffd"
+  },
+  {
+    "original": "compatibility/input-0.json",
+    "retained": "compatibility/input-0.json.gz",
+    "raw_sha256": "5e9930fb06ba002d5d5b9c0d14602bf5529469f5326c4b2a2ddbf6c604a6344c"
+  },
+  {
+    "original": "compatibility/input-1.json",
+    "retained": "compatibility/input-1.json.gz",
+    "raw_sha256": "c734ddc60d9e971eadace420aa17cf7873e084db7a4a8fad30c5faef37c8731b"
+  },
+  {
+    "original": "compatibility/input-2.json",
+    "retained": "compatibility/input-2.json.gz",
+    "raw_sha256": "788a68417d050932661213a2b7c811a3e0fdb615d5e7f974a9387bec7b2618fb"
+  },
+  {
+    "original": "compatibility/reopened-0.json",
+    "retained": "compatibility/reopened-0.json.gz",
+    "raw_sha256": "5e9930fb06ba002d5d5b9c0d14602bf5529469f5326c4b2a2ddbf6c604a6344c"
+  },
+  {
+    "original": "compatibility/reopened-1.json",
+    "retained": "compatibility/reopened-1.json.gz",
+    "raw_sha256": "c734ddc60d9e971eadace420aa17cf7873e084db7a4a8fad30c5faef37c8731b"
+  },
+  {
+    "original": "compatibility/reopened-2.json",
+    "retained": "compatibility/reopened-2.json.gz",
+    "raw_sha256": "788a68417d050932661213a2b7c811a3e0fdb615d5e7f974a9387bec7b2618fb"
+  },
+  {
+    "original": "docs/example-final.json",
+    "retained": "docs/example-final.json.gz",
+    "raw_sha256": "663169131ada5c955863815bb01c06ff909a60b16f0e9daf6b18513de16f70b5"
+  },
+  {
+    "original": "docs/example.json",
+    "retained": "docs/example.json.gz",
+    "raw_sha256": "f0975dea99801855e31d23661dc250055eb823812f644d20486d1005541742f6"
+  },
+  {
+    "original": "duplicate-anchor-native/duplicate.precise.json",
+    "retained": "duplicate-anchor-native/duplicate.precise.json.gz",
+    "raw_sha256": "13da8441cfdbc98930609f70886a52b80cd351bb3d96e82138c8991ccfd1a41c"
+  },
+  {
+    "original": "ordinary-control-initial/reference/draft/editable.native.json",
+    "retained": "ordinary-control-initial/reference/draft/editable.native.json.gz",
+    "raw_sha256": "c31c93523699cd97c84f486929077899497a3ec5a2d4d4eca985466101f1c527"
+  },
+  {
+    "original": "ordinary-control-initial/reference/draft/protocol.json",
+    "retained": "ordinary-control-initial/reference/draft/protocol.json.gz",
+    "raw_sha256": "6ddcdc8c08353b9768a5c6291f24d2ef15b2e19ff6121cb68620f22e2c74f87a"
+  },
+  {
+    "original": "ordinary-control-initial/reference/hollow/editable.native.json",
+    "retained": "ordinary-control-initial/reference/hollow/editable.native.json.gz",
+    "raw_sha256": "60aee42ba728a5497b1c9f6355e121615433592e33140f2098b22c7e1a9cb140"
+  },
+  {
+    "original": "ordinary-control-initial/reference/hollow/protocol.json",
+    "retained": "ordinary-control-initial/reference/hollow/protocol.json.gz",
+    "raw_sha256": "f6a532d3c3cd3a8a147c2ae3ca1ece9844d6a598f0a2d9ed601f1c2977006452"
+  },
+  {
+    "original": "ordinary-control-initial/reference/hollow-controls/editable.native.json",
+    "retained": "ordinary-control-initial/reference/hollow-controls/editable.native.json.gz",
+    "raw_sha256": "8c67135d6ebeb9b81dc155e50c8615c3d51e619a5fc3661e9b4b477683264e2a"
+  },
+  {
+    "original": "ordinary-control-initial/reference/hollow-controls/protocol.json",
+    "retained": "ordinary-control-initial/reference/hollow-controls/protocol.json.gz",
+    "raw_sha256": "6a9fe28f3e52083728a3a62734d242c8f2eb9d4a4f143239cfee242211f4d20f"
+  },
+  {
+    "original": "ordinary-control-initial/reference/stepped/editable.native.json",
+    "retained": "ordinary-control-initial/reference/stepped/editable.native.json.gz",
+    "raw_sha256": "8c2f2292149d5cbab8bdd63e085789b74e523e2b171fec0d1f25615811c9dd26"
+  },
+  {
+    "original": "ordinary-control-initial/reference/stepped/protocol.json",
+    "retained": "ordinary-control-initial/reference/stepped/protocol.json.gz",
+    "raw_sha256": "dbe8bb1ab6fca266d05e4b37d582ebdb259eb241fdcb0e7389253a32eb23d8f6"
+  },
+  {
+    "original": "workflow/gpu/draft/baseline/solid.precise.json",
+    "retained": "workflow/gpu/draft/baseline/solid.precise.json.gz",
+    "raw_sha256": "7e4a75e797f0970ae546addb1c6c12e7f68073076a89ae32ec58fa8a4260677d"
+  },
+  {
+    "original": "workflow/gpu/draft/baseline-replay-after.precise.json",
+    "retained": "workflow/gpu/draft/baseline-replay-after.precise.json.gz",
+    "raw_sha256": "7e4a75e797f0970ae546addb1c6c12e7f68073076a89ae32ec58fa8a4260677d"
+  },
+  {
+    "original": "workflow/gpu/draft/baseline-replay-before.precise.json",
+    "retained": "workflow/gpu/draft/baseline-replay-before.precise.json.gz",
+    "raw_sha256": "7e4a75e797f0970ae546addb1c6c12e7f68073076a89ae32ec58fa8a4260677d"
+  },
+  {
+    "original": "workflow/gpu/draft/changed/solid.precise.json",
+    "retained": "workflow/gpu/draft/changed/solid.precise.json.gz",
+    "raw_sha256": "2ced9fbf15f2156ff78838e9e5420df89c7d2b131833563c726c9b573a2cfc3e"
+  },
+  {
+    "original": "workflow/gpu/draft/changed-before.precise.json",
+    "retained": "workflow/gpu/draft/changed-before.precise.json.gz",
+    "raw_sha256": "7e4a75e797f0970ae546addb1c6c12e7f68073076a89ae32ec58fa8a4260677d"
+  },
+  {
+    "original": "workflow/gpu/draft/changed-discard.precise.json",
+    "retained": "workflow/gpu/draft/changed-discard.precise.json.gz",
+    "raw_sha256": "ff3feb2832083158808ac665151c815a9383683c5322c07500a1d332c7d359f5"
+  },
+  {
+    "original": "workflow/gpu/draft/changed-preview.precise.json",
+    "retained": "workflow/gpu/draft/changed-preview.precise.json.gz",
+    "raw_sha256": "ff3feb2832083158808ac665151c815a9383683c5322c07500a1d332c7d359f5"
+  },
+  {
+    "original": "workflow/gpu/draft/changed-replay-after.precise.json",
+    "retained": "workflow/gpu/draft/changed-replay-after.precise.json.gz",
+    "raw_sha256": "2ced9fbf15f2156ff78838e9e5420df89c7d2b131833563c726c9b573a2cfc3e"
+  },
+  {
+    "original": "workflow/gpu/draft/changed-replay-before.precise.json",
+    "retained": "workflow/gpu/draft/changed-replay-before.precise.json.gz",
+    "raw_sha256": "2ced9fbf15f2156ff78838e9e5420df89c7d2b131833563c726c9b573a2cfc3e"
+  },
+  {
+    "original": "workflow/gpu/draft/invalid-before.precise.json",
+    "retained": "workflow/gpu/draft/invalid-before.precise.json.gz",
+    "raw_sha256": "2ced9fbf15f2156ff78838e9e5420df89c7d2b131833563c726c9b573a2cfc3e"
+  },
+  {
+    "original": "workflow/gpu/draft/invalid-precise_apply-0.precise.json",
+    "retained": "workflow/gpu/draft/invalid-precise_apply-0.precise.json.gz",
+    "raw_sha256": "2ced9fbf15f2156ff78838e9e5420df89c7d2b131833563c726c9b573a2cfc3e"
+  },
+  {
+    "original": "workflow/gpu/draft/invalid-precise_apply-1.precise.json",
+    "retained": "workflow/gpu/draft/invalid-precise_apply-1.precise.json.gz",
+    "raw_sha256": "2ced9fbf15f2156ff78838e9e5420df89c7d2b131833563c726c9b573a2cfc3e"
+  },
+  {
+    "original": "workflow/gpu/draft/invalid-precise_prepare-0.precise.json",
+    "retained": "workflow/gpu/draft/invalid-precise_prepare-0.precise.json.gz",
+    "raw_sha256": "2ced9fbf15f2156ff78838e9e5420df89c7d2b131833563c726c9b573a2cfc3e"
+  },
+  {
+    "original": "workflow/gpu/draft/invalid-precise_prepare-1.precise.json",
+    "retained": "workflow/gpu/draft/invalid-precise_prepare-1.precise.json.gz",
+    "raw_sha256": "2ced9fbf15f2156ff78838e9e5420df89c7d2b131833563c726c9b573a2cfc3e"
+  },
+  {
+    "original": "workflow/gpu/draft/precise_apply.discovery.json",
+    "retained": "workflow/gpu/draft/precise_apply.discovery.json.gz",
+    "raw_sha256": "ab840046c6086bd21aa019518cbdaca685a3f482f415c870f3ba03e4e0e0c70a"
+  },
+  {
+    "original": "workflow/gpu/draft/precise_prepare.discovery.json",
+    "retained": "workflow/gpu/draft/precise_prepare.discovery.json.gz",
+    "raw_sha256": "d704df20bafbcd82bbbc7cd59f40de9d1733692738d09cf2a5bfe58b42c399ec"
+  },
+  {
+    "original": "workflow/gpu/draft/protocol.json",
+    "retained": "workflow/gpu/draft/protocol.json.gz",
+    "raw_sha256": "325b2e01840ca767271a6f844ddc83f6ae8772f6aab93892ad0a3f368399a085"
+  },
+  {
+    "original": "workflow/gpu/draft/protocol.jsonl",
+    "retained": "workflow/gpu/draft/protocol.jsonl.gz",
+    "raw_sha256": "848c27d4807327ed86a2441b2d057c54ddf0ce49dcbe2d723280c72de94e5c22"
+  },
+  {
+    "original": "workflow/gpu/draft/reopened.precise.json",
+    "retained": "workflow/gpu/draft/reopened.precise.json.gz",
+    "raw_sha256": "2ced9fbf15f2156ff78838e9e5420df89c7d2b131833563c726c9b573a2cfc3e"
+  },
+  {
+    "original": "workflow/gpu/draft/returned/solid.precise.json",
+    "retained": "workflow/gpu/draft/returned/solid.precise.json.gz",
+    "raw_sha256": "8359873cf4e35a7d3ee2b2661ca9c098752ceffa5b34194d19a3b6f878a890a4"
+  },
+  {
+    "original": "workflow/gpu/draft/returned-before.precise.json",
+    "retained": "workflow/gpu/draft/returned-before.precise.json.gz",
+    "raw_sha256": "a85c0d99478b2b94832a4f728fdcc37f3a55e24641e9f8d9aac8c0fab4fb0fd5"
+  },
+  {
+    "original": "workflow/gpu/draft/returned-discard.precise.json",
+    "retained": "workflow/gpu/draft/returned-discard.precise.json.gz",
+    "raw_sha256": "90c2fa9a6cfac30d5e1509e350aae744f28e0af6996e660aa0cffa89f802352e"
+  },
+  {
+    "original": "workflow/gpu/draft/returned-preview.precise.json",
+    "retained": "workflow/gpu/draft/returned-preview.precise.json.gz",
+    "raw_sha256": "90c2fa9a6cfac30d5e1509e350aae744f28e0af6996e660aa0cffa89f802352e"
+  },
+  {
+    "original": "workflow/gpu/draft/returned-replay-after.precise.json",
+    "retained": "workflow/gpu/draft/returned-replay-after.precise.json.gz",
+    "raw_sha256": "8359873cf4e35a7d3ee2b2661ca9c098752ceffa5b34194d19a3b6f878a890a4"
+  },
+  {
+    "original": "workflow/gpu/draft/returned-replay-before.precise.json",
+    "retained": "workflow/gpu/draft/returned-replay-before.precise.json.gz",
+    "raw_sha256": "8359873cf4e35a7d3ee2b2661ca9c098752ceffa5b34194d19a3b6f878a890a4"
+  },
+  {
+    "original": "workflow/gpu/hollow/baseline/solid.precise.json",
+    "retained": "workflow/gpu/hollow/baseline/solid.precise.json.gz",
+    "raw_sha256": "a72001555391bb699826240d23993c11ae71520a8d88af989b14e53c9f2838ed"
+  },
+  {
+    "original": "workflow/gpu/hollow/baseline-replay-after.precise.json",
+    "retained": "workflow/gpu/hollow/baseline-replay-after.precise.json.gz",
+    "raw_sha256": "a72001555391bb699826240d23993c11ae71520a8d88af989b14e53c9f2838ed"
+  },
+  {
+    "original": "workflow/gpu/hollow/baseline-replay-before.precise.json",
+    "retained": "workflow/gpu/hollow/baseline-replay-before.precise.json.gz",
+    "raw_sha256": "a72001555391bb699826240d23993c11ae71520a8d88af989b14e53c9f2838ed"
+  },
+  {
+    "original": "workflow/gpu/hollow/changed/solid.precise.json",
+    "retained": "workflow/gpu/hollow/changed/solid.precise.json.gz",
+    "raw_sha256": "2a03ba67df8bb34b7e6d7b9b37b993cf888f44f08863cbab46acd336589393ce"
+  },
+  {
+    "original": "workflow/gpu/hollow/changed-before.precise.json",
+    "retained": "workflow/gpu/hollow/changed-before.precise.json.gz",
+    "raw_sha256": "a72001555391bb699826240d23993c11ae71520a8d88af989b14e53c9f2838ed"
+  },
+  {
+    "original": "workflow/gpu/hollow/changed-discard.precise.json",
+    "retained": "workflow/gpu/hollow/changed-discard.precise.json.gz",
+    "raw_sha256": "4c5b2827492b659c30b8734383714533d37cf1009a29d3c1918fd5f7717f7e9b"
+  },
+  {
+    "original": "workflow/gpu/hollow/changed-preview.precise.json",
+    "retained": "workflow/gpu/hollow/changed-preview.precise.json.gz",
+    "raw_sha256": "4c5b2827492b659c30b8734383714533d37cf1009a29d3c1918fd5f7717f7e9b"
+  },
+  {
+    "original": "workflow/gpu/hollow/changed-replay-after.precise.json",
+    "retained": "workflow/gpu/hollow/changed-replay-after.precise.json.gz",
+    "raw_sha256": "2a03ba67df8bb34b7e6d7b9b37b993cf888f44f08863cbab46acd336589393ce"
+  },
+  {
+    "original": "workflow/gpu/hollow/changed-replay-before.precise.json",
+    "retained": "workflow/gpu/hollow/changed-replay-before.precise.json.gz",
+    "raw_sha256": "2a03ba67df8bb34b7e6d7b9b37b993cf888f44f08863cbab46acd336589393ce"
+  },
+  {
+    "original": "workflow/gpu/hollow/invalid-before.precise.json",
+    "retained": "workflow/gpu/hollow/invalid-before.precise.json.gz",
+    "raw_sha256": "2a03ba67df8bb34b7e6d7b9b37b993cf888f44f08863cbab46acd336589393ce"
+  },
+  {
+    "original": "workflow/gpu/hollow/invalid-precise_apply-0.precise.json",
+    "retained": "workflow/gpu/hollow/invalid-precise_apply-0.precise.json.gz",
+    "raw_sha256": "2a03ba67df8bb34b7e6d7b9b37b993cf888f44f08863cbab46acd336589393ce"
+  },
+  {
+    "original": "workflow/gpu/hollow/invalid-precise_apply-1.precise.json",
+    "retained": "workflow/gpu/hollow/invalid-precise_apply-1.precise.json.gz",
+    "raw_sha256": "2a03ba67df8bb34b7e6d7b9b37b993cf888f44f08863cbab46acd336589393ce"
+  },
+  {
+    "original": "workflow/gpu/hollow/invalid-precise_prepare-0.precise.json",
+    "retained": "workflow/gpu/hollow/invalid-precise_prepare-0.precise.json.gz",
+    "raw_sha256": "2a03ba67df8bb34b7e6d7b9b37b993cf888f44f08863cbab46acd336589393ce"
+  },
+  {
+    "original": "workflow/gpu/hollow/invalid-precise_prepare-1.precise.json",
+    "retained": "workflow/gpu/hollow/invalid-precise_prepare-1.precise.json.gz",
+    "raw_sha256": "2a03ba67df8bb34b7e6d7b9b37b993cf888f44f08863cbab46acd336589393ce"
+  },
+  {
+    "original": "workflow/gpu/hollow/precise_apply.discovery.json",
+    "retained": "workflow/gpu/hollow/precise_apply.discovery.json.gz",
+    "raw_sha256": "ab840046c6086bd21aa019518cbdaca685a3f482f415c870f3ba03e4e0e0c70a"
+  },
+  {
+    "original": "workflow/gpu/hollow/precise_prepare.discovery.json",
+    "retained": "workflow/gpu/hollow/precise_prepare.discovery.json.gz",
+    "raw_sha256": "d704df20bafbcd82bbbc7cd59f40de9d1733692738d09cf2a5bfe58b42c399ec"
+  },
+  {
+    "original": "workflow/gpu/hollow/protocol.json",
+    "retained": "workflow/gpu/hollow/protocol.json.gz",
+    "raw_sha256": "3c8b3b903076611b0d0b58b30a8de9644cabe0f822dd3e6ca20970c8c31fdeff"
+  },
+  {
+    "original": "workflow/gpu/hollow/protocol.jsonl",
+    "retained": "workflow/gpu/hollow/protocol.jsonl.gz",
+    "raw_sha256": "27108cea3300c989ce3192582c1494f65c4ec1451cbe46bdd1b40c9e1538b000"
+  },
+  {
+    "original": "workflow/gpu/hollow/reopened.precise.json",
+    "retained": "workflow/gpu/hollow/reopened.precise.json.gz",
+    "raw_sha256": "2a03ba67df8bb34b7e6d7b9b37b993cf888f44f08863cbab46acd336589393ce"
+  },
+  {
+    "original": "workflow/gpu/hollow/returned/solid.precise.json",
+    "retained": "workflow/gpu/hollow/returned/solid.precise.json.gz",
+    "raw_sha256": "aedc6bca654cecab38cd9baf974cfc718b1d5ea4e04930989134e309850ea6b1"
+  },
+  {
+    "original": "workflow/gpu/hollow/returned-before.precise.json",
+    "retained": "workflow/gpu/hollow/returned-before.precise.json.gz",
+    "raw_sha256": "860b45fc430766ab2d3acd31551e106eb5fd937132a0d9f2a10b919daceebe6e"
+  },
+  {
+    "original": "workflow/gpu/hollow/returned-discard.precise.json",
+    "retained": "workflow/gpu/hollow/returned-discard.precise.json.gz",
+    "raw_sha256": "37464140aa4b26b59718ec631d572a556378cc4c7a2169438ccc39369902a862"
+  },
+  {
+    "original": "workflow/gpu/hollow/returned-preview.precise.json",
+    "retained": "workflow/gpu/hollow/returned-preview.precise.json.gz",
+    "raw_sha256": "37464140aa4b26b59718ec631d572a556378cc4c7a2169438ccc39369902a862"
+  },
+  {
+    "original": "workflow/gpu/hollow/returned-replay-after.precise.json",
+    "retained": "workflow/gpu/hollow/returned-replay-after.precise.json.gz",
+    "raw_sha256": "aedc6bca654cecab38cd9baf974cfc718b1d5ea4e04930989134e309850ea6b1"
+  },
+  {
+    "original": "workflow/gpu/hollow/returned-replay-before.precise.json",
+    "retained": "workflow/gpu/hollow/returned-replay-before.precise.json.gz",
+    "raw_sha256": "aedc6bca654cecab38cd9baf974cfc718b1d5ea4e04930989134e309850ea6b1"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/baseline/solid.precise.json",
+    "retained": "workflow/gpu/hollow-controls/baseline/solid.precise.json.gz",
+    "raw_sha256": "1156bfa2e06e7f0e6328a06db1b4eb07119e55dc879a2803173b8adc631f8c6e"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/baseline-replay-after.precise.json",
+    "retained": "workflow/gpu/hollow-controls/baseline-replay-after.precise.json.gz",
+    "raw_sha256": "1156bfa2e06e7f0e6328a06db1b4eb07119e55dc879a2803173b8adc631f8c6e"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/baseline-replay-before.precise.json",
+    "retained": "workflow/gpu/hollow-controls/baseline-replay-before.precise.json.gz",
+    "raw_sha256": "1156bfa2e06e7f0e6328a06db1b4eb07119e55dc879a2803173b8adc631f8c6e"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/changed/solid.precise.json",
+    "retained": "workflow/gpu/hollow-controls/changed/solid.precise.json.gz",
+    "raw_sha256": "390617234e1843a20737cf250369788684bdf58d5d28500cae5017d956bbed6a"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/changed-before.precise.json",
+    "retained": "workflow/gpu/hollow-controls/changed-before.precise.json.gz",
+    "raw_sha256": "1156bfa2e06e7f0e6328a06db1b4eb07119e55dc879a2803173b8adc631f8c6e"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/changed-discard.precise.json",
+    "retained": "workflow/gpu/hollow-controls/changed-discard.precise.json.gz",
+    "raw_sha256": "b860b082553e2406968bc046a3cb4246516fe2d3a9e9508677a15c42e1c44adf"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/changed-preview.precise.json",
+    "retained": "workflow/gpu/hollow-controls/changed-preview.precise.json.gz",
+    "raw_sha256": "b860b082553e2406968bc046a3cb4246516fe2d3a9e9508677a15c42e1c44adf"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/changed-replay-after.precise.json",
+    "retained": "workflow/gpu/hollow-controls/changed-replay-after.precise.json.gz",
+    "raw_sha256": "390617234e1843a20737cf250369788684bdf58d5d28500cae5017d956bbed6a"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/changed-replay-before.precise.json",
+    "retained": "workflow/gpu/hollow-controls/changed-replay-before.precise.json.gz",
+    "raw_sha256": "390617234e1843a20737cf250369788684bdf58d5d28500cae5017d956bbed6a"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/invalid-before.precise.json",
+    "retained": "workflow/gpu/hollow-controls/invalid-before.precise.json.gz",
+    "raw_sha256": "390617234e1843a20737cf250369788684bdf58d5d28500cae5017d956bbed6a"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/invalid-precise_apply-0.precise.json",
+    "retained": "workflow/gpu/hollow-controls/invalid-precise_apply-0.precise.json.gz",
+    "raw_sha256": "390617234e1843a20737cf250369788684bdf58d5d28500cae5017d956bbed6a"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/invalid-precise_apply-1.precise.json",
+    "retained": "workflow/gpu/hollow-controls/invalid-precise_apply-1.precise.json.gz",
+    "raw_sha256": "390617234e1843a20737cf250369788684bdf58d5d28500cae5017d956bbed6a"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/invalid-precise_prepare-0.precise.json",
+    "retained": "workflow/gpu/hollow-controls/invalid-precise_prepare-0.precise.json.gz",
+    "raw_sha256": "390617234e1843a20737cf250369788684bdf58d5d28500cae5017d956bbed6a"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/invalid-precise_prepare-1.precise.json",
+    "retained": "workflow/gpu/hollow-controls/invalid-precise_prepare-1.precise.json.gz",
+    "raw_sha256": "390617234e1843a20737cf250369788684bdf58d5d28500cae5017d956bbed6a"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/precise_apply.discovery.json",
+    "retained": "workflow/gpu/hollow-controls/precise_apply.discovery.json.gz",
+    "raw_sha256": "ab840046c6086bd21aa019518cbdaca685a3f482f415c870f3ba03e4e0e0c70a"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/precise_prepare.discovery.json",
+    "retained": "workflow/gpu/hollow-controls/precise_prepare.discovery.json.gz",
+    "raw_sha256": "d704df20bafbcd82bbbc7cd59f40de9d1733692738d09cf2a5bfe58b42c399ec"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/protocol.json",
+    "retained": "workflow/gpu/hollow-controls/protocol.json.gz",
+    "raw_sha256": "5f4b300c26c06362b072fb96bb8120ee8218bf46f4b36041574e9d877fb75899"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/protocol.jsonl",
+    "retained": "workflow/gpu/hollow-controls/protocol.jsonl.gz",
+    "raw_sha256": "2db591e2540cfe6451157b7f54724d5ef66d210a950439945db75417b4d43781"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/reopened.precise.json",
+    "retained": "workflow/gpu/hollow-controls/reopened.precise.json.gz",
+    "raw_sha256": "390617234e1843a20737cf250369788684bdf58d5d28500cae5017d956bbed6a"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/returned/solid.precise.json",
+    "retained": "workflow/gpu/hollow-controls/returned/solid.precise.json.gz",
+    "raw_sha256": "ae7b968aea2919570da1a554c56693e264d0d00ac255b8cdda9b1a3efa280552"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/returned-before.precise.json",
+    "retained": "workflow/gpu/hollow-controls/returned-before.precise.json.gz",
+    "raw_sha256": "46d3fce37b2d4a8d588e61b33bf88cb686a1cac247ff32dfe0549840f6b1346f"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/returned-discard.precise.json",
+    "retained": "workflow/gpu/hollow-controls/returned-discard.precise.json.gz",
+    "raw_sha256": "cb6e42b954eb6fe4f3509e246e75fdd3d483ff9c2e9e4604d369c5cace95876c"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/returned-preview.precise.json",
+    "retained": "workflow/gpu/hollow-controls/returned-preview.precise.json.gz",
+    "raw_sha256": "cb6e42b954eb6fe4f3509e246e75fdd3d483ff9c2e9e4604d369c5cace95876c"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/returned-replay-after.precise.json",
+    "retained": "workflow/gpu/hollow-controls/returned-replay-after.precise.json.gz",
+    "raw_sha256": "ae7b968aea2919570da1a554c56693e264d0d00ac255b8cdda9b1a3efa280552"
+  },
+  {
+    "original": "workflow/gpu/hollow-controls/returned-replay-before.precise.json",
+    "retained": "workflow/gpu/hollow-controls/returned-replay-before.precise.json.gz",
+    "raw_sha256": "ae7b968aea2919570da1a554c56693e264d0d00ac255b8cdda9b1a3efa280552"
+  },
+  {
+    "original": "workflow/gpu/stepped/baseline/solid.precise.json",
+    "retained": "workflow/gpu/stepped/baseline/solid.precise.json.gz",
+    "raw_sha256": "f115933527c6a1ddd7658188ff83d608d17b0a3116184bb42dee4f415f52f623"
+  },
+  {
+    "original": "workflow/gpu/stepped/baseline-replay-after.precise.json",
+    "retained": "workflow/gpu/stepped/baseline-replay-after.precise.json.gz",
+    "raw_sha256": "f115933527c6a1ddd7658188ff83d608d17b0a3116184bb42dee4f415f52f623"
+  },
+  {
+    "original": "workflow/gpu/stepped/baseline-replay-before.precise.json",
+    "retained": "workflow/gpu/stepped/baseline-replay-before.precise.json.gz",
+    "raw_sha256": "f115933527c6a1ddd7658188ff83d608d17b0a3116184bb42dee4f415f52f623"
+  },
+  {
+    "original": "workflow/gpu/stepped/changed/solid.precise.json",
+    "retained": "workflow/gpu/stepped/changed/solid.precise.json.gz",
+    "raw_sha256": "7d69c1076c6424efdc63cc0bdbd6c4b57c698fd8ec2a4872c104b93d812818bf"
+  },
+  {
+    "original": "workflow/gpu/stepped/changed-before.precise.json",
+    "retained": "workflow/gpu/stepped/changed-before.precise.json.gz",
+    "raw_sha256": "f115933527c6a1ddd7658188ff83d608d17b0a3116184bb42dee4f415f52f623"
+  },
+  {
+    "original": "workflow/gpu/stepped/changed-discard.precise.json",
+    "retained": "workflow/gpu/stepped/changed-discard.precise.json.gz",
+    "raw_sha256": "a151d75bba625960da612a78993f9e86b511b91b5a683d0de129f23bfa9926d3"
+  },
+  {
+    "original": "workflow/gpu/stepped/changed-preview.precise.json",
+    "retained": "workflow/gpu/stepped/changed-preview.precise.json.gz",
+    "raw_sha256": "a151d75bba625960da612a78993f9e86b511b91b5a683d0de129f23bfa9926d3"
+  },
+  {
+    "original": "workflow/gpu/stepped/changed-replay-after.precise.json",
+    "retained": "workflow/gpu/stepped/changed-replay-after.precise.json.gz",
+    "raw_sha256": "7d69c1076c6424efdc63cc0bdbd6c4b57c698fd8ec2a4872c104b93d812818bf"
+  },
+  {
+    "original": "workflow/gpu/stepped/changed-replay-before.precise.json",
+    "retained": "workflow/gpu/stepped/changed-replay-before.precise.json.gz",
+    "raw_sha256": "7d69c1076c6424efdc63cc0bdbd6c4b57c698fd8ec2a4872c104b93d812818bf"
+  },
+  {
+    "original": "workflow/gpu/stepped/invalid-before.precise.json",
+    "retained": "workflow/gpu/stepped/invalid-before.precise.json.gz",
+    "raw_sha256": "7d69c1076c6424efdc63cc0bdbd6c4b57c698fd8ec2a4872c104b93d812818bf"
+  },
+  {
+    "original": "workflow/gpu/stepped/invalid-precise_apply-0.precise.json",
+    "retained": "workflow/gpu/stepped/invalid-precise_apply-0.precise.json.gz",
+    "raw_sha256": "7d69c1076c6424efdc63cc0bdbd6c4b57c698fd8ec2a4872c104b93d812818bf"
+  },
+  {
+    "original": "workflow/gpu/stepped/invalid-precise_apply-1.precise.json",
+    "retained": "workflow/gpu/stepped/invalid-precise_apply-1.precise.json.gz",
+    "raw_sha256": "7d69c1076c6424efdc63cc0bdbd6c4b57c698fd8ec2a4872c104b93d812818bf"
+  },
+  {
+    "original": "workflow/gpu/stepped/invalid-precise_prepare-0.precise.json",
+    "retained": "workflow/gpu/stepped/invalid-precise_prepare-0.precise.json.gz",
+    "raw_sha256": "7d69c1076c6424efdc63cc0bdbd6c4b57c698fd8ec2a4872c104b93d812818bf"
+  },
+  {
+    "original": "workflow/gpu/stepped/invalid-precise_prepare-1.precise.json",
+    "retained": "workflow/gpu/stepped/invalid-precise_prepare-1.precise.json.gz",
+    "raw_sha256": "7d69c1076c6424efdc63cc0bdbd6c4b57c698fd8ec2a4872c104b93d812818bf"
+  },
+  {
+    "original": "workflow/gpu/stepped/precise_apply.discovery.json",
+    "retained": "workflow/gpu/stepped/precise_apply.discovery.json.gz",
+    "raw_sha256": "ab840046c6086bd21aa019518cbdaca685a3f482f415c870f3ba03e4e0e0c70a"
+  },
+  {
+    "original": "workflow/gpu/stepped/precise_prepare.discovery.json",
+    "retained": "workflow/gpu/stepped/precise_prepare.discovery.json.gz",
+    "raw_sha256": "d704df20bafbcd82bbbc7cd59f40de9d1733692738d09cf2a5bfe58b42c399ec"
+  },
+  {
+    "original": "workflow/gpu/stepped/protocol.json",
+    "retained": "workflow/gpu/stepped/protocol.json.gz",
+    "raw_sha256": "e04812dd0910bbec446c788ca08cf7353065bb15200fa92fc95f365eb753b9e7"
+  },
+  {
+    "original": "workflow/gpu/stepped/protocol.jsonl",
+    "retained": "workflow/gpu/stepped/protocol.jsonl.gz",
+    "raw_sha256": "0123363787de24322a3bf7a700aea26e06f03f13cf7edea43ae539da4876404a"
+  },
+  {
+    "original": "workflow/gpu/stepped/reopened.precise.json",
+    "retained": "workflow/gpu/stepped/reopened.precise.json.gz",
+    "raw_sha256": "7d69c1076c6424efdc63cc0bdbd6c4b57c698fd8ec2a4872c104b93d812818bf"
+  },
+  {
+    "original": "workflow/gpu/stepped/returned/solid.precise.json",
+    "retained": "workflow/gpu/stepped/returned/solid.precise.json.gz",
+    "raw_sha256": "8b0b8fce2cc003df832bd2d32b3fdd60bb1a337ad00b162cd0892b8ef3badf65"
+  },
+  {
+    "original": "workflow/gpu/stepped/returned-before.precise.json",
+    "retained": "workflow/gpu/stepped/returned-before.precise.json.gz",
+    "raw_sha256": "3f7ca6b5a3f2ff8c978d285b0bd89ac88c894c745a66c1cb4a39d4b2da10d405"
+  },
+  {
+    "original": "workflow/gpu/stepped/returned-discard.precise.json",
+    "retained": "workflow/gpu/stepped/returned-discard.precise.json.gz",
+    "raw_sha256": "babcc898ab81b33bcb544920b46f0ba4119594cb1959ed0b4aee65df3aa0af4b"
+  },
+  {
+    "original": "workflow/gpu/stepped/returned-preview.precise.json",
+    "retained": "workflow/gpu/stepped/returned-preview.precise.json.gz",
+    "raw_sha256": "babcc898ab81b33bcb544920b46f0ba4119594cb1959ed0b4aee65df3aa0af4b"
+  },
+  {
+    "original": "workflow/gpu/stepped/returned-replay-after.precise.json",
+    "retained": "workflow/gpu/stepped/returned-replay-after.precise.json.gz",
+    "raw_sha256": "8b0b8fce2cc003df832bd2d32b3fdd60bb1a337ad00b162cd0892b8ef3badf65"
+  },
+  {
+    "original": "workflow/gpu/stepped/returned-replay-before.precise.json",
+    "retained": "workflow/gpu/stepped/returned-replay-before.precise.json.gz",
+    "raw_sha256": "8b0b8fce2cc003df832bd2d32b3fdd60bb1a337ad00b162cd0892b8ef3badf65"
+  },
+  {
+    "original": "workflow/reference/draft/baseline/solid.precise.json",
+    "retained": "workflow/reference/draft/baseline/solid.precise.json.gz",
+    "raw_sha256": "e9940a1cd13896894b932364a9a5bd810b71e28292f9552137cb82a9f2cd6201"
+  },
+  {
+    "original": "workflow/reference/draft/baseline-replay-after.precise.json",
+    "retained": "workflow/reference/draft/baseline-replay-after.precise.json.gz",
+    "raw_sha256": "e9940a1cd13896894b932364a9a5bd810b71e28292f9552137cb82a9f2cd6201"
+  },
+  {
+    "original": "workflow/reference/draft/baseline-replay-before.precise.json",
+    "retained": "workflow/reference/draft/baseline-replay-before.precise.json.gz",
+    "raw_sha256": "e9940a1cd13896894b932364a9a5bd810b71e28292f9552137cb82a9f2cd6201"
+  },
+  {
+    "original": "workflow/reference/draft/changed/solid.precise.json",
+    "retained": "workflow/reference/draft/changed/solid.precise.json.gz",
+    "raw_sha256": "0e2892c7ef5fb524bc06160f59325d0670025368705b195e5bbe543e46834098"
+  },
+  {
+    "original": "workflow/reference/draft/changed-before.precise.json",
+    "retained": "workflow/reference/draft/changed-before.precise.json.gz",
+    "raw_sha256": "e9940a1cd13896894b932364a9a5bd810b71e28292f9552137cb82a9f2cd6201"
+  },
+  {
+    "original": "workflow/reference/draft/changed-discard.precise.json",
+    "retained": "workflow/reference/draft/changed-discard.precise.json.gz",
+    "raw_sha256": "271f36827a408257e1843b0a07a6e2d83a56efb1c2b18d80e2898e19759feb30"
+  },
+  {
+    "original": "workflow/reference/draft/changed-preview.precise.json",
+    "retained": "workflow/reference/draft/changed-preview.precise.json.gz",
+    "raw_sha256": "271f36827a408257e1843b0a07a6e2d83a56efb1c2b18d80e2898e19759feb30"
+  },
+  {
+    "original": "workflow/reference/draft/changed-replay-after.precise.json",
+    "retained": "workflow/reference/draft/changed-replay-after.precise.json.gz",
+    "raw_sha256": "0e2892c7ef5fb524bc06160f59325d0670025368705b195e5bbe543e46834098"
+  },
+  {
+    "original": "workflow/reference/draft/changed-replay-before.precise.json",
+    "retained": "workflow/reference/draft/changed-replay-before.precise.json.gz",
+    "raw_sha256": "0e2892c7ef5fb524bc06160f59325d0670025368705b195e5bbe543e46834098"
+  },
+  {
+    "original": "workflow/reference/draft/invalid-before.precise.json",
+    "retained": "workflow/reference/draft/invalid-before.precise.json.gz",
+    "raw_sha256": "0e2892c7ef5fb524bc06160f59325d0670025368705b195e5bbe543e46834098"
+  },
+  {
+    "original": "workflow/reference/draft/invalid-precise_apply-0.precise.json",
+    "retained": "workflow/reference/draft/invalid-precise_apply-0.precise.json.gz",
+    "raw_sha256": "0e2892c7ef5fb524bc06160f59325d0670025368705b195e5bbe543e46834098"
+  },
+  {
+    "original": "workflow/reference/draft/invalid-precise_apply-1.precise.json",
+    "retained": "workflow/reference/draft/invalid-precise_apply-1.precise.json.gz",
+    "raw_sha256": "0e2892c7ef5fb524bc06160f59325d0670025368705b195e5bbe543e46834098"
+  },
+  {
+    "original": "workflow/reference/draft/invalid-precise_prepare-0.precise.json",
+    "retained": "workflow/reference/draft/invalid-precise_prepare-0.precise.json.gz",
+    "raw_sha256": "0e2892c7ef5fb524bc06160f59325d0670025368705b195e5bbe543e46834098"
+  },
+  {
+    "original": "workflow/reference/draft/invalid-precise_prepare-1.precise.json",
+    "retained": "workflow/reference/draft/invalid-precise_prepare-1.precise.json.gz",
+    "raw_sha256": "0e2892c7ef5fb524bc06160f59325d0670025368705b195e5bbe543e46834098"
+  },
+  {
+    "original": "workflow/reference/draft/precise_apply.discovery.json",
+    "retained": "workflow/reference/draft/precise_apply.discovery.json.gz",
+    "raw_sha256": "ab840046c6086bd21aa019518cbdaca685a3f482f415c870f3ba03e4e0e0c70a"
+  },
+  {
+    "original": "workflow/reference/draft/precise_prepare.discovery.json",
+    "retained": "workflow/reference/draft/precise_prepare.discovery.json.gz",
+    "raw_sha256": "d704df20bafbcd82bbbc7cd59f40de9d1733692738d09cf2a5bfe58b42c399ec"
+  },
+  {
+    "original": "workflow/reference/draft/protocol.json",
+    "retained": "workflow/reference/draft/protocol.json.gz",
+    "raw_sha256": "4c9659dc7f677138feddcf30cfd59b4066f248580280912cf588f6e3ed3b5c36"
+  },
+  {
+    "original": "workflow/reference/draft/protocol.jsonl",
+    "retained": "workflow/reference/draft/protocol.jsonl.gz",
+    "raw_sha256": "43d31024216f5d434ded15a059b05a5d9c5859f22a2a3e71c50347016c4ca6f2"
+  },
+  {
+    "original": "workflow/reference/draft/reopened.precise.json",
+    "retained": "workflow/reference/draft/reopened.precise.json.gz",
+    "raw_sha256": "0e2892c7ef5fb524bc06160f59325d0670025368705b195e5bbe543e46834098"
+  },
+  {
+    "original": "workflow/reference/draft/returned/solid.precise.json",
+    "retained": "workflow/reference/draft/returned/solid.precise.json.gz",
+    "raw_sha256": "fd8c4190cc710a2fd7739b556e852ad53867acc7c54a068db7493e5cbfacb829"
+  },
+  {
+    "original": "workflow/reference/draft/returned-before.precise.json",
+    "retained": "workflow/reference/draft/returned-before.precise.json.gz",
+    "raw_sha256": "af387f2ce8a1469c090445d6ef413b7d63c3ecff0f9b8785acd85709e7d44697"
+  },
+  {
+    "original": "workflow/reference/draft/returned-discard.precise.json",
+    "retained": "workflow/reference/draft/returned-discard.precise.json.gz",
+    "raw_sha256": "c7c2db58b3015a67d5f1d10ad6e47e26e69c0b0a643f0e13010ebbb8a02cac1a"
+  },
+  {
+    "original": "workflow/reference/draft/returned-preview.precise.json",
+    "retained": "workflow/reference/draft/returned-preview.precise.json.gz",
+    "raw_sha256": "c7c2db58b3015a67d5f1d10ad6e47e26e69c0b0a643f0e13010ebbb8a02cac1a"
+  },
+  {
+    "original": "workflow/reference/draft/returned-replay-after.precise.json",
+    "retained": "workflow/reference/draft/returned-replay-after.precise.json.gz",
+    "raw_sha256": "fd8c4190cc710a2fd7739b556e852ad53867acc7c54a068db7493e5cbfacb829"
+  },
+  {
+    "original": "workflow/reference/draft/returned-replay-before.precise.json",
+    "retained": "workflow/reference/draft/returned-replay-before.precise.json.gz",
+    "raw_sha256": "fd8c4190cc710a2fd7739b556e852ad53867acc7c54a068db7493e5cbfacb829"
+  },
+  {
+    "original": "workflow/reference/hollow/baseline/solid.precise.json",
+    "retained": "workflow/reference/hollow/baseline/solid.precise.json.gz",
+    "raw_sha256": "53256f96198bf9318d3b04d30d2de0637ca6c4dd8893b2122c87366e8a42954d"
+  },
+  {
+    "original": "workflow/reference/hollow/baseline-replay-after.precise.json",
+    "retained": "workflow/reference/hollow/baseline-replay-after.precise.json.gz",
+    "raw_sha256": "53256f96198bf9318d3b04d30d2de0637ca6c4dd8893b2122c87366e8a42954d"
+  },
+  {
+    "original": "workflow/reference/hollow/baseline-replay-before.precise.json",
+    "retained": "workflow/reference/hollow/baseline-replay-before.precise.json.gz",
+    "raw_sha256": "53256f96198bf9318d3b04d30d2de0637ca6c4dd8893b2122c87366e8a42954d"
+  },
+  {
+    "original": "workflow/reference/hollow/changed/solid.precise.json",
+    "retained": "workflow/reference/hollow/changed/solid.precise.json.gz",
+    "raw_sha256": "aa7dd63490b2448369427e9d5711fe0e1557d3308b8d9a7aca020e7ead7b3fb6"
+  },
+  {
+    "original": "workflow/reference/hollow/changed-before.precise.json",
+    "retained": "workflow/reference/hollow/changed-before.precise.json.gz",
+    "raw_sha256": "53256f96198bf9318d3b04d30d2de0637ca6c4dd8893b2122c87366e8a42954d"
+  },
+  {
+    "original": "workflow/reference/hollow/changed-discard.precise.json",
+    "retained": "workflow/reference/hollow/changed-discard.precise.json.gz",
+    "raw_sha256": "01d7e9c385db801b2a98f0b0bbcadcb43c65b3550e87baad7c77811a6c63c374"
+  },
+  {
+    "original": "workflow/reference/hollow/changed-preview.precise.json",
+    "retained": "workflow/reference/hollow/changed-preview.precise.json.gz",
+    "raw_sha256": "01d7e9c385db801b2a98f0b0bbcadcb43c65b3550e87baad7c77811a6c63c374"
+  },
+  {
+    "original": "workflow/reference/hollow/changed-replay-after.precise.json",
+    "retained": "workflow/reference/hollow/changed-replay-after.precise.json.gz",
+    "raw_sha256": "aa7dd63490b2448369427e9d5711fe0e1557d3308b8d9a7aca020e7ead7b3fb6"
+  },
+  {
+    "original": "workflow/reference/hollow/changed-replay-before.precise.json",
+    "retained": "workflow/reference/hollow/changed-replay-before.precise.json.gz",
+    "raw_sha256": "aa7dd63490b2448369427e9d5711fe0e1557d3308b8d9a7aca020e7ead7b3fb6"
+  },
+  {
+    "original": "workflow/reference/hollow/invalid-before.precise.json",
+    "retained": "workflow/reference/hollow/invalid-before.precise.json.gz",
+    "raw_sha256": "aa7dd63490b2448369427e9d5711fe0e1557d3308b8d9a7aca020e7ead7b3fb6"
+  },
+  {
+    "original": "workflow/reference/hollow/invalid-precise_apply-0.precise.json",
+    "retained": "workflow/reference/hollow/invalid-precise_apply-0.precise.json.gz",
+    "raw_sha256": "aa7dd63490b2448369427e9d5711fe0e1557d3308b8d9a7aca020e7ead7b3fb6"
+  },
+  {
+    "original": "workflow/reference/hollow/invalid-precise_apply-1.precise.json",
+    "retained": "workflow/reference/hollow/invalid-precise_apply-1.precise.json.gz",
+    "raw_sha256": "aa7dd63490b2448369427e9d5711fe0e1557d3308b8d9a7aca020e7ead7b3fb6"
+  },
+  {
+    "original": "workflow/reference/hollow/invalid-precise_prepare-0.precise.json",
+    "retained": "workflow/reference/hollow/invalid-precise_prepare-0.precise.json.gz",
+    "raw_sha256": "aa7dd63490b2448369427e9d5711fe0e1557d3308b8d9a7aca020e7ead7b3fb6"
+  },
+  {
+    "original": "workflow/reference/hollow/invalid-precise_prepare-1.precise.json",
+    "retained": "workflow/reference/hollow/invalid-precise_prepare-1.precise.json.gz",
+    "raw_sha256": "aa7dd63490b2448369427e9d5711fe0e1557d3308b8d9a7aca020e7ead7b3fb6"
+  },
+  {
+    "original": "workflow/reference/hollow/precise_apply.discovery.json",
+    "retained": "workflow/reference/hollow/precise_apply.discovery.json.gz",
+    "raw_sha256": "ab840046c6086bd21aa019518cbdaca685a3f482f415c870f3ba03e4e0e0c70a"
+  },
+  {
+    "original": "workflow/reference/hollow/precise_prepare.discovery.json",
+    "retained": "workflow/reference/hollow/precise_prepare.discovery.json.gz",
+    "raw_sha256": "d704df20bafbcd82bbbc7cd59f40de9d1733692738d09cf2a5bfe58b42c399ec"
+  },
+  {
+    "original": "workflow/reference/hollow/protocol.json",
+    "retained": "workflow/reference/hollow/protocol.json.gz",
+    "raw_sha256": "f3d04c698e5934466fa3213c3a0f71712995c69651e76ed15b8e66852e727742"
+  },
+  {
+    "original": "workflow/reference/hollow/protocol.jsonl",
+    "retained": "workflow/reference/hollow/protocol.jsonl.gz",
+    "raw_sha256": "9b525ce6ed9f93510742dd694c9c090fb1d4935259da9b5829d5388a5c3507e1"
+  },
+  {
+    "original": "workflow/reference/hollow/reopened.precise.json",
+    "retained": "workflow/reference/hollow/reopened.precise.json.gz",
+    "raw_sha256": "aa7dd63490b2448369427e9d5711fe0e1557d3308b8d9a7aca020e7ead7b3fb6"
+  },
+  {
+    "original": "workflow/reference/hollow/returned/solid.precise.json",
+    "retained": "workflow/reference/hollow/returned/solid.precise.json.gz",
+    "raw_sha256": "58093af6c62573d34e7613617e67541ba30419ecdca35377eb245b2e0bfb71ba"
+  },
+  {
+    "original": "workflow/reference/hollow/returned-before.precise.json",
+    "retained": "workflow/reference/hollow/returned-before.precise.json.gz",
+    "raw_sha256": "29929e692ea32f89d0120c2c254392398509730f4814449fd706d14988f9b5ca"
+  },
+  {
+    "original": "workflow/reference/hollow/returned-discard.precise.json",
+    "retained": "workflow/reference/hollow/returned-discard.precise.json.gz",
+    "raw_sha256": "3793886a74379b7a52aa62e7caa6f187a5511620e00b5351157e752352101af9"
+  },
+  {
+    "original": "workflow/reference/hollow/returned-preview.precise.json",
+    "retained": "workflow/reference/hollow/returned-preview.precise.json.gz",
+    "raw_sha256": "3793886a74379b7a52aa62e7caa6f187a5511620e00b5351157e752352101af9"
+  },
+  {
+    "original": "workflow/reference/hollow/returned-replay-after.precise.json",
+    "retained": "workflow/reference/hollow/returned-replay-after.precise.json.gz",
+    "raw_sha256": "58093af6c62573d34e7613617e67541ba30419ecdca35377eb245b2e0bfb71ba"
+  },
+  {
+    "original": "workflow/reference/hollow/returned-replay-before.precise.json",
+    "retained": "workflow/reference/hollow/returned-replay-before.precise.json.gz",
+    "raw_sha256": "58093af6c62573d34e7613617e67541ba30419ecdca35377eb245b2e0bfb71ba"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/baseline/solid.precise.json",
+    "retained": "workflow/reference/hollow-controls/baseline/solid.precise.json.gz",
+    "raw_sha256": "1b3961d1219445d4a98d67d4034aae0e4914553edff4975fd926ceb4e1cdde99"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/baseline-replay-after.precise.json",
+    "retained": "workflow/reference/hollow-controls/baseline-replay-after.precise.json.gz",
+    "raw_sha256": "1b3961d1219445d4a98d67d4034aae0e4914553edff4975fd926ceb4e1cdde99"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/baseline-replay-before.precise.json",
+    "retained": "workflow/reference/hollow-controls/baseline-replay-before.precise.json.gz",
+    "raw_sha256": "1b3961d1219445d4a98d67d4034aae0e4914553edff4975fd926ceb4e1cdde99"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/changed/solid.precise.json",
+    "retained": "workflow/reference/hollow-controls/changed/solid.precise.json.gz",
+    "raw_sha256": "062e0734c492ca5519d587c956435cecaefab3ee4fc750bffdf78299583f62f9"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/changed-before.precise.json",
+    "retained": "workflow/reference/hollow-controls/changed-before.precise.json.gz",
+    "raw_sha256": "1b3961d1219445d4a98d67d4034aae0e4914553edff4975fd926ceb4e1cdde99"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/changed-discard.precise.json",
+    "retained": "workflow/reference/hollow-controls/changed-discard.precise.json.gz",
+    "raw_sha256": "1c596cd1f6c1c3505a42707f4c235c56e815d1bc2527d84e35baffe682ddbdd5"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/changed-preview.precise.json",
+    "retained": "workflow/reference/hollow-controls/changed-preview.precise.json.gz",
+    "raw_sha256": "1c596cd1f6c1c3505a42707f4c235c56e815d1bc2527d84e35baffe682ddbdd5"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/changed-replay-after.precise.json",
+    "retained": "workflow/reference/hollow-controls/changed-replay-after.precise.json.gz",
+    "raw_sha256": "062e0734c492ca5519d587c956435cecaefab3ee4fc750bffdf78299583f62f9"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/changed-replay-before.precise.json",
+    "retained": "workflow/reference/hollow-controls/changed-replay-before.precise.json.gz",
+    "raw_sha256": "062e0734c492ca5519d587c956435cecaefab3ee4fc750bffdf78299583f62f9"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/invalid-before.precise.json",
+    "retained": "workflow/reference/hollow-controls/invalid-before.precise.json.gz",
+    "raw_sha256": "062e0734c492ca5519d587c956435cecaefab3ee4fc750bffdf78299583f62f9"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/invalid-precise_apply-0.precise.json",
+    "retained": "workflow/reference/hollow-controls/invalid-precise_apply-0.precise.json.gz",
+    "raw_sha256": "062e0734c492ca5519d587c956435cecaefab3ee4fc750bffdf78299583f62f9"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/invalid-precise_apply-1.precise.json",
+    "retained": "workflow/reference/hollow-controls/invalid-precise_apply-1.precise.json.gz",
+    "raw_sha256": "062e0734c492ca5519d587c956435cecaefab3ee4fc750bffdf78299583f62f9"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/invalid-precise_prepare-0.precise.json",
+    "retained": "workflow/reference/hollow-controls/invalid-precise_prepare-0.precise.json.gz",
+    "raw_sha256": "062e0734c492ca5519d587c956435cecaefab3ee4fc750bffdf78299583f62f9"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/invalid-precise_prepare-1.precise.json",
+    "retained": "workflow/reference/hollow-controls/invalid-precise_prepare-1.precise.json.gz",
+    "raw_sha256": "062e0734c492ca5519d587c956435cecaefab3ee4fc750bffdf78299583f62f9"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/precise_apply.discovery.json",
+    "retained": "workflow/reference/hollow-controls/precise_apply.discovery.json.gz",
+    "raw_sha256": "ab840046c6086bd21aa019518cbdaca685a3f482f415c870f3ba03e4e0e0c70a"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/precise_prepare.discovery.json",
+    "retained": "workflow/reference/hollow-controls/precise_prepare.discovery.json.gz",
+    "raw_sha256": "d704df20bafbcd82bbbc7cd59f40de9d1733692738d09cf2a5bfe58b42c399ec"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/protocol.json",
+    "retained": "workflow/reference/hollow-controls/protocol.json.gz",
+    "raw_sha256": "4a0c13da1bd9ddc0263c70e4f12b42d658f564c7d13331ba46275a0b06b541bd"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/protocol.jsonl",
+    "retained": "workflow/reference/hollow-controls/protocol.jsonl.gz",
+    "raw_sha256": "3473233b2e582567bb83ccb33bc01e1f9d098bc69c36650cee98f02ec9ab9e19"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/reopened.precise.json",
+    "retained": "workflow/reference/hollow-controls/reopened.precise.json.gz",
+    "raw_sha256": "062e0734c492ca5519d587c956435cecaefab3ee4fc750bffdf78299583f62f9"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/returned/solid.precise.json",
+    "retained": "workflow/reference/hollow-controls/returned/solid.precise.json.gz",
+    "raw_sha256": "91100c0f27c03ad033a4f80e7dec9f3f70b242437dc63a289d471e467bd8c42c"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/returned-before.precise.json",
+    "retained": "workflow/reference/hollow-controls/returned-before.precise.json.gz",
+    "raw_sha256": "783cde24c755e29f982fa80a73a7a1097ead55dd9adea4923732335c63157e32"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/returned-discard.precise.json",
+    "retained": "workflow/reference/hollow-controls/returned-discard.precise.json.gz",
+    "raw_sha256": "c6da08c6e0d2a965d4e3665a547e36f7b46d5c4bf673d934ccac7738abea2af9"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/returned-preview.precise.json",
+    "retained": "workflow/reference/hollow-controls/returned-preview.precise.json.gz",
+    "raw_sha256": "c6da08c6e0d2a965d4e3665a547e36f7b46d5c4bf673d934ccac7738abea2af9"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/returned-replay-after.precise.json",
+    "retained": "workflow/reference/hollow-controls/returned-replay-after.precise.json.gz",
+    "raw_sha256": "91100c0f27c03ad033a4f80e7dec9f3f70b242437dc63a289d471e467bd8c42c"
+  },
+  {
+    "original": "workflow/reference/hollow-controls/returned-replay-before.precise.json",
+    "retained": "workflow/reference/hollow-controls/returned-replay-before.precise.json.gz",
+    "raw_sha256": "91100c0f27c03ad033a4f80e7dec9f3f70b242437dc63a289d471e467bd8c42c"
+  },
+  {
+    "original": "workflow/reference/stepped/baseline/solid.precise.json",
+    "retained": "workflow/reference/stepped/baseline/solid.precise.json.gz",
+    "raw_sha256": "a501e7bffdec90bcfaaca6cf2cc4e1eef753be3d38ed7e27dcc5380464d0c7ae"
+  },
+  {
+    "original": "workflow/reference/stepped/baseline-replay-after.precise.json",
+    "retained": "workflow/reference/stepped/baseline-replay-after.precise.json.gz",
+    "raw_sha256": "a501e7bffdec90bcfaaca6cf2cc4e1eef753be3d38ed7e27dcc5380464d0c7ae"
+  },
+  {
+    "original": "workflow/reference/stepped/baseline-replay-before.precise.json",
+    "retained": "workflow/reference/stepped/baseline-replay-before.precise.json.gz",
+    "raw_sha256": "a501e7bffdec90bcfaaca6cf2cc4e1eef753be3d38ed7e27dcc5380464d0c7ae"
+  },
+  {
+    "original": "workflow/reference/stepped/changed/solid.precise.json",
+    "retained": "workflow/reference/stepped/changed/solid.precise.json.gz",
+    "raw_sha256": "1a861d9faf8961a3b2566520c004288d0e77d1a248d83cf50ae54640cee21f98"
+  },
+  {
+    "original": "workflow/reference/stepped/changed-before.precise.json",
+    "retained": "workflow/reference/stepped/changed-before.precise.json.gz",
+    "raw_sha256": "a501e7bffdec90bcfaaca6cf2cc4e1eef753be3d38ed7e27dcc5380464d0c7ae"
+  },
+  {
+    "original": "workflow/reference/stepped/changed-discard.precise.json",
+    "retained": "workflow/reference/stepped/changed-discard.precise.json.gz",
+    "raw_sha256": "dafbf1d864bb0f274c07872531d60dc67533d1695863e610176f06f425717190"
+  },
+  {
+    "original": "workflow/reference/stepped/changed-preview.precise.json",
+    "retained": "workflow/reference/stepped/changed-preview.precise.json.gz",
+    "raw_sha256": "dafbf1d864bb0f274c07872531d60dc67533d1695863e610176f06f425717190"
+  },
+  {
+    "original": "workflow/reference/stepped/changed-replay-after.precise.json",
+    "retained": "workflow/reference/stepped/changed-replay-after.precise.json.gz",
+    "raw_sha256": "1a861d9faf8961a3b2566520c004288d0e77d1a248d83cf50ae54640cee21f98"
+  },
+  {
+    "original": "workflow/reference/stepped/changed-replay-before.precise.json",
+    "retained": "workflow/reference/stepped/changed-replay-before.precise.json.gz",
+    "raw_sha256": "1a861d9faf8961a3b2566520c004288d0e77d1a248d83cf50ae54640cee21f98"
+  },
+  {
+    "original": "workflow/reference/stepped/invalid-before.precise.json",
+    "retained": "workflow/reference/stepped/invalid-before.precise.json.gz",
+    "raw_sha256": "1a861d9faf8961a3b2566520c004288d0e77d1a248d83cf50ae54640cee21f98"
+  },
+  {
+    "original": "workflow/reference/stepped/invalid-precise_apply-0.precise.json",
+    "retained": "workflow/reference/stepped/invalid-precise_apply-0.precise.json.gz",
+    "raw_sha256": "1a861d9faf8961a3b2566520c004288d0e77d1a248d83cf50ae54640cee21f98"
+  },
+  {
+    "original": "workflow/reference/stepped/invalid-precise_apply-1.precise.json",
+    "retained": "workflow/reference/stepped/invalid-precise_apply-1.precise.json.gz",
+    "raw_sha256": "1a861d9faf8961a3b2566520c004288d0e77d1a248d83cf50ae54640cee21f98"
+  },
+  {
+    "original": "workflow/reference/stepped/invalid-precise_prepare-0.precise.json",
+    "retained": "workflow/reference/stepped/invalid-precise_prepare-0.precise.json.gz",
+    "raw_sha256": "1a861d9faf8961a3b2566520c004288d0e77d1a248d83cf50ae54640cee21f98"
+  },
+  {
+    "original": "workflow/reference/stepped/invalid-precise_prepare-1.precise.json",
+    "retained": "workflow/reference/stepped/invalid-precise_prepare-1.precise.json.gz",
+    "raw_sha256": "1a861d9faf8961a3b2566520c004288d0e77d1a248d83cf50ae54640cee21f98"
+  },
+  {
+    "original": "workflow/reference/stepped/precise_apply.discovery.json",
+    "retained": "workflow/reference/stepped/precise_apply.discovery.json.gz",
+    "raw_sha256": "ab840046c6086bd21aa019518cbdaca685a3f482f415c870f3ba03e4e0e0c70a"
+  },
+  {
+    "original": "workflow/reference/stepped/precise_prepare.discovery.json",
+    "retained": "workflow/reference/stepped/precise_prepare.discovery.json.gz",
+    "raw_sha256": "d704df20bafbcd82bbbc7cd59f40de9d1733692738d09cf2a5bfe58b42c399ec"
+  },
+  {
+    "original": "workflow/reference/stepped/protocol.json",
+    "retained": "workflow/reference/stepped/protocol.json.gz",
+    "raw_sha256": "2b8b5d50f0fd289cb6fbaf341962deaad8be9c1fa1400b3a93a01399c2ef4705"
+  },
+  {
+    "original": "workflow/reference/stepped/protocol.jsonl",
+    "retained": "workflow/reference/stepped/protocol.jsonl.gz",
+    "raw_sha256": "d6ac4dd4e72b77e691e9e51d181d58f8233c6079ba838e7a23def448f320319d"
+  },
+  {
+    "original": "workflow/reference/stepped/reopened.precise.json",
+    "retained": "workflow/reference/stepped/reopened.precise.json.gz",
+    "raw_sha256": "1a861d9faf8961a3b2566520c004288d0e77d1a248d83cf50ae54640cee21f98"
+  },
+  {
+    "original": "workflow/reference/stepped/returned/solid.precise.json",
+    "retained": "workflow/reference/stepped/returned/solid.precise.json.gz",
+    "raw_sha256": "d8d4433ef41ffd0079fe7421ef3f984b9fec5a5d5f4a94b7daae88e4540475aa"
+  },
+  {
+    "original": "workflow/reference/stepped/returned-before.precise.json",
+    "retained": "workflow/reference/stepped/returned-before.precise.json.gz",
+    "raw_sha256": "e528959bfd4b7b4bbcbddf85eb90115edcf4be26b883f3687803d7f4ac5abf40"
+  },
+  {
+    "original": "workflow/reference/stepped/returned-discard.precise.json",
+    "retained": "workflow/reference/stepped/returned-discard.precise.json.gz",
+    "raw_sha256": "a13242253d755337222ff12c8cb46aca8763098bd1781ca8fa232219ef582fa0"
+  },
+  {
+    "original": "workflow/reference/stepped/returned-preview.precise.json",
+    "retained": "workflow/reference/stepped/returned-preview.precise.json.gz",
+    "raw_sha256": "a13242253d755337222ff12c8cb46aca8763098bd1781ca8fa232219ef582fa0"
+  },
+  {
+    "original": "workflow/reference/stepped/returned-replay-after.precise.json",
+    "retained": "workflow/reference/stepped/returned-replay-after.precise.json.gz",
+    "raw_sha256": "d8d4433ef41ffd0079fe7421ef3f984b9fec5a5d5f4a94b7daae88e4540475aa"
+  },
+  {
+    "original": "workflow/reference/stepped/returned-replay-before.precise.json",
+    "retained": "workflow/reference/stepped/returned-replay-before.precise.json.gz",
+    "raw_sha256": "d8d4433ef41ffd0079fe7421ef3f984b9fec5a5d5f4a94b7daae88e4540475aa"
+  },
+  {
+    "original": "checks/smokes/gpu/protocol.json",
+    "retained": "checks/smokes/gpu/protocol.json.gz",
+    "raw_sha256": "b19d4b4c8edb358fdd65944db0806d64799b4e945e3fb80c1fef8d6565c54278"
+  },
+  {
+    "original": "checks/smokes/reference/protocol.json",
+    "retained": "checks/smokes/reference/protocol.json.gz",
+    "raw_sha256": "de1b884b040f42974130af7a18adc04ed4bde47327c71d5f99a228e9b0fe22fc"
+  }
+]

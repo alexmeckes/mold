@@ -618,7 +618,17 @@ impl PreciseDocumentV1 {
                     "live precise feature stacks accept only feature parameter edits",
                 ));
             }
-            let special = if let Command::ApplyToTarget {
+            let special = if let Command::PreciseProfileSolid {
+                profile,
+                params,
+                output_prefix,
+            } = command
+            {
+                Some((
+                    precise::profile_solid::build(&c.mesh, profile, params),
+                    output_prefix,
+                ))
+            } else if let Command::ApplyToTarget {
                 target: t,
                 operation,
                 output_prefix,
@@ -1095,6 +1105,9 @@ fn required_capabilities(s: &State) -> Vec<String> {
             for f in &stack.features {
                 required.insert(
                     match f.operation {
+                        crate::precise_features::FeatureOperation::ProfileSolid { .. } => {
+                            "precise_profile_solids_v1"
+                        }
                         crate::precise_features::FeatureOperation::QuadShell { .. } => {
                             "precise_quad_shell_v1"
                         }
@@ -1109,6 +1122,9 @@ fn required_capabilities(s: &State) -> Vec<String> {
     }
     for entry in s.history.iter().chain(s.requests.values()) {
         for command in &entry.commands {
+            if matches!(command, Command::PreciseProfileSolid { .. }) {
+                required.insert("precise_profile_solids_v1".to_string());
+            }
             if matches!(command, Command::PreciseFeatureStack { .. }) {
                 required.insert("precise_feature_stack_v1".to_string());
             }

@@ -24,7 +24,7 @@ feature in the [documentation index](README.md), rather than reading every note.
 | Make ordinary mesh edits | JSONL `apply`/`prepare`, then `commit` or `discard` | A command list contains direct `operation` commands or semantic `apply_to_target` / `apply_to_selection` commands. Discover the matching operation schema. |
 | Keep ordinary construction parameterized | [Scalar programs](parameterized-modeling.md) | Programs regenerate from an immutable base with named actions and count-checked dependencies. Use a typed program action/edit from discovery or the full schema; a direct operation alone does not establish program support. |
 | Use the bounded f64 modeling path | [Precise documents](precise-modeling.md) | Prepare ordinary source selections and bake any ordinary program before `precise_begin`; use explicit `precise_*` transaction, inspection and recovery commands afterward. Entry widens stored f32 coordinates; it cannot recover earlier precision loss. |
-| Retain precise shell thickness/weights or rigid placement | [Precise feature stacks](precise-feature-stack.md) | Define `precise_feature_stack` inside `precise_apply`/`precise_prepare`. A live stack regenerates from an immutable precise source; modeling commands are limited to its parameter edits. It is separate from Scalar programs. |
+| Retain precise profile-solid, shell or placement parameters | [Precise feature stacks](precise-feature-stack.md) | Define `precise_feature_stack` inside `precise_apply`/`precise_prepare`. A live stack regenerates from an immutable precise source; modeling commands are limited to its parameter edits. It is separate from Scalar programs. |
 
 Use named roles or count-checked targets, preserve lossless u64 IDs and authored f64
 arithmetic, and resolve references again after every revision change. The same
@@ -289,9 +289,14 @@ face targets. `precise_export_glb` explicitly converts selected geometry to loca
 f32 positions plus placement transforms. Its tolerance covers decoded f64 node
 evaluation; inspect the separate f32-consumer error before claiming engine-world
 precision. Precise operations are not Scalar program actions.
-Use an [editable precise feature stack](precise-feature-stack.md) to retain shell
-thickness/weights and rigid placement parameters after baking. Define a bounded
-ordered stack through `precise_feature_stack`, then edit named features through
+Use an [editable precise feature stack](precise-feature-stack.md) to retain profile-solid,
+shell thickness/weights and rigid placement parameters.
+[Precise profile constructors](precise-profile-solids.md) take authored f64 rings
+directly and omit mesh targets; they can start in an empty precise document.
+Their nested `precise_profile_solid` document command is discovered through
+`describe_operation`, with the enclosing request from `describe_command`.
+Constructor edits replace complete same-kind parameters while retaining their
+profile. Define a bounded ordered stack through `precise_feature_stack`, then edit named features through
 the same precise transaction APIs. Inspect parameters and frozen weight domains
 with revision-guarded `precise_inspect_features`. Face targets use names/output
 roles and bounded set operations; resolve source spatial regions to names before

@@ -1,0 +1,25 @@
+{
+  "status": "passed",
+  "format_command": [
+    "cargo",
+    "fmt",
+    "--all",
+    "--check"
+  ],
+  "format_exit_code": 0,
+  "clippy_command": [
+    "cargo",
+    "clippy",
+    "--workspace",
+    "--all-targets",
+    "--",
+    "-D",
+    "warnings"
+  ],
+  "clippy_exit_code": 0,
+  "example_requests": 7,
+  "historical_checkpoint_count": 3,
+  "duplicate_anchor_rejection": true,
+  "two_hole_reference_and_metal": true,
+  "implementation_frozen": true
+}

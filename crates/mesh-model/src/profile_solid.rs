@@ -116,7 +116,7 @@ fn cross(a: P, b: P) -> f64 {
 fn dot(a: P, b: P) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
-fn area(r: &[P]) -> f64 {
+pub(crate) fn area(r: &[P]) -> f64 {
     (0..r.len())
         .map(|i| cross(sub(r[i], r[0]), sub(r[(i + 1) % r.len()], r[0])))
         .sum()
@@ -246,6 +246,157 @@ fn stations(s: &[ProfileStation]) -> Result<(), ModelError> {
         ));
     }
     Ok(())
+}
+pub(crate) struct ProfileSolidLayout {
+    pub(crate) outer: Vec<Vec<Vec<P>>>,
+    pub(crate) cavity: Vec<Vec<Vec<P>>>,
+    pub(crate) cavity_s: Vec<ProfileStation>,
+    pub(crate) scale: f64,
+}
+pub(crate) fn layout(
+    rings: &[Vec<P>],
+    s: &[ProfileStation],
+    hollow: Option<(f64, f64)>,
+) -> Result<ProfileSolidLayout, ModelError> {
+    stations(s)?;
+    if s[1].height == 0. {
+        return Err(unsupported(
+            "profile solids require the first station interval to have positive height",
+        ));
+    }
+    let mut scale = f64::INFINITY;
+    validate(rings, &mut scale)?;
+    for p in s {
+        if p.offset != 0. {
+            scale = scale.min(p.offset.abs());
+        }
+    }
+    for p in s.windows(2) {
+        let dh = p[1].height - p[0].height;
+        let dd = (p[1].offset - p[0].offset).abs();
+        if dh > 0. {
+            scale = scale.min(dh);
+        }
+        if dd > 0. {
+            scale = scale.min(dd);
+        }
+    }
+    let outer = s
+        .iter()
+        .map(|p| offset(rings, p.offset, &mut scale))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut cavity_s = vec![];
+    let mut cavity = vec![];
+    if let Some((wall, floor)) = hollow {
+        let first = s.iter().find(|p| p.height > 0.).unwrap();
+        if !wall.is_finite()
+            || wall <= 0.
+            || wall > 1e6
+            || !floor.is_finite()
+            || floor < 0.
+            || floor >= first.height
+        {
+            return Err(invalid(
+                "hollow requires positive finite wall <=1e6 and 0 <= floor < first positive station height",
+            ));
+        }
+        scale = scale.min(wall);
+        if floor > 0. {
+            scale = scale.min(floor).min(first.height - floor);
+            let i = s.iter().position(|p| p.height > 0.).unwrap();
+            let a = &s[i - 1];
+            let b = &s[i];
+            cavity_s.push(ProfileStation {
+                height: floor,
+                offset: a.offset
+                    + (b.offset - a.offset) * (floor - a.height) / (b.height - a.height),
+            });
+            cavity_s.extend_from_slice(&s[i..]);
+        } else {
+            cavity_s = s.to_vec();
+        }
+        for pair in s.windows(2) {
+            if pair[0].height == pair[1].height {
+                let delta = (pair[1].offset - pair[0].offset).abs();
+                if delta >= wall {
+                    return Err(unsupported(
+                        "same-height hollow ledge must be narrower than wall",
+                    ));
+                }
+                // The two wall bands must retain a representable material overlap.
+                // Audit both cross-station boundaries, including concave corners.
+                scale = scale.min(wall - delta);
+                let before_outer = offset(rings, pair[0].offset, &mut scale)?;
+                let after_outer = offset(rings, pair[1].offset, &mut scale)?;
+                let before_inner = offset(rings, pair[0].offset - wall, &mut scale)?;
+                let after_inner = offset(rings, pair[1].offset - wall, &mut scale)?;
+                boundary_clearance(&before_outer, &after_inner, &mut scale)?;
+                boundary_clearance(&after_outer, &before_inner, &mut scale)?;
+            }
+        }
+        for p in &cavity_s {
+            cavity.push(offset(rings, p.offset - wall, &mut scale)?);
+        }
+        for (r, p) in cavity.iter().zip(&cavity_s) {
+            let outside = offset(rings, p.offset, &mut scale)?;
+            boundary_clearance(&outside, r, &mut scale)?;
+        }
+        for pair in cavity_s.windows(2) {
+            let delta = (pair[1].offset - pair[0].offset).abs();
+            if delta > 0. {
+                scale = scale.min(delta);
+            }
+        }
+        for i in 1..cavity.len() {
+            join_scale(
+                &cavity[i - 1],
+                cavity_s[i - 1].height,
+                &cavity[i],
+                cavity_s[i].height,
+                &mut scale,
+            )?;
+        }
+        join_scale(
+            outer.last().unwrap(),
+            s.last().unwrap().height,
+            cavity.last().unwrap(),
+            s.last().unwrap().height,
+            &mut scale,
+        )?;
+        if floor == 0. {
+            join_scale(&outer[0], 0., &cavity[0], 0., &mut scale)?;
+        }
+    }
+    for i in 1..outer.len() {
+        join_scale(
+            &outer[i - 1],
+            s[i - 1].height,
+            &outer[i],
+            s[i].height,
+            &mut scale,
+        )?;
+    }
+    // Coordinate range and conversion use the smallest generated feature, including
+    // cavity-floor spacing, wall clearance and sloped triangle altitudes.
+    if outer
+        .iter()
+        .chain(cavity.iter())
+        .flatten()
+        .flatten()
+        .flatten()
+        .any(|x| x.abs() > scale * 1e8)
+        || s.last().unwrap().height > scale * 1e8
+    {
+        return Err(unsupported(
+            "profile solid exceeds feature-relative coordinate range 1e8",
+        ));
+    }
+    Ok(ProfileSolidLayout {
+        outer,
+        cavity,
+        cavity_s,
+        scale,
+    })
 }
 struct Builder<'a> {
     source: &'a PolyMesh,
@@ -435,133 +586,12 @@ fn build(
                 .collect::<Vec<_>>()
         })
         .collect::<Vec<_>>();
-    let mut scale = f64::INFINITY;
-    validate(&rings, &mut scale)?;
-    for p in s {
-        if p.offset != 0. {
-            scale = scale.min(p.offset.abs());
-        }
-    }
-    for p in s.windows(2) {
-        let dh = p[1].height - p[0].height;
-        let dd = (p[1].offset - p[0].offset).abs();
-        if dh > 0. {
-            scale = scale.min(dh);
-        }
-        if dd > 0. {
-            scale = scale.min(dd);
-        }
-    }
-    let outer = s
-        .iter()
-        .map(|p| offset(&rings, p.offset, &mut scale))
-        .collect::<Result<Vec<_>, _>>()?;
-    let mut cavity_s = vec![];
-    let mut cavity = vec![];
-    if let Some((wall, floor)) = hollow {
-        let first = s.iter().find(|p| p.height > 0.).unwrap();
-        if !wall.is_finite()
-            || wall <= 0.
-            || wall > 1e6
-            || !floor.is_finite()
-            || floor < 0.
-            || floor >= first.height
-        {
-            return Err(invalid(
-                "hollow requires positive finite wall <=1e6 and 0 <= floor < first positive station height",
-            ));
-        }
-        scale = scale.min(wall);
-        if floor > 0. {
-            scale = scale.min(floor).min(first.height - floor);
-            let i = s.iter().position(|p| p.height > 0.).unwrap();
-            let a = &s[i - 1];
-            let b = &s[i];
-            cavity_s.push(ProfileStation {
-                height: floor,
-                offset: a.offset
-                    + (b.offset - a.offset) * (floor - a.height) / (b.height - a.height),
-            });
-            cavity_s.extend_from_slice(&s[i..]);
-        } else {
-            cavity_s = s.to_vec();
-        }
-        for pair in s.windows(2) {
-            if pair[0].height == pair[1].height {
-                let delta = (pair[1].offset - pair[0].offset).abs();
-                if delta >= wall {
-                    return Err(unsupported(
-                        "same-height hollow ledge must be narrower than wall",
-                    ));
-                }
-                // The two wall bands must retain a representable material overlap.
-                // Audit both cross-station boundaries, including concave corners.
-                scale = scale.min(wall - delta);
-                let before_outer = offset(&rings, pair[0].offset, &mut scale)?;
-                let after_outer = offset(&rings, pair[1].offset, &mut scale)?;
-                let before_inner = offset(&rings, pair[0].offset - wall, &mut scale)?;
-                let after_inner = offset(&rings, pair[1].offset - wall, &mut scale)?;
-                boundary_clearance(&before_outer, &after_inner, &mut scale)?;
-                boundary_clearance(&after_outer, &before_inner, &mut scale)?;
-            }
-        }
-        for p in &cavity_s {
-            cavity.push(offset(&rings, p.offset - wall, &mut scale)?);
-        }
-        for (r, p) in cavity.iter().zip(&cavity_s) {
-            let outside = offset(&rings, p.offset, &mut scale)?;
-            boundary_clearance(&outside, r, &mut scale)?;
-        }
-        for pair in cavity_s.windows(2) {
-            let delta = (pair[1].offset - pair[0].offset).abs();
-            if delta > 0. {
-                scale = scale.min(delta);
-            }
-        }
-        for i in 1..cavity.len() {
-            join_scale(
-                &cavity[i - 1],
-                cavity_s[i - 1].height,
-                &cavity[i],
-                cavity_s[i].height,
-                &mut scale,
-            )?;
-        }
-        join_scale(
-            outer.last().unwrap(),
-            s.last().unwrap().height,
-            cavity.last().unwrap(),
-            s.last().unwrap().height,
-            &mut scale,
-        )?;
-        if floor == 0. {
-            join_scale(&outer[0], 0., &cavity[0], 0., &mut scale)?;
-        }
-    }
-    for i in 1..outer.len() {
-        join_scale(
-            &outer[i - 1],
-            s[i - 1].height,
-            &outer[i],
-            s[i].height,
-            &mut scale,
-        )?;
-    }
-    // Coordinate range and conversion use the smallest generated feature, including
-    // cavity-floor spacing, wall clearance and sloped triangle altitudes.
-    if outer
-        .iter()
-        .chain(cavity.iter())
-        .flatten()
-        .flatten()
-        .flatten()
-        .any(|x| x.abs() > scale * 1e8)
-        || s.last().unwrap().height > scale * 1e8
-    {
-        return Err(unsupported(
-            "profile solid exceeds feature-relative coordinate range 1e8",
-        ));
-    }
+    let ProfileSolidLayout {
+        outer,
+        cavity,
+        cavity_s,
+        scale,
+    } = layout(&rings, s, hollow)?;
     let mut b = Builder {
         source,
         out,

@@ -60,6 +60,13 @@ pub struct PrecisePositionRecipeV1 {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PreciseOperationPlanV1 {
+    /// Immutable authored f64 anchors for constructor vertices absent from source.
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "deserialize_authored_anchors"
+    )]
+    pub authored_anchors: BTreeMap<VertexId, [f64; 3]>,
     #[serde(default)]
     pub geometry_checks: Vec<PreciseGeometryCheckV1>,
     #[serde(default)]
@@ -71,6 +78,40 @@ pub struct PreciseOperationPlanV1 {
     pub vertex_roles: BTreeMap<String, Vec<VertexId>>,
     pub edge_roles: BTreeMap<String, Vec<EdgeId>>,
     pub provenance: BTreeMap<FaceId, Vec<FaceId>>,
+}
+
+fn deserialize_authored_anchors<'de, D>(
+    deserializer: D,
+) -> Result<BTreeMap<VertexId, [f64; 3]>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct Anchors;
+    impl<'de> serde::de::Visitor<'de> for Anchors {
+        type Value = BTreeMap<VertexId, [f64; 3]>;
+        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str("unique authored anchors keyed by canonical unsigned decimal IDs")
+        }
+        fn visit_map<A: serde::de::MapAccess<'de>>(
+            self,
+            mut entries: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut result = BTreeMap::new();
+            while let Some((key, anchor)) = entries.next_entry::<String, [f64; 3]>()? {
+                let id = key.parse::<u64>().map_err(serde::de::Error::custom)?;
+                if key != id.to_string() {
+                    return Err(serde::de::Error::custom(
+                        "mesh ID map keys must be canonical unsigned decimals",
+                    ));
+                }
+                if result.insert(VertexId(id), anchor).is_some() {
+                    return Err(serde::de::Error::custom("duplicate authored anchor ID"));
+                }
+            }
+            Ok(result)
+        }
+    }
+    deserializer.deserialize_map(Anchors)
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -127,6 +168,8 @@ pub mod export;
 pub mod fairing;
 pub mod influence;
 pub mod placement;
+pub mod profile_solid;
+mod profile_triangulation;
 mod quad;
 pub mod queries;
 pub mod reconstruction;
@@ -372,14 +415,31 @@ pub fn validate_plan(plan: &PreciseOperationPlanV1) -> Result<(), ModelError> {
             "invalid precise operation publication audit context",
         ));
     }
+    for (vertex, anchor) in &plan.authored_anchors {
+        if vertex.0 < plan.source.next_id
+            || !plan.topology.vertices.contains_key(vertex)
+            || anchor
+                .iter()
+                .any(|x| !x.is_finite() || x.abs() > scale * 1e8)
+            || !plan
+                .positions
+                .iter()
+                .any(|r| r.anchor_vertex == *vertex && r.vertex == *vertex)
+        {
+            return Err(invalid("invalid authored precise constructor anchor"));
+        }
+    }
     let mut seen = BTreeSet::new();
     for r in &plan.positions {
         if !seen.insert(r.vertex)
             || !plan.topology.vertices.contains_key(&r.vertex)
+            || (plan.authored_anchors.contains_key(&r.anchor_vertex)
+                && (r.vertex != r.anchor_vertex || r.vertex.0 < plan.source.next_id))
             || plan
                 .source
                 .vertices
                 .get(&r.anchor_vertex)
+                .or_else(|| plan.authored_anchors.get(&r.anchor_vertex))
                 .is_none_or(|p| p.map(f64::to_bits) != r.anchor.map(f64::to_bits))
             || !r.max_error.is_finite()
             || r.max_error <= 0.
@@ -665,6 +725,7 @@ mod tests {
             max_error: 1e-14,
         };
         let plan = PreciseOperationPlanV1 {
+            authored_anchors: BTreeMap::new(),
             geometry_checks: vec![],
             source,
             topology,
@@ -681,6 +742,7 @@ mod tests {
     fn precise_plan_rejects_duplicate_roles_and_dangling_provenance() {
         let source = small_triangle();
         let mut plan = PreciseOperationPlanV1 {
+            authored_anchors: BTreeMap::new(),
             geometry_checks: vec![],
             topology: source.clone(),
             source,
@@ -722,6 +784,7 @@ mod tests {
                 .any(|x| !x.is_finite())
         );
         let plan = PreciseOperationPlanV1 {
+            authored_anchors: BTreeMap::new(),
             source: source.clone(),
             topology: source,
             geometry_checks: vec![],

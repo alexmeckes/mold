@@ -117,3 +117,9 @@ but misses its frozen volume gate: error 4.14335e-6 versus 2e-6 allowed. Every v
 is the nearest f32 representation of the independent original target. This is a
 retained fidelity failure; no inputs or tolerances were relaxed. Acceptance remains
 partial. Focused verification passes 136 distinct Rust and 179 Python tests.
+
+The separate [precise profile-solid path](precise-profile-solids.md) now accepts
+the original combined edit with its unchanged canonical position/volume gates.
+Its [retained verification](../artifacts/precise-profile-solids/README.md) uses
+authored f64 profiles and precise feature stacks. This is a separate API path;
+the ordinary f32 result and historical failure above remain unchanged.

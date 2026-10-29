@@ -1,5 +1,20 @@
 # Recorded verification
 
+The [precise profile-solid pass](../artifacts/precise-profile-solids/README.md)
+adds authored f64 draft/stepped/hollow construction and persistent same-kind
+parameter edits. The original combined wall/height/draft enclosure cycle passes
+CPU reference and Apple M5 Pro / Metal with unchanged inputs and 2e-6 gates.
+Changed volume error is 5.684341886080802e-14 and maximum point error is
+8.881784197001252e-16. Preview, replay, invalid-edit atomicity, native reopening,
+history and exact baseline geometry/attribute/output restoration pass; paired
+meshes, content, GLBs and normalized requests agree. Exported f32 volume is a
+separate diagnostic. Optimization remains paused; see the report for focused
+check counts, source/binary hashes, retained attempts and compatibility scope.
+The full workspace run was interrupted during integration-test compilation.
+Broader document/model suites were also stopped with unrelated long-running
+regressions still active. This milestone claims focused coverage, not a completed
+full regression pass.
+
 The [precise feature-stack workflow](../artifacts/precise-feature-stack/README.md)
 passes a persistent original-canopy thickness cycle `0.1 → 0.12 → 0.1` on CPU
 reference and Apple M5 Pro / Metal. The source is constructed and baked once per

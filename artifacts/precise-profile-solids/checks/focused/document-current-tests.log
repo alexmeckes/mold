@@ -1,0 +1,20 @@
+
+running 14 tests
+test precise::feature_tests::precise_feature_stack_names_counts_dependencies_and_old_encoding ... ok
+test precise::feature_tests::precise_feature_stack_weights_frozen_and_direct_edits_reject ... ok
+test precise::feature_tests::precise_feature_stack_nonuniform_source_query_weights_keep_canonical_order ... ok
+test precise::feature_tests::precise_authored_profile_reopens_retained_pre_constructor_source_checkpoint ... ok
+test precise::feature_tests::precise_feature_stack_atomic_previews_foreign_stale_and_allocations ... ok
+test precise::feature_tests::precise_feature_stack_rechecksummed_source_definition_and_recipe_corruption_rejects ... ok
+test precise::feature_tests::precise_feature_stack_unrelated_geometry_and_attributes_remain_exact ... ok
+test precise::feature_tests::precise_feature_stack_source_replay_parameters_and_recovery ... ok
+test precise::feature_tests::precise_authored_profile_native_forgery_and_historical_compatibility ... ok
+test precise::feature_tests::precise_authored_profile_chains_count_checked_placement_and_failed_regeneration ... ok
+test precise::feature_tests::precise_authored_profile_constructor_parameter_recovery_and_atomicity ... ok
+test precise::feature_tests::precise_hollow_profile_full_station_wall_floor_edit_is_atomic_and_reversible ... ok
+test precise::feature_tests::precise_authored_profile_direct_modes_and_constructor_targets ... ok
+test precise::feature_tests::precise_feature_stack_expanded_transaction_budget_is_atomic has been running for over 60 seconds
+test precise::feature_tests::precise_feature_stack_expanded_transaction_budget_is_atomic ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 280 filtered out; finished in 67.69s
+

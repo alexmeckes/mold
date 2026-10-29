@@ -1,6 +1,21 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [editable precise feature stacks](precise-feature-stack.md) retain
+Current work: [precise profile solids](precise-profile-solids.md) construct drafted,
+stepped and hollow solids directly from authored f64 profiles. Precise stacks retain
+same-kind height/draft, station, wall and floor parameters, with immutable authored
+boundaries and atomic dependent regeneration. Caps are triangulated with exact
+represented-boundary predicates; configured GPU recipes construct positions from
+authored anchors, followed by CPU validation. Ordinary f32 guards remain unchanged.
+
+The [original combined enclosure cycle](../artifacts/precise-profile-solids/README.md)
+passes the unchanged 2e-6 volume gate on CPU reference and Metal, with error
+5.684341886080802e-14 at the changed parameters. Source hashes, recovery, output
+roles and baseline restoration are checked separately. GLB position quantization
+and exported volume remain separate from canonical mesh fidelity. This does not
+add arbitrary source-profile edits, feature insertion or precise Scalar programs.
+Optimization remains paused; original-panel/Y surface-fidelity work is still open.
+
+Previous work: [editable precise feature stacks](precise-feature-stack.md) retain
 shell thickness/weight values and proper rigid placement as an ordered, bounded
 feature definition. Definition captures an immutable precise source; each edit
 regenerates all stages through the configured executor and publishes atomically.
@@ -183,7 +198,9 @@ named through-holes, physical wall offsets and horizontal lid seats. Collapsed
 sections and topology changes reject. Existing extrusion APIs remain unchanged.
 Optimization is paused. Original enclosure and individual draft/step workflows pass.
 The combined wall/height/draft edit has a retained f32 volume-fidelity failure;
-[precision acceptance remains open](../artifacts/profile-solid-construction/verification.md).
+[ordinary-f32 precision failure remains retained](../artifacts/profile-solid-construction/verification.md).
+The explicit precise continuation above closes this original canonical-volume gate
+without changing those ordinary inputs or guards.
 
 Previous work: [rounded-edge modeling](rounded-edge-modeling.md) completed attributed
 partial/complete fillet enclosure chains and bounded crease transfer.
@@ -276,7 +293,7 @@ fidelity and dimensional-junction requirements:
    checks. Canopy shell/export acceptance is separate evidence.
 3. Extend dimensional-junction parameter regeneration beyond undo-to-original-source
    edits without rounding an already precise surface into a legacy chart. The
-   shell/placement feature stack does not yet cover that operation family.
+   precise feature stack does not yet cover that operation family.
 
 The [precise evidence](../artifacts/precise-modeling-boundary/README.md),
 [inverse-chart evidence](../artifacts/inverse-profile-charts/README.md) and

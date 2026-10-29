@@ -1,0 +1,39 @@
+{
+  "precise_schema": 1,
+  "checksum": "fnv1a64:d9599b1cc934129d",
+  "payload": {
+    "document_id": "159f168ff2c3e86dce0f73c618923da4",
+    "capability": "precise_polygon_mesh_v1",
+    "revision": 0,
+    "next_id": 181,
+    "source": {
+      "vertices": {},
+      "faces": {},
+      "edges": {},
+      "next_id": 1
+    },
+    "initial": {
+      "mesh": {
+        "vertices": {},
+        "faces": {},
+        "edges": {},
+        "next_id": 1
+      },
+      "selections": {},
+      "outputs": {}
+    },
+    "content": {
+      "mesh": {
+        "vertices": {},
+        "faces": {},
+        "edges": {},
+        "next_id": 1
+      },
+      "selections": {},
+      "outputs": {}
+    },
+    "history": [],
+    "cursor": 0,
+    "requests": {}
+  }
+}

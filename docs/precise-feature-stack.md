@@ -1,7 +1,7 @@
 # Editable precise feature stacks
 
-Optimization is paused. This bounded document feature keeps precise shelling and
-rigid placement editable after construction. It captures an immutable precise
+Optimization is paused. This bounded document feature keeps precise profile-solid construction, shelling
+and rigid placement editable. It captures an immutable precise
 source and regenerates an ordered feature sequence whenever parameters change.
 It does not convert ordinary Scalar programs into precise programs.
 
@@ -14,15 +14,18 @@ target/release/mesh-cli run --reference < docs/examples/precise-feature-stack.js
 
 ## Source and dependencies
 
-Build and bake an ordinary program, then enter `precise_begin`, as described in
-[precise surface solids](precise-surface-solids.md). Defining a stack captures the
+For existing mesh sources, build and bake an ordinary program, then enter
+`precise_begin`, as described in [precise surface solids](precise-surface-solids.md).
+For [authored f64 profile solids](precise-profile-solids.md), enter an empty precise
+document and define a constructor feature directly; no ordinary profile conversion
+is needed. Defining a stack captures the
 current precise positions, topology, attributes, selections and outputs. Import
 still widens stored f32 positions exactly; it does not recover precision lost
 before entry. No parameter edit replaces or rounds that captured source.
 
 A stack has 1–32 features. Transactions allow at most 256 expanded operations,
-counting every stage of each regeneration. Features have unique names and
-count-checked face targets. A target can refer to source selections or outputs,
+counting every stage of each regeneration. Features have unique names. Shell and placement features require
+count-checked face targets; profile constructors omit the target. A target can refer to source selections or outputs,
 or outputs from an earlier feature, combined through
 bounded set operations. Spatial face queries are not live feature targets; name
 the source region before defining the stack. Each feature publishes roles under
@@ -51,8 +54,11 @@ parameters and conversion back to ordinary programs are outside this version.
 
 ## Parameters and recovery
 
-The initial feature types are area-normal quad shelling and proper rigid
-placement. Shell thickness and optional per-vertex thickness values use f64.
+Feature types include authored profile solids, area-normal quad shelling and proper
+rigid placement. Profile constructors retain immutable authored f64 boundaries and
+fields; `edit_profile_solid` replaces the complete parameters of the same construction
+kind (draft, stepped or hollow). See [profile-solid contracts](precise-profile-solids.md)
+for station, cavity, field and precision bounds. Shell thickness and optional per-vertex thickness values use f64.
 A weighted shell resolves a count-checked vertex target against the immutable
 source, freezes that domain in ascending source vertex ID order, and associates
 its values with that order. Later value edits preserve that domain. Placement

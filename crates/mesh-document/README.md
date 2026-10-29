@@ -88,8 +88,10 @@ source, bounded feature definitions and frozen weight domains in this contract.
 An edit regenerates the whole stack through the configured executor and publishes
 atomically. A live stack rejects direct modeling and selection commands; its precise
 history/recovery remain available. Ordinary Scalar programs do not run in precise
-documents. Bake ordinary programs and prepare names before entry,
-then use the explicit precise transaction/recovery API.
+documents. For imported mesh sources, bake ordinary programs and prepare names before entry.
+[Precise profile-solid constructors](../../docs/precise-profile-solids.md) instead
+start from authored f64 boundaries with no mesh target and may use an empty
+precise document. Both paths use the explicit precise transaction/recovery API.
 
 ## Find the implementation
 

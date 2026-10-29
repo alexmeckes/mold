@@ -85,14 +85,14 @@ Choose the precision and editing path explicitly:
   It has a narrower operation set; ordinary geometry edits reject while it is active.
   [Precise shelling, rigid placement and local-coordinate GLB export](docs/precise-surface-solids.md)
   require an explicit boundary after baking ordinary programs.
-- **[Precise feature stacks](docs/precise-feature-stack.md)** retain shell
-  thickness/weights and rigid placement parameters, regenerating atomically from an
-  immutable source. They are not live precise Scalar programs. The retained canopy
-  acceptance edits only thickness **0.1 → 0.12 → 0.1** on the original baseline.
+- **[Precise feature stacks](docs/precise-feature-stack.md)** retain
+  [authored f64 profile-solid parameters](docs/precise-profile-solids.md), shell
+  thickness/weights and rigid placement, regenerating atomically from immutable
+  sources. They are separate from ordinary Scalar programs.
 
-Original panel/Y surface fidelity and the profile-solid combined wall/height/draft
-edit remain incomplete. See [current status and exact reports](docs/current-status.md)
-for passing controls, failed gates and unexecuted candidate checks.
+The original enclosure combined wall/height/draft edit passes on the precise path;
+its ordinary f32 volume limit and original panel/Y surface-fidelity gaps remain.
+See [current status and exact reports](docs/current-status.md) for acceptance boundaries.
 
 ## Execution boundaries
 

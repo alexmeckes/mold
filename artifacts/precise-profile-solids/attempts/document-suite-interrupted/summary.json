@@ -1,0 +1,6 @@
+{
+  "status": "interrupted",
+  "exit_code": 130,
+  "outstanding_test": "program_dimensional_junction::tests::dimensional_y_eight_meaningful_edits_and_representative_native_recovery",
+  "reason": "Unrelated existing regression exceeded its previous verification duration on loaded host. No full document-suite pass claimed. Current-source precise feature tests rerun separately; no source, input, target or geometry guard changed."
+}

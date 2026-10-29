@@ -1,0 +1,9 @@
+{
+  "binary_sha256": "00e1531251646d2f11e3d9a6acb6f09d670a2893765978937b0f08fe9267f1dd",
+  "driver_sha256": "8e75f4837ac9012603abeb5a40751e0b05d2f10709f8ac0b5058ba135510ab04",
+  "tolerance": 2e-06,
+  "optimization": "paused",
+  "scope": "original enclosure draft/stepped/hollow and combined wall/height/lower-draft cycle",
+  "combined_changed_expected_volume": 171.6875,
+  "original_fixtures_unchanged": true
+}

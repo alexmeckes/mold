@@ -1,0 +1,7 @@
+error: no test target named `profile_solids` in `mesh-model` package
+
+help: a target with a similar name exists: `profile_solid`
+help: available test in `mesh-gpu` package:
+    profile_solids
+help: available test in `mesh-document` package:
+    profile_solids

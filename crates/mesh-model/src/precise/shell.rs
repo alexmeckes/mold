@@ -760,6 +760,7 @@ fn construct(
         ));
     }
     let mut result = PreciseOperationPlanV1 {
+        authored_anchors: BTreeMap::new(),
         geometry_checks: vec![],
         audit: None,
         source: source.clone(),

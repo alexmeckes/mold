@@ -879,6 +879,7 @@ fn install_edge_role(
 }
 fn empty_plan(source: &PreciseMeshV1, topology: PreciseMeshV1) -> PreciseOperationPlanV1 {
     PreciseOperationPlanV1 {
+        authored_anchors: BTreeMap::new(),
         geometry_checks: vec![],
         audit: None,
         source: source.clone(),
