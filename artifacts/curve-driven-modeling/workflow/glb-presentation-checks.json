@@ -1,0 +1,58 @@
+{
+  "reference": {
+    "baseline": {
+      "instance_matrices_nearest_f32_to_original_authored_f64": true,
+      "instances": 9,
+      "model_up": "Z",
+      "gltf_up": "Y",
+      "root_rotation": [
+        -0.7071067811865476,
+        0,
+        0,
+        0.7071067811865476
+      ],
+      "source_y_maps_to_gltf_y": true
+    },
+    "changed": {
+      "instance_matrices_nearest_f32_to_original_authored_f64": true,
+      "instances": 9,
+      "model_up": "Z",
+      "gltf_up": "Y",
+      "root_rotation": [
+        -0.7071067811865476,
+        0,
+        0,
+        0.7071067811865476
+      ],
+      "source_y_maps_to_gltf_y": true
+    }
+  },
+  "gpu": {
+    "baseline": {
+      "instance_matrices_nearest_f32_to_original_authored_f64": true,
+      "instances": 9,
+      "model_up": "Z",
+      "gltf_up": "Y",
+      "root_rotation": [
+        -0.7071067811865476,
+        0,
+        0,
+        0.7071067811865476
+      ],
+      "source_y_maps_to_gltf_y": true
+    },
+    "changed": {
+      "instance_matrices_nearest_f32_to_original_authored_f64": true,
+      "instances": 9,
+      "model_up": "Z",
+      "gltf_up": "Y",
+      "root_rotation": [
+        -0.7071067811865476,
+        0,
+        0,
+        0.7071067811865476
+      ],
+      "source_y_maps_to_gltf_y": true
+    }
+  }
+}

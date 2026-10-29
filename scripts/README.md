@@ -167,3 +167,10 @@ checks shared named curve/profile consumers, independent station and volume
 expectations, parameter regeneration, native recovery and CPU/actual-GPU equality.
 The source and control hashes are frozen before requests; use a fresh output path.
 See [the feature guide](../docs/reusable-curves-profiles.md).
+
+
+`verify_curve_driven_modeling.py --mode both --out artifacts/local/<fresh-name>`
+checks an editable curved walkway with derived rail openings, shared-path repeats,
+named-section lofts and a closed curb. It freezes controls/source hashes and
+retains CPU/actual-GPU geometry, recovery, export and independent oracle evidence.
+See [curve-driven modeling](../docs/curve-driven-modeling.md).

@@ -424,3 +424,219 @@ fn apply_impl(
         edge_attributes: attributes,
     })
 }
+
+/// Owned profile constructor using the unchanged bounded closed-polyline sweep planner.
+pub(crate) fn append_closed(
+    source: &PolyMesh,
+    profile: &Profile,
+    path: &[[f32; 3]],
+    up: [f32; 3],
+    twist: f32,
+    material: u32,
+) -> Result<OperationPlan, ModelError> {
+    // Build independently so an unswept profile at the origin cannot intersect
+    // existing geometry before it reaches its authored destination.
+    let mut section = PolyMesh::default();
+    profile::append(&mut section, profile)?;
+    rebuild_edges(&mut section)?;
+    validate(&section)?;
+    let face = *section.faces.keys().next().unwrap();
+    section.faces.get_mut(&face).unwrap().material = material;
+    let plan = plan(
+        &section,
+        &Operation::ClosedSweep {
+            face,
+            path: path.to_vec(),
+            initial_up: up,
+            twist_degrees: twist,
+        },
+    )?;
+    let mesh = evaluate_reference(&plan)?;
+    // Reuse the append adapter's remapping and full composed mesh validation.
+    let out = multi_sweep::Output {
+        mesh,
+        roles: plan.output_roles,
+    };
+    detail_plan::append_sweep_output(source, out)
+}
+
+#[cfg(test)]
+mod closed_resource_tests {
+    use super::*;
+    #[test]
+    fn holed_full_turn_constructor_has_shared_oriented_seam_and_preserves_attributes() {
+        let mut source = evaluate_reference(
+            &plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(Primitive::Box { size: [0.5; 3] }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        for p in source.vertices.values_mut() {
+            p[2] += 5.;
+        }
+        for (&id, f) in &source.faces {
+            source.game_attributes.uv1.insert(id, f.corner_uvs.clone());
+            source
+                .game_attributes
+                .colors
+                .insert(id, vec![[0.25, 0.5, 0.75, 1.]; f.vertices.len()]);
+        }
+        for e in source.edges.values_mut() {
+            e.seam = true;
+            e.crease = 0.5;
+        }
+        validate(&source).unwrap();
+        let profile = Profile {
+            outer: profile::ProfileShape::Rectangle {
+                center: [0.; 2],
+                size: [0.2, 0.3],
+            },
+            holes: vec![profile::ProfileHole {
+                name: "bore".into(),
+                shape: profile::ProfileShape::Rectangle {
+                    center: [0.; 2],
+                    size: [0.08, 0.1],
+                },
+            }],
+        };
+        let path = (0..16)
+            .map(|i| {
+                let angle = f64::from(i) * std::f64::consts::TAU / 16.;
+                [(3. * angle.cos()) as f32, (3. * angle.sin()) as f32, 0.]
+            })
+            .collect();
+        let planned = plan(
+            &source,
+            &Operation::ClosedCurveSweep {
+                profile,
+                path,
+                initial_up: [0., 0., 1.],
+                twist_degrees: 360.,
+                material: 9,
+            },
+        )
+        .unwrap();
+        let mesh = evaluate_reference(&planned).unwrap();
+        assert_eq!(mesh.vertices.len() - source.vertices.len(), 16 * 8);
+        assert_eq!(planned.output_roles["hole_walls.bore"].len(), 16 * 4 * 2);
+        assert!(!planned.output_roles.contains_key("start_cap"));
+        assert!(!planned.output_roles.contains_key("end_cap"));
+        let generated: BTreeSet<_> = planned.output_roles["faces"].iter().copied().collect();
+        type EdgeUse = ([VertexId; 2], [[f32; 2]; 2]);
+        let mut incidence: BTreeMap<[VertexId; 2], Vec<EdgeUse>> = BTreeMap::new();
+        let mut seam_vertices = BTreeSet::new();
+        for id in &generated {
+            let f = &mesh.faces[id];
+            assert_eq!(f.material, 9);
+            for (i, j) in f.boundary_corner_pairs().unwrap() {
+                let pair = [f.vertices[i], f.vertices[j]];
+                let uv = if pair[0] < pair[1] {
+                    [f.corner_uvs[i], f.corner_uvs[j]]
+                } else {
+                    [f.corner_uvs[j], f.corner_uvs[i]]
+                };
+                incidence.entry(key(pair)).or_default().push((pair, uv));
+            }
+            for (id, uv) in f.vertices.iter().zip(&f.corner_uvs) {
+                if uv[1] == 0. || uv[1] == 1. {
+                    seam_vertices.insert(*id);
+                }
+            }
+        }
+        // Eight actual IDs serve both the first and last interval, with corner
+        // UV arclength values 0 and 1 on those same seam vertices.
+        assert_eq!(seam_vertices.len(), 8);
+        for id in &seam_vertices {
+            let values: BTreeSet<_> = generated
+                .iter()
+                .flat_map(|face| {
+                    let f = &mesh.faces[face];
+                    f.vertices
+                        .iter()
+                        .zip(&f.corner_uvs)
+                        .filter(|(v, _)| *v == id)
+                        .map(|(_, uv)| uv[1].to_bits())
+                })
+                .collect();
+            assert!(values.contains(&0f32.to_bits()) && values.contains(&1f32.to_bits()));
+        }
+        let mut discontinuities = 0;
+        for (pair, uses) in incidence {
+            assert_eq!(uses.len(), 2);
+            assert_eq!(uses[0].0, [uses[1].0[1], uses[1].0[0]]);
+            if uses[0].1 != uses[1].1 {
+                discontinuities += 1;
+                assert!(
+                    mesh.edges
+                        .values()
+                        .find(|e| key(e.vertices) == pair)
+                        .unwrap()
+                        .seam
+                );
+            }
+        }
+        assert!(discontinuities >= 8);
+        for (id, p) in &source.vertices {
+            assert_eq!(mesh.vertices[id], *p);
+        }
+        for (id, f) in &source.faces {
+            assert_eq!(mesh.faces[id], *f);
+        }
+        for (id, e) in &source.edges {
+            assert_eq!(mesh.edges[id], *e);
+        }
+        assert_eq!(mesh.game_attributes, source.game_attributes);
+        validate(&mesh).unwrap();
+    }
+    #[test]
+    fn owned_closed_sweep_shares_seam_and_preserves_existing_geometry() {
+        let profile = Profile {
+            outer: profile::ProfileShape::Rectangle {
+                center: [0., 0.],
+                size: [0.2, 0.2],
+            },
+            holes: vec![],
+        };
+        let op = Operation::ClosedCurveSweep {
+            profile,
+            path: vec![[0., 0., 0.], [3., 0., 0.], [3., 3., 0.], [0., 3., 0.]],
+            initial_up: [0., 0., 1.],
+            twist_degrees: 0.,
+            material: 7,
+        };
+        let source = PolyMesh::default();
+        let planned = plan(&source, &op).unwrap();
+        let mesh = evaluate_reference(&planned).unwrap();
+        assert_eq!(mesh.vertices.len(), 16);
+        assert_eq!(
+            mesh.vertices.len() as isize - mesh.edges.len() as isize + mesh.faces.len() as isize,
+            0
+        );
+        assert!(mesh.faces.values().all(|f| f.material == 7));
+        validate(&mesh).unwrap();
+        let mut next = op.clone();
+        if let Operation::ClosedCurveSweep { path, .. } = &mut next {
+            for p in path {
+                p[2] += 5.;
+            }
+        }
+        let combined = evaluate_reference(&plan(&mesh, &next).unwrap()).unwrap();
+        assert_eq!(combined.vertices.len(), 32);
+        for (id, p) in &mesh.vertices {
+            assert_eq!(combined.vertices[id], *p);
+        }
+        for (id, f) in &mesh.faces {
+            assert_eq!(combined.faces[id], *f);
+        }
+        for (id, e) in &mesh.edges {
+            assert_eq!(combined.edges[id], *e);
+        }
+        let mut bad = op.clone();
+        if let Operation::ClosedCurveSweep { twist_degrees, .. } = &mut bad {
+            *twist_degrees = 45.;
+        }
+        assert!(plan(&source, &bad).is_err());
+    }
+}

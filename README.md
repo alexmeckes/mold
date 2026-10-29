@@ -66,6 +66,9 @@ sheets; the [tree/shrub workflow](docs/environment-composable-plants.md) compose
 [Reusable curves and profiles](docs/reusable-curves-profiles.md) let several
 program consumers share named cubic paths and cross-sections, with atomic
 regeneration and read-only curve sample inspection.
+[Curve-driven modeling](docs/curve-driven-modeling.md) adds immutable trim/split/reverse
+recipes, closed cubic sweep resources, repetition along shared paths and lofts
+between named sections.
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 

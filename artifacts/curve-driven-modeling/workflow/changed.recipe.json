@@ -1,0 +1,1747 @@
+{
+  "program": {
+    "version": 1,
+    "parameters": {
+      "bend": {
+        "value": 1.4,
+        "min": 0.5,
+        "max": 1.5
+      },
+      "rail_size": {
+        "value": 0.075,
+        "min": 0.04,
+        "max": 0.08
+      }
+    },
+    "steps": [
+      {
+        "name": "walk_path",
+        "action": {
+          "kind": "define_curve",
+          "spans": [
+            {
+              "control_points": [
+                [
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  0,
+                  0
+                ],
+                [
+                  4,
+                  0,
+                  {
+                    "parameter": "bend",
+                    "scale": 1,
+                    "offset": 0
+                  }
+                ],
+                [
+                  6,
+                  0,
+                  {
+                    "parameter": "bend",
+                    "scale": 1,
+                    "offset": 0
+                  }
+                ]
+              ],
+              "segments": 12
+            }
+          ]
+        }
+      },
+      {
+        "name": "opening_before",
+        "action": {
+          "kind": "derive_curve",
+          "curve": "walk_path",
+          "edit": {
+            "kind": "trim",
+            "start": {
+              "span": 0,
+              "t": 0
+            },
+            "end": {
+              "span": 0,
+              "t": 0.4
+            }
+          }
+        }
+      },
+      {
+        "name": "opening_after",
+        "action": {
+          "kind": "derive_curve",
+          "curve": "walk_path",
+          "edit": {
+            "kind": "split",
+            "at": {
+              "span": 0,
+              "t": 0.6
+            },
+            "side": "after"
+          }
+        }
+      },
+      {
+        "name": "opening_reverse",
+        "action": {
+          "kind": "derive_curve",
+          "curve": "opening_after",
+          "edit": {
+            "kind": "reverse"
+          }
+        }
+      },
+      {
+        "name": "unrelated_path",
+        "action": {
+          "kind": "define_curve",
+          "spans": [
+            {
+              "control_points": [
+                [
+                  0,
+                  0,
+                  0
+                ],
+                [
+                  1,
+                  0,
+                  0
+                ],
+                [
+                  2,
+                  0,
+                  0
+                ],
+                [
+                  3,
+                  0,
+                  0
+                ]
+              ],
+              "segments": 6
+            }
+          ]
+        }
+      },
+      {
+        "name": "curb_path",
+        "action": {
+          "kind": "define_closed_curve",
+          "spans": [
+            {
+              "control_points": [
+                [
+                  3.5,
+                  0,
+                  0
+                ],
+                [
+                  3.5,
+                  0,
+                  0.9941125496954284
+                ],
+                [
+                  1.9329966244077774,
+                  0,
+                  1.8
+                ],
+                [
+                  0,
+                  0,
+                  1.8
+                ]
+              ],
+              "segments": 12
+            },
+            {
+              "control_points": [
+                [
+                  0,
+                  0,
+                  1.8
+                ],
+                [
+                  -1.9329966244077774,
+                  0,
+                  1.8
+                ],
+                [
+                  -3.5,
+                  0,
+                  0.9941125496954284
+                ],
+                [
+                  -3.5,
+                  0,
+                  0
+                ]
+              ],
+              "segments": 12
+            },
+            {
+              "control_points": [
+                [
+                  -3.5,
+                  0,
+                  0
+                ],
+                [
+                  -3.5,
+                  0,
+                  -0.9941125496954284
+                ],
+                [
+                  -1.9329966244077774,
+                  0,
+                  -1.8
+                ],
+                [
+                  0,
+                  0,
+                  -1.8
+                ]
+              ],
+              "segments": 12
+            },
+            {
+              "control_points": [
+                [
+                  0,
+                  0,
+                  -1.8
+                ],
+                [
+                  1.9329966244077774,
+                  0,
+                  -1.8
+                ],
+                [
+                  3.5,
+                  0,
+                  -0.9941125496954284
+                ],
+                [
+                  3.5,
+                  0,
+                  0
+                ]
+              ],
+              "segments": 12
+            }
+          ]
+        }
+      },
+      {
+        "name": "deck_section",
+        "action": {
+          "kind": "define_profile",
+          "outer": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              0.15,
+              1.4
+            ]
+          },
+          "holes": []
+        }
+      },
+      {
+        "name": "rail_section",
+        "action": {
+          "kind": "define_profile",
+          "outer": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              {
+                "parameter": "rail_size",
+                "scale": 1,
+                "offset": 0
+              },
+              {
+                "parameter": "rail_size",
+                "scale": 1,
+                "offset": 0
+              }
+            ]
+          },
+          "holes": []
+        }
+      },
+      {
+        "name": "post_section",
+        "action": {
+          "kind": "define_profile",
+          "outer": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              0.08,
+              0.12
+            ]
+          },
+          "holes": []
+        }
+      },
+      {
+        "name": "foot_section",
+        "action": {
+          "kind": "define_profile",
+          "outer": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              0.28,
+              0.34
+            ]
+          },
+          "holes": []
+        }
+      },
+      {
+        "name": "neck_section",
+        "action": {
+          "kind": "define_profile",
+          "outer": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              0.14,
+              0.18
+            ]
+          },
+          "holes": []
+        }
+      },
+      {
+        "name": "curb_section",
+        "action": {
+          "kind": "define_profile",
+          "outer": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              0.1,
+              0.12
+            ]
+          },
+          "holes": []
+        }
+      },
+      {
+        "name": "unrelated_section",
+        "action": {
+          "kind": "define_profile",
+          "outer": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              0.2,
+              0.3
+            ]
+          },
+          "holes": []
+        }
+      },
+      {
+        "name": "deck",
+        "action": {
+          "kind": "sweep_resources",
+          "curve": "walk_path",
+          "profile": "deck_section",
+          "spans": [
+            {
+              "scale": [
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ]
+              ],
+              "twist": [
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          ],
+          "up": [
+            0,
+            1,
+            0
+          ],
+          "capped": true,
+          "material": 0
+        }
+      },
+      {
+        "name": "deck_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "deck",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 2048
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 4096
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              16,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "rail_left",
+        "action": {
+          "kind": "sweep_resources",
+          "curve": "walk_path",
+          "profile": "rail_section",
+          "spans": [
+            {
+              "scale": [
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ]
+              ],
+              "twist": [
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          ],
+          "up": [
+            0,
+            1,
+            0
+          ],
+          "capped": true,
+          "material": 0
+        }
+      },
+      {
+        "name": "rail_left_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "rail_left",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 2048
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 4096
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              32,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "rail_before",
+        "action": {
+          "kind": "sweep_resources",
+          "curve": "opening_before",
+          "profile": "rail_section",
+          "spans": [
+            {
+              "scale": [
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ]
+              ],
+              "twist": [
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          ],
+          "up": [
+            0,
+            1,
+            0
+          ],
+          "capped": true,
+          "material": 0
+        }
+      },
+      {
+        "name": "rail_before_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "rail_before",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 2048
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 4096
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              48,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "rail_after",
+        "action": {
+          "kind": "sweep_resources",
+          "curve": "opening_reverse",
+          "profile": "rail_section",
+          "spans": [
+            {
+              "scale": [
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ]
+              ],
+              "twist": [
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          ],
+          "up": [
+            0,
+            1,
+            0
+          ],
+          "capped": true,
+          "material": 0
+        }
+      },
+      {
+        "name": "rail_after_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "rail_after",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 2048
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 4096
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              64,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "post_left_source",
+        "action": {
+          "kind": "loft_resources",
+          "sections": [
+            {
+              "profile": "post_section",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                -1
+              ],
+              "seam_offsets": []
+            },
+            {
+              "profile": "post_section",
+              "origin": [
+                0,
+                0.8,
+                0
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                -1
+              ],
+              "seam_offsets": []
+            }
+          ],
+          "material": 0
+        }
+      },
+      {
+        "name": "posts_left",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "post_left_source",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 2048
+          },
+          "operation": {
+            "kind": "curve_repeat_resource",
+            "curve": "walk_path",
+            "params": {
+              "distribution": {
+                "Count": {
+                  "count": 5
+                }
+              },
+              "start_margin": 0.25,
+              "end_margin": 0.25,
+              "anchor": [
+                0,
+                0,
+                0
+              ],
+              "source_forward": [
+                1,
+                0,
+                0
+              ],
+              "source_up": [
+                0,
+                1,
+                0
+              ],
+              "orientation": {
+                "Transported": {
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ],
+                  "twist_degrees": 0
+                }
+              },
+              "keep_original": false
+            }
+          }
+        }
+      },
+      {
+        "name": "posts_left_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "posts_left",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 2048
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 4096
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              80,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "post_right_source",
+        "action": {
+          "kind": "loft_resources",
+          "sections": [
+            {
+              "profile": "post_section",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                -1
+              ],
+              "seam_offsets": []
+            },
+            {
+              "profile": "post_section",
+              "origin": [
+                0,
+                0.8,
+                0
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                -1
+              ],
+              "seam_offsets": []
+            }
+          ],
+          "material": 0
+        }
+      },
+      {
+        "name": "posts_right",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "post_right_source",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 2048
+          },
+          "operation": {
+            "kind": "curve_repeat_resource",
+            "curve": "walk_path",
+            "params": {
+              "distribution": {
+                "Count": {
+                  "count": 4
+                }
+              },
+              "start_margin": 0.25,
+              "end_margin": 0.25,
+              "anchor": [
+                0,
+                0,
+                0
+              ],
+              "source_forward": [
+                1,
+                0,
+                0
+              ],
+              "source_up": [
+                0,
+                1,
+                0
+              ],
+              "orientation": {
+                "Transported": {
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ],
+                  "twist_degrees": 0
+                }
+              },
+              "keep_original": false
+            }
+          }
+        }
+      },
+      {
+        "name": "posts_right_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "posts_right",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 2048
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 4096
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              96,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "support_source",
+        "action": {
+          "kind": "loft_resources",
+          "sections": [
+            {
+              "profile": "foot_section",
+              "origin": [
+                0,
+                0,
+                0
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                -1
+              ],
+              "seam_offsets": []
+            },
+            {
+              "profile": "neck_section",
+              "origin": [
+                0,
+                0.7,
+                0
+              ],
+              "axis_u": [
+                1,
+                0,
+                0
+              ],
+              "axis_v": [
+                0,
+                0,
+                -1
+              ],
+              "seam_offsets": []
+            }
+          ],
+          "material": 0
+        }
+      },
+      {
+        "name": "supports",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "output",
+              "step": "support_source",
+              "role": "faces"
+            },
+            "entity_kind": "face",
+            "min_count": 1,
+            "max_count": 2048
+          },
+          "operation": {
+            "kind": "curve_repeat_resource",
+            "curve": "walk_path",
+            "params": {
+              "distribution": {
+                "Count": {
+                  "count": 5
+                }
+              },
+              "start_margin": 0.25,
+              "end_margin": 0.25,
+              "anchor": [
+                0,
+                0,
+                0
+              ],
+              "source_forward": [
+                1,
+                0,
+                0
+              ],
+              "source_up": [
+                0,
+                1,
+                0
+              ],
+              "orientation": {
+                "Transported": {
+                  "up": [
+                    0,
+                    1,
+                    0
+                  ],
+                  "twist_degrees": 0
+                }
+              },
+              "keep_original": false
+            }
+          }
+        }
+      },
+      {
+        "name": "supports_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "supports",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 2048
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 4096
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              112,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "curb",
+        "action": {
+          "kind": "closed_sweep_resources",
+          "curve": "curb_path",
+          "profile": "curb_section",
+          "initial_up": [
+            0,
+            1,
+            0
+          ],
+          "twist_turns": 0,
+          "material": 0
+        }
+      },
+      {
+        "name": "curb_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "curb",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 2048
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 4096
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              128,
+              0,
+              0
+            ]
+          }
+        }
+      },
+      {
+        "name": "unrelated",
+        "action": {
+          "kind": "sweep_resources",
+          "curve": "unrelated_path",
+          "profile": "unrelated_section",
+          "spans": [
+            {
+              "scale": [
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ],
+                [
+                  1,
+                  1
+                ]
+              ],
+              "twist": [
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          ],
+          "up": [
+            0,
+            1,
+            0
+          ],
+          "capped": true,
+          "material": 0
+        }
+      },
+      {
+        "name": "unrelated_stage",
+        "action": {
+          "kind": "edit",
+          "target": {
+            "source": {
+              "kind": "vertices",
+              "target": {
+                "source": {
+                  "kind": "output",
+                  "step": "unrelated",
+                  "role": "faces"
+                },
+                "entity_kind": "face",
+                "min_count": 1,
+                "max_count": 2048
+              }
+            },
+            "entity_kind": "vertex",
+            "min_count": 1,
+            "max_count": 4096
+          },
+          "operation": {
+            "kind": "transform",
+            "matrix": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                0,
+                1
+              ]
+            ],
+            "offset": [
+              144,
+              0,
+              0
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "assembly": {
+    "parts": [
+      {
+        "name": "deck",
+        "selection": "deck.faces",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "rail_left",
+        "selection": "rail_left.faces",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "rail_before",
+        "selection": "rail_before.faces",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "rail_after",
+        "selection": "rail_after.faces",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "posts_left",
+        "selection": "posts_left.faces",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "posts_right",
+        "selection": "posts_right.faces",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "supports",
+        "selection": "supports.faces",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "curb",
+        "selection": "curb.faces",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "sockets": {}
+      },
+      {
+        "name": "unrelated",
+        "selection": "unrelated.faces",
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "sockets": {}
+      }
+    ],
+    "instances": [
+      {
+        "name": "deck",
+        "part": "deck",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              -16,
+              0,
+              0
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "rail_left",
+        "part": "rail_left",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              -32,
+              0.8,
+              0.9
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "rail_before",
+        "part": "rail_before",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              -48,
+              -0.8,
+              0.9
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "rail_after",
+        "part": "rail_after",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              -64,
+              -0.8,
+              0.9
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "posts_left",
+        "part": "posts_left",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              -80,
+              0.8,
+              0.09
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "posts_right",
+        "part": "posts_right",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              -96,
+              -0.8,
+              0.09
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "supports",
+        "part": "supports",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              -112,
+              0,
+              -0.8
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "curb",
+        "part": "curb",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              -125,
+              -0.7,
+              -0.1
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "name": "unrelated",
+        "part": "unrelated",
+        "placement": {
+          "kind": "frame",
+          "frame": {
+            "translation": [
+              -144,
+              -2.5,
+              -1.5
+            ],
+            "rotation": [
+              [
+                1,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                -1
+              ],
+              [
+                0,
+                1,
+                0
+              ]
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "materials": {
+    "0": {
+      "base_color": [
+        0.35,
+        0.65,
+        0.8,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.7,
+      "double_sided": false
+    }
+  },
+  "controls": {
+    "bend": 1.4,
+    "rail_size": 0.075
+  }
+}

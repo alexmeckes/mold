@@ -28,13 +28,22 @@ pub fn describe_operation(operation: &str) -> Result<Value, UnknownOperation> {
     if program_resource_contracts().get(operation).is_some() {
         let actions = serde_json::to_value(schemars::schema_for!(crate::program::Action))
             .expect("action schema");
+        let edits =
+            serde_json::to_value(schemars::schema_for!(crate::program::Edit)).expect("edit schema");
+        let action_schema = focused_variant(&actions, operation);
+        let edit_schema = focused_variant(&edits, operation);
+        let examples = if action_schema.is_some() {
+            json!({"program_action": program_resource_contracts()[operation]["example"]})
+        } else {
+            json!({"program_edit": program_resource_contracts()[operation]["example"]})
+        };
         return Ok(json!({
             "schema_version": 1, "operation": operation,
             "contract": program_resource_contracts()[operation],
-            "schemas": {"operation": null, "selection_operation": null, "program_edit": null,
-                "program_action": focused_variant(&actions, operation)},
-            "examples": {"program_action": program_resource_contracts()[operation]["example"]},
-            "program_usage": "Program-only action. Definitions use their step name; consumers resolve earlier definitions in the same lexical program/body scope."
+            "schemas": {"operation": null, "selection_operation": null, "program_edit": edit_schema,
+                "program_action": action_schema},
+            "examples": examples,
+            "program_usage": "Program-only form. An edit belongs inside an edit action with a count-checked target. Definitions use their step name; consumers resolve earlier definitions in the same lexical program/body scope."
         }));
     }
     let direct = focused_variant(&direct, operation).ok_or_else(|| UnknownOperation {

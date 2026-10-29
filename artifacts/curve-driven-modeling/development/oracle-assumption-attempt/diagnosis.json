@@ -1,0 +1,21 @@
+{
+  "phase": "development_before_source_freeze",
+  "executor": "explicit-reference",
+  "construction": "succeeded",
+  "workflow_status": "stopped_by_incorrect_closed_frame_oracle_assumption",
+  "failed_expected_point": [
+    131.56,
+    -0.05,
+    0.0
+  ],
+  "position_error": 0.00999999865889549,
+  "unchanged_position_volume_tolerance": 0.0002,
+  "incorrect_assumption": "closed sweep uses open resource local-X up and cubic derivative tangents",
+  "actual_contract": "closed sweep uses legacy polyline local-Y up and unit-chord-bisector ring tangents",
+  "corrected_recorded_curb_max_position_error": 7.735498286365328e-06,
+  "corrected_recorded_curb_volume_error": 2.3228323956236974e-06,
+  "engine_guards_or_tolerances_changed": false,
+  "right_post_count": 5,
+  "recovery_checks_executed": false,
+  "visual_review": false
+}

@@ -1049,6 +1049,18 @@ const CAPABILITY_UPGRADES: &[CapabilityUpgrade] = &[
             )
         },
     },
+    CapabilityUpgrade {
+        name: "curve_driven_modeling_v1",
+        diagnostic: "curve derivations and named construction consumers require curve_driven_modeling_v1 capability",
+        in_use: |state| {
+            uses_ledgers(
+                state,
+                uses_curve_driven,
+                uses_curve_driven,
+                uses_curve_driven,
+            )
+        },
+    },
 ];
 
 fn uses_dimensional_normal_charts<T: Serialize>(data: &T) -> bool {
@@ -3081,4 +3093,27 @@ fn uses_reusable_resources<T: Serialize>(data: &T) -> bool {
         }
     }
     visit(&serde_json::to_value(data).expect("typed resources serialize"))
+}
+
+fn uses_curve_driven<T: Serialize>(data: &T) -> bool {
+    fn visit(v: &serde_json::Value) -> bool {
+        match v {
+            serde_json::Value::Object(o) => {
+                matches!(
+                    o.get("kind").and_then(|v| v.as_str()),
+                    Some(
+                        "define_closed_curve"
+                            | "derive_curve"
+                            | "closed_sweep_resources"
+                            | "loft_resources"
+                            | "curve_repeat_resource"
+                            | "closed_curve_sweep"
+                    )
+                ) || o.values().any(visit)
+            }
+            serde_json::Value::Array(a) => a.iter().any(visit),
+            _ => false,
+        }
+    }
+    visit(&serde_json::to_value(data).expect("typed curve driven data serializes"))
 }

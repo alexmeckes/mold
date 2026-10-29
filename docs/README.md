@@ -35,6 +35,8 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 ### Construction and solid operations
 
+- [Curve-driven modeling](curve-driven-modeling.md): derived and closed curves, shared-path repetition and named-section lofts.
+
 - [Reusable curves and profiles](reusable-curves-profiles.md): named program definitions, sweep/profile consumers and f64 sample inspection.
 
 - [Profiles, holes and extrusion](profiles-and-holes.md)

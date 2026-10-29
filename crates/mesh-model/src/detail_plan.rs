@@ -16,6 +16,12 @@ pub(crate) fn sweep(
     params: &multi_sweep::Params,
 ) -> Result<OperationPlan, ModelError> {
     let out = multi_sweep::build(params)?;
+    append_sweep_output(source, out)
+}
+pub(crate) fn append_sweep_output(
+    source: &PolyMesh,
+    out: multi_sweep::Output,
+) -> Result<OperationPlan, ModelError> {
     let mut mesh = source.clone();
     let mut vertices = BTreeMap::new();
     let mut faces = BTreeMap::new();

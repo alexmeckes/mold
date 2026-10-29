@@ -1,6 +1,17 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [reusable curves and profiles](reusable-curves-profiles.md):
+Current work: [curve-driven modeling](curve-driven-modeling.md): f64
+trim/split/reverse derivations, closed cubic sweeps, named-curve repetition and
+named-profile lofts. The editable walkway passes baseline/changed variants on
+CPU reference and actual Apple M5 Pro / Metal with exact meshes, IDs, assemblies
+and GLBs. [Retained evidence](../artifacts/curve-driven-modeling/README.md) includes
+independent station/frame/volume/topology/opening checks, frozen source hashes,
+recovery and earlier rejected oracle assumptions. The unrelated consumer remains
+exact under fresh IDs. Final focused GPU tests, 311 Python tests and quick
+integration pass. Visual review remains unavailable; the full workspace runtime
+suite was not rerun. Optimization remains paused.
+
+Previous work: [reusable curves and profiles](reusable-curves-profiles.md):
 program-local f64 cubic paths and named planar sections shared by bounded sweep
 consumers. Shared section/path parameter edits regenerate dependent consumers
 while unrelated content remains exact under fresh allocation IDs. Both frozen

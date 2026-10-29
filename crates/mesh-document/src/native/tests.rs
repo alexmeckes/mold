@@ -120,6 +120,7 @@ fn native_capability_order_is_stable() {
             "vegetation_v1",
             "composable_plants_v1",
             "reusable_resources_v1",
+            "curve_driven_modeling_v1",
         ]
     );
 }
@@ -8751,5 +8752,142 @@ fn reusable_resources_capability_guards_abandoned_requests() {
             .unwrap()
             .to_string()
             .contains("reusable_resources_v1")
+    );
+}
+
+fn curve_driven_program() -> program::Program {
+    let mut p = reusable_resource_program();
+    p.steps.insert(
+        1,
+        program::Step {
+            name: "reversed".into(),
+            action: program::Action::DeriveCurve {
+                curve: "path".into(),
+                edit: crate::program_resources::CurveEdit::Reverse {},
+            },
+        },
+    );
+    p
+}
+#[test]
+fn curve_driven_capability_guards_all_forms_and_ledgers() {
+    let capability = "curve_driven_modeling_v1";
+    let mut commands = vec![Command::Operation {
+        operation: serde_json::from_value(
+            crate::schema::contracts()["closed_curve_sweep"]["example"].clone(),
+        )
+        .unwrap(),
+        output_prefix: None,
+    }];
+    for kind in [
+        "define_closed_curve",
+        "derive_curve",
+        "closed_sweep_resources",
+        "loft_resources",
+        "curve_repeat_resource",
+    ] {
+        let mut p = curve_driven_program();
+        let wire = crate::schema::program_resource_contracts()[kind]["example"].clone();
+        let action = if kind == "curve_repeat_resource" {
+            serde_json::from_value(serde_json::json!({"kind":"edit","target":{
+                "source":{"kind":"output","step":"tube","role":"faces"},"entity_kind":"face","min_count":1,"max_count":64
+            },"operation":wire})).unwrap()
+        } else {
+            serde_json::from_value(wire).unwrap()
+        };
+        p.steps = vec![program::Step {
+            name: "new_feature".into(),
+            action,
+        }];
+        let mut nested = p.clone();
+        nested.steps = vec![program::Step {
+            name: "body".into(),
+            action: program::Action::Body {
+                steps: p.steps.clone(),
+                outputs: Default::default(),
+            },
+        }];
+        for definition in [p, nested] {
+            commands.push(Command::DefineProgram {
+                program: definition.clone(),
+            });
+            for location in 0..3 {
+                let mut state = checkpoint();
+                state.capabilities = capabilities_before(capability);
+                let saved = Some(program::ProgramState {
+                    definition: definition.clone(),
+                    base: PolyMesh::default(),
+                });
+                match location {
+                    0 => state.content.program = saved,
+                    1 => state.history[0].before.program = saved,
+                    _ => state.history[0].after.program = saved,
+                }
+                let error = Document::from_json(&with_valid_checksum(state))
+                    .err()
+                    .unwrap()
+                    .to_string();
+                assert!(
+                    error.contains(capability),
+                    "{kind} content{location}: {error}"
+                );
+            }
+        }
+    }
+    for command in commands {
+        for location in 0..3 {
+            let mut state = checkpoint();
+            state.capabilities = capabilities_before(capability);
+            match location {
+                0 => state.history[0].commands = vec![command.clone()],
+                1 => state.requests.get_mut("box").unwrap().commands = vec![command.clone()],
+                _ => {
+                    state.history.clear();
+                    state.requests.get_mut("box").unwrap().commands = vec![command.clone()];
+                }
+            }
+            let error = Document::from_json(&with_valid_checksum(state))
+                .err()
+                .unwrap()
+                .to_string();
+            assert!(error.contains(capability), "ledger{location}: {error}");
+        }
+    }
+}
+#[test]
+fn curve_driven_capability_retains_abandoned_requests() {
+    let mut d = Document::new(PolyMesh::default()).unwrap();
+    d.apply_commands(
+        "curves",
+        vec![Command::DefineProgram {
+            program: curve_driven_program(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    d.undo().unwrap();
+    d.apply(
+        "branch",
+        vec![Operation::Primitive(mesh_model::Primitive::Box {
+            size: [1.; 3],
+        })],
+        &mut Reference,
+    )
+    .unwrap();
+    assert!(d.state.history.iter().all(|h| !uses_curve_driven(h)));
+    assert!(uses_curve_driven(d.state.requests.get("curves").unwrap()));
+    let saved = Document::from_json(&d.to_current_json().unwrap()).unwrap();
+    assert!(matches!(
+        saved.lookup_receipt("curves", &[]),
+        Err(DocumentError::RequestRetired)
+    ));
+    let mut state = d.state;
+    state.capabilities = capabilities_before("curve_driven_modeling_v1");
+    assert!(
+        Document::from_json(&with_valid_checksum(state))
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("curve_driven_modeling_v1")
     );
 }

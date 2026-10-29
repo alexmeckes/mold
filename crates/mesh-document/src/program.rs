@@ -87,6 +87,26 @@ pub enum Action {
     DefineCurve {
         spans: Vec<crate::program_resources::CurveSpan>,
     },
+    DefineClosedCurve {
+        spans: Vec<crate::program_resources::CurveSpan>,
+    },
+    DeriveCurve {
+        curve: String,
+        edit: crate::program_resources::CurveEdit,
+    },
+    ClosedSweepResources {
+        curve: String,
+        profile: String,
+        initial_up: [Scalar; 3],
+        twist_turns: i32,
+        #[serde(default)]
+        material: u32,
+    },
+    LoftResources {
+        sections: Vec<crate::program_resources::ResourceLoftSection>,
+        #[serde(default)]
+        material: u32,
+    },
     DefineProfile {
         outer: ProfileShape,
         holes: Vec<ProfileHole>,
@@ -899,6 +919,10 @@ pub enum Edit {
     CurveRepeat {
         params: Box<crate::program_detail::CurveRepeat>,
     },
+    CurveRepeatResource {
+        curve: String,
+        params: Box<crate::program_resources::CurveRepeatResource>,
+    },
     Subdivide {},
     SubdivideSemiSharp {
         decay: Scalar,
@@ -1610,7 +1634,7 @@ impl Edit {
             _ => None,
         }
     }
-    fn compile(&self, p: &Program) -> Result<SelectionOperation> {
+    pub(crate) fn compile(&self, p: &Program) -> Result<SelectionOperation> {
         Ok(match self {
             Self::QuadPatchReplace { params } => SelectionOperation::QuadPatchReplace {
                 params: Box::new(params.compile(p)?),
@@ -2573,6 +2597,12 @@ impl Edit {
                 target_selection: target_selection.clone(),
                 params: params.compile(p)?,
             },
+            Self::CurveRepeatResource { .. } => {
+                return Err(failure(
+                    None,
+                    "resource repeat requires a local program step",
+                ));
+            }
             Self::CurveRepeat { params } => SelectionOperation::CurveRepeat {
                 params: params.compile(p)?,
             },
@@ -2878,6 +2908,10 @@ impl Program {
                 match &step.action {
                     Action::DefineCurve { spans } => {
                         crate::program_resources::validate_curve(spans, self)?;
+                        resource_names.insert(step.name.clone());
+                    }
+                    Action::DefineClosedCurve { .. } | Action::DeriveCurve { .. } => {
+                        crate::program_resources::validate_definition(self, &step.name)?;
                         resource_names.insert(step.name.clone());
                     }
                     Action::DefineProfile { outer, holes } => {
@@ -3329,7 +3363,7 @@ impl Program {
                             }
                             edge.validate(&mesh_names)?;
                         }
-                        operation.compile(self)?;
+                        crate::program_resources::compile_edit(operation, self, &step.name)?;
                     }
                     _ => {
                         step.constructor(self)?;
@@ -3596,6 +3630,27 @@ impl Step {
     }
     fn constructor(&self, p: &Program) -> Result<Constructor> {
         match &self.action {
+            Action::ClosedSweepResources {
+                curve,
+                profile,
+                initial_up,
+                twist_turns,
+                material,
+            } => Ok(Constructor::Mechanical(
+                crate::program_resources::closed_sweep(
+                    p,
+                    &self.name,
+                    curve,
+                    profile,
+                    initial_up,
+                    *twist_turns,
+                    *material,
+                )?,
+            )),
+            Action::LoftResources { sections, material } => Ok(Constructor::Loft {
+                sections: crate::program_resources::loft(p, &self.name, sections)?,
+                material: *material,
+            }),
             Action::SweepResources {
                 curve,
                 profile,
@@ -3843,6 +3898,10 @@ impl Step {
             | Action::BuildingRoof { .. }
             | Action::StairFlights { .. }
             | Action::MultiSweep { .. }
+            | Action::DefineClosedCurve { .. }
+            | Action::DeriveCurve { .. }
+            | Action::ClosedSweepResources { .. }
+            | Action::LoftResources { .. }
             | Action::DefineCurve { .. }
             | Action::DefineProfile { .. }
             | Action::SweepResources { .. }
@@ -3943,7 +4002,8 @@ impl Step {
                 // Private selection namespace never collides with a step's output prefix.
                 let name = format!("target:{}", self.name);
                 c.selections.insert(name.clone(), selection);
-                let mut compiled = operation.compile(p)?;
+                let mut compiled =
+                    crate::program_resources::compile_edit(operation, p, &self.name)?;
                 crate::program_anatomy::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_surface_control::bind(operation, &mut compiled, c, &self.name)?;
                 crate::program_form_control::bind(operation, &mut compiled, c, &self.name)?;

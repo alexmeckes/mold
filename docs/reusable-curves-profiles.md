@@ -1,5 +1,9 @@
 # Reusable sampled curves and profiles
 
+For trim/split/reverse definitions, closed curves, named-path repetition and named
+section lofts, see [curve-driven modeling](curve-driven-modeling.md). The base
+open-curve and profile contracts below remain unchanged.
+
 Construction programs can define one authored cubic curve or planar profile and
 reuse it in later steps. Definitions retain f64 Scalar expressions; editing a
 shared parameter regenerates every dependent consumer. They do not allocate mesh

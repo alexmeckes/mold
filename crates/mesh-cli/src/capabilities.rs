@@ -105,7 +105,9 @@ pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
             "regular_polygon"
         ],
         "reusable_resources": {
-            "program_actions": ["define_curve", "define_profile", "sweep_resources", "append_profile_resource"],
+            "program_actions": ["define_curve", "define_profile", "sweep_resources", "append_profile_resource", "define_closed_curve", "derive_curve", "closed_sweep_resources", "loft_resources"],
+            "program_edits": ["curve_repeat_resource"],
+            "curve_driven_capability": "curve_driven_modeling_v1",
             "inspection": "inspect_program_curve",
             "native_capability": "reusable_resources_v1",
             "scope": "Earlier named definitions in the same program/body; no mesh IDs or output roles for definitions; consumers reuse existing ordinary geometry planners"

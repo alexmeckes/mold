@@ -133,5 +133,263 @@
       "kind": "append_profile_resource",
       "profile": "section"
     }
+  },
+  "define_closed_curve": {
+    "scope": "program_action_only",
+    "native_capability": "curve_driven_modeling_v1",
+    "guide": "docs/curve-driven-modeling.md",
+    "constraints": [
+      "Earlier-only references in the same lexical program/body scope. Definition steps allocate no mesh IDs and cannot be mesh targets. All definitions are validated even when unused.",
+      "Authored f64 arithmetic and source controls are preserved. Ordinary mesh consumers retain checked f32 boundaries and existing geometry guards. No adaptive resampling or implicit downsampling.",
+      "1..16 spans, 2..128 intervals/span, <=512 total intervals. Closing endpoint and seam tangent must match. Report.closed is true; no duplicated seam sample; sampled_length includes the closing chord."
+    ],
+    "example": {
+      "kind": "define_closed_curve",
+      "spans": [
+        {
+          "control_points": [
+            [
+              2,
+              0,
+              0
+            ],
+            [
+              2,
+              1,
+              0
+            ],
+            [
+              1,
+              2,
+              0
+            ],
+            [
+              0,
+              2,
+              0
+            ]
+          ],
+          "segments": 4
+        },
+        {
+          "control_points": [
+            [
+              0,
+              2,
+              0
+            ],
+            [
+              -1,
+              2,
+              0
+            ],
+            [
+              -2,
+              1,
+              0
+            ],
+            [
+              -2,
+              0,
+              0
+            ]
+          ],
+          "segments": 4
+        },
+        {
+          "control_points": [
+            [
+              -2,
+              0,
+              0
+            ],
+            [
+              -2,
+              -1,
+              0
+            ],
+            [
+              -1,
+              -2,
+              0
+            ],
+            [
+              0,
+              -2,
+              0
+            ]
+          ],
+          "segments": 4
+        },
+        {
+          "control_points": [
+            [
+              0,
+              -2,
+              0
+            ],
+            [
+              1,
+              -2,
+              0
+            ],
+            [
+              2,
+              -1,
+              0
+            ],
+            [
+              2,
+              0,
+              0
+            ]
+          ],
+          "segments": 4
+        }
+      ]
+    }
+  },
+  "derive_curve": {
+    "scope": "program_action_only",
+    "native_capability": "curve_driven_modeling_v1",
+    "guide": "docs/curve-driven-modeling.md",
+    "constraints": [
+      "Earlier-only references in the same lexical program/body scope. Definition steps allocate no mesh IDs and cannot be mesh targets. All definitions are validated even when unused.",
+      "Authored f64 arithmetic and source controls are preserved. Ordinary mesh consumers retain checked f32 boundaries and existing geometry guards. No adaptive resampling or implicit downsampling.",
+      "Trim uses recipe-local {span,t} endpoints in increasing non-wrapping order. Split requires an interior point and side before/after; two actions produce both halves. Reverse reverses control/span order and preserves open/closed status.",
+      "Immutable de Casteljau f64 arithmetic; each surviving span retains its parent authored interval count, including partial spans. Empty domains and unsupported closure reject; no source mutation."
+    ],
+    "example": {
+      "kind": "derive_curve",
+      "curve": "path",
+      "edit": {
+        "kind": "trim",
+        "start": {
+          "span": 0,
+          "t": 0.25
+        },
+        "end": {
+          "span": 0,
+          "t": 0.75
+        }
+      }
+    }
+  },
+  "closed_sweep_resources": {
+    "scope": "program_action_only",
+    "native_capability": "curve_driven_modeling_v1",
+    "guide": "docs/curve-driven-modeling.md",
+    "constraints": [
+      "Earlier-only references in the same lexical program/body scope. Definition steps allocate no mesh IDs and cannot be mesh targets. All definitions are validated even when unused.",
+      "Authored f64 arithmetic and source controls are preserved. Ordinary mesh consumers retain checked f32 boundaries and existing geometry guards. No adaptive resampling or implicit downsampling.",
+      "Requires a closed named curve and profile. Exactly3..64 samples, no implicit reduction; integer twist_turns in -10..10 subject to unchanged per-interval twist guard.",
+      "Uses closed_curve_sweep; averaged polyline tangent frames, initial_up is local Y. Full cycle shares seam vertices; no end caps."
+    ],
+    "example": {
+      "kind": "closed_sweep_resources",
+      "curve": "loop",
+      "profile": "section",
+      "initial_up": [
+        0,
+        0,
+        1
+      ],
+      "twist_turns": 0,
+      "material": 0
+    }
+  },
+  "loft_resources": {
+    "scope": "program_action_only",
+    "native_capability": "curve_driven_modeling_v1",
+    "guide": "docs/curve-driven-modeling.md",
+    "constraints": [
+      "Earlier-only references in the same lexical program/body scope. Definition steps allocate no mesh IDs and cannot be mesh targets. All definitions are validated even when unused.",
+      "Authored f64 arithmetic and source controls are preserved. Ordinary mesh consumers retain checked f32 boundaries and existing geometry guards. No adaptive resampling or implicit downsampling.",
+      "2..32 named profile sections with explicit orthonormal frames and per-loop seam offsets; preserves existing loft matching, precision, winding, material/UV and intersection contracts."
+    ],
+    "example": {
+      "kind": "loft_resources",
+      "sections": [
+        {
+          "profile": "section",
+          "origin": [
+            0,
+            0,
+            0
+          ],
+          "axis_u": [
+            1,
+            0,
+            0
+          ],
+          "axis_v": [
+            0,
+            1,
+            0
+          ],
+          "seam_offsets": []
+        },
+        {
+          "profile": "section",
+          "origin": [
+            0,
+            0,
+            2
+          ],
+          "axis_u": [
+            1,
+            0,
+            0
+          ],
+          "axis_v": [
+            0,
+            1,
+            0
+          ],
+          "seam_offsets": []
+        }
+      ],
+      "material": 0
+    }
+  },
+  "curve_repeat_resource": {
+    "scope": "program_edit_only",
+    "native_capability": "curve_driven_modeling_v1",
+    "guide": "docs/curve-driven-modeling.md",
+    "constraints": [
+      "Earlier-only references in the same lexical program/body scope. Definition steps allocate no mesh IDs and cannot be mesh targets. All definitions are validated even when unused.",
+      "Authored f64 arithmetic and source controls are preserved. Ordinary mesh consumers retain checked f32 boundaries and existing geometry guards. No adaptive resampling or implicit downsampling.",
+      "Primary target is a count-checked complete-component face selection. Requires an open curve and2..257 samples. Distances and orientations follow the sampled polyline with existing count/spacing, margins, source frame, transport and overlap guards."
+    ],
+    "example": {
+      "kind": "curve_repeat_resource",
+      "curve": "path",
+      "params": {
+        "distribution": {
+          "Count": {
+            "count": 2
+          }
+        },
+        "start_margin": 0,
+        "end_margin": 0,
+        "anchor": [
+          0,
+          0,
+          0
+        ],
+        "source_forward": [
+          0,
+          0,
+          1
+        ],
+        "source_up": [
+          0,
+          1,
+          0
+        ],
+        "orientation": "Fixed",
+        "keep_original": false
+      }
+    }
   }
 }

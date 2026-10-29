@@ -1,0 +1,14 @@
+Command: cargo test -p mesh-model --lib sweep::closed_resource_tests --locked
+Executor: CPU diagnostic/reference; debug Rust unit tests.
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 21.34s
+     Running unittests src/lib.rs (target/debug/deps/mesh_model-564e502541d96a78)
+
+running 2 tests
+test sweep::closed_resource_tests::owned_closed_sweep_shares_seam_and_preserves_existing_geometry ... ok
+test sweep::closed_resource_tests::holed_full_turn_constructor_has_shared_oriented_seam_and_preserves_attributes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 240 filtered out; finished in 3.56s
+
+
+Exit status: 0

@@ -140,7 +140,10 @@ pub fn describe_operation(operation: &str) -> Result<Value> {
         result["preflight_supported"] = json!(false);
         result["detailed_patch_support"] = json!(false);
         result["inspection_envelope"] = Value::Null;
-        if operation == "define_curve" {
+        if matches!(
+            operation,
+            "define_curve" | "define_closed_curve" | "derive_curve"
+        ) {
             let requests = serde_json::to_value(schemars::schema_for!(Request))?;
             result["schemas"]["inspection_request"] = mesh_document::schema::focused_schema(
                 &requests,

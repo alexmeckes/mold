@@ -1,5 +1,23 @@
 # Recorded verification
 
+The [curve-driven walkway workflow](../artifacts/curve-driven-modeling/README.md)
+passes baseline and shared bend/rail-section edits on explicit CPU reference and
+actual Apple M5 Pro / Metal, with exact source meshes, IDs, assemblies and GLBs.
+Independent cubic/trim/reverse stations, repetition frames, loft dimensions and
+volumes, closed seam topology, scoped opening clearance and sampled vertical gaps
+pass the frozen bounds. Maximum position error is 7.735498286365328e-6 and volume
+error is 2.3228323956236974e-6 under the unchanged 0.0002 bounds. One unrelated
+consumer retains exact geometry, connectivity, attributes and placement under
+fresh IDs. **7 authored-curve model tests, 2 closed-sweep tests, 10 document tests,
+4 focused native/prefix/order tests, 2 CLI tests, 2 final Metal GPU tests and 311
+Python tests** pass, plus format, strict Clippy, release build and reference smoke.
+The frozen workflow verifies 940 source hashes and its executable hash; earlier
+developmental oracle rejection and the final nearest-f32 presentation-frame check
+remain documented. Source Y-up maps through one rigid assembly transform to the
+viewer's Z-up and the exporter's glTF Y-up. Visual review was unavailable because
+local browser use is disabled in Work settings; no visual acceptance is claimed.
+The full workspace runtime suite was not rerun. Optimization remains paused.
+
 The [reusable curves/profile workflow](../artifacts/reusable-curves-profiles/README.md)
 passes two shared-resource variants on explicit CPU reference and actual Apple
 M5 Pro / Metal with exact meshes, IDs, assemblies and GLBs. Independent sampled

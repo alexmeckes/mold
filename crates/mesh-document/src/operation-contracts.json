@@ -16173,5 +16173,71 @@
         }
       }
     }
+  },
+  "closed_curve_sweep": {
+    "selection": "appending owned profile constructor; no selection wrapper",
+    "native_capability": "curve_driven_modeling_v1",
+    "constraints": [
+      "3..64 finite cyclic path stations with no repeated endpoint. Uses unchanged closed_sweep precision, topology, intersection, frame and resource contracts.",
+      "Profile supports existing named holes. Initial_up projects to local Y. Frames use averaged polyline chord tangents and distributed holonomy correction, not analytic cubic tangents.",
+      "Twist is integral full turns, magnitude at most 3600 degrees and at most90 degrees per interval. Actual ring at the seam is shared.",
+      "CPU profile/frame/topology setup emits source-free generated recipes; configured executor constructs and readback validation gates publication."
+    ],
+    "face_roles": [
+      "faces",
+      "outer_walls",
+      "hole_walls",
+      "hole_walls.<name>",
+      "surfaces.edge_<i>"
+    ],
+    "example": {
+      "kind": "closed_curve_sweep",
+      "parameters": {
+        "profile": {
+          "outer": {
+            "kind": "rectangle",
+            "center": [
+              0,
+              0
+            ],
+            "size": [
+              0.25,
+              0.25
+            ]
+          },
+          "holes": []
+        },
+        "path": [
+          [
+            2,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            0
+          ],
+          [
+            -2,
+            0,
+            0
+          ],
+          [
+            0,
+            -2,
+            0
+          ]
+        ],
+        "initial_up": [
+          0,
+          0,
+          1
+        ],
+        "twist_degrees": 0,
+        "material": 0
+      }
+    },
+    "example_context": "Standalone appending constructor; valid on an empty mesh."
   }
 }

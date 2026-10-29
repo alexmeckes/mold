@@ -804,4 +804,67 @@ mod resource_discovery_tests {
             .unwrap();
         }
     }
+    #[test]
+    fn curve_driven_discovery_and_inspection_keep_program_forms_explicit() {
+        let mut session = Session::new(true).unwrap();
+        let original = session.document.to_json().unwrap();
+        let contracts = mesh_document::schema::program_resource_contracts();
+        let p:mesh_document::program::Program=serde_json::from_value(json!({"version":1,"parameters":{},"steps":[
+            {"name":"loop","action":contracts["define_closed_curve"]["example"]},
+            {"name":"backward","action":{"kind":"derive_curve","curve":"loop","edit":{"kind":"reverse"}}}
+        ]})).unwrap();
+        for name in ["loop", "backward"] {
+            let r = session
+                .execute(Request::InspectProgramCurve {
+                    program: p.clone(),
+                    name: name.into(),
+                })
+                .unwrap();
+            assert_eq!(r["published"], false);
+            assert_eq!(r["report"]["closed"], true);
+            assert_eq!(r["report"]["samples"].as_array().unwrap().len(), 16);
+        }
+        for kind in [
+            "define_closed_curve",
+            "derive_curve",
+            "closed_sweep_resources",
+            "loft_resources",
+            "curve_repeat_resource",
+        ] {
+            let r = session
+                .execute(Request::DescribeOperation {
+                    operation: kind.into(),
+                })
+                .unwrap();
+            assert_eq!(r["preflight_supported"], false);
+            assert!(r["schemas"]["operation"].is_null());
+            if kind == "curve_repeat_resource" {
+                assert!(r["schemas"]["program_action"].is_null());
+                assert_eq!(
+                    r["schemas"]["program_edit"]["properties"]["kind"]["const"],
+                    kind
+                );
+                serde_json::from_value::<mesh_document::program::Edit>(
+                    r["examples"]["program_edit"].clone(),
+                )
+                .unwrap();
+            } else {
+                assert!(r["schemas"]["program_edit"].is_null());
+                serde_json::from_value::<mesh_document::program::Action>(
+                    r["examples"]["program_action"].clone(),
+                )
+                .unwrap();
+            }
+        }
+        let direct = session
+            .execute(Request::DescribeOperation {
+                operation: "closed_curve_sweep".into(),
+            })
+            .unwrap();
+        serde_json::from_value::<mesh_model::Operation>(
+            direct["examples"]["direct_operation"].clone(),
+        )
+        .unwrap();
+        assert_eq!(session.document.to_json().unwrap(), original);
+    }
 }

@@ -1,0 +1,248 @@
+{
+  "checks": {
+    "deck": {
+      "counts": [
+        52,
+        100,
+        50
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 1.2802826627768817,
+      "max_station_section_frame_error": 1.1342059700325535e-06,
+      "expected_volume": 1.280282629900421,
+      "volume_error": 3.2876460664965634e-08,
+      "source_up": "Y",
+      "assembly_up": "Z",
+      "nearest_f32_presentation_frame_checked": true,
+      "negative_displacement_calibration_rejected": true,
+      "sampled_post_vertical_gap": 0.014999997019767758
+    },
+    "rail_left": {
+      "counts": [
+        52,
+        100,
+        50
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.021947618466274542,
+      "max_station_section_frame_error": 1.4887439192534657e-06,
+      "expected_volume": 0.021947702226864325,
+      "volume_error": 8.376058978354362e-08,
+      "source_up": "Y",
+      "assembly_up": "Z",
+      "nearest_f32_presentation_frame_checked": true,
+      "negative_displacement_calibration_rejected": true
+    },
+    "rail_before": {
+      "counts": [
+        52,
+        100,
+        50
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.008752512052351051,
+      "max_station_section_frame_error": 1.8097570801955953e-06,
+      "expected_volume": 0.008752513359269258,
+      "volume_error": 1.306918207336083e-09,
+      "source_up": "Y",
+      "assembly_up": "Z",
+      "nearest_f32_presentation_frame_checked": true,
+      "negative_displacement_calibration_rejected": true
+    },
+    "rail_after": {
+      "counts": [
+        52,
+        100,
+        50
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.00875250319397193,
+      "max_station_section_frame_error": 4.0180051570359865e-06,
+      "expected_volume": 0.008752513359269316,
+      "volume_error": 1.0165297385095196e-08,
+      "source_up": "Y",
+      "assembly_up": "Z",
+      "nearest_f32_presentation_frame_checked": true,
+      "negative_displacement_calibration_rejected": true
+    },
+    "posts_left": {
+      "counts": [
+        40,
+        60,
+        30
+      ],
+      "components": 5,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 10,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.03839944366110615,
+      "sampled_path_length": 6.098276133552694,
+      "repeat_spacing": 1.3995690333881734,
+      "transport_up": [
+        0,
+        1,
+        0
+      ],
+      "copies": 5,
+      "max_station_section_frame_error": 3.209204265886001e-06,
+      "expected_volume": 0.0384,
+      "volume_error": 5.563388938492619e-07,
+      "source_up": "Y",
+      "assembly_up": "Z",
+      "nearest_f32_presentation_frame_checked": true,
+      "negative_displacement_calibration_rejected": true
+    },
+    "posts_right": {
+      "counts": [
+        32,
+        48,
+        24
+      ],
+      "components": 4,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 8,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.030719239649106722,
+      "sampled_path_length": 6.098276133552694,
+      "repeat_spacing": 1.8660920445175646,
+      "transport_up": [
+        0,
+        1,
+        0
+      ],
+      "copies": 4,
+      "max_station_section_frame_error": 3.1051326914166566e-06,
+      "expected_volume": 0.030719999999999997,
+      "volume_error": 7.603508932751968e-07,
+      "source_up": "Y",
+      "assembly_up": "Z",
+      "nearest_f32_presentation_frame_checked": true,
+      "negative_displacement_calibration_rejected": true,
+      "opening_longitudinal_clearance": 0.2543548583984374
+    },
+    "supports": {
+      "counts": [
+        40,
+        60,
+        30
+      ],
+      "components": 5,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 10,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.1976319231924415,
+      "sampled_path_length": 6.098276133552694,
+      "repeat_spacing": 1.3995690333881734,
+      "transport_up": [
+        0,
+        1,
+        0
+      ],
+      "copies": 5,
+      "max_station_section_frame_error": 4.010704500956308e-06,
+      "expected_volume": 0.19763333333333338,
+      "volume_error": 1.4101408918887337e-06,
+      "source_up": "Y",
+      "assembly_up": "Z",
+      "nearest_f32_presentation_frame_checked": true,
+      "negative_displacement_calibration_rejected": true,
+      "sampled_deck_vertical_gap": 0.02500000894069676
+    },
+    "curb": {
+      "counts": [
+        192,
+        576,
+        384
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 0,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.2044176130616311,
+      "max_station_section_frame_error": 7.735498286365328e-06,
+      "expected_volume": 0.20441529022923546,
+      "volume_error": 2.3228323956236974e-06,
+      "source_up": "Y",
+      "assembly_up": "Z",
+      "nearest_f32_presentation_frame_checked": true,
+      "negative_displacement_calibration_rejected": true
+    },
+    "unrelated": {
+      "counts": [
+        28,
+        52,
+        26
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.18000000983476694,
+      "max_station_section_frame_error": 5.960464483090178e-09,
+      "expected_volume": 0.17999999999999997,
+      "volume_error": 9.834766973026987e-09,
+      "source_up": "Y",
+      "assembly_up": "Z",
+      "nearest_f32_presentation_frame_checked": true,
+      "negative_displacement_calibration_rejected": true
+    }
+  },
+  "checkpoint": {
+    "bytes": 949642,
+    "discarded_redo_entries": 0,
+    "discarded_undo_entries": 1,
+    "document_id": "39d4c345df569b30e1f267652cc4a606",
+    "historical_replay_retained": false,
+    "history_policy": "current_state",
+    "retired_requests": 1,
+    "revision": 1,
+    "file": {
+      "bytes": 949642,
+      "sha256": "f58283addf626f05f90ddd4a2344cc85bd785dedd9489525ab446b9de49901fd",
+      "path": "editable.native.json.gz",
+      "compressed_bytes": 43710
+    },
+    "scope": "Same save_current policy for both cases; exact mesh/IDs/revision restored, accumulated history intentionally omitted in copy"
+  },
+  "recovery": {
+    "exact_saved_mesh_and_ids": true,
+    "exact_saved_revision": 1,
+    "exact_assembly": true,
+    "retired_request_rejected": true,
+    "retired_request_count": 1,
+    "history_base_revision": 1,
+    "undo_redo_unavailable": true,
+    "history_policy": "current_state; historical requests retained as rejection barriers"
+  },
+  "glb": {
+    "full": {
+      "bytes": 155400,
+      "meshes": 9,
+      "sha256": "6af41d3a115ae9a0d7ec305bf593cc9fadb8f8168f570eb948e6954a24cd8ffc"
+    }
+  },
+  "private_preview_commit": true,
+  "live_undo_redo_after_save": true,
+  "live_replay_after_save": true
+}

@@ -1,0 +1,13 @@
+{
+  "README.md": "01f89f589f3c16f86a9d1cdcff276979d819bcebae12f1b720f50dddac042b4d",
+  "baseline-geometry-check/assembly.json": "71616058c9e7bdcba5e16fbc701c4976e6e959fdcbcf026768f9aec5aedeff4e",
+  "baseline-geometry-check/checks.json": "08429a5235e2b89307e4130c221f3700d1973467519c61b44e4696940ff6642d",
+  "baseline-geometry-check/protocol.jsonl.gz": "9976f1f3ef2139fc7dc5ba358c936eb2787e8e9b2429a104f948cc5a367862aa",
+  "baseline-geometry-check/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "oracle-assumption-attempt/diagnosis.json": "505f502b75ac300ce887af162081830cb53f42e2436642fbd1f9544ff126792d",
+  "oracle-assumption-attempt/diagnostic/protocol.jsonl.gz": "23dd66723d0556375946adb6fdb7f47428cf3f6a1529c33c7c9c888f7c8f8224",
+  "oracle-assumption-attempt/diagnostic/report.json": "d453f60a2daa57da3ea7472011c629450da091184d25d0712b1f29f61643f72e",
+  "oracle-assumption-attempt/diagnostic/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "oracle-assumption-attempt/reference/protocol.jsonl.gz": "f79cfd5855438938ba499ab5c9d0b4ddfdeef345a30a79277cc4c53f24baf463",
+  "oracle-assumption-attempt/reference/stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

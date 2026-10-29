@@ -849,3 +849,21 @@ steps in the same scope; body definitions cannot capture outer resources.
 `inspect_program_curve` accepts a complete program and definition name, returning
 CPU f64 samples without changing the document. Mesh consumers keep the existing
 ordinary f32 geometry boundary. Native recovery requires `reusable_resources_v1`.
+
+
+### Derived curves and construction consumers
+
+[Curve-driven modeling](curve-driven-modeling.md) extends named resources with
+`derive_curve` (trim, one side of a split, or reverse) and `define_closed_curve`.
+Addresses are recipe-local span indices and f64 Scalar parameters. Split both
+halves through two derived definitions; source definitions are immutable.
+Closed sampling emits no duplicate endpoint. The inspector reports `closed` and
+includes the closing chord in sampled length.
+
+Discover `closed_sweep_resources`, `loft_resources` and the program edit
+`curve_repeat_resource`; their independent schemas distinguish actions from edits.
+These consumers retain the existing sample budgets and never silently downsample.
+Closed sweep frames use averaged chord tangents with projected `initial_up` as
+local Y; open cubic sweeps use cubic tangents with projected `up` as local X.
+The direct `closed_curve_sweep` constructor takes an explicit sampled cyclic path.
+Native recovery requires `curve_driven_modeling_v1`.

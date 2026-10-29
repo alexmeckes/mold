@@ -1,0 +1,375 @@
+{
+  "parts": [
+    {
+      "name": "deck",
+      "selection": "deck.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "rail_left",
+      "selection": "rail_left.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "rail_before",
+      "selection": "rail_before.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "rail_after",
+      "selection": "rail_after.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "posts_left",
+      "selection": "posts_left.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "posts_right",
+      "selection": "posts_right.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "supports",
+      "selection": "supports.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "curb",
+      "selection": "curb.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    },
+    {
+      "name": "unrelated",
+      "selection": "unrelated.faces",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "sockets": {}
+    }
+  ],
+  "instances": [
+    {
+      "name": "deck",
+      "part": "deck",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -16,
+            0,
+            0
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "rail_left",
+      "part": "rail_left",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -32,
+            0.8,
+            0.9
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "rail_before",
+      "part": "rail_before",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -48,
+            -0.8,
+            0.9
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "rail_after",
+      "part": "rail_after",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -64,
+            -0.8,
+            0.9
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "posts_left",
+      "part": "posts_left",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -80,
+            0.8,
+            0.09
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "posts_right",
+      "part": "posts_right",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -96,
+            -0.8,
+            0.09
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "supports",
+      "part": "supports",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -112,
+            0,
+            -0.8
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "curb",
+      "part": "curb",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -125,
+            -0.7,
+            -0.1
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "name": "unrelated",
+      "part": "unrelated",
+      "placement": {
+        "kind": "frame",
+        "frame": {
+          "translation": [
+            -144,
+            -2.5,
+            -1.5
+          ],
+          "rotation": [
+            [
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

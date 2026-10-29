@@ -1203,6 +1203,13 @@ pub enum Operation {
         wall: f32,
         floor: f32,
     },
+    ClosedCurveSweep {
+        profile: Profile,
+        path: Vec<[f32; 3]>,
+        initial_up: [f32; 3],
+        twist_degrees: f32,
+        material: u32,
+    },
     ClosedSweep {
         face: FaceId,
         path: Vec<[f32; 3]>,
@@ -2777,6 +2784,7 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 | Operation::Conform { .. }
                 | Operation::ConformSurface { .. }
                 | Operation::MultiSweep { .. }
+                | Operation::ClosedCurveSweep { .. }
                 | Operation::ShellFinish { .. }
                 | Operation::FittedPanel { .. }
                 | Operation::PanelSeat { .. }
@@ -3242,6 +3250,22 @@ pub fn plan(source: &PolyMesh, operation: &Operation) -> Result<OperationPlan, M
                 &mut recipes,
                 &mut provenance,
             )?);
+        }
+        Operation::ClosedCurveSweep {
+            profile,
+            path,
+            initial_up,
+            twist_degrees,
+            material,
+        } => {
+            return sweep::append_closed(
+                source,
+                profile,
+                path,
+                *initial_up,
+                *twist_degrees,
+                *material,
+            );
         }
         Operation::ClosedSweep {
             face,
