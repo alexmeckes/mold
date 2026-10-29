@@ -1,0 +1,14 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.55s
+     Running tests/sweep.rs (target/release/deps/sweep-472e7a6acdba6e21)
+
+running 6 tests
+test sparse_twist_aliasing_and_long_path_coordinate_distortion_reject ... ok
+test unsupported_profile_plane_and_self_contact_fail_atomically ... ok
+test oblique_frames_twist_and_uv_seams_are_explicit ... ok
+test invalid_paths_up_and_unrepresentable_positions_reject_without_mutation ... ok
+test straight_hollow_sweep_has_analytic_volume_and_named_boundaries ... ok
+test bent_hollow_path_remains_closed_and_keeps_void ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

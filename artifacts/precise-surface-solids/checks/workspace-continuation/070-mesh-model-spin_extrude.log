@@ -1,0 +1,17 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.70s
+     Running tests/spin_extrude.rs (target/release/deps/spin_extrude-eb181209bbfc5a30)
+
+running 9 tests
+test oversized_source_rejects_triangle_work_before_geometry_validation ... ok
+test oversized_edge_table_rejects_before_source_validation ... ok
+test arbitrary_axis_matches_rodrigues_rotation_at_each_sample ... ok
+test invalid_inputs_fail_without_mutating_source ... ok
+test candidate_contact_with_source_and_screw_overlap_are_rejected ... ok
+test signed_quarter_turn_has_independent_radii_positions_area_and_frontier ... ok
+test equivalent_axis_centers_preserve_samples_or_reject_unsafe_frame_atomically ... ok
+test loop_winding_is_selection_order_independent_and_attributes_are_explicit ... ok
+test screw_full_and_multiple_turns_stay_open_and_use_signed_axis_travel ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+

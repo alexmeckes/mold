@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.54s
+     Running tests/repetition_subdivision.rs (target/release/deps/repetition_subdivision-bd8cf6882f0ef0dd)
+
+running 5 tests
+test mirror_reverses_winding_preserves_metadata_and_never_welds ... ok
+test binary_crease_boundary_and_uv_masks_are_explicit ... ok
+test arrays_have_explicit_counts_and_reject_contacts_and_partial_components ... ok
+test support_loop_controls_subdivision_band_and_large_offset_rounding_is_rejected ... ok
+test catmull_clark_cube_independent_masks_and_complete_quad_topology ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+

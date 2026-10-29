@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.63s
+     Running tests/quad_inset_band.rs (target/release/deps/quad_inset_band-acf7524f31029651)
+
+running 5 tests
+test invalid_or_unresolved_plans_leave_source_unchanged ... ok
+test nonplanar_chart_and_local_normal_offsets_are_independently_evaluated ... ok
+test outer_corner_fields_retain_bits_across_extreme_dynamic_ranges ... ok
+test planar_nested_rings_have_independent_counts_areas_and_fields ... ok
+test closed_ellipsoid_eye_and_lip_cages_survive_two_smooth_subdivisions ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.81s
+

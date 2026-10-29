@@ -1,0 +1,10 @@
+    Finished `release` profile [optimized] target(s) in 0.05s
+     Running unittests src/bin/mesh-surface.rs (target/release/deps/mesh_surface-0e27d5b3098f2f0d)
+
+running 3 tests
+test tests::bounded_options ... ok
+test tests::materialized_oracle_proves_spread_and_unique_target ... ok
+test tests::offset_objective_is_nonzero ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

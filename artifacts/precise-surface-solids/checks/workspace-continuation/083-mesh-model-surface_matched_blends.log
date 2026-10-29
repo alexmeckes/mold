@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.67s
+     Running tests/surface_matched_blends.rs (target/release/deps/surface_matched_blends-e61b449fc7a7f272)
+
+running 4 tests
+test invalid_controls_anchors_counts_grazing_planes_and_precision_reject_without_changes ... ok
+test bridge_angle_oracle_uses_boundary_triangle_normals_and_all_endpoints_are_reused ... ok
+test fill_derived_height_has_independent_center_and_source_attributes ... ok
+test bridge_derives_symmetric_shoulder_from_adjacent_frustum_planes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+

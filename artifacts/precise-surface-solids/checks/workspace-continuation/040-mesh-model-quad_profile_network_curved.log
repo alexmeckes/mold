@@ -1,0 +1,11 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.38s
+     Running tests/quad_profile_network_curved.rs (target/release/deps/quad_profile_network_curved-4557623fc86df384)
+
+running 3 tests
+test invalid_curved_controls_reject_atomically ... ok
+test linear_controls_preserve_refined_body_rails_and_floor_poles ... ok
+test curved_sections_and_smooth_fades_sample_physical_coordinates ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+

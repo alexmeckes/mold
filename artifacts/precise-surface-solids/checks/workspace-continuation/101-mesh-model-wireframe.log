@@ -1,0 +1,18 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.85s
+     Running tests/wireframe.rs (target/release/deps/wireframe-1b1a7786ba706671)
+
+running 10 tests
+test acute_and_nearly_straight_miters_reject_bad_conditioning ... ok
+test tiny_features_far_from_origin_reject_precision_loss ... ok
+test nearly_collapsed_apertures_reaudit_every_target_at_final_feature_scale ... ok
+test rejected_inputs_are_atomic_and_budgeted ... ok
+test single_face_has_exact_aperture_perimeter_volume_and_winding ... ok
+test retained_disconnected_geometry_is_exact_and_candidate_collisions_reject ... ok
+test triangulated_and_convex_polygon_inputs_work_in_an_arbitrary_plane ... ok
+test holed_faces_and_disconnected_selection_reject_and_mixed_channels_follow_owner ... ok
+test affine_channels_material_and_original_edge_policies_transfer_explicitly ... ok
+test planar_quad_grid_is_one_solid_with_uniform_internal_and_outer_bars ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+

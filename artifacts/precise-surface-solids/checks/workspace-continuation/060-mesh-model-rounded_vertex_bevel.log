@@ -1,0 +1,19 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.80s
+     Running tests/rounded_vertex_bevel.rs (target/release/deps/rounded_vertex_bevel-878b3794479520ac)
+
+running 11 tests
+test rejects_unsupported_parameters_fans_precision_and_resource_bounds_atomically ... ok
+test rejects_extent_tolerated_nonplanarity_and_stored_quad_diagonals_atomically ... ok
+test generated_chart_blends_color_seams_and_preserves_optional_source_uv1_coverage ... ok
+test unrelated_closed_component_is_preserved_exactly ... ok
+test retained_affine_fields_remote_entities_and_generated_chart_policies ... ok
+test large_cancelling_uvs_use_f64_arithmetic_and_distant_origin_high_sampling_rejects ... ok
+test affine_trihedral_corner_support_and_disjoint_composition ... ok
+test sampled_boundary_joins_converge_to_analytic_source_plane_tangency ... ok
+test samples_quadratic_surface_with_nonplanar_curvature_and_converging_volume ... ok
+test all_eight_corners_compose_and_ill_conditioned_fans_reject ... ok
+test shallow_game_prop_box_supports_all_corner_rounding_at_both_parameter_values ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.52s
+

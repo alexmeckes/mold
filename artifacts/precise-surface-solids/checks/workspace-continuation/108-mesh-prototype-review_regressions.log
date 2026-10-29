@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized] target(s) in 0.06s
+     Running tests/review_regressions.rs (target/release/deps/review_regressions-0a33746b635ecfc2)
+
+running 2 tests
+test rejected_conflict_does_not_modify_existing_branch ... ok
+test closed_surface_all_edge_orientations_and_seams ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+

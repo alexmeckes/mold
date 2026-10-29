@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.58s
+     Running tests/quad_bevel_route.rs (target/release/deps/quad_bevel_route-9eb3734cfabbd5f1)
+
+running 5 tests
+test pole_parity_changes_spokes_and_all_outputs_resolve ... ok
+test compact_three_sample_patch_and_invalid_layouts ... ok
+test closed_four_corner_loop_has_no_endpoint_fans ... ok
+test s_route_support_spacing_and_bias_change_real_cage_shape ... ok
+test turning_progressive_route_is_local_all_quad_and_keeps_outside_fields ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.39s
+

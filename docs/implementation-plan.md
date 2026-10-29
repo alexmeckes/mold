@@ -1,6 +1,29 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [connected surface modeling](connected-surface-modeling.md) is
+Current work: [precise surface solids](precise-surface-solids.md) implement explicit
+f64 quad shelling, rigid component placement and audited local-coordinate GLB
+export. The [original canopy](../artifacts/precise-surface-solids/README.md) passes
+both original parameter sets on CPU reference and actual Apple M5 Pro / Metal,
+with exact meshes, IDs and GLBs. Independent checks cover closed topology,
+coordinates, area, volume, thickness, export connectivity/winding and recovery.
+Exported paired-normal thickness error peaks at 1.4218709798452522e-7 under the
+unchanged 8e-7 gate. The original ordinary-f32 shell continues to reject under
+unchanged guards; the precise path is explicit and preserves authored controls.
+
+Programs are baked before precise entry. Independent parts are constructed and
+staged first to avoid temporary source contact; retained operands and final
+coordinates stay unchanged. Precise Scalar programs remain unsupported. Export
+tolerance covers f64 evaluation of serialized transforms; f32 consumer arithmetic
+has a separate diagnostic. Old precise native recovery passes typed-bit and
+envelope checks. Browser review is unavailable, and optimization remains paused.
+Broader surface-fitting and production closed-solid limitations below remain open.
+Final verification covers all 442 workspace test executables across the original
+run and continuation: 2,274 Rust tests pass and six existing manual diagnostics
+are ignored. Doc tests, 335 Python tests, strict Clippy, release build and
+reference/Metal smoke pass. A stale chamfer test reproduced on the parent commit
+was corrected to match its existing crease contract; geometry guards are unchanged.
+
+Previous work: [connected surface modeling](connected-surface-modeling.md) is
 **partially accepted**. Opt-in quad rail/open sheets, declared variable-section
 rows and exact welded open-chain lofts are implemented with document, program and
 native interfaces. The [retained evidence](../artifacts/connected-surface-modeling/README.md)

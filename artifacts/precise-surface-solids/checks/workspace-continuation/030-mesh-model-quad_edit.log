@@ -1,0 +1,16 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.68s
+     Running tests/quad_edit.rs (target/release/deps/quad_edit-f11a6e7ad5269c29)
+
+running 8 tests
+test invalid_factors_ambiguity_and_protected_dissolve_never_repair ... ok
+test dissolve_retires_both_parents_preserves_boundary_and_rejects_attribute_loss ... ok
+test curved_slide_retains_attributes_and_rejects_inverted_neighbors_atomically ... ok
+test curved_reprofile_cut_preserves_actual_edge_stencils_and_measures_surface_change ... ok
+test cut_strip_interpolates_geometry_uvs_material_and_split_edge_protection ... ok
+test slide_explicit_rails_moves_cut_loop_and_preserves_topology_and_attributes ... ok
+test loop_and_ring_queries_stop_at_boundary_and_select_different_quad_directions ... ok
+test cut_is_orientation_independent_and_closed_box_strip_is_watertight ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

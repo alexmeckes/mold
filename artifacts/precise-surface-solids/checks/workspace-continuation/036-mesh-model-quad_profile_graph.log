@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.63s
+     Running tests/quad_profile_graph.rs (target/release/deps/quad_profile_graph-4a18252a9ef25b92)
+
+running 4 tests
+test genuine_120_degree_y_shares_exact_floor_and_profile_rings ... ok
+test true_boundary_mouth_is_open_exact_profile_and_other_endings_are_capped ... ok
+test exact_t_x_local_profiles ... ok
+test bounded_layout_prefers_convex_closed_floor_fans ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.34s
+

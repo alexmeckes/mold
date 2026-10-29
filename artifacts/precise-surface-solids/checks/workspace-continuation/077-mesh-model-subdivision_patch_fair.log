@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.56s
+     Running tests/subdivision_patch_fair.rs (target/release/deps/subdivision_patch_fair-61a8834cbd7e2307)
+
+running 5 tests
+test one_free_vertex_matches_independent_quadratic_and_keeps_connected_exterior_exact ... ok
+test active_displacement_bound_remains_strict_on_represented_points ... ok
+test rejects_ineffective_pinned_and_insufficient_budget_requests ... ok
+test fairing_measurably_improves_actual_finite_subdivision_preserving_pins_and_fields ... ok
+test supports_irregular_three_and_five_valence_samples ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+

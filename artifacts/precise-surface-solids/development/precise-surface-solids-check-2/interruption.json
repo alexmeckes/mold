@@ -1,0 +1,10 @@
+{
+  "reason": "Root stopped workspace compilation after integrated canopy revealed unrelated triangular export corner-order mismatch; rerun after fix required.",
+  "completed": [
+    "format",
+    "335 Python tests",
+    "strict Clippy",
+    "release build"
+  ],
+  "workspace_runtime_pass": false
+}

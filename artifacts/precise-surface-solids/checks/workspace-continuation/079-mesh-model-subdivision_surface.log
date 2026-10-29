@@ -1,0 +1,16 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.65s
+     Running tests/subdivision_surface.rs (target/release/deps/subdivision_surface-8977b8e7813f4a92)
+
+running 8 tests
+test malformed_public_mesh_and_precision_reject_without_panics ... ok
+test insufficient_iterations_and_relevant_crease_reject ... ok
+test handles_solve_and_preserve_fields ... ok
+test infeasible_pins_duplicates_and_invalid_samples_reject_atomically ... ok
+test one_free_vertex_matches_independent_inverse_quadratic ... ok
+test quantization_budget_accepts_translated_thin_patch_and_rejects_tight_budget ... ok
+test extraordinary_samples_match_ordinary_subdivision ... ok
+test samples_match_real_subdivide_boundary_and_interior ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+

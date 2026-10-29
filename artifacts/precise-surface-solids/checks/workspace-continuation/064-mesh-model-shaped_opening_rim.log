@@ -1,0 +1,17 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.71s
+     Running tests/shaped_opening_rim.rs (target/release/deps/shaped_opening_rim-50f761b96c297961)
+
+running 9 tests
+test enormous_outer_cap_cannot_hide_a_skewed_small_bore ... ok
+test concave_offset_edge_collapse_and_outer_boundary_collision_reject ... ok
+test concave_outer_caps_and_either_prismatic_mouth_are_supported ... ok
+test rotated_caps_work_and_unresolved_far_origin_widths_reject ... ok
+test attributes_interpolate_each_source_chart_and_second_hole_colors_use_its_own_corners ... ok
+test named_neighbor_ports_are_preserved_and_sequential_rims_reject_collisions ... ok
+test independent_polygon_offset_area_integral_matches_removed_volume ... ok
+test varying_color_charts_preserve_opaque_alpha_through_sequential_rotated_rims ... ok
+test sampled_circles_slots_and_concave_polygons_have_shared_closed_miters ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.31s
+

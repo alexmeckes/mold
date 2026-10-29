@@ -1,0 +1,10 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.43s
+     Running tests/tangent_export.rs (target/release/deps/tangent_export-4005dff863331d20)
+
+running 2 tests
+test finite_zero_mikk_corner_gets_explicit_valid_fallback_without_normal_map ... ok
+test ordinary_mikk_frames_keep_compatibility_marker ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

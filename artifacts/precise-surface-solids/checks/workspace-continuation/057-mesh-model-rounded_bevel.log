@@ -1,0 +1,18 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.80s
+     Running tests/rounded_bevel.rs (target/release/deps/rounded_bevel-263a40e30a6ba098)
+
+running 10 tests
+test invalid_width_precision_and_protected_neighborhoods_reject_without_mutation ... ok
+test reflex_color_extrapolation_rejects_instead_of_clamping ... ok
+test invalid_sampling_selection_and_disconnected_networks_reject ... ok
+test open_and_incident_creased_neighborhoods_reject ... ok
+test source_seam_does_not_spread_to_a_near_collinear_disconnected_component ... ok
+test reentrant_fill_reaching_a_remote_component_rejects_exactly ... ok
+test explicit_junction_panels_and_open_ends ... ok
+test attributed_oblique_caps_retain_affine_charts_and_generate_explicit_patch_charts ... ok
+test u_outline_mixed_sign_three_way_and_open_chain ... ok
+test mixed_junction_interiors_respect_globally_supporting_cap_planes ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.41s
+

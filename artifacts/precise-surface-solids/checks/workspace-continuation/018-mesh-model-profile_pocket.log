@@ -1,0 +1,17 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.69s
+     Running tests/profile_pocket.rs (target/release/deps/profile_pocket-01c93537c160c996)
+
+running 9 tests
+test thin_source_ear_cancellation_rejects_an_inaccurate_generated_chart_atomically ... ok
+test invalid_names_and_unrepresentable_small_features_are_rejected ... ok
+test pocket_cannot_swallow_an_enclosed_void_without_crossing_its_boundary ... ok
+test charts_colors_shading_and_old_edge_policies_are_preserved ... ok
+test blind_concave_polygon_edits_the_original_solid_with_predicted_volume ... ok
+test overlap_touching_escaping_depth_bad_exit_and_ambiguous_attributes_reject_atomically ... ok
+test through_slot_has_paired_rims_no_floor_and_exact_sampled_volume ... ok
+test rotated_and_tilted_frames_preserve_inward_depth_and_volume ... ok
+test existing_holes_and_a_sequential_stepped_opening_are_supported ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+

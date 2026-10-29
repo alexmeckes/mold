@@ -1,0 +1,11 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.60s
+     Running tests/queries.rs (target/release/deps/queries-f245ba5f1fe3918a)
+
+running 3 tests
+test connected_material_barrier_and_boundary_order ... ok
+test invalid_queries_and_unknown_protocol_fields_fail ... ok
+test box_queries_are_typed_stable_and_geometric ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

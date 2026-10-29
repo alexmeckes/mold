@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.49s
+     Running tests/semi_sharp.rs (target/release/deps/semi_sharp-90f31a23022fe5be)
+
+running 4 tests
+test unequal_sharpness_blends_two_strongest_crease_mask_and_boundary_stays_hard ... ok
+test valid_large_constant_uvs_do_not_overflow_or_drift ... ok
+test zero_and_permanent_binary_masks_match_legacy_exactly ... ok
+test fractional_corner_masks_decay_without_changing_legacy_contract ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+

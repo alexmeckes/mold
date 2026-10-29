@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.47s
+     Running tests/quad_support_rows.rs (target/release/deps/quad_support_rows-57621843d49bffd1)
+
+running 5 tests
+test profiled_row_rejects_ideal_inversion_and_feature_unrepresentable_advances ... ok
+test malformed_paths_profiles_rails_and_protected_strip_edges_reject ... ok
+test profiled_physical_advances_taper_at_internal_pin_and_preserve_topology_fields ... ok
+test generated_four_face_strip_has_independent_harmonic_targets_and_fixed_outside ... ok
+test bounded_lengths_and_unrepresentable_targets_are_checked ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.03s
+

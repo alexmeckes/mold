@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.49s
+     Running tests/quad_bevel_route_endings.rs (target/release/deps/quad_bevel_route_endings-b8358b2a7b364e76)
+
+running 4 tests
+test route_rejects_unmatched_poles_bad_spacing_and_missing_endings ... ok
+test semantic_width_and_pole_anchors_match_existing_source_stations ... ok
+test route_progressive_endings_have_independent_pole_valences_and_tapers ... ok
+test route_termination_continues_through_shell_then_subdivision ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.47s
+

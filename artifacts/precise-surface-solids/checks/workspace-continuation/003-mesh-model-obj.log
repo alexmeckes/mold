@@ -1,0 +1,19 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.42s
+     Running tests/obj.rs (target/release/deps/obj-538e8f7f0fc71ecc)
+
+running 11 tests
+test malformed_unsafe_and_unsupported_inputs_are_rejected ... ok
+test authored_normals_and_metadata_are_explicitly_diagnosed ... ok
+test explicit_weld_never_removes_unsafe_faces_or_repairs_nonmanifold_edges ... ok
+test exported_numeric_material_names_preserve_ids ... ok
+test nonmanifold_geometry_and_repeated_polygons_are_not_repaired ... ok
+test intersecting_surfaces_report_source_line_and_persistent_face ... ok
+test explicit_scale_triangulation_and_rounding_policy ... ok
+test polygon_negative_indices_seams_materials_and_allocator ... ok
+test explicit_exact_weld_preserves_uv_seams_materials_and_reserves_merged_ids ... ok
+test triangulation_expansion_is_rejected_before_constructing_derived_faces ... ok
+test metadata_warning_record_and_material_budgets_are_explicit ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

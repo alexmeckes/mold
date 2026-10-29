@@ -1,0 +1,11 @@
+    Finished `release` profile [optimized] target(s) in 0.06s
+     Running unittests src/bin/mesh-scaling.rs (target/release/deps/mesh_scaling-8235428598cef056)
+
+running 4 tests
+test tests::deterministic_order ... ok
+test tests::manifest_and_phases ... ok
+test tests::bounded_parser ... ok
+test tests::maximum_seed_has_bounded_query_indices ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

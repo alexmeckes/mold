@@ -136,7 +136,7 @@ fn vertex(mesh: &mut PreciseMeshV1) -> Result<VertexId, ModelError> {
     mesh.vertices.insert(id, [0.; 3]);
     Ok(id)
 }
-fn rebuild_edges(
+pub(super) fn rebuild_edges(
     mesh: &mut PreciseMeshV1,
     attributes: &BTreeMap<[VertexId; 2], (bool, f32)>,
 ) -> Result<(), ModelError> {

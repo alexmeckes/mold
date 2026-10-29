@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.58s
+     Running tests/open_edge_offset.rs (target/release/deps/open_edge_offset-e21ee6ea64c32020)
+
+running 5 tests
+test malformed_closed_disconnected_and_unrepresentable_inputs_reject_atomically ... ok
+test single_edge_butt_strip_has_independent_area ... ok
+test planar_chain_offset_is_covariant_under_an_oblique_rigid_rotation ... ok
+test endpoint_extension_is_tangential_and_fields_are_explicit ... ok
+test butt_chain_has_exact_physical_miters_reused_roots_and_continuation ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

@@ -1,0 +1,10 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.48s
+     Running tests/profile_transition_review.rs (target/release/deps/profile_transition_review-afa8db611052af7b)
+
+running 2 tests
+test authored_cap_pole_changes_actual_finite_surface_with_exact_crease_rails ... ok
+test one_refined_taper_disk_fairs_while_exactly_retaining_profile_rails ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.43s
+

@@ -1,0 +1,11 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.68s
+     Running tests/quad_shading.rs (target/release/deps/quad_shading-dcff45c5925ffb43)
+
+running 3 tests
+test nonplanar_quad_requires_declaration_and_preserves_selected_diagonal ... ok
+test smooth_normals_split_on_flat_faces_and_creased_edges ... ok
+test declared_quad_rejects_fold_degeneracy_and_nonquad_metadata ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

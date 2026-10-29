@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.59s
+     Running tests/panel_seat.rs (target/release/deps/panel_seat-c8481eba7479278b)
+
+running 4 tests
+test invalid_fit_offsets_precision_and_other_components_are_atomic ... ok
+test tiny_residual_support_and_recess_reject_but_exact_flush_is_supported ... ok
+test unrelated_component_attributes_and_ids_survive ... ok
+test concave_seat_has_actual_recess_support_matching_cover_and_closed_parts ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+

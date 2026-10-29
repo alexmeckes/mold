@@ -1,0 +1,11 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.46s
+     Running tests/profiles.rs (target/release/deps/profiles-ef23d97524d499bc)
+
+running 3 tests
+test concave_outer_and_reversed_input_loops_are_normalized ... ok
+test touching_crossing_outside_nested_duplicate_names_and_bad_offsets_reject ... ok
+test mounting_plate_four_holes_preserves_named_boundaries_and_exact_topology ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+

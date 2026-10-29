@@ -47,6 +47,12 @@ normal/tangent fitting, use `params.frame_mode: "orientation"`. Inspect conflict
 with `precise_inspect_surface_fit_conflicts`; for long attempts use the bounded
 start/poll/cancel diagnostic jobs described in the [precise guide](precise-modeling.md#independent-orientation-constraints-and-private-jobs).
 A completed job is diagnostic only; publication still requires precise prepare/commit.
+For [precise surface solids](precise-surface-solids.md), bake ordinary programs
+before entry, then use `precise_quad_shell` and `precise_place` with count-checked
+face targets. `precise_export_glb` explicitly converts selected geometry to local
+f32 positions plus placement transforms. Its tolerance covers decoded f64 node
+evaluation; inspect the separate f32-consumer error before claiming engine-world
+precision. Precise operations are not Scalar program actions.
 
 ## Choose the layer
 

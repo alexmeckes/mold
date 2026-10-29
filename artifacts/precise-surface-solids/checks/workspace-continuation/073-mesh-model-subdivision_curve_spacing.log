@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.57s
+     Running tests/subdivision_curve_spacing.rs (target/release/deps/subdivision_curve_spacing-8b41adfdb16ef41e)
+
+running 4 tests
+test disconnected_and_repeated_curves_reject_without_mutation ... ok
+test brush_audits_authored_f64_before_f32_target_rounding ... ok
+test explicit_spacing_audits_and_invalid_gaps_are_atomic ... ok
+test brush_profiles_masks_and_nonplanar_cage ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+

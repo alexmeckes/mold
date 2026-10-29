@@ -1,0 +1,90 @@
+{
+  "contract": {
+    "attribute_policy": "all IDs, topology, UV0/UV1, colors, materials, shading, edge seams and creases unchanged",
+    "constraints": [
+      "authored f64 parameters and immutable source anchors",
+      "configured executor compensated f32 recipes; unchanged dimension-relative 2e-6 placement guard",
+      "whole candidate topology, contacts and attributes validate before publication"
+    ],
+    "edge_roles": [],
+    "face_roles": [
+      "faces"
+    ],
+    "limits": {
+      "derived_triangles": 1000000,
+      "faces": 100000,
+      "vertices": 100000
+    },
+    "native_capability": "precise_rigid_placement_v1",
+    "parameters": {
+      "matrix": "finite f64 3x3 proper rotation; orthonormal and determinant +1 within 1e-12",
+      "offset": "finite f64 translation; source and offset <= source feature * 1e8; targets <= min(source selected, final global) feature * 1e8"
+    },
+    "selection": "1..=100000 unique faces covering complete vertex-connected components; no partial shared vertices",
+    "vertex_roles": [
+      "vertices"
+    ]
+  },
+  "geometry": "precise_polygon_mesh_v1",
+  "operation": "precise_place",
+  "preflight_supported": false,
+  "requires_precise_session": true,
+  "schema_version": 1,
+  "schemas": {
+    "operation": null,
+    "program_edit": null,
+    "selection_operation": {
+      "$defs": {
+        "Params48": {
+          "additionalProperties": false,
+          "properties": {
+            "matrix": {
+              "items": {
+                "items": {
+                  "format": "double",
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "offset": {
+              "items": {
+                "format": "double",
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            }
+          },
+          "required": [
+            "matrix",
+            "offset"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "precise_place",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/Params48"
+        }
+      },
+      "required": [
+        "kind",
+        "params"
+      ],
+      "type": "object"
+    }
+  }
+}

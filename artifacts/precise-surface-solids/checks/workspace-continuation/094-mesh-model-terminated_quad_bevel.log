@@ -1,0 +1,15 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.67s
+     Running tests/terminated_quad_bevel.rs (target/release/deps/terminated_quad_bevel-f32dff22ac5e5f8a)
+
+running 7 tests
+test opposing_pole_pairs_must_not_share_a_three_valent_pole ... ok
+test bounds_reject_missing_unordered_overlapping_and_unresolvable_poles ... ok
+test varying_fields_keep_parent_charts_and_sample_every_transition_corner ... ok
+test termination_policies_precision_and_malformed_sources_are_bounded ... ok
+test distributed_termination_is_connected_all_quads_with_actual_five_three_poles ... ok
+test termination_continues_through_shell_then_subdivision ... ok
+test every_supported_profile_size_has_exact_pole_valences_and_quad_cells ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.46s
+

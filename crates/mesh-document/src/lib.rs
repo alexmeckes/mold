@@ -1037,6 +1037,12 @@ pub enum SelectionOperation {
         distance: f32,
     },
     DeleteFaces {},
+    PrecisePlace {
+        params: mesh_model::precise::placement::Params,
+    },
+    PreciseQuadShell {
+        params: mesh_model::precise::PreciseQuadShellParams,
+    },
     Transform {
         matrix: [[f32; 3]; 3],
         offset: [f32; 3],
@@ -3937,6 +3943,11 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             }
         }
         SelectionOperation::DeleteFaces {} => Operation::DeleteFaces { faces: faces()? },
+        SelectionOperation::PrecisePlace { .. } | SelectionOperation::PreciseQuadShell { .. } => {
+            return Err(DocumentError::Invalid(
+                "operation requires precise document".into(),
+            ));
+        }
         SelectionOperation::Transform { matrix, offset } => {
             let vertices = s
                 .entities

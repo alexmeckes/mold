@@ -1,0 +1,251 @@
+{
+  "status": "passed",
+  "backend": "explicit-reference",
+  "adapter": null,
+  "geometry": {
+    "roof": {
+      "counts": [
+        70,
+        136,
+        68
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": -1.3322676295501878e-15,
+      "signed_volume": 4.502034052007511,
+      "max_position_error": 2.1956999596284277e-07,
+      "expected_surface_area": 80.5457751713624,
+      "surface_area": 80.54577571553894,
+      "area_error": 5.441765438263246e-07,
+      "expected_volume": 4.502034001710381,
+      "volume_error": 5.029713001647451e-08,
+      "maximum_paired_normal_thickness_residual": 6.106226635438361e-16,
+      "thickness_tolerance": 8e-07,
+      "thickness_passed": true,
+      "worst_witness": {
+        "pair_index": 12,
+        "front_vertex": "181",
+        "back_vertex": "627",
+        "front": [
+          18.880578756332397,
+          1.4446302652359009,
+          -0.13884243369102478
+        ],
+        "back": [
+          18.797237822567627,
+          1.4671819285544263,
+          -0.2221833674557957
+        ],
+        "normal": [
+          0.694507784726264,
+          -0.18793050287070173,
+          0.6945077847262637
+        ],
+        "measured_normal_thickness": 0.11999999999999938,
+        "authored_thickness": 0.12,
+        "expected_front": [
+          18.880578779628653,
+          1.4446302370292303,
+          -0.13884244074269242
+        ],
+        "expected_back": [
+          18.797237845461503,
+          1.4671818973737145,
+          -0.22218337490984408
+        ]
+      },
+      "negative_displacement_calibration_rejected": true
+    },
+    "gutter": {
+      "counts": [
+        20,
+        31,
+        12
+      ],
+      "components": 1,
+      "boundary_loops": 1,
+      "boundary_edges": 14,
+      "euler_characteristic": 1,
+      "projected_signed_area": -2.7886228207023116,
+      "max_position_error": 1.0656095845718028e-06,
+      "expected_surface_area": 5.632055807236925,
+      "surface_area": 5.632054920147195,
+      "area_error": 8.870897296731073e-07,
+      "open_sheet": true,
+      "negative_displacement_calibration_rejected": true
+    },
+    "unrelated": {
+      "counts": [
+        8,
+        16,
+        10
+      ],
+      "components": 1,
+      "boundary_loops": 0,
+      "boundary_edges": 0,
+      "euler_characteristic": 2,
+      "projected_signed_area": 0.0,
+      "signed_volume": 0.09000000715255743,
+      "max_position_error": 5.960464483090178e-09,
+      "expected_surface_area": 1.38,
+      "surface_area": 1.3800000619888309,
+      "area_error": 6.198883095720475e-08,
+      "expected_volume": 0.09000000000000002,
+      "volume_error": 7.152557407463789e-09,
+      "negative_displacement_calibration_rejected": true
+    }
+  },
+  "exports": {
+    "roof": {
+      "engine": {
+        "executor": "cpu_export",
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-canopy-final-2/reference-changed/roof.glb",
+        "report": {
+          "face_count": 68,
+          "local_origin": [
+            13.5,
+            0.0,
+            0.0
+          ],
+          "local_scale": 6.229669570922852,
+          "max_f32_consumer_world_error": 3.555826256850318e-07,
+          "max_local_position_error": 2.3246343559480189e-07,
+          "max_transform_error": 0.0,
+          "max_world_error": 2.3246343559480189e-07,
+          "placement": [
+            -16.0,
+            0.0,
+            3.0
+          ],
+          "reconstruction_arithmetic": "binary64 decoded JSON transform and binary32 stored positions",
+          "triangle_count": 136,
+          "vertex_count": 70
+        },
+        "revision": 3
+      },
+      "independent": {
+        "oriented_triangle_count": 136,
+        "oriented_triangle_multiset_passed": true,
+        "decoded_world_position_error": 2.324634355948019e-07,
+        "tolerance": 4e-07,
+        "position_corners": 408,
+        "node_evaluation": "f64 mathematical TRS from serialized file",
+        "maximum_paired_normal_thickness_residual": 1.0438787659272641e-07,
+        "thickness_tolerance": 8e-07,
+        "thickness_passed": true,
+        "worst_witness": {
+          "pair_index": 4,
+          "front_vertex": "61",
+          "back_vertex": "67",
+          "front": [
+            18.500000168828933,
+            -0.0,
+            0.0
+          ],
+          "back": [
+            18.462301443216347,
+            0.03204363944313293,
+            -0.10932536902119594
+          ],
+          "normal": [
+            0.3141533489740341,
+            -0.267030346627929,
+            0.911044712024699
+          ],
+          "measured_normal_thickness": 0.12000010438787659,
+          "authored_thickness": 0.12,
+          "expected_front": [
+            18.5,
+            0.0,
+            0.0
+          ],
+          "expected_back": [
+            18.462301598123116,
+            0.03204364159535148,
+            -0.10932536544296388
+          ]
+        }
+      }
+    },
+    "gutter": {
+      "engine": {
+        "executor": "cpu_export",
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-canopy-final-2/reference-changed/gutter.glb",
+        "report": {
+          "face_count": 12,
+          "local_origin": [
+            29.673648834228516,
+            0.021706078201532364,
+            0.0
+          ],
+          "local_scale": 5.846660163253546,
+          "max_f32_consumer_world_error": 1.2489448945403256e-07,
+          "max_local_position_error": 1.5303308827496025e-07,
+          "max_transform_error": 0.0,
+          "max_world_error": 1.5303308827525177e-07,
+          "placement": [
+            -32.0,
+            0.0,
+            2.5
+          ],
+          "reconstruction_arithmetic": "binary64 decoded JSON transform and binary32 stored positions",
+          "triangle_count": 24,
+          "vertex_count": 20
+        },
+        "revision": 3
+      },
+      "independent": {
+        "oriented_triangle_count": 24,
+        "oriented_triangle_multiset_passed": true,
+        "decoded_world_position_error": 1.5303308827525177e-07,
+        "tolerance": 4e-07,
+        "position_corners": 72,
+        "node_evaluation": "f64 mathematical TRS from serialized file"
+      }
+    },
+    "unrelated": {
+      "engine": {
+        "executor": "cpu_export",
+        "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-canopy-final-2/reference-changed/unrelated.glb",
+        "report": {
+          "face_count": 10,
+          "local_origin": [
+            48.0,
+            -0.15000000596046448,
+            -0.15000000596046448
+          ],
+          "local_scale": 1.0,
+          "max_f32_consumer_world_error": 5.960464455334602e-09,
+          "max_local_position_error": 0.0,
+          "max_transform_error": 0.0,
+          "max_world_error": 0.0,
+          "placement": [
+            -44.0,
+            0.0,
+            0.15
+          ],
+          "reconstruction_arithmetic": "binary64 decoded JSON transform and binary32 stored positions",
+          "triangle_count": 12,
+          "vertex_count": 8
+        },
+        "revision": 3
+      },
+      "independent": {
+        "oriented_triangle_count": 12,
+        "oriented_triangle_multiset_passed": true,
+        "decoded_world_position_error": 0.0,
+        "tolerance": 4e-07,
+        "position_corners": 36,
+        "node_evaluation": "f64 mathematical TRS from serialized file"
+      }
+    }
+  },
+  "preview_discard_commit": true,
+  "replay": true,
+  "atomic_rejection": true,
+  "undo_redo": true,
+  "native_recovery": true,
+  "unrelated_components_unchanged": true
+}

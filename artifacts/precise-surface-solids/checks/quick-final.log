@@ -1,0 +1,7 @@
+Evidence: /Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-surface-solids-quick-final
+[format] cargo fmt --all --check
+[runner] /Applications/Xcode.app/Contents/Developer/usr/bin/python3 -m unittest discover -s scripts -p test_*.py
+[clippy] cargo clippy --workspace --all-targets -- -D warnings
+[build] cargo build --release -p mesh-cli
+[reference-smoke] Discovery, transactions, previews and native roundtrip
+PASS: /Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-surface-solids-quick-final/summary.json

@@ -1,0 +1,27 @@
+   Compiling serde_core v1.0.229
+   Compiling serde v1.0.229
+   Compiling mesh-core v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-core)
+   Compiling mesh-reference v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-reference)
+    Finished `release` profile [optimized] target(s) in 2.37s
+     Running unittests src/lib.rs (target/release/deps/mesh_reference-b98e8bd5b8fba1f3)
+
+running 16 tests
+test prepared::tests::rejected_selected_winner_has_no_fallback ... ok
+test prepared::tests::both_full_validators_publish_the_same_winner ... ok
+test prepared::tests::changed_region_winner_has_truthful_validation_counters ... ok
+test prepared::tests::surface_numeric_domain_and_nonfinite_centroid_are_explicit ... ok
+test tests::conversion_policy ... ok
+test tests::exact_adversaries ... ok
+test tests::bad_topology_rejected ... ok
+test tests::interior_split_preserves_seam_and_order ... ok
+test tests::reversed_request_is_equivalent ... ok
+test tests::disjoint_batch_preserves_untouched_faces ... ok
+test tests::rounded_child_and_grid_limits ... ok
+test tests::conflicts_and_invalid_requests_reject_atomically ... ok
+test prepared::tests::selection_and_counters ... ok
+test prepared::tests::parallel_selection_matches_serial_for_ties_and_none ... ok
+test prepared::tests::intermediate_overlay_matches_reference ... ok
+test prepared::tests::surface_scores_match_independent_materialized_oracle_and_ties ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

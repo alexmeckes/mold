@@ -1,0 +1,15 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.37s
+     Running tests/subdivision_directional.rs (target/release/deps/subdivision_directional-558099d3505b9be1)
+
+running 7 tests
+test projected_single_free_vertex_matches_analytic_active_ball ... ok
+test projected_bad_axes_and_directional_bad_source_reject ... ok
+test projected_unresolvable_scalar_conditioning_rejects ... ok
+test projected_oblique_depth_freedom_and_original_regularization ... ok
+test directional_audits_f64_target_lost_by_f32_rounding ... ok
+test frozen_normal_uses_addressed_refined_triangle_and_pins_survive ... ok
+test directional_oblique_axis_normal_and_plane_audit ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+

@@ -1,0 +1,14 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.65s
+     Running tests/path_features.rs (target/release/deps/path_features-c6bc031763cb789d)
+
+running 6 tests
+test affine_fields_original_geometry_and_policies_survive_both_features ... ok
+test crossing_contact_reversal_collapse_miter_budget_and_precision_reject_without_mutation ... ok
+test repeated_features_reject_contact_and_allow_disjoint_named_strips ... ok
+test oblique_miter_and_tilted_face_have_analytical_volume_and_bounded_corner ... ok
+test straight_and_corner_paths_have_independent_width_endpoints_and_volume ... ok
+test maximum_point_budget_preserves_collinear_samples_and_analytical_volume ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s
+

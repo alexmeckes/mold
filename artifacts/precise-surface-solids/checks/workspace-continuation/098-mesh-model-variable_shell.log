@@ -1,0 +1,16 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.74s
+     Running tests/variable_shell.rs (target/release/deps/variable_shell-87215072ac798de0)
+
+running 8 tests
+test original_operands_source_bounds_exhaustion_and_normal_cancellation_are_atomic ... ok
+test source_corner_fields_material_shading_edge_policies_and_ancestry_survive ... ok
+test invalid_weights_thickness_selection_and_closed_components_reject_atomically ... ok
+test distant_coordinates_nonmanifold_winding_contacts_and_unrelated_preservation ... ok
+test linear_weight_field_has_analytic_volume_and_all_sample_distances ... ok
+test all_placements_have_independent_positions_thickness_and_volume ... ok
+test faceted_and_explicit_curved_sheets_support_varying_thickness ... ok
+test holed_polygon_preserves_aperture_and_linear_field_volume ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

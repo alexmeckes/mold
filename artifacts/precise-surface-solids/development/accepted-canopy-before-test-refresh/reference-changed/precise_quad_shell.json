@@ -1,0 +1,124 @@
+{
+  "contract": {
+    "attribute_policy": "front/back inherit source material, shading and corner fields; rims inherit owner material/shading, physical UV charts and endpoint fields; retained edge attributes preserved",
+    "constraints": [
+      "authored f64 parameters and immutable source anchors",
+      "configured executor compensated f32 recipes; unchanged dimension-relative 2e-6 placement guard",
+      "whole candidate topology, contacts and attributes validate before publication"
+    ],
+    "edge_roles": [
+      "hole.NAME.front",
+      "hole.NAME.back"
+    ],
+    "face_roles": [
+      "faces",
+      "front",
+      "back",
+      "rim"
+    ],
+    "limits": {
+      "result_edge_incidences": 98304,
+      "result_faces": 32768,
+      "result_vertices": 32768,
+      "selected_faces": 1024,
+      "source_edges": 32768,
+      "source_faces": 4096,
+      "source_triangles": 16384,
+      "source_vertices": 16384
+    },
+    "native_capability": "precise_quad_shell_v1",
+    "parameters": {
+      "placement": "outward, inward or centered along source area-weighted normals",
+      "thickness": "positive finite f64",
+      "weights": "0..=16384 unique selected vertex IDs with positive finite f64 weights; omitted vertices weight 1; thickness multiplies weight"
+    },
+    "selection": "1..=1024 unique faces in one edge-connected oriented sheet; all selected faces must be quads",
+    "vertex_roles": [
+      "front",
+      "back"
+    ]
+  },
+  "geometry": "precise_polygon_mesh_v1",
+  "operation": "precise_quad_shell",
+  "preflight_supported": false,
+  "requires_precise_session": true,
+  "schema_version": 1,
+  "schemas": {
+    "operation": null,
+    "program_edit": null,
+    "selection_operation": {
+      "$defs": {
+        "PreciseQuadShellParams": {
+          "additionalProperties": false,
+          "properties": {
+            "placement": {
+              "$ref": "#/$defs/ShellPlacement"
+            },
+            "thickness": {
+              "format": "double",
+              "type": "number"
+            },
+            "weights": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/PreciseVertexThicknessWeight"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "thickness",
+            "placement"
+          ],
+          "type": "object"
+        },
+        "PreciseVertexThicknessWeight": {
+          "additionalProperties": false,
+          "properties": {
+            "vertex": {
+              "$ref": "#/$defs/VertexId"
+            },
+            "weight": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "vertex",
+            "weight"
+          ],
+          "type": "object"
+        },
+        "ShellPlacement": {
+          "enum": [
+            "inward",
+            "outward",
+            "centered"
+          ],
+          "type": "string"
+        },
+        "VertexId": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "precise_quad_shell",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/PreciseQuadShellParams"
+        }
+      },
+      "required": [
+        "kind",
+        "params"
+      ],
+      "type": "object"
+    }
+  }
+}

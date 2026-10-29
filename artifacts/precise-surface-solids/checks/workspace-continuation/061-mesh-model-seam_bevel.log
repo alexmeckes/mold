@@ -1,0 +1,14 @@
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running tests/seam_bevel.rs (target/release/deps/seam_bevel-7472024f033e181e)
+
+running 7 tests
+test seam_support_keeps_crease_and_width_rejections_atomic ... ok
+test seam_patch_rejects_partial_optional_channels_without_mutation ... ok
+test isolated_seam_bevel_retains_parent_charts_and_shortened_seams ... ok
+test generated_seam_patch_colors_choose_the_incident_chart_without_averaging ... ok
+test single_bevel_and_general_chamfer_use_the_seam_policy ... ok
+test connected_seam_bevel_handles_two_and_three_edge_corners ... ok
+test fillet_callers_accept_seams_without_changing_source ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+

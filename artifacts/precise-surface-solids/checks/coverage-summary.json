@@ -1,0 +1,28 @@
+{
+  "status": "passed",
+  "strategy": "Completed successful Cargo-fresh test executables reused from original workspace run; test-only stale assertion fixed; all remaining/failed executables plus all doc tests run in continuation.",
+  "total_workspace_test_executables": 442,
+  "original_successful_executables": 329,
+  "continuation_executables": 113,
+  "rust_passed": 2274,
+  "rust_ignored": 6,
+  "ignored_tests": [
+    "test dimensional_profile_junction::tests::export_explicit_background_positive_fixture ... ignored, requires explicit fresh artifacts/local output for backend integration",
+    "test dimensional_profile_junction::tests::export_frozen_ideal_coarse_guides ... ignored, requires explicit immutable fixture and fresh artifacts/local output",
+    "test dimensional_profile_junction::tests::export_normal_offset_precision_diagnostic ... ignored, actual normal-offset synthetic target/precision diagnostic; fresh local output required",
+    "test dimensional_profile_junction::tests::inspect_frozen_normal_offset_mouths ... ignored, explicit frozen inverse-mouth diagnostic; requires fresh local output",
+    "test profiling::tests::copy_before_compute_timestamp_diagnostic ... ignored, manual Metal timestamp copy-before-compute diagnostic",
+    "test program_dimensional_junction::tests::export_positive_dimensional_source_native ... ignored, explicit positive fixture export; requires input/output environment paths"
+  ],
+  "doc_tests": "passed",
+  "python_passed": 335,
+  "strict_clippy": "passed",
+  "format": "passed",
+  "release_build": "passed",
+  "reference_smoke": "passed",
+  "actual_metal_smoke": "passed",
+  "exact_smoke_mesh": true,
+  "canopy": "passed baseline/changed on reference and actual Metal",
+  "optimization": "paused",
+  "parent_regression": "stale crease assertion also fails at d1073c82; test-only correction follows existing crease policy"
+}

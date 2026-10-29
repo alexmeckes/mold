@@ -1,0 +1,10 @@
+    Finished `release` profile [optimized] target(s) in 0.08s
+     Running tests/incidence_review.rs (target/release/deps/incidence_review-1336d5ab875d7fa0)
+
+running 3 tests
+test indexed_lookup_matches_scan_for_selection_failures_and_ties ... ok
+test indexed_source_table_extremes_and_full_overlay ... ok
+test indexed_overlay_handles_replaced_and_appended_neighbors ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+

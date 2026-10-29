@@ -1,0 +1,13 @@
+Observed initial run (retrospective note, not raw stdout):
+command: cargo test -p mesh-model precise::export --lib
+executor: CPU diagnostic Rust tests; no GPU
+result: exit 101, 2 passed, 1 failed.
+Passed: stored_glb_positions_transform_and_corner_fields_are_independently_decoded;
+local_conversion_that_collapses_thin_geometry_rejects.
+Failed: strict_tolerance_and_invalid_targets_reject_without_mutation,
+assertion glb(&m, &Default::default(), 1e-30).is_err().
+Reason: initial negative fixture reconstructed exactly in f64 because its small
+x error rounded away at its large origin, and its only y value equaled the scale.
+Correction: add a nontrivial small y residual to the second authored vertex.
+This changes a synthetic unit-test negative control, not retained workflow geometry,
+caller tolerances, or canonical placement guards.

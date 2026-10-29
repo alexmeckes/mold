@@ -1,0 +1,10 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.50s
+     Running tests/planar_diagonal_composition.rs (target/release/deps/planar_diagonal_composition-97659ab21d91fa5b)
+
+running 2 tests
+test warped_explicit_quads_still_reject_ordinary_inset_and_extrude ... ok
+test planar_shell_caps_preserve_authored_diagonals_through_inset_and_extrude ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+

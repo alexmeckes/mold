@@ -1,0 +1,10 @@
+Workspace root, pinned Rust 1.98.1, Cargo.lock.
+CPU unit tests:
+cargo test -p mesh-model --lib precise::shell --locked -- --nocapture
+Configured executor tests (explicit reference + actual GPU):
+cargo test -p mesh-gpu --test precise_shell --locked -- --nocapture
+First unit run failure retained in model-first-failure.log: ordinary implicit planar quad first-ear triangulation mismatch. Shell now preserves first valid ear using f64 predicates.
+First GPU compile failure retained in gpu-first-failure.log: test incorrectly referenced nonexistent stats.dispatches; corrected to output_bytes.
+Second model failure retained in model-second-failure.log: generic created/border/boundary roles were missing. Final shell mirrors ordinary role and unaffected-face provenance semantics; four model tests then passed.
+Final model result: 4 passed, 0 failed.
+GPU/reference result: 2 passed, 0 failed; actual adapter Apple M5 Pro, Metal. This GPU run precedes the final metadata-only generic-role/provenance fix; root final verification covers integrated final state.

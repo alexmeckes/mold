@@ -75,7 +75,10 @@ along named paths.
 [Rail-guided surfaces](docs/rail-guided-surfaces.md) add explicit profile correspondence,
 path lofts, two-rail sheets and open-section sweeps.
 [Connected surface modeling](docs/connected-surface-modeling.md) adds opt-in quad
-sheets, variable open sections and welded open-chain lofts; workflow acceptance is pending.
+sheets, variable open sections and welded open-chain lofts.
+[Precise surface solids](docs/precise-surface-solids.md) add explicit f64 shelling,
+rigid placement and audited local-coordinate GLB export. The canopy passes through
+that opt-in path; ordinary-f32 shelling still rejects under its original precision bounds.
 These are bounded modeling tools; they do not provide general terrain streaming,
 road networks or botanical growth.
 

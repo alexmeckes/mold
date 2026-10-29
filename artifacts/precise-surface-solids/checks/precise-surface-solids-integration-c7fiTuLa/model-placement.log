@@ -1,0 +1,10 @@
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.14s
+     Running unittests src/lib.rs (target/debug/deps/mesh_model-564e502541d96a78)
+
+running 2 tests
+test precise::placement::tests::rigid_guards_and_immutable_compensation ... ok
+test precise::placement::tests::unrelated_small_component_keeps_global_guard_and_exact_identity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 260 filtered out; finished in 0.39s
+

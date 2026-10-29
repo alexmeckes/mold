@@ -1,0 +1,5 @@
+{"command":"apply","request_id":"sheet","expected_revision":0,"commands":[{"command":"operation","operation":{"kind":"primitive","parameters":{"kind":"plane","size":[2,2]}},"output_prefix":"sheet"}]}
+{"command":"precise_begin","expected_revision":1}
+{"command":"precise_apply","request_id":"shell","expected_revision":0,"commands":[{"command":"apply_to_target","target":{"source":{"kind":"output","step":"sheet","role":"faces"},"entity_kind":"face","min_count":1,"max_count":1},"operation":{"kind":"precise_quad_shell","params":{"thickness":0.1,"placement":"inward","weights":[]}},"output_prefix":"shell"}]}
+{"command":"precise_apply","request_id":"place","expected_revision":1,"commands":[{"command":"apply_to_target","target":{"source":{"kind":"output","step":"shell","role":"faces"},"entity_kind":"face","min_count":6,"max_count":6},"operation":{"kind":"precise_place","params":{"matrix":[[1,0,0],[0,1,0],[0,0,1]],"offset":[16,0,0]}},"output_prefix":"placed"}]}
+{"command":"precise_get_mesh"}

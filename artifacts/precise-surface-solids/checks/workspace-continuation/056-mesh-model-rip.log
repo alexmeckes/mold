@@ -1,0 +1,16 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.79s
+     Running tests/rip.rs (target/release/deps/rip-09773aec0549487a)
+
+running 8 tests
+test valid_selected_vertex_fan_rejects_when_unsplit_boundary_tips_would_pinch ... ok
+test boundary_middle_fan_and_invalid_source_are_rejected ... ok
+test boundary_to_boundary_edge_rip_preserves_fans_charts_unaffected_ids_and_edge_policies ... ok
+test explicit_quad_diagonal_survives_a_partial_offplane_rip ... ok
+test closed_loop_detaches_existing_patch_without_duplicating_faces ... ok
+test vertex_rip_separates_one_explicit_fan_with_unsplit_interior_neighbor_tips ... ok
+test interior_three_edge_slit_keeps_both_tips_welded_and_duplicates_only_internal_chain_vertices ... ok
+test wrong_fans_implicit_tears_disconnected_chains_collisions_and_invalid_parameters_reject_atomically ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

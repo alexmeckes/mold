@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.55s
+     Running tests/surface_finishing.rs (target/release/deps/surface_finishing-631944ee6ac0923a)
+
+running 5 tests
+test material_texture_requirements_apply_only_to_faces_using_that_material ... ok
+test texture_uris_explicit_alpha_and_mikk_frames_export ... ok
+test explicit_opaque_overrides_auto_alpha_and_uv1_normal_map_rejects ... ok
+test connected_charts_share_uvs_and_density_has_physical_units ... ok
+test bends_split_charts_and_mirrored_uvs_flip_handedness ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+

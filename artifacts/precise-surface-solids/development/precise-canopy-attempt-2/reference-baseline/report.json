@@ -1,0 +1,6 @@
+{
+  "status": "failed",
+  "backend": "explicit-reference",
+  "adapter": null,
+  "error": "('not an f32 value', 0.15)"
+}

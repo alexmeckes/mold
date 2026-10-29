@@ -144,6 +144,7 @@ impl Session {
             | Request::PreciseInspectInfluence { .. }
             | Request::PreciseInspect {}
             | Request::PreciseGetMesh {}
+            | Request::PreciseExportGlb { .. }
             | Request::PreciseResolve { .. }
             | Request::PreciseApply { .. }
             | Request::PrecisePrepare { .. }

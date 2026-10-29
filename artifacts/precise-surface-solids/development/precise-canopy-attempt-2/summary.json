@@ -1,0 +1,7 @@
+{
+  "status": "failed",
+  "error": "('not an f32 value', 0.15)",
+  "completed": {
+    "reference": {}
+  }
+}

@@ -1,0 +1,17 @@
+    Finished `release` profile [optimized] target(s) in 0.06s
+     Running tests/modeling_primitives.rs (target/release/deps/modeling_primitives-8ae244f5cea074be)
+
+running 10 tests
+test tiny_nonzero_bend_retains_large_radius_displacement ... ok
+test closed_square_sweep_shares_seam_and_has_analytic_volume ... ok
+test numerical_ranges_and_unsafe_deformations_reject_without_geometry_repair ... ok
+test profile_offsets_and_hollow_extrusion_preserve_exact_rectangular_dimensions ... ok
+test chamfer_network_handles_oblique_connected_corners ... ok
+test closed_sweep_reversed_profile_preserves_surface_and_holed_sections_remain_closed ... ok
+test closed_nonplanar_sweep_corrects_holonomy_and_rejects_fractional_turn ... ok
+test partial_oblique_chamfers_preserve_metadata_and_reject_protected_edges ... ok
+test deformations_keep_ids_uvs_and_match_independent_targets ... ok
+test rounded_slot_and_regular_profiles_have_independent_bounds_and_areas ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+

@@ -1,0 +1,8 @@
+test_decode_actual_float_buffer_offsets_and_nested_node_transforms (test_precise_surface_solids.PreciseSurfaceSolidsTests) ... ok
+test_oriented_triangle_audit_rejects_point_cloud_equivalent_corruption (test_precise_surface_solids.PreciseSurfaceSolidsTests) ... ok
+test_source_keeps_original_controls_and_all_other_steps (test_precise_surface_solids.PreciseSurfaceSolidsTests) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.005s
+
+OK

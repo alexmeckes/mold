@@ -33,6 +33,8 @@ struct PreciseEntryV1 {
 struct State {
     document_id: String,
     capability: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    required_capabilities: Vec<String>,
     revision: u64,
     next_id: u64,
     source: PolyMesh,
@@ -344,6 +346,7 @@ impl PreciseDocumentV1 {
             state: State {
                 document_id: new_document_id()?,
                 capability: "precise_polygon_mesh_v1".into(),
+                required_capabilities: vec![],
                 revision: 0,
                 next_id: content.mesh.next_id,
                 source: content.mesh.clone(),
@@ -547,48 +550,93 @@ impl PreciseDocumentV1 {
         let mut plans = vec![];
         let mut provenance = vec![];
         for (index, command) in commands.iter().enumerate() {
-            let (operation, prefix) = match command {
-                Command::SetSelection { name, selection } => {
-                    c.selections.insert(name.clone(), selection.clone());
-                    check_content(&c)?;
-                    continue;
-                }
-                Command::SelectOutput { name, role } => {
-                    let s = c
-                        .outputs
-                        .get(role)
-                        .ok_or_else(|| invalid("unknown precise output"))?
-                        .clone();
-                    c.selections.insert(name.clone(), s);
-                    check_content(&c)?;
-                    continue;
-                }
-                Command::SelectTarget { name, target: t } => {
-                    let s = target(&c, t)?;
-                    c.selections.insert(name.clone(), s);
-                    check_content(&c)?;
-                    continue;
-                }
-                Command::Operation {
-                    operation,
-                    output_prefix,
-                } => (operation.clone(), output_prefix),
-                Command::ApplyToTarget {
-                    target: t,
-                    operation,
-                    output_prefix,
-                } => (
-                    selection_operation(&c, target(&c, t)?, operation)?,
-                    output_prefix,
-                ),
-                _ => {
-                    return Err(invalid(
-                        "unsupported command in precise_polygon_mesh_v1; use count-checked apply_to_target",
-                    ));
-                }
-            };
             c.mesh.next_id = self.state.next_id;
-            let plan = match precise::plan(&c.mesh, &operation) {
+            let special = if let Command::ApplyToTarget {
+                target: t,
+                operation,
+                output_prefix,
+            } = command
+            {
+                match operation {
+                    SelectionOperation::PrecisePlace { params } => {
+                        let faces = target(&c, t)?
+                            .entities
+                            .into_iter()
+                            .map(|e| match e {
+                                EntityRef::Face(f) => Ok(f),
+                                _ => Err(invalid("placement requires faces")),
+                            })
+                            .collect::<Result<Vec<_>>>()?;
+                        Some((
+                            precise::placement::build(&c.mesh, &faces, params),
+                            output_prefix,
+                        ))
+                    }
+                    SelectionOperation::PreciseQuadShell { params } => {
+                        let faces = target(&c, t)?
+                            .entities
+                            .into_iter()
+                            .map(|e| match e {
+                                EntityRef::Face(f) => Ok(f),
+                                _ => Err(invalid("shell requires faces")),
+                            })
+                            .collect::<Result<Vec<_>>>()?;
+                        Some((
+                            precise::plan_quad_shell(&c.mesh, &faces, params),
+                            output_prefix,
+                        ))
+                    }
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            let (planned, prefix) = if let Some(special) = special {
+                special
+            } else {
+                let (operation, prefix) = match command {
+                    Command::SetSelection { name, selection } => {
+                        c.selections.insert(name.clone(), selection.clone());
+                        check_content(&c)?;
+                        continue;
+                    }
+                    Command::SelectOutput { name, role } => {
+                        let s = c
+                            .outputs
+                            .get(role)
+                            .ok_or_else(|| invalid("unknown precise output"))?
+                            .clone();
+                        c.selections.insert(name.clone(), s);
+                        check_content(&c)?;
+                        continue;
+                    }
+                    Command::SelectTarget { name, target: t } => {
+                        let s = target(&c, t)?;
+                        c.selections.insert(name.clone(), s);
+                        check_content(&c)?;
+                        continue;
+                    }
+                    Command::Operation {
+                        operation,
+                        output_prefix,
+                    } => (operation.clone(), output_prefix),
+                    Command::ApplyToTarget {
+                        target: t,
+                        operation,
+                        output_prefix,
+                    } => (
+                        selection_operation(&c, target(&c, t)?, operation)?,
+                        output_prefix,
+                    ),
+                    _ => {
+                        return Err(invalid(
+                            "unsupported command in precise_polygon_mesh_v1; use count-checked apply_to_target",
+                        ));
+                    }
+                };
+                (precise::plan(&c.mesh, &operation), prefix)
+            };
+            let plan = match planned {
                 Ok(p) => p,
                 Err(e) => {
                     if let mesh_model::ModelError::Intersection {
@@ -704,6 +752,7 @@ impl PreciseDocumentV1 {
         self.state
             .requests
             .insert(p.entry.receipt.request_id.clone(), p.entry.clone());
+        self.state.required_capabilities = required_capabilities(&self.state);
         Ok(p.entry.receipt)
     }
     pub fn apply(
@@ -744,6 +793,11 @@ impl PreciseDocumentV1 {
         Ok(())
     }
     fn check(&self) -> Result<()> {
+        if self.state.required_capabilities != required_capabilities(&self.state) {
+            return Err(invalid(
+                "precise required capability mismatch or unsupported capability",
+            ));
+        }
         if self.state.capability != "precise_polygon_mesh_v1"
             || !valid_name(self.id())
             || self.state.cursor > self.state.history.len()
@@ -859,6 +913,7 @@ impl PreciseDocumentV1 {
             state: State {
                 document_id: self.id().into(),
                 capability: self.state.capability.clone(),
+                required_capabilities: vec![],
                 revision: e.receipt.revision - 1,
                 next_id: e.before.mesh.next_id,
                 source: self.state.source.clone(),
@@ -955,6 +1010,26 @@ impl PreciseDocumentV1 {
         result
     }
 }
+fn required_capabilities(s: &State) -> Vec<String> {
+    let mut required = BTreeSet::new();
+    for entry in s.history.iter().chain(s.requests.values()) {
+        for command in &entry.commands {
+            if let Command::ApplyToTarget { operation, .. } = command {
+                match operation {
+                    SelectionOperation::PrecisePlace { .. } => {
+                        required.insert("precise_rigid_placement_v1".to_string());
+                    }
+                    SelectionOperation::PreciseQuadShell { .. } => {
+                        required.insert("precise_quad_shell_v1".to_string());
+                    }
+                    _ => (),
+                }
+            }
+        }
+    }
+    required.into_iter().collect()
+}
+
 fn digest(s: &State) -> Result<String> {
     let bytes = serde_json::to_vec(s)?;
     let h = bytes.iter().fold(0xcbf29ce484222325u64, |h, b| {
@@ -1032,6 +1107,189 @@ mod tests {
     fn rechecksum(value: &mut serde_json::Value) {
         let state: State = serde_json::from_value(value["payload"].clone()).unwrap();
         value["checksum"] = serde_json::Value::String(digest(&state).unwrap());
+    }
+    #[test]
+    fn precise_shell_named_outputs_and_native_recovery() {
+        let cube = mesh_model::evaluate_reference(
+            &mesh_model::plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(mesh_model::Primitive::Box { size: [2.; 3] }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let face = *cube.faces.keys().next().unwrap();
+        let source = mesh_model::evaluate_reference(
+            &mesh_model::plan(
+                &cube,
+                &Operation::DeleteFaces {
+                    faces: cube.faces.keys().filter(|&&f| f != face).copied().collect(),
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let legacy = Document::new(source).unwrap();
+        let mut d = PreciseDocumentV1::from_legacy(legacy.content()).unwrap();
+        let before = d.content().mesh.clone();
+        let commands = vec![
+            Command::SetSelection {
+                name: "sheet".into(),
+                selection: Selection::faces([face]),
+            },
+            Command::ApplyToTarget {
+                target: program::Target {
+                    source: program::Source::Named {
+                        name: "sheet".into(),
+                    },
+                    entity_kind: EntityKind::Face,
+                    min_count: 1,
+                    max_count: 1,
+                },
+                operation: SelectionOperation::PreciseQuadShell {
+                    params: precise::PreciseQuadShellParams {
+                        thickness: 0.1,
+                        placement: mesh_model::variable_shell::ShellPlacement::Outward,
+                        weights: vec![],
+                    },
+                },
+                output_prefix: Some("solid".into()),
+            },
+        ];
+        let prepared = d
+            .prepare("shell".into(), commands.clone(), &mut Reference)
+            .unwrap();
+        assert_eq!(d.content().mesh, before);
+        d.commit(prepared).unwrap();
+        let after = d.content().mesh.clone();
+        assert_eq!(d.content().outputs["solid.faces"].entities.len(), 6);
+        assert_eq!(d.content().outputs["solid.front"].entities.len(), 1);
+        assert_eq!(d.content().outputs["solid.back"].entities.len(), 1);
+        assert_eq!(d.content().outputs["solid.rim"].entities.len(), 4);
+        assert!(
+            d.apply("shell".into(), commands, &mut Reference)
+                .unwrap()
+                .replayed
+        );
+        let native = d.to_json().unwrap();
+        assert!(native.contains("precise_quad_shell_v1"));
+        let mut restored = PreciseDocumentV1::from_json(&native).unwrap();
+        restored.undo().unwrap();
+        let mut expected = before;
+        expected.next_id = restored.content().mesh.next_id;
+        assert_eq!(restored.content().mesh, expected);
+        restored.redo().unwrap();
+        assert_eq!(restored.content().mesh, after);
+        let mut forged: serde_json::Value = serde_json::from_str(&native).unwrap();
+        forged["payload"]["required_capabilities"] = serde_json::json!([]);
+        rechecksum(&mut forged);
+        assert!(PreciseDocumentV1::from_json(&forged.to_string()).is_err());
+    }
+    #[test]
+    fn rigid_placement_recovery_capabilities_and_atomic_rejection() {
+        let source = mesh_model::evaluate_reference(
+            &mesh_model::plan(
+                &PolyMesh::default(),
+                &Operation::Primitive(mesh_model::Primitive::Box { size: [2.; 3] }),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let legacy = Document::new(source).unwrap();
+        let mut d = PreciseDocumentV1::from_legacy(legacy.content()).unwrap();
+        // Pre-feature checkpoints omit capability metadata and retain exact encoding.
+        let old = d.to_json().unwrap();
+        assert!(!old.contains("required_capabilities"));
+        assert_eq!(
+            PreciseDocumentV1::from_json(&old)
+                .unwrap()
+                .to_json()
+                .unwrap(),
+            old
+        );
+        let before = d.content().mesh.clone();
+        let commands = vec![
+            Command::SetSelection {
+                name: "whole".into(),
+                selection: Selection::faces(before.faces.keys().copied()),
+            },
+            Command::ApplyToTarget {
+                target: program::Target {
+                    source: program::Source::Named {
+                        name: "whole".into(),
+                    },
+                    entity_kind: EntityKind::Face,
+                    min_count: 6,
+                    max_count: 6,
+                },
+                operation: SelectionOperation::PrecisePlace {
+                    params: precise::placement::Params {
+                        matrix: [[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]],
+                        offset: [16.123456789, 0., 0.],
+                    },
+                },
+                output_prefix: Some("placed".into()),
+            },
+        ];
+        let p = d
+            .prepare("place".into(), commands.clone(), &mut Reference)
+            .unwrap();
+        assert_eq!(d.content().mesh, before);
+        d.commit(p).unwrap();
+        let after = d.content().mesh.clone();
+        assert_eq!(after.faces, before.faces);
+        assert_eq!(after.edges, before.edges);
+        for (v, p) in &before.vertices {
+            assert!((after.vertices[v][0] - (-p[1] + 16.123456789)).abs() < 1e-12);
+        }
+        assert!(
+            d.apply("place".into(), commands, &mut Reference)
+                .unwrap()
+                .replayed
+        );
+        let native = d.to_json().unwrap();
+        let mut restored = PreciseDocumentV1::from_json(&native).unwrap();
+        restored.undo().unwrap();
+        assert_eq!(restored.content().mesh, before);
+        restored.redo().unwrap();
+        assert_eq!(restored.content().mesh, after);
+        for change in [0, 1, 2] {
+            let mut value: serde_json::Value = serde_json::from_str(&native).unwrap();
+            match change {
+                0 => value["payload"]["required_capabilities"] = serde_json::json!([]),
+                1 => value["payload"]["required_capabilities"] = serde_json::json!(["unknown"]),
+                _ => {
+                    value["payload"]["requests"]["place"]["plans"][0]["positions"][0]["anchor"][0] =
+                        99.into()
+                }
+            }
+            rechecksum(&mut value);
+            assert!(PreciseDocumentV1::from_json(&value.to_string()).is_err());
+        }
+        let unchanged = d.to_json().unwrap();
+        let bad = vec![Command::ApplyToTarget {
+            target: program::Target {
+                source: program::Source::Query {
+                    query: mesh_model::queries::Query::FaceBounds {
+                        min: [15., -2., -2.],
+                        max: [16., 2., 2.],
+                        mode: mesh_model::queries::BoundsMode::Contained,
+                    },
+                },
+                entity_kind: EntityKind::Face,
+                min_count: 1,
+                max_count: 5,
+            },
+            operation: SelectionOperation::PrecisePlace {
+                params: precise::placement::Params {
+                    matrix: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                    offset: [1., 0., 0.],
+                },
+            },
+            output_prefix: None,
+        }];
+        assert!(d.apply("partial".into(), bad, &mut Reference).is_err());
+        assert_eq!(d.to_json().unwrap(), unchanged);
     }
     #[test]
     fn actual_subdivision_preserves_private_source_native_replay_and_highwater() {

@@ -1,0 +1,16 @@
+Traceback (most recent call last):
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_precise_surface_solids.py", line 374, in <module>
+    main()
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_precise_surface_solids.py", line 357, in main
+    result, mesh, files = run_variant(binary, out / f'{mode}-{label}', mode == 'reference', spec)
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_precise_surface_solids.py", line 283, in run_variant
+    report['geometry'], parts = geometry(client, spec, final)
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_precise_surface_solids.py", line 88, in geometry
+    return geometry_checks(spec, resolved), parts
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_connected_surfaces.py", line 127, in geometry_checks
+    for instance in resolved['instances']:check_frame(instance['frame'],frames[instance['name']])
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_woodland.py", line 44, in check_frame
+    nearest_f32(got, target)
+  File "/Users/alexmeckes/Documents/ChatGPT/geometry/scripts/verify_woodland.py", line 32, in nearest_f32
+    assert decode(bits) == abs(actual), ('not an f32 value', actual)
+AssertionError: ('not an f32 value', 0.15)

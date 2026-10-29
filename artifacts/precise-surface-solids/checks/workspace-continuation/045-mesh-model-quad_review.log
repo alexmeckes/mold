@@ -1,0 +1,10 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.39s
+     Running tests/quad_review.rs (target/release/deps/quad_review-c87e8963c4421fdc)
+
+running 2 tests
+test explicit_quad_diagonal_survives_affine_transform_and_changes_the_surface_when_switched ... ok
+test narrow_bevel_at_large_world_offset_must_not_silently_change_requested_width ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

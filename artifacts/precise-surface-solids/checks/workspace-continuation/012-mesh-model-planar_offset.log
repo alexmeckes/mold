@@ -1,0 +1,19 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.54s
+     Running tests/planar_offset.rs (target/release/deps/planar_offset-dc702073ac8546dd)
+
+running 11 tests
+test huge_finite_distances_never_publish_false_disappearance ... ok
+test clockwise_source_rejects_explicitly ... ok
+test rejects_invalid_parameters_without_mutation ... ok
+test unrelated_attributed_component_is_exactly_retained ... ok
+test exact_disappearance_distinguishes_unrepresentable_survivor ... ok
+test band_area_and_uniform_charts ... ok
+test orthogonal_erosion_splits_and_disappears ... ok
+test holed_band_has_two_disjoint_annular_components ... ok
+test concave_bevel_and_round_retain_reflex_corner_and_have_independent_area ... ok
+test square_join_areas_are_independent ... ok
+test bevel_and_round_holed_bands_form_two_annuli_with_analytic_area ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+

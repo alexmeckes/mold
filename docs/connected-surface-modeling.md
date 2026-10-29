@@ -154,6 +154,11 @@ split for viewing. Independent vertex, area and topology checks and transactiona
 native recovery apply to that unshelled scope. This is not finished-shell or
 thickness acceptance.
 
+The later [precise surface solids workflow](precise-surface-solids.md) clears the
+original canopy's geometry and export gates through explicit precise shelling and
+placement. The ordinary-f32 workflow documented here still rejects under its
+unchanged guards; its historical partial result is preserved.
+
 Run the narrower acceptance driver independently:
 
 ```sh

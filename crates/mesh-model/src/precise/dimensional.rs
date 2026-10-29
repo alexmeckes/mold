@@ -1590,6 +1590,7 @@ pub(super) fn geometry_checks(
     let live = |v: &VertexId| mesh.vertices.contains_key(v);
     for check in checks {
         match check {
+            PreciseGeometryCheckV1::QuadShell { check } => shell::check(mesh, check)?,
             PreciseGeometryCheckV1::BoundaryBlending { check } => blending::check(mesh, check)?,
             PreciseGeometryCheckV1::SurfaceFit { check } => {
                 reconstruction::validate_check(check, mesh)?

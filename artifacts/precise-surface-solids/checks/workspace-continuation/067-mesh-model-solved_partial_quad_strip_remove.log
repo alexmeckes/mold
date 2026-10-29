@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.32s
+     Running tests/solved_partial_quad_strip_remove.rs (target/release/deps/solved_partial_quad_strip_remove-6e250291c147c6c6)
+
+running 4 tests
+test solver_and_template_reject_unmatched_requests ... ok
+test topology_order_and_rigid_placement_do_not_change_template ... ok
+test generated_removal_preserves_boundary_and_core ... ok
+test curved_source_distance_certificate_accepts_and_rejects_requested_bounds ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.37s
+

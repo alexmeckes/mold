@@ -1,0 +1,7 @@
+{
+  "status": "failed",
+  "error": "Unexpected response to precise_export_glb: {'diagnostic': {'code': 'unsupported_operation', 'condition': 'precise export conversion changes triangulation'}, 'error': 'unsupported operation: precise export conversion changes triangulation', 'ok': False, 'revision': 3}",
+  "completed": {
+    "reference": {}
+  }
+}

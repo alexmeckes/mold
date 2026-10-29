@@ -1,0 +1,11 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.48s
+     Running tests/profile_review.rs (target/release/deps/profile_review-8e0f98dfa1fb18b5)
+
+running 3 tests
+test adversarial_profile_boundaries_reject_touch_cross_nest_and_degeneracy ... ok
+test malformed_hole_metadata_is_rejected_without_panics ... ok
+test multiple_holes_have_exact_area_and_no_triangles_cover_voids ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+

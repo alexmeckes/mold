@@ -1,0 +1,5 @@
+{
+  "status": "verifier_failed",
+  "native_load": "passed",
+  "reason": "Compared API-widened f32 corner attributes with compact native JSON decimals as f64. Compare attributes by stored f32 bits; precise f64 positions remain exact. No engine compatibility failure observed."
+}

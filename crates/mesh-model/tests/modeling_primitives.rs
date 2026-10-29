@@ -540,16 +540,42 @@ fn partial_oblique_chamfers_preserve_metadata_and_reject_protected_edges() {
         }
     }
     m.edges.get_mut(&incident[0]).unwrap().crease = 1.;
-    assert!(
-        plan(
+    // The bounded crease policy consumes selected creases at isolated ends
+    // and fully selected trivalent corners. The degree-two miter remains
+    // protected, whether its incident crease is selected or unselected.
+    for count in [1, 3] {
+        let p = plan(
             &m,
             &Operation::ChamferNetwork {
-                edges: incident,
-                width: 0.15
-            }
+                edges: incident[..count].to_vec(),
+                width: 0.15,
+            },
         )
-        .is_err()
-    );
+        .unwrap();
+        let q = evaluate_reference(&p).unwrap();
+        closed(&q, 2);
+        assert!(q.edges.values().all(|e| e.crease == 0.));
+        assert!(q.faces.values().all(|f| {
+            f.material == 7
+                && f.shading == FaceShading::Smooth
+                && f.vertices.len() == f.corner_uvs.len()
+        }));
+    }
+    for selected in [&incident[..2], &incident[1..]] {
+        let error = plan(
+            &m,
+            &Operation::ChamferNetwork {
+                edges: selected.to_vec(),
+                width: 0.15,
+            },
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("two-edge junction contains protected crease edges")
+        );
+    }
     let m = rectangle();
     let face = *m.faces.keys().next().unwrap();
     assert_eq!(

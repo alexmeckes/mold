@@ -1,0 +1,16 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.79s
+     Running tests/quad_chain_bevel.rs (target/release/deps/quad_chain_bevel-d5b0e12c898fb4c5)
+
+running 8 tests
+test invalid_bounds_fields_topology_and_precision_reject_without_mutation ... ok
+test collision_with_an_unchanged_external_face_rejects_atomically ... ok
+test curved_valence_four_warped_quad_collar_retains_endpoints_and_outside ... ok
+test shortened_transverse_edges_keep_source_policies ... ok
+test wedge_sections_have_physical_setbacks_and_independent_band_areas ... ok
+test input_edge_order_is_irrelevant_and_authored_f64_is_not_prerounded ... ok
+test closed_curved_loop_has_no_tips_and_preserves_annular_topology ... ok
+test procedural_curved_panel_with_profiled_open_tips_survives_subdivision ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+

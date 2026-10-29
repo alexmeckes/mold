@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.54s
+     Running tests/region_modeling.rs (target/release/deps/region_modeling-e0fa94d2f97a5d97)
+
+running 4 tests
+test plane_cut_conforms_neighbors_and_interpolates_each_chart ... ok
+test corner_connection_and_atomic_invalid_cuts ... ok
+test regional_cut_tolerance_uses_selection_and_rejects_near_plane_features ... ok
+test extraction_duplicate_and_separate_preserve_all_channels_and_provenance ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+

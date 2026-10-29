@@ -1,0 +1,11 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.74s
+     Running tests/sweep_review.rs (target/release/deps/sweep_review-489e974bfe7c9c13)
+
+running 3 tests
+test inserting_a_collinear_path_sample_preserves_untwisted_geometry_volume ... ok
+test rigidly_moving_path_and_up_rigidly_moves_every_output_vertex ... ok
+test reversing_profile_winding_preserves_the_triangulated_side_surface ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

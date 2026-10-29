@@ -1,5 +1,34 @@
 # Recorded verification
 
+The [precise surface solids workflow](../artifacts/precise-surface-solids/README.md)
+passes baseline thickness 0.1 and changed thickness 0.12 on CPU reference and
+actual Apple M5 Pro / Metal. It uses explicit program baking, f64 shelling/rigid
+placement and local-coordinate GLB export. Meshes, IDs and GLB bytes agree
+exactly. Independent source geometry and exported triangle/winding/thickness
+checks pass, along with previews, request replay, failure atomicity, undo/redo
+and native recovery. The [post-run audit](../artifacts/precise-surface-solids/checks/post-run-hash-audit.json)
+verifies 974 frozen source files and the executable hash. Maximum model and
+exported thickness residuals are 1.1518563880486e-15 and 1.4218709798452522e-7,
+both below the original 8e-7 gate. The [old precise checkpoint](../artifacts/precise-surface-solids/checks/legacy/report.json)
+loads with exact typed geometry/attribute bits and resaves the same envelope.
+
+The original ordinary-f32 shell rejection remains intact. Original source
+operands, target geometry and acceptance gates are unchanged; independent
+consumer construction is reordered to avoid temporary contact before precise
+roof staging. Export position tolerance applies to f64 serialized-node
+evaluation, while the separately reported f32-consumer error can be larger.
+Precise Scalar programs and visual acceptance remain unavailable. Optimization
+is paused. Earlier failed attempts and corrected verifier assumptions remain
+in the retained evidence.
+The final [coverage summary](../artifacts/precise-surface-solids/checks/coverage-summary.json)
+records 2,274 passing Rust tests across all 442 workspace executables, six ignored
+manual diagnostics, successful doc tests, 335 Python tests, strict Clippy and
+reference/actual Metal smoke. The original full run encountered a stale chamfer
+assertion that also fails on the parent commit. A test-only correction follows
+the existing crease policy. The continuation reuses only successful Cargo-fresh
+executables and runs the remaining/failed targets and doc tests; the report
+distinguishes this split coverage from a single passing invocation.
+
 The [connected surface modeling milestone](../artifacts/connected-surface-modeling/README.md)
 is **partially accepted**. Quad sheet output, variable open sections and welded
 open-chain lofts are implemented. The

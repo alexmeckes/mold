@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.53s
+     Running tests/revolve.rs (target/release/deps/revolve-9627cf348101bd9b)
+
+running 5 tests
+test invalid_numeric_axis_and_crossing_contracts_are_explicit_errors ... ok
+test poles_are_shared_and_axis_edges_do_not_generate_degenerate_faces ... ok
+test stepped_bushing_preserves_material_uv_seam_and_edge_flags ... ok
+test every_generated_uv_discontinuity_has_an_explicit_seam ... ok
+test annulus_full_and_partial_have_sampled_volume_and_semantic_roles ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+

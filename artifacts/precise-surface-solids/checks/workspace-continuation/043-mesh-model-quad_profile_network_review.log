@@ -1,0 +1,11 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.84s
+     Running tests/quad_profile_network_review.rs (target/release/deps/quad_profile_network_review-ad7e4f7d2b6c35e2)
+
+running 3 tests
+test network_rejects_invalid_controls_graphs_and_station_membership ... ok
+test network_rejects_retired_marks_and_discontinuous_fields_without_mutation ... ok
+test network_preserves_all_outside_records_and_interpolates_coherent_fields ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+

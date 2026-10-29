@@ -1,0 +1,20 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.81s
+     Running tests/quad_junction.rs (target/release/deps/quad_junction-55c399de0f103a6b)
+
+running 12 tests
+test unknown_template_fields_reject ... ok
+test authored_six_valence_pole_rejects_even_when_source_is_a_valid_disk ... ok
+test finite_guides_with_unresolved_local_f32_scale_reject ... ok
+test attached_disk_retains_untouched_outside_faces_and_vertices ... ok
+test curved_existing_quad_disk_keeps_spatial_boundary_and_projects_only_guides ... ok
+test authored_topology_and_optional_projection_are_explicit ... ok
+test unsafe_fields_marked_edges_bad_graphs_and_geometry_reject_without_mutation ... ok
+test presets_insert_and_relocate_poles_preserving_disk_area_and_fields ... ok
+test solved_presets_are_harmonic_and_keep_exact_boundary ... ok
+test solved_curved_boundary_and_reference_are_bounded ... ok
+test pole_relocation_enforces_represented_surface_bound ... ok
+test pole_relocation_moves_pair_with_fixed_surface_and_boundary ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.34s
+

@@ -1,0 +1,6 @@
+{
+  "status": "passed",
+  "source_files_verified": 974,
+  "binary_verified": true,
+  "workflow": "canopy/summary.json"
+}

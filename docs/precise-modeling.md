@@ -64,7 +64,9 @@ requests use the revision returned by `precise_inspect`.
 command lists. Use `apply_to_target` with a named selection or output role and
 explicit cardinality bounds. `dimensional_profile_junction`, `subdivide`,
 `boundary_blending_rows`, position-constrained `subdivision_constrained_fair` and
-`subdivision_surface_fit` are the supported modeling operations. Spatial `face_bounds`, `edge_bounds` and
+`subdivision_surface_fit` are supported modeling operations. Explicit
+`precise_quad_shell` and `precise_place` selection operations additionally support
+[surface solids](precise-surface-solids.md). Spatial `face_bounds`, `edge_bounds` and
 `vertex_bounds` targets evaluate the stored f64 coordinates directly. Bounds are
 inclusive; face and edge queries test axis-aligned bounding boxes, not clipping.
 Other query kinds reject. Union, intersection and difference compose these targets
@@ -84,8 +86,9 @@ The precise document also bounds retained transactions to 4,096, commands per
 transaction to 256, and named selections and outputs to 4,096 each.
 
 While precise mode is active, ordinary geometry reads, edits and exports reject.
-Use the explicit precise getters; start another session to work on a legacy
-document. There is no implicit conversion back to world f32.
+Use the explicit precise getters and the bounded
+[precise shell, placement and export APIs](precise-surface-solids.md); start another
+session to work on a legacy document. There is no implicit conversion back to world f32.
 
 ## Current bounds
 
@@ -97,8 +100,9 @@ on every incoming section. Core selection retains the complete central fan and
 adds adjacent collar faces only when every corner is strictly inside the full
 selected disk. The resulting core must satisfy the existing disk and fixed-boundary
 checks. Regeneration can return to the original source through history and submit
-new authored parameters. Scalar programs, precise shelling and
-game exports are not implemented by this path.
+new authored parameters. Scalar programs remain unavailable in precise mode.
+Explicit quad shelling, rigid placement and local-coordinate GLB export are
+described in [precise surface solids](precise-surface-solids.md).
 
 `subdivide` applies one Catmull–Clark pass to complete vertex-connected components
 and accepts precise f64 source coordinates. It preserves binary crease rules,

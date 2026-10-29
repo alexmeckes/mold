@@ -22,6 +22,15 @@ pub(crate) enum Request {
         operation: Box<mesh_document::SelectionOperation>,
     },
     PreciseGetMesh {},
+    PreciseExportGlb {
+        expected_revision: u64,
+        path: PathBuf,
+        target: mesh_document::program::Target,
+        placement: [f64; 3],
+        max_world_error: f64,
+        #[serde(default)]
+        options: mesh_model::game::export::Options,
+    },
     PreciseInspectSurfaceFit {
         expected_revision: u64,
         target: mesh_document::program::Target,

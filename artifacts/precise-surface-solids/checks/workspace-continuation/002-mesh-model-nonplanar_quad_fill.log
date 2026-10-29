@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.96s
+     Running tests/nonplanar_quad_fill.rs (target/release/deps/nonplanar_quad_fill-4afc057a26ef2c21)
+
+running 5 tests
+test uncancelled_controls_and_source_budget_reject_before_geometry_work ... ok
+test generated_patch_fields_are_explicit_and_source_fields_exact ... ok
+test independent_spatial_coons_saddle_and_projection_contract ... ok
+test independent_bulge_and_tangent_controls_close_body_and_keep_entire_boundary ... ok
+test anchors_topology_folds_mixed_channels_precision_and_budgets_reject ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+

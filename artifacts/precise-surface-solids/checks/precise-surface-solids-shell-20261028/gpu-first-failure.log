@@ -1,0 +1,14 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+   Compiling mesh-gpu v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-gpu)
+error[E0609]: no field `dispatches` on type `ModelingStats`
+  --> crates/mesh-gpu/tests/precise_shell.rs:48:27
+   |
+48 |             assert!(stats.dispatches > 0);
+   |                           ^^^^^^^^^^ unknown field
+   |
+   = note: available fields are: `source_bytes`, `plan_bytes`, `output_bytes`, `geometry_readback_bytes`, `peak_bytes` ... and 7 others
+
+For more information about this error, try `rustc --explain E0609`.
+error: could not compile `mesh-gpu` (test "precise_shell") due to 1 previous error

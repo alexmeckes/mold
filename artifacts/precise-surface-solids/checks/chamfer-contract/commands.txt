@@ -1,0 +1,2 @@
+CARGO_PROFILE_RELEASE_LTO=off cargo test --release --locked -p mesh-model --test modeling_primitives --test rounded_crease --test seam_bevel --test rounded_bevel_review -- --nocapture
+Executor: CPU reference modeling tests; no GPU execution claimed.

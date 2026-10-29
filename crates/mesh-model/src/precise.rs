@@ -76,6 +76,9 @@ pub struct PreciseOperationPlanV1 {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PreciseGeometryCheckV1 {
+    QuadShell {
+        check: shell::ShellCheck,
+    },
     BoundaryBlending {
         check: blending::BoundaryCheck,
     },
@@ -120,12 +123,16 @@ pub struct PreciseAuditV1 {
 pub mod blending;
 mod deformation;
 mod dimensional;
+pub mod export;
 pub mod fairing;
 pub mod influence;
+pub mod placement;
 mod quad;
 pub mod queries;
 pub mod reconstruction;
+mod shell;
 mod subdivision;
+pub use shell::{PreciseQuadShellParams, PreciseVertexThicknessWeight, plan_quad_shell};
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     std::array::from_fn(|k| a[k] - b[k])
 }

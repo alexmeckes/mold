@@ -1,0 +1,119 @@
+{
+  "status": "passed",
+  "lossless_compressed_files": [
+    {
+      "original": "development/precise-canopy-final-1/gpu-changed/canopy.precise.json",
+      "retained": "development/precise-canopy-final-1/gpu-changed/canopy.precise.json.gz",
+      "uncompressed_bytes": 2671108,
+      "uncompressed_sha256": "6cea1f1f226c23b3f28e85889a636254c207fc781d0b7a72ecdfe95fbae37180"
+    },
+    {
+      "original": "development/precise-canopy-final-1/reference-baseline/canopy.precise.json",
+      "retained": "development/precise-canopy-final-1/reference-baseline/canopy.precise.json.gz",
+      "uncompressed_bytes": 2674881,
+      "uncompressed_sha256": "fd95a440ef6d9de08197f9b6639e808048c354dba97a13d9ff4852975f93abae"
+    },
+    {
+      "original": "development/precise-canopy-final-1/gpu-ordinary-guards/report.json",
+      "retained": "development/precise-canopy-final-1/gpu-ordinary-guards/report.json.gz",
+      "uncompressed_bytes": 3515630,
+      "uncompressed_sha256": "2fc61339cd5718916b24b97c6d803c803d82231bd677c8e3cc00f0c2ae267fdf"
+    },
+    {
+      "original": "development/precise-canopy-final-1/reference-ordinary-guards/report.json",
+      "retained": "development/precise-canopy-final-1/reference-ordinary-guards/report.json.gz",
+      "uncompressed_bytes": 3514810,
+      "uncompressed_sha256": "b02dff880289f3f4765fd4cb8c289e94eb1d28c361b70903a55082598db1e9ef"
+    },
+    {
+      "original": "development/precise-canopy-final-1/reference-changed/canopy.precise.json",
+      "retained": "development/precise-canopy-final-1/reference-changed/canopy.precise.json.gz",
+      "uncompressed_bytes": 2670868,
+      "uncompressed_sha256": "7c218f7d817262b34e6491637371c214957424976fcf0bdbeb27a481525ed85e"
+    },
+    {
+      "original": "development/precise-canopy-final-1/gpu-baseline/canopy.precise.json",
+      "retained": "development/precise-canopy-final-1/gpu-baseline/canopy.precise.json.gz",
+      "uncompressed_bytes": 2675121,
+      "uncompressed_sha256": "7b3bbb89dd6e3855ffad4b3f5068faae3e0b107a64052f15d51fd334ede242c9"
+    },
+    {
+      "original": "development/precise-canopy-attempt-3/reference-baseline/canopy.precise.json",
+      "retained": "development/precise-canopy-attempt-3/reference-baseline/canopy.precise.json.gz",
+      "uncompressed_bytes": 2640652,
+      "uncompressed_sha256": "39883e0dce0923d782fd2a2f384a8ac7dd7ffcb46512927d0739b45a8ed1857d"
+    },
+    {
+      "original": "development/accepted-canopy-before-test-refresh/gpu-changed/canopy.precise.json",
+      "retained": "development/accepted-canopy-before-test-refresh/gpu-changed/canopy.precise.json.gz",
+      "uncompressed_bytes": 2671108,
+      "uncompressed_sha256": "2e680136af2e99e2d8bb8b7d03085e5e1aa5685c3a5b7fc89a0ec70bc06495d0"
+    },
+    {
+      "original": "development/accepted-canopy-before-test-refresh/reference-baseline/canopy.precise.json",
+      "retained": "development/accepted-canopy-before-test-refresh/reference-baseline/canopy.precise.json.gz",
+      "uncompressed_bytes": 2674881,
+      "uncompressed_sha256": "f2ee17bcbc6bb99641f7ad53bd312b943ae607e545336defb2c5ed50f74567ba"
+    },
+    {
+      "original": "development/accepted-canopy-before-test-refresh/gpu-ordinary-guards/report.json",
+      "retained": "development/accepted-canopy-before-test-refresh/gpu-ordinary-guards/report.json.gz",
+      "uncompressed_bytes": 3515630,
+      "uncompressed_sha256": "2fc61339cd5718916b24b97c6d803c803d82231bd677c8e3cc00f0c2ae267fdf"
+    },
+    {
+      "original": "development/accepted-canopy-before-test-refresh/reference-ordinary-guards/report.json",
+      "retained": "development/accepted-canopy-before-test-refresh/reference-ordinary-guards/report.json.gz",
+      "uncompressed_bytes": 3514810,
+      "uncompressed_sha256": "b02dff880289f3f4765fd4cb8c289e94eb1d28c361b70903a55082598db1e9ef"
+    },
+    {
+      "original": "development/accepted-canopy-before-test-refresh/reference-changed/canopy.precise.json",
+      "retained": "development/accepted-canopy-before-test-refresh/reference-changed/canopy.precise.json.gz",
+      "uncompressed_bytes": 2670868,
+      "uncompressed_sha256": "e7230e10089512579fc92895b90158ce7a03a8dfbacb6def3460ca0a52b1b0a0"
+    },
+    {
+      "original": "development/accepted-canopy-before-test-refresh/gpu-baseline/canopy.precise.json",
+      "retained": "development/accepted-canopy-before-test-refresh/gpu-baseline/canopy.precise.json.gz",
+      "uncompressed_bytes": 2675121,
+      "uncompressed_sha256": "179394a27ba417cdafdc7a10f3f8214e411689b5782658a762d5fe31b923cce2"
+    },
+    {
+      "original": "canopy/gpu-changed/canopy.precise.json",
+      "retained": "canopy/gpu-changed/canopy.precise.json.gz",
+      "uncompressed_bytes": 2671108,
+      "uncompressed_sha256": "1b71ad9494540e9db6e43775bf3205d66a81e8e2af0e3a873de8f21a0691e5f0"
+    },
+    {
+      "original": "canopy/reference-baseline/canopy.precise.json",
+      "retained": "canopy/reference-baseline/canopy.precise.json.gz",
+      "uncompressed_bytes": 2674881,
+      "uncompressed_sha256": "59257ee8aed3522646bf2c0eab7368402280b9f59fb45270ff1a5b4bdd11960b"
+    },
+    {
+      "original": "canopy/gpu-ordinary-guards/report.json",
+      "retained": "canopy/gpu-ordinary-guards/report.json.gz",
+      "uncompressed_bytes": 3515630,
+      "uncompressed_sha256": "2fc61339cd5718916b24b97c6d803c803d82231bd677c8e3cc00f0c2ae267fdf"
+    },
+    {
+      "original": "canopy/reference-ordinary-guards/report.json",
+      "retained": "canopy/reference-ordinary-guards/report.json.gz",
+      "uncompressed_bytes": 3514810,
+      "uncompressed_sha256": "b02dff880289f3f4765fd4cb8c289e94eb1d28c361b70903a55082598db1e9ef"
+    },
+    {
+      "original": "canopy/reference-changed/canopy.precise.json",
+      "retained": "canopy/reference-changed/canopy.precise.json.gz",
+      "uncompressed_bytes": 2670868,
+      "uncompressed_sha256": "a182ac4f1207bb0b183c52fc4aca5b0fcfc0d0c1f36c5de7d4295f30698eccb1"
+    },
+    {
+      "original": "canopy/gpu-baseline/canopy.precise.json",
+      "retained": "canopy/gpu-baseline/canopy.precise.json.gz",
+      "uncompressed_bytes": 2675121,
+      "uncompressed_sha256": "cd01d1a5d3e146cb99931b5bcd13e16bb666154af137eac76232d110db22f1cd"
+    }
+  ]
+}

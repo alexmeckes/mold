@@ -1,0 +1,20 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.92s
+     Running tests/spherize.rs (target/release/deps/spherize-7a25bf1fa4c610a8)
+
+running 12 tests
+test explicit_center_translates_sphere_without_implicit_fitting ... ok
+test already_spherical_input_is_an_exact_noop_with_named_selection ... ok
+test projection_cannot_collapse_an_incident_edge_or_invert_triangle ... ok
+test ellipsoid_uses_world_axes_and_preserves_rays_in_three_dimensions ... ok
+test center_and_near_center_reject_even_when_projection_would_be_finite ... ok
+test invalid_parameters_and_selection_reject_atomically ... ok
+test small_motion_at_large_coordinates_rejects_f32_loss ... ok
+test distant_frames_tiny_motion_and_extreme_anisotropy_reject ... ok
+test source_triangle_budget_precedes_invalid_geometry ... ok
+test sphere_has_independent_radial_positions_and_preserves_all_attached_fields ... ok
+test partial_selection_preserves_unselected_vertices_and_rejects_ordinary_warp ... ok
+test strength_blends_from_original_position_and_selection_order_is_stable ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

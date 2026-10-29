@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.90s
+     Running tests/quad_profile_graph_review.rs (target/release/deps/quad_profile_graph_review-d541de5ad4654d12)
+
+running 4 tests
+test invalid_controls_and_retiring_marks_reject_without_source_mutation ... ok
+test affine_fields_and_every_outside_entity_survive_local_replacement ... ok
+test sampled_deformations_preserve_corner_fields_and_topology ... ok
+test exact_profile_controls_on_translated_rotated_plane ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+

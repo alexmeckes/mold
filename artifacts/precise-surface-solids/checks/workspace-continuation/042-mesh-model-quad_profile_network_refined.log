@@ -1,0 +1,14 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.41s
+     Running tests/quad_profile_network_refined.rs (target/release/deps/quad_profile_network_refined-c5ffbdf4fa447d7d)
+
+running 6 tests
+test invalid_controls_reject_without_changing_source ... ok
+test collars_conform_at_true_boundary_mouth ... ok
+test independent_collars_preserve_authored_rails_ramp_and_source_boundary ... ok
+test rotated_negative_depth_station_preserves_each_affine_cap_ramp ... ok
+test structured_collars_join_at_branch_without_moving_the_authored_section ... ok
+test cap_pole_control_moves_actual_valence_three_vertices ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+

@@ -1,0 +1,12 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 0.41s
+     Running tests/quad_chain_stations.rs (target/release/deps/quad_chain_stations-4d069617d9f5e75e)
+
+running 4 tests
+test unresolved_attribute_cancellation_rejects_atomically ... ok
+test invalid_station_and_warped_propagation_leave_source_unchanged ... ok
+test inserts_real_stations_and_conforming_attached_quads_with_fields ... ok
+test station_references_drive_controlled_widths_on_inserted_chain ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
