@@ -22,6 +22,7 @@ Start with the [agent guide](../docs/agent-guide.md) for an edit and
 | Check connected quad sheets, welded fascia and variable open sections | `verify_connected_surfaces.py --mode both --out artifacts/local/my-connected-canopy`; [ordinary-path limits and precise continuation](../docs/connected-surface-modeling.md) |
 | Check the original canopy through precise shelling, placement and decoded export | `verify_precise_surface_solids.py --mode both --out artifacts/local/my-precise-canopy`; [precise surface solids](../docs/precise-surface-solids.md) |
 | Check live precise canopy thickness regeneration and recovery | `verify_precise_feature_stack.py --mode both --out artifacts/local/my-precise-feature-stack`; [precise feature stacks](../docs/precise-feature-stack.md) |
+| Regenerate planar details and chamfers on the original precise enclosure | `verify_precise_solid_detailing.py --mode both --out artifacts/local/my-precise-solid-details`; [precise solid detailing](../docs/precise-solid-detailing.md) |
 | Shape sampled paths and bend a detailed corridor panel | `verify_path_shaping.py --mode both --out artifacts/local/my-path-corridor`; [contracts and scope](../docs/path-shaping.md) |
 | Regenerate uneven terrain, conforming foundation/path and rigid tree placement | `verify_environment_hillside.py --mode both --out artifacts/local/my-hillside`; [workflow and scope](../docs/environment-hillside.md) |
 

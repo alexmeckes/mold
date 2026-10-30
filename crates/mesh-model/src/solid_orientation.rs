@@ -68,8 +68,28 @@ fn inside(p: &P, triangles: &[T], work: &mut usize) -> Result<bool, ModelError> 
     ))
 }
 pub(crate) fn certify(m: &PolyMesh) -> Result<(), ModelError> {
+    certify_faces(&m.faces, |f| {
+        Ok(face_triangles(m, f)?
+            .into_iter()
+            .map(|t| t.map(|i| m.vertices[&f.vertices[i]].map(super::boolean::integer)))
+            .collect())
+    })
+}
+/// Same bounded exact shell certificate in the original binary64 coordinate domain.
+pub(crate) fn certify_precise(m: &precise::PreciseMeshV1) -> Result<(), ModelError> {
+    certify_faces(&m.faces, |f| {
+        Ok(precise::face_indices(m, f)?
+            .into_iter()
+            .map(|t| t.map(|i| m.vertices[&f.vertices[i]].map(spatial::dyadic64)))
+            .collect())
+    })
+}
+fn certify_faces(
+    faces: &BTreeMap<FaceId, PolyFace>,
+    triangles_for: impl Fn(&PolyFace) -> Result<Vec<T>, ModelError>,
+) -> Result<(), ModelError> {
     let mut incidence = BTreeMap::new();
-    for f in m.faces.values() {
+    for f in faces.values() {
         for (a, b) in f.boundary_corner_pairs()? {
             *incidence
                 .entry(key([f.vertices[a], f.vertices[b]]))
@@ -80,12 +100,12 @@ pub(crate) fn certify(m: &PolyMesh) -> Result<(), ModelError> {
         return Err(unsupported("solid requires closed two-face edge incidence"));
     }
     let mut by_vertex = BTreeMap::<VertexId, Vec<FaceId>>::new();
-    for (&f, face) in &m.faces {
+    for (&f, face) in faces {
         for v in &face.vertices {
             by_vertex.entry(*v).or_default().push(f);
         }
     }
-    let mut unseen = m.faces.keys().copied().collect::<BTreeSet<_>>();
+    let mut unseen = faces.keys().copied().collect::<BTreeSet<_>>();
     let mut shells = vec![];
     while let Some(seed) = unseen.pop_first() {
         if shells.len() == 32 {
@@ -94,7 +114,7 @@ pub(crate) fn certify(m: &PolyMesh) -> Result<(), ModelError> {
         let mut pending = vec![seed];
         let mut triangles = vec![];
         while let Some(fid) = pending.pop() {
-            let f = &m.faces[&fid];
+            let f = &faces[&fid];
             for v in &f.vertices {
                 for id in &by_vertex[v] {
                     if unseen.remove(id) {
@@ -102,9 +122,7 @@ pub(crate) fn certify(m: &PolyMesh) -> Result<(), ModelError> {
                     }
                 }
             }
-            for t in face_triangles(m, f)? {
-                triangles.push(t.map(|i| m.vertices[&f.vertices[i]].map(super::boolean::integer)));
-            }
+            triangles.extend(triangles_for(f)?);
         }
         shells.push(triangles);
     }

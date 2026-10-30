@@ -24,7 +24,7 @@ feature in the [documentation index](README.md), rather than reading every note.
 | Make ordinary mesh edits | JSONL `apply`/`prepare`, then `commit` or `discard` | A command list contains direct `operation` commands or semantic `apply_to_target` / `apply_to_selection` commands. Discover the matching operation schema. |
 | Keep ordinary construction parameterized | [Scalar programs](parameterized-modeling.md) | Programs regenerate from an immutable base with named actions and count-checked dependencies. Use a typed program action/edit from discovery or the full schema; a direct operation alone does not establish program support. |
 | Use the bounded f64 modeling path | [Precise documents](precise-modeling.md) | Prepare ordinary source selections and bake any ordinary program before `precise_begin`; use explicit `precise_*` transaction, inspection and recovery commands afterward. Entry widens stored f32 coordinates; it cannot recover earlier precision loss. |
-| Retain precise profile-solid, shell or placement parameters | [Precise feature stacks](precise-feature-stack.md) | Define `precise_feature_stack` inside `precise_apply`/`precise_prepare`. A live stack regenerates from an immutable precise source; modeling commands are limited to its parameter edits. It is separate from Scalar programs. |
+| Retain precise profile-solid, detail, rim, shell or placement parameters | [Precise feature stacks](precise-feature-stack.md) | Define `precise_feature_stack` inside `precise_apply`/`precise_prepare`. A live stack regenerates from an immutable precise source; modeling commands are limited to its parameter edits. It is separate from Scalar programs. |
 
 Use named roles or count-checked targets, preserve lossless u64 IDs and authored f64
 arithmetic, and resolve references again after every revision change. The same
@@ -290,19 +290,34 @@ f32 positions plus placement transforms. Its tolerance covers decoded f64 node
 evaluation; inspect the separate f32-consumer error before claiming engine-world
 precision. Precise operations are not Scalar program actions.
 Use an [editable precise feature stack](precise-feature-stack.md) to retain profile-solid,
-shell thickness/weights and rigid placement parameters.
+planar detail, rim chamfer, shell thickness/weights and rigid placement parameters.
 [Precise profile constructors](precise-profile-solids.md) take authored f64 rings
 directly and omit mesh targets; they can start in an empty precise document.
 Their nested `precise_profile_solid` document command is discovered through
 `describe_operation`, with the enclosing request from `describe_command`.
 Constructor edits replace complete same-kind parameters while retaining their
-profile. Define a bounded ordered stack through `precise_feature_stack`, then edit named features through
+profile. [Precise solid details](precise-solid-detailing.md) accept count-checked planar
+face disks, with a separate exit disk for a through opening. Detail edits can change
+the footprint's dimensions/placement while retaining its corner count and targets.
+Use opt-in constructor `detail_roles` for named wall/cap/rim targets, and apply rim
+chamfers before details remesh their adjacent side quads. Discover
+`precise_solid_detail` and `precise_rim_chamfer` for geometry; discover the enclosing
+precise transaction for stack edits. Define a bounded ordered stack through `precise_feature_stack`, then edit named features through
 the same precise transaction APIs. Inspect parameters and frozen weight domains
 with revision-guarded `precise_inspect_features`. Face targets use names/output
 roles and bounded set operations; resolve source spatial regions to names before
 definition. A live stack rejects direct modeling and selection commands; precise
 history and recovery remain available. Regeneration uses the
 immutable source and fresh generated IDs; resolve published roles again.
+Use `edit_batch` with 1–32 distinct named parameter action objects when coupled
+controls must regenerate together. Each batch validates all updates and regenerates
+once; individual commands still regenerate separately. Native history retains the
+batch and requires `precise_feature_batch_edits_v1`. The 64 MiB checkpoint bound
+still applies, including when saving a returned baseline.
+The [retained detailed-enclosure cycle](../artifacts/precise-solid-detailing/README.md)
+checks the original source controls, frozen floor targets, batched detail edits,
+recovery and returned native reopening on reference and Metal. Use its exact
+reports for acceptance claims; it does not establish general curved solid editing.
 
 ## Extend an operation across layers
 

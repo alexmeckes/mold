@@ -1,0 +1,16 @@
+{
+  "binary_sha256": "cc68452128cc381e07ff1cc7f071d99a5ae2ec441525235e69e1b5d17b97de30",
+  "seed": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-solid-detailing-final-20261030/reference/enclosure/changed/detail.precise.json",
+  "scope": "exact authored return from retained changed state; history and bounds preserved",
+  "status": "resource_rejection_observed",
+  "canonical_baseline_restored": true,
+  "save_response": {
+    "diagnostic": {
+      "code": "document_error",
+      "condition": "invalid document: precise checkpoint exceeds 64 MiB bound"
+    },
+    "error": "invalid document: precise checkpoint exceeds 64 MiB bound",
+    "ok": false,
+    "revision": 3
+  }
+}

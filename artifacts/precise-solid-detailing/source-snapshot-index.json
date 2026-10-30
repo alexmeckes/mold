@@ -1,0 +1,28 @@
+{
+  "git_base": "9536ee24bd460c552b7bb1f84767af290e60b3f0",
+  "files": {
+    "crates/mesh-cli/src/capabilities.rs": "0a774fba64bb6c9726e01de0b645fd2f402784fe7c12e005a94df85df9e4b504",
+    "crates/mesh-cli/src/precise_session.rs": "4223bb7476be1cc9f34685427018e3c5b496ccd8d02f51a3f5cd3fd953b27e6c",
+    "crates/mesh-document/src/lib.rs": "e02923a97a7c435ecdbb1c5e7bfb9b5455a962d98bbeaca0ec58eb0c2f6b1053",
+    "crates/mesh-document/src/precise.rs": "ea94acbe675665b98a3590fcdeff5da8c1206cd01f261930b9a659f23cb22082",
+    "crates/mesh-document/src/precise_features.rs": "0372bf6c09403af0a840906f1d751cb7dc0e283dfc729d97628d8b7d08929749",
+    "crates/mesh-document/src/precise_features_tests.rs": "5f27c53b10c28091228c2fbf794b3e728893b8caf1545dd10ade8338e121030b",
+    "crates/mesh-gpu/tests/precise_profile_solids.rs": "bba152384d0dfc8622523206a3b51aa527700693c1b105619071edf5c99a7bb8",
+    "crates/mesh-gpu/tests/precise_solid_detailing.rs": "3cb3cab95b52e9ccc6d8fce00e854e02d8f050f034e77dcf0e8546d4f6ea2df2",
+    "crates/mesh-model/src/precise.rs": "b2babb9160a86c6b874bbb81072f940f55d0b27758870d22d28011560db0c849",
+    "crates/mesh-model/src/precise/dimensional.rs": "358591adc1eb89fc3d473577d8e26073dd1323b7448d982d09508557996350fe",
+    "crates/mesh-model/src/precise/profile_solid.rs": "01cc9cd6cdba7e3d9c2fc0704f730f11e168b2cf2c4cc711a16ed9ecfecc4d2c",
+    "crates/mesh-model/src/precise/solid_detail.rs": "eb0486fcd648d603355a874d1288d60082640c31aea1477737fe74fba25d7949",
+    "crates/mesh-model/src/solid_orientation.rs": "77d3401de1869160e0b2c2cb61ae87713733a41cc81f265a2cb62e0841642c64",
+    "crates/mesh-model/src/spatial.rs": "82c1dcbfb5891eda0618ad1d6ee4763a9d0b2411796d5c94fd82d6c3a7f2a94f",
+    "docs/README.md": "d92f8c0fb02491000cd744a7c1d89c7975b1b3cce98dc596d25da4a7c08a801f",
+    "docs/agent-guide.md": "d546f348b0e9111947637f121129a2d16001598cc085e2bd845357f286b2af4c",
+    "docs/examples/precise-solid-detailing.jsonl": "1aacea1348686249ddf1269bf2403f69034d5abb1da892a4fc55a6675348e7ed",
+    "docs/precise-feature-stack.md": "2c1cf7f17d3a4b008be8e37549efac1205ef037653e745e92e8545511e563cae",
+    "docs/precise-solid-detailing.md": "ea3dccab7776ca7d24f4e5713c34b03a7accbe8d33137b235b64284a1b8b032b",
+    "scripts/README.md": "b12a145929134a225463da1077f1dc37b0e84dd92a4216228e68dadac07fbc4c",
+    "scripts/test_precise_solid_detailing.py": "98cce496340610ec7ee7d2b21aa599d334e2a15f8fc45f354b452078afaa7cc5",
+    "scripts/verify_precise_solid_detailing.py": "ee4c3b792aafa8b1687ad86d1ea9901825fcbfe91b8e68d11c0a0f585c4dcf80"
+  },
+  "all_hashes_match_runtime_metadata": true
+}

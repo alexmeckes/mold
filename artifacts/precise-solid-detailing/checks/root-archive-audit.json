@@ -1,0 +1,8 @@
+{
+  "status": "passed",
+  "archive_sha256": "8277c45ef70915d7625067da95ff4f93855989bf35a8eec9775514ad24fdeed8",
+  "member_hashes_verified": 213,
+  "logical_bytes_verified": 217929217,
+  "seconds": 1.9941607500000003,
+  "extracted_to_filesystem": false
+}

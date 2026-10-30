@@ -87,10 +87,12 @@ Choose the precision and editing path explicitly:
   require an explicit boundary after baking ordinary programs.
 - **[Precise feature stacks](docs/precise-feature-stack.md)** retain
   [authored f64 profile-solid parameters](docs/precise-profile-solids.md), shell
-  thickness/weights and rigid placement, regenerating atomically from immutable
-  sources. They are separate from ordinary Scalar programs.
+  thickness/weights, rigid placement and [planar solid details](docs/precise-solid-detailing.md),
+  regenerating atomically from immutable sources. Bounded parameter batches update
+  coupled controls in one regeneration. They are separate from ordinary Scalar programs.
 
-The original enclosure combined wall/height/draft edit passes on the precise path;
+The original enclosure combined wall/height/draft cycle also passes with integrated
+openings, a recessed panel, mounting pads and physical chamfers on the precise path;
 its ordinary f32 volume limit and original panel/Y surface-fidelity gaps remain.
 See [current status and exact reports](docs/current-status.md) for acceptance boundaries.
 

@@ -1,6 +1,31 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [precise profile solids](precise-profile-solids.md) construct drafted,
+Current work: [precise solid detailing](precise-solid-detailing.md) adds bounded planar
+pockets, parallel-exit openings, integrated pads and physical detail/rim chamfers.
+Precise stacks retain editable f64 detail footprints and complete parameters, with
+fixed source targets and sparse cap-triangle names tied to normalized corner triples.
+Atomic `edit_batch` updates 1–32 distinct named controls before one full regeneration;
+individual actions keep their existing behavior and native history is retained.
+
+The [accepted original enclosure cycle](../artifacts/precise-solid-detailing/README.md)
+passes CPU reference and Apple M5 Pro / Metal with unchanged source coordinates,
+wall/height/draft controls, fixed mounting domains and 2e-6 position/volume gates.
+Worst canonical volume error across all five cases is 1.7053025658242404e-13;
+the changed enclosure error is 5.684341886080802e-14. Decoded GLB position error
+peaks at 3.725290298461914e-7. The largest checkpoint is 25,092,680 bytes under
+the unchanged 67,108,864-byte bound, including returned-state byte-exact reopening.
+Paired meshes, attributes, roles, source, exports and normalized requests match.
+The earlier sequential return restored geometry but exceeded the native size limit;
+the new batch API retains all authored edits without pruning history or raising it.
+
+Focused verification passes 56 Rust and 363 Python tests, strict workspace Clippy,
+eight retained profile checkpoint reopenings and CPU/Metal smoke. The full workspace
+runtime suite was not rerun. Static export preview review is separate from unexecuted
+browser visual acceptance. General curved-face Booleans, arbitrary rim topology,
+ordinary f32 precision and original-panel/Y surface fidelity remain outside this pass.
+Optimization remains paused.
+
+Previous work: [precise profile solids](precise-profile-solids.md) construct drafted,
 stepped and hollow solids directly from authored f64 profiles. Precise stacks retain
 same-kind height/draft, station, wall and floor parameters, with immutable authored
 boundaries and atomic dependent regeneration. Caps are triangulated with exact

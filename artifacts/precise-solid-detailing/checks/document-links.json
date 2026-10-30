@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "scope": "local file target existence; anchors excluded",
+  "files": [
+    "README.md",
+    "scripts/README.md",
+    "docs/README.md",
+    "docs/agent-guide.md",
+    "docs/current-status.md",
+    "docs/implementation-plan.md",
+    "docs/precise-feature-stack.md",
+    "docs/precise-profile-solids.md",
+    "docs/precise-solid-detailing.md",
+    "docs/verification-history.md",
+    "artifacts/precise-solid-detailing/README.md"
+  ]
+}

@@ -1,0 +1,7 @@
+{"command":"precise_begin","expected_revision":0}
+{"command":"describe_operation","operation":"precise_solid_detail"}
+{"command":"precise_apply","request_id":"define-boss","expected_revision":0,"commands":[{"command":"precise_feature_stack","action":{"action":"define","features":[{"name":"solid","operation":{"operation":"profile_solid","profile":{"outer":[[0,0],[10,0],[10,10],[0,10]],"holes":[],"material":3,"shading":"flat","colors":[[0.25,0.5,0.75,1],[0.25,0.5,0.75,1],[0.25,0.5,0.75,1],[0.25,0.5,0.75,1]],"uv1":true,"detail_roles":true},"params":{"kind":"draft","height":4,"top_offset":0}}},{"name":"boss","target":{"source":{"kind":"output","step":"solid","role":"top"},"entity_kind":"face","min_count":2,"max_count":2},"operation":{"operation":"solid_detail","profile":{"points":[[4,4,4],[6,4,4],[6,6,4],[4,6,4]]},"params":{"kind":"pad","height":0.75,"chamfer":0.125}}}]}}]}
+{"command":"precise_inspect_features","expected_revision":1}
+{"command":"precise_apply","request_id":"edit-boss","expected_revision":1,"commands":[{"command":"precise_feature_stack","action":{"action":"edit_solid_detail","name":"boss","profile":{"points":[[4.025,4,4],[6.075,4,4],[6.075,6,4],[4.025,6,4]]},"params":{"kind":"pad","height":1,"chamfer":0.2}}}]}
+{"command":"precise_apply","request_id":"return-boss","expected_revision":2,"commands":[{"command":"precise_feature_stack","action":{"action":"edit_solid_detail","name":"boss","profile":{"points":[[4,4,4],[6,4,4],[6,6,4],[4,6,4]]},"params":{"kind":"pad","height":0.75,"chamfer":0.125}}}]}
+{"command":"precise_get_mesh"}

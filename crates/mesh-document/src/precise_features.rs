@@ -38,6 +38,15 @@ pub enum FeatureOperation {
         profile: mesh_model::precise::profile_solid::ProfileSource,
         params: mesh_model::precise::profile_solid::Params,
     },
+    RimChamfer {
+        params: mesh_model::precise::solid_detail::RimChamferParams,
+    },
+    SolidDetail {
+        profile: mesh_model::precise::solid_detail::Profile,
+        params: mesh_model::precise::solid_detail::Params,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        exit: Option<program::Target>,
+    },
     QuadShell {
         thickness: f64,
         placement: ShellPlacement,
@@ -55,15 +64,108 @@ pub struct Weights {
     pub target: program::Target,
     pub values: Vec<f64>,
 }
+/// Nonrecursive parameter updates accepted by one atomic stack regeneration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ParameterEdit {
+    #[serde(rename = "edit_profile_solid")]
+    ProfileSolid {
+        name: String,
+        params: mesh_model::precise::profile_solid::Params,
+    },
+    #[serde(rename = "edit_rim_chamfer")]
+    RimChamfer {
+        name: String,
+        params: mesh_model::precise::solid_detail::RimChamferParams,
+    },
+    #[serde(rename = "edit_solid_detail")]
+    SolidDetail {
+        name: String,
+        params: mesh_model::precise::solid_detail::Params,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        profile: Option<mesh_model::precise::solid_detail::Profile>,
+    },
+    #[serde(rename = "edit_shell")]
+    Shell {
+        name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        thickness: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        weights: Option<Vec<f64>>,
+    },
+    #[serde(rename = "edit_place")]
+    Place {
+        name: String,
+        params: placement::Params,
+    },
+}
+impl ParameterEdit {
+    fn name(&self) -> &str {
+        match self {
+            Self::ProfileSolid { name, .. }
+            | Self::RimChamfer { name, .. }
+            | Self::SolidDetail { name, .. }
+            | Self::Shell { name, .. }
+            | Self::Place { name, .. } => name,
+        }
+    }
+    fn action(&self) -> Action {
+        match self {
+            Self::ProfileSolid { name, params } => Action::EditProfileSolid {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::RimChamfer { name, params } => Action::EditRimChamfer {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::SolidDetail {
+                name,
+                params,
+                profile,
+            } => Action::EditSolidDetail {
+                name: name.clone(),
+                params: params.clone(),
+                profile: profile.clone(),
+            },
+            Self::Shell {
+                name,
+                thickness,
+                weights,
+            } => Action::EditShell {
+                name: name.clone(),
+                thickness: *thickness,
+                weights: weights.clone(),
+            },
+            Self::Place { name, params } => Action::EditPlace {
+                name: name.clone(),
+                params: params.clone(),
+            },
+        }
+    }
+}
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
     Define {
         features: Vec<Feature>,
     },
+    EditBatch {
+        edits: Vec<ParameterEdit>,
+    },
     EditProfileSolid {
         name: String,
         params: mesh_model::precise::profile_solid::Params,
+    },
+    EditRimChamfer {
+        name: String,
+        params: mesh_model::precise::solid_detail::RimChamferParams,
+    },
+    EditSolidDetail {
+        name: String,
+        params: mesh_model::precise::solid_detail::Params,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        profile: Option<mesh_model::precise::solid_detail::Profile>,
     },
     EditShell {
         name: String,
@@ -128,8 +230,32 @@ impl Stack {
         };
         match action {
             Action::Define { .. } => (),
+            Action::EditBatch { edits } => {
+                if edits.is_empty() || edits.len() > MAX_FEATURES {
+                    return Err(invalid("precise parameter batch requires 1..=32 edits"));
+                }
+                let mut names = BTreeSet::new();
+                if edits.iter().any(|edit| !names.insert(edit.name())) {
+                    return Err(invalid(
+                        "precise parameter batch requires distinct feature names",
+                    ));
+                }
+                for edit in edits {
+                    stack.edit(&edit.action())?;
+                }
+            }
+            _ => stack.edit(action)?,
+        }
+        stack.check()?;
+        Ok(stack)
+    }
+    fn edit(&mut self, action: &Action) -> Result<()> {
+        match action {
+            Action::Define { .. } | Action::EditBatch { .. } => {
+                return Err(invalid("expected one precise feature parameter edit"));
+            }
             Action::EditProfileSolid { name, params } => {
-                let feature = stack
+                let feature = self
                     .features
                     .iter_mut()
                     .find(|f| &f.name == name)
@@ -147,6 +273,52 @@ impl Stack {
                 }
                 *current = params.clone();
             }
+            Action::EditRimChamfer { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::RimChamfer { params: current } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise rim chamfer"));
+                };
+                if current.boundary != params.boundary {
+                    return Err(invalid("precise rim chamfer boundary is immutable"));
+                }
+                *current = params.clone();
+            }
+            Action::EditSolidDetail {
+                name,
+                params,
+                profile,
+            } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::SolidDetail {
+                    params: current,
+                    profile: current_profile,
+                    ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise solid detail"));
+                };
+                if std::mem::discriminant(current) != std::mem::discriminant(params) {
+                    return Err(invalid(
+                        "precise solid detail construction kind is immutable",
+                    ));
+                }
+                if let Some(profile) = profile {
+                    if profile.points.len() != current_profile.points.len() {
+                        return Err(invalid("precise detail profile corner count is immutable"));
+                    }
+                    *current_profile = profile.clone();
+                }
+                *current = params.clone();
+            }
             Action::EditShell {
                 name,
                 thickness,
@@ -155,7 +327,7 @@ impl Stack {
                 if thickness.is_none() && weights.is_none() {
                     return Err(invalid("empty precise shell feature edit"));
                 }
-                let feature = stack
+                let feature = self
                     .features
                     .iter_mut()
                     .find(|f| &f.name == name)
@@ -179,7 +351,7 @@ impl Stack {
                 }
             }
             Action::EditPlace { name, params } => {
-                let feature = stack
+                let feature = self
                     .features
                     .iter_mut()
                     .find(|f| &f.name == name)
@@ -190,8 +362,7 @@ impl Stack {
                 *current = params.clone();
             }
         }
-        stack.check()?;
-        Ok(stack)
+        Ok(())
     }
     fn domain(&self, weights: &Weights) -> Result<Vec<VertexId>> {
         if weights.target.entity_kind != EntityKind::Vertex
@@ -290,6 +461,37 @@ impl Stack {
                         domains.insert(feature.name.clone(), self.domain(weights)?);
                     }
                 }
+                FeatureOperation::RimChamfer { .. } => {
+                    if target.unwrap().max_count > 64 {
+                        return Err(invalid("precise rim chamfer face budget exceeds 64"));
+                    }
+                }
+                FeatureOperation::SolidDetail { params, exit, .. } => {
+                    if target.unwrap().max_count > 64 {
+                        return Err(invalid("precise solid detail face budget exceeds 64"));
+                    }
+                    let through = matches!(
+                        params,
+                        mesh_model::precise::solid_detail::Params::Through { .. }
+                    );
+                    if through != exit.is_some() {
+                        return Err(invalid(
+                            "precise through detail requires an explicit exit target; other detail kinds forbid one",
+                        ));
+                    }
+                    if let Some(exit) = exit {
+                        crate::targets::validate_structure(exit)?;
+                        if exit.entity_kind != EntityKind::Face
+                            || exit.min_count == 0
+                            || exit.max_count > 64
+                        {
+                            return Err(invalid(
+                                "precise detail exit requires 1..=64 count-checked faces",
+                            ));
+                        }
+                        check_dependency(exit, &all, &seen, &feature.name)?;
+                    }
+                }
                 FeatureOperation::Place { .. } => (), // Geometry planner enforces finite proper rigid placement.
             }
         }
@@ -316,6 +518,20 @@ impl Stack {
                         FeatureOperation::ProfileSolid { .. } => {
                             unreachable!("handled constructor")
                         }
+                        FeatureOperation::RimChamfer { params } => {
+                            SelectionOperation::PreciseRimChamfer {
+                                params: params.clone(),
+                            }
+                        }
+                        FeatureOperation::SolidDetail {
+                            profile,
+                            params,
+                            exit,
+                        } => SelectionOperation::PreciseSolidDetail {
+                            profile: profile.clone(),
+                            params: params.clone(),
+                            exit: exit.clone(),
+                        },
                         FeatureOperation::Place { params } => SelectionOperation::PrecisePlace {
                             params: params.clone(),
                         },

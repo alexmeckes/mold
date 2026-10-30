@@ -1,5 +1,19 @@
 # Recorded verification
 
+The [precise solid-detailing pass](../artifacts/precise-solid-detailing/README.md)
+adds planar pockets, parallel-exit openings, integrated pads, physical chamfers and
+bounded atomic parameter batches. The original combined enclosure cycle and four
+independent primitive controls pass reference and Apple M5 Pro / Metal, with exact
+meshes, attributes, roles, source, GLBs and normalized requests. Original fixtures,
+source corner domains and 2e-6 gates remain unchanged. Worst canonical volume error
+is 1.7053025658242404e-13; maximum checkpoint size is 25,092,680 bytes below the
+unchanged 64 MiB cap, with byte-exact returned reopening. The report preserves
+earlier winding, role-order, verifier and sequential checkpoint-size failures.
+Current checks pass 56 focused Rust tests, 363 Python tests, strict workspace
+Clippy, eight old profile checkpoints and CPU/Metal smoke. The full workspace
+runtime suite was not rerun. Static export preview review is separate from
+unexecuted browser visual acceptance. Optimization remains paused.
+
 The [precise profile-solid pass](../artifacts/precise-profile-solids/README.md)
 adds authored f64 draft/stepped/hollow construction and persistent same-kind
 parameter edits. The original combined wall/height/draft enclosure cycle passes

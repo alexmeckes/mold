@@ -25,7 +25,7 @@ For a task in progress, jump to [construction](#construction-and-solid-operation
 - [Modeling foundation and JSONL protocol](modeling-foundation.md): execution, transactions, selections, persistence and demo.
 - [Parameterized programs](parameterized-modeling.md): bounded scalars, named dependencies, regeneration and bake.
 - [Precise modeling](precise-modeling.md): opt-in f64 documents, explicit transaction/recovery commands and bounded fitting diagnostics.
-- [Editable precise feature stacks](precise-feature-stack.md): immutable-source profile/shell/placement regeneration and revision-guarded parameter inspection.
+- [Editable precise feature stacks](precise-feature-stack.md): immutable-source profile/detail/rim/shell/placement regeneration and revision-guarded parameter inspection.
 - [Live component selections](live-component-selections.md): count-checked semantic seeds expanded against current topology.
 - [Enclosure workflow](enclosure-workflow.md): semantic queries, attributes, spatial rejection and OBJ import.
 
@@ -40,7 +40,8 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Rail-guided surfaces](rail-guided-surfaces.md): explicit profile correspondence, path lofts, two-rail sheets and open-section sweeps.
 - [Connected surface modeling](connected-surface-modeling.md): quad sheets, variable open sections and welded open-chain lofts; ordinary-f32 shelling remains limited.
 - [Precise surface solids](precise-surface-solids.md): explicit f64 quad shelling, rigid placement and audited local-coordinate GLB export.
-- [Editable precise feature stacks](precise-feature-stack.md): persistent profile-solid/shell/placement parameters, immutable sources and atomic dependent regeneration.
+- [Editable precise feature stacks](precise-feature-stack.md): persistent profile-solid/detail/rim/shell/placement parameters, immutable sources and atomic dependent regeneration.
+- [Precise solid detailing](precise-solid-detailing.md): planar pockets, through openings, integrated pads and physical rim/detail chamfers with editable f64 footprints.
 - [Sampled path shaping](path-shaping.md): physical-distance trims, planar offsets, rounded corners and mesh deformation along named paths.
 
 - [Reusable curves and profiles](reusable-curves-profiles.md): named program definitions, sweep/profile consumers and f64 sample inspection.
@@ -210,6 +211,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Curved surface detailing: regions, conform policies, projected cuts and multi-span sweeps](curved-surface-detailing.md)
 - [Drafted, stepped and hollow profile solids](profile-solid-construction.md): concave housings with through-holes, wall offsets and lid seats.
 - [Precise profile solids](precise-profile-solids.md): authored f64 profiles and editable draft, station, wall and floor parameters without ordinary f32 conversion.
+- [Precise solid detailing](precise-solid-detailing.md): count-checked planar source disks, integrated pockets/openings/pads and physical chamfers in precise stacks.
 - [Joined planar offsets and trim bands](planar-offset-modeling.md): corner joins, orthogonal topology events and attributed profile extrusion.
 - [Rounded-edge modeling](rounded-edge-modeling.md): attributed fillets, bounded crease transfer and enclosure continuation.
 - [Angled cuts, concave operands, face-local features and partial fillets](angled-modeling.md)
@@ -217,6 +219,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 
 ### Combined workflows
 
+- [Editable precise enclosure details](../artifacts/precise-solid-detailing/README.md): original combined wall/height/draft cycle with integrated openings, pads and chamfers, batched controls and bounded native recovery on CPU/Metal.
 - [Editable vent housing](../artifacts/edge-frame-primitives/README.md): edge offsets, rounded corners, a connected grille and ellipsoid shaping.
 - [Editable intake and cylindrical grille](../artifacts/loop-connections/README.md): pinned mouths, a curved duct and eight grille apertures.
 - [Robot wrist housing](wrist-housing.md): editable combined topology-transition workflow.

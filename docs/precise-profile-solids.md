@@ -77,6 +77,10 @@ station intervals. Inapplicable roles can be empty. The hollow top is a `rim`,
 while `floor` identifies cavity-floor caps. There are no constructor vertex/edge
 roles. Consume these named outputs with count-checked targets instead of
 predicting generated IDs.
+Optional `profile.detail_roles: true` adds named station wall segments, rim rings
+and sparse cap-triangle roles for [precise solid detailing](precise-solid-detailing.md).
+Triangle names follow normalized source corner triples rather than geometry-dependent
+emission order. Omit this flag to retain the historical constructor role contract.
 
 For editable construction, define a [precise feature stack](precise-feature-stack.md)
 whose operation is `profile_solid`. A constructor feature has `name` and

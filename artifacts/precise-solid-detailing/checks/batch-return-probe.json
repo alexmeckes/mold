@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "binary_sha256": "cecaba05121be1aa5735ea2258ef9b495673014dd6d7db142d4d4d3fd006a8cf",
+  "checkpoint_budget_bytes": 67108864,
+  "acceptance_complete": false,
+  "canonical_baseline_restored": true,
+  "checkpoint_bytes": 25090790,
+  "returned_reopen_exact_native_bytes": true
+}

@@ -1,0 +1,9 @@
+
+running 4 tests
+test boolean::rounding_tests::reconstruction_keeps_protected_collinear_attribute_endpoints ... ok
+test boolean::rounding_tests::reconstruction_preserves_authored_boundaries_and_uv_discontinuities ... ok
+test boolean::rounding_tests::rounding_quotient_removes_only_a_collapsed_edge_subdivision ... ok
+test boolean::rounding_tests::rounding_quotient_rejects_nonlocal_collisions_and_shell_collapse ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 278 filtered out; finished in 0.02s
+

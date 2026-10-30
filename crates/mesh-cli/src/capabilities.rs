@@ -89,6 +89,8 @@ fn operation_names() -> Vec<String> {
 
 pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
     let precise_only_operations = json!({
+        "precise_rim_chamfer": {"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_solid_detailing_v1"},
+        "precise_solid_detail": {"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_solid_detailing_v1"},
         "precise_profile_solid": {"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_profile_solids_v1"},
         "precise_place": {"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_rigid_placement_v1"},
         "precise_quad_shell": {"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_quad_shell_v1"},

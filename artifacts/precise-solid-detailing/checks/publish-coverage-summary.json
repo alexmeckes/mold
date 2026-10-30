@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "scope": "focused solid-detailing and atomic batch parameter tests",
+  "git_base": "9536ee24bd460c552b7bb1f84767af290e60b3f0",
+  "binary_sha256": "cecaba05121be1aa5735ea2258ef9b495673014dd6d7db142d4d4d3fd006a8cf",
+  "rust_tests_passed": 56,
+  "rust_results": "batch-rust-results.json",
+  "strict_clippy": "batch-clippy-result.json",
+  "legacy_checkpoints_byte_exact": 8,
+  "legacy_report": "publish-legacy-summary.json",
+  "reference_and_actual_gpu_smoke": "publish-smoke-summary.json",
+  "gpu_adapter": "Apple M5 Pro / Metal",
+  "full_workspace_runtime_suite": "not rerun",
+  "optimization": "paused",
+  "build_profile": "release",
+  "release_lto": "off",
+  "no_debug_cache_recreated": true,
+  "workflow_acceptance": "separate final paired report required"
+}

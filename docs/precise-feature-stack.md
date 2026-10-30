@@ -1,7 +1,7 @@
 # Editable precise feature stacks
 
-Optimization is paused. This bounded document feature keeps precise profile-solid construction, shelling
-and rigid placement editable. It captures an immutable precise
+Optimization is paused. This bounded document feature keeps precise profile-solid construction,
+planar solid details, rim chamfers, shelling and rigid placement editable. It captures an immutable precise
 source and regenerates an ordered feature sequence whenever parameters change.
 It does not convert ordinary Scalar programs into precise programs.
 
@@ -24,8 +24,9 @@ still widens stored f32 positions exactly; it does not recover precision lost
 before entry. No parameter edit replaces or rounds that captured source.
 
 A stack has 1–32 features. Transactions allow at most 256 expanded operations,
-counting every stage of each regeneration. Features have unique names. Shell and placement features require
-count-checked face targets; profile constructors omit the target. A target can refer to source selections or outputs,
+counting every stage of each regeneration. Features have unique names. Detail, rim,
+shell and placement features require count-checked face targets; profile constructors
+omit the target. A target can refer to source selections or outputs,
 or outputs from an earlier feature, combined through
 bounded set operations. Spatial face queries are not live feature targets; name
 the source region before defining the stack. Each feature publishes roles under
@@ -35,10 +36,17 @@ fixed at definition; parameter edits change values within that definition.
 
 Regeneration starts from the captured source and executes the whole sequence
 through the configured executor, validating each actual result before proceeding.
-The sequence publishes atomically. A failing shell or downstream placement leaves
+The sequence publishes atomically. Any failing feature leaves
 the current mesh, feature parameters, outputs and document revision unchanged.
 Each action regenerates and validates the full stack. A transaction containing
 several actions is atomic, but each intermediate regenerated stack must be valid.
+For coupled controls, `edit_batch` accepts 1–32 nonrecursive parameter-edit objects
+with distinct feature names. Its `edits` array contains the existing individual
+action objects, including their `action` tags. It checks every update on a private
+definition, then regenerates the full stack once. Wrong kinds, invalid parameters,
+duplicate names, nested batches and definitions reject; geometry still passes the
+same validation and resource guards. Existing individual actions keep their
+per-action regeneration behavior.
 Preparation can reserve IDs even if its preview is discarded or later fails.
 Generated IDs are revision-scoped and need not match an earlier regeneration;
 use named outputs and resolve targets again after an edit. Receipts start with
@@ -54,8 +62,8 @@ parameters and conversion back to ordinary programs are outside this version.
 
 ## Parameters and recovery
 
-Feature types include authored profile solids, area-normal quad shelling and proper
-rigid placement. Profile constructors retain immutable authored f64 boundaries and
+Feature types include authored profile solids, planar solid details, physical rim
+chamfers, area-normal quad shelling and proper rigid placement. Profile constructors retain immutable authored f64 boundaries and
 fields; `edit_profile_solid` replaces the complete parameters of the same construction
 kind (draft, stepped or hollow). See [profile-solid contracts](precise-profile-solids.md)
 for station, cavity, field and precision bounds. Shell thickness and optional per-vertex thickness values use f64.
@@ -64,6 +72,18 @@ source, freezes that domain in ascending source vertex ID order, and associates
 its values with that order. Later value edits preserve that domain. Placement
 accepts a proper orthonormal rotation and translation; it does not enable scaling
 or reflection. Existing geometry, precision, contact and resource guards apply.
+
+[Solid details](precise-solid-detailing.md) retain a planar `profile.points` footprint,
+complete pocket/through/pad parameters and fixed count-checked entry/exit targets.
+`edit_solid_detail` replaces complete same-kind parameters and may replace the
+footprint while keeping its corner count. This edits the detail footprint; the
+captured mesh and upstream profile-solid boundaries stay immutable.
+`edit_rim_chamfer` replaces complete width/boundary parameters and retains the
+boundary mode. Apply rim chamfers before details that remesh their adjacent side
+quads. Constructor `profile.detail_roles: true` exposes additional named wall,
+cap-triangle and rim targets; omit it to retain the historical role contract.
+Details, rims and these opt-in roles require native capability
+`precise_solid_detailing_v1`, including when retained only in history.
 
 Use `describe_command` with `command_name: "precise_apply"` or
 `"precise_prepare"` for the complete request envelope and nested stack actions;
@@ -80,6 +100,18 @@ Use `edit_place` with `name` and complete `params` (`matrix`, `offset`) for rigi
 placement. An `edit_shell` can also replace the complete `weights` value array
 for its previously defined domain. Empty edits and wrong feature types reject.
 
+A batch wraps the same parameter action values. For example:
+
+```json
+{"command":"precise_feature_stack","action":{"action":"edit_batch","edits":[{"action":"edit_shell","name":"roof","thickness":0.12}]}}
+```
+
+Use a batch to change dependent source/detail/rim controls together while retaining
+all authored values and frozen targets. Receipts contain one complete provenance
+chain for that batch command. Retained batch commands require native capability
+`precise_feature_batch_edits_v1`, including after undo or branch changes. The
+64 MiB native checkpoint bound and complete history validation remain unchanged.
+
 `precise_inspect_features` (with `expected_revision`) exposes the active feature
 definition and parameters without returning another complete source mesh.
 Preview/discard/commit, request replay,
@@ -89,6 +121,15 @@ Source snapshots and retained history count toward the existing 64 MiB checkpoin
 limit; the 4,096-retained-transaction limit is unchanged.
 
 ## Verification scope
+
+The [solid detailing workflow](../artifacts/precise-solid-detailing/README.md)
+passes the original enclosure's combined source/detail/rim batch cycle on CPU
+reference and Metal. All authored controls and source triangle domains remain
+fixed across baseline, changed and returned states; the largest checkpoint is
+25,092,680 bytes under the unchanged 64 MiB limit. Returned files reopen byte-exactly.
+This bounded planar workflow has 56 focused Rust tests and 363 Python tests;
+its full workspace runtime suite was not rerun. Earlier standalone canopy evidence
+below retains its own source, test counts and scope.
 
 The acceptance workflow edits the original baseline canopy thickness
 `0.1 → 0.12 → 0.1` in one precise document, saving and reopening at the changed

@@ -635,6 +635,42 @@ impl PreciseDocumentV1 {
             } = command
             {
                 match operation {
+                    SelectionOperation::PreciseRimChamfer { params } => {
+                        let faces = detail_target_faces(&c, t)?;
+                        Some((
+                            precise::solid_detail::plan_rim_chamfer(&c.mesh, &faces, params),
+                            output_prefix,
+                        ))
+                    }
+                    SelectionOperation::PreciseSolidDetail {
+                        profile,
+                        params,
+                        exit,
+                    } => {
+                        let faces = detail_target_faces(&c, t)?;
+                        let through =
+                            matches!(params, precise::solid_detail::Params::Through { .. });
+                        if through != exit.is_some() {
+                            return Err(invalid(
+                                "precise through detail requires an explicit exit target; other detail kinds forbid one",
+                            ));
+                        }
+                        let exit_faces = exit
+                            .as_ref()
+                            .map(|t| detail_target_faces(&c, t))
+                            .transpose()?
+                            .unwrap_or_default();
+                        Some((
+                            precise::solid_detail::plan(
+                                &c.mesh,
+                                &faces,
+                                &exit_faces,
+                                profile,
+                                params,
+                            ),
+                            output_prefix,
+                        ))
+                    }
                     SelectionOperation::PrecisePlace { params } => {
                         let faces = target(&c, t)?
                             .entities
@@ -1089,6 +1125,23 @@ impl PreciseDocumentV1 {
         result
     }
 }
+fn detail_target_faces(content: &PreciseContentV1, t: &program::Target) -> Result<Vec<FaceId>> {
+    crate::targets::validate_structure(t)?;
+    if t.entity_kind != EntityKind::Face || t.min_count == 0 || t.max_count > 64 {
+        return Err(invalid(
+            "precise solid detail requires 1..=64 count-checked faces",
+        ));
+    }
+    target(content, t)?
+        .entities
+        .into_iter()
+        .map(|e| match e {
+            EntityRef::Face(f) => Ok(f),
+            _ => Err(invalid("precise solid detail requires faces")),
+        })
+        .collect()
+}
+
 fn required_capabilities(s: &State) -> Vec<String> {
     let mut required = BTreeSet::new();
     for content in std::iter::once(&s.initial)
@@ -1103,8 +1156,18 @@ fn required_capabilities(s: &State) -> Vec<String> {
         if let Some(stack) = &content.feature_stack {
             required.insert("precise_feature_stack_v1".to_string());
             for f in &stack.features {
+                if let crate::precise_features::FeatureOperation::ProfileSolid { profile, .. } =
+                    &f.operation
+                    && profile.detail_roles
+                {
+                    required.insert("precise_solid_detailing_v1".to_string());
+                }
                 required.insert(
                     match f.operation {
+                        crate::precise_features::FeatureOperation::SolidDetail { .. }
+                        | crate::precise_features::FeatureOperation::RimChamfer { .. } => {
+                            "precise_solid_detailing_v1"
+                        }
                         crate::precise_features::FeatureOperation::ProfileSolid { .. } => {
                             "precise_profile_solids_v1"
                         }
@@ -1122,14 +1185,29 @@ fn required_capabilities(s: &State) -> Vec<String> {
     }
     for entry in s.history.iter().chain(s.requests.values()) {
         for command in &entry.commands {
-            if matches!(command, Command::PreciseProfileSolid { .. }) {
+            if let Command::PreciseProfileSolid { profile, .. } = command {
                 required.insert("precise_profile_solids_v1".to_string());
+                if profile.detail_roles {
+                    required.insert("precise_solid_detailing_v1".to_string());
+                }
             }
             if matches!(command, Command::PreciseFeatureStack { .. }) {
                 required.insert("precise_feature_stack_v1".to_string());
             }
+            if matches!(
+                command,
+                Command::PreciseFeatureStack {
+                    action: crate::precise_features::Action::EditBatch { .. }
+                }
+            ) {
+                required.insert("precise_feature_batch_edits_v1".to_string());
+            }
             if let Command::ApplyToTarget { operation, .. } = command {
                 match operation {
+                    SelectionOperation::PreciseSolidDetail { .. }
+                    | SelectionOperation::PreciseRimChamfer { .. } => {
+                        required.insert("precise_solid_detailing_v1".to_string());
+                    }
                     SelectionOperation::PrecisePlace { .. } => {
                         required.insert("precise_rigid_placement_v1".to_string());
                     }

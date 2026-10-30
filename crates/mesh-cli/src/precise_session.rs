@@ -447,32 +447,35 @@ pub(crate) fn feature_stack_metadata() -> Value {
         "native_capability":"precise_feature_stack_v1",
         "document_command":"precise_feature_stack",
         "inspection":"precise_inspect_features",
-        "actions":["define","edit_shell","edit_place","edit_profile_solid"],
-        "operations":["quad_shell","place","profile_solid"],
+        "actions":["define","edit_shell","edit_place","edit_profile_solid","edit_solid_detail","edit_rim_chamfer","edit_batch"],
+        "operations":["quad_shell","place","profile_solid","solid_detail","rim_chamfer"],
         "maximum_features":32,
+        "batch_edits":{"action":"edit_batch","maximum_edits":32,"minimum_edits":1,"distinct_feature_names":true,"native_capability":"precise_feature_batch_edits_v1","semantics":"nonrecursive typed parameter edits use existing single-edit kind/profile/domain guards; all controls update on one private stack before one complete regeneration; invalid updates or geometry publish nothing; individual action envelopes and semantics remain supported"},
         "maximum_expanded_operations_per_transaction":256,
         "names":"unique names without dots or a leading $; feature namespaces must not collide with immutable source selections or outputs",
         "source":"define captures the current precise f64 mesh, named selections and outputs as an immutable source; every edit regenerates all ordered features from that source",
         "profile_constructor":"profile_solid requires no target; authored f64 profile outer and named holes are immutable; complete draft height/top_offset, stepped stations, or hollow stations/wall/floor regenerate atomically without ordinary f32 widening",
-        "targets":"shell/place require count-checked named/output face targets and bounded union/intersection/difference operands; spatial face queries are unsupported; later features may depend on earlier named feature output roles; every regeneration resolves and count-checks targets again",
+        "targets":"shell/place/solid_detail/rim_chamfer require count-checked named/output face targets and bounded union/intersection/difference operands; spatial face queries are unsupported; later features may depend on earlier named feature output roles; every regeneration resolves and count-checks targets again",
         "weights":"positive finite f64 values on a vertex target resolved once against the immutable source; values follow ascending source vertex IDs; edits replace values on exactly that frozen domain",
         "placement":"finite authored f64 proper rigid rotation and translation; matrix orthonormal and determinant +1 within 1e-12; edits replace placement relative to the immutable regenerated input",
         "ids":"regeneration allocates fresh generated IDs above the document highwater; output roles and named selections are revision-scoped; clients must preserve lossless u64 values",
-        "restrictions":"only shell thickness/weight values, complete placement parameters, and complete same-kind profile solid construction parameters may be edited; authored profiles are immutable; names, order, targets, shell placement and weight domains remain fixed; active stacks reject all non-stack document commands, including selection mutations, direct geometry edits and replacement definitions",
+        "restrictions":"only shell thickness/weight values, complete placement parameters, complete same-kind profile solid construction parameters, complete same-kind solid detail parameters, and rim chamfer width may be edited; profile-solid constructor profiles are immutable; detail profiles explicitly replaceable with the same corner count; names, order, targets, shell placement and weight domains remain fixed; active stacks reject all non-stack document commands, including selection mutations, direct geometry edits and replacement definitions",
+        "solid_detail":"authored f64 world-space profile points; pocket depth, pad height and physical rim/top chamfer edit as complete same-kind parameters; optional complete detail profile replacement preserves corner count; through requires a separate immutable count-checked exit face target; both face targets contain 1..=64 planar tri/quad faces",
+        "rim_chamfer":"count-checked planar cap/rim target; outer or inner perimeter is immutable, width edits regenerate a bounded physical 45-degree chamfer along supported straight quad walls",
         "validation":"existing shell, placement, topology, attribute, precision, contact and resource guards remain enforced; invalid regeneration publishes nothing",
         "provenance":"each regeneration records a $base bookkeeping reset from the current result to the immutable source, followed by ordered entries named for each feature; the reset is not an executor dispatch",
         "recovery":["prepare","discard","commit","request replay","undo","redo","precise native save/load"]
     })
 }
 fn capability_metadata(active: bool) -> Value {
-    let mut metadata = json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_profile_solid"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components; precise_profile_solid takes immutable authored binary64 XY loops directly without f32 source widening","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_inspect_features","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_surface_fit_conflicts","precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit","precise_inspect_influence","precise_get_mesh","precise_export_glb","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit","apply_to_target:precise_quad_shell","apply_to_target:precise_place","precise_profile_solid","precise_feature_stack"],"subdivision":true,"shell":true,"export":true,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]});
+    let mut metadata = json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_profile_solid","precise_solid_detail","precise_rim_chamfer"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components; precise_profile_solid takes immutable authored binary64 XY loops directly without f32 source widening","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_inspect_features","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_surface_fit_conflicts","precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit","precise_inspect_influence","precise_get_mesh","precise_export_glb","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit","apply_to_target:precise_quad_shell","apply_to_target:precise_place","apply_to_target:precise_solid_detail","apply_to_target:precise_rim_chamfer","precise_profile_solid","precise_feature_stack"],"subdivision":true,"shell":true,"export":true,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]});
     metadata["feature_stack"] = feature_stack_metadata();
     metadata
 }
 pub(super) fn capabilities(s: &Session) -> Value {
     let metadata = capability_metadata(s.precise.is_some());
     if let Some(d) = &s.precise {
-        json!({"schema_version":1,"document_id":d.id(),"revision":d.revision(),"geometry":"precise_polygon_mesh_v1","backend":Executor::backend_name(&s.backend),"adapter":s.backend.adapter_info(),"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_profile_solid"],"queries":["face_bounds","edge_bounds","vertex_bounds"],"precise_geometry":metadata})
+        json!({"schema_version":1,"document_id":d.id(),"revision":d.revision(),"geometry":"precise_polygon_mesh_v1","backend":Executor::backend_name(&s.backend),"adapter":s.backend.adapter_info(),"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_profile_solid","precise_solid_detail","precise_rim_chamfer"],"queries":["face_bounds","edge_bounds","vertex_bounds"],"precise_geometry":metadata})
     } else {
         let mut v = crate::capabilities::describe(&s.document, &s.backend);
         v["precise_geometry"] = metadata;
@@ -480,6 +483,54 @@ pub(super) fn capabilities(s: &Session) -> Value {
     }
 }
 pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> {
+    if operation == "precise_rim_chamfer" {
+        let selection_schema = mesh_document::schema::focused_schema(
+            &serde_json::to_value(schemars::schema_for!(mesh_document::SelectionOperation))?,
+            "kind",
+            operation,
+        )
+        .ok_or("missing precise rim chamfer selection schema")?;
+        return Ok(json!({
+            "schema_version":1,"operation":operation,"geometry":"precise_polygon_mesh_v1",
+            "requires_precise_session":true,"preflight_supported":false,
+            "contract":{
+                "selection":"1..=64 count-checked coplanar triangle/quad cap or annular rim faces; boundary chooses outer perimeter or one inner opening",
+                "parameters":"positive finite f64 width; outer/inner boundary fixed in feature stacks",
+                "constraints":["source and result require closed two-face edge incidence and exact binary64 shell orientation/nesting certification; outer shells point outward and nested shells alternate orientation", "selected perimeter borders straight normal-extruded quad walls with supported manifold corner incidence", "physical 45-degree planar chamfer; positive finite width <=1e6, smaller than all sidewall heights, must preserve valid inset region", "configured executor compensated f32 recipes; source topology, precision, attributes and contacts validate before atomic publication; recipe anchor/target coordinate magnitudes <=1e8 times the complete result feature scale"],
+                "native_capability":"precise_solid_detailing_v1",
+                "limits":{"selected_faces":64,"region_boundary_corners":64,"closed_shells":32,"nesting_triangle_ray_tests":1000000,"nesting_ray_directions":64,"width":1e6,"recipe_coordinate_feature_scale_ratio":1e8},
+                "face_roles":["faces","surface","walls","chamfer"],
+                "vertex_roles":["lower","upper"],"edge_roles":["lower","upper"],
+                "attribute_policy":"retained surface/side face IDs and material/shading/corner fields; selected faces require uniform material/shading and consistent optional UV1/color presence; selected region edges forbid nonzero creases; surface boundary references replace with inset vertices; original perimeter moves down along walls; new bevel quads use unit UV charts and source-sampled colors",
+                "feature_stack":feature_stack_metadata()
+            },
+            "schemas":{"selection_operation":selection_schema,"operation":Value::Null,"program_edit":Value::Null,"program_action":Value::Null}
+        }));
+    }
+    if operation == "precise_solid_detail" {
+        let selection_schema = mesh_document::schema::focused_schema(
+            &serde_json::to_value(schemars::schema_for!(mesh_document::SelectionOperation))?,
+            "kind",
+            operation,
+        )
+        .ok_or("missing precise solid detail selection schema")?;
+        return Ok(json!({
+            "schema_version":1,"operation":operation,"geometry":"precise_polygon_mesh_v1",
+            "requires_precise_session":true,"preflight_supported":false,
+            "contract":{
+                "selection":"1..=64 count-checked coplanar consistently oriented triangle/quad faces forming one disk; through requires a separate count-checked parallel opposite-facing exit disk",
+                "parameters":"authored f64 world-space profile points; pocket depth, pad height and physical chamfer; through depth follows explicit exit plane; complete schemas describe typed parameters",
+                "constraints":["source and result require closed two-face edge incidence and exact binary64 shell orientation/nesting certification; outer shells point outward and nested shells alternate orientation", "selected regions have uniform material/shading, continuous shared corner fields and consistent optional UV1/color presence; each entry/exit region requires common affine UV0, optional UV1 and color charts with residual <=2e-6 times max(1, maximum absolute field component); erased internal edges forbid nonzero creases; profile strictly inside entry and (for through) projected exit region", "positive finite depth/height <=1e6, including derived through depth, and 0 <= physical chamfer < depth/height; no general Boolean, curved-surface cut or arbitrary edge bevel", "configured executor compensated f32 recipes anchored in immutable f64 source positions; topology, contact, precision and attributes validate before atomic publication; recipe anchor/target coordinate magnitudes <=1e8 times the complete result feature scale", "live precise stacks keep kind and targets immutable; edits replace complete parameters and optionally the complete f64 detail profile with unchanged corner count"],
+                "attribute_policy":"source face fields transferred through planar remeshing only after the common affine UV0/UV1/color chart check within 2e-6 field-relative residual; walls/chamfers inherit source material/shading and bounded UV/color fields; unaffected topology and attributes retained",
+                "native_capability":"precise_solid_detailing_v1",
+                "limits":{"selected_faces":64,"exit_faces":64,"region_boundary_corners":64,"profile_corners":32,"features":32,"closed_shells":32,"nesting_triangle_ray_tests":1000000,"nesting_ray_directions":64,"depth_or_height":1e6,"recipe_coordinate_feature_scale_ratio":1e8,"affine_field_relative_residual":2e-6},
+                "face_roles":["faces","surface","exit_surface","walls","floor","top","chamfer"],
+                "vertex_roles":["opening","terminal"],"edge_roles":["opening","terminal"],
+                "feature_stack":feature_stack_metadata()
+            },
+            "schemas":{"selection_operation":selection_schema,"operation":Value::Null,"program_edit":Value::Null,"program_action":Value::Null}
+        }));
+    }
     if operation == "precise_profile_solid" {
         let command_schema = mesh_document::schema::focused_schema(
             &serde_json::to_value(schemars::schema_for!(mesh_document::Command))?,
@@ -498,6 +549,7 @@ pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> 
                 "native_capability":"precise_profile_solids_v1",
                 "limits":{"total_corners":64,"holes":16,"stations":16,"features":32},
                 "face_roles":["faces","top","bottom","outer_walls","hole_walls","hole_walls.NAME","inner_walls","rim","floor","station_I"],
+                "detail_roles":"opt-in profile.detail_roles=true adds stable station/segment wall names and sparse cap-triangle names from normalized source-corner identities, using colex rank a+C(b,2)+C(c,3) for sorted corner indices a<b<c; a missing triangle after topology changes rejects a downstream target instead of retargeting it; requires precise_solid_detailing_v1; default omitted preserves earlier native roles and replay",
                 "vertex_roles":[],"edge_roles":[],
                 "feature_stack":feature_stack_metadata()
             },
@@ -646,6 +698,337 @@ pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn precise_feature_batch_discovery_and_protocol_round_trip() {
+        let mut s = Session::new(true).unwrap();
+        let caps = s.execute(Request::Capabilities {}).unwrap();
+        let metadata = &caps["precise_geometry"]["feature_stack"]["batch_edits"];
+        assert_eq!(metadata["minimum_edits"], 1);
+        assert_eq!(metadata["maximum_edits"], 32);
+        assert_eq!(metadata["distinct_feature_names"], true);
+        assert_eq!(
+            metadata["native_capability"],
+            "precise_feature_batch_edits_v1"
+        );
+        assert!(
+            s.execute(Request::Schema {})
+                .unwrap()
+                .to_string()
+                .contains("edit_batch")
+        );
+        assert!(
+            s.execute(Request::DescribeCommand {
+                command_name: "precise_apply".into()
+            })
+            .unwrap()
+            .to_string()
+            .contains("edit_batch")
+        );
+        s.execute(Request::PreciseBegin {
+            expected_revision: 0,
+        })
+        .unwrap();
+        let commands: Vec<DocumentCommand> = serde_json::from_value(json!([{
+            "command":"precise_feature_stack","action":{"action":"define","features":[
+                {"name":"body","operation":{"operation":"profile_solid","profile":{"outer":[[0,0],[6,0],[6,6],[0,6]]},"params":{"kind":"draft","height":3,"top_offset":0}}},
+                {"name":"pocket","target":{"source":{"kind":"named","name":"body.top"},"entity_kind":"face","min_count":2,"max_count":2},"operation":{"operation":"solid_detail","profile":{"points":[[1,1,3],[2,1,3],[2,2,3],[1,2,3]]},"params":{"kind":"pocket","depth":0.5,"chamfer":0.05}}}
+            ]}
+        }])).unwrap();
+        s.execute(Request::PreciseApply {
+            request_id: "define".into(),
+            expected_revision: 0,
+            commands,
+        })
+        .unwrap();
+        let edits = json!([{
+            "command":"precise_feature_stack","action":{"action":"edit_batch","edits":[
+                {"action":"edit_profile_solid","name":"body","params":{"kind":"draft","height":4.123456789012345,"top_offset":0.0}},
+                {"action":"edit_solid_detail","name":"pocket","params":{"kind":"pocket","depth":0.75,"chamfer":0.1},"profile":{"points":[[1.0,1.0,4.123456789012345],[2.0,1.0,4.123456789012345],[2.0,2.0,4.123456789012345],[1.0,2.0,4.123456789012345]]}}
+            ]}
+        }]);
+        let commands: Vec<DocumentCommand> = serde_json::from_value(edits.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&commands).unwrap(), edits);
+        let prepared = s
+            .execute(Request::PrecisePrepare {
+                request_id: "batch".into(),
+                expected_revision: 1,
+                commands: commands.clone(),
+            })
+            .unwrap();
+        let before = s
+            .execute(Request::PreciseInspectFeatures {
+                expected_revision: 1,
+            })
+            .unwrap();
+        assert_eq!(
+            before["report"]["features"][0]["operation"]["params"]["height"],
+            3.0
+        );
+        let committed = s
+            .execute(Request::PreciseCommit {
+                token: prepared["token"].as_str().unwrap().into(),
+            })
+            .unwrap();
+        assert_eq!(
+            committed["receipt"]["provenance"].as_array().unwrap().len(),
+            3
+        );
+        let after = s
+            .execute(Request::PreciseInspectFeatures {
+                expected_revision: 2,
+            })
+            .unwrap();
+        assert_eq!(
+            after["report"]["features"][0]["operation"]["params"]["height"],
+            4.123456789012345
+        );
+        assert_eq!(
+            after["report"]["features"][1]["operation"]["profile"]["points"][0][2],
+            4.123456789012345
+        );
+        assert_eq!(
+            s.execute(Request::PreciseApply {
+                request_id: "batch".into(),
+                expected_revision: 1,
+                commands
+            })
+            .unwrap()["receipt"]["replayed"],
+            true
+        );
+        let native = s.precise.as_ref().unwrap().to_json().unwrap();
+        assert!(native.contains("precise_feature_batch_edits_v1"));
+        assert_eq!(
+            PreciseDocumentV1::from_json(&native)
+                .unwrap()
+                .to_json()
+                .unwrap(),
+            native
+        );
+    }
+    #[test]
+    fn precise_solid_detail_discovery_schema_inspection_and_recovery() {
+        let mut s = Session::new(true).unwrap();
+        let description = describe_operation(&s, "precise_solid_detail").unwrap();
+        assert_eq!(
+            description["contract"]["native_capability"],
+            "precise_solid_detailing_v1"
+        );
+        assert_eq!(
+            description["schemas"]["selection_operation"]["properties"]["kind"]["const"],
+            "precise_solid_detail"
+        );
+        assert_eq!(description["contract"]["limits"]["closed_shells"], 32);
+        assert_eq!(
+            description["contract"]["limits"]["nesting_triangle_ray_tests"],
+            1000000
+        );
+        assert_eq!(
+            description["contract"]["limits"]["nesting_ray_directions"],
+            64
+        );
+        assert_eq!(description["contract"]["limits"]["depth_or_height"], 1e6);
+        assert_eq!(
+            description["contract"]["limits"]["recipe_coordinate_feature_scale_ratio"],
+            1e8
+        );
+        assert_eq!(
+            description["contract"]["limits"]["affine_field_relative_residual"],
+            2e-6
+        );
+        assert!(
+            description["contract"]["constraints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|constraint| constraint.as_str().unwrap().contains("common affine UV0"))
+        );
+        assert!(
+            description["contract"]["constraints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|constraint| constraint
+                    .as_str()
+                    .unwrap()
+                    .contains("exact binary64 shell orientation/nesting"))
+        );
+        assert!(description["schemas"]["program_action"].is_null());
+        assert!(s.execute(Request::Capabilities {}).unwrap()["precise_only_operations"]["precise_solid_detail"].is_object());
+        let schema = s.execute(Request::Schema {}).unwrap().to_string();
+        assert!(schema.contains("edit_solid_detail"));
+        assert!(schema.contains("precise_solid_detail"));
+        let command = s
+            .execute(Request::DescribeCommand {
+                command_name: "precise_apply".into(),
+            })
+            .unwrap()
+            .to_string();
+        assert!(command.contains("edit_solid_detail"));
+        s.execute(Request::PreciseBegin {
+            expected_revision: 0,
+        })
+        .unwrap();
+        let target = json!({"source":{"kind":"named","name":"body.top"},"entity_kind":"face","min_count":2,"max_count":2});
+        let commands: Vec<DocumentCommand> = serde_json::from_value(json!([{
+            "command":"precise_feature_stack","action":{"action":"define","features":[
+                {"name":"body","operation":{"operation":"profile_solid","profile":{"outer":[[0,0],[6,0],[6,6],[0,6]],"material":3,"uv1":true},"params":{"kind":"draft","height":3,"top_offset":0}}},
+                {"name":"pocket","target":target,"operation":{"operation":"solid_detail","profile":{"points":[[1.123456789012345,1,3],[2.123456789012345,1,3],[2.123456789012345,2,3],[1.123456789012345,2,3]]},"params":{"kind":"pocket","depth":0.5,"chamfer":0.05}}}
+            ]}
+        }])).unwrap();
+        let before = s.execute(Request::PreciseGetMesh {}).unwrap();
+        let prepared = s
+            .execute(Request::PrecisePrepare {
+                request_id: "detail".into(),
+                expected_revision: 0,
+                commands: commands.clone(),
+            })
+            .unwrap();
+        assert_eq!(s.execute(Request::PreciseGetMesh {}).unwrap(), before);
+        s.execute(Request::PreciseDiscard {
+            token: prepared["token"].as_str().unwrap().into(),
+        })
+        .unwrap();
+        assert!(
+            s.execute(Request::PreciseCommit {
+                token: prepared["token"].as_str().unwrap().into()
+            })
+            .is_err()
+        );
+        s.execute(Request::PreciseApply {
+            request_id: "detail".into(),
+            expected_revision: 0,
+            commands: commands.clone(),
+        })
+        .unwrap();
+        assert_eq!(
+            s.execute(Request::PreciseApply {
+                request_id: "detail".into(),
+                expected_revision: 0,
+                commands
+            })
+            .unwrap()["receipt"]["replayed"],
+            true
+        );
+        let inspected = s
+            .execute(Request::PreciseInspectFeatures {
+                expected_revision: 1,
+            })
+            .unwrap();
+        assert_eq!(
+            inspected["report"]["features"][1]["operation"]["profile"]["points"][0][0],
+            1.123456789012345
+        );
+        let edit: Vec<DocumentCommand> = serde_json::from_value(json!([{"command":"precise_feature_stack","action":{"action":"edit_solid_detail","name":"pocket","params":{"kind":"pocket","depth":0.75,"chamfer":0.1},"profile":{"points":[[1.248456789012345,1.125,3],[2.248456789012345,1.125,3],[2.248456789012345,2.125,3],[1.248456789012345,2.125,3]]}}}])).unwrap();
+        s.execute(Request::PreciseApply {
+            request_id: "edit".into(),
+            expected_revision: 1,
+            commands: edit,
+        })
+        .unwrap();
+        assert_eq!(
+            s.execute(Request::PreciseInspectFeatures {
+                expected_revision: 2
+            })
+            .unwrap()["report"]["features"][1]["operation"]["params"]["depth"],
+            0.75
+        );
+        assert_eq!(
+            s.execute(Request::PreciseInspectFeatures {
+                expected_revision: 2
+            })
+            .unwrap()["report"]["features"][1]["operation"]["profile"]["points"][0][0],
+            1.248456789012345
+        );
+        s.execute(Request::PreciseUndo {
+            expected_revision: 2,
+        })
+        .unwrap();
+        assert_eq!(
+            s.execute(Request::PreciseInspectFeatures {
+                expected_revision: 3
+            })
+            .unwrap()["report"]["features"][1]["operation"]["params"]["depth"],
+            0.5
+        );
+        assert_eq!(
+            s.execute(Request::PreciseInspectFeatures {
+                expected_revision: 3
+            })
+            .unwrap()["report"]["features"][1]["operation"]["profile"]["points"][0][0],
+            1.123456789012345
+        );
+        s.execute(Request::PreciseRedo {
+            expected_revision: 3,
+        })
+        .unwrap();
+        assert_eq!(
+            s.execute(Request::PreciseInspectFeatures {
+                expected_revision: 4
+            })
+            .unwrap()["report"]["features"][1]["operation"]["params"]["depth"],
+            0.75
+        );
+    }
+    #[test]
+    fn precise_rim_chamfer_discovery_schema_and_session_capabilities() {
+        let mut s = Session::new(true).unwrap();
+        let description = describe_operation(&s, "precise_rim_chamfer").unwrap();
+        assert_eq!(description["requires_precise_session"], true);
+        assert_eq!(
+            description["contract"]["native_capability"],
+            "precise_solid_detailing_v1"
+        );
+        assert_eq!(
+            description["schemas"]["selection_operation"]["properties"]["kind"]["const"],
+            "precise_rim_chamfer"
+        );
+        assert_eq!(description["contract"]["limits"]["closed_shells"], 32);
+        assert_eq!(
+            description["contract"]["limits"]["nesting_triangle_ray_tests"],
+            1000000
+        );
+        assert_eq!(
+            description["contract"]["limits"]["nesting_ray_directions"],
+            64
+        );
+        assert_eq!(description["contract"]["limits"]["width"], 1e6);
+        assert_eq!(
+            description["contract"]["limits"]["recipe_coordinate_feature_scale_ratio"],
+            1e8
+        );
+        assert!(
+            description["contract"]["constraints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|constraint| constraint
+                    .as_str()
+                    .unwrap()
+                    .contains("exact binary64 shell orientation/nesting"))
+        );
+        assert!(description["schemas"]["operation"].is_null());
+        let caps = s.execute(Request::Capabilities {}).unwrap();
+        assert!(caps["precise_only_operations"]["precise_rim_chamfer"].is_object());
+        s.execute(Request::PreciseBegin {
+            expected_revision: 0,
+        })
+        .unwrap();
+        let caps = s.execute(Request::Capabilities {}).unwrap();
+        assert!(
+            caps["operations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|name| name == "precise_rim_chamfer")
+        );
+        assert!(
+            caps["precise_geometry"]["feature_stack"]["actions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|name| name == "edit_rim_chamfer")
+        );
+    }
     #[test]
     fn precise_profile_constructor_discovery_inspection_and_recovery() {
         let mut s = Session::new(true).unwrap();
@@ -1352,7 +1735,9 @@ mod tests {
                 "subdivision_surface_fit",
                 "precise_quad_shell",
                 "precise_place",
-                "precise_profile_solid"
+                "precise_profile_solid",
+                "precise_solid_detail",
+                "precise_rim_chamfer"
             ])
         );
         assert_eq!(

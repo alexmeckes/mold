@@ -117,6 +117,8 @@ where
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PreciseGeometryCheckV1 {
+    /// Exact closed-shell outward orientation and alternating nesting certificate.
+    SolidOrientation,
     QuadShell {
         check: shell::ShellCheck,
     },
@@ -174,6 +176,7 @@ mod quad;
 pub mod queries;
 pub mod reconstruction;
 mod shell;
+pub mod solid_detail;
 mod subdivision;
 pub use shell::{PreciseQuadShellParams, PreciseVertexThicknessWeight, plan_quad_shell};
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -364,6 +367,9 @@ pub fn validate_plan(plan: &PreciseOperationPlanV1) -> Result<(), ModelError> {
     validate(&plan.source)?;
     validate(&plan.topology)?;
     for check in &plan.geometry_checks {
+        if matches!(check, PreciseGeometryCheckV1::SolidOrientation) {
+            crate::solid_orientation::certify_precise(&plan.source)?;
+        }
         if let PreciseGeometryCheckV1::SurfaceFit { check } = check {
             let radius = f64::from(check.solver.max_displacement);
             if !reconstruction::source_equal(&check.source, &plan.source)

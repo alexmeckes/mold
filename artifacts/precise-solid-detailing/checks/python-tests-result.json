@@ -1,0 +1,16 @@
+{
+  "command": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "scripts",
+    "-p",
+    "test_*.py"
+  ],
+  "executor": "host CPU Python",
+  "exit_code": 0,
+  "passed": 363,
+  "seconds": 6.3631665
+}

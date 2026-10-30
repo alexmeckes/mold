@@ -1,0 +1,1 @@
+{"command": ["cargo", "clippy", "--release", "--locked", "-j", "4", "--workspace", "--all-targets", "--", "-D", "warnings"], "exit_code": 0, "seconds": 21.778015958000026}

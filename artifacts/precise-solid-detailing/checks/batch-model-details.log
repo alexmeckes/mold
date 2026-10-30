@@ -1,0 +1,14 @@
+
+running 9 tests
+test precise::solid_detail::tests::continuous_but_non_affine_multitriangle_fields_reject_remeshing ... ok
+test precise::solid_detail::tests::exact_authored_f64_footprint_source_anchor_recipe_and_rejections ... ok
+test precise::solid_detail::tests::exact_nesting_retains_binary64_clearance_below_f32_spacing ... ok
+test precise::solid_detail::tests::annular_rim_outer_inner_chamfer_preserves_fields_and_closed_volume ... ok
+test precise::solid_detail::tests::exact_solid_certificate_rejects_inward_sources_and_enclosed_air_shells ... ok
+test precise::solid_detail::tests::rotated_translated_f64_planes_and_erased_crease_guard ... ok
+test precise::solid_detail::tests::pocket_pad_through_independent_volume_joined_topology_fields_and_roles ... ok
+test precise::solid_detail::tests::sharp_pad_walls_face_outward_and_join_source_and_cap ... ok
+test precise::solid_detail::tests::standalone_cap_chamfer_volume_source_fields_and_fixed_lower_rows ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 273 filtered out; finished in 0.38s
+

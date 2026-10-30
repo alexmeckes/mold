@@ -1,0 +1,1 @@
+{"command": ["cargo", "build", "--release", "--locked", "-j", "4", "-p", "mesh-cli"], "exit_code": 0, "seconds": 275.365294125}

@@ -1,0 +1,22 @@
+{
+  "status": "verified_and_pruned",
+  "files": 2012,
+  "logical_bytes": 4678369212,
+  "allocated_bytes": 4699676672,
+  "archives": {
+    "attempts-and-checks.tar.xz": {
+      "sha256": "116e0f11935611f6eafbc4e600bce7a6e7ef60f3ba51d2b8c725e3990fc7c05b",
+      "bytes": 3420300,
+      "files": 1464,
+      "unique_blobs": 820,
+      "all_members_verified": true
+    },
+    "accepted-workflow.tar.xz": {
+      "sha256": "504ab376f27829d5f17a3d89cecae02e0c7585d5050df4079e5db16aeb1e9162",
+      "bytes": 2049400,
+      "files": 616,
+      "unique_blobs": 376,
+      "all_members_verified": true
+    }
+  }
+}

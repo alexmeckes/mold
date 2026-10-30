@@ -26,6 +26,7 @@ fn source() -> ProfileSource {
         shading: Default::default(),
         colors: Some((0..10).map(|i| [i as f32 / 10., 0.5, 0.75, 1.]).collect()),
         uv1: true,
+        detail_roles: false,
     }
 }
 fn stations(changed: bool) -> Vec<ProfileStation> {

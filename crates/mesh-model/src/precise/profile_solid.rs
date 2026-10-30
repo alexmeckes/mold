@@ -12,6 +12,9 @@ pub struct ProfileHole {
 #[serde(deny_unknown_fields)]
 pub struct ProfileSource {
     pub outer: Vec<[f64; 2]>,
+    /// Publish stable, bounded per-region detail targets for new authored workflows.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub detail_roles: bool,
     #[serde(default)]
     pub holes: Vec<ProfileHole>,
     #[serde(default)]
@@ -42,6 +45,15 @@ pub enum Params {
 }
 
 type Rings = Vec<Vec<[f64; 2]>>;
+// Rank the unordered normalized source-corner triple in colexicographic order.
+// This names its immutable domain even if geometry changes the emitted ear order
+// or the set of other triangles. A missing triple therefore loses its role
+// instead of silently retargeting a downstream detail to another cap triangle.
+fn triangle_role_index(mut corners: [usize; 3]) -> usize {
+    corners.sort_unstable();
+    let [a, b, c] = corners;
+    a + b * (b - 1) / 2 + c * (c - 1) * (c - 2) / 6
+}
 struct Builder<'a> {
     profile: &'a ProfileSource,
     mesh: PreciseMeshV1,
@@ -170,10 +182,15 @@ impl Builder<'_> {
             if reverse {
                 t.swap(1, 2);
             }
+            let mut roles = vec![role.into()];
+            if self.profile.detail_roles {
+                let triangle = triangle_role_index(t);
+                roles.push(format!("{role}.triangle_{triangle}"));
+            }
             self.face(
                 t.into_iter().map(|i| (row[i], i)).collect(),
                 true,
-                &[role.into()],
+                &roles,
                 None,
             )?;
         }
@@ -197,10 +214,23 @@ impl Builder<'_> {
                     c.reverse();
                 }
                 let mut roles = vec![format!("station_{station}")];
+                if self.profile.detail_roles {
+                    roles.push(format!("station_{station}.ring_{k}"));
+                }
                 if inner {
                     roles.push("inner_walls".into());
+                    if self.profile.detail_roles {
+                        roles.push(format!("inner_walls.station_{station}.segment_{i}"));
+                        if k == 0 {
+                            roles.push(format!("inner_wall_{}", i - start));
+                        }
+                    }
                 } else if k == 0 {
                     roles.push("outer_walls".into());
+                    if self.profile.detail_roles {
+                        roles.push(format!("outer_walls.station_{station}.segment_{i}"));
+                        roles.push(format!("outer_wall_{}", i - start));
+                    }
                 } else {
                     roles.extend([
                         "hole_walls".into(),
@@ -358,10 +388,11 @@ pub fn build(
             let before = b.roles["faces"].len();
             b.join(&rows[0], &inner[0], true, true, 0)?;
             let ids = b.roles["faces"][before..].to_vec();
-            b.roles
-                .get_mut("inner_walls")
-                .unwrap()
-                .retain(|id| !ids.contains(id));
+            for (name, values) in &mut b.roles {
+                if name.starts_with("inner_wall") {
+                    values.retain(|id| !ids.contains(id));
+                }
+            }
             b.roles.insert("bottom".into(), ids);
         }
         let before = b.roles["faces"].len();
@@ -373,10 +404,21 @@ pub fn build(
             s.len() - 1,
         )?;
         let rim = b.roles["faces"][before..].to_vec();
-        b.roles
-            .get_mut("inner_walls")
-            .unwrap()
-            .retain(|id| !rim.contains(id));
+        for (name, values) in &mut b.roles {
+            if name.starts_with("inner_wall") {
+                values.retain(|id| !rim.contains(id));
+            }
+        }
+        if profile.detail_roles {
+            let mut cursor = 0;
+            for (k, start) in b.starts.iter().enumerate() {
+                let end = b.starts.get(k + 1).copied().unwrap_or(count);
+                let n = end - start;
+                b.roles
+                    .insert(format!("rim.ring_{k}"), rim[cursor..cursor + n].to_vec());
+                cursor += n;
+            }
+        }
         b.roles.insert("rim".into(), rim);
     } else {
         b.cap(&rows[0], true, "bottom")?;
@@ -421,6 +463,7 @@ mod tests {
     use super::*;
     fn profile() -> ProfileSource {
         ProfileSource {
+            detail_roles: false,
             outer: vec![[-3., -2.], [3., -2.], [3., 2.], [-3., 2.]],
             holes: vec![],
             material: 7,
@@ -451,6 +494,107 @@ mod tests {
             }
         }
         assert!(incidence.values().all(|n| *n == 2));
+    }
+    #[test]
+    fn detail_triangle_roles_retain_corner_domains_across_combined_source_edits() {
+        let mut profile = ProfileSource {
+            outer: vec![
+                [0., 0.],
+                [12., 0.],
+                [12., 8.],
+                [8., 8.],
+                [8., 10.],
+                [0., 10.],
+            ],
+            holes: vec![ProfileHole {
+                name: "slot".into(),
+                points: vec![[3., 3.], [3., 5.], [6., 5.], [6., 3.]],
+            }],
+            detail_roles: true,
+            material: 3,
+            shading: FaceShading::Flat,
+            colors: Some(vec![[0.25, 0.5, 0.75, 1.]; 10]),
+            uv1: true,
+        };
+        let params = |changed| Params::Hollow {
+            wall: if changed { 0.625 } else { 0.5 },
+            floor: 0.5,
+            stations: vec![
+                ProfileStation {
+                    height: 0.,
+                    offset: 0.,
+                },
+                ProfileStation {
+                    height: 3.,
+                    offset: if changed { 0.25 } else { 0.375 },
+                },
+                ProfileStation {
+                    height: 3.,
+                    offset: 0.625,
+                },
+                ProfileStation {
+                    height: if changed { 4. } else { 3.5 },
+                    offset: 0.625,
+                },
+            ],
+        };
+        let baseline = build(&PreciseMeshV1::default(), &profile, &params(false)).unwrap();
+        let changed = build(&PreciseMeshV1::default(), &profile, &params(true)).unwrap();
+        // Allocation is unchanged by parameter edits, so these vertex triples
+        // identify the same normalized source corners independently of geometry.
+        let domains = |plan: &PreciseOperationPlanV1| {
+            plan.output_roles
+                .iter()
+                .filter(|(name, _)| name.starts_with("floor.triangle_"))
+                .map(|(name, ids)| {
+                    assert_eq!(ids.len(), 1);
+                    let mut vertices = plan.topology.faces[&ids[0]].vertices.clone();
+                    vertices.sort_unstable();
+                    (vertices, name.clone())
+                })
+                .collect::<BTreeMap<_, _>>()
+        };
+        let baseline_domains = domains(&baseline);
+        let changed_domains = domains(&changed);
+        let mut shared = 0;
+        for (corners, name) in &baseline_domains {
+            if let Some(changed_name) = changed_domains.get(corners) {
+                assert_eq!(name, changed_name);
+                shared += 1;
+            }
+        }
+        assert!(shared >= 2);
+        // The opt-in naming contract must not change legacy geometry, fields,
+        // recipes or existing output-role membership.
+        profile.detail_roles = false;
+        let legacy = build(&PreciseMeshV1::default(), &profile, &params(false)).unwrap();
+        assert_eq!(legacy.topology, baseline.topology);
+        assert_eq!(legacy.positions, baseline.positions);
+        assert_eq!(legacy.authored_anchors, baseline.authored_anchors);
+        assert_eq!(
+            legacy
+                .output_roles
+                .keys()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            vec![
+                "bottom",
+                "faces",
+                "floor",
+                "hole_walls",
+                "hole_walls.slot",
+                "inner_walls",
+                "outer_walls",
+                "rim",
+                "station_1",
+                "station_2",
+                "station_3",
+                "top"
+            ]
+        );
+        for (name, ids) in &legacy.output_roles {
+            assert_eq!(ids, &baseline.output_roles[name]);
+        }
     }
     #[test]
     fn draft_f64_independent_volume_dimensions_fields_and_constructor_anchors() {
@@ -714,6 +858,7 @@ mod tests {
                 .collect()
         };
         let p = ProfileSource {
+            detail_roles: false,
             outer: shifted(vec![[0., 0.], [10., 0.], [10., 8.], [5., 6.], [0., 8.]]),
             holes: vec![
                 ProfileHole {

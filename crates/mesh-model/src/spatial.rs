@@ -1073,7 +1073,7 @@ pub(crate) fn reject_precise_triangles(
 }
 
 // Finite f64 coordinates represented exactly in integer units of 2^-1074.
-fn dyadic64(value: f64) -> BigInt {
+pub(crate) fn dyadic64(value: f64) -> BigInt {
     let bits = value.to_bits();
     let exponent = (bits >> 52) & 2047;
     let mantissa = bits & 0x000f_ffff_ffff_ffff;

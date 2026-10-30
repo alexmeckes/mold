@@ -1,0 +1,7 @@
+{
+  "status": "failed",
+  "stages": {},
+  "backend": "explicit-reference",
+  "adapter": null,
+  "error": "Unexpected response to precise_prepare: {'diagnostic': {'code': 'invalid_geometry', 'condition': 'precise faces require oriented manifold edge incidence'}, 'error': 'model: invalid model: precise faces require oriented manifold edge incidence', 'ok': False, 'revision': 0}"
+}
