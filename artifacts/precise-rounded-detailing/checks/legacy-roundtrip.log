@@ -1,0 +1,10 @@
+artifacts/precise-profile-solids/workflow/reference/draft/baseline/solid.precise.json.gz pass
+artifacts/precise-profile-solids/workflow/reference/draft/changed/solid.precise.json.gz pass
+artifacts/precise-profile-solids/workflow/reference/stepped/baseline/solid.precise.json.gz pass
+artifacts/precise-profile-solids/workflow/reference/stepped/changed/solid.precise.json.gz pass
+artifacts/precise-profile-solids/workflow/reference/hollow/baseline/solid.precise.json.gz pass
+artifacts/precise-profile-solids/workflow/reference/hollow/changed/solid.precise.json.gz pass
+artifacts/precise-profile-solids/workflow/reference/hollow-controls/baseline/solid.precise.json.gz pass
+artifacts/precise-profile-solids/workflow/reference/hollow-controls/changed/solid.precise.json.gz pass
+artifacts/precise-solid-detailing/workflow-evidence.tar.gz:workflow/reference/enclosure/returned/detail.precise.json pass
+artifacts/precise-solid-detailing/workflow-evidence.tar.gz:workflow/reference/triangle-through/returned/detail.precise.json pass

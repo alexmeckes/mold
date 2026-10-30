@@ -1,0 +1,17 @@
+    Blocking waiting for file lock on build directory
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 2m 19s
+     Running unittests src/lib.rs (target/release/deps/mesh_model-3d13dbda5d4a6b75)
+
+running 8 tests
+test precise::solid_detail::rounded_detail::tests::circular_rim_sections_preserve_source_fields_and_have_independent_volume ... ok
+test precise::solid_detail::rounded_detail::tests::nonrectangles_colliding_radii_and_invalid_sampling_reject_without_source_mutation ... ok
+test precise::solid_detail::rounded_detail::tests::terminal_plane_uses_exact_authored_depth_instead_of_cancelling_base_radius ... ok
+test precise::solid_detail::rounded_detail::tests::capsule_radius_guard_keeps_one_ulp_and_rotated_authored_dimensions ... ok
+test precise::solid_detail::rounded_detail::tests::concentric_arc_samples_and_circular_blend_sections_keep_authored_binary64 ... ok
+test precise::solid_detail::rounded_detail::tests::exact_capsule_and_circle_tangencies_deduplicate_across_all_blend_rows ... ok
+test precise::solid_detail::rounded_detail::tests::rounded_pocket_pad_and_through_have_independent_sampled_volume_and_closed_corners ... ok
+test precise::solid_detail::rounded_detail::tests::clockwise_zero_blends_and_maximum_sampling_are_bounded ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 282 filtered out; finished in 6.81s
+

@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "commands": [
+    [
+      "cargo",
+      "fmt",
+      "--all",
+      "--check"
+    ],
+    [
+      "git",
+      "diff",
+      "--check"
+    ]
+  ],
+  "returncodes": [
+    0,
+    0
+  ]
+}

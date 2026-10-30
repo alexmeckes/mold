@@ -1053,6 +1053,15 @@ pub enum SelectionOperation {
     PreciseQuadShell {
         params: mesh_model::precise::PreciseQuadShellParams,
     },
+    PreciseRimFillet {
+        params: mesh_model::precise::rounded_detail::RimFilletParams,
+    },
+    PreciseRoundedSolidDetail {
+        profile: mesh_model::precise::rounded_detail::Profile,
+        params: mesh_model::precise::rounded_detail::Params,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        exit: Option<program::Target>,
+    },
     PreciseRimChamfer {
         params: mesh_model::precise::solid_detail::RimChamferParams,
     },
@@ -3970,7 +3979,9 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
         SelectionOperation::PrecisePlace { .. }
         | SelectionOperation::PreciseQuadShell { .. }
         | SelectionOperation::PreciseSolidDetail { .. }
-        | SelectionOperation::PreciseRimChamfer { .. } => {
+        | SelectionOperation::PreciseRimChamfer { .. }
+        | SelectionOperation::PreciseRoundedSolidDetail { .. }
+        | SelectionOperation::PreciseRimFillet { .. } => {
             return Err(DocumentError::Invalid(
                 "operation requires precise document".into(),
             ));

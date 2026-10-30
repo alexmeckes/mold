@@ -177,6 +177,7 @@ pub mod queries;
 pub mod reconstruction;
 mod shell;
 pub mod solid_detail;
+pub use solid_detail::rounded_detail;
 mod subdivision;
 pub use shell::{PreciseQuadShellParams, PreciseVertexThicknessWeight, plan_quad_shell};
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {

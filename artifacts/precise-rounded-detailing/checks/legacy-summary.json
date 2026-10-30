@@ -1,0 +1,67 @@
+{
+  "status": "passed",
+  "executor": "explicit-reference",
+  "binary_sha256": "2616d6b24b39ed971f5fa7edb7bbb7679983615bd7118a7c87c93e58e78a28fa",
+  "checks": [
+    {
+      "source": "artifacts/precise-profile-solids/workflow/reference/draft/baseline/solid.precise.json.gz",
+      "sha256": "e9940a1cd13896894b932364a9a5bd810b71e28292f9552137cb82a9f2cd6201",
+      "bytes": 409249,
+      "exact_native_bytes": true
+    },
+    {
+      "source": "artifacts/precise-profile-solids/workflow/reference/draft/changed/solid.precise.json.gz",
+      "sha256": "0e2892c7ef5fb524bc06160f59325d0670025368705b195e5bbe543e46834098",
+      "bytes": 907601,
+      "exact_native_bytes": true
+    },
+    {
+      "source": "artifacts/precise-profile-solids/workflow/reference/stepped/baseline/solid.precise.json.gz",
+      "sha256": "a501e7bffdec90bcfaaca6cf2cc4e1eef753be3d38ed7e27dcc5380464d0c7ae",
+      "bytes": 727199,
+      "exact_native_bytes": true
+    },
+    {
+      "source": "artifacts/precise-profile-solids/workflow/reference/stepped/changed/solid.precise.json.gz",
+      "sha256": "1a861d9faf8961a3b2566520c004288d0e77d1a248d83cf50ae54640cee21f98",
+      "bytes": 1619588,
+      "exact_native_bytes": true
+    },
+    {
+      "source": "artifacts/precise-profile-solids/workflow/reference/hollow/baseline/solid.precise.json.gz",
+      "sha256": "53256f96198bf9318d3b04d30d2de0637ca6c4dd8893b2122c87366e8a42954d",
+      "bytes": 1343213,
+      "exact_native_bytes": true
+    },
+    {
+      "source": "artifacts/precise-profile-solids/workflow/reference/hollow/changed/solid.precise.json.gz",
+      "sha256": "aa7dd63490b2448369427e9d5711fe0e1557d3308b8d9a7aca020e7ead7b3fb6",
+      "bytes": 3007844,
+      "exact_native_bytes": true
+    },
+    {
+      "source": "artifacts/precise-profile-solids/workflow/reference/hollow-controls/baseline/solid.precise.json.gz",
+      "sha256": "1b3961d1219445d4a98d67d4034aae0e4914553edff4975fd926ceb4e1cdde99",
+      "bytes": 1343213,
+      "exact_native_bytes": true
+    },
+    {
+      "source": "artifacts/precise-profile-solids/workflow/reference/hollow-controls/changed/solid.precise.json.gz",
+      "sha256": "062e0734c492ca5519d587c956435cecaefab3ee4fc750bffdf78299583f62f9",
+      "bytes": 3011787,
+      "exact_native_bytes": true
+    },
+    {
+      "source": "artifacts/precise-solid-detailing/workflow-evidence.tar.gz:workflow/reference/enclosure/returned/detail.precise.json",
+      "sha256": "faf00c647052e84b7cf9c27755e5461dafadcfd7382ab38415229e156f04f169",
+      "bytes": 25090760,
+      "exact_native_bytes": true
+    },
+    {
+      "source": "artifacts/precise-solid-detailing/workflow-evidence.tar.gz:workflow/reference/triangle-through/returned/detail.precise.json",
+      "sha256": "14a7f9b6f129b8b75b4312138164acd202788acb419cf6e8055f01b4eca724d3",
+      "bytes": 1700591,
+      "exact_native_bytes": true
+    }
+  ]
+}

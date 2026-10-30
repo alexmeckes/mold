@@ -1,0 +1,1 @@
+{"command": ["cargo", "test", "--locked", "--release", "-p", "mesh-document", "--lib", "precise_rounded", "--", "--nocapture"], "returncode": 0, "seconds": 151.17417287826538}

@@ -1,6 +1,11 @@
 //! Bounded, joined solid details on explicitly selected planar disks.
 use super::*;
 
+// The rounded constructors share this module's exact planar-region and field
+// validation, without changing the historical sharp/chamfer parameter contract.
+#[path = "rounded_detail.rs"]
+pub mod rounded_detail;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Profile {

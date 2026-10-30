@@ -1,0 +1,233 @@
+{
+  "status": "proposed_only_no_deletion",
+  "scope": "only redundant precise native files in this task final/preflight ignored directories",
+  "archive": "artifacts/precise-rounded-detailing/workflow-evidence.tar.gz",
+  "archive_sha256": "bd3fa45c65722382109f5b8d3c17202d5605262722c16dd01aeb3741da41e253",
+  "preserve_glbs_viewers_small_reports": true,
+  "preserve_all_non_native_files": true,
+  "preserved_native_checkpoints": [
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/enclosure/baseline/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/enclosure/baseline/detail.precise.json",
+      "archive_member": "final/gpu/enclosure/baseline/detail.precise.json",
+      "sha256": "0e73476f75457a8cbc3b70fb14640613a3bc32848fe3d7de798f16ee35296ca1",
+      "bytes": 14723014,
+      "allocated_bytes": 14725120
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/enclosure/changed/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/enclosure/changed/detail.precise.json",
+      "archive_member": "final/gpu/enclosure/changed/detail.precise.json",
+      "sha256": "765eb9b0b107df2d12b0e2994588ae209ea1f0cbdb957ac3aecc9455606a89bb",
+      "bytes": 37291238,
+      "allocated_bytes": 37294080
+    }
+  ],
+  "candidates": [
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/enclosure/returned/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/enclosure/returned/detail.precise.json",
+      "archive_member": "final/gpu/enclosure/returned/detail.precise.json",
+      "sha256": "a9f7e525213743865d2efac24216d7c62d3ced0391053ff41a31c550700389a3",
+      "bytes": 54324815,
+      "allocated_bytes": 54325248
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pad/baseline/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pad/baseline/detail.precise.json",
+      "archive_member": "final/gpu/rounded-pad/baseline/detail.precise.json",
+      "sha256": "5000d76ed4a804a7b45000449fbf6299300ebc899e3c6dd63301f56bf3e3708f",
+      "bytes": 1511289,
+      "allocated_bytes": 1511424
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pad/changed/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pad/changed/detail.precise.json",
+      "archive_member": "final/gpu/rounded-pad/changed/detail.precise.json",
+      "sha256": "ceec9f6394d49545d1ad2a09e97712fb10aec8b6777c8dd949166db573cc5888",
+      "bytes": 4303206,
+      "allocated_bytes": 4304896
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pad/returned/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pad/returned/detail.precise.json",
+      "archive_member": "final/gpu/rounded-pad/returned/detail.precise.json",
+      "sha256": "455945e3d3a036857e071556505b23806980cbaf39285365ad0bfd4b250b2532",
+      "bytes": 6376020,
+      "allocated_bytes": 6377472
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pocket/baseline/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pocket/baseline/detail.precise.json",
+      "archive_member": "final/gpu/rounded-pocket/baseline/detail.precise.json",
+      "sha256": "2d10c9ff90b9522b4c16b326c3a85b9c6b1b431bdeea4093b0b01e59c5328910",
+      "bytes": 1511679,
+      "allocated_bytes": 1515520
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pocket/changed/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pocket/changed/detail.precise.json",
+      "archive_member": "final/gpu/rounded-pocket/changed/detail.precise.json",
+      "sha256": "559cde169085c8a7e227af1fae680171d9a225825953fb0d2341fa45dfd2e314",
+      "bytes": 4304760,
+      "allocated_bytes": 4304896
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pocket/returned/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-pocket/returned/detail.precise.json",
+      "archive_member": "final/gpu/rounded-pocket/returned/detail.precise.json",
+      "sha256": "65755b0f967ed5fe0eee0224a8cdbbb14bea1243c3c60301134623056c39cb26",
+      "bytes": 6378140,
+      "allocated_bytes": 6381568
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-through/baseline/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-through/baseline/detail.precise.json",
+      "archive_member": "final/gpu/rounded-through/baseline/detail.precise.json",
+      "sha256": "5fe35106bc5a440fc39dc40046411dfce3ba9881133dc6ed2df1b9f41fb4fd83",
+      "bytes": 1165689,
+      "allocated_bytes": 1167360
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-through/changed/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-through/changed/detail.precise.json",
+      "archive_member": "final/gpu/rounded-through/changed/detail.precise.json",
+      "sha256": "04a96651c99f9a2156bb5672a48492db200b87cadae75499d6e4a415d76e0068",
+      "bytes": 3135377,
+      "allocated_bytes": 3137536
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-through/returned/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/gpu/rounded-through/returned/detail.precise.json",
+      "archive_member": "final/gpu/rounded-through/returned/detail.precise.json",
+      "sha256": "cd0fbbe3f96896a470b0f77ca338c8e4d9f620c463fdcc57f116905afc0a9f4d",
+      "bytes": 4686128,
+      "allocated_bytes": 4689920
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/enclosure/baseline/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/enclosure/baseline/detail.precise.json",
+      "archive_member": "final/reference/enclosure/baseline/detail.precise.json",
+      "sha256": "eb2e2b7845cf1f8386a7b5b3ea3bdf86f237aeca6d5ff6110de48cd2fd0116c8",
+      "bytes": 14722374,
+      "allocated_bytes": 14725120
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/enclosure/changed/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/enclosure/changed/detail.precise.json",
+      "archive_member": "final/reference/enclosure/changed/detail.precise.json",
+      "sha256": "18c982bf8d1f6589031beacec0d1ca5a4e0286f0581b37020bcc27b4b6f6c5df",
+      "bytes": 37289958,
+      "allocated_bytes": 37289984
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/enclosure/returned/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/enclosure/returned/detail.precise.json",
+      "archive_member": "final/reference/enclosure/returned/detail.precise.json",
+      "sha256": "94a5f411a853214b6e8d659d5d721100302ae51132dbb7e738d902fddd950d9e",
+      "bytes": 54322895,
+      "allocated_bytes": 54325248
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pad/baseline/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pad/baseline/detail.precise.json",
+      "archive_member": "final/reference/rounded-pad/baseline/detail.precise.json",
+      "sha256": "1a3f4d48047c5c126a2a2fa7405a6040dbf5d1b5d9903332be51933bf6e1490f",
+      "bytes": 1510969,
+      "allocated_bytes": 1511424
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pad/changed/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pad/changed/detail.precise.json",
+      "archive_member": "final/reference/rounded-pad/changed/detail.precise.json",
+      "sha256": "30a9a5a74490e6123677da7e94a564d8225d835c60bc51c55f965eb625d1ed6f",
+      "bytes": 4302566,
+      "allocated_bytes": 4304896
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pad/returned/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pad/returned/detail.precise.json",
+      "archive_member": "final/reference/rounded-pad/returned/detail.precise.json",
+      "sha256": "a75e26eb85597fb8bb0ee6c6defff424b3dc3a8cdde0fcad6a714ea4c35bf845",
+      "bytes": 6375060,
+      "allocated_bytes": 6377472
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pocket/baseline/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pocket/baseline/detail.precise.json",
+      "archive_member": "final/reference/rounded-pocket/baseline/detail.precise.json",
+      "sha256": "a1e0d0d54e4f2a827145fdb477852dcfbbaaf1164635613140fc69249fc6f787",
+      "bytes": 1511359,
+      "allocated_bytes": 1511424
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pocket/changed/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pocket/changed/detail.precise.json",
+      "archive_member": "final/reference/rounded-pocket/changed/detail.precise.json",
+      "sha256": "1739bd1f4cadc5bcf5d82638e1f0f15879bd490547a9b8dd089e5e7fa425f602",
+      "bytes": 4304120,
+      "allocated_bytes": 4304896
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pocket/returned/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/rounded-pocket/returned/detail.precise.json",
+      "archive_member": "final/reference/rounded-pocket/returned/detail.precise.json",
+      "sha256": "2076df23e290f3f44831311a9d7e2065ba95d7aaa8ddb0d3834958228d900b1b",
+      "bytes": 6377180,
+      "allocated_bytes": 6377472
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/rounded-through/baseline/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/rounded-through/baseline/detail.precise.json",
+      "archive_member": "final/reference/rounded-through/baseline/detail.precise.json",
+      "sha256": "b4f063018357a87ad6266c4bbf9a249c64a6e80d853be1b8051190af3ccc7b4d",
+      "bytes": 1165369,
+      "allocated_bytes": 1167360
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/rounded-through/changed/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/rounded-through/changed/detail.precise.json",
+      "archive_member": "final/reference/rounded-through/changed/detail.precise.json",
+      "sha256": "2cfa84e0d15a02b60dc1cafeeee1e6d19555b3efc3fa14ef5b6ba4ff3d187c37",
+      "bytes": 3134737,
+      "allocated_bytes": 3137536
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030/reference/rounded-through/returned/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-accepted-20261030/reference/rounded-through/returned/detail.precise.json",
+      "archive_member": "final/reference/rounded-through/returned/detail.precise.json",
+      "sha256": "3c68f3c0c9026e92f3409214b540e4ac1514c86b2cc89b2f32426427562c4977",
+      "bytes": 4685168,
+      "allocated_bytes": 4685824
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-preflight-20261030/reference/enclosure/baseline/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-preflight-20261030/reference/enclosure/baseline/detail.precise.json",
+      "archive_member": "preflight/reference/enclosure/baseline/detail.precise.json",
+      "sha256": "6320e982fafcdcf537de35b68c1d4dc8da014cf13385adc72600160beb5c1b7a",
+      "bytes": 14722374,
+      "allocated_bytes": 14725120
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-preflight-20261030/reference/enclosure/changed/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-preflight-20261030/reference/enclosure/changed/detail.precise.json",
+      "archive_member": "preflight/reference/enclosure/changed/detail.precise.json",
+      "sha256": "65479e295b435a9a822b4d437c2e2366c3997f804ca989c838b571aa32818219",
+      "bytes": 37289958,
+      "allocated_bytes": 37289984
+    },
+    {
+      "path": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-preflight-20261030/reference/enclosure/returned/detail.precise.json",
+      "repository_path": "artifacts/local/precise-rounded-preflight-20261030/reference/enclosure/returned/detail.precise.json",
+      "archive_member": "preflight/reference/enclosure/returned/detail.precise.json",
+      "sha256": "85c33793ad19233914bfba7238064d6def446ec684de4c576662aa291747fc3e",
+      "bytes": 54420257,
+      "allocated_bytes": 54423552
+    }
+  ],
+  "candidate_files": 25,
+  "candidate_logical_bytes": 333831447,
+  "candidate_allocated_bytes": 333873152,
+  "gate": "Root independently verifies current file and archive-member SHA-256/bytes against each record before unlinking. This manifest and generator delete nothing.",
+  "workspace_checks_untouched": true
+}

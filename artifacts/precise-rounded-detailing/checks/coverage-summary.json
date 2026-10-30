@@ -1,0 +1,53 @@
+{
+  "status": "passed",
+  "focused_rust": {
+    "model-rounded": {
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    "document-rounded": {
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "document-rim": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "cli-rounded": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "gpu-rounded": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "focused_rust_total": 16,
+  "python_tests": 374,
+  "strict_release_workspace_all_target_clippy": "passed",
+  "legacy_byte_exact_checkpoints": 10,
+  "full_workspace": {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--release",
+      "--workspace",
+      "-j",
+      "12"
+    ],
+    "returncode": 0,
+    "passed_tests": 2344,
+    "ignored_tests": 6,
+    "test_groups": 452,
+    "doc_test_crates": 6,
+    "focused_tests_included_in_workspace_total": true
+  },
+  "reference_example_requests": 9,
+  "actual_gpu_adapter": "Apple M5 Pro / Metal"
+}

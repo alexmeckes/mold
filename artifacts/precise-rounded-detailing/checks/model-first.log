@@ -1,0 +1,8 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+    Finished `release` profile [optimized] target(s) in 36.22s
+     Running unittests src/lib.rs (target/release/deps/mesh_model-3d13dbda5d4a6b75)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 282 filtered out; finished in 0.00s
+

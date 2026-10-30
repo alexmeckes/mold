@@ -1,0 +1,13 @@
+   Compiling mesh-model v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-model)
+   Compiling mesh-document v0.1.0 (/Users/alexmeckes/Documents/ChatGPT/geometry/crates/mesh-document)
+    Finished `release` profile [optimized] target(s) in 1m 57s
+     Running unittests src/lib.rs (target/release/deps/mesh_document-65d89f00475cec8a)
+
+running 4 tests
+test precise::feature_tests::precise_rounded_direct_retained_branch_capability_and_historical_bytes ... ok
+test precise::feature_tests::precise_rounded_sampling_edits_recheck_downstream_count_and_publish_nothing ... ok
+test precise::feature_tests::precise_rounded_detail_atomic_batch_guards_and_native_forgery ... ok
+test precise::feature_tests::precise_rounded_detail_stack_edits_sampling_replay_and_native_recovery ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 308 filtered out; finished in 32.50s
+

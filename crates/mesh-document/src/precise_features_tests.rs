@@ -2221,3 +2221,445 @@ fn precise_feature_batch_shell_and_place_preserve_frozen_domains_and_single_edit
     assert_ne!(sorted_positions(d.content()), sorted_positions(&original));
     assert!(PreciseDocumentV1::from_json(&d.to_json().unwrap()).is_ok());
 }
+
+fn rounded_profile() -> precise::rounded_detail::Profile {
+    precise::rounded_detail::Profile {
+        points: vec![
+            [1.123456789012345, 1.234567890123456, 3.],
+            [3.123456789012345, 1.234567890123456, 3.],
+            [3.123456789012345, 2.234567890123456, 3.],
+            [1.123456789012345, 2.234567890123456, 3.],
+        ],
+        corner_radius: 0.25,
+        corner_segments: 3,
+    }
+}
+fn rounded_define(params: precise::rounded_detail::Params) -> Vec<Command> {
+    let mut commands = detail_define(precise::solid_detail::Params::Pocket {
+        depth: 0.5,
+        chamfer: 0.,
+    });
+    let Command::PreciseFeatureStack {
+        action: Action::Define { features },
+    } = &mut commands[0]
+    else {
+        unreachable!()
+    };
+    let exit = matches!(params, precise::rounded_detail::Params::Through { .. })
+        .then(|| named_target("solid.bottom", EntityKind::Face, 2));
+    features[1].operation = FeatureOperation::RoundedSolidDetail {
+        profile: rounded_profile(),
+        params,
+        exit,
+    };
+    commands
+}
+fn rounded_params(depth: f64, segments: u32) -> precise::rounded_detail::Params {
+    precise::rounded_detail::Params::Pocket {
+        depth,
+        rim_radius: 0.1,
+        base_radius: 0.1,
+        segments,
+    }
+}
+fn rounded_edit(
+    params: precise::rounded_detail::Params,
+    profile: Option<precise::rounded_detail::Profile>,
+) -> Vec<Command> {
+    vec![Command::PreciseFeatureStack {
+        action: Action::EditRoundedSolidDetail {
+            name: "detail".into(),
+            params,
+            profile,
+        },
+    }]
+}
+#[test]
+fn precise_rounded_detail_stack_edits_sampling_replay_and_native_recovery() {
+    use precise::rounded_detail::Params;
+    for (baseline, changed) in [
+        (rounded_params(0.6, 3), rounded_params(0.8, 4)),
+        (
+            Params::Pad {
+                height: 0.6,
+                rim_radius: 0.1,
+                base_radius: 0.1,
+                segments: 3,
+            },
+            Params::Pad {
+                height: 0.8,
+                rim_radius: 0.1,
+                base_radius: 0.1,
+                segments: 4,
+            },
+        ),
+        (
+            Params::Through {
+                rim_radius: 0.1,
+                segments: 3,
+            },
+            Params::Through {
+                rim_radius: 0.15,
+                segments: 4,
+            },
+        ),
+    ] {
+        let mut d = empty_precise();
+        let commands = rounded_define(baseline.clone());
+        let source = d.content().clone();
+        let preview = d
+            .prepare("define".into(), commands.clone(), &mut Reference)
+            .unwrap();
+        assert!(exact(d.content(), &source));
+        drop(preview);
+        d.apply("define".into(), commands.clone(), &mut Reference)
+            .unwrap();
+        assert!(
+            d.apply("define".into(), commands, &mut Reference)
+                .unwrap()
+                .replayed
+        );
+        let original = d.content().clone();
+        for role in [
+            "faces",
+            "surface",
+            "exit_surface",
+            "walls",
+            "floor",
+            "top",
+            "fillet",
+            "rim_fillet",
+            "base_fillet",
+            "corner_patch",
+        ] {
+            assert!(
+                d.content().outputs.contains_key(&format!("detail.{role}")),
+                "{role}"
+            );
+        }
+        let mut profile = rounded_profile();
+        profile.corner_radius = 0.3;
+        profile.corner_segments = 4;
+        let commands = rounded_edit(changed.clone(), Some(profile.clone()));
+        d.apply("edit".into(), commands.clone(), &mut Reference)
+            .unwrap();
+        assert!(
+            d.apply("edit".into(), commands, &mut Reference)
+                .unwrap()
+                .replayed
+        );
+        assert_ne!(sorted_positions(d.content()), sorted_positions(&original));
+        assert_ne!(
+            d.content().mesh.vertices.len(),
+            original.mesh.vertices.len()
+        );
+        let stack = d.content().feature_stack.as_ref().unwrap();
+        assert_eq!(
+            stack.source,
+            original.feature_stack.as_ref().unwrap().source
+        );
+        let FeatureOperation::RoundedSolidDetail {
+            profile: actual,
+            params,
+            ..
+        } = &stack.features[1].operation
+        else {
+            unreachable!()
+        };
+        assert_eq!(actual, &profile);
+        assert_eq!(params, &changed);
+        let native = d.to_json().unwrap();
+        assert!(native.contains("precise_rounded_solid_detailing_v1"));
+        let mut reopened = PreciseDocumentV1::from_json(&native).unwrap();
+        assert_eq!(reopened.to_json().unwrap(), native);
+        reopened.undo().unwrap();
+        assert_eq!(
+            sorted_positions(reopened.content()),
+            sorted_positions(&original)
+        );
+        reopened.redo().unwrap();
+        assert!(exact(reopened.content(), d.content()));
+        reopened
+            .apply(
+                "baseline".into(),
+                rounded_edit(baseline, Some(rounded_profile())),
+                &mut Reference,
+            )
+            .unwrap();
+        assert_eq!(
+            sorted_positions(reopened.content()),
+            sorted_positions(&original)
+        );
+    }
+}
+#[test]
+fn precise_rounded_detail_atomic_batch_guards_and_native_forgery() {
+    let mut d = empty_precise();
+    d.apply(
+        "define".into(),
+        rounded_define(rounded_params(0.6, 3)),
+        &mut Reference,
+    )
+    .unwrap();
+    let before = d.content().clone();
+    let revision = d.revision();
+    let mut malformed_profile = rounded_profile();
+    malformed_profile.points.pop();
+    for commands in [
+        rounded_edit(
+            precise::rounded_detail::Params::Pad {
+                height: 0.6,
+                rim_radius: 0.1,
+                base_radius: 0.1,
+                segments: 3,
+            },
+            None,
+        ),
+        rounded_edit(rounded_params(0.6, 3), Some(malformed_profile)),
+        rounded_edit(rounded_params(-0.6, 3), None),
+        rounded_edit(rounded_params(0.6, 17), None),
+        batch_commands(vec![
+            ParameterEdit::ProfileSolid {
+                name: "solid".into(),
+                params: profile_params(4., 0.),
+            },
+            ParameterEdit::RoundedSolidDetail {
+                name: "detail".into(),
+                params: rounded_params(-0.8, 4),
+                profile: None,
+            },
+        ]),
+    ] {
+        assert!(d.apply("invalid".into(), commands, &mut Reference).is_err());
+        assert!(exact(d.content(), &before));
+        assert_eq!(d.revision(), revision);
+    }
+    let mut profile = rounded_profile();
+    profile.points.iter_mut().for_each(|p| p[2] = 4.);
+    d.apply(
+        "batch".into(),
+        batch_commands(vec![
+            ParameterEdit::ProfileSolid {
+                name: "solid".into(),
+                params: profile_params(4., 0.),
+            },
+            ParameterEdit::RoundedSolidDetail {
+                name: "detail".into(),
+                params: rounded_params(0.8, 4),
+                profile: Some(profile),
+            },
+        ]),
+        &mut Reference,
+    )
+    .unwrap();
+    let native: serde_json::Value = serde_json::from_str(&d.to_json().unwrap()).unwrap();
+    for change in 0..6 {
+        let mut value = native.clone();
+        match change {
+            0 => value["payload"]["required_capabilities"]
+                .as_array_mut()
+                .unwrap()
+                .retain(|v| v != "precise_rounded_solid_detailing_v1"),
+            1 => value["payload"]["required_capabilities"]
+                .as_array_mut()
+                .unwrap()
+                .push("unknown".into()),
+            2 => {
+                value["payload"]["content"]["feature_stack"]["features"][1]["operation"]["profile"]
+                    ["corner_radius"] = 0.4.into()
+            }
+            3 => {
+                value["payload"]["content"]["feature_stack"]["features"][1]["target"]["source"]["name"] =
+                    "solid.bottom".into()
+            }
+            4 => {
+                value["payload"]["requests"]["batch"]["commands"][0]["action"]["edits"][1]["params"]
+                    ["segments"] = 5.into()
+            }
+            _ => {
+                value["payload"]["requests"]["define"]["plans"][1]["positions"][0]["anchor"][0] =
+                    99.into()
+            }
+        }
+        rechecksum(&mut value);
+        assert!(
+            PreciseDocumentV1::from_json(&value.to_string()).is_err(),
+            "forgery {change}"
+        );
+    }
+}
+#[test]
+fn precise_rounded_direct_retained_branch_capability_and_historical_bytes() {
+    let mut d = empty_precise();
+    let Command::PreciseFeatureStack {
+        action: Action::Define { features },
+    } = rounded_define(rounded_params(0.6, 3)).remove(0)
+    else {
+        unreachable!()
+    };
+    let FeatureOperation::ProfileSolid { profile, params } = features[0].operation.clone() else {
+        unreachable!()
+    };
+    d.apply(
+        "source".into(),
+        vec![Command::PreciseProfileSolid {
+            profile,
+            params,
+            output_prefix: Some("solid".into()),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    let old = d.to_json().unwrap();
+    assert!(!old.contains("precise_rounded_solid_detailing_v1"));
+    assert_eq!(
+        PreciseDocumentV1::from_json(&old)
+            .unwrap()
+            .to_json()
+            .unwrap(),
+        old
+    );
+    d.apply(
+        "detail".into(),
+        vec![Command::ApplyToTarget {
+            target: named_target("solid.top", EntityKind::Face, 2),
+            operation: SelectionOperation::PreciseRoundedSolidDetail {
+                profile: rounded_profile(),
+                params: rounded_params(0.6, 3),
+                exit: None,
+            },
+            output_prefix: Some("detail".into()),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    d.undo().unwrap();
+    d.apply(
+        "branch".into(),
+        vec![Command::SetSelection {
+            name: "branch".into(),
+            selection: Selection::default(),
+        }],
+        &mut Reference,
+    )
+    .unwrap();
+    assert!(!d.can_redo());
+    let native = d.to_json().unwrap();
+    assert!(native.contains("precise_rounded_solid_detailing_v1"));
+    assert_eq!(
+        PreciseDocumentV1::from_json(&native)
+            .unwrap()
+            .to_json()
+            .unwrap(),
+        native
+    );
+    let mut value: serde_json::Value = serde_json::from_str(&native).unwrap();
+    value["payload"]["required_capabilities"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|v| v != "precise_rounded_solid_detailing_v1");
+    rechecksum(&mut value);
+    assert!(PreciseDocumentV1::from_json(&value.to_string()).is_err());
+}
+#[test]
+fn precise_rim_fillet_stack_edits_boundary_guard_and_native_recovery() {
+    use precise::rounded_detail::RimFilletParams;
+    use precise::solid_detail::RimBoundary;
+    let mut commands = rounded_define(rounded_params(0.6, 3));
+    let Command::PreciseFeatureStack {
+        action: Action::Define { features },
+    } = &mut commands[0]
+    else {
+        unreachable!()
+    };
+    features[1].operation = FeatureOperation::RimFillet {
+        params: RimFilletParams {
+            radius: 0.1,
+            segments: 3,
+            boundary: RimBoundary::Outer,
+        },
+    };
+    let mut d = empty_precise();
+    d.apply("define".into(), commands, &mut Reference).unwrap();
+    let original = d.content().clone();
+    let edits = |boundary| {
+        batch_commands(vec![ParameterEdit::RimFillet {
+            name: "detail".into(),
+            params: RimFilletParams {
+                radius: 0.2,
+                segments: 4,
+                boundary,
+            },
+        }])
+    };
+    assert!(
+        d.apply("invalid".into(), edits(RimBoundary::Inner), &mut Reference)
+            .is_err()
+    );
+    assert!(exact(d.content(), &original));
+    d.apply("edit".into(), edits(RimBoundary::Outer), &mut Reference)
+        .unwrap();
+    assert_ne!(sorted_positions(d.content()), sorted_positions(&original));
+    let native = d.to_json().unwrap();
+    let mut reopened = PreciseDocumentV1::from_json(&native).unwrap();
+    assert_eq!(reopened.to_json().unwrap(), native);
+    reopened.undo().unwrap();
+    assert_eq!(
+        sorted_positions(reopened.content()),
+        sorted_positions(&original)
+    );
+    reopened.redo().unwrap();
+    assert!(exact(reopened.content(), d.content()));
+}
+
+#[test]
+fn precise_rounded_sampling_edits_recheck_downstream_count_and_publish_nothing() {
+    let mut probe = empty_precise();
+    let mut commands = rounded_define(rounded_params(0.6, 3));
+    probe
+        .apply("probe".into(), commands.clone(), &mut Reference)
+        .unwrap();
+    let count = probe.content().mesh.faces.len();
+    let old_count = probe.content().outputs["solid.faces"].entities.len();
+    let new_count = probe.content().outputs["detail.faces"].entities.len();
+    let Command::PreciseFeatureStack {
+        action: Action::Define { features },
+    } = &mut commands[0]
+    else {
+        unreachable!()
+    };
+    features.push(Feature {
+        name: "placed".into(),
+        target: Some(program::Target {
+            source: program::Source::Union {
+                targets: vec![
+                    named_target("solid.faces", EntityKind::Face, old_count),
+                    named_target("detail.faces", EntityKind::Face, new_count),
+                ],
+            },
+            entity_kind: EntityKind::Face,
+            min_count: count,
+            max_count: count,
+        }),
+        operation: FeatureOperation::Place {
+            params: precise::placement::Params {
+                matrix: [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]],
+                offset: [0., 0., 0.],
+            },
+        },
+    });
+    let mut d = empty_precise();
+    d.apply("define".into(), commands, &mut Reference).unwrap();
+    let before = d.content().clone();
+    let revision = d.revision();
+    let error = d
+        .apply(
+            "sampling".into(),
+            rounded_edit(rounded_params(0.6, 4), None),
+            &mut Reference,
+        )
+        .unwrap_err();
+    assert!(error.to_string().contains("cardinality"), "{error}");
+    assert!(exact(d.content(), &before));
+    assert_eq!(d.revision(), revision);
+}

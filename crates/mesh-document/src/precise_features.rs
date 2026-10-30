@@ -38,6 +38,15 @@ pub enum FeatureOperation {
         profile: mesh_model::precise::profile_solid::ProfileSource,
         params: mesh_model::precise::profile_solid::Params,
     },
+    RimFillet {
+        params: mesh_model::precise::rounded_detail::RimFilletParams,
+    },
+    RoundedSolidDetail {
+        profile: mesh_model::precise::rounded_detail::Profile,
+        params: mesh_model::precise::rounded_detail::Params,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        exit: Option<program::Target>,
+    },
     RimChamfer {
         params: mesh_model::precise::solid_detail::RimChamferParams,
     },
@@ -73,6 +82,18 @@ pub enum ParameterEdit {
         name: String,
         params: mesh_model::precise::profile_solid::Params,
     },
+    #[serde(rename = "edit_rim_fillet")]
+    RimFillet {
+        name: String,
+        params: mesh_model::precise::rounded_detail::RimFilletParams,
+    },
+    #[serde(rename = "edit_rounded_solid_detail")]
+    RoundedSolidDetail {
+        name: String,
+        params: mesh_model::precise::rounded_detail::Params,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        profile: Option<mesh_model::precise::rounded_detail::Profile>,
+    },
     #[serde(rename = "edit_rim_chamfer")]
     RimChamfer {
         name: String,
@@ -103,6 +124,8 @@ impl ParameterEdit {
     fn name(&self) -> &str {
         match self {
             Self::ProfileSolid { name, .. }
+            | Self::RimFillet { name, .. }
+            | Self::RoundedSolidDetail { name, .. }
             | Self::RimChamfer { name, .. }
             | Self::SolidDetail { name, .. }
             | Self::Shell { name, .. }
@@ -114,6 +137,19 @@ impl ParameterEdit {
             Self::ProfileSolid { name, params } => Action::EditProfileSolid {
                 name: name.clone(),
                 params: params.clone(),
+            },
+            Self::RimFillet { name, params } => Action::EditRimFillet {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::RoundedSolidDetail {
+                name,
+                params,
+                profile,
+            } => Action::EditRoundedSolidDetail {
+                name: name.clone(),
+                params: params.clone(),
+                profile: profile.clone(),
             },
             Self::RimChamfer { name, params } => Action::EditRimChamfer {
                 name: name.clone(),
@@ -156,6 +192,16 @@ pub enum Action {
     EditProfileSolid {
         name: String,
         params: mesh_model::precise::profile_solid::Params,
+    },
+    EditRimFillet {
+        name: String,
+        params: mesh_model::precise::rounded_detail::RimFilletParams,
+    },
+    EditRoundedSolidDetail {
+        name: String,
+        params: mesh_model::precise::rounded_detail::Params,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        profile: Option<mesh_model::precise::rounded_detail::Profile>,
     },
     EditRimChamfer {
         name: String,
@@ -270,6 +316,49 @@ impl Stack {
                     return Err(invalid(
                         "precise profile solid construction kind is immutable",
                     ));
+                }
+                *current = params.clone();
+            }
+            Action::EditRimFillet { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::RimFillet { params: current } = &mut feature.operation else {
+                    return Err(invalid("feature is not a precise rim fillet"));
+                };
+                if current.boundary != params.boundary {
+                    return Err(invalid("precise rim fillet boundary is immutable"));
+                }
+                *current = params.clone();
+            }
+            Action::EditRoundedSolidDetail {
+                name,
+                params,
+                profile,
+            } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::RoundedSolidDetail {
+                    params: current,
+                    profile: current_profile,
+                    ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise rounded solid detail"));
+                };
+                if std::mem::discriminant(current) != std::mem::discriminant(params) {
+                    return Err(invalid("precise rounded detail kind is immutable"));
+                }
+                if let Some(profile) = profile {
+                    if profile.points.len() != current_profile.points.len() {
+                        return Err(invalid("precise rounded profile corner count is immutable"));
+                    }
+                    *current_profile = profile.clone();
                 }
                 *current = params.clone();
             }
@@ -461,9 +550,37 @@ impl Stack {
                         domains.insert(feature.name.clone(), self.domain(weights)?);
                     }
                 }
-                FeatureOperation::RimChamfer { .. } => {
+                FeatureOperation::RimChamfer { .. } | FeatureOperation::RimFillet { .. } => {
                     if target.unwrap().max_count > 64 {
-                        return Err(invalid("precise rim chamfer face budget exceeds 64"));
+                        return Err(invalid("precise rim face budget exceeds 64"));
+                    }
+                }
+                FeatureOperation::RoundedSolidDetail { params, exit, .. } => {
+                    if target.unwrap().max_count > 64 {
+                        return Err(invalid(
+                            "precise rounded solid detail face budget exceeds 64",
+                        ));
+                    }
+                    let through = matches!(
+                        params,
+                        mesh_model::precise::rounded_detail::Params::Through { .. }
+                    );
+                    if through != exit.is_some() {
+                        return Err(invalid(
+                            "precise rounded through detail requires an explicit exit target; other detail kinds forbid one",
+                        ));
+                    }
+                    if let Some(exit) = exit {
+                        crate::targets::validate_structure(exit)?;
+                        if exit.entity_kind != EntityKind::Face
+                            || exit.min_count == 0
+                            || exit.max_count > 64
+                        {
+                            return Err(invalid(
+                                "precise rounded detail exit requires 1..=64 count-checked faces",
+                            ));
+                        }
+                        check_dependency(exit, &all, &seen, &feature.name)?;
                     }
                 }
                 FeatureOperation::SolidDetail { params, exit, .. } => {
@@ -518,6 +635,20 @@ impl Stack {
                         FeatureOperation::ProfileSolid { .. } => {
                             unreachable!("handled constructor")
                         }
+                        FeatureOperation::RimFillet { params } => {
+                            SelectionOperation::PreciseRimFillet {
+                                params: params.clone(),
+                            }
+                        }
+                        FeatureOperation::RoundedSolidDetail {
+                            profile,
+                            params,
+                            exit,
+                        } => SelectionOperation::PreciseRoundedSolidDetail {
+                            profile: profile.clone(),
+                            params: params.clone(),
+                            exit: exit.clone(),
+                        },
                         FeatureOperation::RimChamfer { params } => {
                             SelectionOperation::PreciseRimChamfer {
                                 params: params.clone(),

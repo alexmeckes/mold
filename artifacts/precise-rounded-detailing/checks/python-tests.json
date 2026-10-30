@@ -1,0 +1,1 @@
+{"command": ["python3", "-m", "unittest", "discover", "-s", "scripts", "-p", "test_*.py"], "returncode": 0, "seconds": 9.418522834777832}

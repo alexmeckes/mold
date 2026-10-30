@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "check_archive_sha256": "c6008608e06224c1831de5df78fa4fda0903e6e71fcc556ebedf051fdb6ad3ba",
+  "check_archive_members_verified": 56,
+  "check_archive_logical_bytes": 974518,
+  "main_archive_unchanged": true,
+  "rust_python_examples_config_binary_unchanged": true,
+  "post_run_markdown_changes": [
+    "docs/agent-guide.md",
+    "docs/current-status.md",
+    "docs/implementation-plan.md",
+    "docs/precise-feature-stack.md",
+    "docs/precise-rounded-detailing.md",
+    "docs/verification-history.md"
+  ],
+  "workspace_tests": 2344,
+  "workspace_ignored": 6,
+  "workspace_test_groups": 452
+}

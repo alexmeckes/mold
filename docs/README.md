@@ -42,6 +42,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Precise surface solids](precise-surface-solids.md): explicit f64 quad shelling, rigid placement and audited local-coordinate GLB export.
 - [Editable precise feature stacks](precise-feature-stack.md): persistent profile-solid/detail/rim/shell/placement parameters, immutable sources and atomic dependent regeneration.
 - [Precise solid detailing](precise-solid-detailing.md): planar pockets, through openings, integrated pads and physical rim/detail chamfers with editable f64 footprints.
+- [Precise rounded detailing](precise-rounded-detailing.md): rounded rectangular/capsule details, segmented convex and concave fillets and bounded miter-joined rims.
 - [Sampled path shaping](path-shaping.md): physical-distance trims, planar offsets, rounded corners and mesh deformation along named paths.
 
 - [Reusable curves and profiles](reusable-curves-profiles.md): named program definitions, sweep/profile consumers and f64 sample inspection.
@@ -212,6 +213,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Drafted, stepped and hollow profile solids](profile-solid-construction.md): concave housings with through-holes, wall offsets and lid seats.
 - [Precise profile solids](precise-profile-solids.md): authored f64 profiles and editable draft, station, wall and floor parameters without ordinary f32 conversion.
 - [Precise solid detailing](precise-solid-detailing.md): count-checked planar source disks, integrated pockets/openings/pads and physical chamfers in precise stacks.
+- [Precise rounded detailing](precise-rounded-detailing.md): sampled profile corners and normal-section fillets with fixed source targets and editable sample counts.
 - [Joined planar offsets and trim bands](planar-offset-modeling.md): corner joins, orthogonal topology events and attributed profile extrusion.
 - [Rounded-edge modeling](rounded-edge-modeling.md): attributed fillets, bounded crease transfer and enclosure continuation.
 - [Angled cuts, concave operands, face-local features and partial fillets](angled-modeling.md)

@@ -290,7 +290,7 @@ f32 positions plus placement transforms. Its tolerance covers decoded f64 node
 evaluation; inspect the separate f32-consumer error before claiming engine-world
 precision. Precise operations are not Scalar program actions.
 Use an [editable precise feature stack](precise-feature-stack.md) to retain profile-solid,
-planar detail, rim chamfer, shell thickness/weights and rigid placement parameters.
+planar/rounded detail, rim chamfer/fillet, shell thickness/weights and rigid placement parameters.
 [Precise profile constructors](precise-profile-solids.md) take authored f64 rings
 directly and omit mesh targets; they can start in an empty precise document.
 Their nested `precise_profile_solid` document command is discovered through
@@ -302,7 +302,12 @@ the footprint's dimensions/placement while retaining its corner count and target
 Use opt-in constructor `detail_roles` for named wall/cap/rim targets, and apply rim
 chamfers before details remesh their adjacent side quads. Discover
 `precise_solid_detail` and `precise_rim_chamfer` for geometry; discover the enclosing
-precise transaction for stack edits. Define a bounded ordered stack through `precise_feature_stack`, then edit named features through
+precise transaction for stack edits. [Rounded details](precise-rounded-detailing.md)
+use `precise_rounded_solid_detail` and `precise_rim_fillet`. Rounded-detail edits
+retain the four-corner count, operation kind and entry/exit targets; rim edits
+retain their source target and boundary mode. Both permit radius and sample-count
+changes. A rounded detail's conservative enclosing sharp rectangle must also
+fit. Define a bounded ordered stack through `precise_feature_stack`, then edit named features through
 the same precise transaction APIs. Inspect parameters and frozen weight domains
 with revision-guarded `precise_inspect_features`. Face targets use names/output
 roles and bounded set operations; resolve source spatial regions to names before
@@ -318,6 +323,8 @@ The [retained detailed-enclosure cycle](../artifacts/precise-solid-detailing/REA
 checks the original source controls, frozen floor targets, batched detail edits,
 recovery and returned native reopening on reference and Metal. Use its exact
 reports for acceptance claims; it does not establish general curved solid editing.
+The [rounded extension](../artifacts/precise-rounded-detailing/README.md) keeps those
+same original source/control domains and adds sampled profiles and fillets.
 
 ## Extend an operation across layers
 

@@ -635,6 +635,42 @@ impl PreciseDocumentV1 {
             } = command
             {
                 match operation {
+                    SelectionOperation::PreciseRimFillet { params } => {
+                        let faces = detail_target_faces(&c, t)?;
+                        Some((
+                            precise::rounded_detail::plan_rim_fillet(&c.mesh, &faces, params),
+                            output_prefix,
+                        ))
+                    }
+                    SelectionOperation::PreciseRoundedSolidDetail {
+                        profile,
+                        params,
+                        exit,
+                    } => {
+                        let faces = detail_target_faces(&c, t)?;
+                        let through =
+                            matches!(params, precise::rounded_detail::Params::Through { .. });
+                        if through != exit.is_some() {
+                            return Err(invalid(
+                                "precise rounded through detail requires an explicit exit target; other detail kinds forbid one",
+                            ));
+                        }
+                        let exit_faces = exit
+                            .as_ref()
+                            .map(|t| detail_target_faces(&c, t))
+                            .transpose()?
+                            .unwrap_or_default();
+                        Some((
+                            precise::rounded_detail::plan(
+                                &c.mesh,
+                                &faces,
+                                &exit_faces,
+                                profile,
+                                params,
+                            ),
+                            output_prefix,
+                        ))
+                    }
                     SelectionOperation::PreciseRimChamfer { params } => {
                         let faces = detail_target_faces(&c, t)?;
                         Some((
@@ -1164,6 +1200,12 @@ fn required_capabilities(s: &State) -> Vec<String> {
                 }
                 required.insert(
                     match f.operation {
+                        crate::precise_features::FeatureOperation::RoundedSolidDetail {
+                            ..
+                        }
+                        | crate::precise_features::FeatureOperation::RimFillet { .. } => {
+                            "precise_rounded_solid_detailing_v1"
+                        }
                         crate::precise_features::FeatureOperation::SolidDetail { .. }
                         | crate::precise_features::FeatureOperation::RimChamfer { .. } => {
                             "precise_solid_detailing_v1"
@@ -1204,6 +1246,10 @@ fn required_capabilities(s: &State) -> Vec<String> {
             }
             if let Command::ApplyToTarget { operation, .. } = command {
                 match operation {
+                    SelectionOperation::PreciseRoundedSolidDetail { .. }
+                    | SelectionOperation::PreciseRimFillet { .. } => {
+                        required.insert("precise_rounded_solid_detailing_v1".to_string());
+                    }
                     SelectionOperation::PreciseSolidDetail { .. }
                     | SelectionOperation::PreciseRimChamfer { .. } => {
                         required.insert("precise_solid_detailing_v1".to_string());

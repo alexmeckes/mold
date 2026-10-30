@@ -1,0 +1,18 @@
+{
+  "invocation": [
+    "artifacts/local/precise-rounded-packaging-20261030/package_evidence.py",
+    "--workflow",
+    "artifacts/local/precise-rounded-accepted-20261030",
+    "--review-directory",
+    "artifacts/local/precise-rounded-features-20261030T141543Z",
+    "--audit-directory",
+    "preflight=artifacts/local/precise-rounded-preflight-20261030",
+    "--audit-directory",
+    "example=artifacts/local/precise-rounded-example-20261030",
+    "--out",
+    "artifacts/precise-rounded-detailing"
+  ],
+  "workflow": "/Users/alexmeckes/Documents/ChatGPT/geometry/artifacts/local/precise-rounded-accepted-20261030",
+  "helper_sha256": "74729c48e818106b410fd7fde5b56893cba93877ac15005c9bf8ccf7d5ce3d6c",
+  "retained_sources_unchanged": true
+}

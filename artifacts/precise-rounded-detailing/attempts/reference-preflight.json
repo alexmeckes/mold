@@ -1,0 +1,20 @@
+{
+  "classification": "diagnostic only; final executable/source hash guard failed after all enclosure case assertions passed",
+  "acceptance_claim": false,
+  "original_binary_sha256": "8b38bd62d98423a987779ef9f4a0fcab9017e7609ff33bbfede2ca1918e8987c",
+  "current_binary_sha256": "2616d6b24b39ed971f5fa7edb7bbb7679983615bd7118a7c87c93e58e78a28fa",
+  "case_status": "passed",
+  "workflow_status": "failed",
+  "workflow_error": "AssertionError",
+  "source_files_changed": [
+    "crates/mesh-model/src/precise/rounded_detail.rs",
+    "docs/precise-rounded-detailing.md",
+    "scripts/test_precise_rounded_detailing.py",
+    "scripts/verify_precise_rounded_detailing.py"
+  ],
+  "source_files_added": [
+    "docs/examples/precise-rounded-detailing.jsonl"
+  ],
+  "returned_checkpoint_bytes": 54420257,
+  "explanation": "Authorized diagnostic began with pre-fix binary and earlier verifier; root then rebuilt final executable and approved verifier/docs fixes during this running diagnostic. Original compact protocol/stage reports/native states remain unmodified."
+}

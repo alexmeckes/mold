@@ -1,0 +1,59 @@
+{
+  "scope": "software static preview and HTML of independently decoded actual-GPU GLB triangles",
+  "static_export_review": "Reviewed by coordinating agent: capsule ends, rounded recess, boss top and concave foot visible.",
+  "browser_visual_acceptance": "unexecuted",
+  "material_uv_acceptance": "not evaluated by this illustrative preview",
+  "stages": {
+    "baseline": {
+      "source_glb_sha256": "fa66af83ab68df9eaa891595027467173f0e606f11dd8f63cd449ce3e1a715f1",
+      "viewer_sha256": "b3e1c0d7bf4bc1f122e67dc649a5f21a53260b5900764b3f0a3eae758ce789c5",
+      "template_sha256": "8ee545316807a6e917e41564026b196753194dd67fd31e4c114db3003db8af70",
+      "decoded_triangles": 700,
+      "authored_camera_input_sha256": "a06a8c43b0cd647a9c7a12f2e9187d23b98f85b847370765b8d84474850b6465"
+    },
+    "changed": {
+      "source_glb_sha256": "3c52939db94e4c7740fbd507e67c2b611337b191e58c0d02c227a48e1d493e09",
+      "viewer_sha256": "6162f745b9cc78193de1640b1d68ee9c21ec3a625b0b19d749992f692a0d0e39",
+      "template_sha256": "8ee545316807a6e917e41564026b196753194dd67fd31e4c114db3003db8af70",
+      "decoded_triangles": 1108,
+      "authored_camera_input_sha256": "24c9cedd8f984e6e20d4db71c206adc105e7a10ba08db594984ad022efd8173d"
+    }
+  },
+  "renderer_sha256": "79fc3a7e3047068c355dbe4939b39450ee9b85de57e4f1b22550026c74d0ca6e",
+  "preview_sha256": "ec25027a8b0caa96121dbd1b9e4126d1b0f2116997be0d4ff995c2d240e995cb",
+  "explicit_input_and_fresh_output_args": true,
+  "optional_preview_dependencies": [
+    "numpy",
+    "Pillow"
+  ],
+  "closeup_review": {
+    "static_export_review": "Reviewed by coordinating agent: capsule ends, rounded recess, boss top and concave foot visible.",
+    "browser_visual_acceptance": "unexecuted",
+    "material_uv_appearance_acceptance": "not evaluated by illustrative flat-palette preview",
+    "physical_closeup_scale_pixels_per_unit": {
+      "connector": 480.0,
+      "label": 260.0,
+      "boss_a": 260.0
+    },
+    "same_scale_baseline_changed": true,
+    "source_glb_sha256": {
+      "baseline": "fa66af83ab68df9eaa891595027467173f0e606f11dd8f63cd449ce3e1a715f1",
+      "changed": "3c52939db94e4c7740fbd507e67c2b611337b191e58c0d02c227a48e1d493e09"
+    },
+    "authored_camera_input_sha256": {
+      "baseline": "a06a8c43b0cd647a9c7a12f2e9187d23b98f85b847370765b8d84474850b6465",
+      "changed": "24c9cedd8f984e6e20d4db71c206adc105e7a10ba08db594984ad022efd8173d"
+    },
+    "fullview_renderer_sha256": "79fc3a7e3047068c355dbe4939b39450ee9b85de57e4f1b22550026c74d0ca6e",
+    "closeup_renderer_sha256": "8d96c491e85f3203cdd6e4e3e09d89f356ff436c8c9b2d400433258f7c828fe2",
+    "fullview_png_sha256": "ec25027a8b0caa96121dbd1b9e4126d1b0f2116997be0d4ff995c2d240e995cb",
+    "closeup_png_sha256": "0b03fa7adecd5d2d7d726bdaf92176f01b08275f4758ed84576510fae655897d",
+    "cleaned_renderer_fresh_rerender_byte_identical": true,
+    "renderer_cleanup": {
+      "original_renderer_sha256": "7f313862d7bcb29dc4125df7c55c0129c2fb60e5fea17f9e74c42ff351351724",
+      "cleaned_renderer_sha256": "8d96c491e85f3203cdd6e4e3e09d89f356ff436c8c9b2d400433258f7c828fe2",
+      "change": "Removed obsolete unused automatic-scale assignments; fixed baseline/changed physical scales unchanged."
+    }
+  },
+  "fullview_reviewed_image_fresh_rerender_byte_identical": true
+}

@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "documents": [
+    "README.md",
+    "docs/current-status.md",
+    "docs/implementation-plan.md",
+    "docs/verification-history.md",
+    "docs/agent-guide.md",
+    "docs/precise-feature-stack.md",
+    "docs/precise-rounded-detailing.md",
+    "artifacts/precise-rounded-detailing/README.md"
+  ],
+  "local_links": 504,
+  "method": "all relative link file targets exist; unchanged runtime JSONL example separately executed on final reference CLI"
+}

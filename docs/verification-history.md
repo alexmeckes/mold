@@ -1,5 +1,27 @@
 # Recorded verification
 
+The [precise rounded-detailing pass](../artifacts/precise-rounded-detailing/README.md)
+passes the same original enclosure source and combined wall/height/draft cycle
+with a capsule opening, rounded recess, blended bosses and segmented lip, plus
+three independent simple fixtures. CPU reference and actual Apple M5 Pro / Metal
+agree exactly on all 24 stage meshes/IDs, fields, roles, source, GLBs and normalized
+requests. Frozen 2e-6 gates pass with worst canonical volume/position errors
+5.684341886080801e-13 and 7.993605777301127e-15; decoded GLB position error is
+3.747381942531547e-7. Exported f32 volume remains diagnostic. All checkpoints stay
+within 64 MiB (largest 54,324,815 bytes), including byte-identical return reopening.
+Successful prepare/commit, replay, individual geometry-specific rejection checks,
+distinct-feature batch rollback, native continuation and undo/redo pass.
+Sixteen focused Rust tests, 374 Python tests, strict release workspace/all-target
+Clippy, ten exact old checkpoints and the nine-request reference example pass.
+The complete workspace regression passes 2,344 tests across 452 groups, with six
+existing manual diagnostics ignored and successful doc-test groups for six crates.
+Static decoded-GLB views and fixed-scale
+closeups were reviewed separately; browser/material/UV appearance acceptance is
+unexecuted. Miter rim joins are not spherical patches. The report retains the
+diagnostic preflight's expected source/executable hash drift, complete final
+source overlay and post-run Markdown audit. Ordinary f32 and original-panel/Y
+surface fidelity limits remain open; optimization remains paused.
+
 The [precise solid-detailing pass](../artifacts/precise-solid-detailing/README.md)
 adds planar pockets, parallel-exit openings, integrated pads, physical chamfers and
 bounded atomic parameter batches. The original combined enclosure cycle and four

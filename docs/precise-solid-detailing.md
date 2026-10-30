@@ -6,6 +6,9 @@ closed solids. Geometry remains in authored f64 coordinates through planning,
 recipe execution and publication validation. These features belong to precise
 stacks and are separate from ordinary Scalar programs.
 
+For sampled rounded profiles, segmented rim/top fillets and concave base/floor
+fillets, use the separate [rounded detailing contract](precise-rounded-detailing.md).
+
 Enter a precise document with `precise_begin`. Discover `precise_solid_detail`
 and `precise_rim_chamfer` with `describe_operation`; use `describe_command` for
 `precise_apply` or `precise_prepare`, and `schema` for the complete typed bundle.

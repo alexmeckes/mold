@@ -26,9 +26,10 @@ precision already lost. Preserve authored f64 arithmetic and source coordinates.
 | Editable precise canopy stack | A single precise document passes **thickness-only 0.1 → 0.12 → 0.1** on the original baseline, including preview, native reopening and history. The immutable source and unrelated parts remain fixed. This is not the older multi-control canopy edit or a live precise Scalar program. | [Feature-stack report](../artifacts/precise-feature-stack/README.md), [exact summary](../artifacts/precise-feature-stack/canopy/summary.json) |
 | Precise original enclosure | Authored f64 profile construction and a persistent combined wall/height/draft cycle pass CPU reference and Metal, including recovery and exact baseline restoration. The changed volume error is 5.684341886080802e-14 under the unchanged 2e-6 gate. Ordinary f32 construction retains its prior limitation. | [Precise profile-solid report](../artifacts/precise-profile-solids/README.md), [paired original cycle](../artifacts/precise-profile-solids/workflow/combined-controls-paired-equality.json) |
 | Editable precise solid details | The original enclosure passes its combined wall/height/draft cycle with a connector opening, recessed panel, two integrated pads and outer rim chamfer on CPU reference and Apple M5 Pro / Metal. Batched controls preserve the original source and fixed triangle domains; returned native files reopen byte-exactly within the unchanged 64 MiB limit. Support remains bounded to planar disks, parallel through exits and supported straight rim walls. | [Detailing report](../artifacts/precise-solid-detailing/README.md), [exact paired summary](../artifacts/precise-solid-detailing/summary.json) |
+| Editable precise rounded details | That same source/control cycle passes with a capsule connector, rounded recess, blended boss tops/bases and segmented outer lip on CPU reference and Apple M5 Pro / Metal. Radius and sample-count edits restore exact baseline geometry/fields/roles; all checkpoints stay within 64 MiB. Rounded detail patches are bounded concentric samples; sharp rim corners use miter joins, without spherical or general rolling-ball support. | [Rounded report](../artifacts/precise-rounded-detailing/README.md), [exact paired summary](../artifacts/precise-rounded-detailing/summary.json) |
 | Drafted, stepped and hollow profile solids | Original enclosure cases and the wall edit pass CPU/Metal geometry and recovery checks. Overall acceptance remains partial: the combined wall/height/draft edit misses its frozen volume gate because of represented f32 error. | [Profile-solid verification](../artifacts/profile-solid-construction/verification.md), [precision diagnostic](../artifacts/profile-solid-construction/precision-diagnostic.json) |
 
-Precise feature stacks retain authored profile-solid parameters, planar detail/rim
+Precise feature stacks retain authored profile-solid parameters, planar/rounded detail and rim
 controls, shell thickness/weights and proper rigid placement, regenerating the complete sequence
 atomically from immutable sources. [Profile constructors](precise-profile-solids.md)
 retain authored f64 boundaries without passing through ordinary f32 geometry;
@@ -37,10 +38,17 @@ Detail footprints can change with fixed corner counts and targets; coupled updat
 use bounded `edit_batch`. Changing an upstream constructor profile or captured mesh source, inserting/removing features,
 general expression parameters
 and conversion to ordinary programs remain outside the [stack contract](precise-feature-stack.md).
-The detailing milestone passes 56 focused Rust tests, 363 Python tests, strict
+The earlier sharp-detail milestone passes 56 focused Rust tests, 363 Python tests, strict
 workspace Clippy and reference/Metal smoke. The full workspace runtime suite was
 not rerun. A static decoded-export preview was reviewed separately; browser visual
 acceptance is unexecuted. See the retained report for failed attempts and exact scope.
+The rounded milestone passes 16 focused Rust tests, 374 Python tests, strict
+release workspace/all-target Clippy and ten byte-exact old checkpoint reopenings.
+Its complete workspace regression passes 2,344 tests across 452 groups, with six
+existing manual diagnostics ignored and successful doc-test groups for six crates.
+Static decoded-export views and fixed-scale
+detail closeups were reviewed separately; browser and material/UV appearance
+acceptance remain unexecuted. Exported f32 volume remains a separate diagnostic.
 
 Precise GLB export checks local f32 positions plus serialized placement transforms
 under mathematical f64 node evaluation. Its separate f32-consumer diagnostic does

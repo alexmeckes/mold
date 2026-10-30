@@ -1,6 +1,32 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [precise solid detailing](precise-solid-detailing.md) adds bounded planar
+Current work: [precise rounded detailing](precise-rounded-detailing.md) adds bounded
+rounded rectangular/capsule details, segmented rim/top fillets, concave boss-base
+and pocket-floor fillets, and welded concentric corner patches. Sharp polygonal
+rims retain miter joins; this is not a general rolling-ball or spherical-corner system.
+The same original enclosure source, wall/height/draft controls, mounting domains
+and 2e-6 position/volume gates remain fixed. Radius and sample-count edits use
+the existing precise stack and atomic batch transaction/recovery interfaces.
+
+The [paired rounded workflow](../artifacts/precise-rounded-detailing/README.md)
+passes all four cases on CPU reference and Apple M5 Pro / Metal, with exact
+meshes, IDs, fields, roles, immutable sources, GLBs and normalized requests.
+Worst canonical volume/position errors are 5.684341886080801e-13 and
+7.993605777301127e-15. Decoded GLB position error peaks at 3.747381942531547e-7;
+its volume remains diagnostic. The largest checkpoint is 54,324,815 bytes under
+the unchanged 67,108,864-byte cap, including byte-identical returned reopening.
+Independent geometry, successful prepare/commit, rejection atomicity, changed
+native reopening, continued regeneration and undo/redo pass. Sixteen focused
+Rust tests, 374 Python tests, strict Clippy and ten old checkpoint reopenings pass;
+the complete workspace run passes 2,344 tests across 452 groups, with six existing
+manual diagnostics ignored and successful doc-test groups for six crates.
+Static full views and fixed-scale
+closeups were reviewed; browser/material/UV appearance acceptance is unexecuted.
+Source overlays bind the tested implementation; later acceptance edits are
+audited separately as Markdown-only. Ordinary f32 and original-panel/Y surface
+fidelity gaps remain open. Optimization remains paused.
+
+Previous work: [precise solid detailing](precise-solid-detailing.md) adds bounded planar
 pockets, parallel-exit openings, integrated pads and physical detail/rim chamfers.
 Precise stacks retain editable f64 detail footprints and complete parameters, with
 fixed source targets and sparse cap-triangle names tied to normalized corner triples.

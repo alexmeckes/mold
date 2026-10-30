@@ -1,0 +1,1 @@
+{"command": ["cargo", "test", "--locked", "--release", "--workspace", "-j", "2"], "returncode": -2, "seconds": 477.0117943286896}

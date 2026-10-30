@@ -1,7 +1,7 @@
 # Editable precise feature stacks
 
 Optimization is paused. This bounded document feature keeps precise profile-solid construction,
-planar solid details, rim chamfers, shelling and rigid placement editable. It captures an immutable precise
+planar/rounded solid details, rim chamfers/fillets, shelling and rigid placement editable. It captures an immutable precise
 source and regenerates an ordered feature sequence whenever parameters change.
 It does not convert ordinary Scalar programs into precise programs.
 
@@ -62,8 +62,8 @@ parameters and conversion back to ordinary programs are outside this version.
 
 ## Parameters and recovery
 
-Feature types include authored profile solids, planar solid details, physical rim
-chamfers, area-normal quad shelling and proper rigid placement. Profile constructors retain immutable authored f64 boundaries and
+Feature types include authored profile solids, planar/rounded solid details, physical rim
+chamfers/fillets, area-normal quad shelling and proper rigid placement. Profile constructors retain immutable authored f64 boundaries and
 fields; `edit_profile_solid` replaces the complete parameters of the same construction
 kind (draft, stepped or hollow). See [profile-solid contracts](precise-profile-solids.md)
 for station, cavity, field and precision bounds. Shell thickness and optional per-vertex thickness values use f64.
@@ -84,6 +84,15 @@ quads. Constructor `profile.detail_roles: true` exposes additional named wall,
 cap-triangle and rim targets; omit it to retain the historical role contract.
 Details, rims and these opt-in roles require native capability
 `precise_solid_detailing_v1`, including when retained only in history.
+
+[Rounded details and rims](precise-rounded-detailing.md) use the separate
+`rounded_solid_detail`/`rim_fillet` feature types and
+`edit_rounded_solid_detail`/`edit_rim_fillet` actions. Rounded details retain the
+four-corner count, operation kind and entry/exit domains; their corner positions
+can change. Rims retain their source target and boundary mode, including supported
+polygon boundaries such as the six-corner original enclosure. Both permit radius
+and sample-count changes within their geometry contracts. Retained content
+requires `precise_rounded_solid_detailing_v1`.
 
 Use `describe_command` with `command_name: "precise_apply"` or
 `"precise_prepare"` for the complete request envelope and nested stack actions;
