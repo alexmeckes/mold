@@ -34,6 +34,10 @@ pub struct Feature {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FeatureOperation {
+    SolidUnion {
+        tool: program::Target,
+        tool_placement: placement::Params,
+    },
     PlaneTrim {
         params: mesh_model::precise::cutting::TrimParams,
     },
@@ -119,6 +123,11 @@ pub struct Weights {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ParameterEdit {
+    #[serde(rename = "edit_solid_union")]
+    SolidUnion {
+        name: String,
+        tool_placement: placement::Params,
+    },
     #[serde(rename = "edit_plane_trim")]
     PlaneTrim {
         name: String,
@@ -225,7 +234,8 @@ pub enum ParameterEdit {
 impl ParameterEdit {
     fn name(&self) -> &str {
         match self {
-            Self::PlaneTrim { name, .. }
+            Self::SolidUnion { name, .. }
+            | Self::PlaneTrim { name, .. }
             | Self::PlaneBisect { name, .. }
             | Self::ProfileCut { name, .. }
             | Self::OpenBoundary { name, .. }
@@ -248,6 +258,13 @@ impl ParameterEdit {
     }
     fn action(&self) -> Action {
         match self {
+            Self::SolidUnion {
+                name,
+                tool_placement,
+            } => Action::EditSolidUnion {
+                name: name.clone(),
+                tool_placement: tool_placement.clone(),
+            },
             Self::PlaneTrim { name, params } => Action::EditPlaneTrim {
                 name: name.clone(),
                 params: params.clone(),
@@ -345,6 +362,10 @@ impl ParameterEdit {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    EditSolidUnion {
+        name: String,
+        tool_placement: placement::Params,
+    },
     EditPlaneTrim {
         name: String,
         params: mesh_model::precise::cutting::TrimParams,
@@ -509,6 +530,24 @@ impl Stack {
         match action {
             Action::Define { .. } | Action::EditBatch { .. } => {
                 return Err(invalid("expected one precise feature parameter edit"));
+            }
+            Action::EditSolidUnion {
+                name,
+                tool_placement,
+            } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::SolidUnion {
+                    tool_placement: current,
+                    ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise SolidUnion"));
+                };
+                *current = tool_placement.clone();
             }
             Action::EditPlaneTrim { name, params } => {
                 let feature = self
@@ -983,6 +1022,20 @@ impl Stack {
                 }
             };
             match &feature.operation {
+                FeatureOperation::SolidUnion { tool, .. } => {
+                    crate::targets::validate_structure(tool)?;
+                    if target.unwrap().max_count
+                        > mesh_model::precise::cutting::MAX_UNION_OPERAND_FACES
+                        || tool.entity_kind != EntityKind::Face
+                        || tool.min_count == 0
+                        || tool.max_count > mesh_model::precise::cutting::MAX_UNION_OPERAND_FACES
+                    {
+                        return Err(invalid(
+                            "precise solid union requires two bounded count-checked complete solid face targets",
+                        ));
+                    }
+                    check_dependency(tool, &all, &seen, &feature.name)?;
+                }
                 FeatureOperation::PlaneTrim { .. }
                 | FeatureOperation::PlaneBisect { .. }
                 | FeatureOperation::ProfileCut { .. } => {
@@ -1148,6 +1201,13 @@ impl Stack {
                         | FeatureOperation::ProfileSolid { .. } => {
                             unreachable!("handled constructor")
                         }
+                        FeatureOperation::SolidUnion {
+                            tool,
+                            tool_placement,
+                        } => SelectionOperation::PreciseSolidUnion {
+                            tool: tool.clone(),
+                            tool_placement: tool_placement.clone(),
+                        },
                         FeatureOperation::PlaneTrim { params } => {
                             SelectionOperation::PrecisePlaneTrim {
                                 params: params.clone(),

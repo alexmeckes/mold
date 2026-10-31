@@ -1591,6 +1591,9 @@ pub(super) fn geometry_checks(
     let live = |v: &VertexId| mesh.vertices.contains_key(v);
     for check in checks {
         match check {
+            PreciseGeometryCheckV1::UnionPlacement { check } => {
+                super::cutting::union::check_placement(mesh, check)?;
+            }
             PreciseGeometryCheckV1::CutPlacement { check } => {
                 super::cutting::check_placement(mesh, check)?;
             }

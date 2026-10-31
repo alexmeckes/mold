@@ -1,0 +1,105 @@
+{
+  "model-document-final": {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--release",
+      "-p",
+      "mesh-model",
+      "-p",
+      "mesh-document",
+      "--lib",
+      "precise_solid_union"
+    ],
+    "exit_code": 0,
+    "seconds": 286.51587200164795,
+    "environment": {
+      "CARGO_PROFILE_RELEASE_LTO": "off",
+      "CARGO_BUILD_JOBS": "12"
+    }
+  },
+  "cli-discovery": {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--release",
+      "-p",
+      "mesh-cli",
+      "--bin",
+      "mesh-cli",
+      "precise_solid_union"
+    ],
+    "exit_code": 0,
+    "seconds": 491.1013379096985,
+    "environment": {
+      "CARGO_PROFILE_RELEASE_LTO": "off",
+      "CARGO_BUILD_JOBS": "12"
+    }
+  },
+  "cli-mode": {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--release",
+      "-p",
+      "mesh-cli",
+      "--bin",
+      "mesh-cli",
+      "precise_mode_never_returns_legacy_mesh_and_rejects_unsupported_edits"
+    ],
+    "exit_code": 0,
+    "seconds": 0.4412968158721924,
+    "environment": {
+      "CARGO_PROFILE_RELEASE_LTO": "off",
+      "CARGO_BUILD_JOBS": "12"
+    }
+  },
+  "format": {
+    "command": [
+      "cargo",
+      "fmt",
+      "--all",
+      "--check"
+    ],
+    "exit_code": 0,
+    "seconds": 10.21782898902893,
+    "environment": {
+      "CARGO_PROFILE_RELEASE_LTO": "off",
+      "CARGO_BUILD_JOBS": "12"
+    }
+  },
+  "cli-build": {
+    "command": [
+      "cargo",
+      "build",
+      "--locked",
+      "--release",
+      "-p",
+      "mesh-cli"
+    ],
+    "exit_code": 0,
+    "seconds": 138.71874594688416,
+    "environment": {
+      "CARGO_PROFILE_RELEASE_LTO": "off",
+      "CARGO_BUILD_JOBS": "12"
+    }
+  },
+  "bracket-check": {
+    "command": [
+      "python3",
+      "scripts/check_precise_solid_union.py",
+      "artifacts/local/precise-solid-union-20261031-a/reference/responses.jsonl",
+      "--gpu",
+      "artifacts/local/precise-solid-union-20261031-a/gpu/responses.jsonl"
+    ],
+    "exit_code": 0,
+    "seconds": 0.11703276634216309,
+    "environment": {
+      "CARGO_PROFILE_RELEASE_LTO": "off",
+      "CARGO_BUILD_JOBS": "12"
+    }
+  }
+}

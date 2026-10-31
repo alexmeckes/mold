@@ -697,6 +697,22 @@ impl PreciseDocumentV1 {
             } = command
             {
                 match operation {
+                    SelectionOperation::PreciseSolidUnion {
+                        tool,
+                        tool_placement,
+                    } => {
+                        let faces = union_target(&c, t)?;
+                        let tool_faces = union_target(&c, tool)?;
+                        Some((
+                            precise::cutting::plan_union(
+                                &c.mesh,
+                                &faces,
+                                &tool_faces,
+                                tool_placement,
+                            ),
+                            output_prefix,
+                        ))
+                    }
                     SelectionOperation::PrecisePlaneTrim { params } => {
                         let faces = cutting_target(&c, t)?;
                         Some((
@@ -1304,7 +1320,7 @@ fn detail_target_faces(content: &PreciseContentV1, t: &program::Target) -> Resul
         .collect()
 }
 
-// Connection and cutting histories retain every private plan and replay branch. Whitespace
+// Connection, cutting and solid-union histories retain every private plan and replay branch. Whitespace
 // may be omitted to fit the established byte bound; the schema, canonical
 // checksum, complete state and validation are identical. Earlier capabilities
 // retain their established pretty encoding, including byte-exact round trips.
@@ -1313,18 +1329,38 @@ fn encode_checkpoint(envelope: &Envelope, limit: u64) -> Result<String> {
     if pretty.len() as u64 <= limit {
         return Ok(pretty);
     }
-    if envelope
-        .payload
-        .required_capabilities
-        .iter()
-        .any(|cap| cap == "precise_connections_v1" || cap == "precise_cutting_v1")
-    {
+    if envelope.payload.required_capabilities.iter().any(|cap| {
+        matches!(
+            cap.as_str(),
+            "precise_connections_v1" | "precise_cutting_v1" | "precise_solid_union_v1"
+        )
+    }) {
         let compact = serde_json::to_string(envelope)?;
         if compact.len() as u64 <= limit {
             return Ok(compact);
         }
     }
     Err(invalid("precise checkpoint exceeds 64 MiB bound"))
+}
+
+fn union_target(content: &PreciseContentV1, t: &program::Target) -> Result<Vec<FaceId>> {
+    crate::targets::validate_structure(t)?;
+    if t.entity_kind != EntityKind::Face
+        || t.min_count == 0
+        || t.max_count > precise::cutting::MAX_UNION_OPERAND_FACES
+    {
+        return Err(invalid(
+            "precise solid union requires a bounded count-checked complete solid face target",
+        ));
+    }
+    target(content, t)?
+        .entities
+        .into_iter()
+        .map(|e| match e {
+            EntityRef::Face(face) => Ok(face),
+            _ => Err(invalid("precise solid union target requires faces")),
+        })
+        .collect()
 }
 
 fn cutting_target(content: &PreciseContentV1, t: &program::Target) -> Result<Vec<FaceId>> {
@@ -1389,6 +1425,9 @@ fn required_capabilities(s: &State) -> Vec<String> {
                 }
                 required.insert(
                     match f.operation {
+                        crate::precise_features::FeatureOperation::SolidUnion { .. } => {
+                            "precise_solid_union_v1"
+                        }
                         crate::precise_features::FeatureOperation::PlaneTrim { .. }
                         | crate::precise_features::FeatureOperation::PlaneBisect { .. }
                         | crate::precise_features::FeatureOperation::ProfileCut { .. } => {
@@ -1434,6 +1473,16 @@ fn required_capabilities(s: &State) -> Vec<String> {
     }
     for entry in s.history.iter().chain(s.requests.values()) {
         if entry.plans.iter().any(|plan| {
+            plan.geometry_checks.iter().any(|check| {
+                matches!(
+                    check,
+                    precise::PreciseGeometryCheckV1::UnionPlacement { .. }
+                )
+            })
+        }) {
+            required.insert("precise_solid_union_v1".to_string());
+        }
+        if entry.plans.iter().any(|plan| {
             plan.geometry_checks
                 .iter()
                 .any(|check| matches!(check, precise::PreciseGeometryCheckV1::CutPlacement { .. }))
@@ -1448,6 +1497,22 @@ fn required_capabilities(s: &State) -> Vec<String> {
             required.insert("precise_connections_v1".to_string());
         }
         for command in &entry.commands {
+            if let Command::PreciseFeatureStack { action } = command {
+                use crate::precise_features::{Action, FeatureOperation, ParameterEdit};
+                let uses_union = match action {
+                    Action::Define { features } => features
+                        .iter()
+                        .any(|f| matches!(f.operation, FeatureOperation::SolidUnion { .. })),
+                    Action::EditSolidUnion { .. } => true,
+                    Action::EditBatch { edits } => edits
+                        .iter()
+                        .any(|edit| matches!(edit, ParameterEdit::SolidUnion { .. })),
+                    _ => false,
+                };
+                if uses_union {
+                    required.insert("precise_solid_union_v1".to_string());
+                }
+            }
             if matches!(
                 command,
                 Command::PreciseRevolve { .. }
@@ -1476,6 +1541,9 @@ fn required_capabilities(s: &State) -> Vec<String> {
             }
             if let Command::ApplyToTarget { operation, .. } = command {
                 match operation {
+                    SelectionOperation::PreciseSolidUnion { .. } => {
+                        required.insert("precise_solid_union_v1".to_string());
+                    }
                     SelectionOperation::PrecisePlaneTrim { .. }
                     | SelectionOperation::PrecisePlaneBisect { .. }
                     | SelectionOperation::PreciseProfileCut { .. } => {
@@ -2104,3 +2172,7 @@ mod connection_tests;
 #[cfg(test)]
 #[path = "precise_cutting_tests.rs"]
 mod cutting_tests;
+
+#[cfg(test)]
+#[path = "precise_union_tests.rs"]
+mod union_tests;

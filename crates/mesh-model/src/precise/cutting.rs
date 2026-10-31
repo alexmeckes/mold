@@ -11,6 +11,10 @@ const MAX_CORNERS: usize = 32768;
 const MAX_WORK: usize = 4_000_000;
 type Point = [R; 3];
 mod triangulation;
+pub(super) mod union;
+pub use union::{
+    MAX_UNION_OPERAND_FACES, MAX_UNION_OPERAND_TRIANGLES, UnionPlacementCheck, plan_union,
+};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Plane {
@@ -242,6 +246,12 @@ fn split(
 }
 fn selected(source: &PreciseMeshV1, faces: &[FaceId]) -> Result<Vec<Polygon>, ModelError> {
     validate(source)?;
+    selected_validated(source, faces)
+}
+fn selected_validated(
+    source: &PreciseMeshV1,
+    faces: &[FaceId],
+) -> Result<Vec<Polygon>, ModelError> {
     let ids = faces.iter().copied().collect::<BTreeSet<_>>();
     if faces.is_empty()
         || faces.len() > MAX_SOURCE_FACES
@@ -839,6 +849,8 @@ fn profile_planes(p: &ProfileCutParams) -> Result<Vec<ExactPlane>, ModelError> {
     Ok(planes)
 }
 struct Output {
+    /// Opt-in for union fragments; legacy cut triangulation stays unchanged.
+    exact_polygon_triangulation: bool,
     mesh: PreciseMeshV1,
     anchors: BTreeMap<VertexId, [f64; 3]>,
     positions: Vec<PrecisePositionRecipeV1>,
@@ -971,6 +983,7 @@ impl Output {
         .collect::<BTreeMap<_, _>>();
         roles.insert("untouched".into(), mesh.faces.keys().copied().collect());
         Self {
+            exact_polygon_triangulation: false,
             mesh,
             anchors: BTreeMap::new(),
             positions: vec![],
@@ -1055,7 +1068,11 @@ impl Output {
             if p.parent.is_some_and(|id| unchanged.contains(&id)) {
                 continue;
             }
-            let ts = polygon_triangles(&p)?;
+            let ts = if self.exact_polygon_triangulation {
+                union::triangulate_polygon(&p, budget)?
+            } else {
+                polygon_triangles(&p)?
+            };
             let mut vertices = vec![];
             for c in &p.corners {
                 let target_exact = std::array::from_fn(|k| &c.p[k] + r(shift[k]));

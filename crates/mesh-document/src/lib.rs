@@ -1071,6 +1071,10 @@ pub enum SelectionOperation {
         distance: f32,
     },
     DeleteFaces {},
+    PreciseSolidUnion {
+        tool: program::Target,
+        tool_placement: mesh_model::precise::placement::Params,
+    },
     PrecisePlaneTrim {
         params: mesh_model::precise::cutting::TrimParams,
     },
@@ -4031,7 +4035,8 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             }
         }
         SelectionOperation::DeleteFaces {} => Operation::DeleteFaces { faces: faces()? },
-        SelectionOperation::PrecisePlaneTrim { .. }
+        SelectionOperation::PreciseSolidUnion { .. }
+        | SelectionOperation::PrecisePlaneTrim { .. }
         | SelectionOperation::PrecisePlaneBisect { .. }
         | SelectionOperation::PreciseProfileCut { .. }
         | SelectionOperation::PreciseOpenBoundary { .. }

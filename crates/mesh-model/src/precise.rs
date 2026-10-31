@@ -117,6 +117,9 @@ where
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PreciseGeometryCheckV1 {
+    UnionPlacement {
+        check: Box<cutting::UnionPlacementCheck>,
+    },
     CutPlacement {
         check: Box<cutting::CutPlacementCheck>,
     },
@@ -382,6 +385,9 @@ pub fn validate_plan(plan: &PreciseOperationPlanV1) -> Result<(), ModelError> {
     validate(&plan.source)?;
     validate(&plan.topology)?;
     for check in &plan.geometry_checks {
+        if let PreciseGeometryCheckV1::UnionPlacement { check } = check {
+            cutting::union::check_binding(plan, check)?;
+        }
         if let PreciseGeometryCheckV1::CutPlacement { check } = check {
             cutting::check_binding(plan, check)?;
         }

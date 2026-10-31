@@ -1,0 +1,181 @@
+{
+  "sha256": "508da8da925f9466a456d8713af33775f9f4b5ff1121feb2b8a039ab0fb12e81",
+  "bytes": 346135,
+  "members": [
+    {
+      "name": "checks/bracket-check.json",
+      "sha256": "534f23c617d951725af3d779ef4d3737a9201a6978bc8d4070fa6aa5f8fc215b",
+      "bytes": 393
+    },
+    {
+      "name": "checks/bracket-check.log",
+      "sha256": "18cf8fc62349b7e5cfc664d40a63211d940e76a076bef7af5f3d0282289b1c40",
+      "bytes": 1351
+    },
+    {
+      "name": "checks/cli-build.json",
+      "sha256": "f30574e31d70052d8639ddfda0bad156c311c39aac84e775268030114b67ecd5",
+      "bytes": 251
+    },
+    {
+      "name": "checks/cli-build.log",
+      "sha256": "1ce03344681713f267d5ded526a0f2af06ccbb0a205fb7164aa0aa31bcd9dff0",
+      "bytes": 155
+    },
+    {
+      "name": "checks/cli-discovery.json",
+      "sha256": "b8f06cb1dd9b968b4884a5b8bf7dc1077323db41cfe8f38b64f60b61e7b9c08d",
+      "bytes": 305
+    },
+    {
+      "name": "checks/cli-discovery.log",
+      "sha256": "eb05c67a4045e6387c05f979169a265b9709fd9f0c7a0ef44cd004e1aec660a2",
+      "bytes": 742
+    },
+    {
+      "name": "checks/cli-mode.json",
+      "sha256": "de61542900d17c90d5c04323fa5f7756ff0d5d11f7d4d3f81a567018d9ce8040",
+      "bytes": 355
+    },
+    {
+      "name": "checks/cli-mode.log",
+      "sha256": "d37309e2cff6af336da43f7d778e647e52476973b0f9769dc5f24b133b875e8d",
+      "bytes": 363
+    },
+    {
+      "name": "checks/example-execution.json",
+      "sha256": "eeab12f1ded18f997fda2d762d7dbe82fe5acfc1992ce684994edb86b4915e6d",
+      "bytes": 564
+    },
+    {
+      "name": "checks/format.json",
+      "sha256": "8e4b07d6564a864e6b8e6194a564fbb292e56cc750626ba4a9c6cbde71d38b93",
+      "bytes": 217
+    },
+    {
+      "name": "checks/format.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "name": "checks/model-document-final.json",
+      "sha256": "29503b5b3ca9b4485718dac72437489ab091664f635a7e00e33c1a8b2a2b9aa6",
+      "bytes": 323
+    },
+    {
+      "name": "checks/model-document-final.log",
+      "sha256": "428034d09930e72da831093e3dcc0c26e10457c31984dc3a82270d6b14811a73",
+      "bytes": 1126
+    },
+    {
+      "name": "checks/model-document.json",
+      "sha256": "b66cac5f80f2719dba4fa41fab3bdc726878e681004fa6a62318598c5bf5736e",
+      "bytes": 325
+    },
+    {
+      "name": "checks/model-document.log",
+      "sha256": "15d7f0425db49b45daefd1923a8d27bd61ceab3651beb6ecbc1a2a9449135cec",
+      "bytes": 2399
+    },
+    {
+      "name": "checks/run.py",
+      "sha256": "d44c59f97081bf9dff310a3b661e0e7fb4faf29616af2b72552c7d75cbb4cf81",
+      "bytes": 700
+    },
+    {
+      "name": "checks/run_example.py",
+      "sha256": "cd28d52145b2caa6373f143f81f04a31f0bd0dd5bc4350eeb5c0a157f4e65067",
+      "bytes": 1750
+    },
+    {
+      "name": "checks/runtime-source.patch",
+      "sha256": "348d28734393069b951935c66300f4575d0e49eb1120202aff252c333519df82",
+      "bytes": 43362
+    },
+    {
+      "name": "reference/baseline.glb",
+      "sha256": "fde1c65f0880d36e47bb7e2490ec13578ab8030d562d2c127c015cf785aba057",
+      "bytes": 19456
+    },
+    {
+      "name": "reference/changed.glb",
+      "sha256": "1f6017444b8a04af3ff215d729fd719d15b7230e31f90de69ee0feb39eedbd76",
+      "bytes": 19456
+    },
+    {
+      "name": "reference/execution.json",
+      "sha256": "ec27592ff7230dafcbe802a25ae06b62090fd58249b0610bf983c0f951c0c612",
+      "bytes": 177
+    },
+    {
+      "name": "reference/requests.jsonl",
+      "sha256": "973dad252c027fbe90c531de18dcf7b822bafda5efe32041a69e690b3c18845d",
+      "bytes": 2725
+    },
+    {
+      "name": "reference/responses.jsonl",
+      "sha256": "bd93f416827bcd86aa31e61a332c15876e38c2c199a492ca728783534efb012a",
+      "bytes": 679734
+    },
+    {
+      "name": "reference/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "name": "gpu/baseline.glb",
+      "sha256": "fde1c65f0880d36e47bb7e2490ec13578ab8030d562d2c127c015cf785aba057",
+      "bytes": 19456
+    },
+    {
+      "name": "gpu/changed.glb",
+      "sha256": "1f6017444b8a04af3ff215d729fd719d15b7230e31f90de69ee0feb39eedbd76",
+      "bytes": 19456
+    },
+    {
+      "name": "gpu/execution.json",
+      "sha256": "563049d0d2b392470c83ff328b23ad197ce0c9f7c2a53caa650614ab09b4d667",
+      "bytes": 158
+    },
+    {
+      "name": "gpu/requests.jsonl",
+      "sha256": "e62c5ffe8bcceb7f3dedd4931a5fc55a2e21050762ff1243ddb38703ce7f19f5",
+      "bytes": 2713
+    },
+    {
+      "name": "gpu/responses.jsonl",
+      "sha256": "467f9d13792c8d45f854b2b4bec2bb4af61b6c4bd792cd1bdb0666a9198d10b3",
+      "bytes": 680378
+    },
+    {
+      "name": "gpu/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "name": "source/crates/mesh-document/src/precise_union_tests.rs",
+      "sha256": "a3524a82a0cc50c05f22fb2b4bda3bf3a376ddaa22068f1b282c527c776abf62",
+      "bytes": 5727
+    },
+    {
+      "name": "source/crates/mesh-model/src/precise/cutting/union.rs",
+      "sha256": "10f84aae444b8554bba28343f94b07fcc259059420263fdea5eac368a50c910c",
+      "bytes": 26082
+    },
+    {
+      "name": "source/docs/examples/precise-solid-union.jsonl",
+      "sha256": "e0cd572c59fd4c39c819cadcbe8b0f0aafbf58dad10c9b1d86ab02875e7388cf",
+      "bytes": 2024
+    },
+    {
+      "name": "source/scripts/check_precise_solid_union.py",
+      "sha256": "cfa1398f4b8809e17f2bad2f89a0c0f88a146bb8f55ef923b21f5ba3ec15dac8",
+      "bytes": 5548
+    },
+    {
+      "name": "review/renderer.py",
+      "sha256": "37ccf4d68d5c173505b3fb070cb7181ca98aa369675cc3a7551934e3feb1a9af",
+      "bytes": 6480
+    }
+  ]
+}

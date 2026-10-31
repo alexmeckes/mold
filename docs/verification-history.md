@@ -1,5 +1,15 @@
 # Recorded verification
 
+The [precise solid-union report](../artifacts/precise-solid-union/README.md)
+records a small two-state angled bracket on explicit CPU reference and Apple M5
+Pro / Metal. Both states produce exactly matching meshes, fields and GLBs, one
+closed component and independent volume error at most `2.6645352591003757e-15`.
+Six focused geometry/document/CLI tests and formatting pass, including one
+positive native roundtrip in the final document test. The initial rounded-ring
+triangulation failure and subsequent exact-ring fix are retained. No full
+workspace suite or exhaustive recovery matrix was run for this addition;
+optimization remains paused.
+
 The [precise cutting report](../artifacts/precise-cutting/README.md) records
 plane trim, separated named bisect halves, read-only sections and bounded convex
 prismatic cuts. Three small fixtures complete CPU reference/Apple M5 Pro Metal

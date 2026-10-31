@@ -3,7 +3,7 @@
 Optimization is paused. This bounded document feature keeps precise profile solids,
 revolutions, sweeps, matched lofts, planar/rounded solid details, rim chamfers/fillets,
 shelling, rigid placement, [boundary connections](precise-connections.md) and
-[precise cutting](precise-cutting.md) editable.
+[precise cutting](precise-cutting.md) and [convex solid unions](precise-solid-union.md) editable.
 It captures an immutable precise source and regenerates an ordered feature sequence whenever parameters change.
 It does not convert ordinary Scalar programs into precise programs.
 
@@ -122,6 +122,16 @@ frame when world-space placement is wanted. Inspection neither mutates the stack
 nor defines an ordinary Scalar program action. Topology and exact intersections
 are CPU work; configured GPU recipes transport anchored targets and decoded
 publication must match the source-bound construction.
+
+[Convex solid union](precise-solid-union.md) uses `solid_union` with a primary
+face `target`, a separate immutable count-checked `tool` face target, and required
+rigid `tool_placement`. Placement happens privately inside union construction,
+so the stack never publishes overlapping components. Each operand is one closed
+outward convex solid, at most 256 faces and 512 represented triangles. The
+`edit_solid_union` action replaces complete `tool_placement` and composes in
+`edit_batch`; upstream edits also regenerate the union. Coplanar, contact-only,
+containment and concave cases reject. Retained usage requires
+`precise_solid_union_v1`.
 
 Native recovery derives `precise_cutting_v1` from live and retained stack/command/
 certificate usage, including undo and abandoned replay branches. Cutting-capability

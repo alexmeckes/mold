@@ -99,6 +99,12 @@ For a command envelope, use `{"command":"describe_command","command_name":"preci
 where supported, a typed result payload schema; it does not execute that command.
 For a precise operation, inspect `capabilities.precise_geometry` and the precise
 feature guide, then query `describe_operation` in the intended session mode.
+[Precise solid union](precise-solid-union.md) uses a primary count-checked face
+target plus a separate `tool` target and required rigid `tool_placement`.
+Placement occurs privately inside the union; use `edit_solid_union` for its
+retained placement or edit upstream stack parameters. Both operands must be
+complete closed outward convex solids with strict transverse overlap after
+placement. It is separate from ordinary Booleans and Scalar program actions.
 The authored `precise_revolve`, `precise_profile_sweep`, `precise_loft` and
 `precise_open_sweep` constructors take complete `source`/`params` and optional
 `output_prefix` inside `precise_apply`/`precise_prepare`; their stack features use

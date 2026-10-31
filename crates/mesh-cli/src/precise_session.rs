@@ -456,22 +456,23 @@ pub(crate) fn feature_stack_metadata() -> Value {
         "native_capability":"precise_feature_stack_v1",
         "document_command":"precise_feature_stack",
         "inspection":"precise_inspect_features",
-        "actions":["edit_plane_trim","edit_plane_bisect","edit_profile_cut","edit_open_boundary","edit_cap_boundary","edit_resample_boundary","edit_bridge_loops","edit_stitch_loops","edit_revolve","edit_profile_sweep","edit_loft","edit_open_sweep","define","edit_shell","edit_place","edit_profile_solid","edit_solid_detail","edit_rim_chamfer","edit_rounded_solid_detail","edit_rim_fillet","edit_batch"],
-        "operations":["plane_trim","plane_bisect","profile_cut","open_boundary","cap_boundary","resample_boundary","bridge_loops","stitch_loops","revolve","profile_sweep","loft","open_sweep","quad_shell","place","profile_solid","solid_detail","rim_chamfer","rounded_solid_detail","rim_fillet"],
+        "actions":["edit_solid_union","edit_plane_trim","edit_plane_bisect","edit_profile_cut","edit_open_boundary","edit_cap_boundary","edit_resample_boundary","edit_bridge_loops","edit_stitch_loops","edit_revolve","edit_profile_sweep","edit_loft","edit_open_sweep","define","edit_shell","edit_place","edit_profile_solid","edit_solid_detail","edit_rim_chamfer","edit_rounded_solid_detail","edit_rim_fillet","edit_batch"],
+        "operations":["solid_union","plane_trim","plane_bisect","profile_cut","open_boundary","cap_boundary","resample_boundary","bridge_loops","stitch_loops","revolve","profile_sweep","loft","open_sweep","quad_shell","place","profile_solid","solid_detail","rim_chamfer","rounded_solid_detail","rim_fillet"],
         "maximum_features":32,
         "batch_edits":{"action":"edit_batch","maximum_edits":32,"minimum_edits":1,"distinct_feature_names":true,"native_capability":"precise_feature_batch_edits_v1","semantics":"nonrecursive typed parameter edits use existing single-edit kind/profile/domain guards; all controls update on one private stack before one complete regeneration; invalid updates or geometry publish nothing; individual action envelopes and semantics remain supported"},
         "maximum_expanded_operations_per_transaction":256,
         "names":"unique names without dots or a leading $; feature namespaces must not collide with immutable source selections or outputs",
         "source":"define captures the current precise f64 mesh, named selections and outputs as an immutable source; every edit regenerates all ordered features from that source",
         "profile_constructor":"profile_solid requires no target; authored f64 profile outer and named holes are immutable; complete draft height/top_offset, stepped stations, or hollow stations/wall/floor regenerate atomically without ordinary f32 widening",
+        "solid_union":"two immutable count-checked complete outward convex solid face targets in the same precise mesh; required finite proper rigid tool_placement privately moves the tool into strict transverse overlap; edit_solid_union replaces complete tool_placement; upstream constructor/place parameter edits regenerate targets; no coplanar support facets; ordinary Scalar programs are unsupported",
         "cutting":"plane_trim/plane_bisect/profile_cut require a bounded count-checked complete closed oriented face component; f64 plane controls, separation, same-corner profile coordinates, direction and depth edit atomically. Keep side, cap policy, material, profile corner domain, operation kind and targets remain immutable. Section extraction is a read-only precise_inspect_section command returning source revision, ordered world-space loops, reusable local f64 ProfileSource and source face ancestry; it is not an ordinary Scalar program action.",
         "connections":"open_boundary uses a count-checked face target; cap_boundary/resample_boundary use count-checked edge targets; bridge_loops/stitch_loops additionally retain an immutable second edge target. Exact authored anchors order all disjoint loops; second correspondence is reversed and shifted by declared seam offsets. Anchor-array domains, targets, operation kind and stitch placement policy remain immutable; complete parameters (including conforming resample count) edit atomically with upstream constructor controls.",
         "constructors":"revolve/profile_sweep/loft/open_sweep require no target; immutable authored f64 source points, rings and ordered sections; complete same-kind parameters regenerate atomically; path station and loft section counts remain fixed during edits; no ordinary Scalar program conversion",
-        "targets":"plane_trim/plane_bisect/profile_cut/shell/place/solid_detail/rim_chamfer/rounded_solid_detail/rim_fillet require count-checked named/output face targets and bounded union/intersection/difference operands; spatial face queries are unsupported; later features may depend on earlier named feature output roles; every regeneration resolves and count-checks targets again",
+        "targets":"solid_union/plane_trim/plane_bisect/profile_cut/shell/place/solid_detail/rim_chamfer/rounded_solid_detail/rim_fillet require count-checked named/output face targets and bounded union/intersection/difference operands; spatial face queries are unsupported; later features may depend on earlier named feature output roles; every regeneration resolves and count-checks targets again",
         "weights":"positive finite f64 values on a vertex target resolved once against the immutable source; values follow ascending source vertex IDs; edits replace values on exactly that frozen domain",
         "placement":"finite authored f64 proper rigid rotation and translation; matrix orthonormal and determinant +1 within 1e-12; edits replace placement relative to the immutable regenerated input",
         "ids":"regeneration allocates fresh generated IDs above the document highwater; output roles and named selections are revision-scoped; clients must preserve lossless u64 values",
-        "restrictions":"only complete same-kind cutting parameters under immutable side/cap/material/profile-domain guards, complete same-kind connection parameters, shell thickness/weight values, complete placement parameters, complete same-kind constructor parameters, complete same-kind solid detail parameters, rim chamfer width, rounded detail dimensions/radii/sampling and rim fillet radius/sampling may be edited; all constructor source profiles, ordered sections and sweep station counts are immutable; detail profiles explicitly replaceable with the same corner count; names, order, all primary/secondary targets, number of paired connection loops and anchor-array domains, stitch placement policy, shell placement and weight domains remain fixed; active stacks reject all non-stack document commands, including selection mutations, direct geometry edits and replacement definitions",
+        "restrictions":"only complete union tool_placement, complete same-kind cutting parameters under immutable side/cap/material/profile-domain guards, complete same-kind connection parameters, shell thickness/weight values, complete placement parameters, complete same-kind constructor parameters, complete same-kind solid detail parameters, rim chamfer width, rounded detail dimensions/radii/sampling and rim fillet radius/sampling may be edited; all constructor source profiles, ordered sections and sweep station counts are immutable; detail profiles explicitly replaceable with the same corner count; names, order, all primary/secondary targets, number of paired connection loops and anchor-array domains, stitch placement policy, shell placement and weight domains remain fixed; active stacks reject all non-stack document commands, including selection mutations, direct geometry edits and replacement definitions",
         "solid_detail":"authored f64 world-space profile points; pocket depth, pad height and physical rim/top chamfer edit as complete same-kind parameters; optional complete detail profile replacement preserves corner count; through requires a separate immutable count-checked exit face target; both face targets contain 1..=64 planar tri/quad faces",
         "rounded_solid_detail":"authored f64 four-corner rectangular profile with corner_radius and corner_segments; equality at half the short edge creates a slot; complete same-kind pocket/pad/through parameters edit dimensions, rim/base radii and segments; optional complete profile replacement preserves authored corner count; targets and exit remain immutable, while sample counts regenerate topology under downstream target guards",
         "rim_fillet":"planar cap/rim with straight side walls; boundary outer/inner stays fixed; complete radius and segment controls regenerate bounded physical circular bands with connected miter corner patches",
@@ -482,7 +483,8 @@ pub(crate) fn feature_stack_metadata() -> Value {
     })
 }
 fn capability_metadata(active: bool) -> Value {
-    let mut metadata = json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_plane_trim","precise_plane_bisect","precise_profile_cut","precise_open_boundary","precise_cap_boundary","precise_resample_boundary","precise_bridge_loops","precise_stitch_loops","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_solid_detail","precise_rim_chamfer","precise_rounded_solid_detail","precise_rim_fillet"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components; precise_profile_solid takes immutable authored binary64 XY loops directly without f32 source widening","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect_section","precise_inspect","precise_inspect_features","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_surface_fit_conflicts","precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit","precise_inspect_influence","precise_get_mesh","precise_export_glb","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit","apply_to_target:precise_quad_shell","apply_to_target:precise_place","apply_to_target:precise_plane_trim","apply_to_target:precise_plane_bisect","apply_to_target:precise_profile_cut","apply_to_target:precise_open_boundary","apply_to_target:precise_cap_boundary","apply_to_target:precise_resample_boundary","apply_to_target:precise_bridge_loops","apply_to_target:precise_stitch_loops","apply_to_target:precise_solid_detail","apply_to_target:precise_rim_chamfer","apply_to_target:precise_rounded_solid_detail","apply_to_target:precise_rim_fillet","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_feature_stack"],"subdivision":true,"shell":true,"export":true,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]});
+    let mut metadata = json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_solid_union","precise_plane_trim","precise_plane_bisect","precise_profile_cut","precise_open_boundary","precise_cap_boundary","precise_resample_boundary","precise_bridge_loops","precise_stitch_loops","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_solid_detail","precise_rim_chamfer","precise_rounded_solid_detail","precise_rim_fillet"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components; precise_profile_solid takes immutable authored binary64 XY loops directly without f32 source widening","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect_section","precise_inspect","precise_inspect_features","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_surface_fit_conflicts","precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit","precise_inspect_influence","precise_get_mesh","precise_export_glb","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit","apply_to_target:precise_quad_shell","apply_to_target:precise_place","apply_to_target:precise_solid_union","apply_to_target:precise_plane_trim","apply_to_target:precise_plane_bisect","apply_to_target:precise_profile_cut","apply_to_target:precise_open_boundary","apply_to_target:precise_cap_boundary","apply_to_target:precise_resample_boundary","apply_to_target:precise_bridge_loops","apply_to_target:precise_stitch_loops","apply_to_target:precise_solid_detail","apply_to_target:precise_rim_chamfer","apply_to_target:precise_rounded_solid_detail","apply_to_target:precise_rim_fillet","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_feature_stack"],"subdivision":true,"shell":true,"export":true,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]});
+    metadata["solid_union"] = json!({"native_capability":"precise_solid_union_v1","maximum_operand_faces":mesh_model::precise::cutting::MAX_UNION_OPERAND_FACES,"maximum_operand_triangles":mesh_model::precise::cutting::MAX_UNION_OPERAND_TRIANGLES,"tool_placement":"required finite proper rigid f64 matrix and offset, applied privately; input mesh remains valid and overlap is never published","operands":"two distinct count-checked complete closed outward convex solid face targets in the same precise mesh","overlap":"strict transverse overlap; coplanar support facets and ambiguous contacts reject","programs":false});
     metadata["cutting"] = json!({"native_capability":"precise_cutting_v1","inspection":"precise_inspect_section","read_only_inspection":true,"maximum_source_faces":mesh_model::precise::cutting::MAX_SOURCE_FACES,"maximum_source_triangles":mesh_model::precise::cutting::MAX_SOURCE_TRIANGLES,"maximum_working_corners":32768,"maximum_reusable_profile_total_corners":64,"target":"count-checked complete closed oriented face component","programs":false});
     metadata["feature_stack"] = feature_stack_metadata();
     metadata
@@ -490,7 +492,7 @@ fn capability_metadata(active: bool) -> Value {
 pub(super) fn capabilities(s: &Session) -> Value {
     let metadata = capability_metadata(s.precise.is_some());
     if let Some(d) = &s.precise {
-        json!({"schema_version":1,"document_id":d.id(),"revision":d.revision(),"geometry":"precise_polygon_mesh_v1","backend":Executor::backend_name(&s.backend),"adapter":s.backend.adapter_info(),"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_plane_trim","precise_plane_bisect","precise_profile_cut","precise_open_boundary","precise_cap_boundary","precise_resample_boundary","precise_bridge_loops","precise_stitch_loops","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_solid_detail","precise_rim_chamfer","precise_rounded_solid_detail","precise_rim_fillet"],"queries":["face_bounds","edge_bounds","vertex_bounds"],"precise_geometry":metadata})
+        json!({"schema_version":1,"document_id":d.id(),"revision":d.revision(),"geometry":"precise_polygon_mesh_v1","backend":Executor::backend_name(&s.backend),"adapter":s.backend.adapter_info(),"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_solid_union","precise_plane_trim","precise_plane_bisect","precise_profile_cut","precise_open_boundary","precise_cap_boundary","precise_resample_boundary","precise_bridge_loops","precise_stitch_loops","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_solid_detail","precise_rim_chamfer","precise_rounded_solid_detail","precise_rim_fillet"],"queries":["face_bounds","edge_bounds","vertex_bounds"],"precise_geometry":metadata})
     } else {
         let mut v = crate::capabilities::describe(&s.document, &s.backend);
         v["precise_geometry"] = metadata;
@@ -498,6 +500,31 @@ pub(super) fn capabilities(s: &Session) -> Value {
     }
 }
 pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> {
+    if operation == "precise_solid_union" {
+        let selection_schema = mesh_document::schema::focused_schema(
+            &serde_json::to_value(schemars::schema_for!(mesh_document::SelectionOperation))?,
+            "kind",
+            operation,
+        )
+        .ok_or("missing precise solid union selection schema")?;
+        return Ok(json!({
+            "schema_version":1,"operation":operation,"geometry":"precise_polygon_mesh_v1",
+            "requires_precise_session":true,"preflight_supported":false,
+            "contract":{
+                "selection":"target and explicit tool are independently count-checked complete distinct closed outward convex solid face components in the same valid precise mesh; tool_placement moves tool privately into overlap",
+                "parameters":"tool is a separate count-checked face target; required tool_placement is a finite authored f64 proper rigid matrix and offset applied privately before union",
+                "native_capability":"precise_solid_union_v1",
+                "constraints":["strict transverse overlapping solids; disjoint, containment-only, touching, coplanar support facets and ambiguous contacts reject", "both operands retain their own face and corner fields; unrelated mesh remains unchanged", "feature targets remain immutable; edit_solid_union replaces complete tool_placement and upstream constructor/place parameter edits regenerate targets and union atomically"],
+                "limits":{"operand_faces":mesh_model::precise::cutting::MAX_UNION_OPERAND_FACES,"operand_triangles":mesh_model::precise::cutting::MAX_UNION_OPERAND_TRIANGLES},
+                "numerical_contract":{"predicates":"exact binary64 rational clipping and correspondence; distinct exact vertices must remain distinct after rounding","construction":"retained source-bound UnionPlacement reconstructs the complete candidate from immutable source, both operand targets and tool_placement; exact decoded mesh equality required"},
+                "face_roles":["faces","source","tool","untouched"],
+                "attribute_policy":"split retained facets interpolate their own represented source corner charts; source and tool fields are independently retained; unrelated fields are preserved",
+                "feature_stack":feature_stack_metadata()
+            },
+            "schemas":{"selection_operation":selection_schema,"operation":Value::Null,"program_edit":Value::Null,"program_action":Value::Null},
+            "examples":{"selection_operation":{"kind":"precise_solid_union","tool":{"source":{"kind":"output","step":"tool","role":"faces"},"entity_kind":"face","min_count":6,"max_count":6},"tool_placement":{"matrix":[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]],"offset":[-10.,0.25,0.125]}}}
+        }));
+    }
     if matches!(
         operation,
         "precise_plane_trim" | "precise_plane_bisect" | "precise_profile_cut"
@@ -1373,6 +1400,65 @@ mod tests {
         }
     }
     #[test]
+    fn precise_solid_union_discovery_has_two_targets_and_no_scalar_form() {
+        let mut s = Session::new(true).unwrap();
+        for active in [false, true] {
+            if active {
+                s.execute(Request::PreciseBegin {
+                    expected_revision: 0,
+                })
+                .unwrap();
+            }
+            let caps = s.execute(Request::Capabilities {}).unwrap();
+            let description = s
+                .execute(Request::DescribeOperation {
+                    operation: "precise_solid_union".into(),
+                })
+                .unwrap();
+            assert_eq!(
+                description["contract"]["native_capability"],
+                "precise_solid_union_v1"
+            );
+            assert_eq!(
+                description["contract"]["face_roles"],
+                json!(["faces", "source", "tool", "untouched"])
+            );
+            assert!(
+                description["schemas"]["selection_operation"]
+                    .to_string()
+                    .contains("tool")
+            );
+            for form in ["operation", "program_edit", "program_action"] {
+                assert!(description["schemas"][form].is_null());
+            }
+            assert!(
+                caps["precise_geometry"]["feature_stack"]["operations"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("solid_union"))
+            );
+            assert!(
+                caps["precise_geometry"]["feature_stack"]["actions"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!("edit_solid_union"))
+            );
+            let example: mesh_document::SelectionOperation =
+                serde_json::from_value(description["examples"]["selection_operation"].clone())
+                    .unwrap();
+            assert!(matches!(
+                example,
+                mesh_document::SelectionOperation::PreciseSolidUnion { .. }
+            ));
+            let mut missing = description["examples"]["selection_operation"].clone();
+            missing.as_object_mut().unwrap().remove("tool_placement");
+            assert!(serde_json::from_value::<mesh_document::SelectionOperation>(missing).is_err());
+            if !active {
+                assert!(caps["precise_only_operations"]["precise_solid_union"].is_object());
+            }
+        }
+    }
+    #[test]
     fn precise_constructor_discovery_in_both_session_modes() {
         let mut s = Session::new(true).unwrap();
         for active in [false, true] {
@@ -2146,6 +2232,7 @@ mod tests {
                 "subdivision_surface_fit",
                 "precise_quad_shell",
                 "precise_place",
+                "precise_solid_union",
                 "precise_plane_trim",
                 "precise_plane_bisect",
                 "precise_profile_cut",
