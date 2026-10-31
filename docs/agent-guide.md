@@ -104,6 +104,14 @@ The authored `precise_revolve`, `precise_profile_sweep`, `precise_loft` and
 `output_prefix` inside `precise_apply`/`precise_prepare`; their stack features use
 `revolve`, `profile_sweep`, `loft` or `open_sweep` with no face target. See the
 [constructor guide](precise-constructors.md) for the distinct parameter-edit actions.
+[Precise cutting](precise-cutting.md) routes `precise_plane_trim`,
+`precise_plane_bisect` and `precise_profile_cut` through `apply_to_target` inside
+`precise_apply`/`precise_prepare`, using count-checked complete component faces.
+The revision-guarded `precise_inspect_section` command reads ordered f64 sections
+and reusable profiles; constructor reuse is explicit. These APIs remain separate
+from ordinary Scalar programs. Discover typed envelopes and read the feature guide
+for topology, precision and resource bounds.
+
 [Precise boundary connections](precise-connections.md) use count-checked face/edge
 targets, exact anchored loop ordering and an explicit second target for bridges
 and stitches. They do not infer fuzzy correspondence or enter ordinary programs. A shared

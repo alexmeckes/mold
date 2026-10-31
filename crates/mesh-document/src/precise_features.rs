@@ -34,6 +34,15 @@ pub struct Feature {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FeatureOperation {
+    PlaneTrim {
+        params: mesh_model::precise::cutting::TrimParams,
+    },
+    PlaneBisect {
+        params: mesh_model::precise::cutting::BisectParams,
+    },
+    ProfileCut {
+        params: mesh_model::precise::cutting::ProfileCutParams,
+    },
     OpenBoundary {
         params: mesh_model::precise::connections::OpenParams,
     },
@@ -110,6 +119,21 @@ pub struct Weights {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ParameterEdit {
+    #[serde(rename = "edit_plane_trim")]
+    PlaneTrim {
+        name: String,
+        params: mesh_model::precise::cutting::TrimParams,
+    },
+    #[serde(rename = "edit_plane_bisect")]
+    PlaneBisect {
+        name: String,
+        params: mesh_model::precise::cutting::BisectParams,
+    },
+    #[serde(rename = "edit_profile_cut")]
+    ProfileCut {
+        name: String,
+        params: mesh_model::precise::cutting::ProfileCutParams,
+    },
     #[serde(rename = "edit_open_boundary")]
     OpenBoundary {
         name: String,
@@ -201,7 +225,10 @@ pub enum ParameterEdit {
 impl ParameterEdit {
     fn name(&self) -> &str {
         match self {
-            Self::OpenBoundary { name, .. }
+            Self::PlaneTrim { name, .. }
+            | Self::PlaneBisect { name, .. }
+            | Self::ProfileCut { name, .. }
+            | Self::OpenBoundary { name, .. }
             | Self::CapBoundary { name, .. }
             | Self::ResampleBoundary { name, .. }
             | Self::BridgeLoops { name, .. }
@@ -221,6 +248,18 @@ impl ParameterEdit {
     }
     fn action(&self) -> Action {
         match self {
+            Self::PlaneTrim { name, params } => Action::EditPlaneTrim {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::PlaneBisect { name, params } => Action::EditPlaneBisect {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::ProfileCut { name, params } => Action::EditProfileCut {
+                name: name.clone(),
+                params: params.clone(),
+            },
             Self::OpenBoundary { name, params } => Action::EditOpenBoundary {
                 name: name.clone(),
                 params: params.clone(),
@@ -306,6 +345,18 @@ impl ParameterEdit {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
+    EditPlaneTrim {
+        name: String,
+        params: mesh_model::precise::cutting::TrimParams,
+    },
+    EditPlaneBisect {
+        name: String,
+        params: mesh_model::precise::cutting::BisectParams,
+    },
+    EditProfileCut {
+        name: String,
+        params: mesh_model::precise::cutting::ProfileCutParams,
+    },
     Define {
         features: Vec<Feature>,
     },
@@ -458,6 +509,61 @@ impl Stack {
         match action {
             Action::Define { .. } | Action::EditBatch { .. } => {
                 return Err(invalid("expected one precise feature parameter edit"));
+            }
+            Action::EditPlaneTrim { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::PlaneTrim { params: current } = &mut feature.operation else {
+                    return Err(invalid("feature is not a precise PlaneTrim"));
+                };
+                if current.keep != params.keep
+                    || current.cap != params.cap
+                    || current.material != params.material
+                {
+                    return Err(invalid(
+                        "precise trim side, cap policy and material are immutable",
+                    ));
+                }
+                *current = params.clone();
+            }
+            Action::EditPlaneBisect { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::PlaneBisect { params: current } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise PlaneBisect"));
+                };
+                if current.cap != params.cap || current.material != params.material {
+                    return Err(invalid(
+                        "precise bisect cap policy and material are immutable",
+                    ));
+                }
+                *current = params.clone();
+            }
+            Action::EditProfileCut { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::ProfileCut { params: current } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise ProfileCut"));
+                };
+                if current.profile.len() != params.profile.len()
+                    || current.material != params.material
+                {
+                    return Err(invalid(
+                        "precise cut profile corner domain and material are immutable",
+                    ));
+                }
+                *current = params.clone();
             }
             Action::EditOpenBoundary { name, params } => {
                 let feature = self
@@ -877,6 +983,15 @@ impl Stack {
                 }
             };
             match &feature.operation {
+                FeatureOperation::PlaneTrim { .. }
+                | FeatureOperation::PlaneBisect { .. }
+                | FeatureOperation::ProfileCut { .. } => {
+                    if target.unwrap().max_count > mesh_model::precise::cutting::MAX_SOURCE_FACES {
+                        return Err(invalid(
+                            "precise cutting target exceeds bounded complete-component face budget",
+                        ));
+                    }
+                }
                 FeatureOperation::OpenBoundary { .. }
                 | FeatureOperation::CapBoundary { .. }
                 | FeatureOperation::ResampleBoundary { .. } => {
@@ -1032,6 +1147,21 @@ impl Stack {
                         | FeatureOperation::OpenSweep { .. }
                         | FeatureOperation::ProfileSolid { .. } => {
                             unreachable!("handled constructor")
+                        }
+                        FeatureOperation::PlaneTrim { params } => {
+                            SelectionOperation::PrecisePlaneTrim {
+                                params: params.clone(),
+                            }
+                        }
+                        FeatureOperation::PlaneBisect { params } => {
+                            SelectionOperation::PrecisePlaneBisect {
+                                params: params.clone(),
+                            }
+                        }
+                        FeatureOperation::ProfileCut { params } => {
+                            SelectionOperation::PreciseProfileCut {
+                                params: params.clone(),
+                            }
                         }
                         FeatureOperation::OpenBoundary { params } => {
                             SelectionOperation::PreciseOpenBoundary {

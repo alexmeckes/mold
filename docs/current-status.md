@@ -29,10 +29,11 @@ precision already lost. Preserve authored f64 arithmetic and source coordinates.
 | Editable precise rounded details | That same source/control cycle passes with a capsule connector, rounded recess, blended boss tops/bases and segmented outer lip on CPU reference and Apple M5 Pro / Metal. Radius and sample-count edits restore exact baseline geometry/fields/roles; all checkpoints stay within 64 MiB. Rounded detail patches are bounded concentric samples; sharp rim corners use miter joins, without spherical or general rolling-ball support. | [Rounded report](../artifacts/precise-rounded-detailing/README.md), [exact paired summary](../artifacts/precise-rounded-detailing/summary.json) |
 | Precise revolutions, sweeps and matched lofts | Bounded authored f64 revolution, hollow profile sweep, matched multi-section loft and open-section sweep pass a persistent bent-intake edit cycle on CPU reference and Apple M5 Pro / Metal, including recovery and exact canonical baseline restoration. The five components include a shelled rail and mounting plate; fixed 0.125 interface gaps remain. Authored section clearances bound compensated precision, including uncapped loops and open hairpins. Its separated-assembly scope is historical; the connection milestone below establishes the joined duct. Analytic smooth-surface and performance acceptance remain unclaimed. | [Constructor report](../artifacts/precise-constructors/README.md), [exact paired summary](../artifacts/precise-constructors/summary.json) |
 | Precise boundary connections | All four frozen connection cases pass 24 edit/recovery stages on CPU reference and Apple M5 Pro / Metal. The original constructor intake retains its exact 16→24→16 collar cycle, eight-corner elbow, original dimensions/source surfaces and declared gap endpoints; added outer/inner strips join collar, elbow and transition into one closed hollow duct. Rail and mounting plate stay separate: three components total. Source corners/fields and physical diagonals are preserved; midpoint-stitch controls verify explicit bounded movement separately. The largest actual native state is 50,609,618 bytes; complete returned state uses compact JSON without pruning history or raising the 64 MiB limit. | [Connection report](../artifacts/precise-connections/README.md), [exact paired summary](../artifacts/precise-connections/summary.json) |
+| Precise plane and convex profile cuts | Three small fixtures pass full CPU/Metal recovery. The original intake baseline passes recovery; changed geometry, fields, export, initial checkpoints and eight invalid-command published-state checks pass. Changed full-native recovery, undo/redo and returned-intake continuation remain incomplete. | [Cutting report](../artifacts/precise-cutting/README.md), [exact summary](../artifacts/precise-cutting/summary.json) |
 | Drafted, stepped and hollow profile solids | Original enclosure cases and the wall edit pass CPU/Metal geometry and recovery checks. Overall acceptance remains partial: the combined wall/height/draft edit misses its frozen volume gate because of represented f32 error. | [Profile-solid verification](../artifacts/profile-solid-construction/verification.md), [precision diagnostic](../artifacts/profile-solid-construction/precision-diagnostic.json) |
 
 Precise feature stacks retain authored profile-solid, revolution, sweep and loft parameters,
-planar/rounded detail and rim controls, shell thickness/weights and proper rigid placement,
+planar/rounded detail and rim controls, cutting parameters, shell thickness/weights and proper rigid placement,
 regenerating the complete sequence
 atomically from immutable sources. [Profile constructors](precise-profile-solids.md)
 retain authored f64 boundaries without passing through ordinary f32 geometry;
@@ -59,6 +60,11 @@ successful doc-test groups for six crates. Its four paired CPU/Metal workflows
 pass all 24 stages, and 395 Python tests, strict Clippy and formatting pass.
 See the [connection report](../artifacts/precise-connections/README.md) for exact
 source, executor, review and recovery scope.
+
+The cutting workspace remainder passes 2,408 tests, with six ignored diagnostics
+and one stale capability assertion excluded. Its exact test-only correction and
+targeted rerun passed and are recorded separately; overlapping checks are not added into a
+unique-test total. Full original-intake recovery acceptance remains incomplete.
 
 Precise GLB export checks local f32 positions plus serialized placement transforms
 under mathematical f64 node evaluation. Its separate f32-consumer diagnostic does

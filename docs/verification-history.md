@@ -1,5 +1,32 @@
 # Recorded verification
 
+The [precise cutting report](../artifacts/precise-cutting/README.md) records
+plane trim, separated named bisect halves, read-only sections and bounded convex
+prismatic cuts. Three small fixtures complete CPU reference/Apple M5 Pro Metal
+edit-and-recovery workflows. The original joined-intake baseline completes full
+recovery; its changed geometry, source fields, export, initial two-transaction
+checkpoint and eight invalid-command published-state checks pass. Full native
+validation after those invalid commands, changed-state reopening, undo/redo and
+the returned-intake stage did not complete. The paired run was stopped; it does
+not establish full original-intake recovery acceptance. Exact retained scopes
+are in the [summary](../artifacts/precise-cutting/summary.json).
+
+Focused model/document/CLI/device checks, Python checks, strict Clippy, formatting
+and reference/actual-device smoke are recorded separately. The workspace
+remainder passes 2,408 tests with six ignored diagnostics and one stale capability
+assertion excluded, across 455 reported result groups. Root's exact three-name
+test expectation correction passed its targeted rerun; those records are separate;
+overlapping check counts are not combined into a unique-test total. Earlier
+failed and interrupted checks remain diagnostics.
+
+Clipping and topology planning run on the CPU. Final coalesced prism caps use
+original rational-ring predicates and coverage certificates; other caps/source
+fragments retain represented-f64 triangulation and strict publication checks.
+Configured GPU recipes transport anchored targets. The actual Metal post-cut
+section probe reuses the exact returned profile and frame; that separate probe
+does not establish intake native recovery. Optimization remains paused and no
+performance advantage is claimed.
+
 The [precise connection pass](../artifacts/precise-connections/README.md) adds
 boundary opening/capping with holes, conforming corner-preserving refinement,
 matched quad bridges and explicit seam stitching. Four cases pass all 24 stages

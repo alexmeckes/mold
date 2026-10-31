@@ -1,0 +1,6 @@
+{
+  "status": "passed",
+  "checked_local_targets": 679,
+  "errors": [],
+  "scope": "Changed documentation and retained README; local path existence, not anchor validation"
+}

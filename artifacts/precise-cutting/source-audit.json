@@ -1,0 +1,17 @@
+{
+  "scope": "Post-stop audit, not completion of the interrupted driver guard",
+  "runtime_sources_unchanged": true,
+  "post_stop_changes": [
+    "crates/mesh-cli/src/precise_session.rs",
+    "docs/README.md",
+    "docs/agent-guide.md",
+    "docs/current-status.md",
+    "docs/precise-cutting.md",
+    "docs/precise-feature-stack.md",
+    "docs/verification-history.md",
+    "scripts/README.md"
+  ],
+  "cli_test_change": "Exact three-name cfg(test) expectation insertion",
+  "test_patch_sha256": "022b454093a9da76a900e5bb1589b0d53a934fadbaebdfe4035b106d78bf1977",
+  "binary_sha256": "fcfa245a339c3d3bc9583da7b1974a1696f5c5f659be37c4e8fb4d397517188f"
+}

@@ -59,6 +59,12 @@ pub struct PreciseDocumentV1 {
     state: State,
 }
 #[derive(Serialize, schemars::JsonSchema)]
+pub struct SectionReport {
+    pub source_revision: u64,
+    #[serde(flatten)]
+    pub section: precise::cutting::SectionReport,
+}
+#[derive(Serialize, schemars::JsonSchema)]
 pub struct SurfaceFitSampleBinding {
     pub kind: String,
     pub index: usize,
@@ -386,6 +392,22 @@ impl PreciseDocumentV1 {
     pub fn resolve(&self, t: &program::Target) -> Result<Selection> {
         target(&self.state.content, t)
     }
+    /// Extract reusable f64 sections without executing recipes or changing any state.
+    pub fn inspect_section(
+        &self,
+        t: &program::Target,
+        plane: &precise::cutting::Plane,
+    ) -> Result<SectionReport> {
+        let faces = cutting_target(&self.state.content, t)?;
+        Ok(SectionReport {
+            source_revision: self.revision(),
+            section: model(precise::cutting::inspect_section(
+                &self.state.content.mesh,
+                &faces,
+                plane,
+            ))?,
+        })
+    }
     /// Read-only CPU planning diagnostics; does not execute on the configured GPU.
     pub fn inspect_fairing(
         &self,
@@ -675,6 +697,27 @@ impl PreciseDocumentV1 {
             } = command
             {
                 match operation {
+                    SelectionOperation::PrecisePlaneTrim { params } => {
+                        let faces = cutting_target(&c, t)?;
+                        Some((
+                            precise::cutting::plan_trim(&c.mesh, &faces, params),
+                            output_prefix,
+                        ))
+                    }
+                    SelectionOperation::PrecisePlaneBisect { params } => {
+                        let faces = cutting_target(&c, t)?;
+                        Some((
+                            precise::cutting::plan_bisect(&c.mesh, &faces, params),
+                            output_prefix,
+                        ))
+                    }
+                    SelectionOperation::PreciseProfileCut { params } => {
+                        let faces = cutting_target(&c, t)?;
+                        Some((
+                            precise::cutting::plan_profile_cut(&c.mesh, &faces, params),
+                            output_prefix,
+                        ))
+                    }
                     SelectionOperation::PreciseOpenBoundary { params } => {
                         let faces = connection_target(&c, t, EntityKind::Face)?;
                         let faces = faces.into_iter().map(FaceId).collect::<Vec<_>>();
@@ -1261,7 +1304,7 @@ fn detail_target_faces(content: &PreciseContentV1, t: &program::Target) -> Resul
         .collect()
 }
 
-// Connection histories retain every private plan and replay branch. Whitespace
+// Connection and cutting histories retain every private plan and replay branch. Whitespace
 // may be omitted to fit the established byte bound; the schema, canonical
 // checksum, complete state and validation are identical. Earlier capabilities
 // retain their established pretty encoding, including byte-exact round trips.
@@ -1274,7 +1317,7 @@ fn encode_checkpoint(envelope: &Envelope, limit: u64) -> Result<String> {
         .payload
         .required_capabilities
         .iter()
-        .any(|cap| cap == "precise_connections_v1")
+        .any(|cap| cap == "precise_connections_v1" || cap == "precise_cutting_v1")
     {
         let compact = serde_json::to_string(envelope)?;
         if compact.len() as u64 <= limit {
@@ -1282,6 +1325,25 @@ fn encode_checkpoint(envelope: &Envelope, limit: u64) -> Result<String> {
         }
     }
     Err(invalid("precise checkpoint exceeds 64 MiB bound"))
+}
+
+fn cutting_target(content: &PreciseContentV1, t: &program::Target) -> Result<Vec<FaceId>> {
+    if t.entity_kind != EntityKind::Face
+        || t.min_count == 0
+        || t.max_count > precise::cutting::MAX_SOURCE_FACES
+    {
+        return Err(invalid(
+            "precise cutting requires a bounded count-checked complete component face target",
+        ));
+    }
+    target(content, t)?
+        .entities
+        .into_iter()
+        .map(|e| match e {
+            EntityRef::Face(face) => Ok(face),
+            _ => Err(invalid("precise cutting target requires faces")),
+        })
+        .collect()
 }
 
 fn connection_target(
@@ -1327,6 +1389,11 @@ fn required_capabilities(s: &State) -> Vec<String> {
                 }
                 required.insert(
                     match f.operation {
+                        crate::precise_features::FeatureOperation::PlaneTrim { .. }
+                        | crate::precise_features::FeatureOperation::PlaneBisect { .. }
+                        | crate::precise_features::FeatureOperation::ProfileCut { .. } => {
+                            "precise_cutting_v1"
+                        }
                         crate::precise_features::FeatureOperation::RoundedSolidDetail {
                             ..
                         }
@@ -1369,6 +1436,13 @@ fn required_capabilities(s: &State) -> Vec<String> {
         if entry.plans.iter().any(|plan| {
             plan.geometry_checks
                 .iter()
+                .any(|check| matches!(check, precise::PreciseGeometryCheckV1::CutPlacement { .. }))
+        }) {
+            required.insert("precise_cutting_v1".to_string());
+        }
+        if entry.plans.iter().any(|plan| {
+            plan.geometry_checks
+                .iter()
                 .any(|check| matches!(check, precise::PreciseGeometryCheckV1::StitchMotion { .. }))
         }) {
             required.insert("precise_connections_v1".to_string());
@@ -1402,6 +1476,11 @@ fn required_capabilities(s: &State) -> Vec<String> {
             }
             if let Command::ApplyToTarget { operation, .. } = command {
                 match operation {
+                    SelectionOperation::PrecisePlaneTrim { .. }
+                    | SelectionOperation::PrecisePlaneBisect { .. }
+                    | SelectionOperation::PreciseProfileCut { .. } => {
+                        required.insert("precise_cutting_v1".to_string());
+                    }
                     SelectionOperation::PreciseRoundedSolidDetail { .. }
                     | SelectionOperation::PreciseRimFillet { .. } => {
                         required.insert("precise_rounded_solid_detailing_v1".to_string());
@@ -2021,3 +2100,7 @@ mod feature_tests;
 #[cfg(test)]
 #[path = "precise_connections_tests.rs"]
 mod connection_tests;
+
+#[cfg(test)]
+#[path = "precise_cutting_tests.rs"]
+mod cutting_tests;

@@ -90,7 +90,8 @@ Choose the precision and editing path explicitly:
   thickness/weights, rigid placement, [planar solid details](docs/precise-solid-detailing.md),
   [sampled rounded details](docs/precise-rounded-detailing.md),
   [revolutions, sweeps and matched lofts](docs/precise-constructors.md),
-  and [bounded boundary connections](docs/precise-connections.md),
+  [bounded boundary connections](docs/precise-connections.md), and
+  [plane and convex profile cuts](docs/precise-cutting.md),
   regenerating atomically from immutable sources. Bounded parameter batches update
   coupled controls in one regeneration. They are separate from ordinary Scalar programs.
 

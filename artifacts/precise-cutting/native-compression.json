@@ -1,0 +1,25 @@
+{
+  "status": "verified",
+  "files": [
+    {
+      "original_path": "artifacts/local/precise-cutting-accepted-20261031-a/reference/intake/changed/model.precise.json",
+      "original_bytes": 23188711,
+      "original_sha256": "df9ea81752b4a1788f438e78a4d7a9224b8ed5b0dc95722ab6b275f8be7bfe3a",
+      "gzip_path": "artifacts/local/precise-cutting-accepted-20261031-a/reference/intake/changed/model.precise.json.gz",
+      "gzip_bytes": 2134797,
+      "gzip_sha256": "821ff7d4bfb1718ce956a203c65f8f4ac9de9f72ee6ec44d002e2b2590296126",
+      "byte_exact_decompression_verified": true,
+      "raw_duplicate_removed": true
+    },
+    {
+      "original_path": "artifacts/local/precise-cutting-accepted-20261031-a/gpu/intake/changed/model.precise.json",
+      "original_bytes": 23191271,
+      "original_sha256": "90e2f2abe951d2c63805244ba1a531b11505e8524a98c4d9db065dc9f314bceb",
+      "gzip_path": "artifacts/local/precise-cutting-accepted-20261031-a/gpu/intake/changed/model.precise.json.gz",
+      "gzip_bytes": 2135689,
+      "gzip_sha256": "6e6fa6e685664eed79240d04f2a214ab101548440e4881fb3b80c04a989c8bb6",
+      "byte_exact_decompression_verified": true,
+      "raw_duplicate_removed": true
+    }
+  ]
+}

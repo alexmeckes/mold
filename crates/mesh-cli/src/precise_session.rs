@@ -134,6 +134,7 @@ pub(super) fn is_precise(r: &Request) -> bool {
         r,
         Request::PreciseBegin { .. }
             | Request::PreciseInspect {}
+            | Request::PreciseInspectSection { .. }
             | Request::PreciseInspectFeatures { .. }
             | Request::PreciseInspectFairing { .. }
             | Request::PreciseInspectSurfaceFit { .. }
@@ -187,6 +188,14 @@ pub(super) fn execute(s: &mut Session, r: Request) -> Result<Value> {
             inspect(s)?
         }
         Request::PreciseInspect {} => inspect(s)?,
+        Request::PreciseInspectSection {
+            expected_revision,
+            target,
+            plane,
+        } => {
+            guard(s, expected_revision)?;
+            json!({"geometry":"precise_polygon_mesh_v1","document_id":doc(s)?.id(),"revision":expected_revision,"executor":"cpu_inspection","published":false,"report":doc(s)?.inspect_section(&target, &plane)?})
+        }
         Request::PreciseInspectFeatures { expected_revision } => {
             guard(s, expected_revision)?;
             json!({"geometry":"precise_polygon_mesh_v1","document_id":doc(s)?.id(),"revision":expected_revision,"executor":"cpu_inspection","published":false,"report":feature_stack_report(doc(s)?)})
@@ -447,21 +456,22 @@ pub(crate) fn feature_stack_metadata() -> Value {
         "native_capability":"precise_feature_stack_v1",
         "document_command":"precise_feature_stack",
         "inspection":"precise_inspect_features",
-        "actions":["edit_open_boundary","edit_cap_boundary","edit_resample_boundary","edit_bridge_loops","edit_stitch_loops","edit_revolve","edit_profile_sweep","edit_loft","edit_open_sweep","define","edit_shell","edit_place","edit_profile_solid","edit_solid_detail","edit_rim_chamfer","edit_rounded_solid_detail","edit_rim_fillet","edit_batch"],
-        "operations":["open_boundary","cap_boundary","resample_boundary","bridge_loops","stitch_loops","revolve","profile_sweep","loft","open_sweep","quad_shell","place","profile_solid","solid_detail","rim_chamfer","rounded_solid_detail","rim_fillet"],
+        "actions":["edit_plane_trim","edit_plane_bisect","edit_profile_cut","edit_open_boundary","edit_cap_boundary","edit_resample_boundary","edit_bridge_loops","edit_stitch_loops","edit_revolve","edit_profile_sweep","edit_loft","edit_open_sweep","define","edit_shell","edit_place","edit_profile_solid","edit_solid_detail","edit_rim_chamfer","edit_rounded_solid_detail","edit_rim_fillet","edit_batch"],
+        "operations":["plane_trim","plane_bisect","profile_cut","open_boundary","cap_boundary","resample_boundary","bridge_loops","stitch_loops","revolve","profile_sweep","loft","open_sweep","quad_shell","place","profile_solid","solid_detail","rim_chamfer","rounded_solid_detail","rim_fillet"],
         "maximum_features":32,
         "batch_edits":{"action":"edit_batch","maximum_edits":32,"minimum_edits":1,"distinct_feature_names":true,"native_capability":"precise_feature_batch_edits_v1","semantics":"nonrecursive typed parameter edits use existing single-edit kind/profile/domain guards; all controls update on one private stack before one complete regeneration; invalid updates or geometry publish nothing; individual action envelopes and semantics remain supported"},
         "maximum_expanded_operations_per_transaction":256,
         "names":"unique names without dots or a leading $; feature namespaces must not collide with immutable source selections or outputs",
         "source":"define captures the current precise f64 mesh, named selections and outputs as an immutable source; every edit regenerates all ordered features from that source",
         "profile_constructor":"profile_solid requires no target; authored f64 profile outer and named holes are immutable; complete draft height/top_offset, stepped stations, or hollow stations/wall/floor regenerate atomically without ordinary f32 widening",
+        "cutting":"plane_trim/plane_bisect/profile_cut require a bounded count-checked complete closed oriented face component; f64 plane controls, separation, same-corner profile coordinates, direction and depth edit atomically. Keep side, cap policy, material, profile corner domain, operation kind and targets remain immutable. Section extraction is a read-only precise_inspect_section command returning source revision, ordered world-space loops, reusable local f64 ProfileSource and source face ancestry; it is not an ordinary Scalar program action.",
         "connections":"open_boundary uses a count-checked face target; cap_boundary/resample_boundary use count-checked edge targets; bridge_loops/stitch_loops additionally retain an immutable second edge target. Exact authored anchors order all disjoint loops; second correspondence is reversed and shifted by declared seam offsets. Anchor-array domains, targets, operation kind and stitch placement policy remain immutable; complete parameters (including conforming resample count) edit atomically with upstream constructor controls.",
         "constructors":"revolve/profile_sweep/loft/open_sweep require no target; immutable authored f64 source points, rings and ordered sections; complete same-kind parameters regenerate atomically; path station and loft section counts remain fixed during edits; no ordinary Scalar program conversion",
-        "targets":"shell/place/solid_detail/rim_chamfer/rounded_solid_detail/rim_fillet require count-checked named/output face targets and bounded union/intersection/difference operands; spatial face queries are unsupported; later features may depend on earlier named feature output roles; every regeneration resolves and count-checks targets again",
+        "targets":"plane_trim/plane_bisect/profile_cut/shell/place/solid_detail/rim_chamfer/rounded_solid_detail/rim_fillet require count-checked named/output face targets and bounded union/intersection/difference operands; spatial face queries are unsupported; later features may depend on earlier named feature output roles; every regeneration resolves and count-checks targets again",
         "weights":"positive finite f64 values on a vertex target resolved once against the immutable source; values follow ascending source vertex IDs; edits replace values on exactly that frozen domain",
         "placement":"finite authored f64 proper rigid rotation and translation; matrix orthonormal and determinant +1 within 1e-12; edits replace placement relative to the immutable regenerated input",
         "ids":"regeneration allocates fresh generated IDs above the document highwater; output roles and named selections are revision-scoped; clients must preserve lossless u64 values",
-        "restrictions":"only complete same-kind connection parameters, shell thickness/weight values, complete placement parameters, complete same-kind constructor parameters, complete same-kind solid detail parameters, rim chamfer width, rounded detail dimensions/radii/sampling and rim fillet radius/sampling may be edited; all constructor source profiles, ordered sections and sweep station counts are immutable; detail profiles explicitly replaceable with the same corner count; names, order, all primary/secondary targets, number of paired connection loops and anchor-array domains, stitch placement policy, shell placement and weight domains remain fixed; active stacks reject all non-stack document commands, including selection mutations, direct geometry edits and replacement definitions",
+        "restrictions":"only complete same-kind cutting parameters under immutable side/cap/material/profile-domain guards, complete same-kind connection parameters, shell thickness/weight values, complete placement parameters, complete same-kind constructor parameters, complete same-kind solid detail parameters, rim chamfer width, rounded detail dimensions/radii/sampling and rim fillet radius/sampling may be edited; all constructor source profiles, ordered sections and sweep station counts are immutable; detail profiles explicitly replaceable with the same corner count; names, order, all primary/secondary targets, number of paired connection loops and anchor-array domains, stitch placement policy, shell placement and weight domains remain fixed; active stacks reject all non-stack document commands, including selection mutations, direct geometry edits and replacement definitions",
         "solid_detail":"authored f64 world-space profile points; pocket depth, pad height and physical rim/top chamfer edit as complete same-kind parameters; optional complete detail profile replacement preserves corner count; through requires a separate immutable count-checked exit face target; both face targets contain 1..=64 planar tri/quad faces",
         "rounded_solid_detail":"authored f64 four-corner rectangular profile with corner_radius and corner_segments; equality at half the short edge creates a slot; complete same-kind pocket/pad/through parameters edit dimensions, rim/base radii and segments; optional complete profile replacement preserves authored corner count; targets and exit remain immutable, while sample counts regenerate topology under downstream target guards",
         "rim_fillet":"planar cap/rim with straight side walls; boundary outer/inner stays fixed; complete radius and segment controls regenerate bounded physical circular bands with connected miter corner patches",
@@ -472,14 +482,15 @@ pub(crate) fn feature_stack_metadata() -> Value {
     })
 }
 fn capability_metadata(active: bool) -> Value {
-    let mut metadata = json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_open_boundary","precise_cap_boundary","precise_resample_boundary","precise_bridge_loops","precise_stitch_loops","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_solid_detail","precise_rim_chamfer","precise_rounded_solid_detail","precise_rim_fillet"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components; precise_profile_solid takes immutable authored binary64 XY loops directly without f32 source widening","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect","precise_inspect_features","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_surface_fit_conflicts","precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit","precise_inspect_influence","precise_get_mesh","precise_export_glb","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit","apply_to_target:precise_quad_shell","apply_to_target:precise_place","apply_to_target:precise_open_boundary","apply_to_target:precise_cap_boundary","apply_to_target:precise_resample_boundary","apply_to_target:precise_bridge_loops","apply_to_target:precise_stitch_loops","apply_to_target:precise_solid_detail","apply_to_target:precise_rim_chamfer","apply_to_target:precise_rounded_solid_detail","apply_to_target:precise_rim_fillet","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_feature_stack"],"subdivision":true,"shell":true,"export":true,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]});
+    let mut metadata = json!({"schema_version":1,"capability":"precise_polygon_mesh_v1","active":active,"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_plane_trim","precise_plane_bisect","precise_profile_cut","precise_open_boundary","precise_cap_boundary","precise_resample_boundary","precise_bridge_loops","precise_stitch_loops","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_solid_detail","precise_rim_chamfer","precise_rounded_solid_detail","precise_rim_fillet"],"target_sources":["named","output","query:face_bounds","query:edge_bounds","query:vertex_bounds","union","intersection","difference"],"source_requirement":"operation-specific; dimensional_profile_junction requires unchanged original coordinates exactly representable as f32, background_mapping normal_offset, background_normal area_weighted_geometric, immutable background and physical bands on every incoming section; subdivide accepts validated canonical f64 complete components; precise_profile_solid takes immutable authored binary64 XY loops directly without f32 source widening","representation":"f64 logical positions; configured executor returns compensated f32 local-addition sum and roundoff; host decodes immutable f64 anchor + (f64(sum) + f64(roundoff))","supported_commands":["precise_inspect_section","precise_inspect","precise_inspect_features","precise_inspect_fairing","precise_inspect_surface_fit","precise_inspect_surface_fit_conflicts","precise_start_surface_fit","precise_poll_surface_fit","precise_cancel_surface_fit","precise_inspect_influence","precise_get_mesh","precise_export_glb","precise_resolve","precise_apply","precise_prepare","precise_commit","precise_discard","precise_undo","precise_redo","precise_save","precise_load","capabilities","schema","describe_operation","describe_command"],"supported_document_commands":["operation:dimensional_profile_junction","operation:subdivide","operation:boundary_blending_rows","operation:subdivision_constrained_fair","operation:subdivision_surface_fit","set_selection","select_output","select_target:named/output/spatial_bounds","apply_to_target:dimensional_profile_junction","apply_to_target:subdivide","apply_to_target:boundary_blending_rows","apply_to_target:subdivision_constrained_fair","apply_to_target:subdivision_surface_fit","apply_to_target:precise_quad_shell","apply_to_target:precise_place","apply_to_target:precise_plane_trim","apply_to_target:precise_plane_bisect","apply_to_target:precise_profile_cut","apply_to_target:precise_open_boundary","apply_to_target:precise_cap_boundary","apply_to_target:precise_resample_boundary","apply_to_target:precise_bridge_loops","apply_to_target:precise_stitch_loops","apply_to_target:precise_solid_detail","apply_to_target:precise_rim_chamfer","apply_to_target:precise_rounded_solid_detail","apply_to_target:precise_rim_fillet","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_feature_stack"],"subdivision":true,"shell":true,"export":true,"programs":false,"maximum_retained_transactions":4096,"maximum_commands_per_transaction":256,"maximum_named_selections":4096,"maximum_named_outputs":4096,"maximum_checkpoint_bytes":67108864,"unsupported_commands":"rejected; no conversion to legacy mesh","entry_commands":["precise_begin","precise_load"]});
+    metadata["cutting"] = json!({"native_capability":"precise_cutting_v1","inspection":"precise_inspect_section","read_only_inspection":true,"maximum_source_faces":mesh_model::precise::cutting::MAX_SOURCE_FACES,"maximum_source_triangles":mesh_model::precise::cutting::MAX_SOURCE_TRIANGLES,"maximum_working_corners":32768,"maximum_reusable_profile_total_corners":64,"target":"count-checked complete closed oriented face component","programs":false});
     metadata["feature_stack"] = feature_stack_metadata();
     metadata
 }
 pub(super) fn capabilities(s: &Session) -> Value {
     let metadata = capability_metadata(s.precise.is_some());
     if let Some(d) = &s.precise {
-        json!({"schema_version":1,"document_id":d.id(),"revision":d.revision(),"geometry":"precise_polygon_mesh_v1","backend":Executor::backend_name(&s.backend),"adapter":s.backend.adapter_info(),"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_open_boundary","precise_cap_boundary","precise_resample_boundary","precise_bridge_loops","precise_stitch_loops","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_solid_detail","precise_rim_chamfer","precise_rounded_solid_detail","precise_rim_fillet"],"queries":["face_bounds","edge_bounds","vertex_bounds"],"precise_geometry":metadata})
+        json!({"schema_version":1,"document_id":d.id(),"revision":d.revision(),"geometry":"precise_polygon_mesh_v1","backend":Executor::backend_name(&s.backend),"adapter":s.backend.adapter_info(),"operations":["dimensional_profile_junction","subdivide","boundary_blending_rows","subdivision_constrained_fair","subdivision_surface_fit","precise_quad_shell","precise_place","precise_plane_trim","precise_plane_bisect","precise_profile_cut","precise_open_boundary","precise_cap_boundary","precise_resample_boundary","precise_bridge_loops","precise_stitch_loops","precise_revolve","precise_profile_sweep","precise_loft","precise_open_sweep","precise_profile_solid","precise_solid_detail","precise_rim_chamfer","precise_rounded_solid_detail","precise_rim_fillet"],"queries":["face_bounds","edge_bounds","vertex_bounds"],"precise_geometry":metadata})
     } else {
         let mut v = crate::capabilities::describe(&s.document, &s.backend);
         v["precise_geometry"] = metadata;
@@ -487,6 +498,35 @@ pub(super) fn capabilities(s: &Session) -> Value {
     }
 }
 pub(super) fn describe_operation(s: &Session, operation: &str) -> Result<Value> {
+    if matches!(
+        operation,
+        "precise_plane_trim" | "precise_plane_bisect" | "precise_profile_cut"
+    ) {
+        let selection_schema = mesh_document::schema::focused_schema(
+            &serde_json::to_value(schemars::schema_for!(mesh_document::SelectionOperation))?,
+            "kind",
+            operation,
+        )
+        .ok_or("missing precise cutting selection schema")?;
+        return Ok(json!({
+            "schema_version":1,"operation":operation,"geometry":"precise_polygon_mesh_v1",
+            "requires_precise_session":true,"preflight_supported":false,
+            "contract":{
+                "selection":"bounded count-checked complete closed oriented face component; subsets and partial components reject",
+                "parameters":"authored f64 plane origin and nonzero normal; trim keep positive or negative and explicit cap boolean; bisect positive finite total separation shared equally along normalized plane normal; profile cut strictly convex exactly planar 3..32 world-space corners, positive parallel direction and positive finite physical depth",
+                "native_capability":"precise_cutting_v1",
+                "constraints":["source coordinates, represented source facets, precision, attribute, contact and resource guards remain enforced", "plane trim keeps exactly one side; bisect retains distinct positive and negative named halves with explicit separation", "capped hollow sections preserve holes; generated caps triangulate ordered regions rather than filling bores", "profile cut requires a convex planar profile and a bounded prism intersecting source facets in the final prism; interior-only cavities and whole-solid removal reject; multi-facet cut is validated atomically", "feature edits preserve targets, operation kind, keep side, cap policy, material and profile corner domain; invalid updates publish nothing"],
+                "limits":{"source_faces":mesh_model::precise::cutting::MAX_SOURCE_FACES,"source_triangles":mesh_model::precise::cutting::MAX_SOURCE_TRIANGLES,"profile_corners":[3,32],"section_loops":64,"section_loop_corners":[3,128],"holes_per_cap":16,"fragments":8192,"working_corners":32768,"reusable_profile_total_outer_and_hole_corners":64,"generated_positions":8192,"output_faces":8192,"exact_work_steps":4000000,"rational_numerator_or_denominator_bits":4096},
+                "numerical_contract":{"predicates":"exact binary64 rational clipping and correspondence; coordinates round once to binary64 and distinct exact vertices must remain distinct; rational-to-binary64 coordinate error is at most 1e-12 times the minimum source/final triangle feature scale","construction":"immutable authored f64 anchors and zero-offset executor recipes; retained source-bound CutPlacement binds complete source, recipes, roles and provenance, reconstructs the complete expected candidate and requires bitwise exact decoded mesh equality","maximum_rational_to_f64_coordinate_error_to_min_source_final_feature_ratio":1e-12,"maximum_recipe_coordinate_error_to_scale_ratio":1e-12,"section_profile_frame_roundtrip_error_to_source_feature_ratio":1e-12,"contacts":"coplanar cutter/source facets, branching or touching sections, unsupported source topology, collapsed shifts and output collisions reject"},
+                "face_roles":["faces","positive","negative","caps","walls","untouched"],
+                "attribute_policy":"retained facets preserve source fields; split corners interpolate represented source charts; generated cap and cut walls use declared material, flat shading and independent triangle UV0/UV1 charts with sampled colors; inconsistent optional channels or ambiguous incoming/outgoing cap-boundary colors reject; new cap chart edges force seam=true while preserving inherited crease weights",
+                "vertex_policy":"prune selected-source vertices newly unused by any face; retain preexisting and unrelated isolated vertices",
+                "inspection":{"command":"precise_inspect_section","read_only":true,"source_revision":true,"result":"ordered world-space outer/hole loops, frame, constructor-usable local f64 ProfileSource and source face ancestry","reuse_domain":"exact-collinear construction stations removed; each region has at most 64 total outer and hole physical corners, at most 16 holes"},
+                "feature_stack":feature_stack_metadata()
+            },
+            "schemas":{"selection_operation":selection_schema,"operation":Value::Null,"program_edit":Value::Null,"program_action":Value::Null}
+        }));
+    }
     if matches!(
         operation,
         "precise_open_boundary"
@@ -2106,6 +2146,9 @@ mod tests {
                 "subdivision_surface_fit",
                 "precise_quad_shell",
                 "precise_place",
+                "precise_plane_trim",
+                "precise_plane_bisect",
+                "precise_profile_cut",
                 "precise_open_boundary",
                 "precise_cap_boundary",
                 "precise_resample_boundary",
@@ -2257,5 +2300,97 @@ mod tests {
                 .unwrap()
                 .contains("exactly representable as f32")
         );
+    }
+}
+
+#[cfg(test)]
+mod cutting_protocol_tests {
+    use super::*;
+    fn request(s: &mut Session, value: Value) -> Result<Value> {
+        s.execute(serde_json::from_value(value)?)
+    }
+    fn target(name: &str, min: usize, max: usize) -> Value {
+        json!({"source":{"kind":"named","name":name},"entity_kind":"face","min_count":min,"max_count":max})
+    }
+    #[test]
+    fn precise_cutting_discovery_and_section_inspection_are_read_only() {
+        let mut s = Session::new(true).unwrap();
+        for operation in [
+            "precise_plane_trim",
+            "precise_plane_bisect",
+            "precise_profile_cut",
+        ] {
+            let description = s
+                .execute(Request::DescribeOperation {
+                    operation: operation.into(),
+                })
+                .unwrap();
+            assert_eq!(
+                description["contract"]["native_capability"],
+                "precise_cutting_v1"
+            );
+            assert_eq!(
+                description["schemas"]["selection_operation"]["properties"]["kind"]["const"],
+                operation
+            );
+            assert!(description["schemas"]["program_action"].is_null());
+            assert!(description["schemas"]["program_edit"].is_null());
+            assert_eq!(description["contract"]["limits"]["working_corners"], 32768);
+            assert_eq!(
+                description["contract"]["limits"]["reusable_profile_total_outer_and_hole_corners"],
+                64
+            );
+            assert_eq!(
+                description["contract"]["numerical_contract"]["maximum_rational_to_f64_coordinate_error_to_min_source_final_feature_ratio"],
+                1e-12
+            );
+            assert!(
+                s.execute(Request::Capabilities {}).unwrap()["precise_only_operations"][operation]
+                    .is_object()
+            );
+        }
+        let description = s
+            .execute(Request::DescribeCommand {
+                command_name: "precise_inspect_section".into(),
+            })
+            .unwrap();
+        assert!(description["result_payload_schema"].is_object());
+        assert_eq!(description["payload_field"], "report");
+        s.execute(Request::PreciseBegin {
+            expected_revision: 0,
+        })
+        .unwrap();
+        request(&mut s,json!({"command":"precise_apply","request_id":"body","expected_revision":0,"commands":[{"command":"precise_profile_solid","profile":{"outer":[[-2.,-2.],[2.,-2.],[2.,2.],[-2.,2.]],"holes":[{"name":"bore","points":[[-1.,-1.],[-1.,1.],[1.,1.],[1.,-1.]]}],"material":7,"shading":"flat","uv1":true},"params":{"kind":"draft","height":2.,"top_offset":0.},"output_prefix":"body"}]})).unwrap();
+        let before = s.precise.as_ref().unwrap().to_json().unwrap();
+        let plane = json!({"origin":[0.,0.,0.75],"normal":[0.,0.,1.]});
+        let inspected=request(&mut s,json!({"command":"precise_inspect_section","expected_revision":1,"target":target("body.faces",1,128),"plane":plane})).unwrap();
+        assert_eq!(inspected["published"], false);
+        assert_eq!(inspected["executor"], "cpu_inspection");
+        assert_eq!(inspected["report"]["source_revision"], 1);
+        assert_eq!(inspected["report"]["regions"].as_array().unwrap().len(), 1);
+        assert_eq!(
+            inspected["report"]["regions"][0]["profile"]["holes"]
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(s.precise.as_ref().unwrap().to_json().unwrap(), before);
+        assert!(request(&mut s,json!({"command":"precise_inspect_section","expected_revision":0,"target":target("body.faces",1,128),"plane":plane})).is_err());
+        assert!(request(&mut s,json!({"command":"precise_inspect_section","expected_revision":1,"target":target("body.outer_walls",1,128),"plane":plane})).is_err());
+        assert_eq!(s.precise.as_ref().unwrap().to_json().unwrap(), before);
+        let profile = inspected["report"]["regions"][0]["profile"].clone();
+        let reused: mesh_model::precise::profile_solid::ProfileSource =
+            serde_json::from_value(profile).unwrap();
+        assert_eq!(reused.holes.len(), 1);
+        let discovery = s.execute(Request::Capabilities {}).unwrap();
+        assert_eq!(
+            discovery["precise_geometry"]["cutting"]["native_capability"],
+            "precise_cutting_v1"
+        );
+        let schema = s.execute(Request::Schema {}).unwrap().to_string();
+        assert!(schema.contains("precise_inspect_section"));
+        assert!(schema.contains("edit_plane_trim"));
+        assert!(schema.contains("edit_profile_cut"));
     }
 }

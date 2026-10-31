@@ -117,6 +117,9 @@ where
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PreciseGeometryCheckV1 {
+    CutPlacement {
+        check: Box<cutting::CutPlacementCheck>,
+    },
     /// Retained original endpoints for exact decoded seam-placement motion bounds.
     StitchMotion {
         check: connections::StitchMotionCheck,
@@ -174,6 +177,7 @@ pub struct PreciseAuditV1 {
 pub mod blending;
 pub mod connections;
 pub mod constructors;
+pub mod cutting;
 mod deformation;
 mod dimensional;
 pub mod export;
@@ -378,6 +382,9 @@ pub fn validate_plan(plan: &PreciseOperationPlanV1) -> Result<(), ModelError> {
     validate(&plan.source)?;
     validate(&plan.topology)?;
     for check in &plan.geometry_checks {
+        if let PreciseGeometryCheckV1::CutPlacement { check } = check {
+            cutting::check_binding(plan, check)?;
+        }
         if let PreciseGeometryCheckV1::StitchMotion { check } = check {
             connections::check_stitch_motion_binding(&plan.source, &plan.topology, check)?;
         }

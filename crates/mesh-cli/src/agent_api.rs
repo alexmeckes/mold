@@ -309,6 +309,9 @@ pub fn describe_command(name: &str) -> Result<Value> {
     let request = mesh_document::schema::focused_schema(&schema, "command", name)
         .ok_or("unknown command name")?;
     let response = match name {
+        "precise_inspect_section" => {
+            serde_json::to_value(schemars::schema_for!(mesh_document::precise::SectionReport))?
+        }
         "precise_inspect_features" => serde_json::to_value(schemars::schema_for!(
             crate::precise_session::FeatureStackReport
         ))?,
@@ -371,7 +374,10 @@ pub fn describe_command(name: &str) -> Result<Value> {
         }
         _ => Value::Null,
     };
-    let mut description = json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"precise_inspect_features"|"inspect_program_profile"|"inspect_program_open_section"|"inspect_program_path"|"inspect_program_curve"|"save_current"|"inspect_surface_support"|"inspect_assembly_clearance"|"precise_export_glb"|"precise_inspect_influence"|"precise_inspect_surface_fit"|"precise_inspect_surface_fit_conflicts"|"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"});
+    let mut description = json!({"schema_version":1,"command":name,"request_schema":request,"result_payload_schema":response,"payload_field":match name {"precise_inspect_section"|"precise_inspect_features"|"inspect_program_profile"|"inspect_program_open_section"|"inspect_program_path"|"inspect_program_curve"|"save_current"|"inspect_surface_support"|"inspect_assembly_clearance"|"precise_export_glb"|"precise_inspect_influence"|"precise_inspect_surface_fit"|"precise_inspect_surface_fit_conflicts"|"preflight"=>Some("report"),"inspect_preview"=>Some("difference"),"apply"|"commit"=>Some("receipt"),_=>None},"response_envelope":"ok:true,result or ok:false,error,diagnostic,revision; null payload schema means not yet published"});
+    if name == "precise_inspect_section" {
+        description["execution"] = json!({"requires_precise_session":true,"read_only":true,"executor":"cpu_inspection","published":false,"revision_guard":"expected_revision must equal current precise revision","target":"count-checked complete closed oriented face components","result":"frame, ordered world-space outer/hole loops, constructor-usable local f64 ProfileSource and source face ancestry","reuse_domain":"exact-collinear construction stations removed; each region has at most 64 total outer and hole physical corners and at most 16 holes","profile_attributes":"geometry-only resource: material 0, flat shading, no colors or UV1; semantic hole names are section_hole_I in ordered loop correspondence"});
+    }
     if matches!(
         name,
         "precise_apply" | "precise_prepare" | "precise_inspect_features"

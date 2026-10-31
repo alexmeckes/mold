@@ -143,6 +143,7 @@ impl Session {
             | Request::PreciseCancelSurfaceFit { .. }
             | Request::PreciseInspectInfluence { .. }
             | Request::PreciseInspect {}
+            | Request::PreciseInspectSection { .. }
             | Request::PreciseInspectFeatures { .. }
             | Request::PreciseGetMesh {}
             | Request::PreciseExportGlb { .. }
@@ -297,6 +298,9 @@ impl Session {
                 )?;
                 bundle["schemas"]["precise_content_v1"] = serde_json::to_value(
                     schemars::schema_for!(mesh_document::precise::PreciseContentV1),
+                )?;
+                bundle["schemas"]["precise_section_report"] = serde_json::to_value(
+                    schemars::schema_for!(mesh_document::precise::SectionReport),
                 )?;
                 bundle["schemas"]["precise_feature_stack_report"] = serde_json::to_value(
                     schemars::schema_for!(precise_session::FeatureStackReport),

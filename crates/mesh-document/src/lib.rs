@@ -1071,6 +1071,15 @@ pub enum SelectionOperation {
         distance: f32,
     },
     DeleteFaces {},
+    PrecisePlaneTrim {
+        params: mesh_model::precise::cutting::TrimParams,
+    },
+    PrecisePlaneBisect {
+        params: mesh_model::precise::cutting::BisectParams,
+    },
+    PreciseProfileCut {
+        params: mesh_model::precise::cutting::ProfileCutParams,
+    },
     PreciseOpenBoundary {
         params: mesh_model::precise::connections::OpenParams,
     },
@@ -4022,7 +4031,10 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             }
         }
         SelectionOperation::DeleteFaces {} => Operation::DeleteFaces { faces: faces()? },
-        SelectionOperation::PreciseOpenBoundary { .. }
+        SelectionOperation::PrecisePlaneTrim { .. }
+        | SelectionOperation::PrecisePlaneBisect { .. }
+        | SelectionOperation::PreciseProfileCut { .. }
+        | SelectionOperation::PreciseOpenBoundary { .. }
         | SelectionOperation::PreciseCapBoundary { .. }
         | SelectionOperation::PreciseResampleBoundary { .. }
         | SelectionOperation::PreciseBridgeLoops { .. }

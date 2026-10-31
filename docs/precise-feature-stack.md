@@ -2,7 +2,8 @@
 
 Optimization is paused. This bounded document feature keeps precise profile solids,
 revolutions, sweeps, matched lofts, planar/rounded solid details, rim chamfers/fillets,
-shelling, rigid placement and [boundary connections](precise-connections.md) editable.
+shelling, rigid placement, [boundary connections](precise-connections.md) and
+[precise cutting](precise-cutting.md) editable.
 It captures an immutable precise source and regenerates an ordered feature sequence whenever parameters change.
 It does not convert ordinary Scalar programs into precise programs.
 
@@ -26,8 +27,8 @@ still widens stored f32 positions exactly; it does not recover precision lost
 before entry. No parameter edit replaces or rounds that captured source.
 
 A stack has 1–32 features. Transactions allow at most 256 expanded operations,
-counting every stage of each regeneration. Features have unique names. Detail, rim,
-shell and placement features require count-checked face targets; profile-solid,
+counting every stage of each regeneration. Features have unique names. Cutting,
+detail, rim, shell and placement features require count-checked face targets; profile-solid,
 revolve, profile-sweep, loft and open-sweep constructors omit the target. A target can refer to source selections or outputs,
 or outputs from an earlier feature, combined through
 bounded set operations. Spatial face queries are not live feature targets; name
@@ -100,6 +101,33 @@ documents use the existing pretty encoding first, then compact JSON only if the
 pretty form exceeds the limit. Both retain identical schema, canonical checksum,
 complete history, requests and branches; earlier capability documents keep their
 pretty byte-exact behavior.
+
+[Precise cutting](precise-cutting.md) adds `plane_trim`, `plane_bisect` and
+`profile_cut`, with complete `edit_plane_trim`, `edit_plane_bisect` and
+`edit_profile_cut` parameter actions, including `edit_batch`. Primary targets
+remain immutable count-checked complete closed oriented components, at most 2,048
+faces and 2,048 represented physical triangles. Plane coordinates and normals,
+bisect separation, same-corner cutter coordinates, direction and depth can change.
+Trim keep side, cap policy, material, cutter corner count, feature kind and target
+stay fixed. Profile cutters are strictly convex planar 3–32-corner loops without
+holes; final source-facet intersection is required, so interior-only cavities reject.
+Every edit regenerates from the immutable stack source and publishes atomically.
+
+The separate read-only `precise_inspect_section` command returns source revision,
+ordered world-space outer/hole loops, their frame, face ancestry and reusable local
+f64 profiles. Exact-collinear construction stations are removed; every reusable
+profile is bounded to 64 total outer/hole physical corners. Reuse passes that
+profile explicitly to a precise constructor, then places it with its reported
+frame when world-space placement is wanted. Inspection neither mutates the stack
+nor defines an ordinary Scalar program action. Topology and exact intersections
+are CPU work; configured GPU recipes transport anchored targets and decoded
+publication must match the source-bound construction.
+
+Native recovery derives `precise_cutting_v1` from live and retained stack/command/
+certificate usage, including undo and abandoned replay branches. Cutting-capability
+documents share the bounded pretty-then-compact encoding used by connections:
+all state, history and requests stay intact under the unchanged 64 MiB limit;
+earlier precise checkpoint encodings keep their established behavior.
 
 [Solid details](precise-solid-detailing.md) retain a planar `profile.points` footprint,
 complete pocket/through/pad parameters and fixed count-checked entry/exit targets.

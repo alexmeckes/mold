@@ -16,6 +16,11 @@ pub(crate) enum Request {
         expected_revision: u64,
     },
     PreciseInspect {},
+    PreciseInspectSection {
+        expected_revision: u64,
+        target: mesh_document::program::Target,
+        plane: mesh_model::precise::cutting::Plane,
+    },
     PreciseInspectFeatures {
         expected_revision: u64,
     },

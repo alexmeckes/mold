@@ -6,6 +6,12 @@ adapter; reference protocol and CPU-only tests can be run explicitly without one
 
 ## Scope and checks
 
+Default to focused tests, one representative workflow and one native roundtrip
+when relevant. Exhaustive repeated history matrices are opt-in; reuse existing
+evidence from the same source instead of repeating unchanged checks. Stop and
+reassess when verification costs exceed the implementation work. Broader suites
+remain available when the changed behavior or unresolved failures justify them.
+
 Start with [the agent guide](docs/agent-guide.md) for the source map, API layers and
 request recovery. Use the smallest check that covers the changed behavior. A
 documentation-only change needs local links and changed runnable examples checked;
@@ -69,7 +75,9 @@ Use the same setting to reproduce that milestone's recorded checks.
 Use targeted crate/integration tests during implementation. Run relevant GPU tests
 on an actual adapter and record it. If no adapter is available, report GPU validation
 as unexecuted. The ignored manual Metal diagnostic is not part of routine acceptance.
-The complete workspace suite is the integration check for changes across layers.
+Reserve the complete workspace suite for broad foundational changes or unresolved
+cross-layer failures. Routine additions use focused tests in the affected layers
+and one representative integration workflow.
 
 New modeling operations should state supported topology, numerical limits, resource
 budgets, attribute transfer and output roles. Add independent geometric expectations
