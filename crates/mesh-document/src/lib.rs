@@ -1071,6 +1071,23 @@ pub enum SelectionOperation {
         distance: f32,
     },
     DeleteFaces {},
+    PreciseOpenBoundary {
+        params: mesh_model::precise::connections::OpenParams,
+    },
+    PreciseCapBoundary {
+        params: mesh_model::precise::connections::CapParams,
+    },
+    PreciseResampleBoundary {
+        params: mesh_model::precise::connections::ResampleParams,
+    },
+    PreciseBridgeLoops {
+        second: program::Target,
+        params: mesh_model::precise::connections::BridgeParams,
+    },
+    PreciseStitchLoops {
+        second: program::Target,
+        params: mesh_model::precise::connections::StitchParams,
+    },
     PrecisePlace {
         params: mesh_model::precise::placement::Params,
     },
@@ -4005,7 +4022,12 @@ fn resolve_operation(c: &Content, name: &str, op: &SelectionOperation) -> Result
             }
         }
         SelectionOperation::DeleteFaces {} => Operation::DeleteFaces { faces: faces()? },
-        SelectionOperation::PrecisePlace { .. }
+        SelectionOperation::PreciseOpenBoundary { .. }
+        | SelectionOperation::PreciseCapBoundary { .. }
+        | SelectionOperation::PreciseResampleBoundary { .. }
+        | SelectionOperation::PreciseBridgeLoops { .. }
+        | SelectionOperation::PreciseStitchLoops { .. }
+        | SelectionOperation::PrecisePlace { .. }
         | SelectionOperation::PreciseQuadShell { .. }
         | SelectionOperation::PreciseSolidDetail { .. }
         | SelectionOperation::PreciseRimChamfer { .. }

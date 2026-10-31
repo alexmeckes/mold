@@ -219,6 +219,23 @@ pub(crate) fn triangulate_boundaries(
     ranges: &[Range<usize>],
     sign: f64,
 ) -> Result<Vec<[usize; 3]>, ModelError> {
+    triangulate_with_policy(p, ranges, sign, false)
+}
+/// Connection caps keep the existing exact boundary but protect the final pair
+/// of ears from a greedy removal that leaves a collapsed represented triangle.
+pub(super) fn triangulate_connection_boundaries(
+    p: &[[f64; 2]],
+    ranges: &[Range<usize>],
+    sign: f64,
+) -> Result<Vec<[usize; 3]>, ModelError> {
+    triangulate_with_policy(p, ranges, sign, true)
+}
+fn triangulate_with_policy(
+    p: &[[f64; 2]],
+    ranges: &[Range<usize>],
+    sign: f64,
+    final_pair_lookahead: bool,
+) -> Result<Vec<[usize; 3]>, ModelError> {
     check(p, ranges)?;
     let exact_points = p.iter().map(|point| point.map(exact)).collect::<Vec<_>>();
     let ring = |r: &Range<usize>| {
@@ -315,7 +332,28 @@ pub(crate) fn triangulate_boundaries(
                     .into_iter()
                     .map(|(x, y)| (x[0] - y[0]).hypot(x[1] - y[1]))
                     .fold(0., f64::max);
-                let altitude = twice_area / longest_edge;
+                let mut altitude = twice_area / longest_edge;
+                if final_pair_lookahead && polygon.len() == 4 {
+                    let remaining = polygon
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, &v)| (i != k).then_some(v))
+                        .collect::<Vec<_>>();
+                    let [a, b, c] = [remaining[0], remaining[1], remaining[2]].map(|i| p[i]);
+                    if orient(a, b, c) <= 0 {
+                        continue;
+                    }
+                    let area =
+                        ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).abs();
+                    let longest = [(a, b), (b, c), (c, a)]
+                        .into_iter()
+                        .map(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]))
+                        .fold(0., f64::max);
+                    altitude = altitude.min(area / longest);
+                    if !altitude.is_finite() || altitude <= 0. {
+                        continue;
+                    }
+                }
                 if altitude > best_altitude {
                     best_altitude = altitude;
                     ear = Some((k, [a, b, c]));

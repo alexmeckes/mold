@@ -1,0 +1,2089 @@
+{
+  "status": "passed",
+  "acceptance_complete": true,
+  "checkpoint_preflight": false,
+  "exact_cpu_gpu": true,
+  "frozen_hashes_verified": true,
+  "reports": {
+    "reference": {
+      "annular-cap": {
+        "status": "passed",
+        "stages": {
+          "baseline": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  16,
+                  40,
+                  24
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 6.0,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 6.0,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 806943,
+              "json_encoding": "pretty",
+              "pretty_bytes": 806943,
+              "compact_bytes": 161586,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 1
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                16,
+                48,
+                32
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 0.0,
+              "signed_volume": 6.0,
+              "maximum_position_error": 0.0,
+              "expected_signed_volume": 6.0,
+              "absolute_volume_error": 0.0,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "changed": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  16,
+                  40,
+                  24
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 7.499999999999999,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 7.5,
+                "absolute_volume_error": 8.881784197001252e-16,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 1702422,
+              "json_encoding": "pretty",
+              "pretty_bytes": 1702422,
+              "compact_bytes": 340298,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 2
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                16,
+                48,
+                32
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 2.220446049250313e-16,
+              "signed_volume": 7.500000037252899,
+              "maximum_position_error": 5.960464477539063e-08,
+              "expected_signed_volume": 7.5,
+              "absolute_volume_error": 3.725289943190546e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "returned": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  16,
+                  40,
+                  24
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 6.0,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 6.0,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 2597956,
+              "json_encoding": "pretty",
+              "pretty_bytes": 2597956,
+              "compact_bytes": 519065,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 3
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                16,
+                48,
+                32
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 0.0,
+              "signed_volume": 6.0,
+              "maximum_position_error": 0.0,
+              "expected_signed_volume": 6.0,
+              "absolute_volume_error": 0.0,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          }
+        },
+        "checkpoint_preflight": false,
+        "backend": "explicit-reference",
+        "adapter": null,
+        "execution_scope": "CPU logical topology/publication; zero-recipe open/cap/bridge may not dispatch; resampling/moving stitch use configured position executor",
+        "rejections": [
+          {
+            "name": "cap_anchor",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "cap_anchor",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          }
+        ],
+        "baseline_return_exact": true,
+        "source_controls_frozen": true,
+        "native_budget_checked": true,
+        "maximum_checkpoint_bytes": 2597956,
+        "maximum_pretty_checkpoint_bytes": 2597956,
+        "full_recovery_exercised": true,
+        "immediate_snapshot_scope": "published mesh/revision/outputs/selections/feature controls/source summary/undo-redo availability; excludes native history/ledger"
+      },
+      "resample-bridge": {
+        "status": "passed",
+        "stages": {
+          "baseline": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  48,
+                  128,
+                  80
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 6.75,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 6.75,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 2728336,
+              "json_encoding": "pretty",
+              "pretty_bytes": 2728336,
+              "compact_bytes": 526862,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 1
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                48,
+                144,
+                96
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 3.3306690738754696e-16,
+              "signed_volume": 6.749999949708584,
+              "maximum_position_error": 5.960464477539063e-08,
+              "expected_signed_volume": 6.75,
+              "absolute_volume_error": 5.029141636470058e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "changed": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  64,
+                  168,
+                  104
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 6.749999999999998,
+                "maximum_position_error": 1.3322676295501878e-15,
+                "expected_signed_volume": 6.75,
+                "absolute_volume_error": 1.7763568394002505e-15,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 6228441,
+              "json_encoding": "pretty",
+              "pretty_bytes": 6228441,
+              "compact_bytes": 1217074,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 2
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                64,
+                192,
+                128
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 3.3306690738754696e-16,
+              "signed_volume": 6.749999949708579,
+              "maximum_position_error": 5.960464477539063e-08,
+              "expected_signed_volume": 6.75,
+              "absolute_volume_error": 5.029142080559268e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "returned": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  48,
+                  128,
+                  80
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 6.75,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 6.75,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 9326725,
+              "json_encoding": "pretty",
+              "pretty_bytes": 9326725,
+              "compact_bytes": 1831049,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 3
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                48,
+                144,
+                96
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 3.3306690738754696e-16,
+              "signed_volume": 6.749999949708584,
+              "maximum_position_error": 5.960464477539063e-08,
+              "expected_signed_volume": 6.75,
+              "absolute_volume_error": 5.029141636470058e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          }
+        },
+        "checkpoint_preflight": false,
+        "backend": "explicit-reference",
+        "adapter": null,
+        "execution_scope": "CPU logical topology/publication; zero-recipe open/cap/bridge may not dispatch; resampling/moving stitch use configured position executor",
+        "rejections": [
+          {
+            "name": "resample_count",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          },
+          {
+            "name": "resample_count",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          },
+          {
+            "name": "bridge_anchor",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "bridge_anchor",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          }
+        ],
+        "baseline_return_exact": true,
+        "source_controls_frozen": true,
+        "native_budget_checked": true,
+        "maximum_checkpoint_bytes": 9326725,
+        "maximum_pretty_checkpoint_bytes": 9326725,
+        "full_recovery_exercised": true,
+        "immediate_snapshot_scope": "published mesh/revision/outputs/selections/feature controls/source summary/undo-redo availability; excludes native history/ledger"
+      },
+      "stitch": {
+        "status": "passed",
+        "stages": {
+          "baseline": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  12,
+                  22,
+                  12
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 2,
+                "projected_signed_area": 0.0,
+                "signed_volume": 8.499999999999998,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 8.5,
+                "absolute_volume_error": 1.7763568394002505e-15,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 650016,
+              "json_encoding": "pretty",
+              "pretty_bytes": 650016,
+              "compact_bytes": 134060,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 1
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                12,
+                30,
+                20
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 2,
+              "projected_signed_area": 0.0,
+              "signed_volume": 8.500000063329935,
+              "maximum_position_error": 7.450580596923828e-09,
+              "expected_signed_volume": 8.5,
+              "absolute_volume_error": 6.332993507385254e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "changed": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  12,
+                  22,
+                  12
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 2,
+                "projected_signed_area": 0.0,
+                "signed_volume": 8.5,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 8.5,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 1355939,
+              "json_encoding": "pretty",
+              "pretty_bytes": 1355939,
+              "compact_bytes": 282147,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 2
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                12,
+                30,
+                20
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 2,
+              "projected_signed_area": 0.0,
+              "signed_volume": 8.500000063329935,
+              "maximum_position_error": 1.4901161193847656e-08,
+              "expected_signed_volume": 8.5,
+              "absolute_volume_error": 6.332993507385254e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "returned": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  12,
+                  22,
+                  12
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 2,
+                "projected_signed_area": 0.0,
+                "signed_volume": 8.5,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 8.5,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 2061729,
+              "json_encoding": "pretty",
+              "pretty_bytes": 2061729,
+              "compact_bytes": 430108,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 3
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                12,
+                30,
+                20
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 2,
+              "projected_signed_area": 0.0,
+              "signed_volume": 8.500000063329935,
+              "maximum_position_error": 7.450580596923828e-09,
+              "expected_signed_volume": 8.5,
+              "absolute_volume_error": 6.332993507385254e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          }
+        },
+        "checkpoint_preflight": false,
+        "backend": "explicit-reference",
+        "adapter": null,
+        "execution_scope": "CPU logical topology/publication; zero-recipe open/cap/bridge may not dispatch; resampling/moving stitch use configured position executor",
+        "rejections": [
+          {
+            "name": "anchor",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "anchor",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "displacement",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise stitch declared placement exceeds original-vertex displacement bound"
+            }
+          },
+          {
+            "name": "displacement",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise stitch declared placement exceeds original-vertex displacement bound"
+            }
+          }
+        ],
+        "baseline_return_exact": true,
+        "source_controls_frozen": true,
+        "native_budget_checked": true,
+        "maximum_checkpoint_bytes": 2061729,
+        "maximum_pretty_checkpoint_bytes": 2061729,
+        "full_recovery_exercised": true,
+        "immediate_snapshot_scope": "published mesh/revision/outputs/selections/feature controls/source summary/undo-redo availability; excludes native history/ledger"
+      },
+      "intake": {
+        "status": "passed",
+        "stages": {
+          "baseline": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  232,
+                  510,
+                  278
+                ],
+                "components": 3,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -1.7763568394002505e-15,
+                "signed_volume": 12.363716720576868,
+                "maximum_position_error": 5.329070518200751e-15,
+                "expected_signed_volume": 12.363716720576907,
+                "absolute_volume_error": 3.907985046680551e-14,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              },
+              "source_preservation": {
+                "all_original_corner_bits_retained": true,
+                "source_surface_coverage": {
+                  "parent_triangles": 272,
+                  "child_triangles": 288,
+                  "maximum_area_error": 1.1102230246251565e-16,
+                  "maximum_corner_field_error": 7.771561172376096e-16,
+                  "continuous_child_edges_checked": 32
+                },
+                "supports": {
+                  "rail_shell": {
+                    "canonical_geometry_and_fields_identical": true
+                  },
+                  "mounting": {
+                    "canonical_geometry_and_fields_identical": true
+                  }
+                }
+              },
+              "connectors": {
+                "inlet": {
+                  "counts": [
+                    64,
+                    96,
+                    32
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 64,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 1.4490008281264686,
+                  "signed_volume": 0.12978503190084506,
+                  "maximum_position_error": 2.220446049250313e-15,
+                  "expected_connector_volume": 0.2417199358676338,
+                  "closed_connector_volume": 0.24171993586763385,
+                  "absolute_volume_error": 5.551115123125783e-17,
+                  "volume_gate_passed": true
+                },
+                "outlet": {
+                  "counts": [
+                    32,
+                    48,
+                    16
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 32,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 4.6629367034256575e-15,
+                  "signed_volume": 0.10311973892305341,
+                  "maximum_position_error": 5.329070518200751e-15,
+                  "expected_connector_volume": 0.15467960838455763,
+                  "closed_connector_volume": 0.15467960838457162,
+                  "absolute_volume_error": 1.3988810110276972e-14,
+                  "volume_gate_passed": true
+                }
+              },
+              "joined_duct": {
+                "counts": [
+                  192,
+                  416,
+                  224
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -1.7763568394002505e-15,
+                "signed_volume": 11.12486787704863,
+                "expected_signed_volume": 11.124867877048661,
+                "absolute_volume_error": 3.197442310920451e-14
+              }
+            },
+            "checkpoint": {
+              "bytes": 22319041,
+              "json_encoding": "pretty",
+              "pretty_bytes": 22319041,
+              "compact_bytes": 4342808,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 1
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                232,
+                696,
+                464
+              ],
+              "components": 3,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": -4.440892098500626e-16,
+              "signed_volume": 12.363716460366085,
+              "maximum_position_error": 1.5534106845294104e-07,
+              "expected_signed_volume": 12.363716720576907,
+              "absolute_volume_error": 2.602108217786281e-07,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "changed": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  280,
+                  614,
+                  334
+                ],
+                "components": 3,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -6.661338147750939e-16,
+                "signed_volume": 13.467619946349418,
+                "maximum_position_error": 5.329070518200751e-15,
+                "expected_signed_volume": 13.467619946349439,
+                "absolute_volume_error": 2.1316282072803006e-14,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              },
+              "source_preservation": {
+                "all_original_corner_bits_retained": true,
+                "source_surface_coverage": {
+                  "parent_triangles": 320,
+                  "child_triangles": 352,
+                  "maximum_area_error": 2.220446049250313e-16,
+                  "maximum_corner_field_error": 1.9868215073159945e-08,
+                  "continuous_child_edges_checked": 48
+                },
+                "supports": {
+                  "rail_shell": {
+                    "canonical_geometry_and_fields_identical": true
+                  },
+                  "mounting": {
+                    "canonical_geometry_and_fields_identical": true
+                  }
+                }
+              },
+              "connectors": {
+                "inlet": {
+                  "counts": [
+                    96,
+                    144,
+                    48
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 96,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 1.487927677853085,
+                  "signed_volume": 0.13035291698997128,
+                  "maximum_position_error": 3.1086244689504383e-15,
+                  "expected_connector_volume": 0.24390977302870237,
+                  "closed_connector_volume": 0.24390977302870226,
+                  "absolute_volume_error": 1.1102230246251565e-16,
+                  "volume_gate_passed": true
+                },
+                "outlet": {
+                  "counts": [
+                    32,
+                    48,
+                    16
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 32,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 4.6629367034256575e-15,
+                  "signed_volume": 0.10311973892305341,
+                  "maximum_position_error": 5.329070518200751e-15,
+                  "expected_connector_volume": 0.15467960838455763,
+                  "closed_connector_volume": 0.15467960838457162,
+                  "absolute_volume_error": 1.3988810110276972e-14,
+                  "volume_gate_passed": true
+                }
+              },
+              "joined_duct": {
+                "counts": [
+                  240,
+                  520,
+                  280
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -7.771561172376096e-16,
+                "signed_volume": 11.82488737833653,
+                "expected_signed_volume": 11.824887378336555,
+                "absolute_volume_error": 2.4868995751603507e-14
+              }
+            },
+            "checkpoint": {
+              "bytes": 50607538,
+              "json_encoding": "pretty",
+              "pretty_bytes": 50607538,
+              "compact_bytes": 9872559,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 2
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                280,
+                840,
+                560
+              ],
+              "components": 3,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 8.881784197001252e-16,
+              "signed_volume": 13.467620228479529,
+              "maximum_position_error": 1.4901161193847656e-07,
+              "expected_signed_volume": 13.467619946349439,
+              "absolute_volume_error": 2.8213008995692235e-07,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "returned": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  232,
+                  510,
+                  278
+                ],
+                "components": 3,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -1.7763568394002505e-15,
+                "signed_volume": 12.363716720576868,
+                "maximum_position_error": 5.329070518200751e-15,
+                "expected_signed_volume": 12.363716720576907,
+                "absolute_volume_error": 3.907985046680551e-14,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              },
+              "source_preservation": {
+                "all_original_corner_bits_retained": true,
+                "source_surface_coverage": {
+                  "parent_triangles": 272,
+                  "child_triangles": 288,
+                  "maximum_area_error": 1.1102230246251565e-16,
+                  "maximum_corner_field_error": 7.771561172376096e-16,
+                  "continuous_child_edges_checked": 32
+                },
+                "supports": {
+                  "rail_shell": {
+                    "canonical_geometry_and_fields_identical": true
+                  },
+                  "mounting": {
+                    "canonical_geometry_and_fields_identical": true
+                  }
+                }
+              },
+              "connectors": {
+                "inlet": {
+                  "counts": [
+                    64,
+                    96,
+                    32
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 64,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 1.4490008281264686,
+                  "signed_volume": 0.12978503190084506,
+                  "maximum_position_error": 2.220446049250313e-15,
+                  "expected_connector_volume": 0.2417199358676338,
+                  "closed_connector_volume": 0.24171993586763385,
+                  "absolute_volume_error": 5.551115123125783e-17,
+                  "volume_gate_passed": true
+                },
+                "outlet": {
+                  "counts": [
+                    32,
+                    48,
+                    16
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 32,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 4.6629367034256575e-15,
+                  "signed_volume": 0.10311973892305341,
+                  "maximum_position_error": 5.329070518200751e-15,
+                  "expected_connector_volume": 0.15467960838455763,
+                  "closed_connector_volume": 0.15467960838457162,
+                  "absolute_volume_error": 1.3988810110276972e-14,
+                  "volume_gate_passed": true
+                }
+              },
+              "joined_duct": {
+                "counts": [
+                  192,
+                  416,
+                  224
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -1.7763568394002505e-15,
+                "signed_volume": 11.12486787704863,
+                "expected_signed_volume": 11.124867877048661,
+                "absolute_volume_error": 3.197442310920451e-14
+              }
+            },
+            "checkpoint": {
+              "bytes": 14479772,
+              "json_encoding": "compact",
+              "pretty_bytes": 74232114,
+              "compact_bytes": 14479772,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 3
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                232,
+                696,
+                464
+              ],
+              "components": 3,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": -4.440892098500626e-16,
+              "signed_volume": 12.363716460366085,
+              "maximum_position_error": 1.5534106845294104e-07,
+              "expected_signed_volume": 12.363716720576907,
+              "absolute_volume_error": 2.602108217786281e-07,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          }
+        },
+        "checkpoint_preflight": false,
+        "backend": "explicit-reference",
+        "adapter": null,
+        "execution_scope": "CPU logical topology/publication; zero-recipe open/cap/bridge may not dispatch; resampling/moving stitch use configured position executor",
+        "rejections": [
+          {
+            "name": "resample_count",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          },
+          {
+            "name": "resample_count",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          },
+          {
+            "name": "bridge_anchor",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "bridge_anchor",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "coupled_batch",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          },
+          {
+            "name": "coupled_batch",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          }
+        ],
+        "coupled_invalid_batch_full_native_unchanged": true,
+        "baseline_return_exact": true,
+        "source_controls_frozen": true,
+        "native_budget_checked": true,
+        "maximum_checkpoint_bytes": 50607538,
+        "maximum_pretty_checkpoint_bytes": 74232114,
+        "full_recovery_exercised": true,
+        "immediate_snapshot_scope": "published mesh/revision/outputs/selections/feature controls/source summary/undo-redo availability; excludes native history/ledger"
+      }
+    },
+    "gpu": {
+      "annular-cap": {
+        "status": "passed",
+        "stages": {
+          "baseline": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  16,
+                  40,
+                  24
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 6.0,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 6.0,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 807343,
+              "json_encoding": "pretty",
+              "pretty_bytes": 807343,
+              "compact_bytes": 161986,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 1
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                16,
+                48,
+                32
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 0.0,
+              "signed_volume": 6.0,
+              "maximum_position_error": 0.0,
+              "expected_signed_volume": 6.0,
+              "absolute_volume_error": 0.0,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "changed": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  16,
+                  40,
+                  24
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 7.499999999999999,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 7.5,
+                "absolute_volume_error": 8.881784197001252e-16,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 1703222,
+              "json_encoding": "pretty",
+              "pretty_bytes": 1703222,
+              "compact_bytes": 341098,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 2
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                16,
+                48,
+                32
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 2.220446049250313e-16,
+              "signed_volume": 7.500000037252899,
+              "maximum_position_error": 5.960464477539063e-08,
+              "expected_signed_volume": 7.5,
+              "absolute_volume_error": 3.725289943190546e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "returned": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  16,
+                  40,
+                  24
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 6.0,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 6.0,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 2599156,
+              "json_encoding": "pretty",
+              "pretty_bytes": 2599156,
+              "compact_bytes": 520265,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 3
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                16,
+                48,
+                32
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 0.0,
+              "signed_volume": 6.0,
+              "maximum_position_error": 0.0,
+              "expected_signed_volume": 6.0,
+              "absolute_volume_error": 0.0,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          }
+        },
+        "checkpoint_preflight": false,
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "execution_scope": "CPU logical topology/publication; zero-recipe open/cap/bridge may not dispatch; resampling/moving stitch use configured position executor",
+        "rejections": [
+          {
+            "name": "cap_anchor",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "cap_anchor",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          }
+        ],
+        "baseline_return_exact": true,
+        "source_controls_frozen": true,
+        "native_budget_checked": true,
+        "maximum_checkpoint_bytes": 2599156,
+        "maximum_pretty_checkpoint_bytes": 2599156,
+        "full_recovery_exercised": true,
+        "immediate_snapshot_scope": "published mesh/revision/outputs/selections/feature controls/source summary/undo-redo availability; excludes native history/ledger"
+      },
+      "resample-bridge": {
+        "status": "passed",
+        "stages": {
+          "baseline": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  48,
+                  128,
+                  80
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 6.75,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 6.75,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 2728896,
+              "json_encoding": "pretty",
+              "pretty_bytes": 2728896,
+              "compact_bytes": 527422,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 1
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                48,
+                144,
+                96
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 3.3306690738754696e-16,
+              "signed_volume": 6.749999949708584,
+              "maximum_position_error": 5.960464477539063e-08,
+              "expected_signed_volume": 6.75,
+              "absolute_volume_error": 5.029141636470058e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "changed": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  64,
+                  168,
+                  104
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 6.749999999999998,
+                "maximum_position_error": 1.3322676295501878e-15,
+                "expected_signed_volume": 6.75,
+                "absolute_volume_error": 1.7763568394002505e-15,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 6229561,
+              "json_encoding": "pretty",
+              "pretty_bytes": 6229561,
+              "compact_bytes": 1218194,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 2
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                64,
+                192,
+                128
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 3.3306690738754696e-16,
+              "signed_volume": 6.749999949708579,
+              "maximum_position_error": 5.960464477539063e-08,
+              "expected_signed_volume": 6.75,
+              "absolute_volume_error": 5.029142080559268e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "returned": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  48,
+                  128,
+                  80
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": 0.0,
+                "signed_volume": 6.75,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 6.75,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 9328405,
+              "json_encoding": "pretty",
+              "pretty_bytes": 9328405,
+              "compact_bytes": 1832729,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 3
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                48,
+                144,
+                96
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 3.3306690738754696e-16,
+              "signed_volume": 6.749999949708584,
+              "maximum_position_error": 5.960464477539063e-08,
+              "expected_signed_volume": 6.75,
+              "absolute_volume_error": 5.029141636470058e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          }
+        },
+        "checkpoint_preflight": false,
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "execution_scope": "CPU logical topology/publication; zero-recipe open/cap/bridge may not dispatch; resampling/moving stitch use configured position executor",
+        "rejections": [
+          {
+            "name": "resample_count",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          },
+          {
+            "name": "resample_count",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          },
+          {
+            "name": "bridge_anchor",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "bridge_anchor",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          }
+        ],
+        "baseline_return_exact": true,
+        "source_controls_frozen": true,
+        "native_budget_checked": true,
+        "maximum_checkpoint_bytes": 9328405,
+        "maximum_pretty_checkpoint_bytes": 9328405,
+        "full_recovery_exercised": true,
+        "immediate_snapshot_scope": "published mesh/revision/outputs/selections/feature controls/source summary/undo-redo availability; excludes native history/ledger"
+      },
+      "stitch": {
+        "status": "passed",
+        "stages": {
+          "baseline": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  12,
+                  22,
+                  12
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 2,
+                "projected_signed_area": 0.0,
+                "signed_volume": 8.499999999999998,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 8.5,
+                "absolute_volume_error": 1.7763568394002505e-15,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 650576,
+              "json_encoding": "pretty",
+              "pretty_bytes": 650576,
+              "compact_bytes": 134620,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 1
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                12,
+                30,
+                20
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 2,
+              "projected_signed_area": 0.0,
+              "signed_volume": 8.500000063329935,
+              "maximum_position_error": 7.450580596923828e-09,
+              "expected_signed_volume": 8.5,
+              "absolute_volume_error": 6.332993507385254e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "changed": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  12,
+                  22,
+                  12
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 2,
+                "projected_signed_area": 0.0,
+                "signed_volume": 8.5,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 8.5,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 1357059,
+              "json_encoding": "pretty",
+              "pretty_bytes": 1357059,
+              "compact_bytes": 283267,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 2
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                12,
+                30,
+                20
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 2,
+              "projected_signed_area": 0.0,
+              "signed_volume": 8.500000063329935,
+              "maximum_position_error": 1.4901161193847656e-08,
+              "expected_signed_volume": 8.5,
+              "absolute_volume_error": 6.332993507385254e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "returned": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  12,
+                  22,
+                  12
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 2,
+                "projected_signed_area": 0.0,
+                "signed_volume": 8.5,
+                "maximum_position_error": 0.0,
+                "expected_signed_volume": 8.5,
+                "absolute_volume_error": 0.0,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              }
+            },
+            "checkpoint": {
+              "bytes": 2063409,
+              "json_encoding": "pretty",
+              "pretty_bytes": 2063409,
+              "compact_bytes": 431788,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 3
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                12,
+                30,
+                20
+              ],
+              "components": 1,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 2,
+              "projected_signed_area": 0.0,
+              "signed_volume": 8.500000063329935,
+              "maximum_position_error": 7.450580596923828e-09,
+              "expected_signed_volume": 8.5,
+              "absolute_volume_error": 6.332993507385254e-08,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          }
+        },
+        "checkpoint_preflight": false,
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "execution_scope": "CPU logical topology/publication; zero-recipe open/cap/bridge may not dispatch; resampling/moving stitch use configured position executor",
+        "rejections": [
+          {
+            "name": "anchor",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "anchor",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "displacement",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise stitch declared placement exceeds original-vertex displacement bound"
+            }
+          },
+          {
+            "name": "displacement",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise stitch declared placement exceeds original-vertex displacement bound"
+            }
+          }
+        ],
+        "baseline_return_exact": true,
+        "source_controls_frozen": true,
+        "native_budget_checked": true,
+        "maximum_checkpoint_bytes": 2063409,
+        "maximum_pretty_checkpoint_bytes": 2063409,
+        "full_recovery_exercised": true,
+        "immediate_snapshot_scope": "published mesh/revision/outputs/selections/feature controls/source summary/undo-redo availability; excludes native history/ledger"
+      },
+      "intake": {
+        "status": "passed",
+        "stages": {
+          "baseline": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  232,
+                  510,
+                  278
+                ],
+                "components": 3,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -1.7763568394002505e-15,
+                "signed_volume": 12.363716720576868,
+                "maximum_position_error": 5.329070518200751e-15,
+                "expected_signed_volume": 12.363716720576907,
+                "absolute_volume_error": 3.907985046680551e-14,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              },
+              "source_preservation": {
+                "all_original_corner_bits_retained": true,
+                "source_surface_coverage": {
+                  "parent_triangles": 272,
+                  "child_triangles": 288,
+                  "maximum_area_error": 1.1102230246251565e-16,
+                  "maximum_corner_field_error": 7.771561172376096e-16,
+                  "continuous_child_edges_checked": 32
+                },
+                "supports": {
+                  "rail_shell": {
+                    "canonical_geometry_and_fields_identical": true
+                  },
+                  "mounting": {
+                    "canonical_geometry_and_fields_identical": true
+                  }
+                }
+              },
+              "connectors": {
+                "inlet": {
+                  "counts": [
+                    64,
+                    96,
+                    32
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 64,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 1.4490008281264686,
+                  "signed_volume": 0.12978503190084506,
+                  "maximum_position_error": 2.220446049250313e-15,
+                  "expected_connector_volume": 0.2417199358676338,
+                  "closed_connector_volume": 0.24171993586763385,
+                  "absolute_volume_error": 5.551115123125783e-17,
+                  "volume_gate_passed": true
+                },
+                "outlet": {
+                  "counts": [
+                    32,
+                    48,
+                    16
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 32,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 4.6629367034256575e-15,
+                  "signed_volume": 0.10311973892305341,
+                  "maximum_position_error": 5.329070518200751e-15,
+                  "expected_connector_volume": 0.15467960838455763,
+                  "closed_connector_volume": 0.15467960838457162,
+                  "absolute_volume_error": 1.3988810110276972e-14,
+                  "volume_gate_passed": true
+                }
+              },
+              "joined_duct": {
+                "counts": [
+                  192,
+                  416,
+                  224
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -1.7763568394002505e-15,
+                "signed_volume": 11.12486787704863,
+                "expected_signed_volume": 11.124867877048661,
+                "absolute_volume_error": 3.197442310920451e-14
+              }
+            },
+            "checkpoint": {
+              "bytes": 22320081,
+              "json_encoding": "pretty",
+              "pretty_bytes": 22320081,
+              "compact_bytes": 4343848,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 1
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                232,
+                696,
+                464
+              ],
+              "components": 3,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": -4.440892098500626e-16,
+              "signed_volume": 12.363716460366085,
+              "maximum_position_error": 1.5534106845294104e-07,
+              "expected_signed_volume": 12.363716720576907,
+              "absolute_volume_error": 2.602108217786281e-07,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "changed": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  280,
+                  614,
+                  334
+                ],
+                "components": 3,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -6.661338147750939e-16,
+                "signed_volume": 13.467619946349418,
+                "maximum_position_error": 5.329070518200751e-15,
+                "expected_signed_volume": 13.467619946349439,
+                "absolute_volume_error": 2.1316282072803006e-14,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              },
+              "source_preservation": {
+                "all_original_corner_bits_retained": true,
+                "source_surface_coverage": {
+                  "parent_triangles": 320,
+                  "child_triangles": 352,
+                  "maximum_area_error": 2.220446049250313e-16,
+                  "maximum_corner_field_error": 1.9868215073159945e-08,
+                  "continuous_child_edges_checked": 48
+                },
+                "supports": {
+                  "rail_shell": {
+                    "canonical_geometry_and_fields_identical": true
+                  },
+                  "mounting": {
+                    "canonical_geometry_and_fields_identical": true
+                  }
+                }
+              },
+              "connectors": {
+                "inlet": {
+                  "counts": [
+                    96,
+                    144,
+                    48
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 96,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 1.487927677853085,
+                  "signed_volume": 0.13035291698997128,
+                  "maximum_position_error": 3.1086244689504383e-15,
+                  "expected_connector_volume": 0.24390977302870237,
+                  "closed_connector_volume": 0.24390977302870226,
+                  "absolute_volume_error": 1.1102230246251565e-16,
+                  "volume_gate_passed": true
+                },
+                "outlet": {
+                  "counts": [
+                    32,
+                    48,
+                    16
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 32,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 4.6629367034256575e-15,
+                  "signed_volume": 0.10311973892305341,
+                  "maximum_position_error": 5.329070518200751e-15,
+                  "expected_connector_volume": 0.15467960838455763,
+                  "closed_connector_volume": 0.15467960838457162,
+                  "absolute_volume_error": 1.3988810110276972e-14,
+                  "volume_gate_passed": true
+                }
+              },
+              "joined_duct": {
+                "counts": [
+                  240,
+                  520,
+                  280
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -7.771561172376096e-16,
+                "signed_volume": 11.82488737833653,
+                "expected_signed_volume": 11.824887378336555,
+                "absolute_volume_error": 2.4868995751603507e-14
+              }
+            },
+            "checkpoint": {
+              "bytes": 50609618,
+              "json_encoding": "pretty",
+              "pretty_bytes": 50609618,
+              "compact_bytes": 9874639,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 2
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                280,
+                840,
+                560
+              ],
+              "components": 3,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": 8.881784197001252e-16,
+              "signed_volume": 13.467620228479529,
+              "maximum_position_error": 1.4901161193847656e-07,
+              "expected_signed_volume": 13.467619946349439,
+              "absolute_volume_error": 2.8213008995692235e-07,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          },
+          "returned": {
+            "geometry": {
+              "assembly": {
+                "counts": [
+                  232,
+                  510,
+                  278
+                ],
+                "components": 3,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -1.7763568394002505e-15,
+                "signed_volume": 12.363716720576868,
+                "maximum_position_error": 5.329070518200751e-15,
+                "expected_signed_volume": 12.363716720576907,
+                "absolute_volume_error": 3.907985046680551e-14,
+                "volume_gate_passed": true,
+                "exported_volume_is_diagnostic": false
+              },
+              "source_preservation": {
+                "all_original_corner_bits_retained": true,
+                "source_surface_coverage": {
+                  "parent_triangles": 272,
+                  "child_triangles": 288,
+                  "maximum_area_error": 1.1102230246251565e-16,
+                  "maximum_corner_field_error": 7.771561172376096e-16,
+                  "continuous_child_edges_checked": 32
+                },
+                "supports": {
+                  "rail_shell": {
+                    "canonical_geometry_and_fields_identical": true
+                  },
+                  "mounting": {
+                    "canonical_geometry_and_fields_identical": true
+                  }
+                }
+              },
+              "connectors": {
+                "inlet": {
+                  "counts": [
+                    64,
+                    96,
+                    32
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 64,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 1.4490008281264686,
+                  "signed_volume": 0.12978503190084506,
+                  "maximum_position_error": 2.220446049250313e-15,
+                  "expected_connector_volume": 0.2417199358676338,
+                  "closed_connector_volume": 0.24171993586763385,
+                  "absolute_volume_error": 5.551115123125783e-17,
+                  "volume_gate_passed": true
+                },
+                "outlet": {
+                  "counts": [
+                    32,
+                    48,
+                    16
+                  ],
+                  "components": 2,
+                  "boundary_loops": 4,
+                  "boundary_edges": 32,
+                  "euler_characteristic": 0,
+                  "projected_signed_area": 4.6629367034256575e-15,
+                  "signed_volume": 0.10311973892305341,
+                  "maximum_position_error": 5.329070518200751e-15,
+                  "expected_connector_volume": 0.15467960838455763,
+                  "closed_connector_volume": 0.15467960838457162,
+                  "absolute_volume_error": 1.3988810110276972e-14,
+                  "volume_gate_passed": true
+                }
+              },
+              "joined_duct": {
+                "counts": [
+                  192,
+                  416,
+                  224
+                ],
+                "components": 1,
+                "boundary_loops": 0,
+                "boundary_edges": 0,
+                "euler_characteristic": 0,
+                "projected_signed_area": -1.7763568394002505e-15,
+                "signed_volume": 11.12486787704863,
+                "expected_signed_volume": 11.124867877048661,
+                "absolute_volume_error": 3.197442310920451e-14
+              }
+            },
+            "checkpoint": {
+              "bytes": 14482892,
+              "json_encoding": "compact",
+              "pretty_bytes": 74235234,
+              "compact_bytes": 14482892,
+              "pretty_size_method": "preserve native lexical tokens; two-space serde_json formatting",
+              "byte_limit": 67108864,
+              "history_pruned": false,
+              "retained_history_transactions": 3
+            },
+            "export": {
+              "oriented_triangle_multiset_passed": true,
+              "counts": [
+                232,
+                696,
+                464
+              ],
+              "components": 3,
+              "boundary_loops": 0,
+              "boundary_edges": 0,
+              "euler_characteristic": 0,
+              "projected_signed_area": -4.440892098500626e-16,
+              "signed_volume": 12.363716460366085,
+              "maximum_position_error": 1.5534106845294104e-07,
+              "expected_signed_volume": 12.363716720576907,
+              "absolute_volume_error": 2.602108217786281e-07,
+              "volume_gate_passed": true,
+              "exported_volume_is_diagnostic": true
+            }
+          }
+        },
+        "checkpoint_preflight": false,
+        "backend": "wgpu recipe construction + CPU logical planning/validation",
+        "adapter": {
+          "backend": "Metal",
+          "device_type": "IntegratedGpu",
+          "driver": "",
+          "driver_info": "",
+          "name": "Apple M5 Pro"
+        },
+        "execution_scope": "CPU logical topology/publication; zero-recipe open/cap/bridge may not dispatch; resampling/moving stitch use configured position executor",
+        "rejections": [
+          {
+            "name": "resample_count",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          },
+          {
+            "name": "resample_count",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          },
+          {
+            "name": "bridge_anchor",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "bridge_anchor",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "boundary anchor must equal exactly one retained source vertex, without fuzzy matching"
+            }
+          },
+          {
+            "name": "coupled_batch",
+            "mode": "precise_apply",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          },
+          {
+            "name": "coupled_batch",
+            "mode": "precise_prepare",
+            "diagnostic": {
+              "code": "unsupported_operation",
+              "condition": "precise resample count must be an integral 1..8 refinement of each 3..128-corner source loop"
+            }
+          }
+        ],
+        "coupled_invalid_batch_full_native_unchanged": true,
+        "baseline_return_exact": true,
+        "source_controls_frozen": true,
+        "native_budget_checked": true,
+        "maximum_checkpoint_bytes": 50609618,
+        "maximum_pretty_checkpoint_bytes": 74235234,
+        "full_recovery_exercised": true,
+        "immediate_snapshot_scope": "published mesh/revision/outputs/selections/feature controls/source summary/undo-redo availability; excludes native history/ledger"
+      }
+    }
+  }
+}

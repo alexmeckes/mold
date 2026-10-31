@@ -1,5 +1,33 @@
 # Recorded verification
 
+The [precise connection pass](../artifacts/precise-connections/README.md) adds
+boundary opening/capping with holes, conforming corner-preserving refinement,
+matched quad bridges and explicit seam stitching. Four cases pass all 24 stages
+on CPU reference and Apple M5 Pro / Metal, with exact paired meshes, fields,
+roles, immutable sources, GLBs and normalized requests. The original intake's
+collar/elbow/transition now form one watertight hollow duct; rail and mounting
+plate remain separate. Original sources, dimensions, eight-corner elbow and
+16 → 24 → 16 collar cycle stay fixed; bridges span the existing 0.125 gaps.
+Original corner bits, represented surface coverage and inherited fields pass.
+Maximum canonical position/volume errors are 5.329070518200751e-15 and
+3.907985046680551e-14; decoded GLB position error is 1.5534106845294104e-7,
+under unchanged 2e-6 gates. Export volume remains diagnostic.
+
+Preview, replay, 32 negative checks, coupled full-native atomicity, reopening,
+undo/redo and canonical baseline restoration pass. All checkpoints fit 64 MiB
+(largest 50,609,618 bytes); connection-capability documents may omit whitespace
+when needed without pruning history or changing state/checksums. Review fixed
+collapsed final cap triangles with a scoped ear lookahead and enforced declared
+stitch motion on actual decoded positions with exact source-bound certificates.
+Focused checks pass 11 model, six document and one CLI tests, 395 Python tests,
+strict release workspace/all-target Clippy, formatting, CPU/Metal smoke and the
+11-request reference example. The complete frozen-source workspace run passes
+2,386 tests across 454 groups, with six existing manual diagnostics ignored and
+successful doc-test groups for six crates. Static actual-export geometry was reviewed;
+browser/material/UV appearance and general exact coincident welding acceptance
+are unclaimed. Topology remains CPU work, and zero-position operations may have
+no GPU dispatch. Optimization remains paused.
+
 The [precise constructor pass](../artifacts/precise-constructors/README.md) adds
 revolution, closed/holed sweep, matched multi-section loft and open-section sweep.
 The frozen five-component intake passes its baseline/change/return cycle on CPU

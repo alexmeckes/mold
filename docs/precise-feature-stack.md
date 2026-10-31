@@ -2,8 +2,8 @@
 
 Optimization is paused. This bounded document feature keeps precise profile solids,
 revolutions, sweeps, matched lofts, planar/rounded solid details, rim chamfers/fillets,
-shelling and rigid placement editable. It captures an immutable precise
-source and regenerates an ordered feature sequence whenever parameters change.
+shelling, rigid placement and [boundary connections](precise-connections.md) editable.
+It captures an immutable precise source and regenerates an ordered feature sequence whenever parameters change.
 It does not convert ordinary Scalar programs into precise programs.
 
 Run the [plane-to-shell example](examples/precise-feature-stack.jsonl) in a fresh
@@ -86,6 +86,20 @@ its append before a dependent shell or placement feature runs; stage separate
 parts away from existing geometry before rigid placement. Retained constructors
 require native capability `precise_constructors_v1`, including history and replay
 branches. The existing transaction, checkpoint, contact and precision guards apply.
+
+[Boundary connections](precise-connections.md) add `open_boundary`, `cap_boundary`,
+`resample_boundary`, `bridge_loops` and `stitch_loops`, with corresponding complete
+`edit_*` parameter actions and batch support. Their source face/edge targets and
+bridge/stitch `second` targets remain fixed; exact coordinate anchors declare loop
+order and pairing. Anchor-array cardinality and stitch placement policy are
+immutable. Source coordinates and controls can change only through their existing
+typed upstream parameter edits; couple a moving source endpoint and its exact
+anchor update in one batch. Retained connection history requires
+`precise_connections_v1`. The 64 MiB native limit is unchanged: connection-capability
+documents use the existing pretty encoding first, then compact JSON only if the
+pretty form exceeds the limit. Both retain identical schema, canonical checksum,
+complete history, requests and branches; earlier capability documents keep their
+pretty byte-exact behavior.
 
 [Solid details](precise-solid-detailing.md) retain a planar `profile.points` footprint,
 complete pocket/through/pad parameters and fixed count-checked entry/exit targets.

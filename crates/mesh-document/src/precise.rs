@@ -675,6 +675,50 @@ impl PreciseDocumentV1 {
             } = command
             {
                 match operation {
+                    SelectionOperation::PreciseOpenBoundary { params } => {
+                        let faces = connection_target(&c, t, EntityKind::Face)?;
+                        let faces = faces.into_iter().map(FaceId).collect::<Vec<_>>();
+                        Some((
+                            precise::connections::open_boundary(&c.mesh, &faces, params),
+                            output_prefix,
+                        ))
+                    }
+                    SelectionOperation::PreciseCapBoundary { params } => {
+                        let edges = connection_target(&c, t, EntityKind::Edge)?;
+                        let edges = edges.into_iter().map(EdgeId).collect::<Vec<_>>();
+                        Some((
+                            precise::connections::cap_boundary(&c.mesh, &edges, params),
+                            output_prefix,
+                        ))
+                    }
+                    SelectionOperation::PreciseResampleBoundary { params } => {
+                        let edges = connection_target(&c, t, EntityKind::Edge)?;
+                        let edges = edges.into_iter().map(EdgeId).collect::<Vec<_>>();
+                        Some((
+                            precise::connections::resample_boundary(&c.mesh, &edges, params),
+                            output_prefix,
+                        ))
+                    }
+                    SelectionOperation::PreciseBridgeLoops { params, second } => {
+                        let edges = connection_target(&c, t, EntityKind::Edge)?;
+                        let second = connection_target(&c, second, EntityKind::Edge)?;
+                        let edges = edges.into_iter().map(EdgeId).collect::<Vec<_>>();
+                        let second = second.into_iter().map(EdgeId).collect::<Vec<_>>();
+                        Some((
+                            precise::connections::bridge_loops(&c.mesh, &edges, &second, params),
+                            output_prefix,
+                        ))
+                    }
+                    SelectionOperation::PreciseStitchLoops { params, second } => {
+                        let edges = connection_target(&c, t, EntityKind::Edge)?;
+                        let second = connection_target(&c, second, EntityKind::Edge)?;
+                        let edges = edges.into_iter().map(EdgeId).collect::<Vec<_>>();
+                        let second = second.into_iter().map(EdgeId).collect::<Vec<_>>();
+                        Some((
+                            precise::connections::stitch_loops(&c.mesh, &edges, &second, params),
+                            output_prefix,
+                        ))
+                    }
                     SelectionOperation::PreciseRimFillet { params } => {
                         let faces = detail_target_faces(&c, t)?;
                         Some((
@@ -1136,15 +1180,14 @@ impl PreciseDocumentV1 {
     pub fn to_json(&self) -> Result<String> {
         self.check()?;
         let checksum = digest(&self.state)?;
-        let text = serde_json::to_string_pretty(&Envelope {
-            precise_schema: 1,
-            checksum,
-            payload: serde_json::from_value(serde_json::to_value(&self.state)?)?,
-        })?;
-        if text.len() as u64 > MAX_FILE_BYTES {
-            return Err(invalid("precise checkpoint exceeds 64 MiB bound"));
-        }
-        Ok(text)
+        encode_checkpoint(
+            &Envelope {
+                precise_schema: 1,
+                checksum,
+                payload: serde_json::from_value(serde_json::to_value(&self.state)?)?,
+            },
+            MAX_FILE_BYTES,
+        )
     }
     pub fn from_json(text: &str) -> Result<Self> {
         if text.len() as u64 > MAX_FILE_BYTES {
@@ -1218,6 +1261,50 @@ fn detail_target_faces(content: &PreciseContentV1, t: &program::Target) -> Resul
         .collect()
 }
 
+// Connection histories retain every private plan and replay branch. Whitespace
+// may be omitted to fit the established byte bound; the schema, canonical
+// checksum, complete state and validation are identical. Earlier capabilities
+// retain their established pretty encoding, including byte-exact round trips.
+fn encode_checkpoint(envelope: &Envelope, limit: u64) -> Result<String> {
+    let pretty = serde_json::to_string_pretty(envelope)?;
+    if pretty.len() as u64 <= limit {
+        return Ok(pretty);
+    }
+    if envelope
+        .payload
+        .required_capabilities
+        .iter()
+        .any(|cap| cap == "precise_connections_v1")
+    {
+        let compact = serde_json::to_string(envelope)?;
+        if compact.len() as u64 <= limit {
+            return Ok(compact);
+        }
+    }
+    Err(invalid("precise checkpoint exceeds 64 MiB bound"))
+}
+
+fn connection_target(
+    content: &PreciseContentV1,
+    t: &program::Target,
+    kind: EntityKind,
+) -> Result<Vec<u64>> {
+    if t.entity_kind != kind || t.min_count == 0 || t.max_count > 256 {
+        return Err(invalid(
+            "precise connection requires 1..=256 count-checked faces or edges of the declared target kind",
+        ));
+    }
+    target(content, t)?
+        .entities
+        .into_iter()
+        .map(|e| match (e, kind) {
+            (EntityRef::Face(f), EntityKind::Face) => Ok(f.0),
+            (EntityRef::Edge(e), EntityKind::Edge) => Ok(e.0),
+            _ => Err(invalid("precise connection target entity kind mismatch")),
+        })
+        .collect()
+}
+
 fn required_capabilities(s: &State) -> Vec<String> {
     let mut required = BTreeSet::new();
     for content in std::iter::once(&s.initial)
@@ -1250,6 +1337,13 @@ fn required_capabilities(s: &State) -> Vec<String> {
                         | crate::precise_features::FeatureOperation::RimChamfer { .. } => {
                             "precise_solid_detailing_v1"
                         }
+                        crate::precise_features::FeatureOperation::OpenBoundary { .. }
+                        | crate::precise_features::FeatureOperation::CapBoundary { .. }
+                        | crate::precise_features::FeatureOperation::ResampleBoundary { .. }
+                        | crate::precise_features::FeatureOperation::BridgeLoops { .. }
+                        | crate::precise_features::FeatureOperation::StitchLoops { .. } => {
+                            "precise_connections_v1"
+                        }
                         crate::precise_features::FeatureOperation::Revolve { .. }
                         | crate::precise_features::FeatureOperation::ProfileSweep { .. }
                         | crate::precise_features::FeatureOperation::Loft { .. }
@@ -1272,6 +1366,13 @@ fn required_capabilities(s: &State) -> Vec<String> {
         }
     }
     for entry in s.history.iter().chain(s.requests.values()) {
+        if entry.plans.iter().any(|plan| {
+            plan.geometry_checks
+                .iter()
+                .any(|check| matches!(check, precise::PreciseGeometryCheckV1::StitchMotion { .. }))
+        }) {
+            required.insert("precise_connections_v1".to_string());
+        }
         for command in &entry.commands {
             if matches!(
                 command,
@@ -1308,6 +1409,13 @@ fn required_capabilities(s: &State) -> Vec<String> {
                     SelectionOperation::PreciseSolidDetail { .. }
                     | SelectionOperation::PreciseRimChamfer { .. } => {
                         required.insert("precise_solid_detailing_v1".to_string());
+                    }
+                    SelectionOperation::PreciseOpenBoundary { .. }
+                    | SelectionOperation::PreciseCapBoundary { .. }
+                    | SelectionOperation::PreciseResampleBoundary { .. }
+                    | SelectionOperation::PreciseBridgeLoops { .. }
+                    | SelectionOperation::PreciseStitchLoops { .. } => {
+                        required.insert("precise_connections_v1".to_string());
                     }
                     SelectionOperation::PrecisePlace { .. } => {
                         required.insert("precise_rigid_placement_v1".to_string());
@@ -1909,3 +2017,7 @@ mod tests {
 #[cfg(test)]
 #[path = "precise_features_tests.rs"]
 mod feature_tests;
+
+#[cfg(test)]
+#[path = "precise_connections_tests.rs"]
+mod connection_tests;

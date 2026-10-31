@@ -88,8 +88,9 @@ Choose the precision and editing path explicitly:
 - **[Precise feature stacks](docs/precise-feature-stack.md)** retain
   [authored f64 profile-solid parameters](docs/precise-profile-solids.md), shell
   thickness/weights, rigid placement, [planar solid details](docs/precise-solid-detailing.md),
-  [sampled rounded details](docs/precise-rounded-detailing.md), and
+  [sampled rounded details](docs/precise-rounded-detailing.md),
   [revolutions, sweeps and matched lofts](docs/precise-constructors.md),
+  and [bounded boundary connections](docs/precise-connections.md),
   regenerating atomically from immutable sources. Bounded parameter batches update
   coupled controls in one regeneration. They are separate from ordinary Scalar programs.
 

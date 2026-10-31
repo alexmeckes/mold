@@ -1,0 +1,11 @@
+{"command":"precise_begin","expected_revision":0}
+{"command":"describe_operation","operation":"precise_open_boundary"}
+{"command":"describe_operation","operation":"precise_cap_boundary"}
+{"command":"describe_operation","operation":"precise_resample_boundary"}
+{"command":"describe_operation","operation":"precise_bridge_loops"}
+{"command":"describe_operation","operation":"precise_stitch_loops"}
+{"command":"describe_command","command_name":"precise_apply"}
+{"command":"precise_apply","request_id":"annulus-baseline","expected_revision":0,"commands":[{"command":"precise_feature_stack","action":{"action":"define","features":[{"name":"tube","operation":{"operation":"profile_sweep","source":{"outer":[[0.0,0.0],[2.0,0.0],[2.0,2.0],[0.0,2.0]],"holes":[{"name":"bore","points":[[0.5,0.5],[0.5,1.5],[1.5,1.5],[1.5,0.5]]}],"material":3,"shading":"flat","colors":[[0.25,0.5,0.75,1.0],[0.25,0.5,0.75,1.0],[0.25,0.5,0.75,1.0],[0.25,0.5,0.75,1.0],[0.25,0.5,0.75,1.0],[0.25,0.5,0.75,1.0],[0.25,0.5,0.75,1.0],[0.25,0.5,0.75,1.0]],"uv1":true},"params":{"path":[[0.0,0.0,0.0],[0.0,0.0,2.0]],"up":[0.0,1.0,0.0],"cap_ends":true}}},{"name":"port","target":{"source":{"kind":"output","step":"tube","role":"start_cap"},"entity_kind":"face","min_count":8,"max_count":8},"operation":{"operation":"open_boundary","params":{}}},{"name":"cap","target":{"source":{"kind":"union","targets":[{"source":{"kind":"output","step":"port","role":"edges.boundary_0"},"entity_kind":"edge","min_count":4,"max_count":4},{"source":{"kind":"output","step":"port","role":"edges.boundary_1"},"entity_kind":"edge","min_count":4,"max_count":4}]},"entity_kind":"edge","min_count":8,"max_count":8},"operation":{"operation":"cap_boundary","params":{"anchors":[[0.0,0.0,0.0],[0.5,0.5,0.0]],"material":3,"shading":"flat"}}}]}}]}
+{"command":"precise_inspect_features","expected_revision":1}
+{"command":"precise_apply","request_id":"annulus-changed","expected_revision":1,"commands":[{"command":"precise_feature_stack","action":{"action":"edit_profile_sweep","name":"tube","params":{"path":[[0.0,0.0,0.0],[0.0,0.0,2.5]],"up":[0.0,1.0,0.0],"cap_ends":true}}}]}
+{"command":"precise_get_mesh"}

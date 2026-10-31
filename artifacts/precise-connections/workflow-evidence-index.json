@@ -1,0 +1,923 @@
+{
+  "archive": "workflow-evidence.tar.gz",
+  "bytes": 6926200,
+  "entries": [
+    {
+      "bytes": 135350,
+      "member": "accepted/frozen-controls.json",
+      "sha256": "d9452a3ccd0da05c2c629b5693e3b5373eb15df021876b6ebaf7be32eafd5425",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/frozen-controls.json"
+    },
+    {
+      "bytes": 8576,
+      "member": "accepted/gpu/annular-cap/baseline/model.glb",
+      "sha256": "3eb50fc51813a006e56238c7b5b755787f896be23c0867f18040a22abc2a203a",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/baseline/model.glb"
+    },
+    {
+      "bytes": 24374,
+      "member": "accepted/gpu/annular-cap/baseline/model.precise.json.gz",
+      "sha256": "38827f83c30da34229af372b75c076151c7d91e12e4a45dfd09fa43fa86db07d",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/baseline/model.precise.json.gz"
+    },
+    {
+      "bytes": 8604,
+      "member": "accepted/gpu/annular-cap/changed/model.glb",
+      "sha256": "cc5782219ee9ff62d75987bfcae3007e69f3349ef4d60d890a6d15b68eddf53f",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/changed/model.glb"
+    },
+    {
+      "bytes": 50295,
+      "member": "accepted/gpu/annular-cap/changed/model.precise.json.gz",
+      "sha256": "0d2880b690e07a89f98dc2868af2713c5d88fb858ab8e228d73058a7ecb61cfe",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/changed/model.precise.json.gz"
+    },
+    {
+      "bytes": 27331,
+      "member": "accepted/gpu/annular-cap/precise_bridge_loops.discovery.json",
+      "sha256": "24bea3eb8af1ba9233573181ec118640f7e684e1fa6a9c6e81fe8d782621121e",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/precise_bridge_loops.discovery.json"
+    },
+    {
+      "bytes": 11527,
+      "member": "accepted/gpu/annular-cap/precise_cap_boundary.discovery.json",
+      "sha256": "c42654a6ca090ffc7105473932df2f9e8090794fd11bbd4fbd0593ad2f239b70",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/precise_cap_boundary.discovery.json"
+    },
+    {
+      "bytes": 10633,
+      "member": "accepted/gpu/annular-cap/precise_open_boundary.discovery.json",
+      "sha256": "ce2ecffa6c3676ab47018ce0bb318188146861629aec4f52101646c4fb7e2730",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/precise_open_boundary.discovery.json"
+    },
+    {
+      "bytes": 11332,
+      "member": "accepted/gpu/annular-cap/precise_resample_boundary.discovery.json",
+      "sha256": "7f3386b502a8f5684a5955bdf4f6d45f7c6d506ee834587870e1568b7bd889f4",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/precise_resample_boundary.discovery.json"
+    },
+    {
+      "bytes": 27302,
+      "member": "accepted/gpu/annular-cap/precise_stitch_loops.discovery.json",
+      "sha256": "86bc4a5b878d749b259fc751707e7612047d9413e6c3e9a14ca679274fe9427c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/precise_stitch_loops.discovery.json"
+    },
+    {
+      "bytes": 44969,
+      "member": "accepted/gpu/annular-cap/protocol.json",
+      "sha256": "5ff8ffdb35efe4e7b94fa07582812aeeb49841feb255d2a3557e22008e293672",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/protocol.json"
+    },
+    {
+      "bytes": 21608,
+      "member": "accepted/gpu/annular-cap/protocol.jsonl",
+      "sha256": "59632dfbaff34a57c2b3a65f2d578dd399ed0786b14cf2fd346a1f332eed060f",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/protocol.jsonl"
+    },
+    {
+      "bytes": 5882,
+      "member": "accepted/gpu/annular-cap/report.json",
+      "sha256": "bb744ef708f76d581e3a7b0ad5646ac5ae21ce74ba1009de34976a820af503c4",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/report.json"
+    },
+    {
+      "bytes": 8576,
+      "member": "accepted/gpu/annular-cap/returned/model.glb",
+      "sha256": "3eb50fc51813a006e56238c7b5b755787f896be23c0867f18040a22abc2a203a",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/returned/model.glb"
+    },
+    {
+      "bytes": 76211,
+      "member": "accepted/gpu/annular-cap/returned/model.precise.json.gz",
+      "sha256": "04dd618e2d094224839f27b6e173950723f4d5d018e19fb4e95b3611d6f5e066",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/returned/model.precise.json.gz"
+    },
+    {
+      "bytes": 0,
+      "member": "accepted/gpu/annular-cap/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/annular-cap/stderr.log"
+    },
+    {
+      "bytes": 101984,
+      "member": "accepted/gpu/intake/baseline/model.glb",
+      "sha256": "bdf4c37e995011ebdc1a94ffb216af19a61a5608a11ff826ca679efd2c4a3e66",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/baseline/model.glb"
+    },
+    {
+      "bytes": 580665,
+      "member": "accepted/gpu/intake/baseline/model.precise.json.gz",
+      "sha256": "49257e2a31d4b44440c71797cd1d3e5a2e4ef393c59e11c92960dc10a951e946",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/baseline/model.precise.json.gz"
+    },
+    {
+      "bytes": 122720,
+      "member": "accepted/gpu/intake/changed/model.glb",
+      "sha256": "9ef00bfd16bf15a76c330ec9443af306c9ab56716545a55e046193f6116a1959",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/changed/model.glb"
+    },
+    {
+      "bytes": 1310541,
+      "member": "accepted/gpu/intake/changed/model.precise.json.gz",
+      "sha256": "bb4012fd4d8e4429d6af50cbe8ac83c735cf67241215c8a1be9c9a039b6bcf7e",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/changed/model.precise.json.gz"
+    },
+    {
+      "bytes": 27331,
+      "member": "accepted/gpu/intake/precise_bridge_loops.discovery.json",
+      "sha256": "24bea3eb8af1ba9233573181ec118640f7e684e1fa6a9c6e81fe8d782621121e",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/precise_bridge_loops.discovery.json"
+    },
+    {
+      "bytes": 11527,
+      "member": "accepted/gpu/intake/precise_cap_boundary.discovery.json",
+      "sha256": "c42654a6ca090ffc7105473932df2f9e8090794fd11bbd4fbd0593ad2f239b70",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/precise_cap_boundary.discovery.json"
+    },
+    {
+      "bytes": 10633,
+      "member": "accepted/gpu/intake/precise_open_boundary.discovery.json",
+      "sha256": "ce2ecffa6c3676ab47018ce0bb318188146861629aec4f52101646c4fb7e2730",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/precise_open_boundary.discovery.json"
+    },
+    {
+      "bytes": 11332,
+      "member": "accepted/gpu/intake/precise_resample_boundary.discovery.json",
+      "sha256": "7f3386b502a8f5684a5955bdf4f6d45f7c6d506ee834587870e1568b7bd889f4",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/precise_resample_boundary.discovery.json"
+    },
+    {
+      "bytes": 27302,
+      "member": "accepted/gpu/intake/precise_stitch_loops.discovery.json",
+      "sha256": "86bc4a5b878d749b259fc751707e7612047d9413e6c3e9a14ca679274fe9427c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/precise_stitch_loops.discovery.json"
+    },
+    {
+      "bytes": 189065,
+      "member": "accepted/gpu/intake/protocol.json",
+      "sha256": "95289c87b473a4bdf78417e07c73333f422593f9ef71cf102892be3fd76ee129",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/protocol.json"
+    },
+    {
+      "bytes": 53943,
+      "member": "accepted/gpu/intake/protocol.jsonl",
+      "sha256": "ba8cd5079010317bf089ec5e47109489b2f4b92235f1bd897a398612da17b536",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/protocol.jsonl"
+    },
+    {
+      "bytes": 14775,
+      "member": "accepted/gpu/intake/report.json",
+      "sha256": "741ca93c8dd4c0287a634c92e03af72621c4df8f17982fa77137b1867084056c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/report.json"
+    },
+    {
+      "bytes": 101984,
+      "member": "accepted/gpu/intake/returned/model.glb",
+      "sha256": "bdf4c37e995011ebdc1a94ffb216af19a61a5608a11ff826ca679efd2c4a3e66",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/returned/model.glb"
+    },
+    {
+      "bytes": 1440071,
+      "member": "accepted/gpu/intake/returned/model.precise.json.gz",
+      "sha256": "becd06b0d29d1966fd4435a6b349685b96d719a3b572bb3e018b4a2dd7c97560",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/returned/model.precise.json.gz"
+    },
+    {
+      "bytes": 0,
+      "member": "accepted/gpu/intake/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/intake/stderr.log"
+    },
+    {
+      "bytes": 22444,
+      "member": "accepted/gpu/resample-bridge/baseline/model.glb",
+      "sha256": "b0d620286ff61e68a0032d15ed354360be37b3e8192cb58505b61c39c94781aa",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/baseline/model.glb"
+    },
+    {
+      "bytes": 76098,
+      "member": "accepted/gpu/resample-bridge/baseline/model.precise.json.gz",
+      "sha256": "fc6393e4e3e11dad8ae5711d30d9a52a1bc81b5a296ba7505b115f192d43dfc4",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/baseline/model.precise.json.gz"
+    },
+    {
+      "bytes": 29356,
+      "member": "accepted/gpu/resample-bridge/changed/model.glb",
+      "sha256": "193aa17b95aff36e637dd169eac8ef7e881ddcade84507b2481fa06d005f83db",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/changed/model.glb"
+    },
+    {
+      "bytes": 173033,
+      "member": "accepted/gpu/resample-bridge/changed/model.precise.json.gz",
+      "sha256": "fc0b3d24540ca01901062a5870574078097bb81e23c99b17d04313feb426c609",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/changed/model.precise.json.gz"
+    },
+    {
+      "bytes": 27331,
+      "member": "accepted/gpu/resample-bridge/precise_bridge_loops.discovery.json",
+      "sha256": "24bea3eb8af1ba9233573181ec118640f7e684e1fa6a9c6e81fe8d782621121e",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/precise_bridge_loops.discovery.json"
+    },
+    {
+      "bytes": 11527,
+      "member": "accepted/gpu/resample-bridge/precise_cap_boundary.discovery.json",
+      "sha256": "c42654a6ca090ffc7105473932df2f9e8090794fd11bbd4fbd0593ad2f239b70",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/precise_cap_boundary.discovery.json"
+    },
+    {
+      "bytes": 10633,
+      "member": "accepted/gpu/resample-bridge/precise_open_boundary.discovery.json",
+      "sha256": "ce2ecffa6c3676ab47018ce0bb318188146861629aec4f52101646c4fb7e2730",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/precise_open_boundary.discovery.json"
+    },
+    {
+      "bytes": 11332,
+      "member": "accepted/gpu/resample-bridge/precise_resample_boundary.discovery.json",
+      "sha256": "7f3386b502a8f5684a5955bdf4f6d45f7c6d506ee834587870e1568b7bd889f4",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/precise_resample_boundary.discovery.json"
+    },
+    {
+      "bytes": 27302,
+      "member": "accepted/gpu/resample-bridge/precise_stitch_loops.discovery.json",
+      "sha256": "86bc4a5b878d749b259fc751707e7612047d9413e6c3e9a14ca679274fe9427c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/precise_stitch_loops.discovery.json"
+    },
+    {
+      "bytes": 75298,
+      "member": "accepted/gpu/resample-bridge/protocol.json",
+      "sha256": "f5f63c36ab3d0c24ff173936389819eaac33b0f5770e2bfe3e53dfe344d1a913",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/protocol.json"
+    },
+    {
+      "bytes": 29368,
+      "member": "accepted/gpu/resample-bridge/protocol.jsonl",
+      "sha256": "876dc82bde92b77aac04a0c6d0f9036cf4974dcb9c96e1ffddedb2210617509a",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/protocol.jsonl"
+    },
+    {
+      "bytes": 6595,
+      "member": "accepted/gpu/resample-bridge/report.json",
+      "sha256": "b4ed371cbf6d98c7ff358919178254b2dd1d5ea95acf48ba5acac66890d7b343",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/report.json"
+    },
+    {
+      "bytes": 22444,
+      "member": "accepted/gpu/resample-bridge/returned/model.glb",
+      "sha256": "b0d620286ff61e68a0032d15ed354360be37b3e8192cb58505b61c39c94781aa",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/returned/model.glb"
+    },
+    {
+      "bytes": 258662,
+      "member": "accepted/gpu/resample-bridge/returned/model.precise.json.gz",
+      "sha256": "7ae1ef10faa07f16bfff62129c2ad23856f7c196e5ebe45c538f1d5ec800aabe",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/returned/model.precise.json.gz"
+    },
+    {
+      "bytes": 0,
+      "member": "accepted/gpu/resample-bridge/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/resample-bridge/stderr.log"
+    },
+    {
+      "bytes": 6012,
+      "member": "accepted/gpu/stitch/baseline/model.glb",
+      "sha256": "843838c46c2891fd1dc649dc7c438bf8acb578f940b458bd5b13e90d9ba44cdd",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/baseline/model.glb"
+    },
+    {
+      "bytes": 17677,
+      "member": "accepted/gpu/stitch/baseline/model.precise.json.gz",
+      "sha256": "5c513c585c8b3b852cbe6fac40cdc32fcfeaca2010c851f41d2be43580696a41",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/baseline/model.precise.json.gz"
+    },
+    {
+      "bytes": 6012,
+      "member": "accepted/gpu/stitch/changed/model.glb",
+      "sha256": "e33e57283ff20e450f8fa59686213b7c1b140b775eb9be4e12c180f9b6e6b85a",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/changed/model.glb"
+    },
+    {
+      "bytes": 36847,
+      "member": "accepted/gpu/stitch/changed/model.precise.json.gz",
+      "sha256": "6ef3e7604955e981749a9a1138892011f630e6acf1ccc77db9eb824d91d58e80",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/changed/model.precise.json.gz"
+    },
+    {
+      "bytes": 27331,
+      "member": "accepted/gpu/stitch/precise_bridge_loops.discovery.json",
+      "sha256": "24bea3eb8af1ba9233573181ec118640f7e684e1fa6a9c6e81fe8d782621121e",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/precise_bridge_loops.discovery.json"
+    },
+    {
+      "bytes": 11527,
+      "member": "accepted/gpu/stitch/precise_cap_boundary.discovery.json",
+      "sha256": "c42654a6ca090ffc7105473932df2f9e8090794fd11bbd4fbd0593ad2f239b70",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/precise_cap_boundary.discovery.json"
+    },
+    {
+      "bytes": 10633,
+      "member": "accepted/gpu/stitch/precise_open_boundary.discovery.json",
+      "sha256": "ce2ecffa6c3676ab47018ce0bb318188146861629aec4f52101646c4fb7e2730",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/precise_open_boundary.discovery.json"
+    },
+    {
+      "bytes": 11332,
+      "member": "accepted/gpu/stitch/precise_resample_boundary.discovery.json",
+      "sha256": "7f3386b502a8f5684a5955bdf4f6d45f7c6d506ee834587870e1568b7bd889f4",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/precise_resample_boundary.discovery.json"
+    },
+    {
+      "bytes": 27302,
+      "member": "accepted/gpu/stitch/precise_stitch_loops.discovery.json",
+      "sha256": "86bc4a5b878d749b259fc751707e7612047d9413e6c3e9a14ca679274fe9427c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/precise_stitch_loops.discovery.json"
+    },
+    {
+      "bytes": 59261,
+      "member": "accepted/gpu/stitch/protocol.json",
+      "sha256": "1ba4ae354619a46555ab36b5f985451c57497014e61dd90b7fc11d964fe32f8a",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/protocol.json"
+    },
+    {
+      "bytes": 26697,
+      "member": "accepted/gpu/stitch/protocol.jsonl",
+      "sha256": "4a923d1e557d1b2249ac1b604624251b05d59b80ac3920b80961baadb6d394ae",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/protocol.jsonl"
+    },
+    {
+      "bytes": 6450,
+      "member": "accepted/gpu/stitch/report.json",
+      "sha256": "ae358c5edc6b941c9b78919d24d557a21c8ba8c6bb9e158c6718b525c6ce1b42",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/report.json"
+    },
+    {
+      "bytes": 6012,
+      "member": "accepted/gpu/stitch/returned/model.glb",
+      "sha256": "843838c46c2891fd1dc649dc7c438bf8acb578f940b458bd5b13e90d9ba44cdd",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/returned/model.glb"
+    },
+    {
+      "bytes": 55932,
+      "member": "accepted/gpu/stitch/returned/model.precise.json.gz",
+      "sha256": "c2a0e219036d22e92b55c87f821d92ebd0fdaee36eb0b3b51a053976a3ab8f69",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/returned/model.precise.json.gz"
+    },
+    {
+      "bytes": 0,
+      "member": "accepted/gpu/stitch/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/gpu/stitch/stderr.log"
+    },
+    {
+      "bytes": 159908,
+      "member": "accepted/metadata.json",
+      "sha256": "5d7e0877922f5cac4a96121b2b9724ef77f7668b50d535f2f8f2593206298ae5",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/metadata.json"
+    },
+    {
+      "bytes": 8576,
+      "member": "accepted/reference/annular-cap/baseline/model.glb",
+      "sha256": "3eb50fc51813a006e56238c7b5b755787f896be23c0867f18040a22abc2a203a",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/baseline/model.glb"
+    },
+    {
+      "bytes": 24302,
+      "member": "accepted/reference/annular-cap/baseline/model.precise.json.gz",
+      "sha256": "e0c33ede1230317c14743728b42e3c2b6bb30ec3469749d678d021b7c03f5357",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/baseline/model.precise.json.gz"
+    },
+    {
+      "bytes": 8604,
+      "member": "accepted/reference/annular-cap/changed/model.glb",
+      "sha256": "cc5782219ee9ff62d75987bfcae3007e69f3349ef4d60d890a6d15b68eddf53f",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/changed/model.glb"
+    },
+    {
+      "bytes": 50153,
+      "member": "accepted/reference/annular-cap/changed/model.precise.json.gz",
+      "sha256": "adb7c122dd98bf55875a8e128716b6ccf145c5244b2db05b9f024da85a959be1",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/changed/model.precise.json.gz"
+    },
+    {
+      "bytes": 27331,
+      "member": "accepted/reference/annular-cap/precise_bridge_loops.discovery.json",
+      "sha256": "24bea3eb8af1ba9233573181ec118640f7e684e1fa6a9c6e81fe8d782621121e",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/precise_bridge_loops.discovery.json"
+    },
+    {
+      "bytes": 11527,
+      "member": "accepted/reference/annular-cap/precise_cap_boundary.discovery.json",
+      "sha256": "c42654a6ca090ffc7105473932df2f9e8090794fd11bbd4fbd0593ad2f239b70",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/precise_cap_boundary.discovery.json"
+    },
+    {
+      "bytes": 10633,
+      "member": "accepted/reference/annular-cap/precise_open_boundary.discovery.json",
+      "sha256": "ce2ecffa6c3676ab47018ce0bb318188146861629aec4f52101646c4fb7e2730",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/precise_open_boundary.discovery.json"
+    },
+    {
+      "bytes": 11332,
+      "member": "accepted/reference/annular-cap/precise_resample_boundary.discovery.json",
+      "sha256": "7f3386b502a8f5684a5955bdf4f6d45f7c6d506ee834587870e1568b7bd889f4",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/precise_resample_boundary.discovery.json"
+    },
+    {
+      "bytes": 27302,
+      "member": "accepted/reference/annular-cap/precise_stitch_loops.discovery.json",
+      "sha256": "86bc4a5b878d749b259fc751707e7612047d9413e6c3e9a14ca679274fe9427c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/precise_stitch_loops.discovery.json"
+    },
+    {
+      "bytes": 45041,
+      "member": "accepted/reference/annular-cap/protocol.json",
+      "sha256": "5bc79c11fb7dc7cfaa4d82c552ce0e036f99597169ccb6ed6f58d7265ee6ab0b",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/protocol.json"
+    },
+    {
+      "bytes": 21680,
+      "member": "accepted/reference/annular-cap/protocol.jsonl",
+      "sha256": "22694c15b36ad0392814ec966c5c89b9b230cca9aa682c3f1758a9415b3889f2",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/protocol.jsonl"
+    },
+    {
+      "bytes": 5713,
+      "member": "accepted/reference/annular-cap/report.json",
+      "sha256": "d7df4a76731a3bcae45f3b8e05c8c618f87d38d27c209ad3a5cc370a3f759db7",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/report.json"
+    },
+    {
+      "bytes": 8576,
+      "member": "accepted/reference/annular-cap/returned/model.glb",
+      "sha256": "3eb50fc51813a006e56238c7b5b755787f896be23c0867f18040a22abc2a203a",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/returned/model.glb"
+    },
+    {
+      "bytes": 76005,
+      "member": "accepted/reference/annular-cap/returned/model.precise.json.gz",
+      "sha256": "228baaf139a4116c6d62e5ef29b1f5bb537ab44de36efe5a0e9d0fef91b30a3e",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/returned/model.precise.json.gz"
+    },
+    {
+      "bytes": 0,
+      "member": "accepted/reference/annular-cap/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/annular-cap/stderr.log"
+    },
+    {
+      "bytes": 101984,
+      "member": "accepted/reference/intake/baseline/model.glb",
+      "sha256": "bdf4c37e995011ebdc1a94ffb216af19a61a5608a11ff826ca679efd2c4a3e66",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/baseline/model.glb"
+    },
+    {
+      "bytes": 580107,
+      "member": "accepted/reference/intake/baseline/model.precise.json.gz",
+      "sha256": "bf885141c62df50b7e51ad6e81699aedc6a5fbc6c90c2ca0e0e73fde1d51c332",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/baseline/model.precise.json.gz"
+    },
+    {
+      "bytes": 122720,
+      "member": "accepted/reference/intake/changed/model.glb",
+      "sha256": "9ef00bfd16bf15a76c330ec9443af306c9ab56716545a55e046193f6116a1959",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/changed/model.glb"
+    },
+    {
+      "bytes": 1309205,
+      "member": "accepted/reference/intake/changed/model.precise.json.gz",
+      "sha256": "80565f87b5e43fc3960d00852fab1eb93d7a7d8b7accab2abdcf4059c7675535",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/changed/model.precise.json.gz"
+    },
+    {
+      "bytes": 27331,
+      "member": "accepted/reference/intake/precise_bridge_loops.discovery.json",
+      "sha256": "24bea3eb8af1ba9233573181ec118640f7e684e1fa6a9c6e81fe8d782621121e",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/precise_bridge_loops.discovery.json"
+    },
+    {
+      "bytes": 11527,
+      "member": "accepted/reference/intake/precise_cap_boundary.discovery.json",
+      "sha256": "c42654a6ca090ffc7105473932df2f9e8090794fd11bbd4fbd0593ad2f239b70",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/precise_cap_boundary.discovery.json"
+    },
+    {
+      "bytes": 10633,
+      "member": "accepted/reference/intake/precise_open_boundary.discovery.json",
+      "sha256": "ce2ecffa6c3676ab47018ce0bb318188146861629aec4f52101646c4fb7e2730",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/precise_open_boundary.discovery.json"
+    },
+    {
+      "bytes": 11332,
+      "member": "accepted/reference/intake/precise_resample_boundary.discovery.json",
+      "sha256": "7f3386b502a8f5684a5955bdf4f6d45f7c6d506ee834587870e1568b7bd889f4",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/precise_resample_boundary.discovery.json"
+    },
+    {
+      "bytes": 27302,
+      "member": "accepted/reference/intake/precise_stitch_loops.discovery.json",
+      "sha256": "86bc4a5b878d749b259fc751707e7612047d9413e6c3e9a14ca679274fe9427c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/precise_stitch_loops.discovery.json"
+    },
+    {
+      "bytes": 189149,
+      "member": "accepted/reference/intake/protocol.json",
+      "sha256": "2b874003f3c63282a97d1e0d542c15f09cc04bcad5bcd14ed7e72ee0310b337c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/protocol.json"
+    },
+    {
+      "bytes": 54027,
+      "member": "accepted/reference/intake/protocol.jsonl",
+      "sha256": "1bde74e31123590ef0cc76e61f1c397944208e09cb7677c36d82d08536a7d417",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/protocol.jsonl"
+    },
+    {
+      "bytes": 14606,
+      "member": "accepted/reference/intake/report.json",
+      "sha256": "67ca40ebec83f8fb78b6641e06bb74d985fde732fc2d3517ea692b20d2c6e607",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/report.json"
+    },
+    {
+      "bytes": 101984,
+      "member": "accepted/reference/intake/returned/model.glb",
+      "sha256": "bdf4c37e995011ebdc1a94ffb216af19a61a5608a11ff826ca679efd2c4a3e66",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/returned/model.glb"
+    },
+    {
+      "bytes": 1439424,
+      "member": "accepted/reference/intake/returned/model.precise.json.gz",
+      "sha256": "0b8268e7308c00f470ccc4d7db70503c398298ec3f257158dbae726ee1fc317e",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/returned/model.precise.json.gz"
+    },
+    {
+      "bytes": 0,
+      "member": "accepted/reference/intake/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/intake/stderr.log"
+    },
+    {
+      "bytes": 22444,
+      "member": "accepted/reference/resample-bridge/baseline/model.glb",
+      "sha256": "b0d620286ff61e68a0032d15ed354360be37b3e8192cb58505b61c39c94781aa",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/baseline/model.glb"
+    },
+    {
+      "bytes": 75855,
+      "member": "accepted/reference/resample-bridge/baseline/model.precise.json.gz",
+      "sha256": "0b7bff3c56a5d7ef6c59e5bff1d148503fdc935ff3ad241363c1783d8f98e25d",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/baseline/model.precise.json.gz"
+    },
+    {
+      "bytes": 29356,
+      "member": "accepted/reference/resample-bridge/changed/model.glb",
+      "sha256": "193aa17b95aff36e637dd169eac8ef7e881ddcade84507b2481fa06d005f83db",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/changed/model.glb"
+    },
+    {
+      "bytes": 172560,
+      "member": "accepted/reference/resample-bridge/changed/model.precise.json.gz",
+      "sha256": "3a64f5ca8a6ec111cfb0e2e56a13c3efe29be18628cd16f1186dcaf215492afc",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/changed/model.precise.json.gz"
+    },
+    {
+      "bytes": 27331,
+      "member": "accepted/reference/resample-bridge/precise_bridge_loops.discovery.json",
+      "sha256": "24bea3eb8af1ba9233573181ec118640f7e684e1fa6a9c6e81fe8d782621121e",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/precise_bridge_loops.discovery.json"
+    },
+    {
+      "bytes": 11527,
+      "member": "accepted/reference/resample-bridge/precise_cap_boundary.discovery.json",
+      "sha256": "c42654a6ca090ffc7105473932df2f9e8090794fd11bbd4fbd0593ad2f239b70",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/precise_cap_boundary.discovery.json"
+    },
+    {
+      "bytes": 10633,
+      "member": "accepted/reference/resample-bridge/precise_open_boundary.discovery.json",
+      "sha256": "ce2ecffa6c3676ab47018ce0bb318188146861629aec4f52101646c4fb7e2730",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/precise_open_boundary.discovery.json"
+    },
+    {
+      "bytes": 11332,
+      "member": "accepted/reference/resample-bridge/precise_resample_boundary.discovery.json",
+      "sha256": "7f3386b502a8f5684a5955bdf4f6d45f7c6d506ee834587870e1568b7bd889f4",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/precise_resample_boundary.discovery.json"
+    },
+    {
+      "bytes": 27302,
+      "member": "accepted/reference/resample-bridge/precise_stitch_loops.discovery.json",
+      "sha256": "86bc4a5b878d749b259fc751707e7612047d9413e6c3e9a14ca679274fe9427c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/precise_stitch_loops.discovery.json"
+    },
+    {
+      "bytes": 75370,
+      "member": "accepted/reference/resample-bridge/protocol.json",
+      "sha256": "2df140f035318fcae41c619156aa39f21c5d8c860653bb981700623a978d95f4",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/protocol.json"
+    },
+    {
+      "bytes": 29440,
+      "member": "accepted/reference/resample-bridge/protocol.jsonl",
+      "sha256": "514b4c66fe5f3b0ede9643b8daaca84532681ebb7e25eb93e1f9f2a386664bb0",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/protocol.jsonl"
+    },
+    {
+      "bytes": 6426,
+      "member": "accepted/reference/resample-bridge/report.json",
+      "sha256": "a872d77fc668ee2ede78ecceac198e06307253da5c439776af579fdd5a2bd2d2",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/report.json"
+    },
+    {
+      "bytes": 22444,
+      "member": "accepted/reference/resample-bridge/returned/model.glb",
+      "sha256": "b0d620286ff61e68a0032d15ed354360be37b3e8192cb58505b61c39c94781aa",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/returned/model.glb"
+    },
+    {
+      "bytes": 257846,
+      "member": "accepted/reference/resample-bridge/returned/model.precise.json.gz",
+      "sha256": "9285505a5280fba40ea4f0f530ad1f472d6177a07467fdd10fb34686eaaf1419",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/returned/model.precise.json.gz"
+    },
+    {
+      "bytes": 0,
+      "member": "accepted/reference/resample-bridge/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/resample-bridge/stderr.log"
+    },
+    {
+      "bytes": 6012,
+      "member": "accepted/reference/stitch/baseline/model.glb",
+      "sha256": "843838c46c2891fd1dc649dc7c438bf8acb578f940b458bd5b13e90d9ba44cdd",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/baseline/model.glb"
+    },
+    {
+      "bytes": 17593,
+      "member": "accepted/reference/stitch/baseline/model.precise.json.gz",
+      "sha256": "ae4c00f36d242ff108a82b1a5bad5a0a1b7620e051f99b26098132b0870d3f02",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/baseline/model.precise.json.gz"
+    },
+    {
+      "bytes": 6012,
+      "member": "accepted/reference/stitch/changed/model.glb",
+      "sha256": "e33e57283ff20e450f8fa59686213b7c1b140b775eb9be4e12c180f9b6e6b85a",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/changed/model.glb"
+    },
+    {
+      "bytes": 36680,
+      "member": "accepted/reference/stitch/changed/model.precise.json.gz",
+      "sha256": "cdbc6415b88b14345ef22d019dbb217241a769b33caa8fa6bfe56792d17c7b9d",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/changed/model.precise.json.gz"
+    },
+    {
+      "bytes": 27331,
+      "member": "accepted/reference/stitch/precise_bridge_loops.discovery.json",
+      "sha256": "24bea3eb8af1ba9233573181ec118640f7e684e1fa6a9c6e81fe8d782621121e",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/precise_bridge_loops.discovery.json"
+    },
+    {
+      "bytes": 11527,
+      "member": "accepted/reference/stitch/precise_cap_boundary.discovery.json",
+      "sha256": "c42654a6ca090ffc7105473932df2f9e8090794fd11bbd4fbd0593ad2f239b70",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/precise_cap_boundary.discovery.json"
+    },
+    {
+      "bytes": 10633,
+      "member": "accepted/reference/stitch/precise_open_boundary.discovery.json",
+      "sha256": "ce2ecffa6c3676ab47018ce0bb318188146861629aec4f52101646c4fb7e2730",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/precise_open_boundary.discovery.json"
+    },
+    {
+      "bytes": 11332,
+      "member": "accepted/reference/stitch/precise_resample_boundary.discovery.json",
+      "sha256": "7f3386b502a8f5684a5955bdf4f6d45f7c6d506ee834587870e1568b7bd889f4",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/precise_resample_boundary.discovery.json"
+    },
+    {
+      "bytes": 27302,
+      "member": "accepted/reference/stitch/precise_stitch_loops.discovery.json",
+      "sha256": "86bc4a5b878d749b259fc751707e7612047d9413e6c3e9a14ca679274fe9427c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/precise_stitch_loops.discovery.json"
+    },
+    {
+      "bytes": 59333,
+      "member": "accepted/reference/stitch/protocol.json",
+      "sha256": "44646fe59bd8bd8a118533b78f3bd67c4cf5ff37ea529ebde30f014bd4388984",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/protocol.json"
+    },
+    {
+      "bytes": 26769,
+      "member": "accepted/reference/stitch/protocol.jsonl",
+      "sha256": "18c0e0af3039297fb317335ef2d934f819e7da2d66d94b211c7e7bb658276346",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/protocol.jsonl"
+    },
+    {
+      "bytes": 6281,
+      "member": "accepted/reference/stitch/report.json",
+      "sha256": "66706339fc6b0b38dafc2c1722f181a09eb767866c03699a1408f3452e6fe6e0",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/report.json"
+    },
+    {
+      "bytes": 6012,
+      "member": "accepted/reference/stitch/returned/model.glb",
+      "sha256": "843838c46c2891fd1dc649dc7c438bf8acb578f940b458bd5b13e90d9ba44cdd",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/returned/model.glb"
+    },
+    {
+      "bytes": 55688,
+      "member": "accepted/reference/stitch/returned/model.precise.json.gz",
+      "sha256": "75955d25addada431feade3279c12361c74f0310879ef6d97cc811b734513cef",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/returned/model.precise.json.gz"
+    },
+    {
+      "bytes": 0,
+      "member": "accepted/reference/stitch/stderr.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/reference/stitch/stderr.log"
+    },
+    {
+      "bytes": 2000,
+      "member": "accepted/review/final-render-verification.json",
+      "sha256": "5275d51260703565e28458181a39dde640b33146e66e8eb9b96f5a81c4a15bad",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/final-render-verification.json"
+    },
+    {
+      "bytes": 12980,
+      "member": "accepted/review/gpu-baseline/collar-close.png",
+      "sha256": "c95d7a8f251fba73dc1597b62ed2208b0a1d8f67759286595325794ba1176eb6",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-baseline/collar-close.png"
+    },
+    {
+      "bytes": 9786,
+      "member": "accepted/review/gpu-baseline/collar-under.png",
+      "sha256": "60f0991f1902a4a43f95812271904356c6c4a1916c058fb9e675582ef98f43f2",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-baseline/collar-under.png"
+    },
+    {
+      "bytes": 727,
+      "member": "accepted/review/gpu-baseline/extra-render-report.json",
+      "sha256": "42bf7d2ef44ff0fdbdaedb404aa7de87c5f8e44cdbfcd0be5a7ed6f3d40269ef",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-baseline/extra-render-report.json"
+    },
+    {
+      "bytes": 16292,
+      "member": "accepted/review/gpu-baseline/intake-back.png",
+      "sha256": "726d0cd1c1ac474e0c71f732e76bf1212d3a1a15d3ecda0145af9dbdeee02a7c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-baseline/intake-back.png"
+    },
+    {
+      "bytes": 21736,
+      "member": "accepted/review/gpu-baseline/intake-front.png",
+      "sha256": "8fa23fcbbdd8704a62136506971c9ec4e5fec0c7aa1a0e0546e10827185e4788",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-baseline/intake-front.png"
+    },
+    {
+      "bytes": 1583,
+      "member": "accepted/review/gpu-baseline/render-report.json",
+      "sha256": "e49f4f16604912c8747a9ef28cb51ceb35100ab1f19f1d1885fee7117c8cf71b",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-baseline/render-report.json"
+    },
+    {
+      "bytes": 6480,
+      "member": "accepted/review/gpu-baseline/renderer.py",
+      "sha256": "37ccf4d68d5c173505b3fb070cb7181ca98aa369675cc3a7551934e3feb1a9af",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-baseline/renderer.py"
+    },
+    {
+      "bytes": 19373,
+      "member": "accepted/review/gpu-baseline/transition-close.png",
+      "sha256": "4eac5ac21697f888aa770a3eaf23fad79a72a068965eeb7b7507416cbc874af9",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-baseline/transition-close.png"
+    },
+    {
+      "bytes": 83381,
+      "member": "accepted/review/gpu-baseline/viewer.html",
+      "sha256": "f0424b4a619f8e23eb7a6addb2df5f3a6c96696a236b5545b64ee3243d0d275c",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-baseline/viewer.html"
+    },
+    {
+      "bytes": 12821,
+      "member": "accepted/review/gpu-changed/collar-close.png",
+      "sha256": "1deb43da9571cfd611a0fde6fc5057373fa5696025c9af3c7094e25ef4cf965f",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-changed/collar-close.png"
+    },
+    {
+      "bytes": 9671,
+      "member": "accepted/review/gpu-changed/collar-under.png",
+      "sha256": "6886b018814cce81e83c9f6cf52932fc1d2dea3fdd36b5184c552dfd5558aaf6",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-changed/collar-under.png"
+    },
+    {
+      "bytes": 726,
+      "member": "accepted/review/gpu-changed/extra-render-report.json",
+      "sha256": "05c5970ef574ff9ed995417ffac3f0b84a1ec696ab5a5027157f2ec97264cac7",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-changed/extra-render-report.json"
+    },
+    {
+      "bytes": 15433,
+      "member": "accepted/review/gpu-changed/intake-back.png",
+      "sha256": "40f9730b0366b4105bb2e8ab45b595e8749250804d562ca5eaa84b19d03bfef1",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-changed/intake-back.png"
+    },
+    {
+      "bytes": 21278,
+      "member": "accepted/review/gpu-changed/intake-front.png",
+      "sha256": "75c3a7f149ca750b597f67a197b0feedb6f201566956eb5751d2300d88d6871d",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-changed/intake-front.png"
+    },
+    {
+      "bytes": 1582,
+      "member": "accepted/review/gpu-changed/render-report.json",
+      "sha256": "24d356c229136be0aa8bfc8b232db5cc0ad51eff415b85a8f12154693d9bbbbc",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-changed/render-report.json"
+    },
+    {
+      "bytes": 6480,
+      "member": "accepted/review/gpu-changed/renderer.py",
+      "sha256": "37ccf4d68d5c173505b3fb070cb7181ca98aa369675cc3a7551934e3feb1a9af",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-changed/renderer.py"
+    },
+    {
+      "bytes": 20133,
+      "member": "accepted/review/gpu-changed/transition-close.png",
+      "sha256": "b1ab0c1ddbc1204680b8750a5bf697ddd66ab891f9235df62065aea575e6f0e3",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-changed/transition-close.png"
+    },
+    {
+      "bytes": 100138,
+      "member": "accepted/review/gpu-changed/viewer.html",
+      "sha256": "ffbeb2c60a9fbc5ccf82d8631d7ccab378407de235dff4e4b9f0e5a1cc528e40",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/review/gpu-changed/viewer.html"
+    },
+    {
+      "bytes": 1243,
+      "member": "accepted/source-overlay/manifest.json",
+      "sha256": "03dd8593ffacbd73aafac9742102f5180909d2545245b338372db16733fc3dd1",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/source-overlay/manifest.json"
+    },
+    {
+      "bytes": 66572,
+      "member": "accepted/source-overlay/tracked.patch",
+      "sha256": "becb360437ca3b551d4a250cec5c15987a3090bec0db33a10bc91a800dad9d2d",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/source-overlay/tracked.patch"
+    },
+    {
+      "bytes": 17727,
+      "member": "accepted/source-overlay/untracked/crates/mesh-document/src/precise_connections_tests.rs",
+      "sha256": "e1cad882576179fd0b0c20d7cff647acb754aa8e4f410cb825371aaf2b8a7a10",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/source-overlay/untracked/crates/mesh-document/src/precise_connections_tests.rs"
+    },
+    {
+      "bytes": 17428,
+      "member": "accepted/source-overlay/untracked/crates/mesh-gpu/tests/precise_connections.rs",
+      "sha256": "962af210894b3adcb5574660716f8d14304632632f7c68c3a3f2c6ee470498ef",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/source-overlay/untracked/crates/mesh-gpu/tests/precise_connections.rs"
+    },
+    {
+      "bytes": 68368,
+      "member": "accepted/source-overlay/untracked/crates/mesh-model/src/precise/connections.rs",
+      "sha256": "ec374a52be17635a313e9fab175eb42f4135deb9af2286359010ffbce1d6a39a",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/source-overlay/untracked/crates/mesh-model/src/precise/connections.rs"
+    },
+    {
+      "bytes": 2143,
+      "member": "accepted/source-overlay/untracked/docs/examples/precise-connections.jsonl",
+      "sha256": "2d6f3004f3e9ac5047d0789689703e2a6aba6d1c7ba0d910d07b8fb186bc24c1",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/source-overlay/untracked/docs/examples/precise-connections.jsonl"
+    },
+    {
+      "bytes": 14505,
+      "member": "accepted/source-overlay/untracked/docs/precise-connections.md",
+      "sha256": "f2241949db6fb7fa79a257123ed5f215f61d109f7c1d39d99c70109dabd6fae9",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/source-overlay/untracked/docs/precise-connections.md"
+    },
+    {
+      "bytes": 19835,
+      "member": "accepted/source-overlay/untracked/scripts/precise_connection_intake.py",
+      "sha256": "6a40108f4e36ce73542eaf3e1ea1e75c11932d1679a70ddbf403caf5dc552a72",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/source-overlay/untracked/scripts/precise_connection_intake.py"
+    },
+    {
+      "bytes": 7072,
+      "member": "accepted/source-overlay/untracked/scripts/test_precise_connections.py",
+      "sha256": "dc2d9be8bac170505fd591f0c830f882ec309574fe2974f523bfee5d74eb9ee9",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/source-overlay/untracked/scripts/test_precise_connections.py"
+    },
+    {
+      "bytes": 19071,
+      "member": "accepted/source-overlay/untracked/scripts/verify_precise_connections.py",
+      "sha256": "70ccdc75fb5ac67c669225551b5cbf5853cae280faf39f34394b392685cb9fd3",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/source-overlay/untracked/scripts/verify_precise_connections.py"
+    },
+    {
+      "bytes": 79511,
+      "member": "accepted/summary.json",
+      "sha256": "96197542441dd47af8959f4a77d1a719691953fd52f0541bcf2f335f64326cef",
+      "source": "artifacts/local/precise-connections-accepted-20261031-a/summary.json"
+    }
+  ],
+  "logical_bytes": 11829351,
+  "member_count": 152,
+  "sha256": "6810f567d603c53eff82293b4120b7b48ad242960314a4aa18d24780d42e5188",
+  "tar_metadata": "sorted names; uid/gid/mtime=0; empty owners; regular 0644 files; gzip mtime=0 and empty name",
+  "verified": true
+}

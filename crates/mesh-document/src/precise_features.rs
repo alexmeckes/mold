@@ -34,6 +34,23 @@ pub struct Feature {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FeatureOperation {
+    OpenBoundary {
+        params: mesh_model::precise::connections::OpenParams,
+    },
+    CapBoundary {
+        params: mesh_model::precise::connections::CapParams,
+    },
+    ResampleBoundary {
+        params: mesh_model::precise::connections::ResampleParams,
+    },
+    BridgeLoops {
+        second: program::Target,
+        params: mesh_model::precise::connections::BridgeParams,
+    },
+    StitchLoops {
+        second: program::Target,
+        params: mesh_model::precise::connections::StitchParams,
+    },
     Revolve {
         source: mesh_model::precise::constructors::RevolveSource,
         params: mesh_model::precise::constructors::RevolveParams,
@@ -93,6 +110,31 @@ pub struct Weights {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ParameterEdit {
+    #[serde(rename = "edit_open_boundary")]
+    OpenBoundary {
+        name: String,
+        params: mesh_model::precise::connections::OpenParams,
+    },
+    #[serde(rename = "edit_cap_boundary")]
+    CapBoundary {
+        name: String,
+        params: mesh_model::precise::connections::CapParams,
+    },
+    #[serde(rename = "edit_resample_boundary")]
+    ResampleBoundary {
+        name: String,
+        params: mesh_model::precise::connections::ResampleParams,
+    },
+    #[serde(rename = "edit_bridge_loops")]
+    BridgeLoops {
+        name: String,
+        params: mesh_model::precise::connections::BridgeParams,
+    },
+    #[serde(rename = "edit_stitch_loops")]
+    StitchLoops {
+        name: String,
+        params: mesh_model::precise::connections::StitchParams,
+    },
     #[serde(rename = "edit_revolve")]
     Revolve {
         name: String,
@@ -159,7 +201,12 @@ pub enum ParameterEdit {
 impl ParameterEdit {
     fn name(&self) -> &str {
         match self {
-            Self::Revolve { name, .. }
+            Self::OpenBoundary { name, .. }
+            | Self::CapBoundary { name, .. }
+            | Self::ResampleBoundary { name, .. }
+            | Self::BridgeLoops { name, .. }
+            | Self::StitchLoops { name, .. }
+            | Self::Revolve { name, .. }
             | Self::ProfileSweep { name, .. }
             | Self::Loft { name, .. }
             | Self::OpenSweep { name, .. }
@@ -174,6 +221,26 @@ impl ParameterEdit {
     }
     fn action(&self) -> Action {
         match self {
+            Self::OpenBoundary { name, params } => Action::EditOpenBoundary {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::CapBoundary { name, params } => Action::EditCapBoundary {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::ResampleBoundary { name, params } => Action::EditResampleBoundary {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::BridgeLoops { name, params } => Action::EditBridgeLoops {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::StitchLoops { name, params } => Action::EditStitchLoops {
+                name: name.clone(),
+                params: params.clone(),
+            },
             Self::Revolve { name, params } => Action::EditRevolve {
                 name: name.clone(),
                 params: params.clone(),
@@ -244,6 +311,26 @@ pub enum Action {
     },
     EditBatch {
         edits: Vec<ParameterEdit>,
+    },
+    EditOpenBoundary {
+        name: String,
+        params: mesh_model::precise::connections::OpenParams,
+    },
+    EditCapBoundary {
+        name: String,
+        params: mesh_model::precise::connections::CapParams,
+    },
+    EditResampleBoundary {
+        name: String,
+        params: mesh_model::precise::connections::ResampleParams,
+    },
+    EditBridgeLoops {
+        name: String,
+        params: mesh_model::precise::connections::BridgeParams,
+    },
+    EditStitchLoops {
+        name: String,
+        params: mesh_model::precise::connections::StitchParams,
     },
     EditRevolve {
         name: String,
@@ -371,6 +458,97 @@ impl Stack {
         match action {
             Action::Define { .. } | Action::EditBatch { .. } => {
                 return Err(invalid("expected one precise feature parameter edit"));
+            }
+            Action::EditOpenBoundary { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::OpenBoundary {
+                    params: current, ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise open_boundary"));
+                };
+                *current = params.clone();
+            }
+            Action::EditCapBoundary { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::CapBoundary {
+                    params: current, ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise cap_boundary"));
+                };
+                if current.anchors.len() != params.anchors.len() {
+                    return Err(invalid("precise connection loop domain is immutable"));
+                }
+                *current = params.clone();
+            }
+            Action::EditResampleBoundary { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::ResampleBoundary {
+                    params: current, ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise resample_boundary"));
+                };
+                if current.anchors.len() != params.anchors.len() {
+                    return Err(invalid("precise connection loop domain is immutable"));
+                }
+                *current = params.clone();
+            }
+            Action::EditBridgeLoops { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::BridgeLoops {
+                    params: current, ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise bridge_loops"));
+                };
+                if current.first_anchors.len() != params.first_anchors.len()
+                    || current.second_anchors.len() != params.second_anchors.len()
+                {
+                    return Err(invalid("precise connection loop-pair domain is immutable"));
+                }
+                *current = params.clone();
+            }
+            Action::EditStitchLoops { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::StitchLoops {
+                    params: current, ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise stitch_loops"));
+                };
+                if current.first_anchors.len() != params.first_anchors.len()
+                    || current.second_anchors.len() != params.second_anchors.len()
+                {
+                    return Err(invalid("precise connection loop-pair domain is immutable"));
+                }
+                if std::mem::discriminant(&current.placement)
+                    != std::mem::discriminant(&params.placement)
+                {
+                    return Err(invalid("precise stitch placement policy is immutable"));
+                }
+                *current = params.clone();
             }
             Action::EditRevolve { name, params } => {
                 let feature = self
@@ -674,12 +852,24 @@ impl Stack {
                 (_, None) => return Err(invalid("precise targeted feature requires a target")),
                 (_, Some(target)) => {
                     crate::targets::validate_structure(target)?;
-                    if target.entity_kind != EntityKind::Face
+                    let edge_target = matches!(
+                        feature.operation,
+                        FeatureOperation::CapBoundary { .. }
+                            | FeatureOperation::ResampleBoundary { .. }
+                            | FeatureOperation::BridgeLoops { .. }
+                            | FeatureOperation::StitchLoops { .. }
+                    );
+                    let expected_kind = if edge_target {
+                        EntityKind::Edge
+                    } else {
+                        EntityKind::Face
+                    };
+                    if target.entity_kind != expected_kind
                         || target.min_count == 0
                         || target.max_count > 100000
                     {
                         return Err(invalid(
-                            "precise feature requires a nonempty bounded face target",
+                            "precise feature requires a nonempty bounded target of the operation entity kind",
                         ));
                     }
                     check_dependency(target, &all, &seen, &feature.name)?;
@@ -687,6 +877,27 @@ impl Stack {
                 }
             };
             match &feature.operation {
+                FeatureOperation::OpenBoundary { .. }
+                | FeatureOperation::CapBoundary { .. }
+                | FeatureOperation::ResampleBoundary { .. } => {
+                    if target.unwrap().max_count > 256 {
+                        return Err(invalid("precise connection target budget exceeds 256"));
+                    }
+                }
+                FeatureOperation::BridgeLoops { second, .. }
+                | FeatureOperation::StitchLoops { second, .. } => {
+                    crate::targets::validate_structure(second)?;
+                    if target.unwrap().max_count > 256
+                        || second.entity_kind != EntityKind::Edge
+                        || second.min_count == 0
+                        || second.max_count > 256
+                    {
+                        return Err(invalid(
+                            "precise connection loop targets require 1..=256 count-checked edges",
+                        ));
+                    }
+                    check_dependency(second, &all, &seen, &feature.name)?;
+                }
                 FeatureOperation::Revolve { .. }
                 | FeatureOperation::ProfileSweep { .. }
                 | FeatureOperation::Loft { .. }
@@ -821,6 +1032,33 @@ impl Stack {
                         | FeatureOperation::OpenSweep { .. }
                         | FeatureOperation::ProfileSolid { .. } => {
                             unreachable!("handled constructor")
+                        }
+                        FeatureOperation::OpenBoundary { params } => {
+                            SelectionOperation::PreciseOpenBoundary {
+                                params: params.clone(),
+                            }
+                        }
+                        FeatureOperation::CapBoundary { params } => {
+                            SelectionOperation::PreciseCapBoundary {
+                                params: params.clone(),
+                            }
+                        }
+                        FeatureOperation::ResampleBoundary { params } => {
+                            SelectionOperation::PreciseResampleBoundary {
+                                params: params.clone(),
+                            }
+                        }
+                        FeatureOperation::BridgeLoops { params, second } => {
+                            SelectionOperation::PreciseBridgeLoops {
+                                params: params.clone(),
+                                second: second.clone(),
+                            }
+                        }
+                        FeatureOperation::StitchLoops { params, second } => {
+                            SelectionOperation::PreciseStitchLoops {
+                                params: params.clone(),
+                                second: second.clone(),
+                            }
                         }
                         FeatureOperation::RimFillet { params } => {
                             SelectionOperation::PreciseRimFillet {

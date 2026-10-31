@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "git_revision": "ab2f95579e8d6c9a6b509514ec4d3df27baa1449",
+  "source_files_verified": 1376,
+  "tracked_patch_paths": 14,
+  "untracked_files": 8,
+  "method": "Git archive streamed in memory; only patched source files materialized in a temporary directory, git apply checked/applied, all reconstructed source hashes verified",
+  "source_snapshot_matches_current_checkout": true,
+  "binary_copy_retained": false,
+  "temporary_directory_removed": true
+}

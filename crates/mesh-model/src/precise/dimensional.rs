@@ -1591,6 +1591,9 @@ pub(super) fn geometry_checks(
     let live = |v: &VertexId| mesh.vertices.contains_key(v);
     for check in checks {
         match check {
+            PreciseGeometryCheckV1::StitchMotion { check } => {
+                super::connections::check_stitch_motion(mesh, check)?;
+            }
             PreciseGeometryCheckV1::ConstructedSolid { faces } => {
                 super::constructors::check_solid(mesh, faces)?;
             }

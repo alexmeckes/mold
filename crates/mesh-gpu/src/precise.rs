@@ -14,7 +14,7 @@ pub(crate) fn execute_residuals(
             "precise recipes require at most 100000 vertices".into(),
         ));
     }
-    // A validated topology-preserving no-op has no residual arithmetic to run.
+    // A topology-only edit or validated no-op has no residual arithmetic to run.
     // Publication still validates all geometry checks; no CPU recipe fallback occurs.
     if recipes.is_empty() {
         return Ok((Vec::new(), ModelingStats::default()));

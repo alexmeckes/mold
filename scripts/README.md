@@ -25,6 +25,7 @@ Start with the [agent guide](../docs/agent-guide.md) for an edit and
 | Regenerate planar details and chamfers on the original precise enclosure | `verify_precise_solid_detailing.py --mode both --out artifacts/local/my-precise-solid-details`; [precise solid detailing](../docs/precise-solid-detailing.md) |
 | Regenerate rounded slots, recesses, blended bosses and a sampled lip on that same precise enclosure | `verify_precise_rounded_detailing.py --mode both --out artifacts/local/my-precise-rounded-details`; [precise rounded detailing](../docs/precise-rounded-detailing.md) |
 | Check authored precise revolutions, hollow sweeps, matched lofts and an open rail in a bent intake assembly | `verify_precise_constructors.py --mode both --out artifacts/local/my-precise-intake`; [contracts and scope](../docs/precise-constructors.md) |
+| Check exact precise boundary connections and the original intake joined without changing sources | `verify_precise_connections.py --checkpoint-preflight --case intake --mode reference --out artifacts/local/my-connection-budget`, then full `--mode both`; [contracts and scope](../docs/precise-connections.md) |
 | Shape sampled paths and bend a detailed corridor panel | `verify_path_shaping.py --mode both --out artifacts/local/my-path-corridor`; [contracts and scope](../docs/path-shaping.md) |
 | Regenerate uneven terrain, conforming foundation/path and rigid tree placement | `verify_environment_hillside.py --mode both --out artifacts/local/my-hillside`; [workflow and scope](../docs/environment-hillside.md) |
 

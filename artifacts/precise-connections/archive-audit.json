@@ -1,0 +1,35 @@
+{
+  "acceptance_basis": "Existing completed paired workflow, actual completed required checks, and root-authored static visual-review record; packaging executes none of those checks.",
+  "archives": [
+    {
+      "archive": "workflow-evidence.tar.gz",
+      "bytes": 6926200,
+      "logical_bytes": 11829351,
+      "member_count": 152,
+      "sha256": "6810f567d603c53eff82293b4120b7b48ad242960314a4aa18d24780d42e5188",
+      "tar_metadata": "sorted names; uid/gid/mtime=0; empty owners; regular 0644 files; gzip mtime=0 and empty name",
+      "verified": true
+    },
+    {
+      "archive": "diagnostic-evidence.tar.gz",
+      "bytes": 2737413,
+      "logical_bytes": 3992507,
+      "member_count": 25,
+      "sha256": "efa594297c776d12bfad49e26b96803829419b93289dcaf748041e5b75202cc4",
+      "tar_metadata": "sorted names; uid/gid/mtime=0; empty owners; regular 0644 files; gzip mtime=0 and empty name",
+      "verified": true
+    },
+    {
+      "archive": "check-evidence.tar.gz",
+      "bytes": 477961,
+      "logical_bytes": 2502151,
+      "member_count": 65,
+      "sha256": "6cbb7d5f10095a5a6905a340383dab21d904d6f0909f33800c4a08a59856766b",
+      "tar_metadata": "sorted names; uid/gid/mtime=0; empty owners; regular 0644 files; gzip mtime=0 and empty name",
+      "verified": true
+    }
+  ],
+  "binary_copy_retained": false,
+  "native_raw_json_retained": false,
+  "status": "passed"
+}

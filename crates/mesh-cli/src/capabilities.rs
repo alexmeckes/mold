@@ -89,6 +89,11 @@ fn operation_names() -> Vec<String> {
 
 pub(crate) fn describe(document: &Document, backend: &Backend) -> Value {
     let precise_only_operations = json!({
+        "precise_open_boundary":{"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_connections_v1"},
+        "precise_cap_boundary":{"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_connections_v1"},
+        "precise_resample_boundary":{"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_connections_v1"},
+        "precise_bridge_loops":{"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_connections_v1"},
+        "precise_stitch_loops":{"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_connections_v1"},
         "precise_revolve": {"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_constructors_v1"},
         "precise_profile_sweep": {"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_constructors_v1"},
         "precise_loft": {"requires_precise_session":true,"preflight_supported":false,"native_capability":"precise_constructors_v1"},
