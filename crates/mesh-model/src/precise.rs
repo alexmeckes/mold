@@ -117,6 +117,10 @@ where
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PreciseGeometryCheckV1 {
+    /// Outward closed-shell certificate restricted to one appended constructor.
+    ConstructedSolid {
+        faces: Vec<FaceId>,
+    },
     /// Exact closed-shell outward orientation and alternating nesting certificate.
     SolidOrientation,
     QuadShell {
@@ -164,6 +168,7 @@ pub struct PreciseAuditV1 {
 }
 
 pub mod blending;
+pub mod constructors;
 mod deformation;
 mod dimensional;
 pub mod export;

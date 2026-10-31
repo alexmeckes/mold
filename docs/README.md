@@ -214,6 +214,7 @@ or `schema`. These guides document supported inputs and rejection bounds.
 - [Precise profile solids](precise-profile-solids.md): authored f64 profiles and editable draft, station, wall and floor parameters without ordinary f32 conversion.
 - [Precise solid detailing](precise-solid-detailing.md): count-checked planar source disks, integrated pockets/openings/pads and physical chamfers in precise stacks.
 - [Precise rounded detailing](precise-rounded-detailing.md): sampled profile corners and normal-section fillets with fixed source targets and editable sample counts.
+- [Precise constructors](precise-constructors.md): authored f64 revolutions, hollow sweeps, matched multi-section lofts, open-section rails and an explicitly separated bent intake workflow.
 - [Joined planar offsets and trim bands](planar-offset-modeling.md): corner joins, orthogonal topology events and attributed profile extrusion.
 - [Rounded-edge modeling](rounded-edge-modeling.md): attributed fillets, bounded crease transfer and enclosure continuation.
 - [Angled cuts, concave operands, face-local features and partial fillets](angled-modeling.md)

@@ -1,0 +1,27 @@
+{
+  "status": "passed",
+  "source_hash_count": 1368,
+  "all_non_markdown_sources_unchanged": true,
+  "markdown_changes": {
+    "docs/current-status.md": {
+      "accepted_sha256": "14ac85deddb18486c247bfc58b9d6eb0768f2f7a747ab3703d67531002679c36",
+      "final_sha256": "5bb492fb04c207ebdef3b9b5d6d2eaa19eefdc7c2f52230a543a84e9468e5d97"
+    },
+    "docs/implementation-plan.md": {
+      "accepted_sha256": "81ab2bc326f3316badaa82599d0e549a614d0b5e6eb07a92bd3d74c2c7e956e3",
+      "final_sha256": "a537f66d2d842f2a330ebeb441582cc8412c240c8fa340206b574d370a850e81"
+    },
+    "docs/precise-constructors.md": {
+      "accepted_sha256": "d29d170a636ec3e6bc5d554125b24add9f2d83de0464b01f5f0eb46a80a91434",
+      "final_sha256": "078a1631318087dfb4c7a5a6773ef02815f143e31aac8caaa62ac8a8b8709ab4"
+    },
+    "docs/verification-history.md": {
+      "accepted_sha256": "1b880ec0c235f792053338d84a2728a022f918370bd6aafd9d875a2d0d582128",
+      "final_sha256": "dc26d4cbad27bed6417176a85e9e5750d11af19ab25ebfe230f1de7809e6c5c0"
+    }
+  },
+  "binary_unchanged": true,
+  "binary_sha256": "4191775a690fbb0b3e8777fabd6e79db1e4d965e785da9fa9ce8b0114fc44364",
+  "root_readme_scope": "README.md is outside the runtime source hash set; its final documentation hash is recorded separately.",
+  "final_root_readme_sha256": "080968204bdbe9840721293463d83e782070f69efecec3cfdb1658a3772da7b9"
+}

@@ -24,7 +24,7 @@ feature in the [documentation index](README.md), rather than reading every note.
 | Make ordinary mesh edits | JSONL `apply`/`prepare`, then `commit` or `discard` | A command list contains direct `operation` commands or semantic `apply_to_target` / `apply_to_selection` commands. Discover the matching operation schema. |
 | Keep ordinary construction parameterized | [Scalar programs](parameterized-modeling.md) | Programs regenerate from an immutable base with named actions and count-checked dependencies. Use a typed program action/edit from discovery or the full schema; a direct operation alone does not establish program support. |
 | Use the bounded f64 modeling path | [Precise documents](precise-modeling.md) | Prepare ordinary source selections and bake any ordinary program before `precise_begin`; use explicit `precise_*` transaction, inspection and recovery commands afterward. Entry widens stored f32 coordinates; it cannot recover earlier precision loss. |
-| Retain precise profile-solid, detail, rim, shell or placement parameters | [Precise feature stacks](precise-feature-stack.md) | Define `precise_feature_stack` inside `precise_apply`/`precise_prepare`. A live stack regenerates from an immutable precise source; modeling commands are limited to its parameter edits. It is separate from Scalar programs. |
+| Retain precise profile-solid, revolve, sweep, loft, detail, rim, shell or placement parameters | [Precise feature stacks](precise-feature-stack.md) | Define `precise_feature_stack` inside `precise_apply`/`precise_prepare`. A live stack regenerates from an immutable precise source; modeling commands are limited to its parameter edits. Authored [revolutions, closed/open sweeps and matched lofts](precise-constructors.md) retain immutable constructor sources and typed parameter edits. It is separate from Scalar programs. |
 
 Use named roles or count-checked targets, preserve lossless u64 IDs and authored f64
 arithmetic, and resolve references again after every revision change. The same
@@ -98,7 +98,12 @@ For a command envelope, use `{"command":"describe_command","command_name":"preci
 (or the command you intend to send). The result supplies `request_schema` and,
 where supported, a typed result payload schema; it does not execute that command.
 For a precise operation, inspect `capabilities.precise_geometry` and the precise
-feature guide, then query `describe_operation` in the intended session mode. A shared
+feature guide, then query `describe_operation` in the intended session mode.
+The authored `precise_revolve`, `precise_profile_sweep`, `precise_loft` and
+`precise_open_sweep` constructors take complete `source`/`params` and optional
+`output_prefix` inside `precise_apply`/`precise_prepare`; their stack features use
+`revolve`, `profile_sweep`, `loft` or `open_sweep` with no face target. See the
+[constructor guide](precise-constructors.md) for the distinct parameter-edit actions. A shared
 operation can acquire precise constraints after entry. `precise_quad_shell` and
 `precise_place` have selection forms rather than ordinary Scalar program forms;
 stack actions are nested document commands. Discover their envelope with

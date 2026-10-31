@@ -34,6 +34,22 @@ pub struct Feature {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum FeatureOperation {
+    Revolve {
+        source: mesh_model::precise::constructors::RevolveSource,
+        params: mesh_model::precise::constructors::RevolveParams,
+    },
+    ProfileSweep {
+        source: mesh_model::precise::profile_solid::ProfileSource,
+        params: mesh_model::precise::constructors::SweepParams,
+    },
+    Loft {
+        source: mesh_model::precise::constructors::LoftSource,
+        params: mesh_model::precise::constructors::LoftParams,
+    },
+    OpenSweep {
+        source: mesh_model::precise::constructors::OpenSweepSource,
+        params: mesh_model::precise::constructors::OpenSweepParams,
+    },
     ProfileSolid {
         profile: mesh_model::precise::profile_solid::ProfileSource,
         params: mesh_model::precise::profile_solid::Params,
@@ -77,6 +93,26 @@ pub struct Weights {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ParameterEdit {
+    #[serde(rename = "edit_revolve")]
+    Revolve {
+        name: String,
+        params: mesh_model::precise::constructors::RevolveParams,
+    },
+    #[serde(rename = "edit_profile_sweep")]
+    ProfileSweep {
+        name: String,
+        params: mesh_model::precise::constructors::SweepParams,
+    },
+    #[serde(rename = "edit_loft")]
+    Loft {
+        name: String,
+        params: mesh_model::precise::constructors::LoftParams,
+    },
+    #[serde(rename = "edit_open_sweep")]
+    OpenSweep {
+        name: String,
+        params: mesh_model::precise::constructors::OpenSweepParams,
+    },
     #[serde(rename = "edit_profile_solid")]
     ProfileSolid {
         name: String,
@@ -123,7 +159,11 @@ pub enum ParameterEdit {
 impl ParameterEdit {
     fn name(&self) -> &str {
         match self {
-            Self::ProfileSolid { name, .. }
+            Self::Revolve { name, .. }
+            | Self::ProfileSweep { name, .. }
+            | Self::Loft { name, .. }
+            | Self::OpenSweep { name, .. }
+            | Self::ProfileSolid { name, .. }
             | Self::RimFillet { name, .. }
             | Self::RoundedSolidDetail { name, .. }
             | Self::RimChamfer { name, .. }
@@ -134,6 +174,22 @@ impl ParameterEdit {
     }
     fn action(&self) -> Action {
         match self {
+            Self::Revolve { name, params } => Action::EditRevolve {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::ProfileSweep { name, params } => Action::EditProfileSweep {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::Loft { name, params } => Action::EditLoft {
+                name: name.clone(),
+                params: params.clone(),
+            },
+            Self::OpenSweep { name, params } => Action::EditOpenSweep {
+                name: name.clone(),
+                params: params.clone(),
+            },
             Self::ProfileSolid { name, params } => Action::EditProfileSolid {
                 name: name.clone(),
                 params: params.clone(),
@@ -188,6 +244,22 @@ pub enum Action {
     },
     EditBatch {
         edits: Vec<ParameterEdit>,
+    },
+    EditRevolve {
+        name: String,
+        params: mesh_model::precise::constructors::RevolveParams,
+    },
+    EditProfileSweep {
+        name: String,
+        params: mesh_model::precise::constructors::SweepParams,
+    },
+    EditLoft {
+        name: String,
+        params: mesh_model::precise::constructors::LoftParams,
+    },
+    EditOpenSweep {
+        name: String,
+        params: mesh_model::precise::constructors::OpenSweepParams,
     },
     EditProfileSolid {
         name: String,
@@ -299,6 +371,71 @@ impl Stack {
         match action {
             Action::Define { .. } | Action::EditBatch { .. } => {
                 return Err(invalid("expected one precise feature parameter edit"));
+            }
+            Action::EditRevolve { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::Revolve {
+                    params: current, ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise Revolve"));
+                };
+                *current = params.clone();
+            }
+            Action::EditProfileSweep { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::ProfileSweep {
+                    params: current, ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise ProfileSweep"));
+                };
+                if current.path.len() != params.path.len() {
+                    return Err(invalid("precise sweep path station domain is immutable"));
+                }
+                *current = params.clone();
+            }
+            Action::EditLoft { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::Loft {
+                    params: current, ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise Loft"));
+                };
+                if current.heights.len() != params.heights.len() {
+                    return Err(invalid("precise loft section domain is immutable"));
+                }
+                *current = params.clone();
+            }
+            Action::EditOpenSweep { name, params } => {
+                let feature = self
+                    .features
+                    .iter_mut()
+                    .find(|f| &f.name == name)
+                    .ok_or_else(|| invalid("unknown precise feature"))?;
+                let FeatureOperation::OpenSweep {
+                    params: current, ..
+                } = &mut feature.operation
+                else {
+                    return Err(invalid("feature is not a precise OpenSweep"));
+                };
+                if current.path.len() != params.path.len() {
+                    return Err(invalid("precise sweep path station domain is immutable"));
+                }
+                *current = params.clone();
             }
             Action::EditProfileSolid { name, params } => {
                 let feature = self
@@ -514,8 +651,22 @@ impl Stack {
                 ));
             }
             let target = match (&feature.operation, &feature.target) {
-                (FeatureOperation::ProfileSolid { .. }, None) => None,
-                (FeatureOperation::ProfileSolid { .. }, Some(_)) => {
+                (
+                    FeatureOperation::Revolve { .. }
+                    | FeatureOperation::ProfileSweep { .. }
+                    | FeatureOperation::Loft { .. }
+                    | FeatureOperation::OpenSweep { .. }
+                    | FeatureOperation::ProfileSolid { .. },
+                    None,
+                ) => None,
+                (
+                    FeatureOperation::Revolve { .. }
+                    | FeatureOperation::ProfileSweep { .. }
+                    | FeatureOperation::Loft { .. }
+                    | FeatureOperation::OpenSweep { .. }
+                    | FeatureOperation::ProfileSolid { .. },
+                    Some(_),
+                ) => {
                     return Err(invalid(
                         "precise profile constructor must not have a mesh target",
                     ));
@@ -536,7 +687,11 @@ impl Stack {
                 }
             };
             match &feature.operation {
-                FeatureOperation::ProfileSolid { .. } => (), // Constructor planner validates authored profiles and complete parameters.
+                FeatureOperation::Revolve { .. }
+                | FeatureOperation::ProfileSweep { .. }
+                | FeatureOperation::Loft { .. }
+                | FeatureOperation::OpenSweep { .. }
+                | FeatureOperation::ProfileSolid { .. } => (), // Constructor planner validates authored profiles and complete parameters.
                 FeatureOperation::QuadShell {
                     thickness, weights, ..
                 } => {
@@ -621,6 +776,34 @@ impl Stack {
         self.features
             .iter()
             .map(|f| {
+                if let FeatureOperation::Revolve { source, params } = &f.operation {
+                    return Command::PreciseRevolve {
+                        source: source.clone(),
+                        params: params.clone(),
+                        output_prefix: Some(f.name.clone()),
+                    };
+                }
+                if let FeatureOperation::ProfileSweep { source, params } = &f.operation {
+                    return Command::PreciseProfileSweep {
+                        source: source.clone(),
+                        params: params.clone(),
+                        output_prefix: Some(f.name.clone()),
+                    };
+                }
+                if let FeatureOperation::Loft { source, params } = &f.operation {
+                    return Command::PreciseLoft {
+                        source: source.clone(),
+                        params: params.clone(),
+                        output_prefix: Some(f.name.clone()),
+                    };
+                }
+                if let FeatureOperation::OpenSweep { source, params } = &f.operation {
+                    return Command::PreciseOpenSweep {
+                        source: source.clone(),
+                        params: params.clone(),
+                        output_prefix: Some(f.name.clone()),
+                    };
+                }
                 if let FeatureOperation::ProfileSolid { profile, params } = &f.operation {
                     return Command::PreciseProfileSolid {
                         profile: profile.clone(),
@@ -632,7 +815,11 @@ impl Stack {
                     target: f.target.clone().expect("validated targeted feature"),
                     output_prefix: Some(f.name.clone()),
                     operation: match &f.operation {
-                        FeatureOperation::ProfileSolid { .. } => {
+                        FeatureOperation::Revolve { .. }
+                        | FeatureOperation::ProfileSweep { .. }
+                        | FeatureOperation::Loft { .. }
+                        | FeatureOperation::OpenSweep { .. }
+                        | FeatureOperation::ProfileSolid { .. } => {
                             unreachable!("handled constructor")
                         }
                         FeatureOperation::RimFillet { params } => {

@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "scope": "Local Markdown link/image file targets in changed guides and new evidence README; fragment anchors and external URLs not checked",
+  "files": [
+    "README.md",
+    "artifacts/precise-constructors/README.md",
+    "docs/README.md",
+    "docs/agent-guide.md",
+    "docs/current-status.md",
+    "docs/implementation-plan.md",
+    "docs/precise-constructors.md",
+    "docs/precise-feature-stack.md",
+    "docs/verification-history.md",
+    "scripts/README.md"
+  ],
+  "checked_links": 765,
+  "missing": []
+}

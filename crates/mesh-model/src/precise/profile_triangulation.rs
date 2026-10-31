@@ -27,7 +27,7 @@ fn orient(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> i8 {
 fn on_segment(a: [f64; 2], b: [f64; 2], p: [f64; 2]) -> bool {
     orient(a, b, p) == 0 && (0..2).all(|k| p[k] >= a[k].min(b[k]) && p[k] <= a[k].max(b[k]))
 }
-fn intersect(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
+pub(super) fn intersect(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
     let (x, y, z, w) = (
         orient(a, b, c),
         orient(a, b, d),
@@ -56,6 +56,9 @@ fn direction(p: &[[f64; 2]], r: &Range<usize>) -> Result<i8, ModelError> {
         return Err(invalid("profile loop has a degenerate extreme corner"));
     }
     Ok(sign)
+}
+pub(super) fn winding(p: &[[f64; 2]], r: &Range<usize>) -> Result<i8, ModelError> {
+    direction(p, r)
 }
 fn pairs(r: &Range<usize>) -> impl Iterator<Item = (usize, usize)> + '_ {
     r.clone()

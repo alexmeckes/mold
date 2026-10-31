@@ -1,0 +1,254 @@
+{
+  "status": "passed",
+  "checks": [
+    {
+      "name": "workspace",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--release",
+        "--workspace"
+      ],
+      "exit_code": 0,
+      "seconds": 7314.726040124893,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      },
+      "rust_tests": {
+        "passed": 2362,
+        "failed": 0,
+        "ignored": 6,
+        "groups": 453
+      }
+    },
+    {
+      "name": "clearance-model-final",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--release",
+        "-p",
+        "mesh-model",
+        "--lib",
+        "precise::constructors",
+        "--",
+        "--nocapture"
+      ],
+      "exit_code": 0,
+      "seconds": 545.8937108516693,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      },
+      "rust_tests": {
+        "passed": 16,
+        "failed": 0,
+        "ignored": 0,
+        "groups": 1
+      }
+    },
+    {
+      "name": "clearance-gpu",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--release",
+        "-p",
+        "mesh-gpu",
+        "--test",
+        "precise_constructors",
+        "--",
+        "--nocapture"
+      ],
+      "exit_code": 0,
+      "seconds": 535.5368988513947,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      },
+      "rust_tests": {
+        "passed": 2,
+        "failed": 0,
+        "ignored": 0,
+        "groups": 1
+      }
+    },
+    {
+      "name": "clearance-document",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--release",
+        "-p",
+        "mesh-document",
+        "--lib",
+        "precise_constructor",
+        "--",
+        "--nocapture"
+      ],
+      "exit_code": 0,
+      "seconds": 846.9146070480347,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      },
+      "rust_tests": {
+        "passed": 3,
+        "failed": 0,
+        "ignored": 0,
+        "groups": 1
+      }
+    },
+    {
+      "name": "clearance-cli",
+      "command": [
+        "cargo",
+        "test",
+        "--locked",
+        "--release",
+        "-p",
+        "mesh-cli",
+        "--bin",
+        "mesh-cli",
+        "precise_constructor",
+        "--",
+        "--nocapture"
+      ],
+      "exit_code": 0,
+      "seconds": 1007.4899780750275,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      },
+      "rust_tests": {
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0,
+        "groups": 1
+      }
+    },
+    {
+      "name": "clearance-clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "--locked",
+        "--release",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "seconds": 1081.1717188358307,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      }
+    },
+    {
+      "name": "clearance-cli-build",
+      "command": [
+        "cargo",
+        "build",
+        "--locked",
+        "--release",
+        "-p",
+        "mesh-cli"
+      ],
+      "exit_code": 0,
+      "seconds": 444.64276099205017,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      }
+    },
+    {
+      "name": "python-complete",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts",
+        "-p",
+        "test_*.py"
+      ],
+      "exit_code": 0,
+      "seconds": 16.88335084915161,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      }
+    },
+    {
+      "name": "final-format",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--check"
+      ],
+      "exit_code": 0,
+      "seconds": 9.80673623085022,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      }
+    },
+    {
+      "name": "final-whitespace",
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "seconds": 0.20052194595336914,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      }
+    },
+    {
+      "name": "staged-whitespace",
+      "command": [
+        "git",
+        "diff",
+        "--cached",
+        "--check"
+      ],
+      "exit_code": 0,
+      "seconds": 0.06743073463439941,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      }
+    },
+    {
+      "name": "runtime-clearance",
+      "command": [
+        "python3",
+        "artifacts/local/precise-constructors-checks-20261031T025110Z/runtime_audit_clearance.py"
+      ],
+      "exit_code": 0,
+      "seconds": 101.51288604736328,
+      "environment": {
+        "CARGO_PROFILE_RELEASE_LTO": "off",
+        "CARGO_BUILD_JOBS": "12"
+      }
+    }
+  ],
+  "scope": {
+    "workspace": "Supplemental complete integration invocation began before the final authored-clearance correction and overlapped focused rebuilds; it is not a frozen final-source full-suite run.",
+    "final_guard": "Final model, document, CLI, actual-device integration, strict workspace/all-target Clippy, runtime atomic rejection, example and legacy native checks rerun after guard. A new full workspace invocation was not started after this narrow correction.",
+    "optimization": "paused"
+  }
+}

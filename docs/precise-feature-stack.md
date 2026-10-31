@@ -1,7 +1,8 @@
 # Editable precise feature stacks
 
-Optimization is paused. This bounded document feature keeps precise profile-solid construction,
-planar/rounded solid details, rim chamfers/fillets, shelling and rigid placement editable. It captures an immutable precise
+Optimization is paused. This bounded document feature keeps precise profile solids,
+revolutions, sweeps, matched lofts, planar/rounded solid details, rim chamfers/fillets,
+shelling and rigid placement editable. It captures an immutable precise
 source and regenerates an ordered feature sequence whenever parameters change.
 It does not convert ordinary Scalar programs into precise programs.
 
@@ -16,7 +17,8 @@ target/release/mesh-cli run --reference < docs/examples/precise-feature-stack.js
 
 For existing mesh sources, build and bake an ordinary program, then enter
 `precise_begin`, as described in [precise surface solids](precise-surface-solids.md).
-For [authored f64 profile solids](precise-profile-solids.md), enter an empty precise
+For [authored f64 profile solids](precise-profile-solids.md) or
+[revolutions, sweeps and matched lofts](precise-constructors.md), enter an empty precise
 document and define a constructor feature directly; no ordinary profile conversion
 is needed. Defining a stack captures the
 current precise positions, topology, attributes, selections and outputs. Import
@@ -25,8 +27,8 @@ before entry. No parameter edit replaces or rounds that captured source.
 
 A stack has 1–32 features. Transactions allow at most 256 expanded operations,
 counting every stage of each regeneration. Features have unique names. Detail, rim,
-shell and placement features require count-checked face targets; profile constructors
-omit the target. A target can refer to source selections or outputs,
+shell and placement features require count-checked face targets; profile-solid,
+revolve, profile-sweep, loft and open-sweep constructors omit the target. A target can refer to source selections or outputs,
 or outputs from an earlier feature, combined through
 bounded set operations. Spatial face queries are not live feature targets; name
 the source region before defining the stack. Each feature publishes roles under
@@ -72,6 +74,18 @@ source, freezes that domain in ascending source vertex ID order, and associates
 its values with that order. Later value edits preserve that domain. Placement
 accepts a proper orthonormal rotation and translation; it does not enable scaling
 or reflection. Existing geometry, precision, contact and resource guards apply.
+
+[Precise constructors](precise-constructors.md) add `revolve`, `profile_sweep`,
+`loft` and `open_sweep` features with immutable authored `source` and complete
+`params`. Their actions are `edit_revolve`, `edit_profile_sweep`, `edit_loft` and
+`edit_open_sweep`, each with `name` and complete `params`. Sweep path station
+counts and loft section/height counts remain fixed; editable values include path
+coordinates and up, heights, cap mode, revolution extent and angular sample count.
+These actions are also accepted inside `edit_batch`. Each constructor validates
+its append before a dependent shell or placement feature runs; stage separate
+parts away from existing geometry before rigid placement. Retained constructors
+require native capability `precise_constructors_v1`, including history and replay
+branches. The existing transaction, checkpoint, contact and precision guards apply.
 
 [Solid details](precise-solid-detailing.md) retain a planar `profile.points` footprint,
 complete pocket/through/pad parameters and fixed count-checked entry/exit targets.

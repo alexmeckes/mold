@@ -1591,6 +1591,9 @@ pub(super) fn geometry_checks(
     let live = |v: &VertexId| mesh.vertices.contains_key(v);
     for check in checks {
         match check {
+            PreciseGeometryCheckV1::ConstructedSolid { faces } => {
+                super::constructors::check_solid(mesh, faces)?;
+            }
             PreciseGeometryCheckV1::SolidOrientation => {
                 crate::solid_orientation::certify_precise(mesh)?
             }

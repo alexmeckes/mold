@@ -1,0 +1,11 @@
+{"command":"precise_begin","expected_revision":0}
+{"command":"describe_operation","operation":"precise_revolve"}
+{"command":"describe_operation","operation":"precise_profile_sweep"}
+{"command":"describe_operation","operation":"precise_loft"}
+{"command":"describe_operation","operation":"precise_open_sweep"}
+{"command":"describe_command","command_name":"precise_apply"}
+{"command":"precise_apply","request_id":"collar-baseline","expected_revision":0,"commands":[{"command":"precise_feature_stack","action":{"action":"define","features":[{"name":"collar","operation":{"operation":"revolve","source":{"points":[[0.75,-0.75],[1.2,-0.75],[1.2,-0.125],[0.75,-0.125]],"material":3,"shading":"flat","uv1":true},"params":{"angle_degrees":360.0,"segments":16}}}]}}]}
+{"command":"precise_inspect_features","expected_revision":1}
+{"command":"precise_apply","request_id":"collar-changed","expected_revision":1,"commands":[{"command":"precise_feature_stack","action":{"action":"edit_revolve","name":"collar","params":{"angle_degrees":360.0,"segments":24}}}]}
+{"command":"precise_apply","request_id":"collar-returned","expected_revision":2,"commands":[{"command":"precise_feature_stack","action":{"action":"edit_revolve","name":"collar","params":{"angle_degrees":360.0,"segments":16}}}]}
+{"command":"precise_get_mesh"}

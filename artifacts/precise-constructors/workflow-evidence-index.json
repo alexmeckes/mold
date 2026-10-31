@@ -1,0 +1,334 @@
+{
+  "archive": "workflow-evidence.tar.gz",
+  "bytes": 3641276,
+  "sha256": "9d1149f9f490e89fb7ca6384aea841958f793bb79908571cf35f9e0344a4c5c1",
+  "verified": true,
+  "member_count": 54,
+  "logical_bytes": 6597057,
+  "entries": [
+    {
+      "member": "accepted/frozen-controls.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/frozen-controls.json",
+      "bytes": 18587,
+      "sha256": "2c69415ff2e548f54f769cc9122a47e873d26ea362b5d8ff77dc031a7dadd3fe"
+    },
+    {
+      "member": "accepted/gpu/intake/baseline/model.glb",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/baseline/model.glb",
+      "bytes": 95068,
+      "sha256": "bd94691e869c0c92f19ccdb34453dd97d44cf52854a1f3c119687792aef44d14"
+    },
+    {
+      "member": "accepted/gpu/intake/baseline/model.precise.json.gz",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/baseline/model.precise.json.gz",
+      "bytes": 363082,
+      "sha256": "e7ae7ea70b60913ca19ae2dec360bdc80534deb93e12fcd0dc711f833eb4ac0f"
+    },
+    {
+      "member": "accepted/gpu/intake/changed/model.glb",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/changed/model.glb",
+      "bytes": 108896,
+      "sha256": "27d3b29f8e90c4ee8d08acc706e196945e550f2675c2b1e607b0daa064a88040"
+    },
+    {
+      "member": "accepted/gpu/intake/changed/model.precise.json.gz",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/changed/model.precise.json.gz",
+      "bytes": 806936,
+      "sha256": "ac832a1bd966155a5dca5a1db82f840e8224a5df9850beb0f8878e487aa53c3c"
+    },
+    {
+      "member": "accepted/gpu/intake/precise_loft.discovery.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/precise_loft.discovery.json",
+      "bytes": 13186,
+      "sha256": "5d338662224ad0d3cad78c0b9188b7626a1d9bcdedf50c8c1177d93a04bf4b6d"
+    },
+    {
+      "member": "accepted/gpu/intake/precise_open_sweep.discovery.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/precise_open_sweep.discovery.json",
+      "bytes": 12088,
+      "sha256": "da2f89a23865e84943489d3f7b5347b1752ef01a0e352288761ee7feb27d022b"
+    },
+    {
+      "member": "accepted/gpu/intake/precise_profile_sweep.discovery.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/precise_profile_sweep.discovery.json",
+      "bytes": 13335,
+      "sha256": "390bb1964c5e8f82d93b608e8bac10aca51fc07dc12f54d5fc90a0d52da3fee5"
+    },
+    {
+      "member": "accepted/gpu/intake/precise_revolve.discovery.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/precise_revolve.discovery.json",
+      "bytes": 11809,
+      "sha256": "46057d79844e01ff5c6769af6df89584e8eb08fcd9780e5485b459da67c370f2"
+    },
+    {
+      "member": "accepted/gpu/intake/protocol.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/protocol.json",
+      "bytes": 155299,
+      "sha256": "104fa17bae98105244564ae62207b29838a8f254797536c1d038b4cb5fb22433"
+    },
+    {
+      "member": "accepted/gpu/intake/protocol.jsonl",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/protocol.jsonl",
+      "bytes": 45061,
+      "sha256": "532d2c0e37f0569771a635f24f97171dafb111533863567ad29a6c73a62ddabe"
+    },
+    {
+      "member": "accepted/gpu/intake/report.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/report.json",
+      "bytes": 18816,
+      "sha256": "30d27d30a25d884c4f9038a086f99631cc4ea4eac63a8e868cb2e39d4f7c5b48"
+    },
+    {
+      "member": "accepted/gpu/intake/returned/model.glb",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/returned/model.glb",
+      "bytes": 95068,
+      "sha256": "bd94691e869c0c92f19ccdb34453dd97d44cf52854a1f3c119687792aef44d14"
+    },
+    {
+      "member": "accepted/gpu/intake/returned/model.precise.json.gz",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/returned/model.precise.json.gz",
+      "bytes": 1195591,
+      "sha256": "e38ff230916b919ca1ec23e3333ae591aebb1b9fc23e060821bc6315db084737"
+    },
+    {
+      "member": "accepted/gpu/intake/stderr.log",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/gpu/intake/stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "member": "accepted/metadata.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/metadata.json",
+      "bytes": 158957,
+      "sha256": "2b506ba21a4173f7af3849ec3f88ee00733c6766d0cc14acd7eb04b2327a9ff7"
+    },
+    {
+      "member": "accepted/reference/intake/baseline/model.glb",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/baseline/model.glb",
+      "bytes": 95068,
+      "sha256": "bd94691e869c0c92f19ccdb34453dd97d44cf52854a1f3c119687792aef44d14"
+    },
+    {
+      "member": "accepted/reference/intake/baseline/model.precise.json.gz",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/baseline/model.precise.json.gz",
+      "bytes": 362681,
+      "sha256": "f67f283e328029ab9a764cfda7c1c24bc9374937350e47b264418dabf4681a21"
+    },
+    {
+      "member": "accepted/reference/intake/changed/model.glb",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/changed/model.glb",
+      "bytes": 108896,
+      "sha256": "27d3b29f8e90c4ee8d08acc706e196945e550f2675c2b1e607b0daa064a88040"
+    },
+    {
+      "member": "accepted/reference/intake/changed/model.precise.json.gz",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/changed/model.precise.json.gz",
+      "bytes": 805895,
+      "sha256": "a7fc348115169ce46458b6575a581bef9c097aaa1df423c7adb43a31059a3b8c"
+    },
+    {
+      "member": "accepted/reference/intake/precise_loft.discovery.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/precise_loft.discovery.json",
+      "bytes": 13186,
+      "sha256": "5d338662224ad0d3cad78c0b9188b7626a1d9bcdedf50c8c1177d93a04bf4b6d"
+    },
+    {
+      "member": "accepted/reference/intake/precise_open_sweep.discovery.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/precise_open_sweep.discovery.json",
+      "bytes": 12088,
+      "sha256": "da2f89a23865e84943489d3f7b5347b1752ef01a0e352288761ee7feb27d022b"
+    },
+    {
+      "member": "accepted/reference/intake/precise_profile_sweep.discovery.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/precise_profile_sweep.discovery.json",
+      "bytes": 13335,
+      "sha256": "390bb1964c5e8f82d93b608e8bac10aca51fc07dc12f54d5fc90a0d52da3fee5"
+    },
+    {
+      "member": "accepted/reference/intake/precise_revolve.discovery.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/precise_revolve.discovery.json",
+      "bytes": 11809,
+      "sha256": "46057d79844e01ff5c6769af6df89584e8eb08fcd9780e5485b459da67c370f2"
+    },
+    {
+      "member": "accepted/reference/intake/protocol.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/protocol.json",
+      "bytes": 155383,
+      "sha256": "747bfd9420b8730ab35ee43dfa1e807aef0adfd31ef4cb43981dfb754b8c7f6c"
+    },
+    {
+      "member": "accepted/reference/intake/protocol.jsonl",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/protocol.jsonl",
+      "bytes": 45145,
+      "sha256": "b2b11600addea5d07f54d2cdca3051e21199c9bd7f58666dc74f0c8eda400c4e"
+    },
+    {
+      "member": "accepted/reference/intake/report.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/report.json",
+      "bytes": 18647,
+      "sha256": "20bd65ec61d7be7d8ad1a5504cc5aff024008ebc611144a22b496a1349604a61"
+    },
+    {
+      "member": "accepted/reference/intake/returned/model.glb",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/returned/model.glb",
+      "bytes": 95068,
+      "sha256": "bd94691e869c0c92f19ccdb34453dd97d44cf52854a1f3c119687792aef44d14"
+    },
+    {
+      "member": "accepted/reference/intake/returned/model.precise.json.gz",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/returned/model.precise.json.gz",
+      "bytes": 1193916,
+      "sha256": "40cadc043f8b1def52a7ef27a3459e32325bd5f7883c6f9a82c6654b04873cc1"
+    },
+    {
+      "member": "accepted/reference/intake/stderr.log",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/reference/intake/stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "member": "accepted/review/gpu-baseline/collar-close.png",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-baseline/collar-close.png",
+      "bytes": 11461,
+      "sha256": "797439cfaf957aa5186e7c221f9106448294729826cabb479bdcaa169728e967"
+    },
+    {
+      "member": "accepted/review/gpu-baseline/intake-back.png",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-baseline/intake-back.png",
+      "bytes": 15395,
+      "sha256": "0248e7d9c455daa578612bcc0f14cbf5cf07c98e8fb3be8d056e7efa1790e24d"
+    },
+    {
+      "member": "accepted/review/gpu-baseline/intake-front.png",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-baseline/intake-front.png",
+      "bytes": 20595,
+      "sha256": "b333795f8daafd5a74615485ad7ba9c962debad6ab3faf8ba5e3fa8c02a91175"
+    },
+    {
+      "member": "accepted/review/gpu-baseline/render-report.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-baseline/render-report.json",
+      "bytes": 1584,
+      "sha256": "b9f48249d034278f9fe89ecce1e58eb35ac5e5de68421191a528cd6df44c18e0"
+    },
+    {
+      "member": "accepted/review/gpu-baseline/renderer.py",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-baseline/renderer.py",
+      "bytes": 6480,
+      "sha256": "37ccf4d68d5c173505b3fb070cb7181ca98aa369675cc3a7551934e3feb1a9af"
+    },
+    {
+      "member": "accepted/review/gpu-baseline/transition-close.png",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-baseline/transition-close.png",
+      "bytes": 19187,
+      "sha256": "6d18b641ebe94560123cb9a401bd51c16e34f179378b6006da69f408226d6433"
+    },
+    {
+      "member": "accepted/review/gpu-baseline/viewer.html",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-baseline/viewer.html",
+      "bytes": 77229,
+      "sha256": "8318395b4e47bbeda8cbe60f31c2377e2b1ed34de1b5b66ffe0f78ce9dc95164"
+    },
+    {
+      "member": "accepted/review/gpu-changed/collar-close.png",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-changed/collar-close.png",
+      "bytes": 11597,
+      "sha256": "85d0e9fef9d50cf3664151bf4efd3c29caf494d75643107dd32795ac984361a2"
+    },
+    {
+      "member": "accepted/review/gpu-changed/intake-back.png",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-changed/intake-back.png",
+      "bytes": 14781,
+      "sha256": "bb19f6409303016773e042650ba8cd4dfd2ca6e4ba66694a1da0b7edc86f30a2"
+    },
+    {
+      "member": "accepted/review/gpu-changed/intake-front.png",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-changed/intake-front.png",
+      "bytes": 20298,
+      "sha256": "b5ed0c68d4fd6c627b57f143fb6bd6e132a33288a7d8d3abda2af9a55dd39d4f"
+    },
+    {
+      "member": "accepted/review/gpu-changed/render-report.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-changed/render-report.json",
+      "bytes": 1583,
+      "sha256": "8e597bf62918d02e521d3a2132d59e978e395aaded0d1408ccc3352ee2d2caf9"
+    },
+    {
+      "member": "accepted/review/gpu-changed/renderer.py",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-changed/renderer.py",
+      "bytes": 6480,
+      "sha256": "37ccf4d68d5c173505b3fb070cb7181ca98aa369675cc3a7551934e3feb1a9af"
+    },
+    {
+      "member": "accepted/review/gpu-changed/transition-close.png",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-changed/transition-close.png",
+      "bytes": 20090,
+      "sha256": "673a0aaebc80f8c8a3718373aa9954d0c3ea756a5e477e51efae223d348456e9"
+    },
+    {
+      "member": "accepted/review/gpu-changed/viewer.html",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/review/gpu-changed/viewer.html",
+      "bytes": 87815,
+      "sha256": "4afbab87f0594898ac6fc4875a5bf5ffc97de1e4a675fe09475c8cb088fcf685"
+    },
+    {
+      "member": "accepted/source-overlay/manifest.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/source-overlay/manifest.json",
+      "bytes": 1122,
+      "sha256": "6becde2cbb990414f7902f3c5c5c4e0520ba8592bccb8056b0f2ad07acc747ec"
+    },
+    {
+      "member": "accepted/source-overlay/tracked.patch",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/source-overlay/tracked.patch",
+      "bytes": 70606,
+      "sha256": "af3ed9a153787f76aba3aed926ac7ee98b7df3d82559eb0c4393cd1a1e43f961"
+    },
+    {
+      "member": "accepted/source-overlay/untracked/crates/mesh-gpu/tests/precise_constructors.rs",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/source-overlay/untracked/crates/mesh-gpu/tests/precise_constructors.rs",
+      "bytes": 10072,
+      "sha256": "668217fe173922ebd4c2ecf36be38f198ee9c38dbd30705629c27616c78fc004"
+    },
+    {
+      "member": "accepted/source-overlay/untracked/crates/mesh-model/src/precise/constructors.rs",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/source-overlay/untracked/crates/mesh-model/src/precise/constructors.rs",
+      "bytes": 52582,
+      "sha256": "611e88363760ade93ab59a8b5a9fd1aa1252d49ba71144d4e345b3024831ebbe"
+    },
+    {
+      "member": "accepted/source-overlay/untracked/docs/examples/precise-constructors.jsonl",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/source-overlay/untracked/docs/examples/precise-constructors.jsonl",
+      "bytes": 1305,
+      "sha256": "54fd2483572f7cbb5ba2a712ad223cfb85584ad8e33b35e81eb4d8a8cd70a2dc"
+    },
+    {
+      "member": "accepted/source-overlay/untracked/docs/precise-constructors.md",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/source-overlay/untracked/docs/precise-constructors.md",
+      "bytes": 9953,
+      "sha256": "d29d170a636ec3e6bc5d554125b24add9f2d83de0464b01f5f0eb46a80a91434"
+    },
+    {
+      "member": "accepted/source-overlay/untracked/scripts/render_precise_constructors.py",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/source-overlay/untracked/scripts/render_precise_constructors.py",
+      "bytes": 6480,
+      "sha256": "37ccf4d68d5c173505b3fb070cb7181ca98aa369675cc3a7551934e3feb1a9af"
+    },
+    {
+      "member": "accepted/source-overlay/untracked/scripts/test_precise_constructors.py",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/source-overlay/untracked/scripts/test_precise_constructors.py",
+      "bytes": 12720,
+      "sha256": "02f5c9c881df8e714b784b9c7bbcf7dfbc0b64a40ae7bbf4e26adc960398bb1d"
+    },
+    {
+      "member": "accepted/source-overlay/untracked/scripts/verify_precise_constructors.py",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/source-overlay/untracked/scripts/verify_precise_constructors.py",
+      "bytes": 29677,
+      "sha256": "4e60b66e0a96fb23041766c07ddf2b8ee84ba87f7ee8bfa764dc697f0422e48e"
+    },
+    {
+      "member": "accepted/summary.json",
+      "source": "artifacts/local/precise-constructors-accepted-20261031-c/summary.json",
+      "bytes": 45069,
+      "sha256": "cf9050daec09a346bede3824519eda4824dd5cd827112bcd15a98a8ce0af619e"
+    }
+  ]
+}

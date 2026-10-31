@@ -168,6 +168,30 @@ impl Selection {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "command", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Command {
+    PreciseRevolve {
+        source: mesh_model::precise::constructors::RevolveSource,
+        params: mesh_model::precise::constructors::RevolveParams,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        output_prefix: Option<String>,
+    },
+    PreciseProfileSweep {
+        source: mesh_model::precise::profile_solid::ProfileSource,
+        params: mesh_model::precise::constructors::SweepParams,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        output_prefix: Option<String>,
+    },
+    PreciseLoft {
+        source: mesh_model::precise::constructors::LoftSource,
+        params: mesh_model::precise::constructors::LoftParams,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        output_prefix: Option<String>,
+    },
+    PreciseOpenSweep {
+        source: mesh_model::precise::constructors::OpenSweepSource,
+        params: mesh_model::precise::constructors::OpenSweepParams,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        output_prefix: Option<String>,
+    },
     PreciseProfileSolid {
         profile: mesh_model::precise::profile_solid::ProfileSource,
         params: mesh_model::precise::profile_solid::Params,
@@ -1729,7 +1753,12 @@ impl Document {
                     face_ancestry: plan.provenance.clone(),
                 });
             }
-            Command::PreciseFeatureStack { .. } | Command::PreciseProfileSolid { .. } => {
+            Command::PreciseFeatureStack { .. }
+            | Command::PreciseProfileSolid { .. }
+            | Command::PreciseRevolve { .. }
+            | Command::PreciseProfileSweep { .. }
+            | Command::PreciseLoft { .. }
+            | Command::PreciseOpenSweep { .. } => {
                 return Err(DocumentError::Invalid(
                     "precise constructors and feature stacks require a precise document".into(),
                 ));

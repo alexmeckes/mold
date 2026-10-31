@@ -2663,3 +2663,343 @@ fn precise_rounded_sampling_edits_recheck_downstream_count_and_publish_nothing()
     assert!(exact(d.content(), &before));
     assert_eq!(d.revision(), revision);
 }
+
+fn constructor_operations() -> Vec<FeatureOperation> {
+    use precise::constructors::*;
+    vec![
+        FeatureOperation::Revolve {
+            source: RevolveSource {
+                points: vec![
+                    [1.123456789012345, 0.],
+                    [2.123456789012345, 0.],
+                    [2.123456789012345, 2.],
+                    [1.123456789012345, 2.],
+                ],
+                material: 7,
+                shading: Default::default(),
+                colors: Some(vec![[0.2, 0.4, 0.8, 1.]; 4]),
+                uv1: true,
+            },
+            params: RevolveParams {
+                angle_degrees: 360.,
+                segments: 16,
+            },
+        },
+        FeatureOperation::ProfileSweep {
+            source: authored_profile(),
+            params: SweepParams {
+                path: vec![[0.; 3], [0., 0., 3.123456789012345]],
+                up: [0., 1., 0.],
+                cap_ends: true,
+            },
+        },
+        FeatureOperation::Loft {
+            source: LoftSource {
+                sections: vec![authored_profile(); 3],
+            },
+            params: LoftParams {
+                heights: vec![0., 2.123456789012345, 4.123456789012345],
+                cap_ends: true,
+            },
+        },
+        FeatureOperation::OpenSweep {
+            source: OpenSweepSource {
+                points: vec![[-1.123456789012345, 0.], [0., 1.], [1.123456789012345, 0.]],
+                material: 9,
+                shading: Default::default(),
+                colors: Some(vec![[0.3, 0.5, 0.7, 1.]; 3]),
+                uv1: true,
+            },
+            params: OpenSweepParams {
+                path: vec![[0.; 3], [0., 0., 3.123456789012345]],
+                up: [0., 1., 0.],
+            },
+        },
+    ]
+}
+fn constructor_edit(operation: &FeatureOperation, invalid: bool) -> Action {
+    match operation {
+        FeatureOperation::Revolve { params, .. } => {
+            let mut params = params.clone();
+            params.angle_degrees = if invalid { 0. } else { 270. };
+            Action::EditRevolve {
+                name: "body".into(),
+                params,
+            }
+        }
+        FeatureOperation::ProfileSweep { params, .. } => {
+            let mut params = params.clone();
+            params.path[1][2] = if invalid { 0. } else { 4.234567890123456 };
+            Action::EditProfileSweep {
+                name: "body".into(),
+                params,
+            }
+        }
+        FeatureOperation::Loft { params, .. } => {
+            let mut params = params.clone();
+            params.heights[1] = if invalid { 0. } else { 2.234567890123456 };
+            Action::EditLoft {
+                name: "body".into(),
+                params,
+            }
+        }
+        FeatureOperation::OpenSweep { params, .. } => {
+            let mut params = params.clone();
+            params.path[1][2] = if invalid { 0. } else { 4.234567890123456 };
+            Action::EditOpenSweep {
+                name: "body".into(),
+                params,
+            }
+        }
+        _ => unreachable!(),
+    }
+}
+fn constructor_definition(operation: FeatureOperation) -> Vec<Command> {
+    vec![Command::PreciseFeatureStack {
+        action: Action::Define {
+            features: vec![Feature {
+                name: "body".into(),
+                target: None,
+                operation,
+            }],
+        },
+    }]
+}
+#[test]
+fn precise_constructors_direct_replay_stack_edits_and_recovery() {
+    for operation in constructor_operations() {
+        // Use the same stack expansion as direct clients, including named roles.
+        let mut stack_doc = empty_precise();
+        stack_doc
+            .apply(
+                "define".into(),
+                constructor_definition(operation.clone()),
+                &mut Reference,
+            )
+            .unwrap();
+        let stack = stack_doc.content().feature_stack.as_ref().unwrap().clone();
+        let commands = stack.commands();
+        let mut direct = empty_precise();
+        direct
+            .apply("direct".into(), commands.clone(), &mut Reference)
+            .unwrap();
+        assert_eq!(
+            sorted_positions(direct.content()),
+            sorted_positions(stack_doc.content())
+        );
+        assert!(!direct.content().outputs["body.faces"].entities.is_empty());
+        assert!(
+            direct
+                .apply("direct".into(), commands.clone(), &mut Reference)
+                .unwrap()
+                .replayed
+        );
+        assert!(
+            stack_doc
+                .apply("live-direct".into(), commands.clone(), &mut Reference)
+                .is_err()
+        );
+        let original = stack_doc.content().clone();
+        let changed = vec![Command::PreciseFeatureStack {
+            action: constructor_edit(&operation, false),
+        }];
+        let candidate = stack_doc
+            .prepare("preview".into(), changed.clone(), &mut Reference)
+            .unwrap();
+        assert!(exact(stack_doc.content(), &original));
+        drop(candidate);
+        stack_doc
+            .apply("edit".into(), changed, &mut Reference)
+            .unwrap();
+        assert_ne!(
+            sorted_positions(stack_doc.content()),
+            sorted_positions(&original)
+        );
+        let current = stack_doc.content().clone();
+        let revision = stack_doc.revision();
+        assert!(
+            stack_doc
+                .apply(
+                    "invalid".into(),
+                    vec![Command::PreciseFeatureStack {
+                        action: constructor_edit(&operation, true)
+                    }],
+                    &mut Reference
+                )
+                .is_err()
+        );
+        assert_eq!(stack_doc.revision(), revision);
+        assert!(exact(stack_doc.content(), &current));
+        assert!(
+            stack_doc
+                .apply(
+                    "wrong-kind".into(),
+                    vec![Command::PreciseFeatureStack {
+                        action: Action::EditProfileSolid {
+                            name: "body".into(),
+                            params: profile_params(3., 0.)
+                        }
+                    }],
+                    &mut Reference
+                )
+                .is_err()
+        );
+        assert!(exact(stack_doc.content(), &current));
+        let native = stack_doc.to_json().unwrap();
+        assert!(native.contains("precise_constructors_v1"));
+        let mut loaded = PreciseDocumentV1::from_json(&native).unwrap();
+        loaded.undo().unwrap();
+        assert_eq!(
+            sorted_positions(loaded.content()),
+            sorted_positions(&original)
+        );
+        loaded.redo().unwrap();
+        assert_eq!(
+            sorted_positions(loaded.content()),
+            sorted_positions(&current)
+        );
+        direct.undo().unwrap();
+        direct
+            .apply(
+                "branch".into(),
+                vec![Command::SetSelection {
+                    name: "empty".into(),
+                    selection: Selection::default(),
+                }],
+                &mut Reference,
+            )
+            .unwrap();
+        let branched = direct.to_json().unwrap();
+        assert!(branched.contains("precise_constructors_v1"));
+        assert!(PreciseDocumentV1::from_json(&branched).is_ok());
+        let mut ordinary = Document::new(PolyMesh::default()).unwrap();
+        assert!(
+            ordinary
+                .apply_commands("ordinary", commands, &mut crate::MetadataExecutor)
+                .is_err()
+        );
+    }
+}
+#[test]
+fn precise_constructors_native_rejects_forged_source_parameters_and_requirements() {
+    for operation in constructor_operations() {
+        let mut d = empty_precise();
+        let historical = d.to_json().unwrap();
+        assert_eq!(
+            PreciseDocumentV1::from_json(&historical)
+                .unwrap()
+                .to_json()
+                .unwrap(),
+            historical
+        );
+        d.apply(
+            "define".into(),
+            constructor_definition(operation),
+            &mut Reference,
+        )
+        .unwrap();
+        let original: serde_json::Value = serde_json::from_str(&d.to_json().unwrap()).unwrap();
+        for mutation in 0..4 {
+            let mut forged = original.clone();
+            let op = &mut forged["payload"]["content"]["feature_stack"]["features"][0]["operation"];
+            match mutation {
+                0 => {
+                    forged["payload"]["required_capabilities"] =
+                        serde_json::json!(["precise_feature_stack_v1"])
+                }
+                1 => forged["payload"]["required_capabilities"] = serde_json::json!(["unknown"]),
+                2 => {
+                    let source = &mut op["source"];
+                    if source.get("points").is_some() {
+                        source["points"][0][0] = 0.5.into();
+                    } else if source.get("outer").is_some() {
+                        source["outer"][0][0] = 0.5.into();
+                    } else {
+                        source["sections"][0]["outer"][0][0] = 0.5.into();
+                    }
+                }
+                _ => {
+                    let params = &mut op["params"];
+                    if params.get("angle_degrees").is_some() {
+                        params["angle_degrees"] = 180.into();
+                    } else if params.get("path").is_some() {
+                        params["path"][1][2] = 5.into();
+                    } else {
+                        params["heights"][1] = 1.into();
+                    }
+                }
+            }
+            rechecksum(&mut forged);
+            assert!(
+                PreciseDocumentV1::from_json(&forged.to_string()).is_err(),
+                "mutation {mutation}"
+            );
+        }
+    }
+}
+
+#[test]
+fn precise_constructor_batch_edits_and_frozen_domains_are_atomic() {
+    for operation in constructor_operations() {
+        let mut d = empty_precise();
+        d.apply(
+            "define".into(),
+            constructor_definition(operation.clone()),
+            &mut Reference,
+        )
+        .unwrap();
+        let action = constructor_edit(&operation, false);
+        let typed: ParameterEdit =
+            serde_json::from_value(serde_json::to_value(&action).unwrap()).unwrap();
+        d.apply(
+            "batch".into(),
+            vec![Command::PreciseFeatureStack {
+                action: Action::EditBatch {
+                    edits: vec![typed.clone()],
+                },
+            }],
+            &mut Reference,
+        )
+        .unwrap();
+        assert!(
+            d.to_json()
+                .unwrap()
+                .contains("precise_feature_batch_edits_v1")
+        );
+        let original = d.content().clone();
+        assert!(
+            d.apply(
+                "duplicate".into(),
+                vec![Command::PreciseFeatureStack {
+                    action: Action::EditBatch {
+                        edits: vec![typed.clone(), typed]
+                    }
+                }],
+                &mut Reference
+            )
+            .is_err()
+        );
+        assert!(exact(d.content(), &original));
+        let mut bad = serde_json::to_value(&action).unwrap();
+        if let Some(path) = bad["params"].get_mut("path") {
+            path.as_array_mut()
+                .unwrap()
+                .push(serde_json::json!([0., 0., 7.]));
+        } else if let Some(heights) = bad["params"].get_mut("heights") {
+            heights.as_array_mut().unwrap().push(serde_json::json!(7.));
+        } else {
+            continue; // Revolve sampling count is editable, with geometry budgets enforced by its planner.
+        }
+        let action = serde_json::from_value(bad).unwrap();
+        assert!(
+            d.apply(
+                "changed-domain".into(),
+                vec![Command::PreciseFeatureStack { action }],
+                &mut Reference
+            )
+            .is_err()
+        );
+        assert!(exact(d.content(), &original));
+        assert!(PreciseDocumentV1::from_json(&d.to_json().unwrap()).is_ok());
+    }
+}

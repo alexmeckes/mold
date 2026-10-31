@@ -628,6 +628,46 @@ impl PreciseDocumentV1 {
                     precise::profile_solid::build(&c.mesh, profile, params),
                     output_prefix,
                 ))
+            } else if let Command::PreciseRevolve {
+                source,
+                params,
+                output_prefix,
+            } = command
+            {
+                Some((
+                    precise::constructors::revolve(&c.mesh, source, params),
+                    output_prefix,
+                ))
+            } else if let Command::PreciseProfileSweep {
+                source,
+                params,
+                output_prefix,
+            } = command
+            {
+                Some((
+                    precise::constructors::profile_sweep(&c.mesh, source, params),
+                    output_prefix,
+                ))
+            } else if let Command::PreciseLoft {
+                source,
+                params,
+                output_prefix,
+            } = command
+            {
+                Some((
+                    precise::constructors::loft(&c.mesh, source, params),
+                    output_prefix,
+                ))
+            } else if let Command::PreciseOpenSweep {
+                source,
+                params,
+                output_prefix,
+            } = command
+            {
+                Some((
+                    precise::constructors::open_sweep(&c.mesh, source, params),
+                    output_prefix,
+                ))
             } else if let Command::ApplyToTarget {
                 target: t,
                 operation,
@@ -1210,6 +1250,12 @@ fn required_capabilities(s: &State) -> Vec<String> {
                         | crate::precise_features::FeatureOperation::RimChamfer { .. } => {
                             "precise_solid_detailing_v1"
                         }
+                        crate::precise_features::FeatureOperation::Revolve { .. }
+                        | crate::precise_features::FeatureOperation::ProfileSweep { .. }
+                        | crate::precise_features::FeatureOperation::Loft { .. }
+                        | crate::precise_features::FeatureOperation::OpenSweep { .. } => {
+                            "precise_constructors_v1"
+                        }
                         crate::precise_features::FeatureOperation::ProfileSolid { .. } => {
                             "precise_profile_solids_v1"
                         }
@@ -1227,6 +1273,15 @@ fn required_capabilities(s: &State) -> Vec<String> {
     }
     for entry in s.history.iter().chain(s.requests.values()) {
         for command in &entry.commands {
+            if matches!(
+                command,
+                Command::PreciseRevolve { .. }
+                    | Command::PreciseProfileSweep { .. }
+                    | Command::PreciseLoft { .. }
+                    | Command::PreciseOpenSweep { .. }
+            ) {
+                required.insert("precise_constructors_v1".to_string());
+            }
             if let Command::PreciseProfileSolid { profile, .. } = command {
                 required.insert("precise_profile_solids_v1".to_string());
                 if profile.detail_roles {

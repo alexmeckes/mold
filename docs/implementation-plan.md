@@ -1,6 +1,32 @@
 # Implementation plan for the Rust mesh kernel
 
-Current work: [precise rounded detailing](precise-rounded-detailing.md) adds bounded
+Current work: [precise constructors](precise-constructors.md) add authored f64
+revolutions, hollow profile sweeps, matched multi-section lofts and open-section
+sweeps for subsequent shelling. Typed direct commands, precise feature-stack
+parameter edits, discovery and native capability tracking are implemented.
+Sources and station domains remain immutable; parameter regeneration is atomic.
+
+The [paired bent intake](../artifacts/precise-constructors/README.md) passes CPU
+reference and Apple M5 Pro / Metal across baseline, changed and returned states.
+Independent per-component and assembly checks pass unchanged 2e-6 gates, with
+worst canonical volume/position errors 8.881784197001252e-15 and
+5.329070518200751e-15. Export position error peaks at 1.5534106845294104e-7;
+export volume remains diagnostic. Exact paired meshes/fields/roles/source/GLBs,
+previews, replay, invalid-edit atomicity, native recovery and undo/redo pass.
+The largest checkpoint is 47,000,748 bytes under the unchanged 64 MiB limit.
+The five parts retain declared 0.125 interface gaps, without a joined-duct claim.
+
+Review found and fixed a thin uncapped-loop precision inversion: recipe error and
+anchor/target audit bounds now use the smaller of the generated mesh feature
+and an exact conservative authored-section edge/clearance bound, including open
+hairpins. Final focused verification passes 22 Rust tests, 387 Python tests,
+strict workspace Clippy, two byte-exact legacy checkpoint reopenings and the
+11-request reference example. The [coverage report](../artifacts/precise-constructors/coverage-summary.json)
+separates these checks from the supplemental workspace invocation begun before
+that final correction. Static actual-GPU exports were reviewed; browser and
+material/UV appearance acceptance remain unexecuted. Optimization remains paused.
+
+Previous work: [precise rounded detailing](precise-rounded-detailing.md) adds bounded
 rounded rectangular/capsule details, segmented rim/top fillets, concave boss-base
 and pocket-floor fillets, and welded concentric corner patches. Sharp polygonal
 rims retain miter joins; this is not a general rolling-ball or spherical-corner system.

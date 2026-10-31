@@ -1,5 +1,34 @@
 # Recorded verification
 
+The [precise constructor pass](../artifacts/precise-constructors/README.md) adds
+revolution, closed/holed sweep, matched multi-section loft and open-section sweep.
+The frozen five-component intake passes its baseline/change/return cycle on CPU
+reference and Apple M5 Pro / Metal with exact paired meshes, fields, roles,
+immutable sources, GLBs and normalized requests. Worst canonical volume and
+position errors are 8.881784197001252e-15 and 5.329070518200751e-15 under unchanged
+2e-6 gates. Decoded GLB position error is 1.5534106845294104e-7; export volume is
+diagnostic. All native checkpoints stay within 64 MiB (largest 47,000,748 bytes).
+Private previews, prepare/commit, replay, ten rejection checks per executor,
+full native coupled-batch comparison, changed-state continuation, undo/redo and
+canonical baseline geometry/field/role restoration pass. Generated IDs and
+history advance. Baseline/returned saves reopen byte-identically; changed-state
+full native content compares exactly after reopening.
+
+Review reproduced and fixed an uncapped-loop precision inversion by bounding
+recipes with exact conservative authored-section clearances as well as mesh
+features. Final focused checks pass 22 Rust tests, 387 Python tests, strict
+release workspace/all-target Clippy, two legacy native roundtrips and an
+11-request reference example. The [coverage report](../artifacts/precise-constructors/coverage-summary.json)
+labels the supplemental workspace invocation begun before the last correction;
+it is not a frozen final-source full-suite run. Static decoded actual-GPU exports
+were reviewed. Five separate parts and 0.125 interface gaps remain; joined-duct,
+analytic-surface and browser/material/UV appearance acceptance are unclaimed.
+Retained diagnostics include driver/oracle corrections, a 120-second client
+wait failure, interrupted attempts and the thin-loop repro. The final client's
+600-second response allowance changes no engine geometry/resource bound.
+Source overlays and hashes bind the accepted run; later Markdown edits are
+audited separately. Optimization remains paused.
+
 The [precise rounded-detailing pass](../artifacts/precise-rounded-detailing/README.md)
 passes the same original enclosure source and combined wall/height/draft cycle
 with a capsule opening, rounded recess, blended bosses and segmented lip, plus
